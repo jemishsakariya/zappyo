@@ -81,7 +81,11 @@ apps/admin/
 │   ├── upload/                     Uppy wrappers: image upload, game build upload
 │   ├── pickers/                    Game picker, media picker, category picker, date-range picker
 │   ├── sortable/                   dnd-kit list and tree wrappers
-│   └── charts/                     Recharts wrappers with our styling
+│   ├── charts/                     Recharts wrappers with our styling
+│   ├── revisions/                  Revision list, compare and restore (pages, blog posts)
+│   ├── faq-editor/                 Ordered questions and answers (global, game, category FAQs)
+│   ├── notes-thread/               Internal notes on submissions, messages and reports
+│   └── status-timeline/            History of status changes with who, when and why
 │
 ├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard)
 │

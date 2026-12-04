@@ -52,7 +52,7 @@ export async function publishGame(gameId: string, adminId: string): Promise<Game
     return published;
   }).then(async (published) => {
     // Cache refresh happens after the transaction commits, never inside it.
-    await cacheInvalidator.invalidate(['games:list', `game:${published.slug}`, 'homepage', 'sitemap']);
+    await cacheInvalidator.invalidate(['games', `game:${published.slug}`, 'home', 'categories']);
     return published;
   });
 }
@@ -211,7 +211,7 @@ Rules for every job:
 | Routes registration | `register<Module>Routes`, `register<Module>AdminRoutes` | `registerGameAdminRoutes` |
 | Job files | `<verb>-<noun>.job.ts` | `process-build.job.ts` |
 | Job names | kebab-case verb phrase | `process-build` |
-| Cache tags | `noun` or `noun:{slug}` | `games:list`, `game:car-racing` |
+| Cache tags | The fixed list in [caching.md](./caching.md): `noun` or `noun:{slug}` | `games`, `game:car-racing` |
 | Redis keys | `zappyo:{env}:{area}:{id}` | `zappyo:prod:rl:login:ip:1.2.3.4` |
 | Audit actions | Same string as the permission, or `resource.verb` | `games.publish`, `admin-auth.login` |
 

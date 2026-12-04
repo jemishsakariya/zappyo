@@ -1,0 +1,61 @@
+# BE-0005 — Publishing a version and rolling back are one atomic pointer change
+
+| | |
+|---|---|
+| **Status** | Proposed |
+| **Date** | 2026-12-04 |
+| **Decided by** | Team |
+| **Affects** | `games` and `game_builds` tables, the `games` and `game-builds` modules, storage key layout, website cache refresh |
+
+## Context
+
+The spec requires: independent build versions per game, private preview of a version, publishing a new
+version without interrupting the current one, rollback to an older version, immutable build URLs and an
+atomic active-version update.
+
+Game files are cached hard by the CDN, so replacing files in place is not an option: visitors would get a
+mix of old and new files.
+
+## Decision
+
+- Every build is stored under its own immutable prefix:
+  `games/{gameKey}/builds/{buildId}/…`, served at `https://{gameKey}.<GAME_DOMAIN>/{buildId}/…`.
+  Files of a `READY` build never change.
+- A game points at its live build with one column: **`games.active_build_id`**.
+- **Activating** a build is one database transaction: lock the game row, check the build is `READY` and
+  belongs to the game, set `active_build_id`, write the audit log. Then refresh the game's website cache tag.
+- **Rollback is the same action** with an older build id. There is no separate rollback mechanism.
+- Publishing a *game* (making its page public) is a separate action from activating a *build*.
+
+## Why
+
+- The switch is truly atomic: at any instant the game has exactly one active build.
+- Files can be cached for a year with `immutable`, because a URL's content never changes.
+- A visitor who is already playing keeps loading the old build's files; nothing breaks under them.
+- Rollback is instant and needs no file copying.
+- Uploading and processing a new build cannot affect the live game by construction.
+- Two admins activating at once are serialised by the row lock.
+
+## Options we considered
+
+| Option | Good | Bad |
+|---|---|---|
+| Immutable prefixes + pointer column (chosen) | Atomic, cache-friendly, instant rollback | Old builds use storage until cleaned up |
+| A stable URL (`/current/…`) whose files are replaced | One URL forever | Not atomic; CDN and browser caches serve mixed versions; rollback means re-uploading |
+| A pointer file in storage (`active-build-reference`) read by the proxy | Works without the database | A second source of truth; needs cache control on the pointer; harder to make transactional with the audit log |
+| Copy the build to a "live" prefix on publish | Simple URL | Slow for large builds; not atomic; doubles storage |
+
+## Consequences
+
+- The game page must get the current build id from the API. The website's cache for that game is refreshed
+  on every activation, and the `/play` endpoint has a short cache time.
+- Old builds accumulate. A retention job keeps the newest N inactive builds and deletes the rest; the active
+  build can never be deleted.
+- Because the game key (not the build id) is the origin, a game keeps its browser storage (saved progress in
+  `localStorage`) across versions and rollbacks.
+- The spec's `active-build-reference` in storage is replaced by the database column.
+
+## When to revisit
+
+If builds must be promoted gradually (for example 10% of visitors on the new version), the pointer would
+become a small table of weighted pointers. That would be a new decision.

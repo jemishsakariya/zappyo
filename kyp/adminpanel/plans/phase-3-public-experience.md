@@ -1,0 +1,156 @@
+# Phase 3 — Public Gaming Experience · Admin panel
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Admin panel |
+| **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+Phase 3 is mostly public-website work. The admin panel's part is small but important: admins get the
+controls that decide **what the public site shows** — homepage sections, curated collections, featured games
+and manual ordering — so nothing on the homepage is hardcoded.
+
+## Read first
+
+- [../screens.md](../screens.md) — Website and Catalogue sections
+- [../conventions.md](../conventions.md), [../ui-ux.md](../ui-ux.md)
+- [../../frontend/README.md](../../frontend/README.md) — what the public site reads from these settings
+- [../../backend/api-design.md](../../backend/api-design.md)
+- [../../plans/phase-3-public-experience.md](../../plans/phase-3-public-experience.md) — the phase overview
+
+## In scope / Out of scope
+
+- **In:** game picker, homepage sections editor, collections, featured toggle and homepage placement on
+  games, featured categories check, "View on site" links, end-to-end checks that admin changes reach the
+  public site.
+- **Out:** navigation and footer editors (Phase 4). Promotional banners and ad placements on the homepage
+  (Phase 5). Player account management screens — not planned; add a plan step first if the owner wants them.
+
+## Steps
+
+### Building block
+
+- [ ] **P3-AD-01 — Game picker**
+  - **Do:** Build the game picker dialog: search published games (option to include drafts), filter by
+    category, multi-select, shows what is already selected. Returns an ordered list.
+  - **Where:** `components/pickers/game-picker.tsx`
+  - **Depends on:** Phase 2 games list endpoint.
+  - **Done when:** the picker can be dropped into any form to choose one or many games.
+  - **Tests:** component — search debounce, already-selected items are marked, selection limit respected,
+    keyboard use.
+
+### Homepage
+
+- [ ] **P3-AD-02 — Homepage sections list**
+  - **Do:** Build `/homepage`: sections in their public order with drag to reorder, show/hide switch, title,
+    type and source summary ("Trending · automatic · 20 games").
+  - **Where:** `features/homepage/`, `app/(panel)/homepage/`
+  - **Depends on:** Phase 2 `SortableList`; backend homepage-sections endpoints.
+  - **Done when:** order and visibility changes are saved and shown on the public homepage.
+  - **Tests:** component — four states, reorder saves, toggle saves, gated by `homepage.manage`.
+
+- [ ] **P3-AD-03 — Homepage section editor**
+  - **Do:** Dialog to add or edit a section: title, section type (featured, trending, most played, new games,
+    popular categories, recommended, category row, collection row, custom list, intro text), source
+    (automatic rule or hand-picked games through the game picker), item limit, visibility. Field set changes
+    with the type. Section types come from the API, not from a hardcoded list.
+  - **Where:** `features/homepage/components/homepage-section-dialog.tsx`
+  - **Depends on:** P3-AD-01, P3-AD-02
+  - **Done when:** each section type can be created, edited and removed.
+  - **Tests:** component — fields follow the chosen type; a manual section needs at least one game; removing
+    a section asks for confirmation.
+
+### Collections
+
+- [ ] **P3-AD-04 — Collections list**
+  - **Do:** Build `/collections` table: title, slug, number of games, visibility, updated.
+  - **Where:** `features/collections/`, `app/(panel)/collections/`
+  - **Depends on:** Phase 1 `DataTable`; backend collections endpoints.
+  - **Done when:** the list filters and pages on the server.
+  - **Tests:** component — four states, gated by `collections.manage`.
+
+- [ ] **P3-AD-05 — Collection editor**
+  - **Do:** Form: title, slug, description (rich text), cover image, visibility, and the ordered games list
+    (add with the game picker, drag to reorder, remove). Delete with confirm.
+  - **Where:** `features/collections/components/collection-form.tsx`
+  - **Depends on:** P3-AD-01, P3-AD-04
+  - **Done when:** a collection page on the public site shows the games in the chosen order.
+  - **Tests:** component — reorder and remove save; duplicate slug error; a hidden game in the list is marked
+    as "not visible to players".
+
+### Featured and ordering
+
+- [ ] **P3-AD-06 — Featured and homepage placement on games**
+  - **Do:** Add to the game Publication tab: featured toggle, homepage placement (which hand-picked sections
+    include this game) and manual sort order. Add a quick "Feature / Unfeature" row action and a Featured
+    filter to the games list.
+  - **Where:** `features/games/`
+  - **Depends on:** P3-AD-03; backend fields.
+  - **Done when:** featuring a game from the list changes the public homepage.
+  - **Tests:** component — toggle gated by `games.publish`; an unpublished game cannot be featured and says why.
+
+- [ ] **P3-AD-07 — Featured categories check**
+  - **Do:** Confirm the category featured flag and order from Phase 2 drive the public sidebar and the
+    "Popular categories" section. Add a note on the categories screen saying where featured categories appear.
+  - **Where:** `features/categories/`
+  - **Depends on:** Phase 2 categories.
+  - **Done when:** the note exists and the end-to-end check below passes.
+  - **Tests:** covered by P3-AD-09.
+
+### Links to the public site
+
+- [ ] **P3-AD-08 — "View on site" links and freshness note**
+  - **Do:** Add "View on site" to published games, categories and collections (opens the public URL in a new
+    tab, built from the configured public site address). After a change that affects the public site, the
+    success toast says "Saved. The website updates within a few seconds."
+  - **Where:** `components/layout/page-header.tsx`, `lib/routes.ts` (public URL helpers)
+  - **Depends on:** frontend Phase 3 routes exist.
+  - **Done when:** every published item has a working link; unpublished items have none.
+  - **Tests:** unit — public URL helpers; component — link hidden for unpublished items.
+
+### End-to-end
+
+- [ ] **P3-AD-09 — Phase 3 end-to-end suite**
+  - **Do:** Tests that cross to the public site: reorder and hide a homepage section; hand-pick games for a
+    section; create a collection and open its public page; feature a game; feature a category. Complete the
+    public half of scenarios 7 and 11–12 (published game is reachable; hidden game is not). Extend the role
+    matrix. Accessibility scan of new screens.
+  - **Where:** `tests/e2e/admin/`
+  - **Depends on:** all steps above; frontend Phase 3 homepage and listing pages.
+  - **Done when:** the suite passes in CI.
+  - **Tests:** this step is the tests.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Public URL helpers, section-type field rules | Vitest |
+| Integration | Homepage sections and collections against the real API (through the end-to-end environment) | Playwright |
+| End-to-end | Admin change → public site result for sections, collections, featured games and categories | Playwright |
+| Manual checks | Drag and drop with keyboard; both themes | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md).
+
+## Docs to update when this plan is finished
+
+- [../screens.md](../screens.md) — final list of homepage section types.
+- [../README.md](../README.md), [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

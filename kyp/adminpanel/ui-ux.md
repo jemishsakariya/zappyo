@@ -92,7 +92,7 @@ Use the spacing scale from the design system. These are the admin defaults:
 ## 4. Tables
 
 - Built with the shared `DataTable`. See [conventions.md](./conventions.md) for behaviour.
-- **Toolbar above the table:** search on the left, filters next to it, view options and export on the right.
+- **Toolbar above the table:** search on the left, filters next to it, view options on the right.
   Active filters show as removable chips with a "Clear all" link.
 - **Header row** is sticky. Sortable headers show an arrow; the sorted one is highlighted.
 - **Cells:** text left-aligned, numbers right-aligned with tabular digits, dates in one short format

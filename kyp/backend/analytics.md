@@ -1,0 +1,206 @@
+# Analytics
+
+First-party analytics for Zappyo: what we record, how it is stored cheaply, and how popularity and trending
+are calculated. We use PostgreSQL with daily summary tables, not a separate analytics system
+([BE-0006](./decisions/BE-0006-analytics-buffer-and-daily-summaries.md)).
+
+> **Status:** planned. Built in Phase 7. A small part (counting successful game loads for popularity) is
+> needed earlier; Phase 3 uses simple placeholders described in section 8.
+
+## 1. Principles
+
+1. **Privacy first.** We collect the minimum needed to run the site. No raw IP addresses, no cross-site
+   tracking, no selling of data.
+2. **Honest numbers.** A page view, an iframe load, a play-button click and real gameplay are four different
+   things and are stored as four different events.
+3. **Never slow the site.** The ingestion endpoint answers at once. Writing happens in the background.
+4. **Platform numbers and provider numbers are separate.** What we measure ourselves is never mixed with
+   revenue numbers reported by ad providers, and we never invent revenue.
+5. **Legitimate activity only.** Bots and abuse are filtered before numbers reach reports or rankings.
+
+## 2. Events
+
+Event names are snake_case and fixed in `packages/validation`. Unknown names are refused.
+
+| Event | Sent when | Sent by | Main properties |
+|---|---|---|---|
+| `page_view` | A public page is shown | Website | `path`, `pageType`, `referrerHost` |
+| `game_player_load` | The game player component appears on a game page (before Play) | Website | `gameId` |
+| `game_play_click` | The visitor presses Play | Website | `gameId` |
+| `game_launch_attempt` | The player starts loading the game frame | Website | `gameId`, `buildId`, `adapter` |
+| `game_load_success` | The game reports ready (SDK) or the frame finished loading (no SDK) | Website | `gameId`, `buildId`, `loadMs`, `signal` (`SDK_READY` or `FRAME_LOAD`) |
+| `game_load_failure` | Timeout or error while loading | Website | `gameId`, `buildId`, `reason` |
+| `game_session_end` | The visitor leaves the game or the page | Website | `gameId`, `durationSeconds` |
+| `game_started` / `game_over` / `game_completed` | The game reports it through the SDK | Website (relayed from the SDK) | `gameId` |
+| `favorite_added` / `favorite_removed` | Favorite toggled | Website | `gameId` |
+| `rating_set` | Like or dislike set | API (on the rating endpoint) | `gameId`, `value` |
+| `search_performed` | A search is run | API (on the search endpoint) | `query`, `resultCount` |
+| `category_view` | A category page is shown | Website | `categoryId` |
+| `ad_slot_rendered` | A placement tried to show an ad | Website | `placementKey`, `filled` |
+| `game_report_submitted` | A problem report is sent | API | `gameId`, `reason` |
+
+Notes:
+
+- `game_load_success` with `signal = FRAME_LOAD` only proves the frame loaded, not that the game works. Reports
+  show the two signals separately.
+- Session length without the SDK is measured by the website (time between launch and leaving) and is labelled
+  as an estimate.
+- `game_completed` exists only for SDK games.
+- `ad_slot_rendered` is our own count of slots, **not** an ad impression. Real impressions come only from the
+  provider.
+
+## 3. Ingestion
+
+```mermaid
+flowchart LR
+    B[Browser] -- small batch --> A[POST /v1/analytics/events]
+    A -- validate, filter, enrich --> R[(Redis list: analytics buffer)]
+    R -- every 10 s --> W[flush-event-buffer job]
+    W -- bulk insert --> E[(analytics_events)]
+    E -- hourly and nightly --> D[rollup-daily-statistics job]
+    D --> S[(daily statistics tables)]
+    S -- every 30 min --> T[compute-trending job] --> G[(games.trending_score, popularity_score)]
+```
+
+`POST /v1/analytics/events`:
+
+- Body: up to 20 events. Each has `name`, `occurredAt`, `properties`. The whole body is validated with Zod;
+  one bad event rejects only that event.
+- The API adds what the browser must not decide: device class (from the user agent), country (from the
+  CDN's country header when present), traffic source (from the referrer host and campaign parameters), the
+  visitor hash and the bot flag.
+- It pushes the events onto a Redis list and answers `202` with an empty body. It does not touch Postgres.
+- It is rate limited per visitor and per IP.
+- The website sends events with `navigator.sendBeacon` or a keep-alive fetch, so leaving the page does not
+  lose the last event.
+- If Redis is unavailable, events are dropped and a counter is logged. Analytics never breaks the site.
+
+`flush-event-buffer` takes up to a few thousand events from the list and bulk-inserts them. If the insert
+fails, the batch goes back to the list.
+
+## 4. Visitor identity and privacy
+
+| Topic | Rule |
+|---|---|
+| IP address | Used in memory for rate limiting and bot checks. **Never stored.** Where a trace is needed (audit, abuse) we store a salted hash. |
+| Visitor hash | A hash of a random first-party id and a salt that changes every day. It lets us count unique visitors per day but cannot follow a person across days. |
+| Player accounts | Analytics events are **not** linked to a player account id. |
+| Country | Country code only, from the CDN header. No city, no coordinates. |
+| Search queries | Stored lower-cased and trimmed, capped in length. Queries that look like an email address or a long number are not stored. |
+| Consent | The `consent` and `analytics` settings decide what runs before consent. The default is to run only the strictly necessary first-party counting without the visitor id until consent is given where the law requires it. The exact rule per region needs legal review before launch. |
+| Do Not Track / Global Privacy Control | Respected: no visitor id is set. |
+| Retention | Raw events 90 days (setting). Daily summaries are kept. |
+| Google Analytics | Optional, loaded by the website only after consent. The backend only stores its measurement id as a setting. |
+
+## 5. Bot and abuse filtering
+
+Basic and honest, not perfect.
+
+| Filter | Action |
+|---|---|
+| Known bot and crawler user agents; headless browser markers | Event stored with `is_suspected_bot = true`, left out of every summary |
+| Bot signal from the CDN, where our plan provides one | Same |
+| No visitor id and no plausible browser headers | Dropped |
+| More than a set number of launches of the same game by one visitor per hour | Extra events ignored for popularity |
+| More than a set number of events per visitor per minute | Rate limited (`429`) |
+| Events older than 24 hours or dated in the future | Dropped |
+| One visitor's share of a game's daily plays above a cap | Counted up to the cap only |
+
+All thresholds are settings. Rankings count **unique visitors per game per day**, not raw events, so reloading
+a page does not push a game up.
+
+## 6. Daily summary tables
+
+`rollup-daily-statistics` rebuilds one date at a time from raw events, in one transaction that deletes and
+re-inserts that date's rows. It can be rerun safely.
+
+| Table | One row per | Measures |
+|---|---|---|
+| `game_daily_statistics` | date × game × device × country × traffic source | page views, player loads, launch attempts, successful loads, failed loads, load time sum and count, sessions, session seconds, completions, favorites added, likes, dislikes, unique visitors |
+| `site_daily_statistics` | date × device × country × traffic source | page views, unique visitors, searches, game launches, new player accounts |
+| `search_query_daily_statistics` | date × normalised query | searches, searches with zero results |
+
+- "Today so far" is refreshed every hour. Yesterday is finalised shortly after midnight UTC.
+- The final run for a date adds that date's successful loads to `games.plays_count`. A marker per date makes
+  sure this happens exactly once.
+- Reports read only the summary tables, never raw events, so they stay fast as traffic grows.
+- Averages are calculated from sums and counts at read time (average load time = `load_time_ms_sum /
+  load_time_count`).
+- Low-volume country rows are grouped as `OTHER` to keep the tables small.
+
+## 7. Reports
+
+All report endpoints need `analytics.view`, take a date range (maximum 366 days) and read summaries.
+
+| Filter | Supported |
+|---|---|
+| Date range | Yes, on every report |
+| Game | Yes |
+| Category | Yes (through the game's categories) |
+| Device | Yes |
+| Country | Yes, where permitted by the privacy settings |
+| Traffic source | Yes |
+| Game type | Yes (through the game) |
+
+Reports show failure rate (`failed_loads / launch_attempts`) and average load time per game, so broken games
+are easy to find.
+
+## 8. Popularity and trending
+
+Both scores are stored on the game (`popularity_score`, `trending_score`) and recalculated by
+`compute-trending`. Lists sort by these columns, which are indexed.
+
+**Most played** — all-time `plays_count`.
+
+**Popular** — legitimate plays in a recent window:
+
+```text
+popularity_score = sum of unique visitors with a successful load, over the last P days
+                   (P = 30 by default)
+```
+
+**Trending** — recent activity, weighted so newer days count more:
+
+```text
+For each of the last W days (W = 7 by default), d = 0 for today:
+
+  day_points = unique_visitors
+             + FAVORITE_WEIGHT × favorites_added      (default 3)
+             + LIKE_WEIGHT     × likes                (default 2)
+             − DISLIKE_WEIGHT  × dislikes             (default 1)
+
+  trending_score = sum over days of  day_points × 0.5 ^ (d / HALF_LIFE_DAYS)     (default half-life 2 days)
+```
+
+- All numbers in the formulas (`P`, `W`, weights, half-life, minimum plays to qualify) are settings in the
+  `analytics` group. Changing them needs no deploy.
+- A game needs a minimum number of unique visitors in the window to appear in Trending, so one visitor cannot
+  put a new game on the homepage.
+- Only `PUBLISHED`, not disabled games are scored.
+- Admins can still pin games by hand through homepage sections and `sort_order`; that is separate from the
+  scores.
+
+**Before Phase 7 exists**, Phase 3 lists use: `published_at` for New, and manual `sort_order` then
+`published_at` for Popular and Trending. This is stated in the Phase 3 plan so nobody mistakes it for real
+ranking.
+
+## 9. Dashboard numbers
+
+`GET /v1/admin/dashboard` combines:
+
+| Number | Source |
+|---|---|
+| Games by status; pending submissions | Live counts (indexed) |
+| Game launches, active visitors, popular games | Summary tables for the chosen range |
+| Processing jobs, failed uploads | `game_builds` and queue state |
+| Storage usage | The last `measure-storage-usage` result |
+| Recent activity | `audit_logs` |
+| Advertising performance and revenue | `ad_reporting_snapshots`. **Empty and labelled "waiting for provider approval"** until providers approve the site |
+
+## 10. Tests
+
+- Unit: event validation, enrichment (device, source), bot rules, the trending and popularity formulas with
+  fixed inputs, query normalisation.
+- Integration: ingest → flush → rollup gives the expected summary rows; rerunning a rollup changes nothing;
+  `plays_count` is added exactly once; suspected-bot events are left out; reports respect every filter.
+- Load (Phase 8): ingestion keeps answering quickly at the target rate.

@@ -1,0 +1,39 @@
+# Backend Decisions
+
+Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/database`,
+`packages/validation`, `packages/storage`).
+
+- The rules for when and how to write a decision, the status values and the **template** are in
+  [../../decisions/README.md](../../decisions/README.md). Use that template exactly.
+- File name: `BE-NNNN-short-title.md`. Numbers go up by one and are never reused.
+- A decision that affects more than the backend belongs in the root `decisions/` folder instead.
+
+## Index
+
+| # | Decision | Status |
+|---|---|---|
+| [BE-0001](./BE-0001-route-service-repository-layers.md) | Every module has three layers: route → service → repository | Proposed |
+| [BE-0002](./BE-0002-separate-admin-and-player-accounts.md) | Admin accounts and player accounts are separate tables, sessions and cookies | Proposed |
+| [BE-0003](./BE-0003-sessions-in-postgres-with-redis-cache.md) | Sessions are stored in PostgreSQL and cached in Redis | Proposed |
+| [BE-0004](./BE-0004-staged-resumable-build-processing.md) | Build processing is one staged, resumable BullMQ job | Proposed |
+| [BE-0005](./BE-0005-atomic-active-build-pointer.md) | Publishing a version and rolling back are one atomic pointer change | Proposed |
+| [BE-0006](./BE-0006-analytics-buffer-and-daily-summaries.md) | Analytics events are buffered, then summarised into daily tables in PostgreSQL | Accepted |
+| [BE-0007](./BE-0007-proxy-served-game-files-and-preview-token.md) | The proxy serves game files from storage; previews need a signed token | Proposed |
+
+`Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
+before the phase that depends on it starts.
+
+## Project-wide decisions the backend builds on
+
+| # | Decision |
+|---|---|
+| [0002](../../decisions/0002-modular-monolith-in-a-monorepo.md) | Modular monolith in one monorepo |
+| [0003](../../decisions/0003-fastify-instead-of-nestjs.md) | Fastify 5 instead of NestJS |
+| [0004](../../decisions/0004-garage-storage-with-keys-only.md) | Garage storage, keys only in the database |
+| [0005](../../decisions/0005-game-isolation-subdomain-per-game.md) | A subdomain per game on a separate game domain |
+| [0006](../../decisions/0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract |
+| [0007](../../decisions/0007-self-built-session-auth.md) | Self-built session authentication |
+| [0008](../../decisions/0008-same-origin-api-through-the-proxy.md) | Same-origin API through the proxy |
+| [0009](../../decisions/0009-postgres-full-text-search-first.md) | PostgreSQL full-text search first |
+| [0011](../../decisions/0011-monitoring-and-ad-reports-come-later.md) | Monitoring and ad reports come later |
+| [0013](../../decisions/0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids and random game keys |

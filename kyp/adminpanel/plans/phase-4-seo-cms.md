@@ -1,0 +1,234 @@
+# Phase 4 — SEO and CMS · Admin panel
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Admin panel |
+| **Depends on** | Admin Phase 3 done. Backend Phase 4 (SEO metadata, redirects, robots, sitemap, reports, CMS pages and revisions, blog, FAQs, navigation). |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+Admins manage everything search engines and readers see beyond the games themselves: SEO defaults and
+per-item SEO fields, redirects, robots and indexing rules, CMS pages with revisions and scheduling, the blog,
+FAQs, and the header, sidebar and footer menus. No link or policy page is hardcoded in the website.
+
+## Read first
+
+- [../screens.md](../screens.md) — Website and SEO sections
+- [../conventions.md](../conventions.md), [../ui-ux.md](../ui-ux.md), [../security.md](../security.md) (sections 7 and 9)
+- [../../backend/api-design.md](../../backend/api-design.md)
+- [../../frontend/README.md](../../frontend/README.md) — how the public site uses this content
+- [../../plans/phase-4-seo-cms.md](../../plans/phase-4-seo-cms.md) — the phase overview
+
+## In scope / Out of scope
+
+- **In:** reusable SEO fields card and search preview; SEO tab on games; SEO fields on categories, tags,
+  collections, pages and posts; SEO settings; redirects; robots, indexing rules and sitemap status; missing
+  metadata and broken links reports; CMS pages, revisions, scheduling, preview; blog posts, categories, tags,
+  authors; FAQ groups plus game and category FAQs; navigation menus.
+- **Out:** consent and analytics integrations beyond storing an identifier (Phases 5 and 7). Multilingual
+  content editing — the data model is ready for it, but no translation screens are planned yet.
+
+## Steps
+
+### SEO building blocks
+
+- [ ] **P4-AD-01 — SEO fields card and search preview**
+  - **Do:** Build the reusable `SeoFieldsCard`: meta title and description with character counters and
+    recommended lengths, canonical URL, Open Graph title and description, social image (media picker),
+    index/noindex switch, structured-data options where the item type has them. Build `SearchPreview` that
+    shows how the result may look, using the title template from settings.
+  - **Where:** `features/seo/components/seo-fields-card.tsx`, `search-preview.tsx`
+  - **Depends on:** Phase 1 form blocks, Phase 2 media picker; backend SEO metadata shape.
+  - **Done when:** the card can be added to any form with one line.
+  - **Tests:** component — counters and over-length warnings; empty fields show the default that will be
+    used; preview follows the template.
+
+- [ ] **P4-AD-02 — SEO on games, categories, tags and collections**
+  - **Do:** Add the SEO tab to the game editor. Add the SEO card to the category form and collection form.
+    Add SEO fields and an index switch to the tag dialog (tags default to noindex until they have enough
+    content). Save is allowed with `seo.manage` or the item's own edit permission.
+  - **Where:** `features/games/`, `features/categories/`, `features/tags/`, `features/collections/`
+  - **Depends on:** P4-AD-01
+  - **Done when:** SEO values saved here appear in the public page's metadata.
+  - **Tests:** component — an SEO Manager can save the SEO tab but not the Basic tab; noindex switch state
+    is shown in the list as a small marker.
+
+### SEO management
+
+- [ ] **P4-AD-03 — SEO settings**
+  - **Do:** Build `/seo/settings`: default title template, default meta description, default social image,
+    canonical domain, Search Console verification value, analytics integration identifier. Identifiers are
+    validated by pattern; no script fields.
+  - **Where:** `features/seo/`, `app/(panel)/seo/settings/`
+  - **Depends on:** Phase 1 form blocks; backend SEO settings endpoints.
+  - **Done when:** changing the title template changes the search preview everywhere.
+  - **Tests:** component — template must contain the title placeholder; invalid identifier rejected.
+
+- [ ] **P4-AD-04 — Redirects**
+  - **Do:** Build `/seo/redirects`: table (from, to, type, hits, source: automatic or manual, created),
+    add/edit dialog, delete. Show warnings from the API for loops, chains and a "from" path that is a live page.
+  - **Where:** `features/seo/` (redirects), `app/(panel)/seo/redirects/`
+  - **Depends on:** Phase 1 `DataTable`; backend redirects endpoints.
+  - **Done when:** a manual redirect works on the public site; a slug change creates an automatic one that
+    appears in the table.
+  - **Tests:** component — loop and chain warnings; paths must start with `/`; gated by `redirects.manage`.
+
+- [ ] **P4-AD-05 — Robots, indexing rules and sitemap status**
+  - **Do:** Build `/seo/robots`: plain-text robots editor with validation and a live preview of the final
+    file; indexing rules per page type (search results, tag pages, filtered lists); sitemap status card (last
+    built, URL count, errors) with **Rebuild now**. Confirm dialog before saving a rule that blocks the whole site.
+  - **Where:** `features/seo/` (robots), `app/(panel)/seo/robots/`
+  - **Depends on:** backend robots and sitemap endpoints.
+  - **Done when:** the public `robots.txt` matches the preview.
+  - **Tests:** component — "Disallow: /" for all agents needs typed confirmation; invalid syntax is flagged
+    with the line number.
+
+- [ ] **P4-AD-06 — Missing metadata report**
+  - **Do:** Build `/seo/missing-metadata`: published items with a missing or too-long title, description or
+    social image, filter by item type and problem, each row links to the right editor tab.
+  - **Where:** `features/seo/` (reports), `app/(panel)/seo/missing-metadata/`
+  - **Depends on:** P4-AD-02; backend report endpoint.
+  - **Done when:** fixing an item removes it from the report.
+  - **Tests:** component — four states, including the pleasant empty state "Nothing is missing".
+
+- [ ] **P4-AD-07 — Broken internal links report**
+  - **Do:** Build `/seo/broken-links`: source item, broken target, reason (not found, unpublished), last
+    checked, link to edit the source. "Check again" action.
+  - **Where:** `features/seo/` (reports), `app/(panel)/seo/broken-links/`
+  - **Depends on:** backend link-check job and endpoint.
+  - **Done when:** a link to a hidden game appears in the report and disappears after it is fixed.
+  - **Tests:** component — four states; "Check again" shows progress and refreshes.
+
+### CMS pages
+
+- [ ] **P4-AD-08 — Pages list**
+  - **Do:** Build `/pages` table: title, slug, status, in header/footer, updated, updated by. Filter by status.
+  - **Where:** `features/pages/`, `app/(panel)/pages/`
+  - **Depends on:** Phase 1 `DataTable`; backend pages endpoints.
+  - **Done when:** list works with server paging and filters.
+  - **Tests:** component — four states, status badges use the content status mapping.
+
+- [ ] **P4-AD-09 — Page editor**
+  - **Do:** Form: title, slug, rich text with headings, images, links and tables, SEO card, header and footer
+    visibility. Actions: Save draft, Preview (opens the public site's draft preview with a short-lived
+    token), Publish, Unpublish, Schedule. Starter templates for the policy pages carry a visible notice
+    "Template — needs legal review before publishing".
+  - **Where:** `features/pages/components/page-form.tsx`, `app/(panel)/pages/[pageId]/`
+  - **Depends on:** P4-AD-01, Phase 2 rich-text editor (enable the table tool); backend preview token for content.
+  - **Done when:** a page can go draft → preview → publish → unpublish, and be scheduled.
+  - **Tests:** component — status actions offered per status; schedule must be in the future; slug-change
+    warning on a published page.
+
+- [ ] **P4-AD-10 — Revisions**
+  - **Do:** Build the reusable revision history: list of revisions (who, when), view one, compare with the
+    current version, restore with confirm. Used by pages and blog posts.
+  - **Where:** `components/revisions/`, `app/(panel)/pages/[pageId]/revisions/`
+  - **Depends on:** P4-AD-09; backend revisions endpoints.
+  - **Done when:** restoring a revision creates a new revision and updates the editor.
+  - **Tests:** component — compare view marks added and removed text; restore asks first; a restore after
+    someone else saved hits the stale-update dialog.
+
+### Blog
+
+- [ ] **P4-AD-11 — Blog posts list**
+  - **Do:** Build `/blog/posts` table: title, author, category, status, published date. Filters: status,
+    category, author.
+  - **Where:** `features/blog/`, `app/(panel)/blog/posts/`
+  - **Depends on:** Phase 1 `DataTable`; backend blog endpoints.
+  - **Done when:** list works with server paging and filters.
+  - **Tests:** component — four states, gated by `blog.manage`.
+
+- [ ] **P4-AD-12 — Blog post editor**
+  - **Do:** Form: title, slug, excerpt, rich text, featured image, author, categories, tags, related
+    articles (picker), SEO card. Internal link picker in the editor toolbar to link games and categories.
+    Show calculated reading time and the generated table of contents (read-only). Draft, Preview, Publish,
+    Schedule. Revisions through P4-AD-10.
+  - **Where:** `features/blog/components/post-form.tsx`, `components/pickers/internal-link-picker.tsx`
+  - **Depends on:** P4-AD-01, P4-AD-10, P4-AD-13
+  - **Done when:** a published post appears on the public blog with its links working (spec scenario 18).
+  - **Tests:** component — internal link picker inserts a link to a published game; a post needs an author
+    and a featured image to publish.
+
+- [ ] **P4-AD-13 — Blog categories, tags and authors**
+  - **Do:** Three small tables with dialog editors. Authors: name, slug, bio, photo. Delete is blocked while
+    in use, with the count shown.
+  - **Where:** `features/blog/` (taxonomy, authors), `app/(panel)/blog/categories|tags|authors/`
+  - **Depends on:** Phase 1 building blocks.
+  - **Done when:** all three can be managed and chosen in the post editor.
+  - **Tests:** component — duplicate name errors; blocked delete message.
+
+### FAQs
+
+- [ ] **P4-AD-14 — FAQ editor building block and global FAQs**
+  - **Do:** Build `FaqEditor` (ordered questions with rich-text answers, show/hide, reorder). Build `/faqs`:
+    FAQ groups (global, developer, custom groups) each using the editor.
+  - **Where:** `components/faq-editor/`, `features/faqs/`, `app/(panel)/faqs/`
+  - **Depends on:** Phase 2 sortable and rich-text blocks; backend FAQ endpoints.
+  - **Done when:** questions can be added, edited, reordered and hidden per group.
+  - **Tests:** component — empty question or answer is rejected; reorder saves; hidden items are marked.
+
+- [ ] **P4-AD-15 — Game and category FAQs**
+  - **Do:** Add `FaqEditor` to the game Content tab and to the category form.
+  - **Where:** `features/games/`, `features/categories/`
+  - **Depends on:** P4-AD-14
+  - **Done when:** a game FAQ appears on the public game page.
+  - **Tests:** component — gated by the host form's permission.
+
+### Navigation
+
+- [ ] **P4-AD-16 — Navigation menus**
+  - **Do:** Build `/navigation` with tabs for Header, Sidebar and Footer. Footer has sections. Items: internal
+    link (pick a page, category, collection or fixed route), external link (https only), social link. Drag to
+    reorder, show/hide, rename. Warn when an item points to something unpublished.
+  - **Where:** `features/navigation/`, `app/(panel)/navigation/`
+  - **Depends on:** Phase 2 sortable tree; backend navigation endpoints.
+  - **Done when:** the public header, sidebar and footer follow the menus.
+  - **Tests:** component — external link must be https; unpublished-target warning; reorder saves.
+
+### End-to-end
+
+- [ ] **P4-AD-17 — Phase 4 end-to-end suite**
+  - **Do:** Spec scenarios 18 (publish a blog post) and 20 (sitemap and metadata update after publish,
+    unpublish and slug change). Also: edit and publish a CMS page and restore a revision; add a footer link
+    and see it on the public site; create a redirect and follow it. Extend the role matrix (Content Manager,
+    SEO Manager). Accessibility scan of new screens.
+  - **Where:** `tests/e2e/admin/`
+  - **Depends on:** all steps above; frontend Phase 4 pages.
+  - **Done when:** the suite passes in CI.
+  - **Tests:** this step is the tests.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Title template preview, length rules, redirect path rules | Vitest |
+| Integration | Content status changes, revisions, redirects and menus against the real API (through the end-to-end environment) | Playwright |
+| End-to-end | Scenarios 18 and 20; CMS page with revision restore; navigation; redirects; role matrix | Playwright |
+| Manual checks | Long page with tables and images in the editor; both themes; keyboard use of the editor toolbar | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md),
+      [../security.md](../security.md) (final allowed rich-text elements).
+
+## Docs to update when this plan is finished
+
+- [../security.md](../security.md) — the exact list of rich-text elements allowed per content type.
+- [../folder-structure.md](../folder-structure.md) — new shared components (`revisions`, `faq-editor`).
+- [../README.md](../README.md), [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

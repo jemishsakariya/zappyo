@@ -1,0 +1,33 @@
+# Frontend Decisions
+
+Decisions that affect only the public website and the frontend packages (`apps/web`, `packages/ui`,
+`packages/game-adapters`, `packages/game-sdk`, `packages/ad-providers`).
+
+- **Rules, status values and the template** are in the root
+  [../../decisions/README.md](../../decisions/README.md). Use that template exactly.
+- File names: `FE-NNNN-short-title.md`. Numbers go up by one and are never reused.
+- A decision that affects more than the frontend belongs in the root `kyp/decisions/` folder instead.
+
+## Index
+
+| # | Decision | Status |
+|---|---|---|
+| [FE-0001](./FE-0001-prototype-is-the-visual-source-of-truth.md) | The owner's prototype is the visual source of truth | Accepted |
+| [FE-0002](./FE-0002-design-tokens-as-css-variables.md) | Design tokens are CSS variables exposed through the Tailwind v4 theme | Proposed |
+| [FE-0003](./FE-0003-server-components-by-default.md) | Server components by default, with small client islands | Proposed |
+| [FE-0004](./FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md) | A game loads only on Play, inside a sandboxed iframe on the game domain | Accepted |
+| [FE-0005](./FE-0005-anonymous-favorites-in-local-storage.md) | Anonymous favorites and recently played live in localStorage, with optional account sync | Accepted |
+| [FE-0006](./FE-0006-url-state-instead-of-a-global-store.md) | URL state first; no global state library | Proposed |
+| [FE-0007](./FE-0007-real-page-urls-for-pagination.md) | Lists are paginated with real page URLs; infinite scroll is only an enhancement | Accepted |
+
+`Proposed` decisions are the working default. The owner can change them. They should be confirmed before
+the phase that depends on them starts (all of the ones above are needed in Phase 1).
+
+## Related project-wide decisions
+
+| # | Decision |
+|---|---|
+| [0005](../../decisions/0005-game-isolation-subdomain-per-game.md) | Serve every game from its own subdomain on a separate game domain |
+| [0006](../../decisions/0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract |
+| [0008](../../decisions/0008-same-origin-api-through-the-proxy.md) | Browsers reach the API through the same origin as the page |
+| [0013](../../decisions/0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids and a random, permanent game key |

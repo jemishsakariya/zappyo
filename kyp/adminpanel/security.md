@@ -206,8 +206,8 @@ Actions that must always appear in the audit log:
 - **Source maps** are not served publicly in production.
 - **Development helpers** (the `/api` rewrite in `next.config.ts`, any debug panel) are switched off in
   production builds.
-- **Clipboard and downloads:** exporting data (CSV) is an explicit action that needs the view permission of
-  that data; exports never include secrets.
+- **Data exports** are not planned. If one is added later, it must be an explicit action that needs the view
+  permission of that data, and it must never include secrets.
 
 ## 14. Security checklist for a new admin screen
 

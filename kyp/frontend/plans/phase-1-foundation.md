@@ -1,0 +1,242 @@
+# Phase 1 — Foundation · Frontend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Frontend |
+| **Depends on** | Platform steps of [the Phase 1 overview](../../plans/phase-1-foundation.md) (monorepo, tooling, Docker). Backend Phase 1 for the health, public settings and navigation resources. |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of this plan the public website exists as a running Next.js app with the Zappyo look: design
+tokens taken from the prototype, base UI components, the header / sidebar / footer shell in dark and light,
+a typed API client, and proper not-found and error pages. No game features yet.
+
+## Read first
+
+- [../README.md](../README.md)
+- [../ui-ux-design-system.md](../ui-ux-design-system.md)
+- [../prototype-reference.md](../prototype-reference.md) (section 1, the shell)
+- [../folder-structure.md](../folder-structure.md)
+- [../conventions.md](../conventions.md)
+- [../routing-and-rendering.md](../routing-and-rendering.md)
+- [../security.md](../security.md)
+- [../../conventions.md](../../conventions.md), [../../api-design.md](../../api-design.md)
+- Decisions [FE-0001](../decisions/FE-0001-prototype-is-the-visual-source-of-truth.md),
+  [FE-0002](../decisions/FE-0002-design-tokens-as-css-variables.md),
+  [FE-0003](../decisions/FE-0003-server-components-by-default.md),
+  [FE-0006](../decisions/FE-0006-url-state-instead-of-a-global-store.md)
+
+## In scope / Out of scope
+
+- **In:** `apps/web` skeleton, `packages/ui` tokens and base components, fonts, theme switch, API client
+  and service layer, cache tags and the internal revalidation endpoint, route helpers, security headers,
+  the layout shell, system pages, frontend test and lint tooling.
+- **Out:** the game player (Phase 2); home, lists and the game page (Phase 3); SEO metadata builders,
+  sitemaps, CMS pages (Phase 4); ads (Phase 5).
+
+## Steps
+
+### App and tooling
+
+- [ ] **P1-FE-01 — Create the `apps/web` skeleton**
+  - **Do:** Create the Next.js 16 app (App Router, React 19, strict TypeScript) as `@zappyo/web` on port
+    3000. Add `lib/config.ts` that reads and validates environment variables with Zod and fails at start
+    with a clear message. Add `/internal/health`. Use the shared TypeScript, ESLint and Prettier config.
+  - **Where:** `apps/web/` (`package.json`, `next.config.ts`, `tsconfig.json`, `app/layout.tsx`,
+    `app/internal/health/route.ts`, `lib/config.ts`).
+  - **Depends on:** platform steps for the monorepo and `packages/config`.
+  - **Done when:** the dev server starts on port 3000, the health route answers `200`, and a missing
+    required variable stops the app with its name in the message.
+  - **Tests:** unit — config accepts a valid environment; config rejects a missing or malformed variable
+    and names it. Playwright — `/internal/health` answers `200`.
+
+- [ ] **P1-FE-02 — Frontend test and lint tooling**
+  - **Do:** Set up Vitest with Testing Library (jsdom) for `apps/web` and the frontend packages. Set up
+    Playwright in `apps/web/tests` with the five projects from [../testing.md](../testing.md), axe checks
+    and screenshot comparison. Add ESLint rules: import boundaries (no `@zappyo/database` or
+    `@zappyo/storage`, features only through `index.ts`), no raw colour values or default palette classes,
+    no `dangerouslySetInnerHTML` outside the allowed files, no `console.log`.
+  - **Where:** `apps/web/vitest.config.ts`, `apps/web/playwright.config.ts`, `apps/web/tests/`,
+    `packages/config` (lint rules).
+  - **Depends on:** P1-FE-01.
+  - **Done when:** one sample unit test, one component test and one Playwright test run locally and in CI;
+    each lint rule fails on a deliberate bad example.
+  - **Tests:** the sample tests themselves; a lint fixture file per rule that must produce an error.
+
+### Design system base
+
+- [ ] **P1-FE-03 — Design tokens in `packages/ui`**
+  - **Do:** Create `@zappyo/ui`. Write `tokens.css` with every colour variable for dark and light exactly
+    as in the design system (section 3), the fixed colours, and the accent sets. Write `theme.css` with the
+    Tailwind v4 `@theme` mapping for colours, radius scale, shadows and font families. Add
+    `category-color.ts` (swatch and tint from a hue). Wire `apps/web/styles/globals.css` to import them.
+  - **Where:** `packages/ui/src/tokens/`, `apps/web/styles/globals.css`.
+  - **Depends on:** P1-FE-01.
+  - **Done when:** classes such as `bg-surf`, `text-mute`, `border-line`, `bg-acc2` work; switching
+    `data-theme` on `<html>` changes every colour; no value differs from the design system.
+  - **Tests:** unit — `category-color` returns the documented swatch and tint for a hue; a contrast test
+    computes the ratio for the documented text/background pairs in both themes and fails under AA; a
+    snapshot test compares the token values with the table in the design system.
+
+- [ ] **P1-FE-04 — Fonts and global styles**
+  - **Do:** Self-host Bricolage Grotesque (variable, 400–800) and JetBrains Mono (400, 500) with
+    `next/font`, with `swap` and size-adjusted fallbacks. Add base rules: body colours, font smoothing,
+    `box-sizing`, link colour and hover underline, scrollbar style, the `:focus-visible` ring, and
+    reduced-motion handling. Define the type-scale utilities.
+  - **Where:** `apps/web/app/layout.tsx`, `apps/web/styles/globals.css`, `packages/ui/src/tokens/theme.css`.
+  - **Depends on:** P1-FE-03.
+  - **Done when:** text renders in the right fonts with no request to a third-party font host; the focus
+    ring is visible on every focusable element; with reduced motion on, no transition runs.
+  - **Tests:** Playwright — no network request to `fonts.googleapis.com` or `fonts.gstatic.com`; computed
+    font family on `body` and on a mono label; focus ring visible on Tab; transitions disabled under
+    reduced motion.
+
+- [ ] **P1-FE-05 — Base components and the component gallery**
+  - **Do:** Add shadcn/ui to `packages/ui` and restyle with our tokens. Build the generic components from
+    the design system: `Button` (solid, soft, accent, warm; all sizes), `IconButton`, `Input`, `Textarea`,
+    `Select`, `Chip`, `TagPill`, `Badge` (NEW, HOT, TOP), `Skeleton`, `EmptyState`, `ErrorState`, `Toast`,
+    `Dialog`, `Breadcrumb`, `Pagination`, `SortSwitch`, `FaqItem`, `KeyCap`, plus the `cn` helper. Add a
+    development-only gallery page that shows each one in every state.
+  - **Where:** `packages/ui/src/components/`, `apps/web/app/internal/gallery/page.tsx` (not built in
+    production).
+  - **Depends on:** P1-FE-03, P1-FE-04.
+  - **Done when:** every listed component matches its measurements in the design system in both themes and
+    is visible in the gallery.
+  - **Tests:** component — each variant renders; `Pagination` and `SortSwitch` render real links with the
+    given `href`s and mark the current one; `FaqItem` opens and closes with the keyboard; `Dialog` traps
+    focus and closes on Esc; `Toast` is announced politely. Playwright — gallery screenshots in dark and
+    light at desktop and phone widths; axe passes on the gallery.
+
+### Data layer
+
+- [ ] **P1-FE-06 — API client and service layer**
+  - **Do:** Write `services/api-client.ts`: the only place that calls `fetch`. It picks the base URL
+    (private network on the server, `/api` in the browser), validates responses with the shared Zod
+    schemas, maps the API error format to typed errors with `code` and `requestId`, adds `X-CSRF-Token`
+    and `Idempotency-Key` where needed, and accepts cache tags. Add the first services: `settings` and
+    `navigation`.
+  - **Where:** `apps/web/services/`.
+  - **Depends on:** P1-FE-01; backend public settings and navigation resources; `@zappyo/validation`.
+  - **Done when:** a server component and a client component can both load public settings through the
+    service with full types, and an API error surfaces as a typed error.
+  - **Tests:** unit — success parses data; a response that fails the schema throws a contract error;
+    `404`, `401`, `429`, `500` map to the right error types and keep the request id; the browser base URL
+    is `/api` and the server base URL is the internal one; CSRF header is added only on state-changing
+    methods.
+
+- [ ] **P1-FE-07 — Caching approach, cache tags and the revalidation endpoint**
+  - **Do:** Choose the Next.js 16 caching API for "static with on-demand refresh" and record it in
+    [../routing-and-rendering.md](../routing-and-rendering.md) (and a decision record if the choice has
+    trade-offs). Write `lib/cache-tags.ts` with a function per tag from the routing doc. Build
+    `/internal/revalidate`: checks the shared secret in constant time, accepts only known tags, refreshes
+    them.
+  - **Where:** `apps/web/lib/cache-tags.ts`, `apps/web/app/internal/revalidate/route.ts`.
+  - **Depends on:** P1-FE-06.
+  - **Done when:** a cached page shows new settings right after the endpoint is called with the `settings`
+    tag, and not before.
+  - **Tests:** unit — each tag helper returns the documented string. Playwright/integration — wrong or
+    missing secret gets `401`; unknown tag gets `400`; a valid call refreshes a cached page.
+
+- [ ] **P1-FE-08 — Route helpers**
+  - **Do:** Write `lib/routes.ts`: one function per public URL in the routing doc, the reserved slug list,
+    and a helper that adds `page` and `sort` correctly (never `?page=1`).
+  - **Where:** `apps/web/lib/routes.ts`.
+  - **Depends on:** P1-FE-01.
+  - **Done when:** no component needs to write a URL string by hand.
+  - **Tests:** unit — every helper returns the documented path; page 1 and the default sort add no query;
+    slugs are encoded.
+
+### Shell
+
+- [ ] **P1-FE-09 — Theme switch**
+  - **Do:** Add the tiny inline script that sets `data-theme` before first paint from the saved choice or
+    the site default. Build `ThemeToggle`. Save the choice in `localStorage` (`zappyo:` prefix, validated).
+  - **Where:** `apps/web/features/theme/`.
+  - **Depends on:** P1-FE-03, P1-FE-06 (default theme from settings).
+  - **Done when:** the toggle switches the theme at once, the choice survives a reload, and there is no
+    flash of the wrong theme.
+  - **Tests:** unit — storage read ignores bad values. Playwright — toggle changes `data-theme`; the choice
+    survives reload; first paint already has the saved theme (screenshot at first frame); works with
+    JavaScript-disabled fallback to the site default.
+
+- [ ] **P1-FE-10 — Security headers and Content Security Policy**
+  - **Do:** Add the headers from [../security.md](../security.md): CSP (report-only in this phase),
+    `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Decide how the CSP for
+    inline scripts (theme script, later JSON-LD) works with static caching — nonce or hash — and record it
+    in the security doc. Make `lib/config.ts` server-only so importing it in client code fails the build.
+  - **Where:** `apps/web/middleware.ts` or `next.config.ts` headers, `apps/web/lib/`.
+  - **Depends on:** P1-FE-09.
+  - **Done when:** every HTML response carries the headers; the theme script runs under the policy with no
+    violation reported.
+  - **Tests:** Playwright — headers present with the expected directives; no CSP violation in the console
+    on the shell; framing the site from another origin is refused.
+
+- [ ] **P1-FE-11 — Layout shell: header, sidebar, footer**
+  - **Do:** Build `SiteHeader` (sidebar toggle, logo from settings, search form placeholder that submits to
+    `/search`, favorites button placeholder with reserved width, theme toggle, login button hidden unless
+    registration is on), `Sidebar` (main nav and category list from the navigation resource; open 232px /
+    rail 64px; saved state applied before paint; drawer below 640px with focus trap; background reaching
+    full page height), `SiteFooter` (columns from the navigation resource), the skip link, and the toast
+    region.
+  - **Where:** `apps/web/features/navigation/`, `apps/web/app/layout.tsx`.
+  - **Depends on:** P1-FE-05, P1-FE-06, P1-FE-08, P1-FE-09.
+  - **Done when:** the shell matches the prototype screenshots in dark, looks right in light, works with
+    the keyboard, and shows the brand **Zappyo** from settings.
+  - **Tests:** component — nav items render links from data and mark the active item; the toggle updates
+    `aria-expanded`. Playwright — shell on desktop and phone; collapse is remembered after reload; the
+    drawer opens, traps focus and closes with Esc; the sidebar background reaches the bottom of a long
+    page; skip link works; axe passes in both themes; screenshots of the shell.
+
+- [ ] **P1-FE-12 — System pages and a placeholder home**
+  - **Do:** Build `not-found.tsx` (real 404 status, search box, link home, `noindex`), `error.tsx` with
+    "Try again", `global-error.tsx`, and a route-level `loading.tsx` pattern with skeletons. Add a
+    placeholder home page that shows the shell and a short "coming soon" block, set to `noindex`.
+  - **Where:** `apps/web/app/`.
+  - **Depends on:** P1-FE-11.
+  - **Done when:** an unknown URL returns 404 with the branded page; a thrown error shows the error page
+    without a stack trace; non-production environments send `noindex`.
+  - **Tests:** Playwright — unknown URL gives status 404 and the page; a forced error shows the error page
+    and "Try again" recovers; no stack trace text in the HTML; `noindex` present outside production.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Config validation, category colours, token values and contrast, API client mapping, cache tags, route helpers, theme storage | Vitest |
+| Component | Every base component and its states; nav items; toggles | Vitest + Testing Library |
+| End-to-end | Shell on desktop and phone, theme, sidebar memory, drawer, 404, error page, headers, revalidation endpoint, no third-party fonts | Playwright |
+| Accessibility | axe on the gallery and the shell in both themes; keyboard pass on the shell | Playwright + manual |
+| Visual | Gallery and shell screenshots, dark and light | Playwright |
+| Manual checks | Compare the shell with the prototype screenshots side by side | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] The shell looks like the prototype in dark and is correct in light.
+- [ ] kyp docs updated (see below).
+
+## Docs to update when this plan is finished
+
+- [../routing-and-rendering.md](../routing-and-rendering.md) — the chosen caching API and the system routes.
+- [../security.md](../security.md) — nonce or hash decision for the CSP.
+- [../ui-ux-design-system.md](../ui-ux-design-system.md) — any value that had to change.
+- [../folder-structure.md](../folder-structure.md) — the folders that now exist.
+- [../../getting-started.md](../../getting-started.md) — how to run the website and its tests.
+- [../../tech-stack.md](../../tech-stack.md) — pinned versions.
+- [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| — | — | — |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

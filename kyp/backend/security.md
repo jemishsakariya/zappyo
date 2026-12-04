@@ -1,0 +1,212 @@
+# Backend Security
+
+The backend's security checklist. It adds detail to [../security.md](../security.md), which holds the threat
+model and the project-wide rules. Read that first.
+
+> **Status:** planned. Each item is built in the phase shown and reviewed again in Phase 8.
+
+## 1. Input validation
+
+| Rule | Detail |
+|---|---|
+| Everything is validated at the edge | Params, query, body and headers of every route have a Zod schema. Fastify refuses the request before the handler runs. |
+| Unknown fields are refused | Body schemas are strict. Extra keys are a `400`, not silently dropped. This stops mass-assignment mistakes. |
+| Sizes are bounded | Every string has a maximum length; every array a maximum item count; the JSON body has a global size limit (default 1 MB; rich-text routes get their own larger limit). |
+| Ids | UUID format checked before any query. |
+| Sorting and filtering | Field names come from an allowlist per endpoint. |
+| Job payloads | Validated when queued and again when run. |
+| Settings and JSON columns | Validated by the schema of that settings group or config before writing. |
+| Environment variables | Validated at startup. |
+| Proxy headers | `X-Forwarded-*` and the CDN's client-IP header are trusted only from the proxy's address. |
+
+### Rich text
+
+- Admin-written HTML (game descriptions, pages, blog posts, FAQ answers) is **sanitised on the server when
+  saved**, with one shared allowlist: basic formatting, headings, lists, links, images from our media
+  library, tables. No scripts, no event attributes, no `style`, no iframes, no forms.
+- Links get `rel="noopener"`; external links also `nofollow` unless marked trusted. `javascript:` and `data:`
+  URLs are removed.
+- The sanitised HTML is what the API returns. The website can render it without sanitising again, but must
+  never render unsanitised editor JSON as HTML.
+- No CMS field accepts raw third-party JavaScript. Ad and analytics tags are configured only through their
+  own validated settings.
+
+### SQL
+
+- All queries go through Prisma or parameterised tagged templates. String-built SQL is forbidden and checked
+  by lint.
+
+## 2. Rate limits
+
+Counters live in Redis. Values are defaults and are settings. A blocked request gets `429` with
+`Retry-After`.
+
+| Bucket | Applies to | Limit | Key |
+|---|---|---|---|
+| `global-public` | Every public route | 300 / minute | IP |
+| `global-admin` | Every admin route | 600 / minute | Session |
+| `admin-login` | `POST /v1/admin/auth/login`, TOTP verify | 10 / 10 minutes | IP; plus account lockout |
+| `player-login` | `POST /v1/auth/login` | 10 / 10 minutes | IP and email |
+| `register` | `POST /v1/auth/register` | 5 / hour | IP |
+| `password-reset` | Forgot and reset routes (admin and player) | 5 / hour | IP and email |
+| `search` | `/v1/search`, suggestions | 60 / minute | IP |
+| `rating` | Rating routes | 30 / minute | Visitor |
+| `analytics-ingest` | `POST /v1/analytics/events` | 120 / minute | Visitor and IP |
+| `contact` | `POST /v1/contact` | 5 / hour | IP |
+| `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
+| `submission-create` | `POST /v1/submissions` | 3 / day | IP and email |
+| `submission-upload` | Submission upload routes | 30 / hour | Submission token |
+| `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
+| `email-resend` | Verification resend routes | 3 / hour | Email |
+
+Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
+
+Public forms (contact, game report, submission, registration) also require a **bot check token** that the API
+verifies server-side. Cloudflare Turnstile is the working choice (see [../security.md](../security.md)); the
+verifier is one small module so the provider can be swapped. The secret key is an environment variable.
+
+## 3. Authentication and sessions
+
+Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
+
+- [ ] argon2id for passwords; hashes carry their parameters.
+- [ ] Session, CSRF, reset, invite and recovery values stored hashed.
+- [ ] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
+- [ ] Token rotated after two-factor and after a password change.
+- [ ] Admin two-factor required; pending sessions can reach only two-factor routes.
+- [ ] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
+- [ ] Same response and timing for unknown email, wrong password and locked account.
+- [ ] Every admin route declares a permission; startup fails if one does not.
+- [ ] Player routes filter every query by the session's player id.
+
+## 4. Upload authorisation
+
+| Rule | Detail |
+|---|---|
+| Who may upload | Admin with `builds.upload` (games) or `media.manage` (media); a developer only with a valid submission upload token, only for that submission. |
+| Session-bound | An upload session belongs to one admin (or one submission) and one target. Only its owner can sign parts or complete it. |
+| Signed URLs | Short-lived, one `PUT` on one exact key in the quarantine bucket. No read, list or delete. |
+| Limits before signing | Declared size, file count and paths are checked before any URL is issued, and real sizes are checked again on completion and during processing. |
+| Quarantine | Uploads land only in `zappyo-quarantine`. Nothing there is ever served to a browser. |
+| Types | Media uploads are verified by content (real image decoding with sharp), not by extension or declared type. SVG is refused for uploads at launch. |
+| Processing | All checks in [game-pipeline.md](./game-pipeline.md). Uploaded code is never executed on our servers. |
+| Preview | Draft builds are reachable only with a signed, short-lived preview token on the preview host. |
+| Downloads for review | An admin can get a short-lived signed download URL for a quarantined file; the action is audit-logged. |
+
+## 5. Secrets and encryption
+
+| Secret | Where it lives |
+|---|---|
+| Database, Redis, storage and SMTP credentials; session, token and revalidate secrets; `ENCRYPTION_KEY`; bot-check secret | Environment variables, injected at deploy. Never in Git, never in the database, never in logs. |
+| Ad provider credentials and API tokens | `ad_providers.secret_config_encrypted` |
+| Secret settings (for example SMTP password, if managed in the admin panel) | `site_settings.secret_value_encrypted` |
+| TOTP secrets | `admin_users.totp_secret_encrypted` |
+
+Encryption rules:
+
+- AES-256-GCM with a random nonce per value. Stored as `version:nonce:ciphertext:tag`.
+- The key (`ENCRYPTION_KEY`) is 32 random bytes from the environment. The `version` prefix allows key
+  rotation: new writes use the new key, old values are re-encrypted by a script.
+- One `encryptSecret()` / `decryptSecret()` pair in `common/crypto/`. Nothing else implements crypto.
+- Secret values are **write-only** in the API: responses return `{ isSet: true }` or a masked hint, never the
+  value.
+- The public settings endpoint is built from an allowlist of public keys, not by removing secret ones.
+
+## 6. Response headers the API sets
+
+| Header | Value |
+|---|---|
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Cache-Control` | `no-store` on admin, auth and error responses |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` on API responses (they are JSON, never pages) |
+| `Cross-Origin-Resource-Policy` | `same-site` |
+| `Strict-Transport-Security` | Set at the proxy for every host |
+| `X-Request-Id` | The request id |
+
+CORS: **off.** Browsers reach the API same-origin through the proxy
+([decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)). The API sends no
+`Access-Control-Allow-Origin` header and never trusts a request because of where it says it came from. Game
+origins can never call authenticated endpoints: they have no cookie, and the `Origin` check refuses them.
+
+Headers for game files are a different topic: see [game-pipeline.md](./game-pipeline.md).
+
+## 7. Internal endpoints
+
+- `/health/*` and `/internal/*` are reachable only on the private network. The proxy does not forward them
+  from the internet, and the API also checks a shared secret header on `/internal/*`.
+- Swagger UI is on in development and staging. In production it is off, or behind admin login.
+
+## 8. Audit logging
+
+Written with `recordAuditLog()` inside the same transaction as the change, so a change without a log entry
+cannot exist.
+
+| Always logged | Examples |
+|---|---|
+| Authentication events | Login success and failure, logout, two-factor enrol and reset, password change and reset, lockouts |
+| Admin account changes | Create, disable, enable, role and permission changes |
+| Game lifecycle | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore |
+| Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
+| Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
+| Money and risk | Any ad provider, placement, unit, campaign or ad setting change; `ads.txt` change; emergency ad disable |
+| Submissions | Every review decision and conversion |
+| Settings | Every settings group save (secret values are recorded as "changed", never their content) |
+| Sensitive reads | Signed download of a quarantined file |
+
+Each entry has: who, action, entity, a short summary, before/after details (with secrets and personal data
+removed), request id, hashed IP, user agent, time. The application has no code path that updates or deletes
+audit rows.
+
+## 9. Safe error output
+
+- Public error bodies contain only `code`, a safe `message`, optional validation `details` and `requestId`.
+- Never in a response: stack traces, SQL, file system paths, storage keys of private files, internal host
+  names, library versions.
+- Unknown errors always become a generic `500`. The real error is logged with the request id.
+- "Not found" and "not allowed to see" look identical on public routes (`404`), so a draft game's existence is
+  never revealed.
+- Login, reset and registration responses do not reveal whether an email exists.
+
+## 10. Outbound requests (SSRF)
+
+The backend makes outbound calls for: external game URL checks, SMTP, the bot-check verifier, ad provider
+APIs, the CDN purge API, and the website's revalidate endpoint.
+
+- Calls to **admin-supplied URLs** (external games) go through one safe-fetch helper: HTTPS only, host on the
+  trusted list, DNS resolved and checked against private, loopback and link-local ranges, the same check
+  after each redirect, short timeout, response size cap.
+- All other outbound hosts are fixed in configuration.
+
+## 11. Dependencies and supply chain
+
+- [ ] Exact versions pinned; lockfile committed.
+- [ ] `pnpm audit` (or an equivalent scanner) runs in CI. High and critical findings fail the build.
+- [ ] Automated dependency update pull requests are reviewed, not auto-merged.
+- [ ] Docker images are built from pinned base images and scanned in CI.
+- [ ] The API and worker containers run as a non-root user with a read-only file system, except the worker's
+      temp folder.
+- [ ] ClamAV signatures update on a schedule; a stale signature database is reported.
+- [ ] Secret scanning runs on every push.
+
+## 12. Infrastructure access from the backend
+
+| Component | Access |
+|---|---|
+| API database user | Read and write on application tables. Cannot create or drop tables. |
+| Migration user | Schema changes. Used only by the migration step. |
+| API storage key | Sign and complete uploads in quarantine only |
+| Worker storage key | Quarantine read and delete; games and media read, write, delete |
+| Proxy storage key | Read-only on games and media |
+| Redis | Password protected, private network only |
+| Postgres, Redis, Garage, ClamAV | Never exposed to the internet |
+
+## 13. Phase 8 review list
+
+- [ ] Walk every route: schema, permission, rate limit, error codes.
+- [ ] Try each malicious archive fixture against the real pipeline.
+- [ ] Try to reach a draft build, a quarantined file and `/internal/*` from outside.
+- [ ] Try admin routes with a player session and with no CSRF token.
+- [ ] Check logs for secrets and personal data.
+- [ ] Rotate `ENCRYPTION_KEY` and session secrets once as a drill.
+- [ ] Record findings and fixes in the Phase 8 plan.
