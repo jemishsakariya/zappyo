@@ -1,0 +1,142 @@
+# Phase 5 — Advertising and Monetization · Platform overview
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Platform (cross-area overview) |
+| **Depends on** | Phase 4 done. Real ads also depend on Google's approval, which is outside our control |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of Phase 5 the advertising system exists end to end: admins manage providers, placements, ad
+units and internal campaigns; pages show ads in named slots without layout shift; consent is collected
+before personalised ads; games can request interstitial and rewarded ads through the SDK; and ads failing
+never stops a game. Everything is proven with internal promotions and provider test modes, so real ads can
+be switched on by configuration once Google approves the site.
+
+## Read first
+
+- [../project-understanding.md](../project-understanding.md) — section 5.6
+- [../architecture.md](../architecture.md) — section 8
+- [../frontend/ads-and-consent.md](../frontend/ads-and-consent.md)
+- [../security.md](../security.md) — sections 4.4 and 6
+- [../decisions/0011-monitoring-and-ad-reports-come-later.md](../decisions/0011-monitoring-and-ad-reports-come-later.md)
+
+## Area plans for this phase
+
+| Area | Plan | Builds |
+|---|---|---|
+| Backend | [backend/plans/phase-5-advertising.md](../backend/plans/phase-5-advertising.md) | Providers, placements, ad units, campaigns, public ad configuration, `ads.txt`, consent settings, encrypted credentials |
+| Frontend | [frontend/plans/phase-5-advertising.md](../frontend/plans/phase-5-advertising.md) | The ad slot component, provider adapters, consent flow, in-game ads through the SDK |
+| Admin panel | [adminpanel/plans/phase-5-advertising.md](../adminpanel/plans/phase-5-advertising.md) | Provider, placement, unit and campaign screens, `ads.txt` editor, consent settings, test mode, emergency off |
+
+## In scope / Out of scope
+
+- **In:** the full ad system with the internal promotion provider working for real; AdSense and H5 Games Ads
+  adapters built and exercised in test mode; consent integration; end-to-end scenarios 19 and 23.
+- **Out:** ad revenue reports — built only after the providers approve the site
+  ([decision 0011](../decisions/0011-monitoring-and-ad-reports-come-later.md)). Google Ad Manager and other
+  networks are later adapters; the adapter interface must make them easy to add.
+
+## Order of work
+
+```text
+1. Platform: PL-01 → PL-02     (phase review, external accounts started early)
+2. Backend: providers → placements and units → campaigns → public ad config → ads.txt → consent settings
+3. Admin panel: provider, placement, unit and campaign screens → emergency off
+   Frontend: ad slot + internal provider → consent → AdSense adapter → in-game ads through the SDK
+4. Platform: PL-03 → PL-05     (policy review, e2e, phase review)
+```
+
+## Steps
+
+- [ ] **P5-PL-01 — Review this phase's plans**
+  - **Do:** Read all four Phase 5 plans against the code from Phases 1–4 and correct them. Confirm the
+    `Proposed` decisions this phase depends on. Re-read Google's current AdSense and H5 Games Ads policies
+    and integration docs, and correct [../frontend/ads-and-consent.md](../frontend/ads-and-consent.md) where
+    they have changed.
+  - **Where:** `kyp/plans/`, area `plans/` folders, `kyp/frontend/ads-and-consent.md`.
+  - **Depends on:** Phase 4.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line.
+  - **Tests:** none (documentation step).
+
+- [ ] **P5-PL-02 — Start the outside approvals**
+  - **Do:** With the owner: apply for AdSense and H5 Games Ads with the live or staging site, choose a
+    Google-certified consent tool, and collect the publisher id. Record each application's date and status
+    in the blocked-items table below. This is started first because approval takes time.
+  - **Where:** this plan's blocked-items table; [../README.md](../README.md) open questions.
+  - **Depends on:** the owner; a reachable site (staging is enough to prepare, a live domain is needed to apply).
+  - **Done when:** each application is submitted or the reason it cannot be is written down.
+  - **Tests:** none (outside dependency).
+
+- [ ] **P5-PL-03 — Ad policy review**
+  - **Do:** Check every placement on every page type against the rules: ads are labelled; no ad sits next to
+    game controls or the Play button where a mis-click is likely; no ad overlaps the game; reserved sizes
+    prevent layout shift; interstitials appear only at natural breaks with a frequency limit; games marked
+    as child-directed do not get personalised ads; nothing asks visitors to click ads.
+  - **Where:** a checklist added to [../frontend/ads-and-consent.md](../frontend/ads-and-consent.md).
+  - **Depends on:** frontend ad slot steps.
+  - **Done when:** the checklist is filled in for homepage, listing, game and blog pages on desktop and mobile.
+  - **Tests:** an end-to-end test measures the distance between the Play button and the nearest ad slot,
+    and asserts layout shift stays at or under 0.1 when ads load late or not at all.
+
+- [ ] **P5-PL-04 — End-to-end scenarios for advertising**
+  - **Do:** Write Playwright scenario 19 (an admin creates a placement, assigns an internal campaign,
+    targets it by device and page, sees it on the site, disables ads for one game, then uses the emergency
+    switch and sees every ad disappear) and scenario 23 (with the ad provider blocked, timing out or
+    returning nothing, the page renders and the game starts and plays normally). Add: no ad script loads
+    before consent where consent is required; a game using the SDK requests an interstitial and resumes
+    whether or not an ad was shown.
+  - **Where:** `tests/e2e/`.
+  - **Depends on:** all backend, frontend and admin steps of this phase.
+  - **Done when:** the scenarios pass in CI using the internal provider and a simulated blocked provider.
+  - **Tests:** the scenarios themselves.
+
+- [ ] **P5-PL-05 — Phase review and kyp update**
+  - **Do:** Update the roadmap and "Current state". List clearly what is implemented, what is tested, and
+    what is blocked on provider approval. Review the Phase 6 plans.
+  - **Where:** `kyp/`.
+  - **Depends on:** all other Phase 5 steps.
+  - **Done when:** `kyp` matches the code and the blocked list is accurate.
+  - **Tests:** none (documentation step).
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Placement targeting rules, campaign date windows, frequency limits, provider config validation, consent state logic (in the area plans) | Vitest |
+| Integration | Public ad configuration never exposes secrets; credential encryption; `ads.txt` output | Vitest + real services |
+| End-to-end | Scenarios 19 and 23; consent gating; SDK ad request and resume | Playwright |
+| Manual checks | AdSense and H5 Games Ads in Google's test mode on staging, once accounts exist | — |
+
+## Exit criteria — Phase 5 is done when
+
+- [ ] All steps that are not blocked are ticked in this plan and the three area plans.
+- [ ] Internal promotions work fully: created in admin, shown in slots, scheduled by date, targeted by device and page.
+- [ ] A blocked, slow or empty ad provider never delays or breaks a page or a game.
+- [ ] No ad script or personalised request happens before consent where consent is required.
+- [ ] The emergency switch removes every ad at once.
+- [ ] Admin ad settings accept only validated ids — never free-form scripts.
+- [ ] Every step waiting on Google approval is marked `Blocked` with its date; nothing blocked is reported as done.
+
+## Docs to update when this plan is finished
+
+- [../frontend/ads-and-consent.md](../frontend/ads-and-consent.md), [../backend/api-design.md](../backend/api-design.md),
+  [../backend/database-design.md](../backend/database-design.md), [../adminpanel/screens.md](../adminpanel/screens.md),
+  [../security.md](../security.md), [../README.md](../README.md), [README.md](./README.md).
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| Real AdSense display ads | Google AdSense approval of the live site | 2026-12-04 |
+| Real in-game interstitial and rewarded ads | Google H5 Games Ads approval | 2026-12-04 |
+| Consent tool integration with real settings | Owner's choice of a Google-certified consent tool | 2026-12-04 |
+| Ad revenue reports (Phase 7 screens) | Provider approval and reporting API access | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

@@ -1,0 +1,163 @@
+# Phase 2 — Universal Game Management · Platform overview
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Platform (cross-area overview) |
+| **Depends on** | Phase 1 done |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of Phase 2 an admin can create a game, upload a real build as a ZIP or folder (or set an external
+URL), watch it be scanned and processed, preview it privately, publish it, upload a new version, roll back
+and unpublish — all from the admin panel, with the game served from its own isolated host. This is the most
+important phase: it delivers the core promise of the platform.
+
+## Read first
+
+- [../project-understanding.md](../project-understanding.md) — sections 5.1 and 5.2
+- [../architecture.md](../architecture.md) — sections 5.3 and 6
+- [../security.md](../security.md) — sections 4.1 and 4.2
+- [../backend/game-pipeline.md](../backend/game-pipeline.md), [../backend/storage.md](../backend/storage.md)
+- [../frontend/game-player.md](../frontend/game-player.md)
+- [../adminpanel/game-management-flow.md](../adminpanel/game-management-flow.md)
+- [../deployment.md](../deployment.md) — section 4, the game header table
+
+## Area plans for this phase
+
+| Area | Plan | Builds |
+|---|---|---|
+| Backend | [backend/plans/phase-2-game-management.md](../backend/plans/phase-2-game-management.md) | Games, builds, upload sessions, the processing pipeline, scanning, engine detection, categories, tags, media, preview tokens, publish and rollback |
+| Frontend | [frontend/plans/phase-2-game-management.md](../frontend/plans/phase-2-game-management.md) | Game adapters, the game player core, SDK message protocol v1, a minimal game page that proves real builds run |
+| Admin panel | [adminpanel/plans/phase-2-game-management.md](../adminpanel/plans/phase-2-game-management.md) | Games list and editor, upload with progress, processing status, preview, build history, activate and rollback, categories, tags, media library |
+
+## In scope / Out of scope
+
+- **In:** game hosting on isolated hosts in local development, ClamAV, test fixtures, the header test for
+  Unity files, end-to-end scenarios 2–7, 9–11, 13–15, 21 and 22, and everything in the area plans above.
+- **Out:** the public homepage, listings and full game page (Phase 3); SEO fields beyond storing them
+  (Phase 4); ads (Phase 5); developer submissions (Phase 6).
+
+## Order of work
+
+```text
+1. Platform: PL-01 → PL-03    (phase review, fixtures, ClamAV, local game hosts)
+2. Backend: categories, tags, media → games → upload sessions → pipeline → preview → publish/rollback
+   Frontend: adapters and player core, in parallel with the backend pipeline
+3. Admin panel: categories/tags/media → games list and editor → upload → status → preview → builds
+4. Platform: PL-04 → PL-07    (header test, e2e scenarios, engine verification, phase review)
+```
+
+## Steps
+
+- [ ] **P2-PL-01 — Review this phase's plans**
+  - **Do:** Read all four Phase 2 plans against the code Phase 1 produced. Correct file paths, names and
+    assumptions. Confirm the `Proposed` decisions this phase depends on.
+  - **Where:** `kyp/plans/`, the three area `plans/` folders.
+  - **Depends on:** Phase 1.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line.
+  - **Tests:** none (documentation step).
+
+- [ ] **P2-PL-02 — Test fixtures: real builds and bad archives**
+  - **Do:** Collect the fixtures listed in [../testing.md](../testing.md#5-test-fixtures): a real Unity
+    WebGL build (compressed and uncompressed), a Phaser game, a plain HTML5 Canvas game, a game using the
+    Zappyo SDK, and the bad archives (traversal paths, ZIP bomb, symlink, no entry point, nested root,
+    corrupt, EICAR). Add a script that builds or downloads the large ones, and a licence note for each.
+  - **Where:** `tests/fixtures/`, `scripts/`.
+  - **Depends on:** P2-PL-01.
+  - **Done when:** every fixture is available to tests locally and in CI.
+  - **Tests:** a fixture self-check test confirms each archive has the property it is meant to have (for
+    example, the traversal fixture really contains a `../` entry).
+
+- [ ] **P2-PL-03 — ClamAV and local game hosts**
+  - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
+    `{gameKey}.games.localhost:8080` serves `games/{gameKey}/builds/{buildId}/…` from the games bucket, and
+    `preview-{gameKey}.games.localhost:8080` does the same only after the API confirms the preview token.
+    Apply the MIME type, `Content-Encoding`, cache and security headers from
+    [../deployment.md](../deployment.md) and [../security.md](../security.md).
+  - **Where:** `docker-compose.yml`, `infrastructure/proxy/`.
+  - **Depends on:** P2-PL-01; backend storage package from Phase 1.
+  - **Done when:** a file placed by hand in the games bucket is served on its game host with the right
+    headers, and a preview host answers `403` without a valid token.
+  - **Tests:** integration tests for host-to-key mapping, a missing file (`404`), a preview request with no
+    token, an expired token and a valid token.
+
+- [ ] **P2-PL-04 — Automated header test for game files**
+  - **Do:** Write a test that uploads small sample files of every type in the game header table (`.wasm`,
+    `.wasm.br`, `.wasm.gz`, `.js.br`, `.data.gz`, `.unityweb`, and so on) and asserts the served
+    `Content-Type`, `Content-Encoding`, cache headers and that nothing is compressed twice.
+  - **Where:** `tests/e2e/` or an integration test beside the proxy config.
+  - **Depends on:** P2-PL-03.
+  - **Done when:** the test passes locally and in CI, and is written so it can later run against staging
+    and production.
+  - **Tests:** this step is the test.
+
+- [ ] **P2-PL-05 — End-to-end scenarios for game management**
+  - **Do:** Write Playwright scenarios 2–7, 9–11, 13–15, 21 and 22 from
+    [../testing.md](../testing.md#4-the-required-end-to-end-scenarios): create a category; upload a real
+    Unity ZIP; processing succeeds; preview; add metadata; publish; upload a new version; roll back;
+    unpublish; integrate Phaser, HTML5 Canvas and an external iframe game; draft assets are not reachable
+    without permission; a malicious archive is rejected.
+  - **Where:** `tests/e2e/`.
+  - **Depends on:** all backend, frontend and admin steps of this phase.
+  - **Done when:** all listed scenarios pass in CI on desktop browsers; player-related scenarios also pass
+    on mobile viewports.
+  - **Tests:** the scenarios themselves.
+
+- [ ] **P2-PL-06 — Engine verification record**
+  - **Do:** For each engine in the spec, run a real representative build through upload, processing,
+    preview and play. Record the result in a table in
+    [../backend/game-pipeline.md](../backend/game-pipeline.md): engine, build used, date, result, notes.
+  - **Where:** `kyp/backend/game-pipeline.md`.
+  - **Depends on:** P2-PL-05.
+  - **Done when:** every engine is marked `Verified`, or `Blocked — no build available`. No engine is
+    marked verified without a real run.
+  - **Tests:** the recorded real runs.
+
+- [ ] **P2-PL-07 — Phase review and kyp update**
+  - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
+    plans against what was built.
+  - **Where:** `kyp/`.
+  - **Depends on:** all other Phase 2 steps.
+  - **Done when:** `kyp` matches the code.
+  - **Tests:** none (documentation step).
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Archive validation, extraction safety, engine detection, publish rules, adapter selection, message validation (in the area plans) | Vitest |
+| Integration | Upload → process → store → serve; preview token check; activate and rollback; proxy host mapping | Vitest + real services |
+| End-to-end | Scenarios 2–7, 9–11, 13–15, 21, 22 | Playwright |
+| Manual checks | A large real Unity build (hundreds of MB) uploads, resumes after an interrupted connection, and plays | — |
+
+## Exit criteria — Phase 2 is done when
+
+- [ ] All steps in this plan and the three area plans are ticked.
+- [ ] An admin can take a real Unity WebGL ZIP from upload to published and playing, without touching code.
+- [ ] Uploading a new version does not interrupt the live one; rollback is instant.
+- [ ] A traversal archive, a ZIP bomb, a symlink archive and the EICAR file are all rejected, with a clear message.
+- [ ] Draft and preview builds cannot be opened without a valid token.
+- [ ] The header test passes for every Unity file type.
+- [ ] The engine verification table is filled in honestly.
+
+## Docs to update when this plan is finished
+
+- [../backend/game-pipeline.md](../backend/game-pipeline.md) (verification table),
+  [../backend/api-design.md](../backend/api-design.md), [../backend/database-design.md](../backend/database-design.md),
+  [../frontend/game-player.md](../frontend/game-player.md), [../getting-started.md](../getting-started.md)
+  (new services and ports), [../README.md](../README.md), [README.md](./README.md).
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P2-PL-02, P2-PL-06 | Real game builds from the owner (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct), or approval to use open-source samples | 2026-12-04 |
+| Scenario 15 in P2-PL-05 | An authorised external game URL that allows embedding | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

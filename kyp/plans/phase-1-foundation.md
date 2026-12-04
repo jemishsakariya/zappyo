@@ -1,0 +1,205 @@
+# Phase 1 — Foundation · Platform overview
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Platform (cross-area overview) |
+| **Depends on** | Nothing. This is the first phase |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of Phase 1 the repository is a working monorepo: all four apps start with one command, the
+database exists with its first tables, an admin can log in with a password and two-factor, permissions are
+enforced, both sites show their layout shell in the Zappyo design, and CI checks every pull request. No
+game features yet — this phase is the ground everything else stands on.
+
+## Read first
+
+- [../README.md](../README.md) — the working rule
+- [../tech-stack.md](../tech-stack.md), [../folder-structure.md](../folder-structure.md), [../conventions.md](../conventions.md)
+- [../architecture.md](../architecture.md), [../api-design.md](../api-design.md), [../security.md](../security.md), [../testing.md](../testing.md)
+- [../getting-started.md](../getting-started.md) — this phase makes it real
+
+## Area plans for this phase
+
+| Area | Plan | Builds |
+|---|---|---|
+| Backend | [backend/plans/phase-1-foundation.md](../backend/plans/phase-1-foundation.md) | API and worker skeleton, config, logging, errors, database, auth, sessions, two-factor, permissions, audit log base, storage package |
+| Frontend | [frontend/plans/phase-1-foundation.md](../frontend/plans/phase-1-foundation.md) | Web app skeleton, design tokens from the prototype, shared UI components, layout shell, theme switch, API client |
+| Admin panel | [adminpanel/plans/phase-1-foundation.md](../adminpanel/plans/phase-1-foundation.md) | Admin app skeleton, layout shell, login and two-factor, route guards, table and form building blocks, admin users and roles |
+
+## In scope / Out of scope
+
+- **In:** repository tooling, shared configuration, local Docker services, CI, the first end-to-end test, and
+  everything in the three area plans above.
+- **Out:** games, uploads and game hosting (Phase 2); public pages beyond the layout shell (Phase 3);
+  production server setup (Phase 8).
+
+## Order of work
+
+```text
+1. Platform: PL-01 → PL-06        (decisions, monorepo, config, Docker services, env)
+2. Backend foundation              (API skeleton → database → auth → permissions)
+   Frontend foundation, in parallel (tokens → packages/ui → web shell)
+3. Admin panel foundation          (needs backend auth and packages/ui)
+4. Platform: PL-07 → PL-11        (Dockerfiles, CI, setup script, first e2e test, phase review)
+```
+
+## Steps
+
+### Decisions before any code
+
+- [ ] **P1-PL-01 — Confirm open decisions**
+  - **Do:** Ask the owner to confirm [decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)
+    and [decision 0013](../decisions/0013-uuid-v7-ids-and-random-game-keys.md), and every area decision
+    marked `Proposed` that Phase 1 depends on. Choose Nginx or Caddy for the reverse proxy and record it as
+    decision 0014. Check whether Prisma 8 is stable; record the pinned version in
+    [../tech-stack.md](../tech-stack.md).
+  - **Where:** `kyp/decisions/`, `kyp/tech-stack.md`.
+  - **Depends on:** none.
+  - **Done when:** every decision Phase 1 relies on is `Accepted`, and the "Versions actually installed"
+    table has the planned versions.
+  - **Tests:** none (documentation step). A reviewer checks that no Phase 1 step depends on a `Proposed` record.
+
+### Monorepo and tooling
+
+- [ ] **P1-PL-02 — Create the monorepo skeleton**
+  - **Do:** Add the root `package.json` (scripts: `dev`, `build`, `lint`, `typecheck`, `format`, `test`,
+    `test:integration`, `test:e2e`, `check`, `setup`, `db:*`), `pnpm-workspace.yaml` with a version catalog
+    for shared libraries, `turbo.json` with the task pipeline, `.gitignore`, `.editorconfig`, `.nvmrc`
+    (Node 24) and an `engines` field. Enable Corepack for pnpm.
+  - **Where:** repository root.
+  - **Depends on:** P1-PL-01.
+  - **Done when:** `pnpm install` succeeds on a clean clone and `pnpm build` runs (with nothing to build yet)
+    without error.
+  - **Tests:** CI job runs `pnpm install --frozen-lockfile` successfully.
+
+- [ ] **P1-PL-03 — Shared configuration package**
+  - **Do:** Create `packages/config` with base `tsconfig` files (strict settings from
+    [../conventions.md](../conventions.md)), a shared ESLint flat config including the import-boundary
+    rules from [../folder-structure.md](../folder-structure.md), a Prettier config, and a shared Vitest
+    base config.
+  - **Where:** `packages/config`.
+  - **Depends on:** P1-PL-02.
+  - **Done when:** another package can extend the configs with one line each.
+  - **Tests:** a lint fixture proves the boundary rules: an app importing from another app fails lint; a
+    browser app importing `@zappyo/database` fails lint.
+
+- [ ] **P1-PL-04 — Utilities package (proves the toolchain)**
+  - **Do:** Create `packages/utilities` with the first real helpers needed in Phase 1 (slug creation, safe
+    date formatting, a typed `assertNever`). Wire build, lint, type-check and unit tests through Turborepo.
+  - **Where:** `packages/utilities`.
+  - **Depends on:** P1-PL-03.
+  - **Done when:** `pnpm check` runs lint, type-check and tests for the package and Turborepo caches the result.
+  - **Tests:** unit tests for each helper, including edge cases (empty input, non-Latin characters, very
+    long strings for slugs).
+
+- [ ] **P1-PL-05 — Commit hooks**
+  - **Do:** Add a pre-commit hook that formats and lints staged files, and a commit-message check for the
+    Conventional Commits format in [../conventions.md](../conventions.md).
+  - **Where:** repository root.
+  - **Depends on:** P1-PL-03.
+  - **Done when:** a badly formatted file is fixed on commit and a commit message without a type is refused.
+  - **Tests:** manual check, recorded in the pull request.
+
+### Local services
+
+- [ ] **P1-PL-06 — Docker Compose for development and `.env.example`**
+  - **Do:** Write `docker-compose.yml` with PostgreSQL, Redis (or Valkey) and Garage, each with a health
+    check and a named volume. Add a Garage bootstrap script that creates the three buckets
+    (`zappyo-quarantine`, `zappyo-games`, `zappyo-media`) and an access key. Write `.env.example` with every
+    variable Phase 1 needs, each with a comment.
+  - **Where:** `docker-compose.yml`, `infrastructure/garage/`, `.env.example`.
+  - **Depends on:** P1-PL-02.
+  - **Done when:** `docker compose up -d` brings all services to healthy, and the bootstrap script is safe
+    to run twice.
+  - **Tests:** an integration smoke test connects to PostgreSQL, Redis and Garage and performs one
+    read/write on each.
+
+### Build, CI and setup
+
+- [ ] **P1-PL-07 — Dockerfiles for the four apps**
+  - **Do:** Multi-stage Dockerfiles for web, admin, API and worker: install with the lockfile, build, copy
+    only runtime output, run as a non-root user, include a health check.
+  - **Where:** `infrastructure/docker/`.
+  - **Depends on:** the app skeleton steps in all three area plans.
+  - **Done when:** each image builds and its container starts and answers its health check.
+  - **Tests:** CI builds all four images; a smoke script starts them against the Compose services and calls
+    `/health/ready`.
+
+- [ ] **P1-PL-08 — CI pipeline**
+  - **Do:** A GitHub Actions workflow for pull requests: install, lint, type-check, unit tests, integration
+    tests (with PostgreSQL, Redis and Garage as services), build, dependency audit and secret scan. Use
+    Turborepo caching.
+  - **Where:** `.github/workflows/`.
+  - **Depends on:** P1-PL-04, P1-PL-06.
+  - **Done when:** a pull request shows all checks, and a failing test blocks the merge.
+  - **Tests:** open a test pull request with a deliberate lint error and confirm CI fails; fix it and
+    confirm CI passes.
+
+- [ ] **P1-PL-09 — One-command setup**
+  - **Do:** Implement `pnpm setup`: wait for services, create buckets, run migrations, run the seed. Make it
+    safe to run again.
+  - **Where:** `scripts/`.
+  - **Depends on:** P1-PL-06 and the backend database and seed steps.
+  - **Done when:** a clean clone reaches a working login page by following
+    [../getting-started.md](../getting-started.md) exactly.
+  - **Tests:** CI runs the setup script from scratch as part of the integration job.
+
+- [ ] **P1-PL-10 — End-to-end test setup and scenario 1**
+  - **Do:** Set up Playwright in `tests/e2e` with desktop and mobile projects, a helper that starts the
+    system, and test-data helpers (create an admin with a known TOTP secret). Write scenario 1: an admin
+    logs in with password and two-factor and reaches the dashboard shell; a wrong code is refused; a user
+    without permission cannot open a guarded screen.
+  - **Where:** `tests/e2e/`.
+  - **Depends on:** backend auth steps, admin panel login steps.
+  - **Done when:** the scenario passes locally and in CI on Chromium, Firefox and WebKit.
+  - **Tests:** end-to-end scenario 1 from [../testing.md](../testing.md).
+
+- [ ] **P1-PL-11 — Phase review and kyp update**
+  - **Do:** Verify every command in [../getting-started.md](../getting-started.md) and replace its status
+    notice with the verification date. Update the "Current state" line in [../README.md](../README.md), the
+    roadmap in [README.md](./README.md), and [../folder-structure.md](../folder-structure.md) if reality
+    differs. Review the Phase 2 plans against what was built.
+  - **Where:** `kyp/`.
+  - **Depends on:** every other Phase 1 step in all four plans.
+  - **Done when:** `kyp` matches the code, and Phase 2 plans carry a "reviewed" line in their change logs.
+  - **Tests:** a second person (or a fresh session) follows `getting-started.md` on a clean machine
+    without help.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Utilities; lint boundary fixtures; everything listed in the area plans | Vitest |
+| Integration | Service connectivity; setup script; backend auth and database tests from the backend plan | Vitest + real PostgreSQL/Redis/Garage |
+| End-to-end | Scenario 1 — admin login with two-factor; permission guard | Playwright |
+| Manual checks | Clean-clone setup following `getting-started.md`; commit hooks | — |
+
+## Exit criteria — Phase 1 is done when
+
+- [ ] All steps in this plan and the three area plans are ticked.
+- [ ] `pnpm dev` starts web, admin, API and worker from a clean clone after `pnpm setup`.
+- [ ] An admin can log in with password and two-factor; a route without the right permission is refused by the API.
+- [ ] The public site and the admin panel show their layout shells using the Zappyo design tokens, in dark and light themes.
+- [ ] CI runs lint, type-check, unit, integration and build on every pull request, and end-to-end scenario 1 passes.
+- [ ] `getting-started.md` is verified; the roadmap and "Current state" are updated.
+
+## Docs to update when this plan is finished
+
+- [../getting-started.md](../getting-started.md), [../tech-stack.md](../tech-stack.md) (installed versions),
+  [../folder-structure.md](../folder-structure.md), [../deployment.md](../deployment.md) (proxy choice),
+  [../README.md](../README.md), [README.md](./README.md).
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P1-PL-01 | Owner's confirmation of the `Proposed` decisions | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

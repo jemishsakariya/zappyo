@@ -1,0 +1,135 @@
+# Phase 6 — Developer Submission System · Platform overview
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Platform (cross-area overview) |
+| **Depends on** | Phase 2 (upload pipeline) and Phase 4 (CMS pages for terms and guidelines) done |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of Phase 6 an outside developer can submit a game through `/submit-game`, verify their email, and
+have the build scanned in quarantine; reviewers handle it in the admin panel — notes, request changes,
+approve or reject, with emails to the developer — and turn an approved submission into a draft game. The
+contact form and game reports work the same managed way.
+
+## Read first
+
+- [../project-understanding.md](../project-understanding.md) — sections 5.7 and 5.9
+- [../backend/game-pipeline.md](../backend/game-pipeline.md) — the pipeline that submissions reuse
+- [../security.md](../security.md) — sections 4.2 and 4.3
+- [../backend/jobs-and-worker.md](../backend/jobs-and-worker.md) — the email queue
+
+## Area plans for this phase
+
+| Area | Plan | Builds |
+|---|---|---|
+| Backend | [backend/plans/phase-6-developer-submissions.md](../backend/plans/phase-6-developer-submissions.md) | Submissions, developers, email verification, review workflow, conversion to a draft game, email jobs, contact messages, game reports |
+| Frontend | [frontend/plans/phase-6-developer-submissions.md](../frontend/plans/phase-6-developer-submissions.md) | The `/submit-game` page and form with resumable upload, verification pages, contact form, game report dialog |
+| Admin panel | [adminpanel/plans/phase-6-developer-submissions.md](../adminpanel/plans/phase-6-developer-submissions.md) | Submissions queue and review screen, conversion to draft, developer emails, contact and game-report inboxes |
+
+## In scope / Out of scope
+
+- **In:** the public submission path, email sending, bot protection on public forms, end-to-end scenarios 16
+  and 17.
+- **Out:** a developer login or dashboard and revenue sharing. The data model keeps a `developers` record
+  separate from the submission so these can be added later without a rewrite.
+
+## Order of work
+
+```text
+1. Platform: PL-01 → PL-03     (phase review, mail catcher, bot protection)
+2. Backend: email jobs → submissions and verification → pipeline reuse → review workflow → conversion → contact and reports
+3. Frontend: submit page and form → verification pages → contact form → report dialog
+   Admin panel: submissions queue → review screen → conversion → inboxes
+4. Platform: PL-04 → PL-05     (e2e, phase review)
+```
+
+## Steps
+
+- [ ] **P6-PL-01 — Review this phase's plans**
+  - **Do:** Read all four Phase 6 plans against the code from Phases 1–5 and correct them. Confirm the
+    `Proposed` decisions this phase depends on. Confirm with the owner the submission limits (file size,
+    submissions per email per day) and the developer terms page content.
+  - **Where:** `kyp/plans/`, area `plans/` folders.
+  - **Depends on:** Phase 4.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line.
+  - **Tests:** none (documentation step).
+
+- [ ] **P6-PL-02 — Local mail catcher**
+  - **Do:** Add a mail-catching SMTP service (for example Mailpit) to Docker Compose and point the
+    development and CI `SMTP_*` variables at it, so emails can be read by tests and never leave the machine.
+  - **Where:** `docker-compose.yml`, `.env.example`, [../getting-started.md](../getting-started.md).
+  - **Depends on:** P6-PL-01.
+  - **Done when:** an email sent by the worker appears in the mail catcher's inbox and its API.
+  - **Tests:** an integration test sends a test email and reads it back through the mail catcher's API.
+
+- [ ] **P6-PL-03 — Bot protection for public forms**
+  - **Do:** Add Cloudflare Turnstile (or the equivalent chosen by the owner) to the submission, contact and
+    report forms: a widget in the browser and token verification in the API. Provide a test mode with the
+    provider's always-pass and always-fail keys. Record the choice as a decision.
+  - **Where:** `apps/web` forms, `apps/api` common, `.env.example`, `kyp/decisions/`.
+  - **Depends on:** P6-PL-01.
+  - **Done when:** a form post without a valid token is refused, and the content security policy allows only
+    the widget's own domain.
+  - **Tests:** integration tests for missing, invalid and valid tokens; rate-limit test for repeated posts
+    from one address.
+
+- [ ] **P6-PL-04 — End-to-end scenarios for submissions**
+  - **Do:** Write Playwright scenario 16 (a developer fills in the form, uploads a real build, receives the
+    verification email, clicks the link, and the submission enters scanning then pending review) and
+    scenario 17 (a reviewer opens it, reads the scan result, previews it in isolation, adds a note, requests
+    changes, then approves; a draft game is created and is **not** public; the developer receives each
+    email). Add: an unverified submission never reaches the review queue; a malicious archive submitted
+    publicly is rejected and never served; a rejected submission emails the reason; a contact message and a
+    game report appear in their inboxes.
+  - **Where:** `tests/e2e/`.
+  - **Depends on:** all backend, frontend and admin steps of this phase.
+  - **Done when:** the scenarios pass in CI, reading emails from the mail catcher.
+  - **Tests:** the scenarios themselves.
+
+- [ ] **P6-PL-05 — Phase review and kyp update**
+  - **Do:** Update the roadmap and "Current state". Review the Phase 7 plans.
+  - **Where:** `kyp/`.
+  - **Depends on:** all other Phase 6 steps.
+  - **Done when:** `kyp` matches the code.
+  - **Tests:** none (documentation step).
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Submission status transitions, duplicate detection, email template rendering, token expiry (in the area plans) | Vitest |
+| Integration | Verification flow, quarantine isolation of submitted files, conversion to a draft game in one transaction, email jobs with retry | Vitest + real services + mail catcher |
+| End-to-end | Scenarios 16 and 17; bot protection; contact and report flows | Playwright |
+| Manual checks | Real email delivery through the owner's SMTP server on staging | — |
+
+## Exit criteria — Phase 6 is done when
+
+- [ ] All steps in this plan and the three area plans are ticked.
+- [ ] A submitted file is never reachable publicly, at any stage, before an admin publishes the resulting game.
+- [ ] Approval creates a draft only; publishing remains a separate, deliberate admin action.
+- [ ] Every status change the developer should know about sends an email, from the worker, with retry.
+- [ ] Public forms are rate limited and bot protected.
+- [ ] Submissions can be switched off from settings and the page then says so clearly.
+
+## Docs to update when this plan is finished
+
+- [../backend/api-design.md](../backend/api-design.md), [../backend/database-design.md](../backend/database-design.md),
+  [../backend/jobs-and-worker.md](../backend/jobs-and-worker.md), [../adminpanel/screens.md](../adminpanel/screens.md),
+  [../getting-started.md](../getting-started.md), [../security.md](../security.md), [../tech-stack.md](../tech-stack.md)
+  (bot protection), [../README.md](../README.md), [README.md](./README.md).
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| Real email delivery check | SMTP server details from the owner | 2026-12-04 |
+| Publishing the developer terms and submission guidelines | Legal review | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

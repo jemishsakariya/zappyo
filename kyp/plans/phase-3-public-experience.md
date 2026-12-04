@@ -1,0 +1,140 @@
+# Phase 3 — Public Gaming Experience · Platform overview
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Platform (cross-area overview) |
+| **Depends on** | Phase 2 done |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of Phase 3 a visitor can open Zappyo, browse the homepage, categories and lists, search, open a
+game page, press Play and play — on desktop, tablet and phone — and keep favourites and recently played
+games. The site looks and behaves like the owner's prototype, built on real data that admins control.
+
+## Read first
+
+- [../project-understanding.md](../project-understanding.md) — sections 5.3 and 5.4
+- [../frontend/prototype-reference.md](../frontend/prototype-reference.md) and
+  [../frontend/ui-ux-design-system.md](../frontend/ui-ux-design-system.md)
+- [../frontend/routing-and-rendering.md](../frontend/routing-and-rendering.md), [../frontend/performance.md](../frontend/performance.md)
+- [../frontend/game-player.md](../frontend/game-player.md)
+- [../backend/caching.md](../backend/caching.md)
+
+## Area plans for this phase
+
+| Area | Plan | Builds |
+|---|---|---|
+| Backend | [backend/plans/phase-3-public-experience.md](../backend/plans/phase-3-public-experience.md) | Public read endpoints, search, homepage sections, collections, favourites, ratings, recently played, player accounts, cache refresh signals |
+| Frontend | [frontend/plans/phase-3-public-experience.md](../frontend/plans/phase-3-public-experience.md) | Homepage, listing pages, category, tag and collection pages, the full game page, search, favourites, recently played, account screens, responsive polish |
+| Admin panel | [adminpanel/plans/phase-3-public-experience.md](../adminpanel/plans/phase-3-public-experience.md) | Homepage section editor, collections, featured and ordering controls |
+
+## In scope / Out of scope
+
+- **In:** everything a visitor sees and does to find and play games; on-demand cache refresh between the
+  API and the website; performance measurement; end-to-end scenarios 8 and 12.
+- **Out:** metadata, sitemaps, structured data, CMS pages and blog (Phase 4) — pages built here must leave
+  clean places for them; ads (Phase 5) — pages reserve the ad slot spaces from the prototype but show
+  nothing; analytics events beyond what trending needs (Phase 7).
+
+## Order of work
+
+```text
+1. Platform: PL-01              (phase review)
+2. Backend: public endpoints → search → homepage sections and collections → player features
+3. Admin panel: homepage sections, collections, ordering   (needs the backend endpoints)
+   Frontend: listing pages → game page → homepage → search → favourites/recent → accounts
+4. Platform: PL-02 → PL-05     (cache refresh check, performance baseline, e2e, phase review)
+```
+
+## Steps
+
+- [ ] **P3-PL-01 — Review this phase's plans**
+  - **Do:** Read all four Phase 3 plans against the code from Phases 1–2 and correct them. Confirm the
+    `Proposed` decisions this phase depends on. Ask the owner for the final Zappyo logo; if it is not ready,
+    continue with a clearly marked placeholder.
+  - **Where:** `kyp/plans/`, the three area `plans/` folders.
+  - **Depends on:** Phase 2.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line.
+  - **Tests:** none (documentation step).
+
+- [ ] **P3-PL-02 — Prove on-demand cache refresh end to end**
+  - **Do:** Wire the path "admin changes something → API signals the website → the cached page refreshes".
+    Protect the website's refresh endpoint with a shared secret. Cover publish, unpublish, edit, slug
+    change, category change and homepage section change.
+  - **Where:** `apps/api` cache signals, `apps/web` refresh endpoint, `.env.example`.
+  - **Depends on:** backend and frontend cache steps of this phase.
+  - **Done when:** a published change is visible on the public page within seconds without a redeploy, and
+    an unpublished game returns `404` immediately.
+  - **Tests:** integration test for the signal; end-to-end test: edit a game title in admin, reload the
+    public page, see the new title; a refresh call without the secret is refused.
+
+- [ ] **P3-PL-03 — Performance baseline**
+  - **Do:** Add Lighthouse CI for the homepage, a category page and a game page (before Play), on mobile
+    and desktop profiles, against the Core Web Vitals targets. Start as a report; it becomes a hard gate in
+    Phase 8. Seed enough realistic games (with real images) for the measurement to mean something.
+  - **Where:** `.github/workflows/`, `scripts/` (seed data).
+  - **Depends on:** frontend homepage, listing and game page steps.
+  - **Done when:** every pull request shows the three pages' scores, and the numbers are recorded in
+    [../frontend/performance.md](../frontend/performance.md).
+  - **Tests:** the Lighthouse run itself; a check that layout shift stays at or under 0.1 with empty ad slots.
+
+- [ ] **P3-PL-04 — End-to-end scenarios for the public site**
+  - **Do:** Write Playwright scenario 8 (a visitor discovers a game from the homepage, from a category and
+    from search, opens it and plays it) and scenario 12 (after unpublishing, the game page, its list
+    entries, search results and its game host all stop serving it). Add: favourites and recently played
+    survive a reload; the game does not load before Play is pressed; the sidebar collapses; the theme
+    switch works; a phone in the wrong orientation sees the rotate hint.
+  - **Where:** `tests/e2e/`.
+  - **Depends on:** all backend, frontend and admin steps of this phase.
+  - **Done when:** the scenarios pass on desktop browsers and mobile viewports.
+  - **Tests:** the scenarios themselves, plus an axe accessibility check on each page type.
+
+- [ ] **P3-PL-05 — Phase review and kyp update**
+  - **Do:** Compare each built screen with the prototype screenshots and the design system; list and fix
+    differences, or record the reason in the design system. Update the roadmap and "Current state". Review
+    the Phase 4 plans.
+  - **Where:** `kyp/`.
+  - **Depends on:** all other Phase 3 steps.
+  - **Done when:** `kyp` matches the code, and the prototype comparison is written down.
+  - **Tests:** none (documentation step).
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Search query building, list sorting and paging, favourites and recent-list logic, player state machine (in the area plans) | Vitest |
+| Integration | Public endpoints return published data only; search; cache refresh signal | Vitest + real services |
+| End-to-end | Scenarios 8 and 12; favourites; lazy game loading; responsive layouts; accessibility checks | Playwright + axe |
+| Performance | Homepage, category page, game page | Lighthouse CI |
+| Manual checks | Side-by-side comparison with the prototype; real phone test of the game player | — |
+
+## Exit criteria — Phase 3 is done when
+
+- [ ] All steps in this plan and the three area plans are ticked.
+- [ ] Every homepage section in the prototype exists, runs on real data, and can be reordered, renamed and hidden from the admin panel.
+- [ ] A game never starts downloading before the visitor presses Play.
+- [ ] Unpublished, draft and hidden games are unreachable on every public route.
+- [ ] Pages work at phone, tablet and desktop widths, in dark and light themes, with keyboard only.
+- [ ] Lighthouse results are recorded for the three key pages.
+
+## Docs to update when this plan is finished
+
+- [../frontend/ui-ux-design-system.md](../frontend/ui-ux-design-system.md),
+  [../frontend/prototype-reference.md](../frontend/prototype-reference.md),
+  [../frontend/routing-and-rendering.md](../frontend/routing-and-rendering.md),
+  [../frontend/performance.md](../frontend/performance.md), [../backend/api-design.md](../backend/api-design.md),
+  [../backend/caching.md](../backend/caching.md), [../README.md](../README.md), [README.md](./README.md).
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| Final branding in P3-PL-01 | The Zappyo logo and brand assets from the owner (work continues with a placeholder) | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

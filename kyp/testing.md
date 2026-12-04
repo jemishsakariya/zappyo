@@ -1,0 +1,165 @@
+# Testing
+
+What we test, with which tool, and when. Area detail:
+[backend/testing.md](./backend/testing.md), [frontend/testing.md](./frontend/testing.md),
+[adminpanel/testing.md](./adminpanel/testing.md).
+
+> **Status:** target design. The test setup is created in Phase 1.
+
+## 1. Principles
+
+1. **A plan step is done only when its tests pass.** Tests are planned with the step, not added "later".
+2. **Test behaviour, not implementation.** A test says what the system should do for a user or caller.
+3. **Use the real thing where it matters.** Integration tests run against real PostgreSQL, Redis and Garage
+   in Docker — not mocks of them.
+4. **Never claim what was not tested.** Engine support is "verified" only after a real build of that engine
+   ran successfully. Features waiting on outside approval are "blocked", not "done".
+5. **A bug fix starts with a failing test** that shows the bug.
+6. **Tests must be trustworthy.** A test that fails randomly is fixed or removed at once, never ignored.
+
+## 2. Tools
+
+Per the tech stack: **Vitest** for unit and integration tests, **Playwright** for end-to-end tests. No Jest.
+
+| Level | Tool | Runs against | Speed | Where the files live |
+|---|---|---|---|---|
+| Unit | Vitest | Pure code, no network or database | Milliseconds | Next to the code: `thing.test.ts` |
+| Component | Vitest + Testing Library | One React component in a simulated browser | Fast | Next to the component: `game-card.test.tsx` |
+| Integration | Vitest | Real PostgreSQL, Redis and Garage in Docker | Seconds | Next to the module: `games.integration.test.ts` |
+| End-to-end | Playwright | The whole running system in real browsers | Slow | `tests/e2e/` |
+
+## 3. What each level covers
+
+**Unit** — rules and calculations that can go wrong in small ways:
+game engine detection; upload and archive validation; archive extraction safety; publication rules;
+permission checks; SEO metadata generation; ad provider configuration; analytics calculations; URL
+validation; submission workflow transitions; slug generation; message validation for the game SDK.
+
+**Integration** — parts working together with real services:
+database operations and constraints; the upload and processing workflow; object storage; background jobs;
+authentication and sessions; game publication; build rollback; CMS operations; ad configuration; cache
+invalidation.
+
+**End-to-end** — what a real person does, in a real browser, on desktop and mobile sizes.
+
+## 4. The required end-to-end scenarios
+
+From the spec. All 23 must pass before launch. Each is built in the phase shown.
+
+| # | Scenario | Phase |
+|---|---|---|
+| 1 | Admin logs in (password + two-factor) | 1 |
+| 2 | Admin creates a category | 2 |
+| 3 | Admin uploads a **real** Unity WebGL game ZIP | 2 |
+| 4 | The system processes the game successfully | 2 |
+| 5 | Admin previews the game | 2 |
+| 6 | Admin adds game metadata | 2 |
+| 7 | Admin publishes the game | 2 |
+| 8 | A visitor discovers and plays the game | 3 |
+| 9 | Admin uploads a new game version | 2 |
+| 10 | Admin rolls back to an older version | 2 |
+| 11 | Admin unpublishes the game | 2 |
+| 12 | The game becomes unavailable on public routes | 3 |
+| 13 | Admin integrates a Phaser game | 2 |
+| 14 | Admin integrates a standard HTML5 Canvas game | 2 |
+| 15 | Admin integrates an authorised external iframe game | 2 |
+| 16 | A developer submits a game | 6 |
+| 17 | Admin reviews the submission and converts it into a draft | 6 |
+| 18 | Admin publishes a blog post | 4 |
+| 19 | Admin configures advertising placements | 5 |
+| 20 | Sitemap and metadata update correctly | 4 |
+| 21 | Unauthorised access to draft assets is prevented | 2 |
+| 22 | Malicious archive extraction is prevented | 2 |
+| 23 | An advertising failure does not interrupt gameplay | 5 |
+
+## 5. Test fixtures
+
+Real and deliberately bad inputs, kept in `tests/fixtures/`:
+
+| Fixture | Used for |
+|---|---|
+| A small real Unity WebGL build (compressed and uncompressed variants) | Scenarios 3–10; MIME and `Content-Encoding` checks |
+| A small Phaser game | Scenario 13 |
+| A plain HTML5 Canvas game | Scenario 14 |
+| A game that uses the Zappyo SDK | Lifecycle events, ad requests, progress save |
+| A ZIP with a nested root folder | Entry-point detection |
+| A ZIP with no `index.html` | Missing entry point error |
+| A ZIP with `../` paths | Directory traversal rejection |
+| A ZIP bomb | Size and ratio limits |
+| A ZIP containing a symlink | Symlink rejection |
+| The EICAR test file | Malware scan (it is a harmless standard test string) |
+| A corrupt ZIP | Invalid archive error |
+
+Real game builds must come from the owner or be made by us from an open-source sample, with their licence
+noted next to the fixture. Fixtures stay small; large builds are downloaded by a script, not committed.
+
+## 6. Browsers and devices
+
+Playwright runs each end-to-end scenario on:
+
+- Desktop: Chromium, Firefox, WebKit.
+- Mobile sizes: a small Android phone and an iPhone viewport (portrait and landscape where the scenario
+  involves the game player).
+
+## 7. Other kinds of checks
+
+| Check | Tool | When |
+|---|---|---|
+| Type safety | `tsc --noEmit` | Every commit, CI |
+| Lint and format | ESLint, Prettier | Every commit, CI |
+| Accessibility | axe checks inside Playwright; manual keyboard pass | Each new page; full review in Phase 8 |
+| Performance | Lighthouse CI on key pages against the Core Web Vitals targets | From Phase 3; gate in Phase 8 |
+| Security | Dependency audit, secret scanning; a manual review against [security.md](./security.md) | CI; full review in Phase 8 |
+| Load | A scripted load test of key public pages and the API | Phase 8 |
+| Unity headers | An automated check that game hosts return correct MIME types and encodings | Phase 2 onward |
+
+## 8. When tests run
+
+| When | What runs |
+|---|---|
+| While coding | The tests for the files you touch (watch mode) |
+| Before each commit | Lint, type-check, unit tests for changed packages |
+| On every pull request (CI) | Lint, type-check, all unit and integration tests, build, a smoke set of end-to-end tests |
+| On `main` and nightly | The full end-to-end suite on all browsers |
+| Before a release | Everything, plus performance and security checks |
+
+A pull request cannot merge with a failing check.
+
+## 9. Writing a good test
+
+```ts
+describe('findMissingPublishRequirements', () => {
+  it('reports a missing thumbnail', () => {
+    const game = buildGame({ thumbnailId: null });
+
+    const missing = findMissingPublishRequirements(game);
+
+    expect(missing).toContain('thumbnail');
+  });
+});
+```
+
+- The name states the behaviour in plain words.
+- Three parts: arrange, act, assert — separated by blank lines.
+- One reason to fail per test.
+- Build test data with small factory helpers (`buildGame`, `buildAdmin`), not long hand-written objects.
+- No sleeps or fixed waits; wait for a condition.
+- Tests do not depend on each other or on the order they run in.
+- Integration tests clean up their own data and can run in parallel.
+
+## 10. Coverage
+
+We care more about covering the risky rules than about a number. As a floor, CI enforces 80% line coverage
+on `apps/api`, `apps/worker` and the logic packages (`validation`, `storage`, `game-adapters`,
+`game-sdk`, `ad-providers`, `utilities`). The security-critical code — archive extraction, permission
+checks, session handling, message validation — must have every branch covered.
+
+## 11. Reporting status honestly
+
+Every plan and every status update uses these three words and no others:
+
+| Word | Meaning |
+|---|---|
+| **Implemented** | The code exists. |
+| **Tested** | Automated tests exist and pass in CI. |
+| **Blocked** | Waiting on something outside the code. The plan says what. |

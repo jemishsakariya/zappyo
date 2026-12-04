@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:oklch(0.17 0.02 265);--surf:oklch(0.22 0.025 265);--surf2:oklch(0.27 0.025 265);--line:oklch(0.31 0.025 265);--ink:oklch(0.96 0.008 255);--mute:oklch(0.74 0.02 260);--acc:oklch(0.66 0.2 300);--accHi:oklch(0.66 0.2 300);--acc2:oklch(0.72 0.18 50);--acc3:oklch(0.87 0.16 92);--onWarm:oklch(0.22 0.05 300)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .2s}
+a{color:var(--acc);text-decoration:none;cursor:pointer}a:hover{color:var(--accHi);text-decoration:underline}
+*{box-sizing:border-box}
+::-webkit-scrollbar{height:8px;width:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+details summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</helmet>
+
+<div style="min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)">
+
+<header style="position:sticky;top:0;z-index:20;height:64px;display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--surf);border-bottom:1px solid var(--line)">
+  <button onClick="{{ toggleSidebar }}" aria-label="Toggle menu" style="width:40px;height:40px;border:none;border-radius:12px;background:var(--surf2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex-shrink:0">
+    <span style="width:16px;height:2px;border-radius:2px;background:var(--ink)"></span>
+    <span style="width:16px;height:2px;border-radius:2px;background:var(--ink)"></span>
+    <span style="width:16px;height:2px;border-radius:2px;background:var(--ink)"></span>
+  </button>
+  <div onClick="{{ goHome }}" style="display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0">
+    <div style="width:34px;height:34px;border-radius:10px;background:var(--acc);transform:rotate(-8deg);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;box-shadow:3px 3px 0 var(--acc3)">fog</div>
+    <span style="font-weight:800;font-size:21px;letter-spacing:-0.03em;white-space:nowrap">freeonline<span style="color:var(--acc)">games</span></span>
+  </div>
+  <div style="flex:1;display:flex;justify-content:center;min-width:0">
+    <div style="width:100%;max-width:520px;height:44px;display:flex;align-items:center;gap:10px;padding:0 6px 0 16px;border-radius:999px;background:var(--surf2)">
+      <span style="width:14px;height:14px;border:2px solid var(--mute);border-radius:50%;flex-shrink:0"></span>
+      <input value="{{ query }}" onChange="{{ onSearch }}" placeholder="Search games" style="flex:1;min-width:0;border:none;background:transparent;outline:none;font:inherit;font-size:15px;color:var(--ink)">
+      <sc-if value="{{ hasQuery }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ clearSearch }}" style="border:none;background:var(--line);color:var(--ink);border-radius:999px;height:32px;padding:0 12px;font:inherit;font-size:13px;cursor:pointer">Clear</button>
+      </sc-if>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+    <button onClick="{{ goFavs }}" title="Favorites" style="height:40px;padding:0 14px;border:none;border-radius:12px;background:var(--surf2);color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:8px">
+      <span style="color:var(--acc)">♥</span><span>{{ favCount }}</span>
+    </button>
+    <button style="height:40px;padding:0 18px;border:none;border-radius:12px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;font-size:14px;cursor:pointer">Log in</button>
+  </div>
+</header>
+
+<div style="display:flex;flex:1;align-items:flex-start">
+
+<nav style="position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;width:{{ sidebarW }}px;flex-shrink:0;padding:14px 10px;background:var(--surf);border-right:1px solid var(--line);transition:width .2s ease">
+  <div style="display:flex;flex-direction:column;gap:2px">
+    <sc-for list="{{ mainNav }}" as="n" hint-placeholder-count="5">
+      <button onClick="{{ n.onClick }}" title="{{ n.label }}" style="display:flex;align-items:center;gap:12px;height:42px;padding:0 9px;border:none;border-radius:12px;background:{{ n.bg }};font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden">
+        <span style="width:28px;height:28px;flex-shrink:0;border-radius:9px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--acc)">{{ n.glyph }}</span>
+        <sc-if value="{{ sidebarOpen }}" hint-placeholder-val="{{ true }}"><span>{{ n.label }}</span></sc-if>
+      </button>
+    </sc-for>
+  </div>
+  <div style="height:1px;background:var(--line);margin:12px 6px"></div>
+  <sc-if value="{{ sidebarOpen }}" hint-placeholder-val="{{ true }}">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:4px 10px 8px">Categories</div>
+  </sc-if>
+  <div style="display:flex;flex-direction:column;gap:2px">
+    <sc-for list="{{ catNav }}" as="c" hint-placeholder-count="12">
+      <button onClick="{{ c.onClick }}" title="{{ c.name }}" style="display:flex;align-items:center;gap:12px;height:38px;padding:0 9px;border:none;border-radius:12px;background:{{ c.navBg }};font:inherit;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden">
+        <span style="width:28px;height:28px;flex-shrink:0;border-radius:9px;background:{{ c.swatch }}"></span>
+        <sc-if value="{{ sidebarOpen }}" hint-placeholder-val="{{ true }}"><span style="flex:1">{{ c.name }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mute)">{{ c.count }}</span></sc-if>
+      </button>
+    </sc-for>
+  </div>
+</nav>
+
+<main style="flex:1;min-width:0;padding:24px clamp(14px,2.5vw,32px) 0">
+<div style="max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:40px">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px">
+    <div onClick="{{ hero.open }}" style="position:relative;min-height:340px;border-radius:24px;overflow:hidden;cursor:pointer;background:{{ hero.bg }};display:flex;flex-direction:column;justify-content:flex-end;padding:24px">
+      <span style="position:absolute;top:18px;right:20px;font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.25 0.04 265);background:rgba(255,255,255,.75);padding:4px 8px;border-radius:6px">featured key art · 1280×720</span>
+      <div style="background:var(--surf);border-radius:18px;padding:20px 22px;max-width:420px;display:flex;flex-direction:column;gap:10px">
+        <span style="align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--onWarm);background:var(--acc3);padding:3px 8px;border-radius:6px">Game of the week · {{ hero.cat }}</span>
+        <h1 style="margin:0;font-size:clamp(30px,3.4vw,44px);line-height:1;letter-spacing:-0.035em;font-weight:800">{{ hero.name }}</h1>
+        <p style="margin:0;font-size:15px;line-height:1.45;color:var(--mute);text-wrap:pretty">{{ hero.desc }}</p>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:4px">
+          <span style="height:44px;padding:0 22px;border-radius:999px;background:var(--acc2);color:var(--onWarm);font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px">▶ Play now</span>
+          <span style="font-size:13px;color:var(--mute)">{{ hero.plays }} plays</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16px;min-height:340px">
+      <sc-for list="{{ heroSide }}" as="g" hint-placeholder-count="4">
+        <div onClick="{{ g.open }}" style="position:relative;border-radius:20px;overflow:hidden;cursor:pointer;background:{{ g.bg }};min-height:150px;transition:transform .15s" style-hover="transform:translateY(-3px)">
+          <sc-if value="{{ g.badge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:10px;left:10px;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:{{ g.badgeBg }};color:{{ g.badgeInk }}">{{ g.badge }}</span></sc-if>
+          <span style="position:absolute;left:10px;bottom:10px;right:10px;background:var(--surf);border-radius:10px;padding:7px 10px;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <sc-if value="{{ hasRecent }}" hint-placeholder-val="{{ true }}">
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+      <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">Continue playing</h2>
+      <a onClick="{{ goRecent }}" style="font-size:14px;font-weight:600">History</a>
+    </div>
+    <div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:6px">
+      <sc-for list="{{ recent }}" as="g" hint-placeholder-count="5">
+        <div onClick="{{ g.open }}" style="flex:0 0 250px;display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;background:var(--surf);cursor:pointer;border:1px solid var(--line)" style-hover="border-color:var(--acc)">
+          <div style="width:60px;height:60px;border-radius:12px;background:{{ g.bg }};flex-shrink:0"></div>
+          <div style="min-width:0;display:flex;flex-direction:column;gap:4px;flex:1">
+            <span style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span>
+            <span style="font-size:12px;color:var(--mute)">{{ g.cat }}</span>
+          </div>
+          <span style="width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0">▶</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+  </sc-if>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">Trending now</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{ chipCats }}" as="c" hint-placeholder-count="6">
+          <button onClick="{{ c.onClick }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px" style-hover="border-color:var(--ink)"><span style="width:10px;height:10px;border-radius:3px;background:{{ c.swatch }}"></span>{{ c.name }}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax({{ tile }}px,1fr));grid-auto-rows:{{ tile }}px;grid-auto-flow:dense;gap:12px">
+      <sc-for list="{{ trending }}" as="g" hint-placeholder-count="20">
+        <div onClick="{{ g.open }}" title="{{ g.name }}" style="position:relative;grid-column:span {{ g.span }};grid-row:span {{ g.span }};border-radius:18px;overflow:hidden;cursor:pointer;background:{{ g.bg }};transition:transform .15s,box-shadow .15s" style-hover="transform:translateY(-3px) scale(1.03);box-shadow:0 10px 24px -8px rgba(10,15,40,.4);z-index:2">
+          <sc-if value="{{ g.badge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:8px;left:8px;font-size:10px;font-weight:800;letter-spacing:.04em;padding:3px 7px;border-radius:6px;background:{{ g.badgeBg }};color:{{ g.badgeInk }}">{{ g.badge }}</span></sc-if>
+          <span style="position:absolute;left:8px;right:8px;bottom:8px;background:var(--surf);border-radius:9px;padding:5px 8px;font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <sc-if value="{{ showAds }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)">Advertisement</span>
+      <div style="width:100%;max-width:728px;height:90px;border-radius:10px;border:1.5px dashed var(--line);background:repeating-linear-gradient(135deg,transparent 0 8px,var(--surf2) 8px 9px);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--mute)">home_leaderboard · 728×90</div>
+    </div>
+  </sc-if>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between">
+      <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">New this week</h2>
+      <a onClick="{{ goNew }}" style="font-size:14px;font-weight:600">See all</a>
+    </div>
+    <div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:8px">
+      <sc-for list="{{ newGames }}" as="g" hint-placeholder-count="8">
+        <div onClick="{{ g.open }}" style="flex:0 0 220px;display:flex;flex-direction:column;gap:8px;cursor:pointer">
+          <div style="position:relative;aspect-ratio:16/10;border-radius:16px;background:{{ g.bg }};transition:transform .15s" style-hover="transform:translateY(-3px)">
+            <span style="position:absolute;top:8px;left:8px;font-size:10px;font-weight:800;padding:3px 7px;border-radius:6px;background:oklch(0.86 0.17 135);color:oklch(0.25 0.06 140)">NEW</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:2px;padding:0 2px">
+            <span style="font-weight:700;font-size:15px">{{ g.name }}</span>
+            <span style="font-size:13px;color:var(--mute)">{{ g.cat }} · {{ g.rating }} ★</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">Popular categories</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+      <sc-for list="{{ topCats }}" as="c" hint-placeholder-count="8">
+        <div onClick="{{ c.onClick }}" style="position:relative;height:96px;border-radius:18px;overflow:hidden;cursor:pointer;background:{{ c.tint }};padding:16px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s" style-hover="transform:translateY(-3px)">
+          <div style="position:absolute;right:-14px;bottom:-14px;width:72px;height:72px;border-radius:20px;background:{{ c.swatch }};transform:rotate(14deg)"></div>
+          <span style="position:relative;font-weight:800;font-size:18px;letter-spacing:-0.01em">{{ c.name }}</span>
+          <span style="position:relative;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mute)">{{ c.count }} games</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between">
+      <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">Most played</h2>
+      <a onClick="{{ goPopular }}" style="font-size:14px;font-weight:600">See all</a>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 10px">
+      <sc-for list="{{ mostPlayed }}" as="g" hint-placeholder-count="9">
+        <div onClick="{{ g.open }}" style="display:flex;align-items:center;gap:14px;padding:8px;border-radius:16px;cursor:pointer" style-hover="background:var(--surf)">
+          <span style="width:28px;font-weight:800;font-size:22px;color:var(--mute);text-align:center">{{ g.rank }}</span>
+          <div style="width:56px;height:56px;border-radius:12px;background:{{ g.bg }};flex-shrink:0"></div>
+          <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+            <span style="font-weight:700;font-size:15px">{{ g.name }}</span>
+            <span style="font-size:13px;color:var(--mute)">{{ g.plays }} plays · {{ g.cat }}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px;padding:32px;border-radius:24px;background:var(--surf)">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:28px;letter-spacing:-0.03em;font-weight:800;line-height:1.05">Free online games. No downloads, no installs.</h2>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:var(--mute);text-wrap:pretty">Every game here runs in your browser on desktop, tablet and phone. Pick a game, press play, and it loads in seconds. Each title is reviewed by our team before it goes live.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <h3 style="margin:0;font-size:17px;font-weight:700">Make games?</h3>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:var(--mute);text-wrap:pretty">Unity WebGL, Phaser, Godot, Construct and plain HTML5 builds are supported. Send us your game for review and publication.</p>
+      <span style="align-self:flex-start;height:42px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;display:flex;align-items:center;cursor:pointer">Submit your game</span>
+    </div>
+  </section>
+
+</sc-if>
+
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}">
+  <section style="display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)">
+      <a onClick="{{ goHome }}">Home</a><span>/</span><span style="color:var(--ink)">{{ listTitle }}</span>
+    </div>
+    <div style="position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:28px;border-radius:24px;background:{{ listTint }}">
+      <div style="position:absolute;right:-30px;top:-40px;width:180px;height:180px;border-radius:44px;background:{{ listSwatch }};transform:rotate(18deg);opacity:.9"></div>
+      <div style="position:relative;display:flex;flex-direction:column;gap:8px;max-width:640px">
+        <h1 style="margin:0;font-size:clamp(32px,4vw,48px);letter-spacing:-0.04em;font-weight:800;line-height:1">{{ listTitle }}</h1>
+        <p style="margin:0;font-size:15px;line-height:1.5;color:var(--ink);opacity:.8;text-wrap:pretty">{{ listDesc }}</p>
+      </div>
+      <div style="position:relative;display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surf)">
+        <sc-for list="{{ sorts }}" as="o" hint-placeholder-count="3">
+          <button onClick="{{ o.onClick }}" style="height:34px;padding:0 14px;border:none;border-radius:999px;background:{{ o.bg }};color:{{ o.ink }};font:inherit;font-size:13px;font-weight:600;cursor:pointer">{{ o.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+    <sc-if value="{{ isCat }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{ catTags }}" as="t" hint-placeholder-count="5">
+          <span style="height:32px;padding:0 12px;border-radius:999px;background:var(--surf);border:1px solid var(--line);font-size:13px;font-weight:600;display:flex;align-items:center;cursor:pointer"># {{ t }}</span>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
+      <div style="padding:60px 20px;border-radius:24px;border:1.5px dashed var(--line);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+        <span style="font-weight:800;font-size:22px">{{ emptyTitle }}</span>
+        <span style="font-size:15px;color:var(--mute);max-width:380px">{{ emptyBody }}</span>
+        <button onClick="{{ goHome }}" style="margin-top:8px;height:42px;padding:0 20px;border:none;border-radius:999px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer">Browse all games</button>
+      </div>
+    </sc-if>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:18px 16px">
+      <sc-for list="{{ listGames }}" as="g" hint-placeholder-count="12">
+        <div onClick="{{ g.open }}" style="display:flex;flex-direction:column;gap:8px;cursor:pointer">
+          <div style="position:relative;aspect-ratio:4/3;border-radius:16px;background:{{ g.bg }};transition:transform .15s" style-hover="transform:translateY(-3px)">
+            <sc-if value="{{ g.badge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:8px;left:8px;font-size:10px;font-weight:800;padding:3px 7px;border-radius:6px;background:{{ g.badgeBg }};color:{{ g.badgeInk }}">{{ g.badge }}</span></sc-if>
+            <sc-if value="{{ g.isFav }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:var(--surf);display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:13px">♥</span></sc-if>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:8px;padding:0 2px">
+            <span style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span>
+            <span style="font-size:13px;color:var(--mute);flex-shrink:0">{{ g.rating }} ★</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <sc-if value="{{ showListAd }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)">Advertisement</span>
+        <div style="width:100%;max-width:970px;height:90px;border-radius:10px;border:1.5px dashed var(--line);background:repeating-linear-gradient(135deg,transparent 0 8px,var(--surf2) 8px 9px);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--mute)">category_infeed · 970×90</div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isCat }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;justify-content:center;gap:6px">
+        <span style="width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700">1</span>
+        <span style="width:40px;height:40px;border-radius:12px;background:var(--surf);display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer">2</span>
+        <span style="width:40px;height:40px;border-radius:12px;background:var(--surf);display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer">3</span>
+        <span style="height:40px;padding:0 16px;border-radius:12px;background:var(--surf);display:flex;align-items:center;font-weight:600;cursor:pointer">Next →</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;padding:32px;border-radius:24px;background:var(--surf)">
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">About {{ listTitle }}</h2>
+          <p style="margin:0;font-size:15px;line-height:1.65;color:var(--mute);text-wrap:pretty">{{ catAbout }}</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0 0 4px;font-size:24px;letter-spacing:-0.02em;font-weight:800">FAQ</h2>
+          <sc-for list="{{ catFaq }}" as="f" hint-placeholder-count="3">
+            <details style="border-radius:14px;background:var(--surf2);padding:14px 16px">
+              <summary style="cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:flex;justify-content:space-between;gap:12px">{{ f.q }}<span style="color:var(--acc)">+</span></summary>
+              <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:var(--mute)">{{ f.a }}</p>
+            </details>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </section>
+</sc-if>
+
+<sc-if value="{{ isGame }}" hint-placeholder-val="{{ false }}">
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);flex-wrap:wrap">
+      <a onClick="{{ goHome }}">Home</a><span>/</span><a onClick="{{ game.openCat }}">{{ game.cat }}</a><span>/</span><span style="color:var(--ink)">{{ game.name }}</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+
+      <div style="flex:999 1 600px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        <div style="display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--surf);border:1px solid var(--line)">
+          <div ref="{{ playerRef }}" style="position:relative;aspect-ratio:16/9;background:oklch(0.18 0.03 265);display:flex;align-items:center;justify-content:center;overflow:hidden">
+            <sc-if value="{{ pIdle }}" hint-placeholder-val="{{ true }}">
+              <div style="position:absolute;inset:0;background:{{ game.bg }};opacity:.45"></div>
+              <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,18,35,.1),rgba(15,18,35,.75))"></div>
+              <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding:20px">
+                <div style="width:112px;height:112px;border-radius:28px;background:{{ game.bg }};box-shadow:0 12px 32px -8px rgba(0,0,0,.5);border:3px solid #fff"></div>
+                <span style="color:#fff;font-weight:800;font-size:28px;letter-spacing:-0.02em">{{ game.name }}</span>
+                <button onClick="{{ play }}" style="height:54px;padding:0 34px;border:none;border-radius:999px;background:var(--acc2);color:var(--onWarm);font:inherit;font-weight:800;font-size:18px;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)" style-hover="transform:translateY(-2px)">▶ Play</button>
+                <span style="color:rgba(255,255,255,.8);font-size:13px">{{ game.devices }}</span>
+              </div>
+            </sc-if>
+            <sc-if value="{{ pLoading }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:min(320px,70%)">
+                <div style="width:72px;height:72px;border-radius:18px;background:{{ game.bg }}"></div>
+                <span style="color:#fff;font-weight:700">Loading {{ game.name }}… {{ progress }}%</span>
+                <div style="width:100%;height:8px;border-radius:8px;background:rgba(255,255,255,.15);overflow:hidden"><div style="height:100%;width:{{ progress }}%;background:var(--acc);border-radius:8px;transition:width .1s"></div></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ pPlaying }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,oklch(0.22 0.03 265) 0 14px,oklch(0.25 0.03 265) 14px 28px);display:flex;align-items:center;justify-content:center">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:rgba(255,255,255,.75);background:rgba(0,0,0,.35);padding:8px 12px;border-radius:8px;text-align:center">sandboxed game iframe · {{ game.engine }}<br>games CDN origin</span>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap">
+            <div style="width:40px;height:40px;border-radius:10px;background:{{ game.bg }};flex-shrink:0"></div>
+            <div style="display:flex;flex-direction:column;flex:1;min-width:140px">
+              <span style="font-weight:800;font-size:17px">{{ game.name }}</span>
+              <span style="font-size:12px;color:var(--mute)">by {{ game.dev }}</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button onClick="{{ like }}" title="Like" style="height:38px;padding:0 12px;border:none;border-radius:10px;background:{{ likeBg }};color:{{ likeInk }};font:inherit;font-weight:700;font-size:13px;cursor:pointer">▲ {{ game.likes }}</button>
+              <button onClick="{{ dislike }}" title="Dislike" style="height:38px;padding:0 12px;border:none;border-radius:10px;background:{{ dislikeBg }};color:{{ dislikeInk }};font:inherit;font-weight:700;font-size:13px;cursor:pointer">▼</button>
+              <button onClick="{{ toggleCurFav }}" title="Favorite" style="height:38px;padding:0 12px;border:none;border-radius:10px;background:var(--surf2);color:{{ favInk }};font:inherit;font-weight:700;font-size:15px;cursor:pointer">{{ favGlyph }}</button>
+              <button onClick="{{ share }}" style="height:38px;padding:0 12px;border:none;border-radius:10px;background:var(--surf2);color:var(--ink);font:inherit;font-weight:600;font-size:13px;cursor:pointer">{{ shareLabel }}</button>
+              <button onClick="{{ restart }}" style="height:38px;padding:0 12px;border:none;border-radius:10px;background:var(--surf2);color:var(--ink);font:inherit;font-weight:600;font-size:13px;cursor:pointer">Restart</button>
+              <button onClick="{{ fullscreen }}" style="height:38px;padding:0 14px;border:none;border-radius:10px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;font-size:13px;cursor:pointer">⛶ Fullscreen</button>
+            </div>
+          </div>
+        </div>
+
+        <sc-if value="{{ showAds }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)">Advertisement</span>
+            <div style="width:100%;max-width:728px;height:90px;border-radius:10px;border:1.5px dashed var(--line);background:repeating-linear-gradient(135deg,transparent 0 8px,var(--surf2) 8px 9px);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--mute)">game_below_player · 728×90</div>
+          </div>
+        </sc-if>
+
+        <div style="display:flex;flex-direction:column;gap:24px;padding:28px;border-radius:22px;background:var(--surf)">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <h1 style="margin:0;font-size:clamp(28px,3vw,38px);letter-spacing:-0.035em;font-weight:800;line-height:1">{{ game.name }}</h1>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute)">
+              <span>{{ game.rating }} ★ rating</span><span>{{ game.plays }} plays</span><span>Updated {{ game.updated }}</span><span>{{ game.engine }}</span>
+            </div>
+            <p style="margin:0;font-size:16px;line-height:1.65;color:var(--ink);opacity:.85;max-width:720px;text-wrap:pretty">{{ game.desc }}</p>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <h2 style="margin:0;font-size:18px;font-weight:800">How to play</h2>
+              <p style="margin:0;font-size:15px;line-height:1.6;color:var(--mute);text-wrap:pretty">{{ game.howTo }}</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <h2 style="margin:0;font-size:18px;font-weight:800">Controls</h2>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <sc-for list="{{ game.controls }}" as="k" hint-placeholder-count="3">
+                  <div style="display:flex;align-items:center;gap:12px;font-size:14px">
+                    <span style="min-width:96px;font-family:'JetBrains Mono',monospace;font-size:12px;padding:5px 8px;border-radius:7px;background:var(--surf2);border-bottom:2px solid var(--line);text-align:center">{{ k.key }}</span>
+                    <span style="color:var(--mute)">{{ k.action }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span onClick="{{ game.openCat }}" style="height:32px;padding:0 12px;border-radius:999px;background:{{ game.tint }};font-size:13px;font-weight:700;display:flex;align-items:center;cursor:pointer">{{ game.cat }}</span>
+            <sc-for list="{{ game.tags }}" as="t" hint-placeholder-count="3">
+              <span style="height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;display:flex;align-items:center;cursor:pointer"># {{ t }}</span>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <h2 style="margin:0 0 4px;font-size:18px;font-weight:800">FAQ</h2>
+            <sc-for list="{{ game.faq }}" as="f" hint-placeholder-count="3">
+              <details style="border-radius:14px;background:var(--surf2);padding:14px 16px">
+                <summary style="cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:flex;justify-content:space-between;gap:12px">{{ f.q }}<span style="color:var(--acc)">+</span></summary>
+                <p style="margin:10px 0 0;font-size:14px;line-height:1.6;color:var(--mute)">{{ f.a }}</p>
+              </details>
+            </sc-for>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)">
+            <span>Developer: <a>{{ game.dev }}</a> · Released {{ game.released }}</span>
+            <a onClick="{{ report }}" style="font-weight:600">{{ reportLabel }}</a>
+          </div>
+        </div>
+      </div>
+
+      <aside style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ showAds }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)">Advertisement</span>
+            <div style="width:100%;aspect-ratio:300/250;max-height:260px;border-radius:12px;border:1.5px dashed var(--line);background:repeating-linear-gradient(135deg,transparent 0 8px,var(--surf2) 8px 9px);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--mute)">game_sidebar · 300×250</div>
+          </div>
+        </sc-if>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;background:var(--surf)">
+          <h2 style="margin:0 0 2px;font-size:17px;font-weight:800">More like this</h2>
+          <sc-for list="{{ related }}" as="g" hint-placeholder-count="6">
+            <div onClick="{{ g.open }}" style="display:flex;align-items:center;gap:12px;padding:6px;border-radius:14px;cursor:pointer" style-hover="background:var(--surf2)">
+              <div style="width:72px;height:54px;border-radius:10px;background:{{ g.bg }};flex-shrink:0"></div>
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <span style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span>
+                <span style="font-size:12px;color:var(--mute)">{{ g.rating }} ★ · {{ g.plays }} plays</span>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </aside>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px;margin-top:20px">
+      <h2 style="margin:0;font-size:24px;letter-spacing:-0.02em;font-weight:800">Popular right now</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax({{ tile }}px,1fr));grid-auto-rows:{{ tile }}px;grid-auto-flow:dense;gap:12px">
+        <sc-for list="{{ popularStrip }}" as="g" hint-placeholder-count="12">
+          <div onClick="{{ g.open }}" title="{{ g.name }}" style="position:relative;grid-column:span {{ g.span }};grid-row:span {{ g.span }};border-radius:18px;overflow:hidden;cursor:pointer;background:{{ g.bg }};transition:transform .15s" style-hover="transform:translateY(-3px) scale(1.03);z-index:2">
+            <span style="position:absolute;left:8px;right:8px;bottom:8px;background:var(--surf);border-radius:9px;padding:5px 8px;font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+</sc-if>
+
+<footer style="margin-top:24px;padding:36px 0 40px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:28px">
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <span style="font-weight:800;font-size:19px;letter-spacing:-0.03em">freeonline<span style="color:var(--acc)">games</span></span>
+    <span style="font-size:13px;line-height:1.55;color:var(--mute)">Play free browser games on any device.</span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+    <span style="font-weight:700">Games</span><a onClick="{{ goNew }}">New games</a><a onClick="{{ goPopular }}">Popular games</a><a>Collections</a>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+    <span style="font-weight:700">Company</span><a>About us</a><a>Blog</a><a>Contact us</a><a>Submit a game</a>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+    <span style="font-weight:700">Legal</span><a>Privacy policy</a><a>Terms</a><a>Cookie settings</a><a>Copyright &amp; takedown</a>
+  </div>
+</footer>
+
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;accent&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Purple&quot;,&quot;Coral&quot;,&quot;Blue&quot;,&quot;Violet&quot;,&quot;Green&quot;],&quot;default&quot;:&quot;Purple&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;showAds&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;},&quot;tileSize&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;min&quot;:90,&quot;max&quot;:170,&quot;step&quot;:4,&quot;unit&quot;:&quot;px&quot;,&quot;default&quot;:118,&quot;tsType&quot;:&quot;number&quot;}}">
+const CATS=[['action','Action',25],['puzzle','Puzzle',200],['racing','Racing',60],['arcade','Arcade',330],['sports','Sports',145],['strategy','Strategy',275],['casual','Casual',90],['shooting','Shooting',5],['multiplayer','Multiplayer',300],['board','Board & Card',170],['adventure','Adventure',115],['two-player','2 Player',235]].map(([id,name,h])=>({id,name,h}));
+const CAT_BLURB={action:'Fast reflexes, combos and boss fights.',puzzle:'Match, sort, slide and think your way through hand-made levels.',racing:'Drift, boost and race on tracks, rooftops and open roads.',arcade:'Quick runs, high scores and one-more-try loops.',sports:'Football, basketball, golf and more, playable in seconds.',strategy:'Plan, build and outsmart opponents turn by turn.',casual:'Relaxed games you can pick up for five minutes or an hour.',shooting:'Aim, dodge and clear waves with precise controls.',multiplayer:'Play live against real people from around the world.',board:'Chess, solitaire, mahjong and other classics.',adventure:'Explore worlds, solve mysteries and collect everything.','two-player':'Share one keyboard and play against a friend.'};
+const CONTROLS={racing:[['W / ↑','Accelerate'],['A D / ← →','Steer'],['Space','Drift / brake']],puzzle:[['Mouse / tap','Select and drag'],['Z','Undo'],['R','Restart level']],board:[['Mouse / tap','Pick and place'],['Z','Undo'],['Esc','Menu']],strategy:[['Mouse / tap','Select and command'],['Scroll','Zoom map'],['Space','End turn']],casual:[['Mouse / tap','Play'],['Esc','Pause']],'two-player':[['W A S D','Player 1'],['Arrow keys','Player 2'],['P','Pause']],default:[['W A S D / arrows','Move'],['Space','Jump / action'],['Mouse','Aim / interact']]};
+const ENG=['Unity WebGL','HTML5','Phaser','Godot','Construct','PlayCanvas','Three.js'];
+const DEVS=['Pinecone Studio','Lumen Games','Nordbyte','Kite & Co.','Half Moon Labs','Orchard Interactive'];
+const RAW=[['Block Brawl','multiplayer'],['Turbo Tides','racing'],['Pixel Plunder','adventure'],['Gem Cascade','puzzle'],['Sky Hopper','arcade'],['Drift Kings','racing'],['Tile Tactics','strategy'],['Moonlight Mansion','adventure'],['Goal Rush','sports'],['Bubble Bloom','casual'],['Tank Tango','two-player'],['Snack Stack','casual'],['Orbit Odyssey','arcade'],['Word Weaver','puzzle'],['Ninja Dash','action'],['Farm Frenzy','casual'],['Lava Leap','action'],['Chess Duel','board'],['Monster Kart','racing'],['Paper Planes','arcade'],['Hex Builder','strategy'],['Zombie Gate','shooting'],['Hoop Shot','sports'],['Cat Café Tycoon','strategy'],['Rocket Rally','multiplayer'],['Maze Mice','puzzle'],['Solitaire Garden','board'],['Wave Surfer','sports'],['Castle Siege','strategy'],['Color Sort','puzzle'],['Dino Run','arcade'],['Sushi Slide','puzzle'],['Neon Racer','racing'],['Archery Ace','shooting'],['Jelly Jump','action'],['Mini Golf Isle','sports'],['Robo Rumble','two-player'],['Train Track','puzzle'],['Mahjong Mist','board'],['Penguin Party','multiplayer'],['Space Blaster','shooting'],['Pirate Duel','two-player']];
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':Math.round(n/1e3)+'K';
+const catOf=id=>CATS.find(c=>c.id===id);
+const GAMES=RAW.map(([name,cid],i)=>{const c=catOf(cid);const h=(c.h+((i*23)%50)-25+360)%360;const playsN=((i*7919+13)%4800+120)*1000;const days=(i*13)%60;
+  return {id:'g'+i,i,name,cid,cat:c.name,h,playsN,plays:fmt(playsN),rating:Math.min(4.9,3.9+((i*37)%11)/10).toFixed(1),days,trend:(i*53)%97,engine:ENG[i%ENG.length],dev:DEVS[i%DEVS.length],likes:fmt(playsN*0.06)}});
+const bgOf=h=>`repeating-linear-gradient(135deg,oklch(0.76 0.14 ${h}) 0 16px,oklch(0.72 0.14 ${h}) 16px 32px)`;
+const ACCENTS={Purple:['oklch(0.52 0.22 300)','oklch(0.45 0.22 300)'],Coral:['oklch(0.64 0.19 30)','oklch(0.56 0.19 30)'],Blue:['oklch(0.58 0.18 255)','oklch(0.5 0.18 255)'],Violet:['oklch(0.58 0.2 295)','oklch(0.5 0.2 295)'],Green:['oklch(0.6 0.15 155)','oklch(0.52 0.15 155)']};
+const THEMES={light:{bg:'oklch(0.965 0.012 255)',surf:'oklch(0.995 0.003 255)',surf2:'oklch(0.94 0.012 255)',line:'oklch(0.9 0.012 260)',ink:'oklch(0.22 0.03 265)',mute:'oklch(0.5 0.02 265)'},dark:{bg:'oklch(0.17 0.02 265)',surf:'oklch(0.22 0.025 265)',surf2:'oklch(0.27 0.025 265)',line:'oklch(0.31 0.025 265)',ink:'oklch(0.96 0.008 255)',mute:'oklch(0.74 0.02 260)'}};
+const LS='fog-proto-v1';
+
+class Component extends DCLogic {
+  constructor(p){super(p);let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+    this.state={view:'home',catId:null,gameId:null,listKind:null,query:'',sort:'popular',sidebarOpen:typeof window!=='undefined'?window.innerWidth>900:true,
+      favs:saved.favs||['g3','g17'],recent:saved.recent||['g1','g6','g13','g22','g26'],theme:saved.theme||null,player:'idle',progress:0,vote:{},shared:false,reported:false};
+    this.playerRef=React.createRef();}
+  componentDidMount(){this.applyTheme()}
+  componentDidUpdate(){this.applyTheme();const {favs,recent,theme}=this.state;try{localStorage.setItem(LS,JSON.stringify({favs,recent,theme}))}catch(e){}}
+  componentWillUnmount(){clearInterval(this.timer)}
+  theme(){return 'dark'}
+  applyTheme(){const t=THEMES[this.theme()]||THEMES.light;const a=ACCENTS[this.props.accent||'Purple']||ACCENTS.Purple;const r=document.documentElement.style;
+    Object.entries(t).forEach(([k,v])=>r.setProperty('--'+k,v));r.setProperty('--acc',a[0]);r.setProperty('--accHi',this.theme()==='dark'?a[0]:a[1]);if(this.theme()==='dark'&&(this.props.accent||'Purple')==='Purple')r.setProperty('--acc','oklch(0.66 0.2 300)');}
+  nav(s){clearInterval(this.timer);this.setState({player:'idle',progress:0,shared:false,reported:false,...s});window.scrollTo(0,0)}
+  openGame(id){this.nav({view:'game',gameId:id,recent:[id,...this.state.recent.filter(x=>x!==id)].slice(0,10)})}
+  openCat(id){this.nav({view:'list',listKind:'cat',catId:id,query:'',sort:'popular'})}
+  openList(kind){this.nav({view:'list',listKind:kind,query:'',sort:kind==='new'?'new':'popular'})}
+  toggleFav(id){this.setState(s=>({favs:s.favs.includes(id)?s.favs.filter(x=>x!==id):[...s.favs,id]}))}
+  play(){this.setState({player:'loading',progress:0});clearInterval(this.timer);
+    this.timer=setInterval(()=>{this.setState(s=>{const p=Math.min(100,s.progress+7+Math.round(Math.random()*9));if(p>=100){clearInterval(this.timer);return {progress:100,player:'playing'}}return {progress:p}})},120)}
+  mk(g,extra){const badge=g.days<8?'NEW':g.trend>85?'HOT':g.rating>=4.8?'TOP':'';
+    return {...g,bg:bgOf(g.h),badge,badgeBg:badge==='NEW'?'oklch(0.86 0.17 135)':badge==='HOT'?'var(--acc2)':'var(--acc3)',badgeInk:badge==='NEW'?'oklch(0.25 0.06 140)':'var(--onWarm)',
+      isFav:this.state.favs.includes(g.id),open:()=>this.openGame(g.id),...extra}}
+  sorted(list){const s=this.state.sort;const l=[...list];if(s==='new')l.sort((a,b)=>a.days-b.days);else if(s==='rated')l.sort((a,b)=>b.rating-a.rating);else l.sort((a,b)=>b.playsN-a.playsN);return l}
+  renderVals(){
+    const st=this.state,showAds=this.props.showAds??true,tile=this.props.tileSize??118;
+    const byId=id=>GAMES.find(g=>g.id===id);
+    const counts=Object.fromEntries(CATS.map(c=>[c.id,GAMES.filter(g=>g.cid===c.id).length]));
+    const swatch=h=>`oklch(0.74 0.15 ${h})`,tint=h=>`oklch(0.74 0.15 ${h} / .2)`;
+    const active=(k)=>st.view==='list'&&st.listKind===k?'var(--surf2)':'transparent';
+    const mainNav=[{label:'Home',glyph:'⌂',onClick:()=>this.nav({view:'home',query:''}),bg:st.view==='home'?'var(--surf2)':'transparent'},
+      {label:'Recently played',glyph:'↺',onClick:()=>this.openList('recent'),bg:active('recent')},
+      {label:'New games',glyph:'✦',onClick:()=>this.openList('new'),bg:active('new')},
+      {label:'Popular',glyph:'▲',onClick:()=>this.openList('popular'),bg:active('popular')},
+      {label:'Favorites',glyph:'♥',onClick:()=>this.openList('favs'),bg:active('favs')}];
+    const catNav=CATS.map(c=>({...c,count:counts[c.id],swatch:swatch(c.h),tint:tint(c.h),navBg:st.view==='list'&&st.listKind==='cat'&&st.catId===c.id?'var(--surf2)':'transparent',onClick:()=>this.openCat(c.id)}));
+    const byTrend=[...GAMES].sort((a,b)=>b.trend-a.trend);
+    const heroG=byId('g0');
+    const spanAt=new Set([0,9,15]);
+    let v={sidebarOpen:st.sidebarOpen,sidebarW:st.sidebarOpen?232:64,toggleSidebar:()=>this.setState(s=>({sidebarOpen:!s.sidebarOpen})),
+      goHome:(e)=>{e&&e.preventDefault&&e.preventDefault();this.nav({view:'home',query:''})},goFavs:()=>this.openList('favs'),goRecent:()=>this.openList('recent'),goNew:()=>this.openList('new'),goPopular:()=>this.openList('popular'),
+      toggleTheme:()=>this.setState({theme:this.theme()==='dark'?'light':'dark'}),
+      query:st.query,hasQuery:!!st.query,onSearch:e=>{const q=e.target.value;this.setState(q?{query:q,view:'list',listKind:'search'}:{query:'',view:'home'})},clearSearch:()=>this.nav({query:'',view:'home'}),
+      favCount:st.favs.length,mainNav,catNav,showAds,tile,
+      isHome:st.view==='home',isList:st.view==='list',isGame:st.view==='game',isCat:st.view==='list'&&st.listKind==='cat'};
+    if(st.view==='home'){
+      Object.assign(v,{hero:this.mk(heroG,{desc:'Up to 8 players drop into one shrinking arena. Push, dodge and be the last block standing.'}),
+        heroSide:byTrend.filter(g=>g.id!=='g0').slice(0,4).map(g=>this.mk(g)),
+        hasRecent:st.recent.length>0,recent:st.recent.map(byId).filter(Boolean).map(g=>this.mk(g)),
+        chipCats:CATS.slice(0,6).map(c=>({...c,swatch:swatch(c.h),onClick:()=>this.openCat(c.id)})),
+        trending:byTrend.slice(4,32).map((g,i)=>this.mk(g,{span:spanAt.has(i)?2:1})),
+        newGames:[...GAMES].sort((a,b)=>a.days-b.days).slice(0,10).map(g=>this.mk(g)),
+        topCats:catNav.slice().sort((a,b)=>b.count-a.count).slice(0,8),
+        mostPlayed:[...GAMES].sort((a,b)=>b.playsN-a.playsN).slice(0,9).map((g,i)=>this.mk(g,{rank:i+1}))});
+    }
+    if(st.view==='list'){
+      let list=GAMES,title='',desc='',sw=swatch(30),tn='var(--surf)',et='',eb='';
+      const k=st.listKind;
+      if(k==='cat'){const c=catOf(st.catId);list=GAMES.filter(g=>g.cid===c.id);title=c.name+' Games';desc=`Play free ${c.name.toLowerCase()} games online in your browser. ${CAT_BLURB[c.id]}`;sw=swatch(c.h);tn=tint(c.h);
+        v.catAbout=`Our ${c.name.toLowerCase()} collection is updated every week with new titles reviewed by our team. All games run in the browser with no downloads, and most work on phones and tablets as well as desktop. ${CAT_BLURB[c.id]}`;
+        v.catFaq=[{q:`Are these ${c.name.toLowerCase()} games free?`,a:'Yes. Every game is free to play. Some games show ads between rounds.'},{q:'Do I need to create an account?',a:'No. You can play without signing up. An account lets you sync favorites and progress across devices.'},{q:'Do they work on mobile?',a:'Most of them do. Each game page lists its supported devices.'}];
+        v.catTags=['3D','Free','Mobile','Unblocked','Classic'];}
+      else if(k==='new'){title='New Games';desc='The latest games added to the site, newest first.';tn=tint(135);sw=swatch(135)}
+      else if(k==='popular'){title='Popular Games';desc='The games people are playing most right now.';tn=tint(30);sw=swatch(30)}
+      else if(k==='favs'){list=st.favs.map(byId).filter(Boolean);title='Your Favorites';desc='Games you have hearted. Stored on this device until you log in.';tn=tint(350);sw=swatch(350);et='No favorites yet';eb='Tap the heart on any game page to save it here.'}
+      else if(k==='recent'){list=st.recent.map(byId).filter(Boolean);title='Recently Played';desc='Pick up where you left off.';tn=tint(255);sw=swatch(255);et='Nothing played yet';eb='Games you open will show up here.'}
+      else if(k==='search'){const q=st.query.toLowerCase();list=GAMES.filter(g=>g.name.toLowerCase().includes(q)||g.cat.toLowerCase().includes(q));title=`Results for “${st.query}”`;desc=`${list.length} game${list.length===1?'':'s'} found.`;tn=tint(275);sw=swatch(275);et='No games match that search';eb='Try a shorter word or browse a category instead.'}
+      const sl=(k==='favs'||k==='recent')?list:this.sorted(list);
+      Object.assign(v,{listTitle:title,listDesc:desc,listTint:tn,listSwatch:sw,listGames:sl.map(g=>this.mk(g)),listEmpty:sl.length===0,emptyTitle:et,emptyBody:eb,showListAd:showAds&&sl.length>6,
+        sorts:[['popular','Popular'],['new','Newest'],['rated','Top rated']].map(([id,label])=>({label,bg:st.sort===id?'var(--ink)':'transparent',ink:st.sort===id?'var(--bg)':'var(--ink)',onClick:()=>this.setState({sort:id})}))});
+    }
+    if(st.view==='game'){
+      const g=byId(st.gameId),c=catOf(g.cid),vote=st.vote[g.id],isFav=st.favs.includes(g.id);
+      const ctrl=(CONTROLS[g.cid]||CONTROLS.default).map(([key,action])=>({key,action}));
+      v.game=this.mk(g,{tint:tint(c.h),openCat:()=>this.openCat(c.id),controls:ctrl,tags:[c.name.toLowerCase(),g.engine==='Unity WebGL'?'3d':'2d',g.i%2?'mobile':'keyboard'],
+        devices:g.i%3===2?'Desktop only · keyboard required':'Desktop, tablet and phone',updated:`${(g.days%20)+1} days ago`,released:`${['Jan','Mar','May','Jul','Sep','Oct'][g.i%6]} 2026`,
+        desc:`${g.name} is a free ${c.name.toLowerCase()} game you can play instantly in your browser. ${CAT_BLURB[c.id]} No download or sign-up needed.`,
+        howTo:g.cid==='puzzle'||g.cid==='board'?'Clear each level by placing pieces in the right order. Plan a few moves ahead; levels get trickier as you go, and you can undo a move at any time.':'Reach the end of each stage while avoiding hazards. Collect coins to unlock upgrades, and chain actions together for a higher score.',
+        faq:[{q:`Is ${g.name} free to play?`,a:'Yes. It is free and runs in your browser with no download.'},{q:`Can I play ${g.name} on mobile?`,a:g.i%3===2?'Not yet. This game needs a keyboard, so it is desktop only.':'Yes. It works on phones and tablets with touch controls.'},{q:'Does my progress save?',a:'Progress is saved on this device. Log in to keep it across devices.'}]});
+      Object.assign(v,{playerRef:this.playerRef,pIdle:st.player==='idle',pLoading:st.player==='loading',pPlaying:st.player==='playing',progress:st.progress,
+        play:()=>this.play(),restart:()=>this.play(),fullscreen:()=>{const el=this.playerRef.current;el&&el.requestFullscreen&&el.requestFullscreen().catch(()=>{})},
+        like:()=>this.setState(s=>({vote:{...s.vote,[g.id]:vote==='up'?null:'up'}})),dislike:()=>this.setState(s=>({vote:{...s.vote,[g.id]:vote==='down'?null:'down'}})),
+        likeBg:vote==='up'?'var(--acc)':'var(--surf2)',likeInk:vote==='up'?'#fff':'var(--ink)',dislikeBg:vote==='down'?'var(--ink)':'var(--surf2)',dislikeInk:vote==='down'?'var(--bg)':'var(--ink)',
+        toggleCurFav:()=>this.toggleFav(g.id),favGlyph:isFav?'♥':'♡',favInk:isFav?'var(--acc)':'var(--ink)',
+        share:()=>{try{navigator.clipboard&&navigator.clipboard.writeText(location.href)}catch(e){}this.setState({shared:true})},shareLabel:st.shared?'Link copied':'Share',
+        report:()=>this.setState({reported:true}),reportLabel:st.reported?'Thanks — report sent':'Report a problem',
+        related:GAMES.filter(x=>x.cid===g.cid&&x.id!==g.id).concat(byTrend.filter(x=>x.cid!==g.cid)).slice(0,6).map(x=>this.mk(x)),
+        popularStrip:byTrend.filter(x=>x.id!==g.id).slice(0,16).map((x,i)=>this.mk(x,{span:i===0?2:1}))});
+    }
+    return v;
+  }
+}
+</script>
+</body>
+</html>

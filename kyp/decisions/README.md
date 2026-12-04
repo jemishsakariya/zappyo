@@ -1,0 +1,101 @@
+# Decisions
+
+Every important technical decision is written down here, one file per decision. This is how a person who
+joins later learns **why** the project is the way it is, without guessing.
+
+## When to write a decision record
+
+Write one when you:
+
+- choose one tool, library or service over another;
+- choose an approach that would be costly to change later (data model, auth, storage, URL structure, isolation);
+- deliberately do **not** do something the spec asks for, or postpone it;
+- change or reverse an earlier decision.
+
+Do not write one for small choices that are easy to change (a variable name, a helper function).
+
+## Where it goes
+
+| The decision affects… | Folder | File name |
+|---|---|---|
+| More than one area, or the whole project | `kyp/decisions/` | `NNNN-short-title.md` |
+| Backend only | `kyp/backend/decisions/` | `BE-NNNN-short-title.md` |
+| Frontend only | `kyp/frontend/decisions/` | `FE-NNNN-short-title.md` |
+| Admin panel only | `kyp/adminpanel/decisions/` | `AD-NNNN-short-title.md` |
+
+Numbers go up by one and are never reused.
+
+## Status values
+
+| Status | Meaning |
+|---|---|
+| `Proposed` | Written by the team, not yet confirmed by the owner. We build on it as the working default; the owner can change it. It should be confirmed before the phase that depends on it starts. |
+| `Accepted` | Confirmed. Follow it. |
+| `Superseded by NNNN` | Replaced by a newer decision. Kept for history; do not follow it. |
+| `Rejected` | Considered and turned down. Kept so nobody proposes it again without new reasons. |
+
+**Never edit the meaning of an accepted decision.** To change it, write a new record and mark the old one
+`Superseded by NNNN`.
+
+## Index — project-wide decisions
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](./0001-tech-stack-sheet-is-source-of-truth.md) | The tech stack sheet is the source of truth for technology | Accepted |
+| [0002](./0002-modular-monolith-in-a-monorepo.md) | Build a modular monolith inside one monorepo | Accepted |
+| [0003](./0003-fastify-instead-of-nestjs.md) | Use Fastify 5 instead of NestJS for the API | Accepted |
+| [0004](./0004-garage-storage-with-keys-only.md) | Store files in self-hosted Garage and keep only storage keys in the database | Accepted |
+| [0005](./0005-game-isolation-subdomain-per-game.md) | Serve every game from its own subdomain on a separate game domain | Accepted |
+| [0006](./0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract; no separate shared-types package | Accepted |
+| [0007](./0007-self-built-session-auth.md) | Build session authentication ourselves | Accepted |
+| [0008](./0008-same-origin-api-through-the-proxy.md) | Browsers reach the API through the same origin as the page | Proposed |
+| [0009](./0009-postgres-full-text-search-first.md) | Use PostgreSQL full-text search first | Accepted |
+| [0010](./0010-single-server-docker-compose-at-launch.md) | Launch on one server with Docker Compose | Accepted |
+| [0011](./0011-monitoring-and-ad-reports-come-later.md) | Start with structured logs; add monitoring and ad revenue reports later | Accepted |
+| [0012](./0012-kyp-docs-first-workflow.md) | Docs-first workflow: read, plan, code, test, update kyp | Accepted |
+| [0013](./0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids everywhere and a random, permanent game key for game subdomains | Proposed |
+
+Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
+[frontend/decisions](../frontend/decisions/README.md) and
+[adminpanel/decisions](../adminpanel/decisions/README.md).
+
+## Template
+
+```markdown
+# NNNN — <Short title that states the decision>
+
+| | |
+|---|---|
+| **Status** | Proposed / Accepted / Superseded by NNNN / Rejected |
+| **Date** | YYYY-MM-DD |
+| **Decided by** | Owner / Team |
+| **Affects** | Which apps, packages or docs |
+
+## Context
+
+What problem or question led to this decision? What constraints matter? Keep it short and factual.
+
+## Decision
+
+What we will do, in one or two clear sentences. Then any rules that follow from it.
+
+## Why
+
+The reasons, most important first.
+
+## Options we considered
+
+| Option | Good | Bad |
+|---|---|---|
+| … | … | … |
+
+## Consequences
+
+- What becomes easier.
+- What becomes harder, and what we accept.
+- What we must remember to do because of this.
+
+## When to revisit
+
+The signal that would make us look at this again (traffic level, cost, team size, a missing feature).
+```

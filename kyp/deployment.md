@@ -1,0 +1,207 @@
+# Deployment
+
+How Zappyo runs in production and how changes reach it.
+
+> **Status:** target design. Infrastructure files are created in Phase 1 (local development) and Phase 8
+> (production). Hosting provider, server size and domain names are open questions for the owner
+> ([README.md](./README.md#7-open-questions-for-the-owner)).
+
+## 1. Launch setup
+
+Per the tech stack sheet: **one VPS, Docker Compose, Cloudflare in front**
+([decision 0010](./decisions/0010-single-server-docker-compose-at-launch.md)).
+
+```text
+Internet ──► Cloudflare (DNS, CDN, firewall, TLS)
+                  │
+                  ▼
+        ┌──────────────── one VPS ────────────────┐
+        │  reverse proxy (Nginx or Caddy)         │
+        │     ├─ web       (Next.js)              │
+        │     ├─ admin     (Next.js)              │
+        │     ├─ api       (Fastify)              │
+        │     └─ game + asset hosts ─► Garage     │
+        │  worker (BullMQ) + ClamAV               │
+        │  PostgreSQL · Redis · Garage            │
+        │  disk / block storage for game files    │
+        └─────────────────────────────────────────┘
+```
+
+- Provider: DigitalOcean (Bangalore) or Hetzner — owner's choice.
+- Only ports 80 and 443 are open to the internet, and only to Cloudflare's addresses. SSH is key-only.
+- PostgreSQL, Redis and Garage listen on the private Docker network only.
+- Game files need the most disk. Use attached block storage for the Garage data so it can grow.
+
+## 2. Environments
+
+| Environment | Purpose | Where |
+|---|---|---|
+| Local | Development on your machine | Docker Compose, see [getting-started.md](./getting-started.md) |
+| CI | Automated checks on every pull request | GitHub Actions |
+| Staging | A production-like copy for final checks and for testing with real ad test modes | A second, smaller server or a separate Compose project — set up in Phase 8 |
+| Production | The live site | The VPS |
+
+Every environment uses the same Docker images. Only environment variables differ.
+
+## 3. Containers
+
+| Container | Image | Notes |
+|---|---|---|
+| `proxy` | Nginx or Caddy | Routes hosts, sets game headers, terminates origin TLS |
+| `web` | Built from `infrastructure/docker/web.Dockerfile` | Next.js standalone output |
+| `admin` | Built from `infrastructure/docker/admin.Dockerfile` | Next.js standalone output |
+| `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
+| `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction |
+| `postgres` | Official PostgreSQL 17 or 18 | Data on a named volume |
+| `redis` | Official Redis or Valkey | Persistence on, for queues |
+| `garage` | Official Garage | Data on block storage |
+| `clamav` | Official ClamAV | Virus definitions update automatically |
+
+Images are multi-stage builds, run as a non-root user, and contain only what the app needs to run.
+
+## 4. The reverse proxy
+
+The proxy does four jobs:
+
+1. **Routes by host:** main site → `web`; admin host → `admin`; `/api/*` on either → `api`; assets host and
+   game hosts → Garage.
+2. **Serves game files correctly** — this is the part Unity WebGL depends on:
+
+   | File | `Content-Type` | `Content-Encoding` |
+   |---|---|---|
+   | `*.wasm` | `application/wasm` | — |
+   | `*.wasm.br`, `*.wasm.unityweb` (Brotli) | `application/wasm` | `br` |
+   | `*.wasm.gz` | `application/wasm` | `gzip` |
+   | `*.js.br` / `*.js.gz` | `application/javascript` | `br` / `gzip` |
+   | `*.data.br` / `*.data.gz` | `application/octet-stream` | `br` / `gzip` |
+   | `*.data`, `*.unityweb` (uncompressed) | `application/octet-stream` | — |
+
+   Pre-compressed files are **never compressed again** by the proxy or by Cloudflare. Correct
+   `application/wasm` is what allows WebAssembly streaming.
+3. **Adds security headers** per host type, as listed in [security.md](./security.md).
+4. **Guards preview hosts:** a request to a `preview-…` host is allowed only if the API confirms its signed
+   token.
+
+Nginx or Caddy is chosen at the start of Phase 1 infrastructure work and recorded as a decision. The header
+table above is covered by an automated test either way.
+
+## 5. Cloudflare
+
+| Setting | Value |
+|---|---|
+| DNS | All hosts proxied through Cloudflare, including the wildcard for game subdomains |
+| TLS | Full (strict), with an origin certificate on the server |
+| Game domain caching | Cache everything; long edge and browser lifetimes; build URLs are immutable |
+| Assets host caching | Cache everything, long lifetime |
+| Main site | Respect the cache headers the site sends; never cache `/api/*` or anything with a session cookie |
+| Admin host | No caching. Optionally behind Cloudflare Access |
+| Preview hosts | Bypass cache |
+| Compression | Left on for HTML, CSS and JS; **off for the game domain's pre-compressed files** |
+| Firewall | Bot protection on; rate limiting on forms and login; Turnstile for public forms |
+
+## 6. Configuration and secrets
+
+- All configuration is environment variables, validated at startup.
+- Production secrets live in a `.env` file on the server with restricted permissions, or in the host's secret
+  store. They are never in Git and never in images.
+- GitHub Actions gets deploy credentials from encrypted repository secrets.
+- Rotate a secret by changing the variable and redeploying. Rotation steps are written in the runbook.
+
+## 7. CI/CD pipeline
+
+```text
+Pull request ─► lint ─► type-check ─► unit tests ─► integration tests ─► build ─► e2e smoke
+Merge to main ─► all of the above ─► build images ─► push to registry ─► deploy to staging ─► full e2e
+Release tag ─► deploy the tested images to production ─► health checks ─► done (or automatic rollback)
+```
+
+- Images are tagged with the Git commit, so any version can be redeployed exactly.
+- Production gets the **same images** that passed on staging. Nothing is rebuilt for production.
+- Database migrations run as a separate step before the new app containers start.
+
+## 8. Deploying safely
+
+1. Take a database backup.
+2. Run migrations. Migrations must be **backward compatible**: the old code keeps working after the
+   migration runs. Removing a column is done in a later release than the one that stops using it.
+3. Start new containers; wait for their readiness checks.
+4. Switch traffic; stop old containers after they finish in-flight requests (graceful shutdown).
+5. Watch logs and health checks for a few minutes.
+
+**Rollback:** redeploy the previous image tag. Because migrations are backward compatible, the previous code
+runs against the new schema. Game content rollback is separate and instant — activate the earlier build in
+the admin panel.
+
+## 9. Health checks
+
+| Endpoint | Answers |
+|---|---|
+| `/health/live` | "The process is running." Used to restart a stuck container |
+| `/health/ready` | "I can reach PostgreSQL, Redis and storage." Used before sending traffic |
+
+The worker reports the same through a small status server and through queue metrics.
+
+## 10. Logging and monitoring
+
+- **Now:** structured JSON logs from Pino, written to container output and kept with rotation. Every line
+  carries the request id or job id.
+- **Before public launch** (Phase 8), per the tech stack sheet: error tracking (Sentry), uptime checks,
+  alerts on failed jobs, disk space, queue length and error rate; metrics and dashboards as needed
+  ([decision 0011](./decisions/0011-monitoring-and-ad-reports-come-later.md)).
+
+## 11. Backups
+
+**The games live only in Garage.** Losing that disk without a backup loses the catalogue.
+
+| What | How | How often | Kept for |
+|---|---|---|---|
+| PostgreSQL | Compressed dump, encrypted, copied off the server | Daily; plus before every deploy | 30 days of dailies, 12 monthlies |
+| Garage games and media buckets | Incremental sync to off-server storage | Daily | Current copy plus 30 days of deleted files |
+| Quarantine bucket | Not backed up | — | Cleaned by retention rules |
+| Redis | Not backed up — it holds only cache and queues that can be rebuilt | — | — |
+| Server configuration | In Git (`infrastructure/`) | On every change | Forever |
+
+A backup that has never been restored is not a backup. **Restore is tested** when backups are first set up
+and then every three months; the date of the last test is written in the runbook.
+
+## 12. Disaster recovery
+
+| Target | Value |
+|---|---|
+| Maximum data we accept losing | 24 hours |
+| Maximum time to be back online | 4 hours |
+
+Recovery outline (the full runbook is written in Phase 8):
+
+1. Create a new server from the documented setup script.
+2. Restore the PostgreSQL dump.
+3. Restore the Garage buckets.
+4. Deploy the last released images with the saved environment variables.
+5. Point Cloudflare DNS at the new server.
+6. Run the smoke tests.
+
+## 13. Moving off a single server
+
+Possible without redesign, because the apps are stateless and storage is behind one module. The order and
+the signals are listed in [architecture.md](./architecture.md#11-growing-later). Moving game files to Amazon
+S3 is a configuration change plus one copy, because the database stores keys and not URLs
+([decision 0004](./decisions/0004-garage-storage-with-keys-only.md)).
+
+## 14. Launch checklist
+
+Completed in Phase 8.
+
+- [ ] Domains registered; DNS and TLS working for every host, including the game wildcard.
+- [ ] All secrets set; no default passwords anywhere.
+- [ ] Firewall allows only Cloudflare on 80/443; SSH is key-only.
+- [ ] Backups running and a restore tested.
+- [ ] Health checks, uptime monitoring and alerts live.
+- [ ] Error tracking live.
+- [ ] Security headers verified on every host type.
+- [ ] Unity header test passes against production.
+- [ ] All 23 end-to-end scenarios pass on staging.
+- [ ] Core Web Vitals targets met on key pages.
+- [ ] `robots.txt`, sitemap and Search Console verification in place; admin and game hosts are noindex.
+- [ ] Policy pages reviewed by a lawyer and published.
+- [ ] Consent tool live; `ads.txt` published; ad providers in the correct mode.
+- [ ] Rollback rehearsed once.

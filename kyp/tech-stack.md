@@ -1,0 +1,84 @@
+# Tech Stack
+
+This file is the written form of the owner's sheet
+([reference/Zappyo_Tech_Stack.xlsx](./reference/Zappyo_Tech_Stack.xlsx)). **It is the source of truth for
+technology.** Where the original spec says something different, this file wins
+([decision 0001](./decisions/0001-tech-stack-sheet-is-source-of-truth.md)).
+
+Do not add, remove or swap a tool without writing a decision record and updating this file.
+
+## The stack
+
+| Layer | Technology | Version / note | Why |
+|---|---|---|---|
+| Language | TypeScript (strict) everywhere | | One language for the website, admin panel, API and SDK, with shared types |
+| Runtime | Node.js | 24 LTS | Meets the minimum Node version for the frameworks below |
+| Monorepo | Turborepo + pnpm | | Fast builds, and shared packages for types, validation, UI and the game SDK |
+| Public website | Next.js (App Router) + React | Next.js 16, latest patch (16.4.1 or later); React 19 | Server-side rendering for SEO. Fast enough to hit the Core Web Vitals targets |
+| Admin panel | Separate Next.js app | Next.js 16 | Runs on its own subdomain, so it is isolated from the public site |
+| Styling / UI | Tailwind CSS + shadcn/ui | Tailwind v4 | Fast to build with, and we own the design system |
+| Backend API | Fastify + fastify-type-provider-zod + @fastify/swagger | Fastify 5 (v6 is still in alpha) | Fast, lightweight and widely used. Its plugin system gives each module its own folder without NestJS's decorators and dependency-injection boilerplate. Swagger generates the OpenAPI docs from the Zod schemas |
+| Validation | Zod, shared between frontend and backend | Fastify uses the same Zod schemas for request checks and API docs | One schema checks admin forms, API requests and settings |
+| Database | PostgreSQL | 17 or 18 | Relational data, plus built-in full-text search for game search |
+| ORM | Prisma | Use 8 if it is marked stable, otherwise pin `prisma@7` | Type-safe queries and safe migrations |
+| Cache + job queue | Redis (or Valkey) + BullMQ | | Caching, rate limits, sessions and game-processing jobs |
+| Game and media storage | Garage (self-hosted on our server) | S3-compatible. All access goes through one module using `@aws-sdk/client-s3` and env variables, so we can move to Amazon S3 later | Files stay on our own server with no storage bill. Actively maintained |
+| CDN / firewall | Cloudflare | | Sits in front of every domain. Caches game files so our server is not serving every download, and handles bot and DDoS protection |
+| Local storage for development | Garage in Docker | | The same storage we run in production, on the developer's machine |
+| Authentication | Sessions we build ourselves: argon2id passwords, HTTP-only cookies, TOTP two-factor for admins | | Matches the spec's security requirements. No SaaS login service for admins |
+| Malware scanning | ClamAV in the worker + our own ZIP checks | | Checks paths, ZIP bombs, symlinks and suspicious scripts |
+| Image processing | sharp | | Thumbnails in WebP and AVIF |
+| Rich text editor | TipTap + DOMPurify or sanitize-html | | For blog posts, website pages and game descriptions |
+| Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | | For game lists, drag-and-drop sorting and the dashboard |
+| Large uploads | Uppy with S3 multipart uploads | | Files upload in resumable chunks straight to Garage, never through the API server |
+| Email | Nodemailer | Sends through any SMTP server (Gmail/Workspace, Zoho, Brevo, SES SMTP…) | Notifications for submissions and contact forms. Sent from the BullMQ worker so a slow mail server never delays an API request |
+| Ads | AdSense + H5 Games Ads + a Google-certified consent tool | Needs Google approval | Google requires a certified consent tool for visitors in the EU and UK |
+| Testing | Vitest + Playwright | | One test runner across the whole project |
+| Deployment | Docker, Nginx or Caddy, GitHub Actions | | Works on any host, with no lock-in |
+
+## Key choices from the sheet
+
+| Choice | What we do | Why |
+|---|---|---|
+| Game storage | Self-host Garage on our server, with Cloudflare caching in front | No per-download storage fees. We store only file paths in the database, never full URLs, so a later move to Amazon S3 is a config change plus one file copy |
+| Game isolation | Separate game domain with a subdomain per game, e.g. `{gameKey}.zappyo-cdn.net` | Each game gets its own browser storage and cannot reach login cookies or other games |
+| Hosting at launch | One VPS (DigitalOcean Bangalore or Hetzner) with Docker Compose and Cloudflare in front, plus enough disk or attached block storage for game files | Enough to launch. Move to a managed database and more servers once there is real traffic. Back up the Garage data, since the games live only there |
+
+## Deliberately skipped at launch
+
+| Item | Use instead | When to revisit |
+|---|---|---|
+| Microservices and Kubernetes | Modular monolith on one server | When one part clearly needs to scale on its own |
+| Elasticsearch or Meilisearch | PostgreSQL full-text search | Once the catalogue reaches thousands of games |
+| Own analytics pipeline (ClickHouse) | Postgres with daily summary tables | When event volume slows Postgres down |
+| Ad revenue reports | Wait for provider approval | After AdSense and H5 Games Ads approve the site |
+| Monitoring (Sentry, OpenTelemetry, Grafana) | Fastify's built-in Pino logs | Before public launch, or once real traffic arrives |
+
+## Where the sheet differs from the original spec
+
+| Topic | Original spec | What we do (sheet) |
+|---|---|---|
+| Backend framework | NestJS | Fastify 5 with Zod and Swagger |
+| Test runners | Vitest, Jest, Playwright | Vitest and Playwright only |
+| Object storage | "S3-compatible object storage" | Garage, self-hosted, behind one storage module |
+| Monitoring | Structured logging, error tracking and metrics | Structured Pino logs first; error tracking and metrics before public launch |
+| Ad revenue reporting | Build reporting where provider APIs allow | Build after the providers approve the site |
+| Reverse proxy | Nginx | Nginx or Caddy (choice recorded in a decision before Phase 1 infra work) |
+
+## Version rules
+
+- Use the versions above. When a version says "or later", install the latest stable patch at setup time and
+  pin the exact version in `package.json`.
+- **Prisma:** at Phase 1 setup, check whether Prisma 8 is marked stable. If yes, use it. If not, pin
+  `prisma@7`. Write the result in this file.
+- All apps and packages use the same version of shared libraries (TypeScript, Zod, React). Versions are
+  managed in one place with the pnpm catalog.
+- Never use alpha, beta or release-candidate versions in `main`.
+
+## Versions actually installed
+
+Filled in during Phase 1, then kept up to date.
+
+| Tool | Pinned version | Date checked |
+|---|---|---|
+| _nothing installed yet_ | | |
