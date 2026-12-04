@@ -53,10 +53,11 @@ important phase: it delivers the core promise of the platform.
 
 - [ ] **P2-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 2 plans against the code Phase 1 produced. Correct file paths, names and
-    assumptions. Confirm the `Proposed` decisions this phase depends on.
-  - **Where:** `kyp/plans/`, the three area `plans/` folders.
+    assumptions. Confirm the `Proposed` decisions this phase depends on. Choose DOMPurify or sanitize-html
+    for server-side rich-text sanitising (game descriptions need it in this phase) and record the decision.
+  - **Where:** `kyp/plans/`, the three area `plans/` folders, `kyp/decisions/`.
   - **Depends on:** Phase 1.
-  - **Done when:** each plan's change log has a "reviewed at phase start" line.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line and the sanitiser decision exists.
   - **Tests:** none (documentation step).
 
 - [ ] **P2-PL-02 — Test fixtures: real builds and bad archives**

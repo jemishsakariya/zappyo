@@ -326,6 +326,26 @@ Publishing a **game** (`POST …/publish`) is a different action. It needs a val
 external URL), the required metadata and the licence confirmation. `GET …/publish-check` lists what is
 missing.
 
+### Publish requirements
+
+This is the one list of what a game needs before it can be published. The service function
+`findMissingPublishRequirements` implements it, `publish-check` reports it, and `publish` answers
+`422 GAME_NOT_READY` with the missing keys. The admin panel's publish checklist shows the same lines
+([../adminpanel/game-management-flow.md](../adminpanel/game-management-flow.md)). Change the list here first,
+then in the admin doc.
+
+| Key in `missing` | Requirement |
+|---|---|
+| `title`, `slug` | Title and slug are set |
+| `shortDescription`, `longDescription` | Both descriptions are filled in |
+| `primaryCategory` | At least one category, with one marked primary |
+| `licenseInfo`, `licenseConfirmed` | Licensing information is filled in and the distribution-rights confirmation is ticked |
+| `icon`, `thumbnail` | Icon and thumbnail are uploaded |
+| `activeBuild` | A `READY` build is the active build — or, for an external game, `externalUrl` has passed validation |
+| `supportedDevices`, `orientation` | Supported devices and orientation are set |
+
+A game that is `is_disabled` cannot be published until it is re-enabled.
+
 ### Removing builds
 
 - The active build cannot be deleted.

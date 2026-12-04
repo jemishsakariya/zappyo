@@ -61,7 +61,7 @@ Images are multi-stage builds, run as a non-root user, and contain only what the
 
 ## 4. The reverse proxy
 
-The proxy does four jobs:
+The proxy does five jobs:
 
 1. **Routes by host:** main site → `web`; admin host → `admin`; `/api/*` on either → `api`; assets host and
    game hosts → Garage.
@@ -79,8 +79,12 @@ The proxy does four jobs:
    Pre-compressed files are **never compressed again** by the proxy or by Cloudflare. Correct
    `application/wasm` is what allows WebAssembly streaming.
 3. **Adds security headers** per host type, as listed in [security.md](./security.md).
-4. **Guards preview hosts:** a request to a `preview-…` host is allowed only if the API confirms its signed
-   token.
+4. **Guards game and preview hosts:** a request to a `preview-…` host is allowed only if the API confirms
+   its signed token (`/internal/preview-check`). For HTML documents on a game host, the proxy asks the API
+   (`/internal/game-origin-check`) whether the game is still allowed to run and which per-game headers to
+   send; this is what makes the emergency disable switch immediate.
+5. **Blocks internal paths:** any request from the internet to `/internal/*` on any host is refused. Those
+   paths are for calls between our own containers only.
 
 Nginx or Caddy is chosen at the start of Phase 1 infrastructure work and recorded as a decision. The header
 table above is covered by an automated test either way.

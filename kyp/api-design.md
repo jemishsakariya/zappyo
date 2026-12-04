@@ -25,6 +25,12 @@ always-current reference once the API exists.
 | Admin | `/v1/admin/…` | Admin panel only | Admin session + a permission per route |
 | Auth | `/v1/auth/…` (players), `/v1/admin/auth/…` (admins) | Login, logout, session, two-factor | Varies |
 
+There is also a small set of **internal** paths under `/internal/…`, used only between our own systems
+(the proxy asking the API to check a preview token or a game host; the backend asking the website to refresh
+its cache). They are listed in [backend/api-design.md](./backend/api-design.md). The reverse proxy refuses
+any request from the internet to `/internal/*`, and each one also checks a shared secret or runs only on the
+private network.
+
 Rules:
 
 - Public endpoints only ever return **published** data. A draft, hidden, scheduled or archived game returns
@@ -175,7 +181,9 @@ issues. File bytes never pass through the API server.
 - Public `GET` responses send `Cache-Control` headers suited to the data (short for lists, longer for rarely
   changing settings).
 - The public website caches API data through Next.js and refreshes it on demand: when an admin publishes,
-  unpublishes or edits something, the API tells the website which cache tags to refresh.
+  unpublishes or edits something, the API queues a job that tells the website which cache tags to refresh.
+  The tag names are defined once, in [frontend/routing-and-rendering.md](./frontend/routing-and-rendering.md),
+  and used unchanged by [backend/caching.md](./backend/caching.md).
 - Admin responses are always `Cache-Control: no-store`.
 
 ## 14. Documentation

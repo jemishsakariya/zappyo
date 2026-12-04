@@ -49,11 +49,11 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 - [ ] **P4-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 4 plans against the code from Phases 1–3 and correct them. Confirm the
-    `Proposed` decisions this phase depends on. Choose DOMPurify or sanitize-html for server-side
-    sanitising and record the decision.
-  - **Where:** `kyp/plans/`, area `plans/` folders, `kyp/decisions/`.
+    `Proposed` decisions this phase depends on. The rich-text sanitiser was chosen and built in Phase 2;
+    this phase reuses it for pages, blog posts and FAQs.
+  - **Where:** `kyp/plans/`, area `plans/` folders.
   - **Depends on:** Phase 3.
-  - **Done when:** each plan's change log has a "reviewed at phase start" line and the sanitiser decision exists.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
 
 - [ ] **P4-PL-02 — Shared rich-text safety test set**
@@ -116,8 +116,8 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 - [../frontend/seo.md](../frontend/seo.md), [../frontend/routing-and-rendering.md](../frontend/routing-and-rendering.md),
   [../backend/api-design.md](../backend/api-design.md), [../backend/database-design.md](../backend/database-design.md),
-  [../adminpanel/screens.md](../adminpanel/screens.md), [../security.md](../security.md) (sanitiser choice),
-  [../tech-stack.md](../tech-stack.md), [../README.md](../README.md), [README.md](./README.md).
+  [../adminpanel/screens.md](../adminpanel/screens.md), [../security.md](../security.md),
+  [../README.md](../README.md), [README.md](./README.md).
 
 ## Blocked items
 

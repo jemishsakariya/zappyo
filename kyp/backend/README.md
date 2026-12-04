@@ -96,6 +96,7 @@ Each module is one folder in `apps/api/src/modules/`. A module owns its routes, 
 | `game-reports` | Problem reports about games | 6 |
 | `analytics` | Event ingestion, reports, dashboard numbers | 7 |
 | `settings` | Global platform settings and feature flags | 1 (base), 7 (full) |
+| `system` | Operational views for admins: queues, jobs, failed builds, storage usage | 7 |
 
 The original spec names some modules differently (`auth`, `users`). We split them into `admin-auth`,
 `admin-users`, `player-auth` and `player-library` because admin and player accounts are fully separate

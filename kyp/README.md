@@ -6,7 +6,9 @@
 to build next. Code and `kyp` must always tell the same story.
 
 > **Current state (update this line when it changes):** documentation only. No application code exists yet.
-> Next step: Phase 1 — Foundation ([plan](./plans/phase-1-foundation.md)).
+> The `kyp` knowledge base and the plans for all 8 phases are written. Next step: the owner reviews the
+> `Proposed` decisions and open questions below, then Phase 1 — Foundation
+> ([plan](./plans/phase-1-foundation.md)) starts.
 
 ---
 

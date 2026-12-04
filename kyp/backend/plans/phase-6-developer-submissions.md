@@ -1,0 +1,239 @@
+# Phase 6 — Developer Submission System · Backend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Backend |
+| **Depends on** | Backend Phase 5 done (Phase 2 pipeline is the hard requirement); platform steps P6-PL-01 to P6-PL-03 in [../../plans/phase-6-developer-submissions.md](../../plans/phase-6-developer-submissions.md) (plan review, local mail catcher, bot protection) |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+An independent developer can submit a game through the public form, verify their email and upload files
+safely. Files stay quarantined. A reviewer sees scan results, previews the game in isolation, leaves notes,
+and requests changes, approves or rejects, with emails sent at each step. An approved submission becomes a
+**draft** game, never a published one. Contact messages and game problem reports are handled too.
+
+## Read first
+
+- [../api-design.md](../api-design.md) (submissions, developers, contact, game-reports)
+- [../database-design.md](../database-design.md) (sections 6, 7), [../game-pipeline.md](../game-pipeline.md)
+- [../security.md](../security.md) (sections 2, 4), [../jobs-and-worker.md](../jobs-and-worker.md) (email queue)
+- [../../security.md](../../security.md)
+
+## In scope / Out of scope
+
+- **In:** developers and submissions data, the public submission API with bot check, rate limits and
+  idempotency, email verification, token-protected uploads to quarantine, scanning, the review workflow,
+  isolated preview, conversion to a draft game, all submission emails, the email settings group, contact
+  form, game reports.
+- **Out:** developer login, developer dashboard and revenue sharing (the data model leaves room; not built);
+  the public form UI (frontend); the review screens (admin panel).
+
+## Steps
+
+### Schema and shared helpers
+
+- [ ] **P6-BE-01 — Tables for this phase**
+  - **Do:** Migration for `developers`, `game_submissions`, `submission_files`, `submission_reviews`,
+    `submission_status_history`, `submission_tokens`, `contact_submissions`, `game_reports`.
+  - **Where:** `packages/database/prisma/`.
+  - **Depends on:** P2-BE-01.
+  - **Done when:** schema and [../database-design.md](../database-design.md) agree.
+  - **Tests:** integration — developer email unique (case-insensitive); idempotency key unique; status
+    history rows cannot be updated by the application.
+
+- [ ] **P6-BE-02 — Bot-check verifier and idempotency helper**
+  - **Do:** One module that verifies the bot-check token server-side (provider chosen in P6-PL-03), with a
+    test double. A reusable `Idempotency-Key` helper that stores the first response in Redis for 24 hours.
+  - **Where:** `apps/api/src/common/bot-check/`, `common/http/idempotency.ts`.
+  - **Depends on:** P1-BE-09, P6-PL-03.
+  - **Done when:** a public form route enables both with one line of config each.
+  - **Tests:** unit — verifier maps provider answers to pass or fail and fails closed on provider error.
+    Integration — missing or bad token `403`; the same idempotency key returns the first response and
+    creates one row; a different body with the same key is refused.
+
+### Submission (public side)
+
+- [ ] **P6-BE-03 — Submission settings and creation**
+  - **Do:** The `submissions` settings group (open or closed, allowed game types, size limits, terms
+    version). `GET /v1/submissions/config`. `POST /v1/submissions` with every field in spec section 12,
+    required rights confirmation and terms agreement (version stored), bot check, rate limit, idempotency.
+    Find or create the developer by email. Detect likely duplicates (same developer and title) and link
+    them. Status starts `PENDING_EMAIL_VERIFICATION`. Returns a submission upload token.
+  - **Where:** `apps/api/src/modules/submissions/`, `modules/developers/`, `packages/validation/src/submissions/`.
+  - **Depends on:** P6-BE-01, P6-BE-02.
+  - **Done when:** a valid form creates one submission and one developer record.
+  - **Tests:** integration — closed submissions refused with a clear code; missing rights confirmation or
+    terms refused; disallowed game type refused; duplicate flagged, not blocked; rate limit; neither ZIP nor
+    external URL given is refused.
+
+- [ ] **P6-BE-04 — Email verification**
+  - **Do:** Send the verification email on creation; `POST /v1/submissions/verify-email`; resend with its
+    own rate limit. On success mark the developer's email verified and move the submission forward (to
+    `SCANNING` if files are complete, else it waits for uploads). Unverified submissions expire after a set
+    time and their files are deleted.
+  - **Where:** `apps/api/src/modules/submissions/verification.*`, `apps/worker/src/email/templates/`.
+  - **Depends on:** P6-BE-03, P1-BE-20, P6-PL-02.
+  - **Done when:** nothing reaches the review queue without a verified email.
+  - **Tests:** integration — token single-use and expiring; resend limit; wrong token; expiry job removes
+    stale submissions and their files; email sent once per `dedupeKey`.
+
+- [ ] **P6-BE-05 — Submission uploads**
+  - **Do:** Upload sessions with purpose `SUBMISSION_FILE` authorised by the submission upload token: game
+    ZIP, icon, screenshots. Same limits and checks as admin uploads, with the submission size limits. Files
+    go only to quarantine.
+  - **Where:** `apps/api/src/modules/submissions/uploads.*`, reuse `modules/uploads/`.
+  - **Depends on:** P6-BE-03, P2-BE-05.
+  - **Done when:** a developer's browser can upload large files in parts without any admin session.
+  - **Tests:** integration — token for another submission refused; expired token refused; over-size refused
+    before signing; file count per role limited; uploads refused after the submission left the upload stage.
+
+- [ ] **P6-BE-06 — Scanning submitted files**
+  - **Do:** `scan-submission-file` job: archive checks, ClamAV, safe extraction into a private preview build
+    using the Phase 2 stages (stored under a submission-only prefix, never on a published game). Save scan
+    results per file. When all files are scanned move the submission to `PENDING_REVIEW`, or auto-reject on
+    malware with a notice to staff. Notify staff by email of a new submission ready for review.
+  - **Where:** `apps/worker/src/game-processing/scan-submission-file.job.ts`.
+  - **Depends on:** P6-BE-05, P2-BE-17.
+  - **Done when:** every submission in the review queue has a scan result and, when safe, a previewable build.
+  - **Tests:** integration — clean ZIP ends `PENDING_REVIEW` with a preview build; each `evil-*` fixture is
+    flagged and never previewable; EICAR is rejected; job twice is a no-op; images verified as real images.
+
+- [ ] **P6-BE-07 — Status lookup for developers**
+  - **Do:** `GET /v1/submissions/status` with the status token from the email. Returns the public status and
+    any change request message. No internal notes.
+  - **Where:** `apps/api/src/modules/submissions/status.*`.
+  - **Depends on:** P6-BE-04.
+  - **Done when:** a developer can see where their submission stands from the emailed link.
+  - **Tests:** integration — valid token shows status; internal notes never included; bad token `404`.
+
+### Review (admin side)
+
+- [ ] **P6-BE-08 — Submission list, detail and notes**
+  - **Do:** List with filters; detail with developer, files, scan results, review entries and status
+    history; add internal notes; signed download of a quarantined file (audit-logged).
+  - **Where:** `apps/api/src/modules/submissions/submissions.admin-routes.ts`.
+  - **Depends on:** P6-BE-06.
+  - **Done when:** a reviewer has everything needed to decide on one screen.
+  - **Tests:** integration — `submissions.view` reads, `submissions.review` writes; filters; download URL is
+    short-lived and logged.
+
+- [ ] **P6-BE-09 — Isolated preview of a submission**
+  - **Do:** `POST …/preview-token` for the submission's preview build, using the same preview host, token
+    and checks as game builds. No admin cookie reaches the game domain.
+  - **Where:** `apps/api/src/modules/submissions/preview.*`, reuse `modules/game-builds/preview.*`.
+  - **Depends on:** P6-BE-06, P2-BE-19.
+  - **Done when:** a reviewer can play the submitted game safely before any game record exists.
+  - **Tests:** integration — token works only for that submission's build; a flagged or rejected file has no
+    preview; expired token refused.
+
+- [ ] **P6-BE-10 — Review decisions**
+  - **Do:** Request changes, approve, reject (reason required) as transactional state changes with the
+    transition table, status history rows, audit entries and a developer email each. After "changes
+    requested" the developer can upload again with a fresh token and the submission returns to scanning.
+    **Approval never publishes anything.**
+  - **Where:** `apps/api/src/modules/submissions/review.*`, email templates.
+  - **Depends on:** P6-BE-08.
+  - **Done when:** every decision is recorded, emailed once, and reversible only through allowed transitions.
+  - **Tests:** unit — the transition table, allowed and refused moves. Integration — each decision writes
+    history, audit and one email; reject without a reason refused; two reviewers deciding at once, one wins;
+    approving creates no game and changes no game status.
+
+- [ ] **P6-BE-11 — Convert to a draft game**
+  - **Do:** `POST …/convert` for an `APPROVED` submission: create a `DRAFT` game filled from the submission,
+    link the developer, copy the checked files into a first build through the normal pipeline, register icon
+    and screenshots as media, set status `CONVERTED_TO_DRAFT`. Needs `submissions.review` and `games.create`.
+    Can run only once.
+  - **Where:** `apps/api/src/modules/submissions/convert.*`.
+  - **Depends on:** P6-BE-10, P2-BE-09, P2-BE-17.
+  - **Done when:** the new game appears in the admin games table as a draft with a build being processed.
+  - **Tests:** integration — conversion creates exactly one draft game; second call refused; not-approved
+    submission refused; the game is not public; the publish rules of Phase 2 still apply to it.
+
+- [ ] **P6-BE-12 — Developers module**
+  - **Do:** List, detail (with submissions and games) and edit with internal notes.
+  - **Where:** `apps/api/src/modules/developers/`.
+  - **Depends on:** P6-BE-01.
+  - **Done when:** staff can see a developer's whole history.
+  - **Tests:** integration — permission refusals; a developer with games cannot be hard-deleted.
+
+### Contact and reports
+
+- [ ] **P6-BE-13 — Contact form**
+  - **Do:** `GET /v1/contact/config` (inquiry types from settings), `POST /v1/contact` with bot check, rate
+    limit and idempotency; staff notification email; admin list, detail and update (status, priority,
+    notes, resolution).
+  - **Where:** `apps/api/src/modules/contact/`.
+  - **Depends on:** P6-BE-02.
+  - **Done when:** a message from the site reaches the admin inbox and can be worked to resolution.
+  - **Tests:** integration — validation; bot check required; rate limit; note and status history kept;
+    `contact.manage` required.
+
+- [ ] **P6-BE-14 — Game reports**
+  - **Do:** `POST /v1/games/{slug}/reports` with the reason list in spec section 14, bot check and rate
+    limit; admin list, detail and update. Copyright reports are marked high priority and notify staff.
+  - **Where:** `apps/api/src/modules/game-reports/`.
+  - **Depends on:** P6-BE-02.
+  - **Done when:** staff can triage reports per game.
+  - **Tests:** integration — unpublished game `404`; reason enum enforced; rate limit; copyright report
+    priority and notification; `reports.manage` required.
+
+### Email
+
+- [ ] **P6-BE-15 — Email settings, templates and test send**
+  - **Do:** The `email` settings group (sender name and address, reply-to, staff notification addresses).
+    Templates for: submission verification, submission received, changes requested, approved, rejected, new
+    submission (staff), contact received (staff), copyright report (staff). `POST …/settings/email/test`.
+    All email text escapes user-supplied values.
+  - **Where:** `apps/worker/src/email/templates/`, `modules/settings/`.
+  - **Depends on:** P1-BE-20, P1-BE-21.
+  - **Done when:** every email in this phase is sent from the worker with a dedupe key.
+  - **Tests:** unit — each template renders with sample data and escapes HTML in user fields. Integration
+    (mail catcher) — test send arrives; SMTP failure is retried and never blocks the API request.
+
+- [ ] **P6-BE-16 — Retention for submissions**
+  - **Do:** Maintenance job that deletes files of rejected and expired submissions after the retention
+    period and keeps a minimal record.
+  - **Where:** `apps/worker/src/maintenance/`.
+  - **Depends on:** P6-BE-10.
+  - **Done when:** quarantine does not grow with old submissions.
+  - **Tests:** integration — only files past retention are deleted; converted submissions' builds are untouched.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Submission transition table, bot-check verifier, email templates and escaping, duplicate detection | Vitest |
+| Integration | Create, verify, upload with tokens, scanning with good and malicious fixtures, review decisions under concurrency, conversion to draft, contact and report flows, rate limits, idempotency, emails through the mail catcher | Vitest + real Postgres/Redis/Garage/ClamAV |
+| End-to-end | Scenarios 16 and 17 are owned by P6-PL-04 | Playwright |
+| Manual checks | Read each email in a real mail client; follow a status link | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] A test proves approval never publishes a game.
+- [ ] kyp docs updated (list below).
+
+## Docs to update when this plan is finished
+
+- [../api-design.md](../api-design.md), [../database-design.md](../database-design.md), [../jobs-and-worker.md](../jobs-and-worker.md).
+- [../security.md](../security.md) — final rate limits and the bot-check provider.
+- [../game-pipeline.md](../game-pipeline.md) — how submission preview builds are stored.
+- [../README.md](../README.md) — current state line.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P6-BE-15 (real delivery only) | SMTP server details and sender address from the owner | 2026-12-04 |
+| P6-BE-02 (production keys only) | Bot-check site and secret keys | 2026-12-04 |
+| P6-BE-03 (terms text only) | Developer submission terms, reviewed by the owner | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

@@ -44,7 +44,7 @@ apps/web/
 │   │   ├── contact-us/page.tsx
 │   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
 │   └── internal/                 Server-only endpoints called by our own systems
-│       └── revalidate/route.ts   The API calls this to refresh cache tags
+│       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
 │   ├── home/                     Homepage sections and the section renderer

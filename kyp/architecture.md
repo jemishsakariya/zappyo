@@ -79,12 +79,16 @@ cookies, and on its own subdomain it cannot read another game's saved data
 One API application, split into modules. Each module owns its routes, business rules and database queries.
 
 ```text
-auth · admin-users · games · game-builds · categories · tags · collections · media
-submissions · developers · advertisements · analytics · blogs · pages · faqs
-seo · navigation · homepage · settings · contact · game-reports · audit-logs · health
+health · admin-auth · admin-users · audit-logs · settings
+uploads · games · game-builds · categories · tags · media
+collections · homepage · search · player-auth · player-library
+seo · pages · blogs · faqs · navigation
+advertisements · developers · submissions · contact · game-reports
+analytics · system
 ```
 
-- A module is a Fastify plugin in its own folder.
+- A module is a Fastify plugin in its own folder. The list with one line per module is in
+  [backend/README.md](./backend/README.md).
 - Modules call each other only through each other's **service** functions — never by reaching into another
   module's database queries.
 - Because of that boundary, game processing, analytics, advertising or search can be moved into their own

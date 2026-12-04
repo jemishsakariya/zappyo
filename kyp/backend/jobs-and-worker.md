@@ -51,7 +51,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 | `apply-build-headers` | `{ buildId }` | `apply-build-headers:{buildId}` | 5 / exponential from 30 s | Rewrites stored headers of a build after its runtime config changed. Purges affected URLs from the CDN. |
 | `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | Deletes the build's prefix and manifest. Sets `files_deleted_at`. Refuses if the build is active. |
 | `check-external-url` | `{ gameId }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | Validates an external game URL. Updates the game's external check fields. |
-| `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file, without publishing anything. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
+| `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file; for a safe game ZIP it also prepares a private preview build. Nothing is published. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
 | `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | After an emergency disable: purges the game's cached HTML from the CDN. |
 
 ### Queue `media-processing`

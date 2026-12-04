@@ -436,6 +436,17 @@ version is Phase 7.
 Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups. Other groups are
 added by the phase that needs them. Phase 7 completes the list.
 
+## system
+
+Operational views for admins. Read-only except retry, which reuses the build retry endpoint.
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/system/queues` | `games.view` | Each queue with its waiting, active, delayed and failed counts. | 7 |
+| GET | `/v1/admin/system/jobs` | `games.view` | List jobs. Filters: queue, state. Shows the error for failed jobs. Payloads are trimmed of sensitive fields. | 7 |
+| GET | `/v1/admin/system/failed-builds` | `games.view` | Builds in `FAILED` or `REJECTED`, newest first, with their reason. Retry uses `POST …/builds/{buildId}/retry` (`builds.upload`). | 7 |
+| GET | `/v1/admin/system/storage-usage` | `settings.manage` | Totals per bucket, biggest games, inactive builds that can be cleaned, temporary files. Read from the last `measure-storage-usage` run. | 7 |
+
 ## Internal calls the API makes
 
 These are not API endpoints, but they belong to the contract between apps.

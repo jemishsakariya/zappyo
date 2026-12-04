@@ -65,6 +65,24 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Ad revenue reporting | Build reporting where provider APIs allow | Build after the providers approve the site |
 | Reverse proxy | Nginx | Nginx or Caddy (choice recorded in a decision before Phase 1 infra work) |
 
+## Additions proposed during planning
+
+These tools are **not on the owner's sheet**. The plans assume them, but each needs the owner's agreement
+before the phase that first uses it. If one is refused, the plan step that uses it is changed first.
+
+| Tool | Used for | Where it is decided | First needed |
+|---|---|---|---|
+| TanStack Query | Loading, refreshing and polling server data in the admin panel | [adminpanel/decisions/AD-0007](./adminpanel/decisions/AD-0007-tanstack-query-for-server-state.md) | Phase 1 |
+| lucide-react | Icons (the icon set shadcn/ui uses) | [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) | Phase 1 |
+| Testing Library | Component tests, run by Vitest | [testing.md](./testing.md) | Phase 1 |
+| axe (inside Playwright) | Automated accessibility checks | [testing.md](./testing.md) | Phase 3 |
+| Lighthouse CI | Measuring Core Web Vitals on key pages | [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) | Phase 3 |
+| Cloudflare Turnstile | Bot protection on public forms | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
+| Mailpit | Catching emails in development and CI only | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
+
+The sheet leaves two choices open, and the plans say when each is made: Nginx or Caddy (Phase 1, step
+P1-PL-01) and DOMPurify or sanitize-html (Phase 2, step P2-PL-01).
+
 ## Version rules
 
 - Use the versions above. When a version says "or later", install the latest stable patch at setup time and
