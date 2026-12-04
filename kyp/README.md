@@ -144,11 +144,11 @@ Things that still need the owner. Remove a line when it is answered and record t
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 1 | **The game domain.** The main domain is `zappyo.games`. Games need a second, separately registered domain (not a subdomain of `zappyo.games`). The sheet's example is `zappyo-cdn.net`. Which domain will it be? | Phase 8 to go live. Local development does not need it |
+| 1 | **The game domain.** The owner confirmed again that the main domain is `zappyo.games`, but has not yet named the second domain that game files are served from. It must be a separately registered domain (not `zappyo.games` and not a subdomain of it), because that separation is what stops a game from reaching the site's cookies ([decision 0005](./decisions/0005-game-isolation-subdomain-per-game.md)). The sheet's example is `zappyo-cdn.net`; until a name is chosen the docs keep using it as a stand-in. | Phase 8 to go live. Local development does not need it |
 | 2 | **Logo files.** The owner will send them. The list of what is needed is in [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) under "Brand assets the owner supplies". | Phase 3 |
 | 3 | **Game builds for testing:** Unity WebGL, Phaser, plain HTML5 Canvas, Godot, Construct. The owner will send them later. | Phase 2 |
-| 4 | **Embedding permission for the external game sites.** The owner gave candidate sites; each must be checked before use. The list is in [backend/game-pipeline.md](./backend/game-pipeline.md) section 12. The last one, "Online Games.io", came without a link. | Phase 2 |
-| 5 | **Gmail credentials.** Gmail is the chosen SMTP server. Still needed: the Gmail address to send from and an app password, given as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
+| 4 | **Embedding permission for the external game sites.** The owner gave candidate sites; each must be checked before use. The list is in [backend/game-pipeline.md](./backend/game-pipeline.md) section 12. | Phase 2 |
+| 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
 | 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
 | 7 | **Hosting.** Not decided. The owner will choose after the platform is built. | Phase 8 |
 | 8 | **Professional legal review of the policy pages.** The team writes the pages; whether to have a lawyer check them before launch is the owner's call (recommended). | Before launch |
@@ -173,3 +173,5 @@ A record of what was decided and where it is written down.
 | 2026-12-04 | **All proposed decisions are accepted** (16 records, including TanStack Query). | The four `decisions/` folders |
 | 2026-12-04 | Game builds, ad accounts and hosting come later. | The open questions above |
 | 2026-12-04 | Do not start development yet. | The "Current state" line at the top |
+| 2026-12-04 | Drop "Online Games.io" from the external game sites. | [backend/game-pipeline.md](./backend/game-pipeline.md) section 12 |
+| 2026-12-04 | Gmail address and app password will be supplied later, as environment variables. | Open question 5 above |

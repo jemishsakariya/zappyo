@@ -392,7 +392,8 @@ programmes that may need an account or a licence. Record the result in the last 
 | HTML5Games.com | `https://html5games.com/` | Not checked |
 | MadKidGames — embeddable HTML5 games | `https://www.madkidgames.com/html5-games/14` | Not checked |
 | MarketJS — iframe games | `https://www.marketjs.com/iframe-games/` | Not checked |
-| Online Games.io | No link given yet | Not checked |
+
+"Online Games.io" was on the owner's first list without a link; the owner dropped it on 2026-12-04.
 
 A source goes onto the trusted external domains list only after its row says it is verified. If a source
 does not allow embedding, we do not use it — we never work around it.
