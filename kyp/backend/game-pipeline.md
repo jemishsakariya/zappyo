@@ -1,0 +1,417 @@
+# Game Pipeline
+
+How a game goes from an admin's computer to a player's browser: upload → quarantine → scan → validate and
+extract → detect → store → preview → publish → roll back. This is the most important part of the backend.
+
+> **Status:** planned. Built in Phase 2. Nothing here is verified until it runs against **real** builds
+> (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct). Record each verification in the Phase 2 plan.
+
+Related docs: [storage.md](./storage.md), [jobs-and-worker.md](./jobs-and-worker.md),
+[security.md](./security.md), [../frontend/game-player.md](../frontend/game-player.md) (how the browser loads
+the game).
+
+## 1. Ground rules
+
+1. **Every upload is untrusted executable content**, even after a clean malware scan.
+2. **We never run uploaded code on our servers.** We only store files and serve them to browsers on an
+   isolated domain ([decision 0005](../decisions/0005-game-isolation-subdomain-per-game.md)).
+3. **File bytes never pass through the API.** Browsers upload straight to storage with signed URLs. The
+   worker moves files between buckets.
+4. **Builds are immutable.** Once a build is `READY`, its files never change. A fix is a new build.
+5. **We do not modify game files.** We store them as uploaded. We only decide the response headers.
+6. **Uploading never disturbs the live game.** Only "activate" changes what players get, and it is atomic.
+7. **We accept browser-ready builds only.** A raw Unity project, C# code or un-built source is refused with a
+   clear message.
+
+## 2. The four integration methods
+
+| Method | Value | What the admin gives | What the pipeline does |
+|---|---|---|---|
+| A | `ZIP_UPLOAD` | One ZIP of an exported game | Full pipeline below |
+| B | `FOLDER_UPLOAD` | A folder (drag and drop) | Same pipeline, skipping the archive steps; every file passes the same checks |
+| C | `EXTERNAL_URL` | A trusted HTTPS URL | No files stored. URL validation only (section 12) |
+| D | `CUSTOM` | A ZIP or folder plus advanced settings | Full pipeline, plus the custom runtime configuration (section 13) |
+
+## 3. The flow
+
+```mermaid
+flowchart TD
+    A[Admin picks ZIP or folder] --> B[POST upload-sessions]
+    B --> C[Browser uploads parts straight to the quarantine bucket]
+    C --> D[POST complete: verify size and checksum]
+    D --> E[Create game_builds row: QUEUED]
+    E --> F[[process-build job]]
+
+    subgraph SCANNING
+      F --> G[Download to a private temp folder]
+      G --> H[Archive structure checks]
+      H --> I[ClamAV scan of the archive]
+    end
+
+    subgraph PROCESSING
+      I --> J[Safe extraction with live limits]
+      J --> K[Per-file checks and ClamAV]
+      K --> L[Detect entry point]
+      L --> M[Detect engine - advisory]
+      M --> N[Suggest runtime configuration]
+      N --> O[Store files in the games bucket with headers]
+      O --> P[Finalize: sizes, manifest, cleanup]
+    end
+
+    P --> Q[Build READY]
+    H -. unsafe .-> R[REJECTED]
+    I -. infected .-> R
+    K -. unsafe .-> R
+    J -. broken or over limits .-> S[FAILED with reason]
+    L -. no entry point .-> S
+    Q --> T[Private preview with a signed token]
+    T --> U[Admin review and metadata]
+    U --> V[Activate build + publish game]
+    V --> W[Served on the game domain through the CDN]
+```
+
+## 4. Upload sessions
+
+An upload session is the record of one upload. It makes uploads resumable and lets us clean up abandoned ones.
+
+| Step | Endpoint | What happens |
+|---|---|---|
+| 1 | `POST /v1/admin/upload-sessions` | Checks permission, file name, declared size against the limits, and that the game exists. Starts a multipart upload in `zappyo-quarantine` under `uploads/{uploadSessionId}/…`. Returns the session id and part size. |
+| 2 | `POST …/parts` | Returns signed URLs for the part numbers asked for (ZIP), or for the files asked for (folder). URLs are short-lived and tied to this session's key. |
+| 3 | Browser → storage | Uppy uploads parts in parallel and retries failed parts. |
+| 4 | `GET …/{id}` | Lists parts that already arrived, so an interrupted upload can resume. |
+| 5 | `POST …/complete` | Completes the multipart upload, checks the stored size equals the declared size and the checksum matches, creates the build row as `QUEUED`, adds the `process-build` job. Answers `202`. |
+| — | `DELETE …/{id}` | Aborts the multipart upload and deletes what arrived. |
+
+Rules:
+
+- The session is tied to the admin who opened it and to one game. Nobody else can sign parts for it.
+- Signed URLs allow `PUT` of one part of one key only. They cannot read, list or delete.
+- **Folder uploads** send a manifest first: the list of `{ relativePath, sizeBytes }`. The API validates every
+  path with the same rules as ZIP entries (section 6) and the same count and size limits **before** signing
+  anything. Files go to `uploads/{uploadSessionId}/files/<relativePath>`, so the original folder structure and
+  relative paths are kept.
+- Sessions that are never completed expire (default 24 hours). A maintenance job aborts the multipart upload
+  and deletes the parts.
+- Limits come from the `uploads` settings group: maximum upload size, maximum extracted size, maximum file
+  count, maximum single file size, allowed game types.
+
+## 5. Build status and stages
+
+The build has a **status** (the values in [../glossary.md](../glossary.md)) and, while it is being worked on,
+a finer **stage**. The stage is saved after each one finishes, so a retried job continues where it stopped
+([BE-0004](./decisions/BE-0004-staged-resumable-build-processing.md)).
+
+| Status | Stage | Work | If it fails |
+|---|---|---|---|
+| `UPLOADING` | — | Upload session open | Session expires and is cleaned up |
+| `QUEUED` | — | Waiting for the worker | — |
+| `SCANNING` | `DOWNLOAD` | Copy the upload from quarantine to a private temp folder; verify the checksum again | Retry |
+| `SCANNING` | `ARCHIVE_CHECK` | Read the ZIP directory without extracting; run every check in section 6 that needs no content | `REJECTED` (unsafe) or `FAILED` (not a valid ZIP) |
+| `SCANNING` | `MALWARE_SCAN` | ClamAV scans the archive | Infected → `REJECTED`. Scanner unreachable → retry; never skipped |
+| `PROCESSING` | `EXTRACT` | Extract entry by entry with live size counting | Limits exceeded → `REJECTED`. Corrupt data → `FAILED` |
+| `PROCESSING` | `FILE_CHECK` | File-type rules, magic bytes, script heuristics, ClamAV on extracted files | Unsafe → `REJECTED` |
+| `PROCESSING` | `DETECT` | Find the entry point; detect the engine | No entry point → `FAILED` (`ENTRY_POINT_NOT_FOUND`); admin can set one and retry |
+| `PROCESSING` | `CONFIGURE` | Suggest runtime configuration from what was detected | — |
+| `PROCESSING` | `STORE` | Upload every file to `zappyo-games` with its headers | Retry; already stored files are skipped |
+| `PROCESSING` | `FINALIZE` | Save file count, total size, manifest; delete the temp folder | Retry |
+| `READY` | — | Can be previewed and activated | — |
+
+`progress_percent` and a short `processing_log` (stage, time, message) are updated as stages finish. The admin
+panel polls `GET …/builds/{buildId}` to show them.
+
+## 6. Archive and file safety checks
+
+All limits are settings. Defaults are in brackets. Every check has a unit test with a fixture
+([testing.md](./testing.md)).
+
+**Before extracting (`ARCHIVE_CHECK`)**
+
+| Check | Rule |
+|---|---|
+| Valid archive | Must be a readable ZIP. Encrypted, multi-disk and password-protected archives are refused. |
+| Entry count | At most the file-count limit (20,000). |
+| Declared total size | Sum of uncompressed sizes at most the extracted-size limit (2 GB). |
+| Declared single file size | At most the single-file limit (500 MB). |
+| Compression ratio | Whole-archive ratio and per-entry ratio at most 100:1. Higher is treated as a ZIP bomb. |
+| Path traversal | Refuse absolute paths, drive letters, `..` segments, backslashes used as separators, and any path that leaves the target folder after normalising. |
+| Path sanity | No control characters or NUL. Segment at most 255 bytes, full path at most 1,024, depth at most 20. |
+| Duplicate paths | Two entries that normalise to the same path (also case-insensitively) are refused. |
+| Symlinks and special files | Symbolic links, hard links, devices and sockets are refused. We read the Unix mode bits of each entry. |
+| Nested archives | Never extracted. A build whose only content is another archive is refused. |
+
+**While extracting (`EXTRACT`)**
+
+- Never trust the sizes in the ZIP directory. Count real bytes while streaming. Stop the moment a file or the
+  total passes its limit.
+- Extract only into the job's own temp folder. Build each target path with the same normalising function used
+  in the check, and check again that it is inside the folder.
+- Write files with fixed, non-executable permissions.
+- **Nested root folder:** if every entry sits inside one top-level folder (`racing-game/index.html`), that
+  folder is treated as the root and removed from the paths.
+- Skip operating-system leftovers silently and note them in the log: `__MACOSX/`, `.DS_Store`, `Thumbs.db`,
+  `desktop.ini`.
+
+**After extracting (`FILE_CHECK`)**
+
+| Check | Rule |
+|---|---|
+| Forbidden file types | Server-side and native executables are refused: `.php`, `.phtml`, `.asp`, `.aspx`, `.jsp`, `.cgi`, `.pl`, `.py`, `.rb`, `.sh`, `.bat`, `.cmd`, `.ps1`, `.exe`, `.dll`, `.so`, `.dylib`, `.msi`, `.apk`, `.jar`, `.htaccess`, `.htpasswd`. The list is a setting. |
+| Magic bytes | A file whose content is an executable (PE, ELF, Mach-O) is refused whatever its name. |
+| Unknown types | Unknown extensions are allowed (custom engines need them) but listed in the scan result and served as `application/octet-stream`. |
+| Script heuristics | JavaScript and HTML are searched for suspicious patterns: forced top-level navigation, known crypto-miner code, cookie or credential harvesting, heavy obfuscation, loading scripts from hosts outside the allowlist. Findings are **advisory**: they are shown to the reviewer in `scan_result`. Only patterns on the "always block" list reject the build. |
+| Malware scan | ClamAV scans the extracted files. |
+
+A `REJECTED` build keeps its reason and scan result. Its upload stays in quarantine for the retention period
+so an admin can investigate, then is deleted. It can never be activated.
+
+## 7. Finding the entry point
+
+1. If the admin gave an entry point (override), use it if the file exists.
+2. Else `index.html` in the root (after removing a nested root folder).
+3. Else, if exactly one `.html` file exists in the root, use it.
+4. Else the build fails with `ENTRY_POINT_NOT_FOUND` and lists the HTML files found. The admin picks one with
+   `PATCH …/builds/{buildId}` and retries; the job resumes at `DETECT`.
+
+## 8. Detecting the engine (advisory)
+
+Detection only **suggests** a `game_type`. An admin can always override it. A wrong guess must never stop a
+working game from being stored, because most engines run fine through the common hosted HTML5 adapter.
+
+Each engine has one small detector. Detectors are listed in a registry, so a new engine is a new file, not a
+change to the pipeline.
+
+| Engine | Signatures we look for (to be confirmed against real builds) |
+|---|---|
+| Unity WebGL | A `Build/` folder with `*.loader.js`, `*.framework.js*`, `*.wasm*`, `*.data*`; or older `UnityLoader.js` with a `*.json` config; `TemplateData/`; `createUnityInstance` or `UnityLoader.instantiate` in the entry HTML |
+| Godot | A `*.pck` file beside `*.wasm` and an engine `*.js`; `new Engine(` in the entry HTML |
+| Construct | `c3runtime.js` or `c2runtime.js`; `data.json` with `appmanifest.json`; Construct loader script names |
+| Phaser | A file named `phaser*.js`; or the Phaser banner / `new Phaser.Game` in a script |
+| PlayCanvas | `playcanvas-stable.min.js` or `__start__.js` with `__settings__.js` and `config.json` |
+| Three.js | A file named `three*.js`; or the three.js banner in a script |
+| HTML5 | The fallback when an entry HTML exists and nothing above matched |
+
+The detector returns a type, a confidence (`HIGH`, `MEDIUM`, `LOW`) and the evidence. All three are saved in
+`detection_details`. Large script files are only read up to a fixed size.
+
+## 9. Runtime configuration suggestions (`CONFIGURE`)
+
+The job fills in `game_runtime_configs` **only where the admin has not set a value**:
+
+| Field | Suggestion source |
+|---|---|
+| Aspect ratio | Canvas size in the entry HTML or engine config when it can be read; else 16:9 |
+| Memory hint | Unity: size of `.data` + `.wasm`. Shown to the admin as a warning for mobile |
+| Cross-origin isolation | Suggested (never auto-enabled) when a Unity threads build or `SharedArrayBuffer` use is detected |
+| SDK capabilities | Enabled only if the Zappyo SDK script is found in the build |
+| Desktop only | Never guessed. Admin decides. |
+
+## 10. Storing the build (`STORE`) and response headers
+
+Files go to `zappyo-games` under `games/{gameKey}/builds/{buildId}/<original relative path>`. Each object is
+written with the headers it must be served with ([storage.md](./storage.md)).
+
+**Content-Type** comes from our own extension map, never from the upload. Important entries:
+
+| File | Content-Type |
+|---|---|
+| `.html` | `text/html; charset=utf-8` |
+| `.js`, `.mjs` | `text/javascript` |
+| `.wasm` | `application/wasm` |
+| `.data`, `.pck`, `.unityweb`, `.bundle`, unknown | `application/octet-stream` |
+| `.json` | `application/json` |
+| `.css`, images, audio, video, fonts | Their standard types |
+
+**Pre-compressed files (Unity and others)**
+
+| File name | Content-Type | Content-Encoding |
+|---|---|---|
+| `*.wasm.br` / `*.wasm.gz` | `application/wasm` | `br` / `gzip` |
+| `*.js.br` / `*.js.gz` (includes `framework.js`) | `text/javascript` | `br` / `gzip` |
+| `*.data.br` / `*.data.gz` | `application/octet-stream` | `br` / `gzip` |
+| `*.symbols.json.br` / `.gz` | `application/json` | `br` / `gzip` |
+| `*.unityweb` | By the inner name when present (`.wasm.unityweb` → `application/wasm`), else `application/octet-stream` | Set from the file's real compression (checked by its first bytes) when the build has no decompression fallback; none when the loader decompresses itself |
+
+Rules:
+
+- **WebAssembly streaming** needs `Content-Type: application/wasm` on `.wasm` files, compressed or not. This
+  is the most common reason a Unity build loads slowly or fails.
+- **No double compression.** A file that already has a `Content-Encoding` must not be compressed again by the
+  proxy or the CDN. Pre-compressed objects are stored with `Cache-Control: … no-transform`, and the proxy
+  turns off its own compression for the game domain. This is checked end to end through Cloudflare with a
+  real Unity build before Phase 2 is called done.
+- **Uncompressed builds** are stored as they are. The proxy and CDN may compress text types on the fly.
+- **StreamingAssets** and every other folder keep their exact relative paths.
+- **Cache-Control:** every file except HTML is `public, max-age=31536000, immutable` (the URL contains the
+  build id, so it never changes). HTML documents get a short lifetime so header changes and emergency
+  disabling take effect fast.
+- `X-Content-Type-Options: nosniff` on everything.
+
+**Per-game headers on HTML documents**
+
+When the proxy gets a request for an HTML document on the game domain, it asks the API
+(`GET /internal/game-origin-check`, answered from Redis and cached by the proxy for a short time). The answer
+says whether the game may be served and which headers to add
+([BE-0007](./decisions/BE-0007-proxy-served-game-files-and-preview-token.md)):
+
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | `frame-ancestors` limited to our website (and the admin site on the preview host); `connect-src` and other sources built from the game's network allowlist |
+| `Permissions-Policy` | Only what the runtime config allows |
+| `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy` | Only when cross-origin isolation is on for this game |
+| `Referrer-Policy` | `no-referrer` |
+
+Non-HTML files do not need this call. They are served straight from storage and the CDN.
+
+**Cross-origin isolation (multithreaded WebAssembly)**
+
+- It is a per-game option (`is_cross_origin_isolated`), never global.
+- When on, every file of the build is stored with `Cross-Origin-Resource-Policy` and
+  `Cross-Origin-Embedder-Policy` headers so workers can load. Changing the option later runs the
+  `apply-build-headers` job, which rewrites the stored headers.
+- Isolation also puts requirements on the **page that embeds the game** and usually conflicts with ad
+  scripts. The website handles that page mode; see
+  [../frontend/game-player.md](../frontend/game-player.md). The admin panel must warn that turning it on
+  disables ads around that game.
+- It must be tested with a real threaded build before it is offered. Until then it is marked unverified.
+
+## 11. Preview, publish, versions, rollback
+
+### URLs
+
+| Purpose | URL | Caching |
+|---|---|---|
+| Published | `https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>` | Immutable, cached hard by Cloudflare |
+| Private preview | `https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>` | `no-store`, never cached by the CDN |
+
+Both map to the same stored files. The preview host only adds the token check.
+
+### Private preview
+
+1. An admin with `games.preview` calls `POST …/builds/{buildId}/preview-token`.
+2. The API returns a preview URL with a signed token valid for 15 minutes. The token names the game key,
+   the build id and the admin, and nothing else.
+3. For every request on a `preview-*` host, the proxy calls `GET /internal/preview-check`. The API checks the
+   signature, expiry, host and build id.
+4. The first request carries the token in the URL. The check then sets a short-lived cookie that belongs only
+   to that preview host, so the game's own asset requests pass too.
+5. Draft builds are reachable **only** this way. The published host answers `404` for a build that was never
+   activated for a published game.
+
+Admin cookies never reach the game domain, so a game being previewed cannot act as the admin. How the preview
+cookie behaves inside an iframe in each browser is verified in Phase 2; if it is unreliable, the fallback is to
+carry the token in the URL path. Record the result in BE-0007.
+
+### Versions
+
+- Every completed upload for a game creates a new `game_builds` row with the next `version_number`.
+- Any number of builds can be `READY`. Exactly one, or none, is active: `games.active_build_id`.
+
+### Activate (publish a version or roll back)
+
+`POST …/builds/{buildId}/activate` runs one transaction
+([BE-0005](./decisions/BE-0005-atomic-active-build-pointer.md)):
+
+1. Lock the game row.
+2. Check the build belongs to the game, is `READY`, and its files are not deleted.
+3. Set `games.active_build_id` and the build's `activated_at`.
+4. Write the audit log.
+
+After the commit: refresh the website cache tags for the game. New visitors get the new build. Visitors
+already playing keep the old build, because its files and URL still exist.
+
+**Rollback is the same call with an older build id.** There is no separate mechanism.
+
+Publishing a **game** (`POST …/publish`) is a different action. It needs a valid active build (or a valid
+external URL), the required metadata and the licence confirmation. `GET …/publish-check` lists what is
+missing.
+
+### Removing builds
+
+- The active build cannot be deleted.
+- `DELETE …/builds/{buildId}` queues `delete-build-files`. The row stays, with `files_deleted_at`, so the
+  version history is complete.
+- The `purge-inactive-builds` job keeps the newest N inactive builds per game (default 5) and deletes older
+  ones. N and the minimum age are settings.
+
+### Emergency disable
+
+`POST /v1/admin/games/{gameId}/disable` sets `is_disabled`. From that moment:
+
+1. The website stops showing and embedding the game (cache tags refreshed, `/play` answers `404`).
+2. `game-origin-check` refuses the game's HTML documents.
+3. A job purges the game's cached HTML from the CDN.
+
+## 12. External game URL (Method C)
+
+No files are stored. The admin gives a URL and we check it.
+
+| Check | Rule |
+|---|---|
+| Scheme | `https://` only |
+| Allowed domain | The host must be on the trusted external domains list (a setting managed by admins) |
+| Safe fetch | The worker fetches the URL with a short timeout and a size cap. It refuses private and internal addresses, also after redirects, so the check cannot be used to reach our own network. |
+| Availability | Final status must be `200` and the content type HTML |
+| Embedding | `X-Frame-Options` and `Content-Security-Policy: frame-ancestors` must allow our website. If they do not, the game cannot be used. **We never try to get around a third party's embedding rules.** |
+
+The result (`VALID`, `INVALID`, `UNREACHABLE`, reason, time) is saved on the game. A daily
+`check-external-url` job rechecks published external games. After several failures in a row the game is
+flagged in the admin panel and an admin is notified. It is not unpublished automatically.
+
+## 13. Custom configuration (Method D)
+
+Advanced settings live in `game_runtime_configs` and are edited with
+`PUT /v1/admin/games/{gameId}/runtime-config`.
+
+| Setting | Notes |
+|---|---|
+| Custom entry point | Stored on the build. Must exist in the build. |
+| Runtime parameters | Key/value pairs added to the entry URL's query string |
+| Aspect ratio, orientation | Used by the game player |
+| Fullscreen allowed | Controls the iframe permission |
+| Browser capabilities | From an allowlist: gamepad, autoplay, pointer lock, clipboard write, microphone, camera, accelerometer, gyroscope |
+| Sandbox flags | From an allowlist. `allow-top-navigation` and `allow-popups-to-escape-sandbox` are never allowed |
+| Extra security headers | Structured choices only (isolation on/off, extra CSP sources). No free-text header injection |
+| External network allowlist | Hosts the game may contact. Becomes CSP `connect-src` |
+| SDK capabilities | Which SDK features the game may use: `ADS_INTERSTITIAL`, `ADS_REWARDED`, `PROGRESS`, `LIFECYCLE` |
+| Loading timeout | Seconds before the player shows the error state |
+
+Every value is validated by a Zod schema. Unknown keys are refused.
+
+## 14. Failures, retries, cancel, cleanup
+
+| Situation | What happens |
+|---|---|
+| Storage, database or ClamAV temporarily down | The job throws and BullMQ retries with exponential backoff. The saved stage means no finished work is redone. |
+| All retries used | Build is `FAILED` with `error_code` and a readable `error_message`. The job stays in the failed set and is logged at `error`. |
+| Admin presses Retry | `POST …/retry` re-queues a `FAILED` build from its saved stage, while the quarantined upload still exists. |
+| Invalid ZIP, missing entry point, unsupported build | `FAILED` with a clear reason. No retry until the admin changes something. |
+| Unsafe content | `REJECTED`. Final. |
+| Admin cancels | `POST …/cancel` sets `cancel_requested`. The job checks it between stages and between file batches, cleans up, and marks the build `FAILED` with `error_code = CANCELLED`. |
+| Worker crashes mid-job | BullMQ marks the job stalled and runs it again. The job is idempotent. |
+| Interrupted upload | The session stays open. The browser resumes with the parts list. |
+| Two builds processed at once | Allowed. Each has its own temp folder and its own storage prefix. |
+| Temp files | Deleted in a `finally` step. A maintenance job removes temp folders older than a few hours in case a crash skipped that step. |
+| Partly stored build | Its prefix is deleted when the build ends `FAILED`, `REJECTED` or cancelled. |
+
+Error codes used by builds: `INVALID_ARCHIVE`, `ARCHIVE_TOO_LARGE`, `TOO_MANY_FILES`, `ZIP_BOMB_SUSPECTED`,
+`UNSAFE_PATH`, `UNSAFE_FILE_TYPE`, `MALWARE_DETECTED`, `SCAN_UNAVAILABLE`, `ENTRY_POINT_NOT_FOUND`,
+`UNSUPPORTED_BUILD`, `STORAGE_UNAVAILABLE`, `CHECKSUM_MISMATCH`, `CANCELLED`, `PROCESSING_TIMEOUT`.
+
+## 15. What must be proven with real builds
+
+Fill this in during Phase 2. Do not tick a row without running a real build end to end through the proxy.
+
+| Engine / case | Uploaded | Processed | Previewed | Played on the game domain | Date | Notes |
+|---|---|---|---|---|---|---|
+| Unity WebGL, Brotli | | | | | | |
+| Unity WebGL, Gzip | | | | | | |
+| Unity WebGL, uncompressed | | | | | | |
+| Unity WebGL, decompression fallback (`.unityweb`) | | | | | | |
+| Phaser | | | | | | |
+| HTML5 Canvas | | | | | | |
+| Godot Web | | | | | | |
+| Construct | | | | | | |
+| PlayCanvas | | | | | | |
+| Three.js | | | | | | |
+| External iframe URL | | | | | | |

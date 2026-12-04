@@ -1,0 +1,474 @@
+# UI/UX Design System
+
+This is the consistency document for the public website. Every value here was read from the owner's
+prototype ([prototype/free-online-games.dc.html](./prototype/free-online-games.dc.html)). If you build a new
+screen with only the tokens and components in this file, it will look like it belongs.
+
+> **Status:** target design. Nothing is built yet. When a value changes in code, change it here in the same
+> commit.
+
+Screenshots of the prototype:
+[home](./prototype/screenshots/home.png) ·
+[game page](./prototype/screenshots/game-page.png) ·
+[category page](./prototype/screenshots/category-page.png)
+
+---
+
+## 1. Design principles
+
+1. **Games first.** Thumbnails are the content. Chrome (header, sidebar, panels) stays calm and dark so the
+   colourful tiles stand out.
+2. **Playful, not noisy.** Rounded shapes, bold type, a few warm accents. No gradients on chrome, no
+   decoration without a purpose.
+3. **One look everywhere.** Use tokens, never raw values. Use an existing component before making a new one.
+4. **Fast to scan.** Short labels, big hit areas, clear hierarchy: one `h1` per page, sections with `h2`.
+5. **Honest.** Ads are labelled. Numbers are real. Badges follow real rules.
+6. **Works for everyone.** Keyboard, touch, screen reader, reduced motion, light and dark.
+
+## 2. Brand
+
+| Item | Rule |
+|---|---|
+| Name | **Zappyo**. Never show "freeonlinegames" or "fog" — those are prototype placeholders. |
+| Logo mark | Prototype shape: a 34×34 rounded square (radius 10), filled `--acc`, rotated −8°, with a hard offset shadow `3px 3px 0 var(--acc3)` and white 800-weight text. The final Zappyo mark is an open question for the owner. Until it arrives, use the same shape with the letter "Z". |
+| Wordmark | Text, weight 800, size 21px, letter-spacing −0.03em. Part of the word may be coloured `--acc`, as in the prototype ("zapp" in `--ink`, "yo" in `--acc` is the working default). |
+| Logo, favicon, site name | Configurable by admins in settings. Components read them from site settings, never from constants. |
+| Tone of text | Plain, short, friendly. "Play now", "See all", "No favorites yet". |
+
+## 3. Colour tokens
+
+Colours are CSS variables. A theme is a set of values for the same variable names. Components use only the
+variable (through Tailwind), so they work in both themes without change.
+
+### 3.1 Base tokens
+
+| Token | Role | Dark (default) | Light |
+|---|---|---|---|
+| `--bg` | Page background | `oklch(0.17 0.02 265)` | `oklch(0.965 0.012 255)` |
+| `--surf` | Surface: header, sidebar, cards, panels | `oklch(0.22 0.025 265)` | `oklch(0.995 0.003 255)` |
+| `--surf2` | Raised surface: inputs, nav hover/active, key caps, FAQ items | `oklch(0.27 0.025 265)` | `oklch(0.94 0.012 255)` |
+| `--line` | Borders and dividers | `oklch(0.31 0.025 265)` | `oklch(0.9 0.012 260)` |
+| `--ink` | Main text. Also the fill of "solid" buttons. | `oklch(0.96 0.008 255)` | `oklch(0.22 0.03 265)` |
+| `--mute` | Secondary text, meta, placeholders | `oklch(0.74 0.02 260)` | `oklch(0.5 0.02 265)` |
+| `--acc` | Brand accent: links, active marks, hearts, progress, primary fill | `oklch(0.66 0.2 300)` | `oklch(0.52 0.22 300)` |
+| `--accHi` | Accent on hover | `oklch(0.66 0.2 300)` (see note) | `oklch(0.45 0.22 300)` |
+| `--acc2` | Warm call-to-action: the Play button, HOT badge | `oklch(0.72 0.18 50)` | same |
+| `--acc3` | Highlight: TOP badge, "Game of the week" label, logo shadow | `oklch(0.87 0.16 92)` | same |
+| `--onWarm` | Text on `--acc2` and `--acc3` | `oklch(0.22 0.05 300)` | same |
+
+Note on `--accHi` in dark: the prototype's script sets it to `oklch(0.52 0.22 300)`, which is darker than
+the accent and harder to read on a dark page. The prototype's stylesheet sets it equal to `--acc`. We follow
+the stylesheet: in dark, hover is shown by the underline, not by a colour change.
+
+### 3.2 Fixed colours
+
+These do not change with the theme.
+
+| Use | Value |
+|---|---|
+| NEW badge background | `oklch(0.86 0.17 135)` |
+| NEW badge text | `oklch(0.25 0.06 140)` |
+| Player stage background | `oklch(0.18 0.03 265)` |
+| Text on the player stage and on `--acc` fills | `#fff` |
+| Player idle overlay | `linear-gradient(180deg, rgba(15,18,35,.1), rgba(15,18,35,.75))` over the artwork at 45% opacity |
+| Progress track on the player | `rgba(255,255,255,.15)` |
+
+### 3.3 Accent options
+
+The prototype offers five accents. Purple is the default and the Zappyo brand accent. The others exist so
+admins can later pick a brand colour in settings ("selected theme settings" in the spec).
+
+| Accent | `--acc` (light) | `--accHi` (light) | `--acc` (dark) |
+|---|---|---|---|
+| Purple (default) | `oklch(0.52 0.22 300)` | `oklch(0.45 0.22 300)` | `oklch(0.66 0.2 300)` |
+| Coral | `oklch(0.64 0.19 30)` | `oklch(0.56 0.19 30)` | `oklch(0.64 0.19 30)` |
+| Blue | `oklch(0.58 0.18 255)` | `oklch(0.5 0.18 255)` | `oklch(0.58 0.18 255)` |
+| Violet | `oklch(0.58 0.2 295)` | `oklch(0.5 0.2 295)` | `oklch(0.58 0.2 295)` |
+| Green | `oklch(0.6 0.15 155)` | `oklch(0.52 0.15 155)` | `oklch(0.6 0.15 155)` |
+
+### 3.4 Category colour
+
+Each category has one **hue** (a number from 0 to 359). Two colours are derived from it. The hue is stored
+on the category and edited by admins; it is never hardcoded.
+
+| Derived colour | Formula | Used for |
+|---|---|---|
+| Swatch | `oklch(0.74 0.15 <hue>)` | Sidebar square, chip dot, the tilted shape on category cards and banners |
+| Tint | `oklch(0.74 0.15 <hue> / 0.2)` | Category card background, list banner background, category pill |
+
+Hues used in the prototype (seed values for the first categories):
+
+| Category | Hue | Category | Hue |
+|---|---|---|---|
+| Action | 25 | Casual | 90 |
+| Puzzle | 200 | Shooting | 5 |
+| Racing | 60 | Multiplayer | 300 |
+| Arcade | 330 | Board & Card | 170 |
+| Sports | 145 | Adventure | 115 |
+| Strategy | 275 | 2 Player | 235 |
+
+Fixed hues for the non-category list pages: New games 135, Popular 30, Favorites 350, Recently played 255,
+Search 275.
+
+A thumbnail that has not loaded, or a game with no thumbnail, shows the category swatch as a flat fill. The
+prototype's striped fills (`oklch(0.76 0.14 h)` / `oklch(0.72 0.14 h)`, 16px stripes at 135°) are stand-ins
+for real artwork and are used only as the loading placeholder.
+
+### 3.5 How tokens reach Tailwind v4
+
+The variables are defined once in `packages/ui` and exposed to Tailwind through `@theme`. The Tailwind names
+are the same short names, so there is one vocabulary.
+
+| CSS variable | Tailwind colour name | Example classes |
+|---|---|---|
+| `--bg` | `bg` | `bg-bg` |
+| `--surf` | `surf` | `bg-surf` |
+| `--surf2` | `surf2` | `bg-surf2` |
+| `--line` | `line` | `border-line` |
+| `--ink` | `ink` | `text-ink`, `bg-ink` |
+| `--mute` | `mute` | `text-mute` |
+| `--acc` | `acc` | `text-acc`, `bg-acc` |
+| `--accHi` | `acc-hi` | `hover:text-acc-hi` |
+| `--acc2` | `acc2` | `bg-acc2` |
+| `--acc3` | `acc3` | `bg-acc3` |
+| `--onWarm` | `on-warm` | `text-on-warm` |
+
+The theme is chosen with `data-theme="dark"` or `data-theme="light"` on `<html>`. See
+[decisions/FE-0002-design-tokens-as-css-variables.md](./decisions/FE-0002-design-tokens-as-css-variables.md).
+
+**Rule:** no raw colour value (`#…`, `rgb(…)`, `oklch(…)`) and no default Tailwind palette colour
+(`bg-purple-500`) in app code. The only exceptions are the fixed colours in 3.2, which are also tokens in
+`packages/ui`.
+
+### 3.6 Theme behaviour
+
+- Both themes ship. The prototype forces dark; the real site has a working switch.
+- Order of choice: the visitor's saved choice → the site default set by admins (dark at launch).
+- The choice is saved in `localStorage` and applied by a tiny inline script before first paint, so there is
+  no flash and pages can stay statically rendered.
+- The body background changes with a 0.2s transition.
+
+## 4. Typography
+
+| Family | Use | Weights loaded |
+|---|---|---|
+| **Bricolage Grotesque** (fallback `system-ui, sans-serif`) | All UI and content text | 400, 500, 600, 700, 800 |
+| **JetBrains Mono** (fallback `monospace`) | Small labels and meta: "CATEGORIES", "ADVERTISEMENT", counts, key caps | 400, 500 |
+
+Fonts are self-hosted through `next/font`, not loaded from Google at runtime. Text uses font smoothing
+(`antialiased`). Long paragraphs use `text-wrap: pretty`.
+
+### Type scale
+
+| Style name | Size | Weight | Letter-spacing | Line-height | Used for |
+|---|---|---|---|---|---|
+| `display-list` | `clamp(32px, 4vw, 48px)` | 800 | −0.04em | 1 | `h1` on list and category pages |
+| `display-hero` | `clamp(30px, 3.4vw, 44px)` | 800 | −0.035em | 1 | Hero game title |
+| `display-game` | `clamp(28px, 3vw, 38px)` | 800 | −0.035em | 1 | `h1` on the game page |
+| `title-intro` | 28px | 800 | −0.03em | 1.05 | Heading of the SEO intro block; game name on the idle player (−0.02em) |
+| `title-section` | 24px | 800 | −0.02em | normal | Every section `h2` |
+| `title-empty` | 22px | 800 | normal | normal | Empty-state title; rank number in Most played |
+| `title-card` | 18px | 800 | −0.01em | normal | Category card name; "How to play", "Controls", "FAQ" inside the game panel |
+| `title-small` | 17px | 800 (700 for `h3`) | normal | normal | "More like this", game name in the action bar, "Make games?" |
+| `body-lg` | 16px | 400 | normal | 1.65 | Game description |
+| `body` | 15px | 400 | normal | 1.45–1.65 | Paragraphs, nav labels (600), card titles (700), FAQ questions (700) |
+| `body-sm` | 14px | 400–700 | normal | 1.6 | Footer links, FAQ answers, control descriptions, category nav (500) |
+| `meta` | 13px | 400–600 | normal | 1.55 | Plays, rating, breadcrumb, chips (600), tag pills (600), action buttons |
+| `meta-sm` | 12px | 400–700 | normal | normal | Sub-labels, small tile label (700) |
+| `label-mono` | 11px mono | 400 | 0.08em, uppercase | normal | "CATEGORIES", "GAME OF THE WEEK"; counts (no uppercase) |
+| `label-mono-xs` | 10px mono | 400 | 0.1em, uppercase | normal | "ADVERTISEMENT" |
+| `badge` | 10px (11px on large tiles) | 800 | 0.04em | normal | NEW / HOT / TOP |
+
+Rules:
+
+- One `h1` per page. Section headings are `h2`. Headings never skip a level.
+- Headings are always weight 800. Body text is 400. Interactive labels are 600 or 700.
+- Do not add new sizes. Pick the closest style above.
+
+## 5. Spacing, radius, shadow, layers
+
+### 5.1 Spacing
+
+Spacing follows a 2px grid. The values the prototype actually uses:
+
+| Value | Typical use |
+|---|---|
+| 2px | Gap between sidebar items; gap between a title and its sub-label |
+| 4px | Gap inside the sort switch |
+| 6px | Gap between action buttons, pagination buttons, label and ad box |
+| 8px | Gap between chips and tags; gap between a thumbnail and its title |
+| 10px | Gap inside small rows; tile label inset on large tiles |
+| 12px | Gap in tile grids and category-card grid; icon-to-label gap in nav |
+| 14px | Gap between a section heading and its content; gap in horizontal strips; header gap |
+| 16px | Gap in the hero grid and list grid columns; panel padding (small) |
+| 18px | Row gap in the list grid |
+| 20px | Gap between list page blocks; gap between player column and side column |
+| 24px | Top padding of the main area; hero padding; gaps inside the game info panel |
+| 28px | Padding of the list banner and the game info panel |
+| 32px | Padding and gap of large content panels (SEO intro, About + FAQ) |
+| 40px | Gap between page sections |
+
+Page layout:
+
+| Item | Value |
+|---|---|
+| Header height | 64px, sticky, horizontal padding 16px |
+| Sidebar width | 232px open, 64px collapsed, padding 14px 10px |
+| Main padding | `24px clamp(14px, 2.5vw, 32px) 0` |
+| Content max width | 1400px, centred |
+| Footer | Margin-top 24px, padding 36px 0 40px, top border, grid `repeat(auto-fit, minmax(170px, 1fr))`, gap 28px |
+
+### 5.2 Radius scale
+
+| Token | Value | Used for |
+|---|---|---|
+| `radius-xs` | 6px | Badges, mono eyebrow labels |
+| `radius-sm` | 10px | Logo mark, ad slot, action-bar buttons, small thumbnails, tile label on large tiles |
+| `radius-md` | 12px | Header buttons, nav items, 56–60px thumbnails, pagination buttons, sidebar ad slot |
+| `radius-lg` | 16px | Game card thumbnails, continue-playing card, most-played row |
+| `radius-xl` | 18px | Game tiles, category cards, inner hero card |
+| `radius-2xl` | 22px | Player frame, game info panel |
+| `radius-3xl` | 24px | Hero, list banner, large content panels, empty state |
+| `radius-pill` | 999px | Search box, chips, tags, sort switch, Play buttons, round icon buttons |
+
+The prototype also uses a few in-between values. Keep them only in the components listed here: 7px (key
+cap), 8px (progress bar), 9px (nav icon square, tile label), 14px (FAQ item, "More like this" row), 20px
+(hero side tiles, "More like this" panel), 28px (large game icon on the idle player), 3px (chip dot). New
+components must use the scale.
+
+### 5.3 Borders
+
+- Default border: `1px solid var(--line)`.
+- Dashed frame (ad placeholder in development, empty state): `1.5px dashed var(--line)`.
+- Key cap: `border-bottom: 2px solid var(--line)` only.
+- Large game icon on the idle player: `3px solid #fff`.
+
+### 5.4 Shadows
+
+Shadows are rare. Surfaces are separated by colour, not by shadow.
+
+| Name | Value | Used for |
+|---|---|---|
+| `shadow-tile-hover` | `0 10px 24px -8px rgba(10,15,40,.4)` | Game tile on hover |
+| `shadow-icon` | `0 12px 32px -8px rgba(0,0,0,.5)` | Large game icon on the idle player |
+| `shadow-press` | `0 6px 0 rgba(0,0,0,.25)` | The big Play button (a "3D key" look) |
+| `shadow-logo` | `3px 3px 0 var(--acc3)` | Logo mark |
+
+### 5.5 Layers (z-index)
+
+| Layer | z-index |
+|---|---|
+| Hovered tile (above its neighbours) | 2 |
+| Sidebar (sticky; drawer on phones) | 10 |
+| Header | 20 |
+| Drawer backdrop and drawer on phones | 30 |
+| Dropdowns and popovers | 40 |
+| Dialogs | 50 |
+| Toasts | 60 |
+| Fullscreen player overlay | 70 |
+
+## 6. Breakpoints and responsive rules
+
+Most layouts in the prototype are fluid grids (`auto-fill` / `auto-fit` with `minmax`), so they adapt
+without breakpoints. Keep that approach. Breakpoints are only for the shell.
+
+| Name | Width | What changes |
+|---|---|---|
+| Phone | below 640px | Sidebar becomes a drawer opened by the menu button. Search shrinks; the wordmark may hide and leave only the logo mark. Action-bar buttons wrap. |
+| Tablet | 640px to 899px | Sidebar is the 64px icon rail by default. |
+| Desktop | 900px and up | Sidebar is open (232px) by default. This matches the prototype (`innerWidth > 900`). |
+| Wide | 1400px and up | Content stops growing at 1400px and centres. |
+
+Rules:
+
+- The visitor's open/collapsed choice for the sidebar is saved on the device.
+- The sidebar is sticky under the header and scrolls on its own. **Its background and right border must
+  reach the full height of the page.** (In the prototype it stops after one screen. That is a bug, not a
+  design.)
+- Grids: game tiles `repeat(auto-fill, minmax(<tile>px, 1fr))` with square rows; game cards
+  `repeat(auto-fill, minmax(180px, 1fr))`; category cards the same at 180px; most played
+  `repeat(auto-fill, minmax(260px, 1fr))`; hero `repeat(auto-fit, minmax(min(100%, 420px), 1fr))`.
+- The tile size is one setting (`118px` default; the prototype allowed 90–170px in steps of 4).
+- Horizontal strips (Continue playing, New this week) scroll sideways with touch and keyboard; they never
+  cause the page itself to scroll sideways.
+- The game page is two columns (`flex: 999 1 600px` and `flex: 1 1 300px`) that wrap to one column when
+  there is no room.
+- Touch targets are at least 44×44px on phones, even when the visible shape is smaller.
+
+## 7. Components
+
+Each component lives in `packages/ui` (if generic) or in a feature folder of `apps/web` (if it knows about
+games). Names below are the component names to use in code.
+
+### 7.1 Shell
+
+| Component | Spec |
+|---|---|
+| `SiteHeader` | Height 64px, sticky top, `bg-surf`, bottom border, padding 0 16px, gap 14px. Contents left to right: `SidebarToggle`, `Logo`, `SearchBox` (centred, grows), `FavoritesButton`, `ThemeToggle`, `LoginButton`. |
+| `SidebarToggle` | 40×40, radius 12, `bg-surf2`. Three bars 16×2px, 4px apart, `bg-ink`. `aria-label="Toggle menu"`, `aria-expanded`. |
+| `Logo` | Mark 34×34 (see Brand) + wordmark 21px/800. Links to `/`. |
+| `SearchBox` | Max width 520px, height 44px, pill, `bg-surf2`, padding `0 6px 0 16px`, gap 10px. Magnifier icon in `--mute`. Input 15px, no border, transparent. Placeholder "Search games". A "Clear" button appears when there is text: height 32, pill, `bg-line`, 13px. It is a real `<form role="search">` that submits to `/search?q=`. |
+| `FavoritesButton` | Height 40, padding 0 14px, radius 12, `bg-surf2`, 14px/600. Heart in `--acc` + count. Links to `/favorites`. Count width is reserved to avoid a jump after hydration. |
+| `ThemeToggle` | Same shape as `FavoritesButton`, icon only, 40×40. Not in the prototype header; added because the real site has both themes. |
+| `LoginButton` | Height 40, padding 0 18px, radius 12, **solid**: `bg-ink text-bg`, 14px/700. Hidden when player registration is turned off in settings. |
+| `Sidebar` | Sticky at top 64px, height `calc(100vh - 64px)`, own vertical scroll, `bg-surf`, right border, width transition 0.2s ease. Two groups split by a 1px divider (margin 12px 6px): main nav, then "CATEGORIES" label (`label-mono`, padding 4px 10px 8px) and category list. Content comes from the navigation API, not from code. |
+| `SidebarNavItem` | Height 42px, padding 0 9px, radius 12, gap 12px, 15px/600. Icon square 28×28, radius 9, `bg-surf2`, icon in `--acc`. Active: `bg-surf2`. Hover: `bg-surf2`. Collapsed: only the icon square shows; the label becomes a tooltip. |
+| `SidebarCategoryItem` | Height 38px, same padding and radius, 14px/500. Swatch square 28×28, radius 9, filled with the category swatch (or the category icon on top of it). Name grows; count on the right in 11px mono `--mute`. Active and hover: `bg-surf2`. |
+| `SiteFooter` | See layout table. First column: wordmark 19px/800 + tagline 13px `--mute`. Then link columns: heading 14px/700, links 14px in `--acc`, gap 8px. Columns and links come from the navigation API. |
+| `Breadcrumb` | 13px, `--mute`, gap 8px, "/" separators. Links in `--acc`; the current page is plain text in `--ink`. Rendered as `<nav aria-label="Breadcrumb">` with an ordered list. |
+
+### 7.2 Game surfaces
+
+| Component | Spec |
+|---|---|
+| `GameTile` | Square tile in a dense grid. Radius 18, artwork fills it. Label bar at the bottom: inset 8px, `bg-surf`, radius 9, padding 5px 8px, 12px/700, one line with ellipsis. Optional `Badge` top-left at 8px. Hover: `translateY(-3px) scale(1.03)` + `shadow-tile-hover`, above neighbours. Sizes: `1×1` (default) and `2×2` (featured; spans two columns and two rows). The grid uses `grid-auto-flow: dense`. |
+| `HeroSideTile` | The four tiles beside the hero. Radius 20, min-height 150px. Label bar: inset 10px, radius 10, padding 7px 10px, 14px/700. Badge at 10px, 11px text. Hover: lift 3px. |
+| `GameCard` | Thumbnail + text below. Thumbnail `aspect-ratio: 4/3` on list pages, `16/10` in the "New this week" strip (card width 220px), radius 16, hover lift 3px. Below: title 15px/700 with ellipsis, and rating on the right (13px `--mute`) or "Category · rating" on a second line. Optional `Badge` top-left at 8px; a 26px round heart marker top-right when the game is a favorite (`bg-surf`, heart in `--acc`). |
+| `ContinueCard` | Width 250px, padding 10px, radius 16, `bg-surf`, border `--line`, gap 12px. Thumbnail 60×60 radius 12. Title 15px/700, category 12px `--mute`. Round play mark 32px, `bg-acc`, white. Hover: border becomes `--acc`. |
+| `MostPlayedRow` | Padding 8px, radius 16, gap 14px. Rank 28px wide, 22px/800 `--mute`, centred. Thumbnail 56×56 radius 12. Title 15px/700; "plays · category" 13px `--mute`. Hover: `bg-surf`. |
+| `RelatedRow` | In "More like this". Padding 6px, radius 14, gap 12px. Thumbnail 72×54 radius 10. Title 14px/700 ellipsis; "rating · plays" 12px `--mute`. Hover: `bg-surf2`. |
+| `Badge` | 10px/800, letter-spacing 0.04em, padding 3px 7px, radius 6 (11px and 3px 8px on large tiles). Variants: `NEW` (fixed green pair), `HOT` (`bg-acc2 text-on-warm`), `TOP` (`bg-acc3 text-on-warm`). A game shows at most one badge. The rule that decides the badge comes from the API. |
+| `Hero` | Min-height 340px, radius 24, artwork fills it, padding 24px, content at the bottom. Inner card: `bg-surf`, radius 18, padding 20px 22px, max-width 420px, gap 10px. Eyebrow: `label-mono`, `bg-acc3 text-on-warm`, padding 3px 8px, radius 6 ("GAME OF THE WEEK · CATEGORY"). Title `display-hero`. Description 15px/1.45 `--mute`. Row: `PlayPill` + "plays" 13px `--mute`. The whole hero is one link to the game. |
+| `PlayPill` | Height 44, padding 0 22px, pill, `bg-acc2 text-on-warm`, 16px/800, play glyph + "Play now". |
+| `CategoryCard` | Height 96px, radius 18, background = category tint, padding 16px. A 72×72 shape (radius 20, rotated 14°, category swatch) sits at right −14px, bottom −14px. Name 18px/800; "N games" `label-mono` without uppercase. Hover: lift 3px. |
+| `SectionHeader` | Row with `h2` (`title-section`) on the left and an optional link on the right ("See all", "History"; 14px/600 `--acc`). Gap to content 14px. |
+
+### 7.3 Controls
+
+| Component | Spec |
+|---|---|
+| `Button` variants | **Solid** (`bg-ink text-bg`, 700) — Log in, Fullscreen, Submit your game. **Soft** (`bg-surf2 text-ink`, 600) — header and action-bar buttons. **Accent** (`bg-acc text-white`, 700) — empty-state action, active like. **Warm** (`bg-acc2 text-on-warm`, 800) — Play only. No border on any of them. |
+| `Button` sizes | 54px (the big Play: padding 0 34px, 18px, pill, `shadow-press`, hover lift 2px) · 44px (pill) · 42px (pill) · 40px (radius 12) · 38px (radius 10, action bar) · 34px (pill, chips and sort) · 32px (pill, small). |
+| `Chip` | Height 34, padding 0 14px, pill, `bg-surf`, border `--line`, 13px/600, gap 8px. Optional 10×10 dot (radius 3) in the category swatch. Hover: border `--ink`. A chip is a link. |
+| `TagPill` | Height 32, padding 0 12px, pill, 13px/600, text "# tag". On a surface: border `--line` only. On the page background: `bg-surf` + border. The category pill is the same shape with the category tint as background and weight 700. |
+| `SortSwitch` | A pill container (`bg-surf`, padding 4px, gap 4px) holding options of height 34, padding 0 14px, pill, 13px/600. Selected option: `bg-ink text-bg`. Options: Popular, Newest, Top rated. Each option is a link that changes the `sort` query parameter. |
+| `Pagination` | Centred row, gap 6px. Page buttons 40×40, radius 12, `bg-surf`, 600. Current page: `bg-ink text-bg`, 700, `aria-current="page"`. "Next →" and "← Previous": height 40, padding 0 16px. Every button is a real link to a real page URL. |
+| `KeyCap` | Min-width 96px, 12px mono, padding 5px 8px, radius 7, `bg-surf2`, bottom border 2px `--line`, centred. Followed by the action text, 14px `--mute`, gap 12px. |
+| `FaqItem` | A native `<details>`. Radius 14, `bg-surf2`, padding 14px 16px. Summary 15px/700 with a "+" in `--acc` on the right (it turns to "−" when open). Answer 14px/1.6 `--mute`, margin-top 10px. Items are 8px apart. |
+| `Input`, `Textarea`, `Select` | Height 44 (inputs), radius 12, `bg-surf2`, no border at rest, 15px text, placeholder `--mute`. Focus: the focus ring. Error: 1px border in the error colour and a 13px message below. Labels are 14px/600 above the field. |
+| `IconButton` | Round or square soft button, 40×40 (38 in the action bar). Always has an `aria-label`. |
+
+### 7.4 Game page
+
+| Component | Spec |
+|---|---|
+| `PlayerFrame` | A card: radius 22, `bg-surf`, border `--line`, overflow hidden. Top: the stage. Bottom: the action bar. |
+| Player stage | `aspect-ratio: 16/9` by default (the game's own aspect ratio wins when set). Background `oklch(0.18 0.03 265)`. |
+| Stage — idle | Artwork at 45% opacity, dark gradient on top. Centre column, gap 16px: game icon 112×112 (radius 28, white 3px border, `shadow-icon`), name 28px/800 white, big Play button, device line 13px white at 80%. |
+| Stage — loading | Centre column, gap 14px, width `min(320px, 70%)`: icon 72×72 radius 18, "Loading {name}… {n}%" white 700, progress bar 8px high, radius 8, track white 15%, fill `--acc`. When the game gives no progress, the bar is indeterminate and no number is shown. |
+| Stage — playing | The game iframe fills the stage. Nothing overlaps it. |
+| Stage — error, timeout, unsupported, rotate | Same centre column as loading: icon, a short title, one line of help, and a Retry button where it makes sense. See [game-player.md](./game-player.md). |
+| `PlayerActionBar` | Padding 12px 14px, gap 12px, wraps. Left: icon 40×40 radius 10, name 17px/800, "by {developer}" 12px `--mute`. Right, gap 6px, height 38, radius 10: Like (with count), Dislike, Favorite (heart), Share, Restart — all Soft; Fullscreen — Solid. Active like: `bg-acc`, white. Active dislike: `bg-ink text-bg`. Favorite on: heart filled in `--acc`. Share shows "Link copied" for a moment after use. |
+| `GameInfoPanel` | Radius 22, `bg-surf`, padding 28px, blocks 24px apart. Order: `h1` + meta row (rating, plays, updated, engine; 13px `--mute`, gap 16px) + description (16px/1.65, max-width 720px) → two columns "How to play" and "Controls" (`minmax(min(100%, 260px), 1fr)`, gap 24px) → category pill and tag pills → FAQ → footer row with a top border: "Developer · Released" on the left, "Report a problem" link on the right (13px). |
+| `RelatedPanel` | Radius 20, `bg-surf`, padding 16px, gap 10px. Heading 17px/800 "More like this", then six `RelatedRow`. |
+| `PopularStrip` | Section "Popular right now": the same tile grid as Trending, first tile `2×2`. |
+
+### 7.5 Lists and content blocks
+
+| Component | Spec |
+|---|---|
+| `ListBanner` | Radius 24, padding 28px, background = tint. A 180×180 shape (radius 44, rotated 18°, swatch, 90% opacity) at right −30px, top −40px. Left: `h1` (`display-list`) and description 15px/1.5 in `--ink` at 80%, max-width 640px. Right: `SortSwitch` (not on Favorites or Recently played). |
+| `GameGrid` | `repeat(auto-fill, minmax(180px, 1fr))`, gap 18px 16px, of `GameCard`. |
+| `TileGrid` | `repeat(auto-fill, minmax(<tile>px, 1fr))`, rows `<tile>px`, dense flow, gap 12px, of `GameTile`. |
+| `ContentPanel` | Radius 24, `bg-surf`, padding 32px, a two-column auto-fit grid with 32px gap. Used for the SEO intro block on the homepage and "About + FAQ" on category pages. Paragraphs 15px/1.6–1.65 `--mute`. |
+| `RichText` | Styles for CMS and blog content: headings from the type scale, 16px/1.65 body, links in `--acc`, lists, tables with `--line` borders, images with radius 16. Max line length about 720px. |
+
+### 7.6 Ads
+
+| Component | Spec |
+|---|---|
+| `AdSlot` | A label and a reserved box. Label: "ADVERTISEMENT", `label-mono-xs`, `--mute`, 6px above the box. The box reserves the slot's size before anything loads, so the page never jumps. Known slots in the prototype: `home_leaderboard` 728×90, `game_below_player` 728×90, `game_sidebar` 300×250 (max-height 260px, radius 12), `category_infeed` 970×90. Leaderboards are centred with `max-width` equal to their width and radius 10. In development the box shows the slot name on a dashed, striped placeholder exactly like the prototype. Full rules: [ads-and-consent.md](./ads-and-consent.md). |
+
+Ads never use game-card styling. A visitor must always be able to tell an ad from a game.
+
+## 8. States
+
+Every screen and every data-driven block has four states. All four are designed, built and tested.
+
+| State | Rule |
+|---|---|
+| **Loading** | Skeletons with the same size and shape as the real content: tiles are `bg-surf2` squares with radius 18; cards are a 4:3 block plus two text bars; rows are a square plus two bars. A slow shimmer is allowed; it stops under reduced motion. No spinners for page content. |
+| **Success** | The component as specified above. |
+| **Empty** | The prototype's empty block: padding 60px 20px, radius 24, dashed border, centred. Title 22px/800, one line of help 15px `--mute` (max-width 380px), and one Accent button (height 42, pill) such as "Browse all games". Texts from the prototype: "No favorites yet — Tap the heart on any game page to save it here." · "Nothing played yet — Games you open will show up here." · "No games match that search — Try a shorter word or browse a category instead." |
+| **Error** | Same block shape as empty. Title says what failed in plain words, one line says what to do, and a "Try again" button retries. Never show a stack trace or an error code alone. |
+
+Feedback:
+
+- **Toasts** appear bottom-centre on phones and bottom-right on larger screens. `bg-ink text-bg`, radius 12,
+  14px/600, shown for about 4 seconds, announced with `aria-live="polite"`. Use them for small confirmations
+  ("Added to favorites", "Link copied", "Report sent"). Do not use a toast for an error that needs action.
+- **Inline confirmation** is preferred when the control itself can show the result ("Share" → "Link copied").
+
+## 9. Motion
+
+| Motion | Value |
+|---|---|
+| Hover lift on cards and tiles | `transform 0.15s`: `translateY(-3px)`; tiles add `scale(1.03)` |
+| Big Play button hover | `translateY(-2px)` |
+| Sidebar open/close | `width 0.2s ease` |
+| Theme change | `background 0.2s` |
+| Progress bar | `width 0.1s` |
+
+Rules:
+
+- Only `transform`, `opacity`, `width` of the sidebar and colours are animated. Nothing longer than 0.2s.
+- No animation on page load. No parallax. No auto-playing carousels.
+- With `prefers-reduced-motion: reduce`, all transitions and animations are off.
+
+## 10. Accessibility
+
+- **Contrast:** text meets WCAG AA (4.5:1 for normal text, 3:1 for large text and UI shapes) in both
+  themes. Check `--mute` on `--surf` and `--surf2`, and `--acc` links on `--bg`, when a token changes.
+- **Focus ring:** every interactive element shows `outline: 2px solid var(--acc); outline-offset: 2px` on
+  `:focus-visible`. Never remove the outline without replacing it. (The prototype's search input removes it;
+  the real one shows the ring on the pill container.)
+- **Keyboard:** everything works with Tab, Shift+Tab, Enter, Space and Esc. Order follows the visual order.
+  A "Skip to content" link is the first focusable element. Dialogs and the phone drawer trap focus and
+  close with Esc.
+- **Semantics:** tiles and cards are real links (`<a>`), not clickable `<div>`s. Buttons are `<button>`.
+  The sidebar is `<nav aria-label="Main">`, the page content is `<main>`.
+- **Names:** icon-only buttons have `aria-label`. Toggle buttons use `aria-pressed`. The sidebar toggle uses
+  `aria-expanded`.
+- **Images:** game artwork has `alt` text (the game title). Decorative shapes have `alt=""` or are CSS.
+- **Touch:** targets are at least 44×44px on phones.
+- **The game iframe** has a `title` ("{game title} game"). A visible control lets keyboard users leave the
+  game and exit fullscreen.
+- **Language:** `<html lang>` is set. Text can be zoomed to 200% without loss.
+
+## 11. Icons and images
+
+- **Icons:** one icon set only — `lucide-react` (the shadcn/ui default). Size 16px in buttons, 14px in small
+  marks, stroke in `currentColor`. The prototype's text glyphs (⌂ ↺ ✦ ▲ ♥ ▶ ⛶) are replaced by matching
+  icons. Sidebar nav icons are chosen by admins from the allowed icon list.
+- **Game images** come from the API in these roles: icon (square), thumbnail (4:3), featured image (16:9,
+  1280×720 for the hero), screenshots. Always rendered with `next/image`, with `sizes` set and width and
+  height reserved. Formats AVIF and WebP with a fallback.
+- **Corners:** the image takes the radius of its component. Never a different radius on the image.
+- **Artwork fills the tile** (`object-fit: cover`). Text is never baked into a thumbnail by us; the title is
+  always real text in the label bar.
+
+## 12. Do and do not
+
+| Do | Do not |
+|---|---|
+| Use tokens (`bg-surf`, `text-mute`, `radius-lg`). | Write a raw colour, size or radius that is not in this file. |
+| Reuse a component from `packages/ui` or the feature folder. | Build a second version of a card, chip or button. |
+| Keep Play warm orange (`--acc2`) and nothing else. | Use `--acc2` for ordinary buttons. |
+| Keep one badge per game. | Stack badges or invent new badge colours. |
+| Label every ad and reserve its size. | Style an ad like a game or place it where a mis-tap is likely. |
+| Build loading, empty and error states with the screen. | Ship a screen that only has the success state. |
+| Make cards and tiles real links. | Attach `onClick` to a `<div>`. |
+| Show real numbers from the API. | Show made-up plays, ratings or counts. |
+| Test both themes and a phone width. | Test only dark on desktop. |
+
+## 13. Adding to the design system
+
+1. Check this file and `packages/ui` first. The thing may exist.
+2. If something new is truly needed, design it from the tokens above.
+3. Add it to `packages/ui` (or the feature folder), with all its states.
+4. Add it to this file in the same commit: name, sizes, states.
+5. If it changes a token or breaks from the prototype, write a decision record in
+   [decisions/](./decisions/README.md).
+
+The admin panel uses the same tokens with its own layout rules: see
+[../adminpanel/ui-ux.md](../adminpanel/ui-ux.md).

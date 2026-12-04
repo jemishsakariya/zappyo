@@ -1,0 +1,266 @@
+# Ads and Consent
+
+How ads appear on the public website, how provider code is kept behind adapters, and how consent is handled.
+Advertising is a core business feature, so it is built as a system, not as script tags pasted into pages.
+
+> **Status:** target design. Built in Phase 5
+> ([plans/phase-5-advertising.md](./plans/phase-5-advertising.md)). `AdSlot` placeholders with reserved
+> sizes exist from Phase 3 so the layout is right from the start.
+>
+> **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
+> a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
+> mark real ad delivery as done before approval.
+
+Code: `packages/ad-providers` (provider adapters), `apps/web/features/ads` and `apps/web/features/consent`.
+Configuration and reporting are backend and admin work: see
+[../backend/api-design.md](../backend/api-design.md) and [../adminpanel/README.md](../adminpanel/README.md).
+
+---
+
+## 1. Rules that never bend
+
+1. **Ads never block the game.** If an ad fails, is blocked, has no fill or has no consent, the page and
+   the game work exactly the same.
+2. **No accidental clicks.** No ad sits on top of, or right next to, game controls or navigation controls.
+   No ad moves after it appears.
+3. **Every ad is labelled** "ADVERTISEMENT" and looks different from a game card.
+4. **No layout shift.** Every slot reserves its size before anything loads.
+5. **We never ask people to click ads**, never generate fake impressions or clicks, and never refresh ads
+   just to count more.
+6. **Interstitial and rewarded ads come only from an approved in-game ad integration.** We never fake them
+   with ordinary display units.
+7. **No arbitrary third-party script.** Provider code is loaded only by a reviewed adapter with validated
+   configuration. No CMS field can inject a script.
+8. **Provider policies come first.** When a rule here and a provider's policy differ, follow the stricter.
+
+## 2. Named placements
+
+A **placement** is a named spot on a page. Pages render placements by name; they know nothing about
+providers.
+
+Placements are rows in the database managed by admins. The four below come from the prototype and are the
+seed data. Names are snake_case.
+
+| Placement | Page | Position | Desktop size | Phone size |
+|---|---|---|---|---|
+| `home_leaderboard` | Home | Between "Trending now" and "New this week" | 728×90 | 320×100 |
+| `category_infeed` | List pages | Under the game grid, only when more than six games are listed | 970×90 | 300×250 |
+| `game_below_player` | Game page | Under the player frame | 728×90 | 320×100 |
+| `game_sidebar` | Game page | Top of the right column | 300×250 | Moves below the game info; 300×250 |
+
+Other placements the spec expects, added in Phase 5 with the same component: blog list and blog post slots,
+a slot between homepage sections, a sidebar slot, in-feed slots inside game grids.
+
+What the API returns for each placement (public, cached with the `ads` tag):
+
+| Field | Meaning |
+|---|---|
+| `name` | The placement name |
+| `enabled` | On or off |
+| `provider` | Which adapter fills it (`adsense_display`, `internal_promo`, `test`, …) |
+| `unit` | The public provider unit id, or the promo campaign data |
+| `sizes` | Reserved size per device class |
+| `devices` | Which device classes show it |
+| `pageRules` | Pages where it is shown or hidden |
+
+Secrets and reporting credentials never reach the browser.
+
+## 3. The `AdSlot` component
+
+Every display ad on the site goes through one component.
+
+```tsx
+<AdSlot placement="game_below_player" />
+```
+
+### Contract
+
+| Behaviour | Rule |
+|---|---|
+| **Reserved size** | The slot renders a box with the placement's size for the current device class before any script runs. The size is known on the server, so CLS stays at zero. |
+| **Label** | "ADVERTISEMENT" above the box, in the `label-mono-xs` style from [ui-ux-design-system.md](./ui-ux-design-system.md). |
+| **Lazy** | The provider is asked for an ad only when the slot is near the viewport. |
+| **Consent** | Nothing loads until the consent state allows it (section 6). |
+| **Disabled** | If the placement is off, ads are globally off, the page rule excludes it, or the game has ads disabled, the slot renders **nothing at all** — no box, no label, no reserved space. This is decided on the server. |
+| **Unfilled or blocked** | If the provider returns no ad, the request fails, or an ad blocker stops it, the slot collapses cleanly: the label hides and the box closes in one step after a short wait. It never shows a broken frame and never shows a "please disable your ad blocker" message. |
+| **No overlap** | The slot never overlays other content and nothing overlays it. |
+| **Isolation** | A failure inside the slot is caught by its own error boundary. |
+| **Development** | Shows the prototype's dashed, striped placeholder with the placement name and size. |
+| **Test mode** | When admin test mode is on, uses the test provider and marks requests as test. |
+
+The slot is a server component for its box and label, with a small client part that asks the adapter to
+fill it.
+
+### Where slots may go
+
+- Between sections, under the player frame, in the side column. Never inside the player stage.
+- At least the spacing of a section gap (40px) between an ad and game tiles on the homepage.
+- Never directly above or below the Play button, the action bar buttons or pagination, with less than 24px.
+- On phones, never a fixed or floating ad that covers content or controls.
+
+## 4. Provider adapters
+
+`packages/ad-providers` hides each provider behind one interface, in the same way game adapters hide game
+engines. Adding a provider means adding one adapter and registering it. Pages, `AdSlot` and game code do
+not change.
+
+### The interface (shape, not final code)
+
+```ts
+/** One ad provider behind a common interface. */
+interface AdProviderAdapter {
+  /** Unique name, for example 'adsense_display'. */
+  readonly name: string;
+
+  /** Ad formats this provider can serve. */
+  readonly formats: readonly AdFormat[]; // 'display' | 'interstitial' | 'rewarded'
+
+  /** Loads the provider script once. Does nothing if consent does not allow it. */
+  load(config: ProviderPublicConfig, consent: ConsentState): Promise<void>;
+
+  /** Fills a display slot. Resolves with what happened. Never throws. */
+  fillDisplay(target: HTMLElement, slot: DisplaySlotRequest): Promise<DisplayFillResult>;
+
+  /** Shows an in-game ad break. Resolves when the game may continue. Never throws. */
+  showAdBreak?(request: AdBreakRequest): Promise<AdBreakResult>;
+
+  /** Removes what the adapter rendered. */
+  clear(target: HTMLElement): void;
+}
+```
+
+Rules for every adapter:
+
+- It **never throws** to its caller. Every outcome is a result value: `filled`, `unfilled`, `blocked`,
+  `no_consent`, `error`, `timeout`.
+- It has its own timeout. A provider that hangs counts as `timeout`.
+- It validates its configuration with a Zod schema before doing anything.
+- It reports each outcome through one callback so analytics can record requests, fills and failures. These
+  are **our** numbers; revenue numbers come only from provider reports.
+
+### Planned adapters
+
+| Adapter | Formats | Notes |
+|---|---|---|
+| `adsense_display` | display | Google AdSense display units. Needs site approval. |
+| `h5_games_ads` | interstitial, rewarded | Google H5 Games Ads (Ad Placement API). Needs separate approval. |
+| `internal_promo` | display | Our own promotional banners and direct sponsorships: an image, a link and campaign dates from the API. Needs no outside approval, so it works from day one. |
+| `test` | display, interstitial, rewarded | Deterministic fake ads for test mode, development and automated tests. Can be told to return any outcome. |
+| `google_ad_manager` and other networks | — | Not built at launch. The interface is designed so they can be added. |
+
+## 5. Display ads and in-game ads
+
+| | Display ads | In-game ads |
+|---|---|---|
+| Formats | Banner, sidebar, in-feed, responsive | Interstitial (pre-game, mid-game), rewarded |
+| Where | In `AdSlot`s around the content | As a host overlay above the paused game |
+| Who asks | The page | The game, through the SDK (`requestAd`), or the player before the first load (pre-game) |
+| Provider | `adsense_display`, `internal_promo` | `h5_games_ads` (or another approved in-game provider) |
+| Needs | The placement to be enabled | The game's `ADS_INTERSTITIAL` / `ADS_REWARDED` capability, per-game ads on, and an approved provider |
+
+### How an in-game ad break works
+
+1. The game reaches a natural break (level end, game over) and calls `GameSDK.requestAd("interstitial")`.
+2. The host checks: capability, per-game ads on, global ads on, consent, and the **frequency limit** set by
+   admins (for example at most one interstitial every N minutes).
+3. If anything says no, the host answers `ad_result` with `unavailable` at once. The game continues.
+4. Otherwise the host sends `host_pause` to the game, shows the ad through the provider adapter in an
+   overlay above the stage, and waits.
+5. When the ad ends, is skipped, fails or times out, the host sends `host_resume` and `ad_result`.
+6. For rewarded ads, `rewarded: true` is sent **only** when the provider's own callback confirms the reward.
+   The host never grants a reward on its own.
+
+Rules:
+
+- A pre-game ad may run after the visitor presses Play and before the game loads, only when an approved
+  provider is active. If it is unavailable, loading starts immediately.
+- A mid-game ad runs only when the game asks for it at a natural break. The host never interrupts gameplay
+  on a timer.
+- The overlay belongs to the host page, not to the game iframe. It has no game controls under it that
+  could be clicked by mistake when it closes: the game stays paused until the visitor is back.
+- Games that do not use the SDK get no in-game ads.
+- Whether Google's in-game ad API may be driven from the host page in this way is confirmed with the
+  provider's policy and support during Phase 5. If it must run inside the game document, the integration
+  moves into the SDK and this section is updated with a decision record.
+
+## 6. Consent
+
+Google requires a **Google-certified consent tool (CMP)** for visitors in the EU, the UK and Switzerland.
+Which tool we use is an open question for the owner; the code treats it as one more adapter.
+
+### Flow
+
+1. The page loads with **no ad or analytics scripts**. Consent defaults to "denied" for regions that need
+   consent (Google Consent Mode defaults are set before anything else).
+2. The consent tool loads. It decides by region whether to show its banner.
+3. The visitor chooses. The tool exposes the result in the standard format (IAB TCF string and Consent
+   Mode signals).
+4. `features/consent` turns that into one small `ConsentState` object: `adsAllowed`,
+   `personalisedAdsAllowed`, `analyticsAllowed`.
+5. `AdSlot`, the ad adapters and the analytics client read `ConsentState`. They load only what it allows.
+6. The footer link "Cookie settings" reopens the tool at any time.
+
+### Rules
+
+| Case | Behaviour |
+|---|---|
+| Consent needed and not yet given | No ad requests, no analytics cookies. Slots stay reserved for a short time, then collapse. Internal promos (no tracking) may still show. |
+| Consent refused | Non-personalised ads only if the provider and the law allow them in that region; otherwise no provider ads. Internal promos may show. |
+| Consent given | Ads load normally. |
+| Region where consent is not required | Ads load; the "Cookie settings" link still works. |
+| The consent tool fails to load | Treated as "not given". The site and games work. |
+| Consent changes during a visit | New state applies to the next ad request. |
+
+- Consent requirements are configurable by admins ("configure consent requirements").
+- First-party platform analytics that use no cookies and no personal identifiers are described in
+  [../backend/analytics.md](../backend/analytics.md); optional Google Analytics loads only with
+  `analyticsAllowed`.
+
+## 7. Switches
+
+Checked in this order. The first "off" wins.
+
+| Switch | Scope | Set by | Effect |
+|---|---|---|---|
+| Emergency global off | The whole site | Admin (one click) | No provider script is loaded, every slot renders nothing, every `requestAd` answers `unavailable`. Takes effect as soon as the `ads` cache tag is refreshed. |
+| Provider enabled | One provider | Admin | That provider's placements render nothing. |
+| Placement enabled | One placement | Admin | That slot renders nothing. |
+| Device and page rules | One placement | Admin | The slot renders only where the rules allow. |
+| Per-game ads | One game | Admin | No slots on that game's page and no in-game ads. |
+| Campaign dates | Internal promos | Admin | Shown only between start and end date. |
+| Test mode | The whole site | Admin | Uses the test provider or the provider's test flag. Never real ads. |
+
+## 8. Child-directed content
+
+- A game can be marked as directed at children (content or age classification in the game settings).
+- On pages of such games, ad requests are tagged as child-directed and **personalised ads are off**,
+  whatever the consent state.
+- If the provider cannot serve compliant ads for that page, no provider ad is shown there.
+- If the whole site is ever declared child-directed, that is a site setting with the same effect everywhere.
+- The exact tags and limits follow the provider's current policy; they live inside the adapter, with a
+  link to the policy in a comment.
+
+## 9. `ads.txt`
+
+`/ads.txt` is served by the website from text managed in the admin panel (cache tag `ads`). It must be
+reachable on the root of the canonical domain.
+
+## 10. What waits for outside approval
+
+| Item | Waiting for | Until then |
+|---|---|---|
+| Real AdSense display ads | Google AdSense approval of the live site, publisher id, unit ids | Built against the `test` and `internal_promo` adapters. Marked **Blocked** in the plan. |
+| Real interstitial and rewarded ads | Google H5 Games Ads approval | The full flow is built and tested with the `test` adapter. Marked **Blocked**. |
+| Consent banner | The owner's choice of a Google-certified consent tool, and its account | A stub consent adapter with the same interface, used in tests. |
+| Revenue numbers anywhere in the UI | Provider reporting access | Not shown. We never display made-up revenue. |
+
+## 11. Testing
+
+- Unit: adapter config validation, result mapping, frequency limit logic, the order of switches.
+- Component: `AdSlot` reserves the right size per device; renders nothing when disabled; collapses when
+  unfilled.
+- Playwright: the page has zero layout shift with ads on; with the `test` adapter forced to `blocked`,
+  `error` and `timeout`, the game still loads and plays (the spec's "advertising failure does not interrupt
+  gameplay"); with consent refused, no provider request is made.
+
+Details: [testing.md](./testing.md).

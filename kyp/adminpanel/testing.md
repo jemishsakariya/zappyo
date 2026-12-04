@@ -1,0 +1,163 @@
+# Admin Panel — Testing
+
+How we test `apps/admin`. Project-wide testing rules and tools are in [../testing.md](../testing.md). This
+file adds what is specific to the admin panel.
+
+> **Status:** target strategy. No tests exist yet. Every plan step in [plans/](./plans/README.md) lists the
+> tests it must add.
+
+## 1. Tools
+
+| Level | Tool | Runs against |
+|---|---|---|
+| Unit | Vitest | Pure functions and hooks, no browser |
+| Component | Vitest with a DOM environment and React Testing Library | One component or one screen, with the network stubbed at the API-client boundary |
+| End-to-end | Playwright | The real admin app, the real API, a real Postgres, Redis and Garage, started with Docker Compose |
+
+The exact DOM environment and stubbing helper are set once in [../testing.md](../testing.md) and reused here.
+
+## 2. What goes at each level
+
+### Unit tests
+
+Small and fast. They cover logic that has no UI.
+
+| What | Examples of behaviours to test |
+|---|---|
+| API client | Adds the CSRF header on state-changing calls only; unwraps `{ data, meta }`; turns `{ error }` into `ApiError` with code and request id; stops and signals on `401` |
+| URL table state | Reads page, page size, sort, filters and search from the URL; resets page to 1 when a filter changes; ignores unknown parameters |
+| Permission helpers | `can()` is true only with the permission; an action needing two permissions needs both |
+| Navigation filtering | Items without the permission are removed; empty groups are removed |
+| Route helpers | `routes.games.edit(id)` builds the right path |
+| Publish checklist | Each missing requirement produces the right line and the right tab link |
+| Status mapping | Every status value in the glossary has a label and a tone; an unknown value falls back safely |
+| Formatting | File sizes, durations, dates |
+| Build status helpers | Which statuses are final (stop polling); which allow preview, activate, retry, delete |
+
+### Component tests
+
+They render one building block or screen and act like a user.
+
+| What | Examples of behaviours to test |
+|---|---|
+| `DataTable` | Shows skeleton, rows, empty and error states; sorting and paging update the URL; bulk bar appears on selection |
+| Form building blocks | Field errors show next to the field; Save is disabled until dirty; server validation errors land on the right fields |
+| Unsaved-changes guard | Leaving a dirty form asks first; a clean form does not |
+| Stale-update dialog | A `409 STALE_UPDATE` opens the dialog and never overwrites silently |
+| `ConfirmDialog` | The named action runs only after confirm; typed confirmation is enforced for high-impact actions |
+| `StatusBadge` | Renders text and tone for each kind and value |
+| `Can` and sidebar | Hidden without the permission, shown with it |
+| Login and two-factor forms | Error messages for wrong password, wrong code, rate limit; code input submits at six digits |
+| Build status panel | Each status shows the right text and buttons; polling stops at a final status |
+| Game build upload | Limits are shown before choosing; a too-large or non-ZIP file is refused before upload |
+| Publish checklist | Publish is disabled while a required line is missing |
+| Rich-text viewer | Script tags and event-handler attributes never reach the DOM |
+| Each feature screen | The four states, and that buttons are gated by permission |
+
+Rule: **a component test never checks implementation details** (state variables, class names). It checks
+what a user can see and do.
+
+### End-to-end tests
+
+They prove whole journeys with real services. They live in `tests/e2e/` at the repository root because
+several of them cross from the admin panel to the public site. Admin-only helpers (sign in as a role, open a
+game editor) live in a shared fixtures folder there.
+
+## 3. End-to-end flows driven by the admin panel
+
+These come from the required scenarios in the original spec (section 23). The number is the spec's scenario
+number. The public-site half of a scenario (for example "user discovers and plays the game") is asserted in
+the same test, on the public site.
+
+| # | Flow | Key assertions | Phase |
+|---|---|---|---|
+| 1 | Admin logs in | Password then two-factor code reaches the dashboard; wrong code is refused; a protected URL redirects to login and back | 1 |
+| 2 | Admin creates a category | The category appears in the tree and can be chosen in the game editor | 2 |
+| 3 | Admin uploads a **real Unity WebGL** ZIP | Upload reaches 100%, the build is created | 2 |
+| 4 | System processes the game | Status moves to `READY`; detection says Unity WebGL; entry point is found | 2 |
+| 5 | Admin previews the game | The preview frame loads from the game domain; the Unity loader reaches "ready"; no admin cookie is sent to the game domain | 2 |
+| 6 | Admin adds game metadata | Each tab saves; the publish checklist turns fully green | 2 |
+| 7 | Admin publishes the game | Status is `PUBLISHED`; "View on site" opens the public page | 2 (public check completes in 3) |
+| 9 | Admin uploads a new version | The live build stays active while the new one processes; history shows two builds | 2 |
+| 10 | Admin rolls back | Activating the older build moves the Active tag; the public page serves the older build | 2 |
+| 11–12 | Admin unpublishes the game | Status is `HIDDEN`; the public route answers "not found" | 2 (public check completes in 3) |
+| 13 | Admin integrates a **Phaser** game | Real Phaser build: upload → `READY` → preview runs | 2 |
+| 14 | Admin integrates a standard **HTML5 Canvas** game | Real HTML5 build: upload → `READY` → preview runs | 2 |
+| 15 | Admin integrates an authorised **external iframe** game | URL check passes; preview loads the external game; a non-embeddable URL is refused with the right message | 2 |
+| 17 | Admin reviews a submission and converts it to a draft | Queue shows the submission; preview works; approve then convert creates a `DRAFT` game; it is **not** published automatically | 6 |
+| 18 | Admin publishes a blog post | Draft → publish; the post is on the public blog | 4 |
+| 19 | Admin configures advertising placements | A placement is created and enabled in test mode; the public page reserves and renders it; disabling removes it | 5 |
+| 20 | Sitemap and metadata update | After publish, unpublish and slug change from the admin panel, the sitemap and page metadata follow | 4 |
+| 21 | Unauthorised access to draft assets is prevented | A preview address without a valid token is refused; a signed-out browser cannot open any panel URL or API route | 2 |
+| 22 | Malicious archive extraction is prevented | Uploading the test archives (path traversal, ZIP bomb, symlink) ends in `REJECTED` with the reason shown | 2 |
+| 23 | Advertising failure does not interrupt gameplay | With the provider blocked, the game on the public site still loads and plays | 5 |
+
+Scenarios 8 (user plays) and 16 (developer submits) start on the public site and are owned by the frontend
+plans; the admin tests reuse their setup.
+
+**A game engine is only marked "verified" after its row above has passed with a real build of that engine.**
+Real builds are kept in `tests/fixtures/`. Until the owner supplies them, those tests are `Blocked`, not
+skipped quietly.
+
+## 4. Permission tests per role
+
+Permissions are tested at three levels so a mistake in one is caught by another.
+
+| Level | Test |
+|---|---|
+| Unit | Navigation filtering and `can()` for each permission |
+| Component | Each screen hides its gated buttons without the permission |
+| End-to-end | The role matrix below |
+
+### The role matrix test
+
+One Playwright test file signs in once per built-in role and checks a table of expectations. The table is
+data, so adding a screen means adding a row.
+
+For each role and each route in [screens.md](./screens.md):
+
+| Check | Expectation |
+|---|---|
+| Sidebar | Shows exactly the items the role's permissions allow |
+| Open an allowed route | The screen loads |
+| Open a forbidden route by typing the URL | The `/no-access` screen |
+| Gated buttons on an allowed screen | Present or absent according to the permission |
+| Call a forbidden API route directly (with the role's own session) | `403` — proves the API is the real gate, not the UI |
+
+Extra cases:
+
+- A signed-out browser gets a redirect to `/login` for every panel route and `401` from every admin API route.
+- An admin without two-factor can reach only `/two-factor/setup`.
+- A custom role with a single permission sees only that screen.
+- The last Super Admin cannot be disabled; an admin cannot grant a permission they lack.
+
+## 5. Other checks
+
+| Check | How | When |
+|---|---|---|
+| Accessibility | Automated axe scan inside Playwright on every screen in both themes, plus a manual keyboard pass | Each phase for its new screens; full pass in Phase 8 |
+| Responsive | Playwright runs the main flows at desktop, tablet and phone widths | Phase 8, and for each new building block |
+| Browsers | Chromium on every run; Firefox and WebKit on the main branch and before release | From Phase 1 |
+| Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on panel pages | Phase 1, re-checked in Phase 8 |
+| Untrusted rendering | A test submits text containing a script tag and asserts it shows as text in the review screen | Phase 6 |
+| Visual consistency | Screenshot comparison of the building blocks (table, form, dialogs, badges) in both themes | From Phase 1 |
+
+## 6. Test data
+
+- Each end-to-end run starts from a clean database with a seed: one Super Admin, one admin per built-in role
+  (two-factor already enrolled with a known test secret), a few categories.
+- Tests create what they need through the UI or the API. They do not depend on each other's leftovers.
+- Two-factor codes in tests are generated from the seeded secret, never bypassed with a "test mode" switch
+  in production code.
+- Test archives for security cases (path traversal, ZIP bomb, symlink, fake malware test file) live in
+  `tests/fixtures/` and are documented there.
+
+## 7. Rules
+
+1. A plan step is done only when its listed tests pass in CI.
+2. Tests describe behaviour in plain words: `it('keeps the live build active while a new version is processing')`.
+3. No fixed waits (`sleep`). Wait for a visible state: a status badge, a toast, a URL.
+4. A failing test is fixed or the code is fixed. Tests are never skipped or deleted to get a green build.
+5. A bug fix starts with a test that fails because of the bug.
+6. End-to-end tests use roles and labels to find elements (`getByRole('button', { name: 'Publish' })`), the
+   same way a user would. This also keeps accessibility honest.

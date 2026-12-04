@@ -1,0 +1,259 @@
+# Admin Panel — Game Management Flow
+
+The most important journey in the admin panel, step by step, from the admin's point of view. It must work
+for a **non-technical** person holding a browser-ready game ZIP.
+
+What happens on the server during processing is described in
+[../backend/game-pipeline.md](../backend/game-pipeline.md). This file describes only what the admin sees and
+does. Status values come from [../glossary.md](../glossary.md).
+
+> **Status:** target design. Built in [Phase 2](./plans/phase-2-game-management.md).
+
+## The journey at a glance
+
+```text
+Create game ─► Add the game files ─► Watch processing ─► Preview privately ─► Fill in details
+                                                                                    │
+   Roll back ◄─ Activate ◄─ Upload new version ◄─ Publish ◄─ Publish checklist ◄────┘
+        │
+        └─► Hide / Archive / Delete
+```
+
+## Step 1 — Create the game
+
+**Screen:** `/games/new` · **Needs:** `games.create`
+
+| The admin does | The UI shows |
+|---|---|
+| Clicks **New game** on the games list | A short form: title, slug (filled from the title), integration method |
+| Picks an integration method | Four choices with one line of help each: **Upload a ZIP**, **Upload a folder**, **External game URL**, **Custom configuration** |
+| Clicks **Create draft** | The game is created as `DRAFT`. The editor opens on the **Builds** tab (or the **Game configuration** tab for an external URL) |
+
+Failure cases:
+
+| Case | What the UI shows |
+|---|---|
+| Slug already used | Error on the slug field: "This address is already used by another game." A free suggestion is offered. |
+| Title missing | Error on the field. The button stays enabled so the error can be seen on submit. |
+
+## Step 2 — Add the game files
+
+**Screen:** `/games/[gameId]/builds` · **Needs:** `builds.upload`
+
+### 2a. ZIP upload or folder upload
+
+| The admin does | The UI shows |
+|---|---|
+| Opens the Builds tab | The upload area with the limits from settings shown up front: maximum ZIP size, maximum extracted size, maximum number of files, and "The ZIP must contain an exported browser game with an HTML entry file." |
+| Drops a ZIP, or clicks **Choose ZIP** / **Choose folder** | File name, size and (for a folder) file count. For a folder, the original folder structure is kept. |
+| Clicks **Start upload** | A progress bar with percent, speed and time left. **Pause**, **Resume** and **Cancel** buttons. Status badge: `UPLOADING`. |
+| Waits | If the connection drops, the upload pauses and continues by itself. A small note says so. |
+
+The file goes straight from the browser to storage in chunks, using signed URLs from the API. It never passes
+through the API server ([AD-0005](./decisions/AD-0005-uploads-go-from-browser-to-storage.md)).
+
+Failure cases:
+
+| Case | What the UI shows |
+|---|---|
+| File is not a ZIP | Refused before upload: "Choose a .zip file, or use 'Choose folder'." |
+| File is larger than the limit | Refused before upload, with the limit and a link to the setting for those who may change it. |
+| Admin leaves the page mid-upload | A confirm dialog: "Upload in progress. Leave anyway?" |
+| Upload cannot finish after retries | "The upload stopped. Check your connection and press Resume." The uploaded parts are kept. |
+| Admin presses Cancel | Confirm, then the upload session is cancelled and temporary files are cleaned up. |
+
+### 2b. External game URL
+
+**Screen:** `/games/[gameId]/configuration` · **Needs:** `games.edit`
+
+| The admin does | The UI shows |
+|---|---|
+| Pastes the game URL and clicks **Check URL** | A checklist with a result per line: uses HTTPS, domain is on the allowed list, the page answers, the page allows being embedded |
+| All checks pass | "This game can be embedded." The URL is saved. There is no build to process. |
+
+Failure cases:
+
+| Case | What the UI shows |
+|---|---|
+| Not HTTPS | "The address must start with https://". |
+| Domain not allowed | "This domain is not on the allowed list." Admins with `settings.manage` see a link to add it. |
+| The site forbids embedding | "This site does not allow its games to be embedded. Ask the owner for an embeddable link." We never try to get around it. |
+| The page does not answer | "We could not reach this address." A **Check again** button. |
+
+## Step 3 — Watch processing
+
+**Screen:** the status panel on the Builds tab, and `/games/[gameId]/builds/[buildId]` for detail
+
+After the upload, the build moves through its statuses by itself. The panel refreshes on its own until a
+final status is reached. The admin can leave the page; processing continues.
+
+```text
+● Uploaded  ─►  ● Queued  ─►  ● Security scan  ─►  ● Processing files  ─►  ● Ready
+```
+
+| Status | What the UI shows |
+|---|---|
+| `QUEUED` | "Waiting to be processed." Position in the queue if known. |
+| `SCANNING` | "Checking the files for problems." |
+| `PROCESSING` | The current step in plain words: extracting, finding the start file, detecting the game type, storing files. A progress bar when the server reports progress. |
+| `READY` | A success card: detected game type, start file, number of files, total size. Buttons: **Preview** and, if it is the first build, a hint to continue with the details. |
+| `FAILED` | A red card with the reason in plain words, a **Show log** link and a **Retry** button. |
+| `REJECTED` | A solid red card: "This build failed a security check and cannot be used." The reason, the log, and **Upload a different build**. No Retry. |
+
+Failure cases and their messages:
+
+| Case | Status | Message |
+|---|---|---|
+| The file is not a valid ZIP or is damaged | `FAILED` | "This file is not a valid ZIP archive. Export the game again and upload a new file." |
+| No HTML entry file found | `FAILED` | "We could not find the game's start file (for example index.html). If it has another name, set it and try again." Shows the list of HTML files found and a **Set entry point** field. |
+| The game sits inside an extra folder in the ZIP | `READY` | Handled automatically. The detection summary notes "Game found inside folder 'MyGame/'". |
+| Too many files, or too large after extraction | `FAILED` | The limit and the actual number. |
+| ZIP bomb, path that escapes the folder, symlink, unsafe file type | `REJECTED` | "The archive contains unsafe content: <reason>." |
+| Malware scan found something | `REJECTED` | "The security scan flagged a file: <file name>." |
+| The scanner could not run | `FAILED` | "The security scan could not be completed. Try again in a few minutes." Never treated as passed. |
+| Processing took too long | `FAILED` | "Processing timed out." **Retry** button. |
+| Storage problem | `FAILED` | "We could not store the files. Try again." The request id is shown for support. |
+| Engine not recognised | `READY` | Detection shows "Unknown — treated as HTML5". The admin can choose the game type by hand on the Game configuration tab. |
+
+Detection is advice, not a verdict. The admin can always override the game type and the entry point.
+
+## Step 4 — Preview privately
+
+**Screen:** `/games/[gameId]/builds/[buildId]/preview` · **Needs:** `games.preview`
+
+| The admin does | The UI shows |
+|---|---|
+| Clicks **Preview** on a `READY` build | The game in a sandboxed frame, loaded from the private preview address on the game domain with a short-lived token. It uses the same game player as the public site. |
+| Switches device size | Desktop, tablet, phone portrait, phone landscape frames |
+| Plays the game | A side panel with the player events (ready, loading progress, errors, SDK messages) so problems are visible |
+| Clicks **Fullscreen**, **Reload** | Same behaviour players will get |
+
+Rules:
+
+- The preview never runs on the admin site's own origin, so the game cannot touch the admin session
+  ([AD-0006](./decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md)).
+- The preview link stops working when the token expires. The screen asks for a fresh one by itself.
+- A banner always says: "Private preview. Players cannot see this build."
+
+Failure cases:
+
+| Case | What the UI shows |
+|---|---|
+| The game does not finish loading before the timeout | The player's timeout error with **Retry**, plus a hint: "Check the entry point and the loading timeout on the Game configuration tab." |
+| Assets fail to load (wrong paths, wrong file types) | The failing requests are listed in the event panel. |
+| The browser has no WebGL | The player's "not supported on this device" message. |
+| The build is not `READY` | The preview is not offered. The button is disabled with the reason. |
+
+## Step 5 — Fill in the details
+
+**Screens:** the editor tabs · **Needs:** `games.edit`
+
+| Tab | What the admin fills in | Phase |
+|---|---|---|
+| Basic | Title, slug, descriptions, developer, publisher, release date, language, categories (one primary), tags, age classification, licensing | 2 |
+| Media | Icon, thumbnail, featured image, banner, screenshots, preview GIF or video | 2 |
+| Game configuration | Game type override, entry point, aspect ratio, devices, orientation, fullscreen, permissions, runtime settings, SDK capabilities, loading timeout | 2 |
+| Content | How to play, controls, features, tips, FAQs | 2 (FAQs in 4) |
+| SEO | Meta title and description, canonical, social sharing, index switch, search preview | 4 |
+| Advertising | Ads on or off for this game, in-game ad settings | 5 |
+
+Each tab saves on its own. A tab with missing required information shows a warning dot. The header always
+shows the game's status badge.
+
+## Step 6 — The publish checklist
+
+**Screen:** `/games/[gameId]/publication` · **Needs:** `games.publish`
+
+The Publication tab shows a checklist. Each line is green when satisfied or links to the tab that fixes it.
+**Publish stays disabled until every required line is green.** The API checks the same rules again and
+answers `422 GAME_NOT_READY` with the missing items if the UI and the server ever disagree.
+
+| Required to publish | Fixed on tab |
+|---|---|
+| Title and slug | Basic |
+| Short description and long description | Basic |
+| At least one category, with one marked primary | Basic |
+| Licensing information filled in **and** the distribution-rights confirmation ticked | Basic |
+| Icon and thumbnail | Media |
+| A `READY` build chosen as the active build, **or** a validated external game URL | Builds / Game configuration |
+| Supported devices and orientation set | Game configuration |
+
+Recommended, shown as amber hints, not blocking: how to play, controls, at least one screenshot, meta title
+and description.
+
+## Step 7 — Publish
+
+| The admin does | The UI shows |
+|---|---|
+| Clicks **Publish** | A confirm dialog: "Publish 'Car Racing'? It will be visible to everyone." |
+| Confirms | Status becomes `PUBLISHED`. Toast "Game published". A **View on site** link appears in the header. |
+| Or clicks **Schedule** | A date and time picker (admin's local time, shown with the time zone). Status becomes `SCHEDULED` with the publish time shown. **Cancel schedule** returns it to `DRAFT`. |
+| Or clicks **Send for review** | Status becomes `IN_REVIEW`. Someone with `games.publish` publishes it later. |
+
+Failure cases:
+
+| Case | What the UI shows |
+|---|---|
+| Something required is missing (`422`) | The checklist refreshes and highlights the missing lines. |
+| Another admin published or changed it first (`409`) | "This game was changed by someone else. The page has been refreshed." |
+
+## Step 8 — Upload a new version
+
+**Screen:** Builds tab · **Needs:** `builds.upload`
+
+| The admin does | The UI shows |
+|---|---|
+| Uploads another ZIP on a published game | A note: "The live version keeps running while this one is processed." The new build goes through Steps 2–4. |
+| Previews the new build | Same preview as Step 4. The live game is untouched. |
+
+The version history table lists every build: version number, status, size, who uploaded it, when, and an
+**Active** tag on the one that is live.
+
+## Step 9 — Activate (publish the new version)
+
+**Needs:** `builds.activate`
+
+| The admin does | The UI shows |
+|---|---|
+| Clicks **Activate** on a `READY` build | Confirm dialog: "Make version 3 the live version of 'Car Racing'? Players will get it on their next load." |
+| Confirms | The Active tag moves to that build at once. Toast "Version 3 is now live". |
+
+Only `READY` builds can be activated. The button is hidden for every other status.
+
+## Step 10 — Roll back
+
+Rolling back is the same action as activating, on an older build.
+
+| The admin does | The UI shows |
+|---|---|
+| Clicks **Activate** on an older `READY` build | Confirm dialog worded as a rollback: "Roll back 'Car Racing' to version 2?" |
+| Confirms | Version 2 is live again. The newer build stays in the history. |
+
+## Step 11 — Clean up old builds
+
+**Needs:** `builds.delete`
+
+- **Delete** is offered only on builds that are not active.
+- Confirm dialog says the files will be removed and that this cannot be undone.
+- The active build can never be deleted. The button is not shown.
+
+## Step 12 — Hide, archive, delete
+
+**Screen:** Publication tab or the row menu on the games list
+
+| Action | Needs | Result | Confirm text |
+|---|---|---|---|
+| **Hide** | `games.publish` | Status `HIDDEN`. The game leaves the public site at once and can be published again. | "Hide 'Car Racing'? It will disappear from the website right away." |
+| **Archive** | `games.publish` | Status `ARCHIVED`. Retired, kept for history. | "Archive 'Car Racing'? It will be removed from the website." |
+| **Delete** | `games.delete` | Soft delete. The game moves to Trash and can be restored. | "Move 'Car Racing' to Trash?" Toast offers **Undo**. |
+| **Delete forever** (from Trash) | `games.delete` | Removes the game and its builds. | Requires typing the game title. "This cannot be undone." |
+| **Duplicate** | `games.create` | A new `DRAFT` copy of the details, without builds. | No confirm needed. |
+
+After Hide or Archive, the public page for the game answers "not found", and the sitemap no longer lists it.
+
+## What the admin never has to do
+
+- Edit a configuration file or touch the server.
+- Rename files inside the ZIP in the common cases (nested folder, standard engine layouts).
+- Understand headers, MIME types or compression. The platform sets those.
+- Wait on the upload screen. Processing continues in the background and the result is waiting when they return.

@@ -1,0 +1,281 @@
+# Admin Panel — UI/UX Rules
+
+This is the consistency document for the admin panel. Every admin screen follows it. If a screen needs
+something this file does not cover, add the rule here first, then build it.
+
+## 1. Relationship to the public site design
+
+- The admin panel uses the **same design tokens, fonts and base components** as the public site. They come
+  from `packages/ui` and are defined in
+  [../frontend/ui-ux-design-system.md](../frontend/ui-ux-design-system.md). Do not define new colours, fonts
+  or radii in the admin app.
+- The **feel is different on purpose.** The public site is playful and visual. The admin panel is calm,
+  dense and data-first. No striped tiles, no rotated logos, no decorative shapes.
+- The admin panel has **no prototype of its own.** This file defines its layout patterns.
+
+| Aspect | Public site | Admin panel |
+|---|---|---|
+| Goal | Make people want to play | Make work fast and safe |
+| Density | Airy, large tiles | Compact rows, more on screen |
+| Colour | Bold accents everywhere | Mostly neutral surfaces; colour only carries meaning (status, danger, primary action) |
+| Motion | Light hover effects | Almost none; only feedback (spinners, progress) |
+| Corner radius | Large | The smaller radius steps from the same scale |
+
+## 2. Layout shell
+
+Every signed-in screen sits inside the same shell.
+
+```text
+┌──────────────┬───────────────────────────────────────────────────────────┐
+│  Sidebar     │  Top bar: [menu] Breadcrumbs            [status] [theme] [user] │
+│              ├───────────────────────────────────────────────────────────┤
+│  Zappyo      │  Page header:  Title            [secondary] [Primary action]   │
+│  Admin       │                short description                               │
+│              │  ─────────────────────────────────────────────────────────── │
+│  Dashboard   │                                                                │
+│  CATALOGUE   │  Page content (max width 1280px for tables, 880px for forms)   │
+│   Games      │                                                                │
+│   …          │                                                                │
+└──────────────┴───────────────────────────────────────────────────────────┘
+```
+
+### Sidebar
+
+- Width 248 px open, 64 px collapsed (icons only, labels as tooltips). The choice is remembered per browser.
+- Items are grouped. Group titles are small uppercase labels. Groups and items come from `lib/navigation.ts`.
+- An item is shown only if the user has its permission. A group with no visible items is hidden.
+- The current item is highlighted with the surface-2 background and a bold label.
+- Items with waiting work show a small count badge (pending submissions, open reports, failed builds).
+
+| Group | Items |
+|---|---|
+| (top) | Dashboard |
+| Catalogue | Games, Categories, Tags, Collections, Media |
+| Submissions | Submissions |
+| Website | Homepage, Navigation, Pages, Blog, FAQs |
+| SEO | SEO settings, Redirects, Robots and sitemap, Metadata report, Broken links |
+| Advertising | Providers, Placements, Ad units, Campaigns, ads.txt, Consent, Reports |
+| Insights | Analytics |
+| Inbox | Contact messages, Game reports |
+| System | Admin users, Roles, Audit log, Settings, Feature flags, Jobs, Storage |
+
+### Top bar
+
+- Height 56 px, sticky.
+- Left: sidebar toggle, then breadcrumbs (`Games / Car Racing / Builds`). The last crumb is plain text.
+- Right: system status chips when relevant (**Ads off**, **Test mode**, **Maintenance mode** — each is a
+  coloured chip that links to the setting), theme toggle, user menu (name, role, My account, Sign out).
+
+### Page header
+
+- One `h1` per page. Under it, one optional line of help text.
+- **At most one primary action**, on the right ("New game", "Save"). Secondary actions are outline buttons or
+  sit in a "More" menu.
+- For an item being edited, the header also shows its status badge and a "View on site" link when published.
+
+## 3. Density and spacing
+
+Use the spacing scale from the design system. These are the admin defaults:
+
+| Thing | Value |
+|---|---|
+| Base text size | 14 px (body), 13 px (table cells and hints), 12 px (uppercase labels) |
+| Page padding | 24 px desktop, 16 px mobile |
+| Gap between sections | 24 px |
+| Card padding | 20 px |
+| Table row height | 48 px (56 px when the row has a thumbnail) |
+| Form field height | 36 px |
+| Gap between fields | 16 px |
+| Button height | 36 px (default), 32 px (inside tables) |
+| Minimum touch target on mobile | 40 px |
+
+## 4. Tables
+
+- Built with the shared `DataTable`. See [conventions.md](./conventions.md) for behaviour.
+- **Toolbar above the table:** search on the left, filters next to it, view options and export on the right.
+  Active filters show as removable chips with a "Clear all" link.
+- **Header row** is sticky. Sortable headers show an arrow; the sorted one is highlighted.
+- **Cells:** text left-aligned, numbers right-aligned with tabular digits, dates in one short format
+  ("4 Dec 2026, 10:15"), with the exact time in a tooltip.
+- **First column** is the identity of the row (icon + title). It is a link to the editor.
+- **Last column** is the row action menu (three dots). Its menu lists actions in a fixed order: open, the
+  feature's actions, then destructive actions in red at the bottom after a divider.
+- **Selection:** a checkbox column when bulk actions exist. A bulk bar slides in above the table: "3
+  selected · Publish · Hide · Delete".
+- **Pagination** at the bottom: "1–24 of 312", page size select (24, 48, 96), previous and next.
+- Long text is cut with an ellipsis and shown in full in a tooltip. Tables never scroll sideways on desktop;
+  on narrow screens the less important columns hide first.
+
+## 5. Forms
+
+- Forms are a single column, max width 880 px. Two fields may sit side by side only when they are short and
+  related (first name / last name, start date / end date).
+- **Sections:** a form is split into cards. Each card has a title and one line saying what it is for.
+- **Labels** sit above fields. Required fields are marked with "(required)" text, not only a colour or star.
+- **Hints** sit under the field in muted text. **Errors** replace the hint, in the danger colour, with an icon.
+- **Action bar:** sticky at the bottom of the form: unsaved-changes text on the left, Cancel and Save on the
+  right. Save is the only primary button.
+- **Character counters** on fields with a recommended length (meta title, meta description).
+- **The game editor uses tabs** because it is large:
+
+  `Basic` · `Media` · `Game configuration` · `Content` · `SEO` · `Publication` · `Builds` · `Advertising`
+
+  - Each tab is its own route and saves on its own.
+  - A tab with errors or missing required data shows a small warning dot.
+  - A tab is only shown from the phase that builds it. No empty tabs.
+- Rich text fields use the shared TipTap editor with a fixed, small toolbar (headings, bold, italic, lists,
+  link, image, table where the content type allows). No raw HTML mode.
+
+## 6. Status badges
+
+One component, `StatusBadge`, renders every status. It always shows **text plus colour**, never colour alone.
+Labels are in sentence case ("In review").
+
+Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warning`, `danger`, `muted`.
+
+| Kind | Value | Label | Tone |
+|---|---|---|---|
+| Game | `DRAFT` | Draft | neutral |
+| Game | `IN_REVIEW` | In review | info |
+| Game | `SCHEDULED` | Scheduled | accent |
+| Game | `PUBLISHED` | Published | success |
+| Game | `HIDDEN` | Hidden | warning |
+| Game | `ARCHIVED` | Archived | muted |
+| Build | `UPLOADING` | Uploading | info (with spinner) |
+| Build | `QUEUED` | Queued | neutral |
+| Build | `SCANNING` | Scanning | info (with spinner) |
+| Build | `PROCESSING` | Processing | info (with spinner) |
+| Build | `READY` | Ready | success |
+| Build | `FAILED` | Failed | danger |
+| Build | `REJECTED` | Rejected | danger (solid) |
+| Submission | `PENDING_EMAIL_VERIFICATION` | Awaiting email check | neutral |
+| Submission | `SCANNING` | Scanning | info (with spinner) |
+| Submission | `PENDING_REVIEW` | Needs review | warning |
+| Submission | `CHANGES_REQUESTED` | Changes requested | accent |
+| Submission | `APPROVED` | Approved | success |
+| Submission | `REJECTED` | Rejected | danger |
+| Submission | `CONVERTED_TO_DRAFT` | Converted to draft | muted |
+| Content | `DRAFT` | Draft | neutral |
+| Content | `SCHEDULED` | Scheduled | accent |
+| Content | `PUBLISHED` | Published | success |
+| Content | `UNPUBLISHED` | Unpublished | warning |
+
+The build that is live also carries an extra **Active** tag (solid accent). It is a tag, not a status.
+
+## 7. Empty, loading and error states
+
+| State | Look | Text rule |
+|---|---|---|
+| Loading | Skeleton with the same shape as the content. No full-page spinners. | — |
+| Empty (nothing yet) | Icon, title, one sentence, primary action button if allowed | "No categories yet. Create the first category to group your games." |
+| Empty (filters) | Same, with "Clear filters" | "No games match these filters." |
+| Error | Icon, plain message, Retry button, request id in small text | "We could not load the games. Try again." |
+| No access | Lock icon, plain message, link back to the dashboard | "You do not have access to this page. Ask a Super Admin if you need it." |
+
+## 8. Dialogs and drawers
+
+| Use | Component | Rule |
+|---|---|---|
+| Confirm an action | Dialog (small) | Title is the question. Body says what happens. Buttons: Cancel + the named action. |
+| A short create or edit (tag, redirect, FAQ item) | Dialog (medium) | Up to about five fields. More than that gets its own page. |
+| Look at details without leaving the list (audit entry, contact message, job log) | Drawer from the right | Read-mostly. Can have one or two actions at the bottom. |
+| Pick something (games, media, a category) | Dialog (large) with search | Shows what is already selected. |
+
+- Only one dialog at a time. No dialog on top of a dialog, except a confirm.
+- `Esc` closes. Focus is trapped inside and returns to the opener on close.
+- A dialog with unsaved input asks before closing.
+
+## 9. Drag-and-drop ordering
+
+Used for: categories (tree), homepage sections, collection games, navigation items, FAQ items, screenshots.
+
+- Every draggable row has a visible grip handle on the left. Dragging starts from the handle only.
+- A clear line shows where the item will land. In trees, indentation shows the new parent.
+- **Keyboard alternative is required:** focus the handle, press Space to pick up, arrows to move, Space to
+  drop, Esc to cancel. Also offer "Move up / Move down" in the row menu.
+- The new order saves automatically after the drop, with a small "Order saved" toast. If saving fails, the
+  list snaps back and shows the error.
+
+## 10. Charts
+
+- Built with the shared Recharts wrappers in `components/charts`. Do not style charts per screen.
+- Line charts for change over time, bar charts for comparing things, a single big number with a small
+  change indicator for stat cards. No pie charts with more than five slices; use a bar chart.
+- Colours come from the chart palette in the design system. Series are also told apart by a label or
+  legend, never by colour alone.
+- Every chart has a title, axis labels where the meaning is not obvious, a tooltip on hover and focus, and a
+  "View as table" toggle for accessibility.
+- Empty data shows "No data for this period", not an empty grid.
+- Ad revenue from a provider is always labelled **"Reported by <provider>"**. Our own counts are labelled
+  **"Zappyo analytics"**. Never mix them in one number.
+
+## 11. Upload UI
+
+Two upload widgets, both built on Uppy and both in `components/upload`.
+
+| Widget | Used for | Shows |
+|---|---|---|
+| Image upload | Icons, thumbnails, banners, screenshots, featured images | Drop area, preview, required size and format, progress, alt-text field |
+| Game build upload | ZIP file or a whole folder | Drop area with two buttons ("Choose ZIP", "Choose folder"), file count and total size, per-upload progress bar, speed and time left, Pause, Resume, Cancel |
+
+- Limits (max size, allowed types) are shown **before** the user picks a file. They come from settings.
+- After the upload, the build widget turns into the **processing status** view (see
+  [game-management-flow.md](./game-management-flow.md)).
+- If the connection drops, the upload pauses and resumes by itself. The user is told, not blocked.
+- Leaving the page during an upload asks for confirmation.
+
+## 12. Feedback and toasts
+
+- Toasts appear bottom-right, stack up to three, and leave after 5 seconds. Error toasts stay until closed.
+- Toast text is short and past tense: "Game published".
+- Anything that takes longer than a moment shows progress where the user is looking, not in a toast.
+- Buttons that start work show a spinner and are disabled until the work ends. No double submits.
+- After a save, the screen stays where it is. It does not jump to the list.
+
+## 13. Keyboard and accessibility
+
+- Everything works with the keyboard alone. Tab order follows the visual order.
+- A visible focus ring on every interactive element, in both themes.
+- Skip link "Skip to content" as the first focusable element.
+- Real elements: `<button>` for actions, `<a>` for navigation, `<table>` for tables, headings in order.
+- Every input has a label. Icon-only buttons have an `aria-label`. Errors are linked to their field.
+- Status changes that happen without a click (build finished, toast) are announced to screen readers.
+- Text contrast meets WCAG AA in both themes.
+- `prefers-reduced-motion` turns off non-essential animation.
+- Shortcuts: `/` focuses the table search, `Esc` closes dialogs, `Ctrl/Cmd + S` saves the current form.
+
+## 14. Responsive behaviour
+
+The admin panel is designed for desktop first, but must be usable on a tablet and workable on a phone
+(checking a submission, hiding a broken game).
+
+| Width | Behaviour |
+|---|---|
+| 1280 px and up | Sidebar open, full tables |
+| 1024–1279 px | Sidebar collapsed to icons by default |
+| 768–1023 px | Sidebar becomes an overlay opened from the top bar; low-priority table columns hide |
+| Under 768 px | Tables turn into stacked cards (title, status, key fields, action menu); forms are one column; the action bar stays sticky |
+
+Game upload and the game preview work on mobile but show a note that a desktop is recommended.
+
+## 15. Dark and light theme
+
+- Both themes are supported from Phase 1, using the token sets from the design system.
+- Default follows the system setting. The toggle in the top bar remembers the choice per browser.
+- Never use a raw colour value in the admin app. Always a token.
+- Check every new screen in both themes.
+
+## 16. Do and do not
+
+| Do | Do not |
+|---|---|
+| Use the shared `DataTable`, form fields, dialogs and badges | Build a one-off table, input or modal for one screen |
+| Put one primary action on a page | Show three filled buttons side by side |
+| Say exactly what a dangerous action will do | Write "Are you sure?" with OK / Cancel |
+| Show status as text plus colour | Use a coloured dot alone |
+| Keep the user on the page after saving | Redirect to the list after every save |
+| Show limits before the user uploads | Reject a file after a ten-minute upload for a rule we knew |
+| Use plain words: "Hide from website" | Use internal words: "Set visibility flag false" |
+| Show progress for background work | Leave the user guessing whether something is happening |
+| Hide actions the user is not allowed to do | Show buttons that always fail |
+| Load heavy editors and charts only where needed | Ship TipTap and Recharts to every screen |

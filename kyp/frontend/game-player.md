@@ -1,0 +1,416 @@
+# Game Player, Adapters and Game SDK
+
+The game player is the part of the game page that loads and shows a game. It is the most important piece of
+the frontend. This file describes how it works, how it supports many kinds of games through adapters, and
+how a game can talk to Zappyo through the optional SDK.
+
+> **Status:** target design. Built in Phase 2
+> ([plans/phase-2-game-management.md](./plans/phase-2-game-management.md)) and completed in Phase 3.
+
+Code: `packages/game-adapters` (player core and adapters), `packages/game-sdk` (the SDK),
+`apps/web/features/player` (the website's wrapper). The admin panel reuses the same core to preview builds.
+
+How builds are processed and served is backend work: see
+[../backend/game-pipeline.md](../backend/game-pipeline.md).
+
+---
+
+## 1. Ground rules
+
+1. **A game is untrusted code.** Even after scanning. It never runs on the website's own origin.
+2. **Every game runs in a sandboxed iframe** on the separate game domain:
+   `https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>`.
+   Each game has its own subdomain, so its browser storage is separate from every other game and from the
+   website.
+3. **The iframe is created only after the visitor presses Play.** Browsing the homepage, lists or a game
+   page never downloads a game.
+4. **The host and the game talk only through `postMessage`.** Every message is checked: origin, source
+   window, shape, session id, and whether the game is allowed to use that feature.
+5. **No login data ever goes to a game.** No cookies, no tokens, no user id, no email.
+6. **Games work without the SDK.** The SDK only unlocks extras.
+7. **We do not change uploaded game files.**
+
+See [decisions/FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md](./decisions/FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md)
+and the root decision
+[0005](../decisions/0005-game-isolation-subdomain-per-game.md).
+
+## 2. What the player receives
+
+The game page gets a **playable game** object from the API (public schema; no internal fields):
+
+| Field | Meaning |
+|---|---|
+| `gameId`, `slug`, `title` | Identity |
+| `gameKey` | The game's subdomain on the game domain |
+| `activeBuildId`, `entryPoint` | Which build to load and its start file |
+| `integrationMethod` | `ZIP_UPLOAD`, `FOLDER_UPLOAD`, `EXTERNAL_URL` or `CUSTOM` |
+| `engine` | `UNITY_WEBGL`, `HTML5`, `PHASER`, `GODOT`, `CONSTRUCT`, `PLAYCANVAS`, `THREEJS`, `EXTERNAL_IFRAME`, `CUSTOM` |
+| `externalUrl` | Only for external iframe games |
+| `aspectRatio` | For example `16:9`. Sets the stage shape. |
+| `orientation` | `LANDSCAPE`, `PORTRAIT` or `ANY` |
+| `supportedDevices` | `DESKTOP`, `TABLET`, `PHONE` |
+| `supportsFullscreen` | Whether the Fullscreen button is shown |
+| `requiresWebGL`, `requiresKeyboard` | Requirements checked before loading |
+| `permissions` | Extra browser features this game is allowed (see section 6) |
+| `capabilities` | SDK features this game may use (see section 9) |
+| `loadingTimeoutSeconds` | How long to wait before showing a timeout |
+| `adsEnabled` | Whether ads may run for this game |
+| `iconUrl`, `artworkUrl` | Images for the idle and loading screens |
+
+The player builds the iframe URL from `gameKey`, `activeBuildId` and `entryPoint` plus the game domain from
+configuration. Because the build id is part of the URL, a published build is immutable and can be cached
+forever by the CDN.
+
+## 3. Player states
+
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> checking: visitor presses Play
+    checking --> unsupported: device or browser cannot run it
+    checking --> rotate: wrong orientation
+    rotate --> checking: device rotated
+    checking --> loading: checks pass
+    loading --> playing: game is ready
+    loading --> timeout: no "ready" in time
+    loading --> error: frame failed to load
+    playing --> error: game reports a fatal error
+    playing --> loading: Restart
+    timeout --> loading: Retry
+    error --> loading: Retry
+    unsupported --> [*]
+```
+
+| State | What the visitor sees | What happens |
+|---|---|---|
+| `idle` | Dimmed artwork, icon, title, big Play button, device line | Nothing is downloaded. No iframe exists. |
+| `checking` | A short "Getting ready…" | Browser, WebGL, device and orientation checks (section 7). Usually instant. |
+| `unsupported` | A clear reason: "This game needs a keyboard, so it is desktop only." / "Your browser does not support WebGL." plus links to other games | No iframe is created. |
+| `rotate` | "Rotate your device" prompt | Waits for the right orientation, then continues. |
+| `loading` | Icon, "Loading {title}…", progress bar | The iframe is created. Progress is real when the game reports it; otherwise the bar is indeterminate. The timeout clock runs. |
+| `playing` | The game fills the stage | Focus moves into the game. A play session is counted. The game is added to recently played. |
+| `timeout` | "This game is taking too long to load." + Retry + "Report a problem" | The iframe is removed. |
+| `error` | "The game could not be loaded." + Retry + "Report a problem" | The iframe is removed. The failure is recorded for analytics. |
+
+Rules:
+
+- The state machine is plain code with no React inside, so it can be unit-tested alone.
+- Every transition emits a player event (`onPlayClick`, `onLoadStart`, `onReady`, `onError`, `onTimeout`,
+  `onSessionEnd`). The website listens to these for analytics and recently played. The admin preview
+  listens to show a debug log.
+- "Restart" removes the iframe and creates a new one. It does not count as a new page view.
+- Retry is limited (3 tries), then only "Report a problem" and related games are offered.
+- Leaving the page or closing fullscreen never leaves a game running in a hidden iframe.
+
+## 4. Adapters
+
+An adapter knows how to load **one kind** of game. All adapters share one interface, and the player only
+talks to that interface. Supporting a new kind of game means adding an adapter and registering it; the
+player and the game page do not change.
+
+### The interface (shape, not final code)
+
+```ts
+/** Loads one kind of game inside the player. */
+interface GameAdapter {
+  /** Unique name, for example 'hosted-html5'. */
+  readonly name: string;
+
+  /** True when this adapter should load the given game. */
+  canHandle(game: PlayableGame): boolean;
+
+  /** Says whether this browser and device can run the game, and why not. */
+  checkSupport(game: PlayableGame, environment: BrowserEnvironment): SupportResult;
+
+  /** Builds the iframe URL, sandbox tokens and allow list for the game. */
+  buildFrame(game: PlayableGame, session: PlaySession): FrameSpec;
+
+  /** Starts listening to the frame and reports progress, ready and errors. Returns a way to stop. */
+  attach(frame: HTMLIFrameElement, callbacks: AdapterCallbacks): AdapterHandle;
+}
+```
+
+### The adapters
+
+| Adapter | Handles | How it knows the game is ready | Notes |
+|---|---|---|---|
+| `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK; otherwise the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
+| `unity-webgl` | Hosted Unity WebGL builds | Same as above | Adds Unity-specific checks: WebGL 2, enough memory hint, a warning on phones for large builds. Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
+| `external-iframe` | Games at a trusted external HTTPS URL | The iframe `load` event | Uses `externalUrl` instead of the game domain. The URL's domain must be on the allowed list (checked by the backend when saved). We never try to get around a site that forbids embedding; if the frame is blocked, the player shows the error state. |
+| `custom` | Games with a custom runtime configuration | Depends on configuration | Reads extra options from the game's runtime config: entry path, query parameters, special sandbox or allow tokens approved by an admin. |
+
+### The registry
+
+- `registry.ts` holds the list of adapters in order. The player asks each one `canHandle(game)` and uses
+  the first that says yes. `custom` and `external-iframe` are checked before the general ones.
+- If no adapter can handle a game, the player shows the error state and logs it. This is treated as a bug
+  in configuration.
+- The mapping from `engine` to adapter is data in the registry, not `if` statements spread in the code.
+
+## 5. The iframe
+
+Created by the player from the adapter's `FrameSpec`:
+
+| Attribute | Value |
+|---|---|
+| `src` | The game URL on the game domain (or `externalUrl`) |
+| `title` | "{game title} game" |
+| `sandbox` | See the table below |
+| `allow` | See section 6 |
+| `referrerpolicy` | `strict-origin-when-cross-origin` |
+| `loading` | Not used. The iframe does not exist until Play. |
+| `allowfullscreen` | Not used. The host makes the **container** fullscreen (section 8). |
+
+### Sandbox tokens
+
+| Token | Given? | Why |
+|---|---|---|
+| `allow-scripts` | Always | Games are JavaScript. |
+| `allow-same-origin` | Always | The game needs its own storage (`localStorage`, IndexedDB; Unity caches there). This is safe **only because** the game is on a different registered domain from the website. A game must never be served from the website's own origin. |
+| `allow-pointer-lock` | Always | Mouse-look in 3D games. |
+| `allow-orientation-lock` | When the game sets an orientation | Lets the game lock the screen orientation in fullscreen. |
+| `allow-popups` | Only if the game's permissions include it | Off by default. Opens a new tab, never replaces ours. |
+| `allow-forms` | Only if the game's permissions include it | Off by default. |
+| `allow-modals` | Never | No `alert` boxes blocking the page. |
+| `allow-downloads` | Never | A game may not start a download. |
+| `allow-top-navigation` and variants | Never | A game may not move the visitor away from Zappyo. |
+| `allow-popups-to-escape-sandbox` | Never | |
+
+## 6. Browser permissions (the `allow` attribute)
+
+Each feature is off unless listed. The base list is the same for every game; the rest is turned on per game
+by an admin ("required browser permissions" in the game configuration).
+
+| Feature | Default | Turned on by |
+|---|---|---|
+| `fullscreen` | On | — |
+| `gamepad` | On | — |
+| `autoplay` | On (the visitor has already clicked Play) | — |
+| `accelerometer`, `gyroscope` | Off | Game permission `MOTION_SENSORS` |
+| `microphone` | Off | Game permission `MICROPHONE` |
+| `camera` | Off | Game permission `CAMERA` |
+| `clipboard-write` | Off | Game permission `CLIPBOARD_WRITE` |
+| `cross-origin-isolated` | Off | Game runtime config for multithreaded WebAssembly; needs the matching headers from the game domain |
+| `geolocation`, `payment`, `usb`, `bluetooth`, `midi` and everything else | Off, always | Not available |
+
+The game domain also sends its own `Permissions-Policy` and `Content-Security-Policy` headers. The iframe
+attributes and the response headers both have to allow a feature for it to work.
+
+## 7. Checks before loading
+
+Run in the `checking` state. They are plain functions in `packages/game-adapters/src/checks`.
+
+| Check | Fails when | Result |
+|---|---|---|
+| Device | The device type is not in `supportedDevices`, or the game needs a keyboard and the device has none | `unsupported` with the reason |
+| WebGL | `requiresWebGL` and the browser cannot create a WebGL context (WebGL 2 for Unity) | `unsupported` |
+| WebAssembly | The engine needs it and the browser lacks it | `unsupported` |
+| Orientation | The game wants landscape and the phone is in portrait (or the reverse) | `rotate` |
+| Online | The browser reports it is offline | `error` with "Check your connection" |
+
+Checks give a **reason code**; the wording lives in the player UI. The device line on the idle screen
+("Desktop, tablet and phone" / "Desktop only · keyboard required") is built from the same data, so the
+visitor is told before pressing Play.
+
+A failed check is recorded as "unsupported", not as a load failure, so error rates stay honest.
+
+## 8. Fullscreen and orientation
+
+- Fullscreen is requested on the **player container**, not on the iframe. This keeps our overlays (exit
+  button, rotate prompt, in-game ad overlay) on top of the game.
+- A visible "Exit fullscreen" control is always present, and Esc works.
+- Where the Fullscreen API is missing (iPhone Safari), the player uses a "fill the screen" mode: the
+  container becomes fixed and covers the viewport.
+- On entering fullscreen on a phone, the player tries to lock the orientation the game wants. If the lock
+  is refused, it shows the rotate prompt.
+- The stage keeps the game's aspect ratio and letterboxes with the stage background colour.
+- Fullscreen is offered only when `supportsFullscreen` is true.
+
+## 9. The Game SDK
+
+A small, optional JavaScript library (`packages/game-sdk`). A developer adds it to a game to use platform
+features. It has no dependencies and is offered as one script file and as an npm package.
+
+### Public API
+
+| Call | What it does | Needs capability |
+|---|---|---|
+| `GameSDK.initialize()` | Starts the handshake with the host. Returns a promise that resolves with the features this game may use. Safe to call when the game is not inside Zappyo: it resolves with no features, and every other call becomes a no-op. | — |
+| `GameSDK.loadingProgress(percent)` | Reports loading progress (0–100) for the host's progress bar. | — |
+| `GameSDK.gameReady()` | The game has loaded and can be shown. Ends the loading state. | — |
+| `GameSDK.gameStarted()` | A round or level started. | — |
+| `GameSDK.gamePaused()` / `GameSDK.gameResumed()` | The game paused or resumed. | — |
+| `GameSDK.gameOver()` | A round ended. A natural break. | — |
+| `GameSDK.requestAd("interstitial")` | Asks for an ad at a natural break. Returns a promise that resolves when the game may continue, with a result: `shown`, `skipped`, `unavailable`. **It always resolves**, also when no ad can be shown. | `ADS_INTERSTITIAL` |
+| `GameSDK.requestAd("rewarded")` | Asks for a rewarded ad. Resolves with `rewarded: true` only when the provider confirms the reward. | `ADS_REWARDED` |
+| `GameSDK.saveProgress(data)` | Saves a small JSON value for this visitor and game. | `PROGRESS` |
+| `GameSDK.loadProgress()` | Returns the saved value, or `null`. | `PROGRESS` |
+
+The host can also send to the game: `pause` and `resume` (for example around an ad, or when the tab is
+hidden) and `mute`. The SDK exposes them as events: `GameSDK.on('pause', …)`.
+
+`loadingProgress` is an addition to the list in the original spec. It is what makes "actual loading
+progress when provided by the game" possible.
+
+### Capabilities
+
+A capability is a feature an admin has turned on for one game ("SDK capabilities" in the game
+configuration). The host checks the capability on **every** message. A game that asks for something it is
+not allowed gets a polite `unavailable` answer; nothing else happens.
+
+| Capability | Unlocks |
+|---|---|
+| `LIFECYCLE` | Lifecycle events are recorded for analytics (always accepted; recorded only with this capability) |
+| `ADS_INTERSTITIAL` | `requestAd("interstitial")` |
+| `ADS_REWARDED` | `requestAd("rewarded")` |
+| `PROGRESS` | `saveProgress` / `loadProgress` |
+
+### Where progress is stored
+
+- Anonymous visitor: on the device, by the host, per game, with a size limit.
+- Logged-in player: through the API, so it follows the account. See
+  [../backend/api-design.md](../backend/api-design.md).
+- The game never learns which of the two is used.
+
+### Integration guides
+
+The SDK package ships a guide and a working example for: Unity WebGL (a `.jslib` bridge), Phaser, vanilla
+JavaScript, HTML5 Canvas, and external iframe games whose developer agrees to add the script. Each example
+is a real small game used as a test fixture.
+
+## 10. The `postMessage` protocol
+
+### Envelope
+
+Every message, in both directions, has this shape:
+
+```json
+{
+  "channel": "zappyo",
+  "version": 1,
+  "direction": "game-to-host",
+  "type": "game_ready",
+  "sessionId": "b3c1…",
+  "requestId": "optional, for request/response pairs",
+  "payload": {}
+}
+```
+
+| Field | Rule |
+|---|---|
+| `channel` | Always `"zappyo"`. Anything else is ignored silently. |
+| `version` | Protocol version, a whole number. Starts at 1. |
+| `direction` | `"game-to-host"` or `"host-to-game"`. |
+| `type` | snake_case name from the list below. Unknown types are ignored and logged at debug level. |
+| `sessionId` | The play session id, given by the host in the handshake. Required on everything after the handshake. |
+| `requestId` | Set by the sender when it expects an answer. The answer repeats it. |
+| `payload` | An object. Its shape is defined per type by a Zod schema. |
+
+Message schemas live in `packages/game-sdk/src/messages.ts` and are imported by both sides.
+
+### Handshake
+
+1. The player creates a random **play session id** (not related to any login) and creates the iframe.
+2. The game calls `GameSDK.initialize()`. The SDK sends `sdk_hello` to `window.parent`. It carries the SDK
+   version and nothing sensitive.
+3. The host checks the message (see below) and answers `host_init` **to the exact game origin**, with the
+   session id, the capabilities and the protocol version it will speak.
+4. The SDK accepts `host_init` only from `window.parent`. It remembers that origin as the host and sends
+   every later message only to that origin.
+
+If the SDK gets no `host_init` within a short time, it concludes it is not running inside Zappyo and
+switches to no-op mode.
+
+### Message types (version 1)
+
+| Type | Direction | Payload | Answer |
+|---|---|---|---|
+| `sdk_hello` | game → host | `sdkVersion` | `host_init` |
+| `host_init` | host → game | `sessionId`, `capabilities`, `protocolVersion` | — |
+| `loading_progress` | game → host | `percent` (0–100) | — |
+| `game_ready` | game → host | — | — |
+| `game_started` | game → host | — | — |
+| `game_paused` | game → host | — | — |
+| `game_resumed` | game → host | — | — |
+| `game_over` | game → host | optional `score` (number) | — |
+| `ad_request` | game → host | `adType`: `interstitial` or `rewarded` | `ad_result` |
+| `ad_result` | host → game | `status`: `shown`, `skipped`, `unavailable`; `rewarded` (boolean) | — |
+| `progress_save` | game → host | `data` (JSON, size-limited) | `progress_saved` |
+| `progress_saved` | host → game | `ok` (boolean) | — |
+| `progress_load` | game → host | — | `progress_loaded` |
+| `progress_loaded` | host → game | `data` or `null` | — |
+| `host_pause` / `host_resume` | host → game | `reason`: `ad`, `visibility`, `user` | — |
+| `host_mute` | host → game | `muted` (boolean) | — |
+| `fatal_error` | game → host | `message` (short text, shown nowhere, only logged) | — |
+
+### Checks the host runs on every incoming message
+
+A message is dropped unless **all** are true:
+
+1. `event.origin` equals the expected origin of this game (`https://{gameKey}.<GAME_DOMAIN>`, or the origin
+   of the allowed external URL).
+2. `event.source` is the `contentWindow` of **our** iframe.
+3. The data is an object with `channel: "zappyo"` and passes the envelope schema.
+4. `version` is one the host supports.
+5. `sessionId` matches the current play session (except `sdk_hello`).
+6. The `payload` passes the schema for its `type`.
+7. The game has the capability the `type` needs.
+8. The message is within the rate limit for its type (for example at most a few progress saves per minute).
+
+Dropped messages never throw and never change the player state.
+
+### What the host never sends
+
+Cookies, session ids of logged-in players, CSRF tokens, user ids, names, emails, API URLs, admin
+information. The play session id is random, lives only for one play, and identifies nobody.
+
+### Versioning
+
+- Adding a new optional field or a new message type does not change the version.
+- A breaking change raises `version`. The host supports the current and the previous version for a
+  published period, so games built with an older SDK keep working.
+- Old SDK versions are listed in the SDK README with their end date.
+
+## 11. Games without the SDK
+
+Nothing is required from a game. Without the SDK:
+
+| Feature | Behaviour |
+|---|---|
+| Loading | Indeterminate progress bar. The iframe `load` event ends the loading state. |
+| Timeout | Still works: if `load` does not arrive in time, the timeout state shows. |
+| Fullscreen, restart, favorites, votes, report | Work, because the host does them. |
+| In-game ads | None. Only the ad slots around the player. |
+| Lifecycle analytics | Only what the host can see: play click, load start, load success or failure, session length measured by the host. |
+| Cloud saves | None. The game can still save on the device in its own storage. |
+
+## 12. Hooks into the rest of the site
+
+The website wrapper (`apps/web/features/player`) connects player events to features:
+
+| Player event | What the site does |
+|---|---|
+| `onPlayClick` | Analytics: play button click and launch attempt |
+| `onReady` | Adds the game to **recently played**; analytics: successful load and load time |
+| `onError`, `onTimeout` | Analytics: failed load with a reason code; offers "Report a problem" with the reason pre-selected ("Game not loading") |
+| `onSessionEnd` (page hidden, navigation, restart) | Analytics: session length |
+| Favorite button | Toggles the game in **favorites** (device or account) |
+| Like / dislike | Sends the visitor's vote through the API |
+| Report | Opens the report dialog with the reasons from the spec: game not loading, broken controls, inappropriate content, copyright concern, misleading content, advertising concern, other |
+
+Analytics events and their names are defined in [../backend/analytics.md](../backend/analytics.md).
+
+## 13. The admin preview
+
+- The admin panel uses the same player core to preview a build that is not published.
+- Preview builds are private. The admin panel asks the backend for a short-lived preview URL on the game
+  domain; the public website can never build such a URL.
+- The preview runs in the same sandbox as public play, so an admin session is never exposed to an
+  untrusted game. Details: [../adminpanel/README.md](../adminpanel/README.md) and
+  [../backend/game-pipeline.md](../backend/game-pipeline.md).
+
+## 14. Testing the player
+
+See [testing.md](./testing.md). In short: the state machine, the checks, the frame builder and the message
+validator are unit-tested without a browser; each adapter is tested in Playwright with a **real** build of
+its engine. An engine is marked "verified" only after a real build of it has run in that test.

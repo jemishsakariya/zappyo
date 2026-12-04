@@ -1,0 +1,313 @@
+# Phase 2 — Universal Game Management · Admin panel
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Admin panel |
+| **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+A non-technical admin can create a game, upload a ZIP or folder (or set an external URL), watch it being
+processed, preview it privately, fill in its details, publish it, upload a new version, roll back, and hide
+it — all without touching code. Categories, tags and the media library are managed from the panel.
+
+## Read first
+
+- [../game-management-flow.md](../game-management-flow.md) — the journey this plan builds, including failure cases
+- [../screens.md](../screens.md) — the Catalogue section
+- [../conventions.md](../conventions.md), [../ui-ux.md](../ui-ux.md), [../security.md](../security.md)
+- [../decisions/AD-0005-uploads-go-from-browser-to-storage.md](../decisions/AD-0005-uploads-go-from-browser-to-storage.md),
+  [../decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md](../decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md)
+- [../../backend/game-pipeline.md](../../backend/game-pipeline.md), [../../backend/api-design.md](../../backend/api-design.md)
+- [../../frontend/game-player.md](../../frontend/game-player.md)
+- [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) — the phase overview
+
+## In scope / Out of scope
+
+- **In:** categories, tags, media library and media picker, rich-text editor, upload widgets, sortable
+  wrappers, games list, create game, editor tabs Basic / Media / Game configuration / Content / Publication /
+  Builds, build detail, preview, activate and rollback, delete builds, trash, duplicate.
+- **Out:** SEO tab and game FAQs (Phase 4). Advertising tab (Phase 5). Featured toggle, homepage placement
+  and collections (Phase 3). Analytics tab, jobs and storage screens (Phase 7).
+
+## Steps
+
+### Shared building blocks needed in this phase
+
+- [ ] **P2-AD-01 — Sortable list and tree wrappers**
+  - **Do:** Wrap dnd-kit into `SortableList` and `SortableTree` with grip handles, drop indicator, keyboard
+    support and "Move up / Move down" fallbacks. Auto-save order with snap-back on failure.
+  - **Where:** `components/sortable/`
+  - **Depends on:** Phase 1 building blocks.
+  - **Done when:** a list and a two-level tree can be reordered with mouse and keyboard.
+  - **Tests:** component — keyboard pick up, move and drop; failed save restores the old order; screen-reader
+    announcements exist.
+
+- [ ] **P2-AD-02 — Image upload widget**
+  - **Do:** Build the Uppy-based image upload: drop area, required size and format shown first, preview,
+    progress, alt-text field. Uses an upload session from the API and a signed URL.
+  - **Where:** `components/upload/image-upload.tsx`
+  - **Depends on:** backend media upload-session endpoints.
+  - **Done when:** an image uploads straight to storage and comes back as a media item with a URL.
+  - **Tests:** component — wrong type or too-large file refused before upload with the limit shown; progress
+    and failure states; alt text required where the field says so.
+
+- [ ] **P2-AD-03 — Media library and media picker**
+  - **Do:** Build `/media` (grid, search, type filter, details drawer with alt text and "used in", delete
+    unused) and the `MediaField` + picker dialog used inside forms.
+  - **Where:** `features/media/`, `components/pickers/media-picker.tsx`, `app/(panel)/media/`
+  - **Depends on:** P2-AD-02; backend media endpoints.
+  - **Done when:** an uploaded image can be picked in a form; an image in use cannot be deleted and says where
+    it is used.
+  - **Tests:** component — four states; picker returns the chosen item; delete blocked message for used media;
+    picker works with only the host form's permission.
+
+- [ ] **P2-AD-04 — Rich-text editor and viewer**
+  - **Do:** Build `RichTextField` on TipTap with the fixed toolbar (headings, bold, italic, lists, link,
+    image from the media library, table as an option) and the single sanitised viewer. No raw HTML mode. Add
+    the ESLint rule that forbids `dangerouslySetInnerHTML` elsewhere. Load TipTap lazily.
+  - **Where:** `components/rich-text/`
+  - **Depends on:** P2-AD-03
+  - **Done when:** content written in the editor round-trips through the API and renders in the viewer.
+  - **Tests:** component — pasted script tags and event-handler attributes never reach the DOM; link dialog
+    refuses non-http(s) addresses; toolbar is keyboard reachable.
+
+### Categories and tags
+
+- [ ] **P2-AD-05 — Categories tree**
+  - **Do:** Build `/categories` as a tree with drag to reorder and to nest, showing visibility, featured flag
+    and game count. Row actions: edit, show/hide, feature, merge, delete.
+  - **Where:** `features/categories/`, `app/(panel)/categories/`
+  - **Depends on:** P2-AD-01; backend categories endpoints.
+  - **Done when:** order and nesting changes are saved and survive a reload.
+  - **Tests:** component — four states; reorder calls the API with the new order; hide/show toggles; gated by
+    `categories.manage`.
+
+- [ ] **P2-AD-06 — Category form**
+  - **Do:** Build the create/edit form: name, slug, parent, icon, banner, description, visibility, featured.
+    Slug follows the name until edited.
+  - **Where:** `features/categories/components/category-form.tsx`, `app/(panel)/categories/[categoryId]/`
+  - **Depends on:** P2-AD-03, P2-AD-05
+  - **Done when:** a category can be created, edited and placed under a parent; a duplicate slug shows a field error.
+  - **Tests:** component — schema errors, duplicate slug from the server, a category cannot be its own parent
+    or child of its descendant.
+
+- [ ] **P2-AD-07 — Delete and merge categories**
+  - **Do:** Delete with confirm. If the category has games or children, show the reason and offer "Move games
+    to…" or Merge. Merge dialog: pick the target, show what will move, typed confirmation.
+  - **Where:** `features/categories/components/`
+  - **Depends on:** P2-AD-05; backend merge endpoint.
+  - **Done when:** merging A into B moves A's games to B and removes A; deleting a category with games is
+    refused with a helpful path forward.
+  - **Tests:** component — blocked-delete message; merge requires typed confirmation; end-to-end — merge keeps
+    every game reachable under the target.
+
+- [ ] **P2-AD-08 — Tags**
+  - **Do:** Build `/tags`: table with game counts, create and edit in a dialog, merge duplicates, delete.
+  - **Where:** `features/tags/`, `app/(panel)/tags/`
+  - **Depends on:** Phase 1 building blocks; backend tags endpoints.
+  - **Done when:** tags can be created, renamed, merged and deleted.
+  - **Tests:** component — four states, duplicate name error, merge confirmation.
+
+### Games list and creation
+
+- [ ] **P2-AD-09 — Games list**
+  - **Do:** Build `/games` with columns: icon, title, type, categories, developer, active build version,
+    processing status, publication status, plays, created, updated, row actions. Filters: status, type,
+    category, processing status. Search. Bulk actions: publish, hide, archive, delete — each gated.
+  - **Where:** `features/games/`, `app/(panel)/games/page.tsx`
+  - **Depends on:** Phase 1 `DataTable`; backend games list endpoint.
+  - **Done when:** the list filters, sorts and pages on the server with state in the URL.
+  - **Tests:** component — four states, filter chips, bulk bar shows only allowed actions; end-to-end —
+    filter, open a game, press Back, and the same filtered page returns.
+
+- [ ] **P2-AD-10 — Create game**
+  - **Do:** Build `/games/new`: title, slug, integration method with one line of help each. On success open
+    the editor on the Builds tab (or Game configuration for an external URL).
+  - **Where:** `features/games/components/create-game-form.tsx`, `app/(panel)/games/new/`
+  - **Depends on:** P2-AD-09; backend create endpoint.
+  - **Done when:** a draft game is created and the editor opens.
+  - **Tests:** component — duplicate slug error with suggestion; method choice decides the landing tab.
+
+### Game editor
+
+- [ ] **P2-AD-11 — Game editor shell**
+  - **Do:** Build the editor layout: header with title, status badge, "View on site" when published, tab bar
+    with each tab as its own route, warning dot on tabs with missing required data, per-tab unsaved guard.
+    Only tabs built so far are shown.
+  - **Where:** `features/games/components/game-editor-shell.tsx`, `app/(panel)/games/[gameId]/layout.tsx`
+  - **Depends on:** P2-AD-10
+  - **Done when:** switching tabs with unsaved changes asks first; a missing game shows not-found.
+  - **Tests:** component — warning dots follow the checklist data; guard on tab switch; read-only mode
+    without `games.edit`.
+
+- [ ] **P2-AD-12 — Basic tab**
+  - **Do:** Form for title, slug, short and long description, developer name and website, publisher, release
+    date, language, categories with a primary, tags, age classification, licensing information and the
+    distribution-rights confirmation. Warn when changing the slug of a published game.
+  - **Where:** `features/games/components/game-basic-form.tsx`, `components/pickers/category-picker.tsx`
+  - **Depends on:** P2-AD-04, P2-AD-06, P2-AD-08, P2-AD-11
+  - **Done when:** all fields save and reload correctly.
+  - **Tests:** component — exactly one primary category; slug-change warning on published games; stale-update
+    dialog on `409`.
+
+- [ ] **P2-AD-13 — Media tab**
+  - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
+    video. Show the required size for each.
+  - **Where:** `features/games/components/game-media-form.tsx`
+  - **Depends on:** P2-AD-01, P2-AD-03, P2-AD-11
+  - **Done when:** media can be set, replaced, reordered and removed.
+  - **Tests:** component — screenshot reorder saves; removing an image updates the checklist.
+
+- [ ] **P2-AD-14 — Game configuration tab**
+  - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
+    from the HTML files found in the active build), aspect ratio, supported devices, orientation, fullscreen,
+    required browser permissions, runtime configuration, SDK capabilities, loading timeout. For external URL
+    games: URL field with **Check URL** and the per-line results.
+  - **Where:** `features/games/components/game-configuration-form.tsx`, `external-url-check.tsx`
+  - **Depends on:** P2-AD-11; backend runtime-config and URL-validation endpoints.
+  - **Done when:** an override of type and entry point is saved and used by the preview.
+  - **Tests:** component — each URL check failure shows its message from
+    [../game-management-flow.md](../game-management-flow.md); override survives reload; invalid aspect ratio rejected.
+
+- [ ] **P2-AD-15 — Content tab**
+  - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
+    key + action, reorderable).
+  - **Where:** `features/games/components/game-content-form.tsx`, `controls-editor.tsx`
+  - **Depends on:** P2-AD-01, P2-AD-04, P2-AD-11
+  - **Done when:** content saves and renders in the viewer.
+  - **Tests:** component — add, edit, reorder and remove control rows; empty rows are not saved.
+
+### Builds
+
+- [ ] **P2-AD-16 — Game build upload**
+  - **Do:** Build the build upload widget on Uppy multipart: ZIP file or whole folder (relative paths kept),
+    limits shown first, progress with speed and time left, Pause, Resume, Cancel, leave-page guard, automatic
+    resume after a dropped connection.
+  - **Where:** `components/upload/game-build-upload.tsx`, `features/game-builds/`
+  - **Depends on:** backend upload-session and multipart endpoints; storage CORS configured (platform step).
+  - **Done when:** a large ZIP uploads straight to storage, can be paused and resumed, and creates a build.
+  - **Tests:** component — non-ZIP and too-large files refused before upload; cancel calls the API; guard on
+    leaving. End-to-end — upload a real test build with a simulated connection drop and resume.
+
+- [ ] **P2-AD-17 — Build status panel and build detail**
+  - **Do:** Build the status panel (steps, current step text, progress, final cards for `READY`, `FAILED`,
+    `REJECTED`) with polling that stops at a final status, and the build detail page (detection summary, scan
+    result, file count and size, full log, Retry for `FAILED`).
+  - **Where:** `features/game-builds/components/build-status-panel.tsx`, `build-log.tsx`,
+    `app/(panel)/games/[gameId]/builds/[buildId]/`
+  - **Depends on:** P2-AD-16; backend build status endpoint.
+  - **Done when:** every failure case in [../game-management-flow.md](../game-management-flow.md) shows its
+    message and the right buttons.
+  - **Tests:** unit — final-status helper; component — one test per status and per failure message; `REJECTED`
+    never offers Retry; polling stops at final statuses.
+
+- [ ] **P2-AD-18 — Build history**
+  - **Do:** Build the version history table on the Builds tab: version, status, size, uploaded by, date,
+    Active tag, actions (preview, activate, delete inactive).
+  - **Where:** `features/game-builds/components/build-history-table.tsx`, `app/(panel)/games/[gameId]/builds/`
+  - **Depends on:** P2-AD-17
+  - **Done when:** the table reflects new uploads without a manual refresh.
+  - **Tests:** component — actions shown only for allowed statuses and permissions; the active build has no
+    Delete.
+
+- [ ] **P2-AD-19 — Private preview**
+  - **Do:** Build the preview screen: fetch a preview token, render the sandboxed frame on the preview
+    address through the shared game player, device switcher, fullscreen, reload, token refresh, player event
+    panel, "Private preview" banner. Allow the frame source in the CSP for this route only.
+  - **Where:** `features/game-builds/components/game-preview-frame.tsx`,
+    `app/(panel)/games/[gameId]/builds/[buildId]/preview/`
+  - **Depends on:** P2-AD-17; backend preview-token endpoint and preview serving; `packages/game-adapters`.
+  - **Done when:** a `READY` build plays in the preview; a build that is not `READY` cannot be previewed.
+  - **Tests:** component — messages from an unexpected origin are ignored; token refresh before expiry.
+    End-to-end — no admin cookie is sent to the game domain; a preview address without a token is refused.
+
+- [ ] **P2-AD-20 — Activate, roll back and delete builds**
+  - **Do:** Activate with confirm (worded as publish-version or rollback depending on the build's age);
+    Delete inactive build with confirm; refresh history and header.
+  - **Where:** `features/game-builds/`
+  - **Depends on:** P2-AD-18; backend activate and delete endpoints.
+  - **Done when:** the Active tag moves at once and the previous build stays in history.
+  - **Tests:** component — confirm wording for forward and back; `409` when another admin activated first.
+    End-to-end — spec scenarios 9 and 10.
+
+### Publication
+
+- [ ] **P2-AD-21 — Publish checklist and status actions**
+  - **Do:** Build the Publication tab: checklist with links to the tab that fixes each line; actions Publish,
+    Schedule (date-time in local time with zone shown), Cancel schedule, Send for review, Hide, Archive, each
+    with the confirm text from [../game-management-flow.md](../game-management-flow.md). Handle
+    `422 GAME_NOT_READY` by refreshing the checklist.
+  - **Where:** `features/games/components/publish-checklist.tsx`, `status-actions.tsx`, `schedule-dialog.tsx`
+  - **Depends on:** P2-AD-12 to P2-AD-15, P2-AD-20; backend publish, schedule, hide and archive endpoints.
+  - **Done when:** Publish is impossible until every required line is green, in the UI and on the server.
+  - **Tests:** unit — checklist lines from game data; component — Publish disabled while a line is missing;
+    `422` highlights the missing lines; only allowed transitions are offered for each status.
+
+- [ ] **P2-AD-22 — Duplicate, trash and restore**
+  - **Do:** Duplicate (new draft without builds). Soft delete with Undo toast. `/games/trash` with Restore and
+    Delete forever (typed confirmation).
+  - **Where:** `features/games/`, `app/(panel)/games/trash/`
+  - **Depends on:** P2-AD-09; backend duplicate, delete and restore endpoints.
+  - **Done when:** a deleted game can be restored with its builds; Delete forever removes it.
+  - **Tests:** component — Undo restores; typed confirmation enforced; gated by `games.delete`.
+
+- [ ] **P2-AD-23 — Dashboard additions**
+  - **Do:** Add real cards to the dashboard: games by status and the latest builds with their status.
+  - **Where:** `features/dashboard/`
+  - **Depends on:** P2-AD-09, P2-AD-17; backend counts endpoint.
+  - **Done when:** the numbers match the games list filters.
+  - **Tests:** component — four states; cards link to the filtered list.
+
+### End-to-end
+
+- [ ] **P2-AD-24 — Phase 2 end-to-end suite**
+  - **Do:** Add the admin-driven scenarios from [../testing.md](../testing.md): 2, 3, 4, 5, 6, 7, 9, 10,
+    11–12 (admin half), 13, 14, 15, 21, 22. Extend the role matrix with the Phase 2 routes. Accessibility
+    scan of every new screen.
+  - **Where:** `tests/e2e/admin/`, `tests/fixtures/`
+  - **Depends on:** all steps above; real test builds in `tests/fixtures/`.
+  - **Done when:** the suite passes in CI with real Unity WebGL, Phaser and HTML5 Canvas builds and an
+    authorised external URL.
+  - **Tests:** this step is the tests.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Publish checklist, build status helpers, slug handling, URL-check result mapping | Vitest |
+| Integration | Upload sessions, processing status, preview tokens and activation against the real API, Redis, worker and Garage (through the end-to-end environment) | Playwright |
+| End-to-end | Scenarios 2–7, 9–15, 21, 22; role matrix for Phase 2 routes; accessibility | Playwright |
+| Manual checks | Upload a large real Unity build on a slow connection; preview on a real phone; both themes | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] Each supported engine is marked verified only after its real build passed.
+- [ ] kyp docs updated: [../screens.md](../screens.md), [../game-management-flow.md](../game-management-flow.md),
+      [../roles-and-permissions.md](../roles-and-permissions.md), [../folder-structure.md](../folder-structure.md).
+
+## Docs to update when this plan is finished
+
+- [../game-management-flow.md](../game-management-flow.md) — replace "target design" with what was built; fix any message that changed.
+- [../security.md](../security.md) — the final sandbox and frame rules used by the preview.
+- [../decisions/README.md](../decisions/README.md) — status of AD-0006.
+- [../README.md](../README.md), [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P2-AD-24 (engine scenarios 3–5, 13, 14) | Real Unity WebGL, Phaser and HTML5 Canvas builds from the owner | 2026-12-04 |
+| P2-AD-24 (scenario 15) | An authorised external game URL from the owner | 2026-12-04 |
+| P2-AD-19 | Owner confirmation of AD-0006 and the game domain name | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

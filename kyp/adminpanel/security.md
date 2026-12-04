@@ -1,0 +1,220 @@
+# Admin Panel — Security
+
+Security rules for `apps/admin`. Project-wide security is in [../security.md](../security.md). Login,
+sessions and permission enforcement on the server are in
+[../backend/auth-and-permissions.md](../backend/auth-and-permissions.md).
+
+The admin panel is the most powerful part of Zappyo. Someone who controls an admin session controls the
+site. At the same time, admins look at **untrusted content every day**: uploaded games and text submitted by
+strangers. This file is about keeping those two facts apart.
+
+> **Status:** target design. Each rule is built in the phase named in the plans and checked again in
+> [Phase 8](./plans/phase-8-production-hardening.md).
+
+## 1. What we protect against
+
+| Threat | Example | Main protection |
+|---|---|---|
+| Stolen or guessed admin login | Password reuse, phishing | Strong password hashing and required two-factor (server); rate-limited login |
+| Session theft | Script reads the cookie | HTTP-only `__Host-` cookie; strict CSP; no third-party scripts |
+| Cross-site request forgery | Another site makes the admin's browser send a request | CSRF token + Origin check on every state-changing request |
+| Script injection through content | A developer submits a game description containing a script | Submitted text is rendered as plain text; rich text is sanitised; no raw HTML fields |
+| A malicious game attacking the admin | An uploaded build tries to read admin data during preview | Preview runs on the separate game domain in a sandboxed frame; admin cookies never go there |
+| Clickjacking | The panel is framed by another site | `frame-ancestors 'none'` |
+| A lower-privilege admin doing too much | A reviewer publishes a game | Permission check on every API route; the UI only mirrors it |
+| Leaking that the panel exists or what it contains | Search engines index admin URLs | `noindex` everywhere; no public links to the panel |
+| Abuse after a mistake | Nobody knows who changed a setting | Audit log of sensitive actions |
+
+## 2. Isolation on its own subdomain
+
+- The admin panel is a **separate app on its own subdomain**
+  ([AD-0001](./decisions/AD-0001-separate-next-app-on-its-own-subdomain.md)). It shares no code bundle, no
+  cookies and no login with the public site.
+- The admin session cookie is `__Host-zappyo_admin`: HTTP-only, Secure, SameSite=Lax, no `Domain`
+  attribute. The browser sends it **only** to the admin site, never to the public site or the game domain.
+- The admin browser calls the API at the same origin under `/api/*`
+  ([decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)), so there is no cross-origin
+  API access to configure or get wrong.
+- A player session can never open an admin route, and an admin session means nothing on the public site.
+- In production the admin subdomain can additionally be limited at the firewall (for example Cloudflare
+  access rules or an IP allowlist). That is decided in [../deployment.md](../deployment.md).
+
+## 3. Never indexed
+
+- Every response carries `X-Robots-Tag: noindex, nofollow, noarchive`.
+- The root layout also sets the robots meta tag.
+- The admin site serves a `robots.txt` that disallows everything.
+- No page of the public site links to the admin panel.
+- The login page shows nothing about the system: no version numbers, no hints about which accounts exist.
+
+## 4. Strict Content Security Policy
+
+The admin panel loads **nothing from third parties**: no ad code, no analytics tags, no fonts or scripts
+from a CDN. Fonts are self-hosted. This makes a strict policy possible.
+
+Target policy (exact values are finalised in Phase 1 and tested in Phase 8):
+
+| Directive | Value | Why |
+|---|---|---|
+| `default-src` | `'self'` | Deny by default |
+| `script-src` | `'self'` plus a per-request nonce | No inline scripts without the nonce, no `eval` |
+| `style-src` | `'self'` plus the nonce | Tailwind compiles to files |
+| `img-src` | `'self'`, the assets host, `data:`, `blob:` | Media previews and upload thumbnails |
+| `connect-src` | `'self'`, the storage upload host | API calls and direct multipart uploads |
+| `frame-src` | The game domain (preview subdomains) only | The game preview |
+| `frame-ancestors` | `'none'` | The panel can never be framed |
+| `form-action` | `'self'` | Forms post only to us |
+| `base-uri` | `'none'` | No base tag tricks |
+| `object-src` | `'none'` | No plugins |
+
+Other headers on every response: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, and
+`Cache-Control: no-store` on all panel pages.
+
+**Ad code never runs in the admin panel.** Ad settings screens show identifiers and switches. To see how a
+placement looks, the admin opens the public site.
+
+## 5. Session and idle timeout
+
+- The session is created and owned by the server. The browser holds only the opaque cookie.
+- Idle timeout and maximum lifetime are enforced by the server. The UI warns before the idle limit and shows
+  a **Sign in again** dialog on `401` without losing unsaved input. See
+  [roles-and-permissions.md](./roles-and-permissions.md).
+- Nothing sensitive is kept in `localStorage` or `sessionStorage`: no tokens, no personal data, no drafts of
+  submitted content. Only UI preferences (theme, sidebar state, page size).
+- Signing out clears the in-memory query cache.
+- Changing a password or resetting two-factor signs out the account's other sessions.
+- Admins can see and end their own sessions on `/account`.
+
+## 6. CSRF
+
+- Every `POST`, `PATCH`, `PUT` and `DELETE` sends the `X-CSRF-Token` header. The API also checks the `Origin`
+  header. Both rules are in [../api-design.md](../api-design.md).
+- The token is tied to the session and delivered with the session data. The API client adds it
+  automatically; no feature code handles it.
+- A `403 CSRF_FAILED` answer makes the client fetch a fresh token once and tell the user to try again. It
+  never retries a state-changing request silently.
+- `GET` requests never change anything, so links and image tags cannot trigger actions.
+
+## 7. Rendering untrusted content safely
+
+Content is **untrusted** when it was written by someone outside the team: developer submissions, contact
+messages, game reports, external URLs, file names inside an uploaded ZIP, processing logs that echo file
+names.
+
+| Content | How the admin panel shows it |
+|---|---|
+| Submission text, contact messages, report text | As plain text. React escapes it. Line breaks are kept with CSS, not HTML. |
+| Links submitted by outsiders (developer website, demo URL) | Shown as text with a separate "Open" button. Opens in a new tab with `rel="noopener noreferrer nofollow"`. Only `http` and `https` are made clickable. |
+| Images submitted by outsiders | Shown only after the server has re-encoded them. Never loaded from an outside URL. |
+| File names and paths from a ZIP | Plain text in a monospace list. Never used to build a link or a path on the client. |
+| Processing and scan logs | Plain text in a `<pre>` block. |
+| Rich text written by admins (pages, posts, descriptions) | Rendered only through the one sanitised viewer component. |
+| Emails to developers | Built from server-side templates. Admin-typed text is inserted as text, not HTML. |
+
+Hard rules:
+
+- `dangerouslySetInnerHTML` is allowed in exactly one file: the sanitised rich-text viewer. An ESLint rule
+  forbids it everywhere else.
+- Rich text is sanitised on the server before it is stored **and** in the viewer before it is shown.
+- Never build HTML strings in feature code.
+
+## 8. Previewing untrusted games
+
+Uploaded games are executable content from strangers. Malware scanning helps but is never trusted alone.
+
+- The preview loads the build from `https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/…` — a different
+  registered domain from the admin site. The browser treats it as a different site: **no admin cookie is
+  ever sent there**, and the game cannot read the admin page
+  ([decision 0005](../decisions/0005-game-isolation-subdomain-per-game.md),
+  [AD-0006](./decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md)).
+- Access to an unpublished build needs a **short-lived signed preview token** issued by the API to an admin
+  with `games.preview`. The token is valid for one build only and expires quickly.
+- The frame uses the `sandbox` attribute with the smallest set of allowances the game player needs. It never
+  allows top-level navigation of the admin page, and it limits popups and downloads the same way the public
+  player does. The exact attribute list is defined once in
+  [../frontend/game-player.md](../frontend/game-player.md) and reused here.
+- The frame gets a restrictive `allow` (Permissions Policy) list: only what the game configuration grants.
+- Messages from the game arrive through `postMessage`. The admin page accepts a message only if its origin
+  is the expected preview origin and its source is the preview frame, and validates its shape with the
+  shared schema. It never sends session data, tokens or admin information to the game.
+- The preview screen is the **only** admin route whose CSP allows a frame, and only from the game domain.
+- Admins are told on screen that the preview is untrusted content.
+
+## 9. No unrestricted script injection through CMS or ad fields
+
+- There is **no "custom HTML", "custom script" or "head code" field** anywhere in the admin panel.
+- The rich text editor has no raw HTML mode. Its allowed elements are a fixed list (headings, paragraphs,
+  lists, links, images from the media library, tables, emphasis). Embeds are limited to an allowlist if ever
+  added, by a decision record.
+- Ad providers are configured through **typed fields** (publisher id, unit id, format, switches). Each field
+  is validated against a pattern by the shared schema. The reviewed provider adapter builds the actual ad
+  tag. An admin cannot paste an ad snippet.
+- Analytics and Search Console integrations take **identifiers only**, validated by pattern.
+- `ads.txt` and robots rules are plain text with a validator. They are served as text files and never
+  rendered as HTML.
+- External game URLs are validated by the API (HTTPS, allowed domain, embeddable) before they can be saved.
+
+## 10. Secrets in the UI
+
+- Secret settings (SMTP password, provider API credentials) are **write-only** in the UI. The API never
+  returns them. The field shows "Saved" and a **Replace** button.
+- Secrets are never logged by the client, never put in URLs, and never stored in the query cache.
+- The public settings endpoint is a different endpoint with a different schema, so a secret cannot leak to
+  the public site by mistake.
+
+## 11. Audit trail
+
+The API records sensitive actions; the admin panel shows them on `/system/audit-log` to users with
+`audit-logs.view`. The UI's duties:
+
+- Send a **reason** when the API asks for one (reject submission, delete forever, emergency ads off, reset
+  another admin's two-factor).
+- Never offer a way to edit or delete audit entries.
+
+Actions that must always appear in the audit log:
+
+| Area | Actions |
+|---|---|
+| Access | Sign-in, failed sign-in, sign-out, password change, two-factor enrol and reset, session ended by an admin |
+| Admin users | Create, disable, enable, role changes, role permission changes |
+| Games | Create, publish, schedule, hide, archive, delete, restore, delete forever |
+| Builds | Upload, activate (publish or rollback), delete, preview token issued |
+| Submissions | Approve, reject, request changes, convert to draft |
+| Content | Publish and unpublish of pages and posts, restore revision |
+| SEO | Robots and indexing changes, redirects |
+| Ads | Provider enable/disable, credential replace, emergency switch, ads.txt change, consent settings |
+| System | Any settings change, feature flag change, maintenance mode |
+
+## 12. Upload authorisation
+
+- The browser cannot upload anything without an **upload session** created by the API. Creating one needs
+  the right permission (`builds.upload`, `media.manage`, or the permission of the form using the image field).
+- The API issues signed URLs that are valid only for that session, that storage key and a short time. The
+  key is chosen by the server. The client cannot choose where a file lands.
+- Uploads go to the **private quarantine** area. Nothing uploaded is publicly reachable until the server has
+  processed and approved it.
+- Size and type limits are checked in the UI for a good experience and **enforced by the server** for safety.
+- Storage credentials never reach the browser. Only short-lived signed URLs do.
+- Cancelling an upload tells the API, which removes the uploaded parts.
+
+## 13. Other rules
+
+- **Dependencies:** the admin app follows the project dependency rules and the vulnerability scan in CI.
+- **Error messages** never show stack traces, SQL, storage keys or internal host names. They show a plain
+  message and the request id.
+- **Source maps** are not served publicly in production.
+- **Development helpers** (the `/api` rewrite in `next.config.ts`, any debug panel) are switched off in
+  production builds.
+- **Clipboard and downloads:** exporting data (CSV) is an explicit action that needs the view permission of
+  that data; exports never include secrets.
+
+## 14. Security checklist for a new admin screen
+
+- [ ] The page calls `requirePermission`, and every API call it makes is permission-checked on the server.
+- [ ] No outside text is rendered as HTML.
+- [ ] No new third-party script, font, image host or frame source.
+- [ ] No secret is shown, logged or cached.
+- [ ] Destructive actions confirm, and send a reason when required.
+- [ ] Nothing sensitive is written to browser storage.
+- [ ] If it embeds a game, it uses the shared preview frame component and nothing else.

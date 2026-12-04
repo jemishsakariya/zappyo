@@ -1,0 +1,170 @@
+# Jobs and Worker
+
+Everything slow runs in the worker, not in an API request. The worker is a separate process (`apps/worker`)
+that takes jobs from BullMQ queues stored in Redis.
+
+> **Status:** planned. The worker skeleton is built in Phase 1. Jobs are added by the phase that needs them.
+
+## 1. Why a worker
+
+- A request must answer fast. Processing a 500 MB game, resizing images or talking to a slow mail server
+  cannot happen inside it.
+- A job can be retried safely when storage, the database or the mail server has a bad moment.
+- The worker can be moved to its own server later without changing the API.
+
+## 2. Queues
+
+| Queue | Used for | Concurrency (default) | Notes |
+|---|---|---|---|
+| `game-processing` | Build processing and file operations on builds | 2 | Heavy on disk and CPU. Kept low on one server. |
+| `media-processing` | Image variants | 4 | CPU-bound (sharp) |
+| `email` | Sending email | 5 | Rate limited to respect the SMTP provider |
+| `analytics` | Event buffer flush, daily summaries, trending | 1 | One at a time so summaries never overlap |
+| `maintenance` | Scheduled publishing, cleanup, cache refresh, retention | 2 | Mostly repeatable jobs |
+
+Concurrency is configuration. Each queue has its own BullMQ worker so a slow game build never delays an email.
+
+## 3. Rules every job follows
+
+These repeat the rules in [conventions.md](./conventions.md), because they matter most here.
+
+1. Defined with `defineJob()`. Payload validated by a Zod schema from `packages/validation/src/jobs/`.
+2. The payload carries **ids only**. The job loads fresh data itself.
+3. **Idempotent.** The job checks the current state first and does nothing if the work is already done.
+4. **Stable job id** so the same work cannot be queued twice.
+5. Recoverable errors are thrown and retried with exponential backoff. Permanent errors are saved on the
+   record and not retried.
+6. When all attempts are used, the job stays in the failed set, is logged at `error`, and the record it
+   worked on shows the failure.
+7. Every job has a timeout.
+8. Every log line carries `jobId`, `jobName` and the `requestId` of the request that created it.
+
+Default retention: completed jobs are removed after 24 hours or 1,000 jobs; failed jobs are kept for 14 days.
+
+## 4. Jobs
+
+### Queue `game-processing`
+
+| Job | Payload | Job id | Attempts / backoff | What it does and updates |
+|---|---|---|---|---|
+| `process-build` | `{ buildId }` | `process-build:{buildId}` | 5 / exponential from 30 s | Runs the staged pipeline in [game-pipeline.md](./game-pipeline.md). Updates `game_builds.status`, `processing_stage`, `progress_percent`, `processing_log`, results or error. Timeout 60 minutes. |
+| `apply-build-headers` | `{ buildId }` | `apply-build-headers:{buildId}` | 5 / exponential from 30 s | Rewrites stored headers of a build after its runtime config changed. Purges affected URLs from the CDN. |
+| `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | Deletes the build's prefix and manifest. Sets `files_deleted_at`. Refuses if the build is active. |
+| `check-external-url` | `{ gameId }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | Validates an external game URL. Updates the game's external check fields. |
+| `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file, without publishing anything. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
+| `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | After an emergency disable: purges the game's cached HTML from the CDN. |
+
+### Queue `media-processing`
+
+| Job | Payload | Job id | Attempts / backoff | What it does and updates |
+|---|---|---|---|---|
+| `process-image` | `{ mediaAssetId }` | `process-image:{mediaAssetId}` | 4 / exponential from 5 s | Checks the file really is an image, strips metadata, creates WebP and AVIF variants at fixed widths, stores them, fills `width`, `height`, `variants`, sets status `READY` or `FAILED`. |
+| `delete-media-files` | `{ mediaAssetId }` | `delete-media-files:{mediaAssetId}` | 5 / exponential from 1 min | Deletes all variants of a hard-deleted asset. |
+
+### Queue `email`
+
+| Job | Payload | Job id | Attempts / backoff | What it does and updates |
+|---|---|---|---|---|
+| `send-email` | `{ template, to, variables, dedupeKey }` | `send-email:{dedupeKey}` | 6 / exponential from 1 min | Renders the template and sends it through SMTP with Nodemailer. `dedupeKey` (for example `submission-approved:{submissionId}`) stops the same email going out twice. |
+
+Email templates (added by the phase that needs them): admin invite, admin password reset, player email
+verification, player password reset, submission email verification, submission received, changes requested,
+submission approved, submission rejected, contact message received (to staff), new submission (to staff),
+test email.
+
+Email is always sent from the worker, never from an API request, so a slow mail server cannot delay anyone.
+
+### Queue `analytics`
+
+| Job | Payload | Job id | Attempts / backoff | What it does and updates |
+|---|---|---|---|---|
+| `flush-event-buffer` | `{}` | repeatable | 3 / fixed 10 s | Moves buffered events from Redis into `analytics_events` in bulk. |
+| `rollup-daily-statistics` | `{ date }` | `rollup:{date}` | 5 / exponential from 1 min | Rebuilds the daily summary rows for one date from raw events. Safe to rerun: it replaces that date's rows. Adds the day's plays to `games.plays_count` exactly once. |
+| `compute-trending` | `{}` | repeatable | 3 / exponential from 1 min | Recalculates `trending_score` and `popularity_score` for published games. |
+| `fetch-ad-reports` | `{ providerId, date }` | `ad-report:{providerId}:{date}` | 5 / exponential from 5 min | Pulls provider-reported numbers into `ad_reporting_snapshots`. **Blocked** until providers approve the site. |
+
+### Queue `maintenance`
+
+| Job | Payload | Job id | Attempts / backoff | What it does and updates |
+|---|---|---|---|---|
+| `publish-scheduled-content` | `{}` | repeatable | 3 / fixed 30 s | Publishes games, pages and posts whose `scheduled_publish_at` has passed. Uses the same service functions and rules as a manual publish. |
+| `revalidate-web-cache` | `{ tags }` | none (each call is kept) | 8 / exponential from 2 s | Calls the website's revalidate endpoint with the tags. See [caching.md](./caching.md). |
+| `cleanup-upload-sessions` | `{}` | repeatable | 3 | Aborts and deletes expired upload sessions and their files. Deletes quarantine files past retention. |
+| `cleanup-expired-sessions` | `{}` | repeatable | 3 | Deletes old expired sessions and used or expired tokens. |
+| `purge-inactive-builds` | `{}` | repeatable | 3 | Queues `delete-build-files` for inactive builds beyond the retention count. |
+| `purge-soft-deleted` | `{}` | repeatable | 3 | Hard-deletes rows in the bin past the retention period, with their files. |
+| `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
+| `check-external-urls` | `{}` | repeatable | 3 | Queues `check-external-url` for each published external game. |
+| `measure-storage-usage` | `{}` | repeatable | 3 | Sums bucket sizes for the dashboard. |
+| `cleanup-temp-files` | `{}` | repeatable | 3 | Removes worker temp folders left behind by crashes. |
+
+## 5. Scheduled (repeatable) jobs
+
+Registered once at worker start by `common/scheduler.ts`. Times are UTC and configurable.
+
+| Job | Schedule (default) |
+|---|---|
+| `flush-event-buffer` | Every 10 seconds |
+| `publish-scheduled-content` | Every minute |
+| `compute-trending` | Every 30 minutes |
+| `rollup-daily-statistics` (today so far) | Every hour |
+| `rollup-daily-statistics` (yesterday, final) | Daily at 00:20 |
+| `cleanup-upload-sessions` | Every hour |
+| `cleanup-temp-files` | Every hour |
+| `cleanup-expired-sessions` | Daily at 03:00 |
+| `purge-inactive-builds` | Daily at 03:30 |
+| `purge-soft-deleted` | Daily at 04:00 |
+| `purge-old-analytics-events` | Daily at 04:30 |
+| `check-external-urls` | Daily at 05:00 |
+| `measure-storage-usage` | Every 6 hours |
+| `fetch-ad-reports` (blocked) | Daily, once enabled |
+
+Rules for repeatable jobs:
+
+- Registering is idempotent: starting two workers does not create two schedules.
+- Each repeatable job is safe if it runs late, twice, or overlaps with a manual run.
+- A repeatable job that finds a lot of work does a bounded batch and lets the next run continue.
+
+## 6. How the API adds a job
+
+- The API never imports worker code. It uses typed producer functions in `apps/api/src/common/queues/`, for
+  example `enqueueProcessBuild(buildId, requestId)`.
+- Producers validate the payload with the same schema the worker uses.
+- A job that depends on a database change is added **after** the transaction commits. Because every job
+  checks state first, a job that arrives for a record that is not ready simply ends.
+- If Redis is down, the API request that needed the job fails with `503`, except for analytics events, which
+  are dropped and counted.
+
+## 7. Graceful shutdown
+
+On `SIGTERM` (every deploy):
+
+1. Stop taking new jobs.
+2. Let running jobs finish, up to a time limit (default 60 seconds).
+3. Long jobs (`process-build`) check for shutdown between stages and between file batches. They save their
+   stage and stop cleanly, so the next worker continues.
+4. Close queue, Redis, database and storage connections.
+5. Exit. Anything still running is picked up again by BullMQ's stalled-job check.
+
+The API shuts down the same way: stop accepting connections, finish in-flight requests, close connections.
+
+## 8. Watching the queues
+
+- Queue sizes, failed counts and the age of the oldest waiting job are returned by the dashboard endpoint
+  (Phase 7) and logged regularly.
+- Failed `process-build` jobs show on the admin dashboard as failed uploads with their reason and a retry
+  button.
+- A queue dashboard tool for developers may be added in development only. It is never exposed in production
+  without admin login.
+- Alerts on queue depth come with monitoring, before public launch
+  ([decision 0011](../decisions/0011-monitoring-and-ad-reports-come-later.md)).
+
+## 9. Checklist for a new job
+
+- [ ] Payload schema in `packages/validation/src/jobs/`.
+- [ ] Defined with `defineJob()`; queue, attempts, backoff, timeout chosen on purpose.
+- [ ] Stable job id.
+- [ ] Idempotent: tested by running it twice.
+- [ ] Permanent failures saved on the record; no silent failures.
+- [ ] Typed producer in the API if the API adds it.
+- [ ] Listed in this file.

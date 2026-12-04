@@ -1,0 +1,216 @@
+# Admin Panel — Conventions
+
+Admin-specific code rules. They add to the root [../conventions.md](../conventions.md) and never replace it.
+
+The admin panel has about sixty screens. They must all feel like one product and be built the same way.
+So there is **one pattern for lists, one for forms and one for destructive actions.** Learn these three and
+you can read any screen.
+
+## 1. Data fetching
+
+- **All calls go through one client:** `services/api-client.ts`. No `fetch` anywhere else.
+- The client:
+  - calls the same origin under `/api/v1/admin/…`, with cookies included;
+  - adds the `X-CSRF-Token` header to every `POST`, `PATCH`, `PUT` and `DELETE`;
+  - unwraps `{ data, meta }` on success;
+  - turns `{ error }` into a thrown `ApiError` with `code`, `message`, `details`, `requestId` and `status`;
+  - on `401 UNAUTHENTICATED`, sends the user to the login screen and remembers where they were.
+- **Responses are typed from the shared Zod schemas** in `@zappyo/validation`. Never write a response type by hand.
+- **Server state lives in the query cache** (see
+  [AD-0007](./decisions/AD-0007-tanstack-query-for-server-state.md)). Do not copy server data into `useState`.
+- **Query keys** are built by one small factory per feature, so invalidation is predictable:
+
+```ts
+export const categoryKeys = {
+  all: ['categories'] as const,
+  list: (params: CategoryListParams) => ['categories', 'list', params] as const,
+  detail: (categoryId: string) => ['categories', 'detail', categoryId] as const,
+};
+```
+
+- After a successful change, invalidate the keys the change affects. Do not patch the cache by hand unless a
+  plan step asks for an optimistic update.
+- The UI switches on `error.code`, never on `error.message`.
+
+## 2. The list-screen pattern
+
+Every list screen uses the shared `DataTable` from `components/data-table`.
+
+Rules:
+
+1. **Pagination, sorting, filtering and search are done by the server.** The table never loads "everything".
+2. **Table state lives in the URL** ([AD-0003](./decisions/AD-0003-table-state-lives-in-the-url.md)):
+   `?page=2&pageSize=24&sort=-updatedAt&status=PUBLISHED&q=racing`. This makes links shareable and the Back
+   button work. Use the `useUrlTableState` hook; do not read `searchParams` by hand.
+3. The query parameters match the API rules in [../api-design.md](../api-design.md) exactly, so the URL state
+   can be passed straight to the list endpoint after validation.
+4. Changing a filter or the search text resets `page` to 1. Search input is debounced (300 ms).
+5. Columns are defined in `<feature>.columns.tsx`. A column says: header, how to render the cell, whether it
+   can be sorted.
+6. **Row actions** sit in a menu at the end of the row. The most common action is also the row click (open
+   the editor).
+7. **Bulk actions** appear in a bar when rows are selected. Selection covers the current page only.
+8. Every list has the four states: skeleton rows while loading, the table, an empty state (different text
+   for "nothing yet" and "no results for these filters"), and an error state with a Retry button.
+
+```tsx
+/** Categories list screen. */
+export function CategoriesScreen() {
+  const tableState = useUrlTableState(CategoryListQuerySchema);
+  const categories = useCategories(tableState.params);
+  const canManage = useCan('categories.manage');
+
+  return (
+    <PageShell
+      title="Categories"
+      primaryAction={canManage && <LinkButton href={routes.categories.new()}>New category</LinkButton>}
+    >
+      <DataTable
+        columns={categoryColumns}
+        query={categories}
+        state={tableState}
+        emptyTitle="No categories yet"
+        emptyHint="Create the first category to group your games."
+      />
+    </PageShell>
+  );
+}
+```
+
+## 3. The form pattern
+
+Every create and edit form uses React Hook Form with the **same Zod schema the API uses**
+([decision 0006](../decisions/0006-zod-schemas-are-the-single-contract.md),
+[AD-0004](./decisions/AD-0004-one-form-pattern-with-stale-update-handling.md)).
+
+Rules:
+
+1. `useForm` gets its resolver from the shared schema (`CreateCategorySchema`, `UpdateCategorySchema`).
+   Never write a second set of validation rules in the admin app.
+2. Use the shared field components from `components/form` (`TextField`, `SlugField`, `SelectField`,
+   `SwitchField`, `RichTextField`, `MediaField`, …). They handle the label, hint, error text and
+   accessibility wiring.
+3. **Save feedback is always the same:**
+
+   | Moment | What the user sees |
+   |---|---|
+   | Nothing changed | Save button disabled |
+   | Changed, not saved | Save button enabled, "Unsaved changes" text in the action bar |
+   | Saving | Button shows a spinner and "Saving…", fields stay editable but cannot be submitted twice |
+   | Saved | Toast "Saved", the form resets to the saved values |
+   | Validation error from the server | Field errors placed on the right fields from `error.details`, focus moves to the first one |
+   | Other error | An error banner above the form with the message and the request id |
+
+4. **Unsaved-changes guard.** If the form is dirty and the user navigates away, closes the tab or switches
+   tab inside the game editor, ask before losing the changes. Use `useUnsavedGuard(form)`.
+5. **Stale updates.** An edit form sends the `updatedAt` it loaded. If the API answers `409 STALE_UPDATE`,
+   show the stale-update dialog: "Someone else saved this while you were editing." The user can
+   **reload** (lose their changes) or **copy their changes** and reload. Never overwrite silently.
+6. Slugs are generated from the title until the user edits the slug by hand. After the item is published,
+   changing a slug shows a warning that a redirect will be created.
+7. Create and edit use the **same form component** with a `mode` prop. Do not build two forms.
+8. Long forms are split into sections, or into tabs for the game editor. Each tab saves on its own.
+9. Fields the user may not edit (no permission) are shown read-only, not hidden, so the screen still makes
+   sense.
+
+## 4. The destructive-action pattern
+
+A destructive action is anything hard to undo: delete, archive, unpublish, merge, activate a different build,
+reject a submission, turn all ads off.
+
+Rules:
+
+1. **Always confirm** with the shared `ConfirmDialog`. The dialog says exactly what will happen and to which
+   item, in plain words: "Hide 'Car Racing'? It will disappear from the website right away."
+2. The confirm button names the action ("Hide game"), never just "OK". Dangerous confirms use the danger style.
+3. **High-impact actions need typing** the item name or the word shown: permanent delete, merge, emergency
+   ad disable.
+4. **Soft delete where the data model allows.** Deleted games, pages and posts go to a Trash view and can be
+   restored. After a soft delete, the toast offers **Undo** for a few seconds.
+5. Things that cannot be undone say so in the dialog: "This cannot be undone."
+6. If the API refuses (for example, a category still has games), show the reason and the way forward
+   ("Move its 12 games to another category first"), not just "Error".
+7. Every destructive action is recorded in the audit log by the API. The UI does not need to do anything
+   extra, but it must send the reason when the API asks for one.
+
+## 5. Permission gating
+
+Permission names come from the canonical list in
+[../backend/auth-and-permissions.md](../backend/auth-and-permissions.md). Details of what each one unlocks
+are in [roles-and-permissions.md](./roles-and-permissions.md).
+
+| Tool | Use it for |
+|---|---|
+| `requirePermission('games.edit')` | In a page file (server). Redirects to `/no-access` if the user lacks it. |
+| `useCan('games.publish')` | In a component. Returns a boolean. |
+| `<Can permission="games.delete">…</Can>` | Wrap a button or section that should disappear. |
+| `permission` field in `lib/navigation.ts` | Hides a sidebar item. |
+
+Rules:
+
+- **Hide actions the user cannot do.** Do not show a button that will always fail.
+- **Never rely on hiding.** If the API answers `403`, show the "not allowed" message and do not retry.
+- Do not check role names in code (`if (role === 'Super Admin')`). Always check a permission.
+
+## 6. Toasts and messages
+
+- Success: a short toast, past tense, names the thing: "Category saved", "Build activated".
+- Failure of an action the user just took: a toast with the message, plus "Details" showing the request id.
+- Failure to load a screen: the error state inside the page, not a toast.
+- Long-running work (build processing) is never a toast. It has its own visible status area.
+- Messages never contain stack traces or internal ids other than the request id.
+
+## 7. The four states
+
+Every screen and every panel that loads data must build all four:
+
+| State | Component | Rule |
+|---|---|---|
+| Loading | `TableSkeleton`, `FormSkeleton`, `CardSkeleton` | Same shape as the real content, so nothing jumps |
+| Success | The real content | — |
+| Empty | `EmptyState` | Says what this is, why it is empty, and offers the next action if the user is allowed |
+| Error | `ErrorState` | Plain message, Retry button, request id |
+
+## 8. Other rules
+
+- **Routes are never typed as strings.** Use `routes.games.edit(gameId)` from `lib/routes.ts`.
+- **Status values are never typed as strings in JSX.** Use `<StatusBadge kind="game" value={game.status} />`.
+- **Dates** are shown in the admin's local time with the shared date formatter. The API always sends UTC.
+- **Polling** (build status) uses the query hook's refetch interval and stops at a final status
+  (`READY`, `FAILED`, `REJECTED`). No hand-written timers.
+- **Heavy parts are loaded on demand:** TipTap, Recharts and Uppy are imported lazily on the screens that
+  need them.
+- **No third-party scripts** are ever added to the admin app. See [security.md](./security.md).
+- **Submitted or uploaded text** is rendered as plain text unless it passed the sanitiser. Never use
+  `dangerouslySetInnerHTML` outside the one sanitised rich-text viewer.
+
+## 9. A short readable example
+
+One save hook, written the way all of them should be.
+
+```ts
+/** Saves an existing category. Refreshes the list and the detail on success. */
+export function useUpdateCategory(categoryId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpdateCategoryInput) => updateCategory(categoryId, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: categoryKeys.all });
+      toast.success('Category saved');
+    },
+    // Errors are handled by the form: field errors, stale-update dialog or error banner.
+  });
+}
+```
+
+## 10. Checklist for a new admin screen
+
+- [ ] Listed in [screens.md](./screens.md) with route, permission and phase.
+- [ ] Page file is thin and calls `requirePermission`.
+- [ ] List uses `DataTable` with URL state; form uses the shared form pattern.
+- [ ] Destructive actions use `ConfirmDialog`.
+- [ ] Loading, success, empty and error states exist.
+- [ ] Buttons and sidebar item are gated by permission.
+- [ ] Works with the keyboard; focus is visible; labels exist.
+- [ ] Tests from the plan step are written and pass.

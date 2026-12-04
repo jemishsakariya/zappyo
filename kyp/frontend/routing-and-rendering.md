@@ -1,0 +1,186 @@
+# Routing and Rendering
+
+Every public URL of Zappyo: how it is rendered, how it is cached, what data it needs, whether search engines
+may index it, and which phase builds it.
+
+> **Status:** target design. Nothing is built yet. Add a row here in the same commit that adds a route.
+
+## 1. Rendering modes
+
+| Mode | Meaning | We use it for |
+|---|---|---|
+| **Static + on-demand refresh (ISR)** | The page is rendered once, cached, and re-rendered in the background when its cache tags are refreshed or its time limit passes. | Almost every public page |
+| **Dynamic (SSR)** | Rendered on each request. | Search results; pages that depend on the query in ways we do not want to cache |
+| **Client island** | A small client component inside a server-rendered page. | Anything that depends on the visitor or the device |
+| **Client page** | The shell is server-rendered; the list is filled in the browser. | Favorites, recently played |
+
+Rules:
+
+- No public page is a client-only single-page app. Game descriptions, categories, navigation and blog text
+  are always in the server HTML.
+- Pages never read cookies during rendering, so they stay cacheable. Visitor-specific parts are islands.
+- The exact Next.js 16 caching API used to implement "static + on-demand refresh" is chosen in Phase 1
+  (step P1-FE-07) and recorded here.
+
+## 2. Cache tags
+
+The website caches API data with tags. After an admin action, the API calls the website's internal
+revalidation endpoint with the tags to refresh ([../backend/caching.md](../backend/caching.md) lists which
+action refreshes which tags). Tag names are built in `apps/web/lib/cache-tags.ts`.
+
+| Tag | Covers |
+|---|---|
+| `settings` | Site name, logo, default theme, feature switches |
+| `navigation` | Header, sidebar and footer menus |
+| `home` | Homepage sections and their game lists |
+| `games` | Every list of games (new, popular, trending, all, search suggestions) |
+| `game:{slug}` | One game page |
+| `categories` | The list of categories (sidebar, popular categories) |
+| `category:{slug}` | One category page |
+| `tags` | The list of tags |
+| `tag:{slug}` | One tag page |
+| `collections` | The list of collections |
+| `collection:{slug}` | One collection page |
+| `pages` | The list of CMS pages |
+| `page:{slug}` | One CMS page |
+| `blog` | Blog lists |
+| `blog-post:{slug}` | One blog post |
+| `faqs` | Global FAQ |
+| `ads` | Ad providers and placements |
+| `seo` | SEO defaults, robots rules, redirects, verification codes |
+
+A safety time limit is also set on every cached fetch (for example 1 hour for lists, 24 hours for single
+pages), so a missed refresh heals itself.
+
+### The internal revalidation endpoint
+
+- Path: `/internal/revalidate` on the website. It is **not** under `/api`, because `/api/*` is sent to the
+  backend by the reverse proxy.
+- Only the API may call it, over the private network, with a shared secret header. The reverse proxy blocks
+  `/internal/*` from the public internet.
+- Body: a list of tags. It refreshes each tag and answers with the list it refreshed.
+
+## 3. Route table
+
+"Index" says whether search engines may index the page. Full rules: [seo.md](./seo.md).
+
+### Catalog
+
+| URL | Mode | Cache tags | Data needed | Index | Phase |
+|---|---|---|---|---|---|
+| `/` | Static + refresh. "Continue playing" is an island. | `home`, `games`, `categories`, `settings`, `navigation` | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
+| `/games` | Static + refresh per page and sort | `games` | Paginated published games | Yes (page 1 and following pages; sort variants canonical to the default) | 3 |
+| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}`, `games`, `ads` | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex | 2 (minimal), 3 (full) |
+| `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `categories` | Category, its tags, paginated games, FAQs | Yes, when the category is indexable | 3 |
+| `/tag/{slug}` | Static + refresh per page and sort | `tag:{slug}`, `games` | Tag, paginated games | Only when the tag is marked indexable | 3 |
+| `/collection/{slug}` | Static + refresh | `collection:{slug}`, `games` | Collection, its games in order | Yes | 3 |
+| `/new-games` | Static + refresh per page | `games` | Paginated games, newest first | Yes | 3 |
+| `/popular-games` | Static + refresh per page | `games` | Paginated games by plays | Yes | 3 |
+| `/trending-games` | Static + refresh per page | `games` | Paginated games by trend score | Yes | 3 |
+| `/search?q=` | Dynamic | none | Search results | **No** (`noindex, follow`) | 3 |
+
+### Personal (never indexed)
+
+| URL | Mode | Data needed | Index | Phase |
+|---|---|---|---|---|
+| `/favorites` | Client page | Favorite ids from the device or the account, then the game cards | No | 3 |
+| `/recently-played` | Client page | Recent ids from the device or the account, then the game cards | No | 3 |
+| `/login` | Static shell + form island | — | No | 3 |
+| `/register` | Static shell + form island | — | No | 3 |
+| `/account` | Dynamic, needs a player session | Player profile and preferences | No | 3 |
+
+`/login`, `/register` and `/account` exist only when player registration is turned on in settings.
+Otherwise they return 404 and the "Log in" button is hidden.
+
+### Content
+
+| URL | Mode | Cache tags | Data needed | Index | Phase |
+|---|---|---|---|---|---|
+| `/blog` | Static + refresh per page | `blog` | Paginated published posts | Yes | 4 |
+| `/blog/{slug}` | Static + refresh | `blog-post:{slug}`, `blog` | Post, author, related posts | Yes, unless set to noindex | 4 |
+| `/blog/category/{slug}` | Static + refresh per page | `blog` | Blog category, paginated posts | Yes, when it has posts | 4 |
+| `/faq` | Static + refresh | `faqs` | Global FAQ groups | Yes | 4 |
+| `/{slug}` (CMS pages: `/about-us`, `/privacy-policy`, `/terms-and-conditions`, …) | Static + refresh | `page:{slug}`, `pages` | CMS page | Yes, unless set to noindex | 4 |
+| `/contact-us` | Static + refresh, form island | `page:contact-us`, `settings` | Page text, inquiry types | Yes | 6 |
+| `/submit-game` | Static + refresh, form island | `page:submit-game`, `faqs`, `settings` | Page text, developer FAQs, allowed game types, size limits, submissions on/off | Yes | 6 |
+| `/submit-game/verify` | Dynamic | none | Email verification token result | No | 6 |
+
+### System
+
+| URL | Mode | Notes | Phase |
+|---|---|---|---|
+| `/robots.txt` | Static + refresh (`seo`) | Built from SEO settings | 4 |
+| `/sitemap.xml` | Static + refresh | Sitemap index | 4 |
+| `/sitemaps/{name}.xml` | Static + refresh | Child sitemaps: games, categories, tags, collections, pages, blog | 4 |
+| `/ads.txt` | Static + refresh (`ads`) | Text managed by admins | 5 |
+| `/internal/revalidate` | Server only | See above. Blocked from the public. | 1 |
+| `/internal/health` | Server only | Health check for the proxy and Docker | 1 |
+
+### Order of matching
+
+Fixed routes win over the catch-all CMS route. `/{slug}` is only tried after every other route. Admins
+cannot create a CMS page whose slug is a reserved word (`games`, `category`, `tag`, `collection`, `blog`,
+`search`, `favorites`, `recently-played`, `login`, `register`, `account`, `faq`, `submit-game`,
+`contact-us`, `new-games`, `popular-games`, `trending-games`, `api`, `internal`, `sitemaps`). The backend
+enforces this list; the website keeps the same list in `lib/routes.ts`.
+
+## 4. Query parameters
+
+| Parameter | Used on | Values | Default |
+|---|---|---|---|
+| `page` | Every paginated list | Whole number from 1 | 1 |
+| `sort` | Game lists | `popular`, `new`, `rated` | `popular` (`new` on `/new-games`) |
+| `q` | `/search` | The search text | — |
+
+- Parameters are parsed and validated by one function (`parseListQuery`). A bad value becomes the default; a
+  page number beyond the last page returns 404.
+- `?page=1` is never linked; page 1 is the plain URL.
+- Unknown parameters are ignored and never appear in canonical URLs.
+
+## 5. Layouts
+
+| Layout | Applies to | Contains |
+|---|---|---|
+| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, consent tool, analytics client |
+| Shell layout | All visitor pages | `SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`. Navigation data is fetched once here. |
+| Game page | `/games/{slug}` | Uses the shell. In fullscreen the player covers the shell. |
+
+The shell is server-rendered. Its interactive parts (sidebar toggle, search box, favorites count, theme
+toggle, login state) are small client islands.
+
+## 6. Not found and errors
+
+| Case | Result |
+|---|---|
+| The slug does not exist, or the item is not published | `notFound()` → the 404 page with a real `404` status |
+| A page number beyond the last page | `404` |
+| The API is down or answers `5xx` | The route `error.tsx`: a friendly message and "Try again". Status `500`. Cached pages keep being served while they exist. |
+| A JavaScript error in an island | That island's error boundary. The rest of the page stays usable. |
+| An error in the root layout | `global-error.tsx`: a minimal page with no dependencies |
+
+The 404 page keeps the shell, says the page was not found in plain words, and offers a search box and links
+to popular games. It is `noindex`.
+
+A draft, hidden, scheduled or archived game returns exactly the same 404 as a game that never existed.
+
+## 7. Redirects for changed slugs
+
+- When an admin changes a slug, the backend stores a redirect from the old path to the new one.
+- When a page lookup returns "not found", the website asks the API whether a redirect exists for that path
+  before showing 404. If yes, it answers with a permanent redirect (`301`/`308`) to the new URL.
+- Admin-managed redirects (any old path → new path) use the same lookup.
+- Redirect lookups are cached with the `seo` tag.
+- Redirects never chain: the stored target is always the final URL.
+
+## 8. Maintenance mode
+
+- Maintenance mode is a setting. When it is on, the proxy or the website answers every visitor page with a
+  `503` status, a `Retry-After` header and a simple branded page.
+- `/internal/health` and the admin panel keep working.
+- The `503` page is never cached by the CDN.
+
+## 9. Trailing slashes, case and host
+
+- No trailing slash. `/games/` redirects to `/games`.
+- URLs are lower-case. A request with upper-case letters redirects to the lower-case URL.
+- One canonical host. Other hosts (for example `www`) redirect to it at the proxy.

@@ -1,0 +1,239 @@
+# Frontend Folder Structure
+
+Where every frontend file goes. This adds detail to the root
+[../folder-structure.md](../folder-structure.md) and must not contradict it.
+
+> **Status:** target structure. Folders are created in the phase that first needs them. Never create an
+> empty folder "for later". Update this file when a folder is added, renamed or removed.
+
+## 1. `apps/web` — the public website
+
+```text
+apps/web/
+├── app/                          Routes only. Thin files that fetch data and compose features.
+│   ├── layout.tsx                Root layout: <html>, fonts, theme script, shell
+│   ├── page.tsx                  Home  /
+│   ├── not-found.tsx             404 page
+│   ├── error.tsx                 Error boundary for a route
+│   ├── global-error.tsx          Last-resort error page
+│   ├── robots.ts                 /robots.txt
+│   ├── sitemap.xml/route.ts      Sitemap index
+│   ├── sitemaps/[name]/route.ts  Child sitemaps
+│   ├── (catalog)/                Route group: pages that list or show games
+│   │   ├── games/page.tsx                  /games
+│   │   ├── games/[slug]/page.tsx           /games/{slug}
+│   │   ├── category/[slug]/page.tsx        /category/{slug}
+│   │   ├── tag/[slug]/page.tsx             /tag/{slug}
+│   │   ├── collection/[slug]/page.tsx      /collection/{slug}
+│   │   ├── new-games/page.tsx
+│   │   ├── popular-games/page.tsx
+│   │   ├── trending-games/page.tsx
+│   │   └── search/page.tsx
+│   ├── (personal)/               Route group: pages that depend on the visitor (noindex)
+│   │   ├── favorites/page.tsx
+│   │   ├── recently-played/page.tsx
+│   │   ├── login/page.tsx
+│   │   ├── register/page.tsx
+│   │   └── account/page.tsx
+│   ├── (content)/                Route group: CMS and blog
+│   │   ├── blog/page.tsx
+│   │   ├── blog/[slug]/page.tsx
+│   │   ├── blog/category/[slug]/page.tsx
+│   │   ├── faq/page.tsx
+│   │   ├── submit-game/page.tsx
+│   │   ├── contact-us/page.tsx
+│   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
+│   └── internal/                 Server-only endpoints called by our own systems
+│       └── revalidate/route.ts   The API calls this to refresh cache tags
+│
+├── features/                     One folder per feature. Most code lives here.
+│   ├── home/                     Homepage sections and the section renderer
+│   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination
+│   ├── game/                     Game page: info panel, action bar, related, report dialog
+│   ├── player/                   The GamePlayer client island (uses packages/game-adapters)
+│   ├── search/                   Search box and search results
+│   ├── favorites/                Favorites store, heart button, favorites page
+│   ├── recently-played/          Recently played store, continue-playing strip
+│   ├── account/                  Login, register, account pages, session hook
+│   ├── navigation/               Header, sidebar, footer, breadcrumb
+│   ├── theme/                    Theme script, theme toggle
+│   ├── ads/                      AdSlot wiring, consent gate (uses packages/ad-providers)
+│   ├── consent/                  Consent tool integration
+│   ├── cms/                      CMS page and rich text rendering
+│   ├── blog/                     Blog list, post, table of contents
+│   ├── faq/                      FAQ list and item
+│   ├── submissions/              /submit-game form and upload
+│   ├── contact/                  Contact form
+│   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
+│   └── analytics/                Event client
+│
+├── components/                   Small pieces shared by several features of this app only
+├── hooks/                        Hooks shared by several features of this app only
+├── services/                     The typed API client and one file per API resource
+│   ├── api-client.ts             The only place that calls fetch
+│   ├── games.service.ts
+│   ├── categories.service.ts
+│   └── …
+├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
+│   ├── config.ts                 Reads and validates environment variables once
+│   ├── cache-tags.ts             Every cache tag name, as functions
+│   └── routes.ts                 Every URL of the site, as functions
+├── styles/
+│   └── globals.css               Imports Tailwind and the tokens from packages/ui
+├── public/                       Static files that never change (fallback icon, robots helpers)
+├── tests/                        Playwright tests for this app only
+├── next.config.ts
+├── tsconfig.json
+└── package.json
+```
+
+### Inside a feature folder
+
+Every feature has the same inner shape. Create only the parts it needs.
+
+```text
+features/favorites/
+├── components/           React components of this feature
+│   ├── favorite-button.tsx
+│   └── favorite-button.test.tsx
+├── hooks/                Hooks of this feature
+│   └── use-favorites.ts
+├── lib/                  Plain functions (no React): rules, mappers, storage
+│   ├── favorites-storage.ts
+│   └── favorites-storage.test.ts
+├── types.ts              Types that are local to this feature
+└── index.ts              The public surface of the feature
+```
+
+Rules:
+
+- A file in `app/` is short. It reads params, calls services, and renders feature components. No business
+  rules, no markup details.
+- A feature imports from `packages/*`, `services/`, `lib/`, `components/`, `hooks/`. A feature may import
+  another feature **only** through that feature's `index.ts`.
+- `services/` is the only place that knows API paths. `lib/routes.ts` is the only place that knows site
+  URLs. Components never build a URL string by hand.
+- Tests sit next to the file they test.
+
+## 2. `packages/ui` — shared components and tokens
+
+```text
+packages/ui/
+├── src/
+│   ├── tokens/
+│   │   ├── tokens.css            CSS variables for dark and light, plus fixed colours
+│   │   ├── theme.css             Tailwind v4 @theme mapping (colours, radius, fonts, shadows)
+│   │   └── category-color.ts     swatch and tint from a hue
+│   ├── components/               Generic components: button, input, chip, tag-pill, badge, dialog,
+│   │                             toast, skeleton, empty-state, error-state, pagination, breadcrumb,
+│   │                             faq-item, key-cap, sort-switch, icon-button, …
+│   ├── icons/                    The allowed icon list
+│   └── index.ts
+└── package.json
+```
+
+- Only generic pieces go here: things that do not know what a "game" is. A `GameCard` lives in
+  `apps/web/features/catalog`; the `Badge` it uses lives in `packages/ui`.
+- shadcn/ui components are added here, then restyled with our tokens.
+- The admin panel imports the same tokens and base components.
+
+## 3. `packages/game-adapters` — the player core
+
+```text
+packages/game-adapters/
+├── src/
+│   ├── player/                   Player state machine and the React GamePlayer core
+│   ├── adapters/
+│   │   ├── hosted-html5.adapter.ts
+│   │   ├── unity-webgl.adapter.ts
+│   │   ├── external-iframe.adapter.ts
+│   │   └── custom.adapter.ts
+│   ├── registry.ts               Adapter registry
+│   ├── frame/                    Builds the iframe URL, sandbox and allow attributes
+│   ├── checks/                   Browser, WebGL, device and orientation checks
+│   ├── messaging/                Host side of the postMessage protocol
+│   ├── types.ts                  GameAdapter interface, PlayableGame, events
+│   └── index.ts
+└── package.json
+```
+
+Used by `apps/web` (public play) and `apps/admin` (build preview). It imports message **types** from
+`packages/game-sdk` so both sides share one definition.
+
+## 4. `packages/game-sdk` — the optional SDK for game developers
+
+```text
+packages/game-sdk/
+├── src/
+│   ├── sdk.ts                    The public GameSDK object
+│   ├── messages.ts               Message envelope and every message type (shared with the host)
+│   ├── transport.ts              postMessage sending, handshake, origin checks
+│   └── index.ts
+├── examples/                     Unity WebGL, Phaser, vanilla JS, HTML5 Canvas, external iframe
+├── README.md                     Integration guide for developers
+└── package.json
+```
+
+It has no dependencies and is built as one small script that a game can load with a `<script>` tag, and also
+as an npm package.
+
+## 5. `packages/ad-providers` — ad provider adapters
+
+```text
+packages/ad-providers/
+├── src/
+│   ├── types.ts                  AdProviderAdapter interface, slot and result types
+│   ├── registry.ts
+│   ├── providers/
+│   │   ├── adsense-display.provider.ts
+│   │   ├── h5-games-ads.provider.ts
+│   │   ├── internal-promo.provider.ts
+│   │   └── test.provider.ts      Used in test mode and in automated tests
+│   └── index.ts
+└── package.json
+```
+
+## 6. Where does a new frontend file go?
+
+| You are adding… | Put it in… |
+|---|---|
+| A new URL | `apps/web/app/…/page.tsx`, plus a row in [routing-and-rendering.md](./routing-and-rendering.md) |
+| A component that knows about games, categories, ads | `apps/web/features/<feature>/components/` |
+| A generic component (button, dialog, chip) | `packages/ui/src/components/` |
+| A hook used by one feature | `apps/web/features/<feature>/hooks/` |
+| A call to the API | `apps/web/services/<resource>.service.ts` |
+| A cache tag | `apps/web/lib/cache-tags.ts` |
+| A site URL | `apps/web/lib/routes.ts` |
+| A colour, radius, font or shadow | `packages/ui/src/tokens/` and [ui-ux-design-system.md](./ui-ux-design-system.md) |
+| A new kind of game loader | `packages/game-adapters/src/adapters/` and register it |
+| A new SDK message | `packages/game-sdk/src/messages.ts` and [game-player.md](./game-player.md) |
+| A new ad provider | `packages/ad-providers/src/providers/` and register it |
+
+## 7. Walkthrough: adding a new page
+
+Example: a page `/collection/{slug}` that lists the games of a collection.
+
+1. **Plan.** Find or add the step in the phase plan. It must list its tests.
+2. **Contract.** Check that the request and response schemas exist in `packages/validation`. If not, that is
+   backend work first.
+3. **Service.** Add `getCollectionBySlug` and `listCollectionGames` to `services/collections.service.ts`.
+   They call the API client and set cache tags from `lib/cache-tags.ts`.
+4. **Route helper.** Add `routes.collection(slug)` to `lib/routes.ts`.
+5. **Feature.** If the page needs new pieces, add them under `features/catalog/`. Reuse `ListBanner`,
+   `GameGrid`, `Pagination`.
+6. **Page.** Create `app/(catalog)/collection/[slug]/page.tsx`. It reads `slug`, `page` and `sort`, calls
+   the services, returns `notFound()` when the collection does not exist, and renders the feature
+   components. Add `generateMetadata` using the builders in `features/seo`.
+7. **States.** Add `loading.tsx` with skeletons. Make sure the empty state and error state exist.
+8. **SEO.** Add the page to the right child sitemap and add its JSON-LD.
+9. **Tests.** Write the tests the plan step lists.
+10. **Docs.** Add the route to [routing-and-rendering.md](./routing-and-rendering.md). Tick the plan step.
+
+## 8. Walkthrough: adding a new feature
+
+1. Create `features/<name>/` with only the parts you need.
+2. Put rules and data handling in `lib/` as plain functions and test them alone.
+3. Put React pieces in `components/`. Server components by default; add `'use client'` only to the smallest
+   piece that needs it.
+4. Export the public pieces from `index.ts`.
+5. Add the feature to the tree in this file.

@@ -1,0 +1,153 @@
+# Frontend Performance
+
+The speed targets for the public website and the rules that keep pages fast.
+
+> **Status:** target design. The rules apply from Phase 1. The full measurement and tuning pass is in
+> Phase 8 ([plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md)).
+
+## 1. Targets
+
+Core Web Vitals, measured on real visits at the **75th percentile**, on phones and on desktop:
+
+| Metric | Meaning | Target |
+|---|---|---|
+| **LCP** — Largest Contentful Paint | When the main content is visible | 2.5 seconds or less |
+| **INP** — Interaction to Next Paint | How quickly the page reacts to a tap or click | 200 milliseconds or less |
+| **CLS** — Cumulative Layout Shift | How much the page jumps while loading | 0.1 or less |
+
+Two more things we watch:
+
+| Metric | Target |
+|---|---|
+| TTFB (time to first byte) for cached pages | Under 0.8 seconds |
+| JavaScript sent on first load (compressed) | See the budget in section 5 |
+
+**Landing page speed and game download time are measured separately.** A Unity game can be tens of
+megabytes. That download starts only after the visitor presses Play and is not part of the page's Core Web
+Vitals. We track it on its own as "game load duration".
+
+## 2. What usually hurts each metric, and our rule
+
+| Metric | Usual cause | Our rule |
+|---|---|---|
+| LCP | A big hero image loaded late | The LCP image (hero on home, artwork on the game page, first row of cards on lists) is loaded with priority and the right size. Everything else is lazy. |
+| LCP | Slow server | Pages are static with on-demand refresh and served through the CDN. |
+| LCP | Fonts blocking text | Self-hosted fonts with `font-display: swap` and a size-adjusted fallback. |
+| INP | Too much JavaScript on the main thread | Server components by default; small client islands; no heavy library in the shell. |
+| INP | Slow handlers | Handlers do little. Heavy work is deferred or moved off the main thread. |
+| CLS | Images without dimensions | Every image has width and height or an aspect-ratio box. |
+| CLS | Ads arriving late | Every ad slot reserves its size. |
+| CLS | Content that appears after hydration | Islands reserve their space (favorites count, "Continue playing"). |
+| CLS | Font swap | The fallback font is size-adjusted to match. |
+
+## 3. Images
+
+- Always `next/image`. Never a bare `<img>` for content.
+- **Formats:** AVIF first, then WebP, then the original as a fallback. The backend creates the variants
+  with `sharp`; the CDN serves them.
+- **Responsive:** every image sets `sizes` so the browser picks the right width. Examples:
+
+| Image | `sizes` |
+|---|---|
+| Game tile (default 118px grid) | About `120px`; `240px` for a 2×2 tile |
+| Game card in a 180px grid | `(max-width: 640px) 45vw, 200px` |
+| Hero artwork | `(max-width: 900px) 100vw, 60vw` |
+| Small thumbnails (56–72px) | Fixed pixel size |
+
+- **Priority:** only the LCP image of a page gets `priority`. Never more than one or two per page.
+- **Lazy:** everything below the fold loads lazily.
+- **Placeholder:** the category swatch colour fills the box until the image arrives. No blurry data URLs
+  for hundreds of tiles.
+- **Dimensions:** the API gives width and height with every image; the box is fixed before the image loads.
+- **No giant originals:** the website never requests the uploaded original for a thumbnail.
+- **Animated previews** (GIF or video on hover) load only on hover or focus, only on devices with a mouse,
+  and never on a data-saver connection.
+
+## 4. Fonts
+
+- Two families: Bricolage Grotesque and JetBrains Mono, self-hosted with `next/font`.
+- Bricolage Grotesque is a variable font: one file covers weights 400–800.
+- JetBrains Mono is used for a few small labels only: load the two weights we use and subset to Latin.
+- `font-display: swap`, with a size-adjusted fallback so swapping does not move the layout.
+- Preload only the main UI font.
+- No request to a third-party font host at runtime.
+
+## 5. JavaScript budget
+
+| Part | Budget (compressed) |
+|---|---|
+| First-load JavaScript shared by all pages (framework + shell islands) | 110 kB or less |
+| Extra JavaScript for a list page or the home page | 30 kB or less |
+| Extra JavaScript for the game page **before** Play | 40 kB or less |
+| The player core, loaded on Play | Loaded on demand, not counted above |
+| Ad and consent scripts | Third-party; loaded after the page is interactive and only with consent |
+
+Budgets are checked in CI from Phase 8 (a build that goes over fails). Before that, the bundle report is
+checked by hand at the end of each phase.
+
+Rules:
+
+- Do not import a large library for a small job. Check the size before adding a dependency.
+- Import only what is used (`import { Heart } from 'lucide-react'`, never the whole set).
+- Code that only some visitors need is loaded on demand with dynamic import: the player core, the report
+  dialog, the share menu, the rich upload form on `/submit-game`, the mobile drawer.
+- No client-side data library and no global state library in the shell.
+- Third-party scripts go through `next/script` with the latest safe strategy, never in `<head>` blocking.
+
+## 6. Lazy loading
+
+| Thing | When it loads |
+|---|---|
+| The game iframe | Only after Play |
+| The player core JavaScript | On Play (and prefetched when the Play button becomes visible or is hovered) |
+| Images below the fold | When they near the viewport |
+| Ad slots | When they near the viewport and consent allows |
+| "More like this", "Popular right now" | Streamed after the main content with `Suspense` |
+| Dialogs and menus | On first open |
+| Routes | Next.js prefetches links in view; keep that default for game cards, but not for hundreds of tiles at once (limit prefetch to hover/touch on dense grids) |
+
+## 7. Rendering and caching
+
+- Public pages are static with on-demand refresh. See
+  [routing-and-rendering.md](./routing-and-rendering.md).
+- Slow, non-essential blocks are wrapped in `Suspense` so they never delay the main content.
+- Independent requests run in parallel.
+- Navigation, settings and categories are fetched once per render and cached with tags.
+- Visitor-specific data is fetched in the browser after the page is shown and never blocks rendering.
+- The HTML document is cached at the CDN where safe; static assets have long-lived immutable cache headers.
+
+## 8. Layout stability checklist
+
+- Header 64px, sidebar width, and footer are fixed from the first paint.
+- The sidebar's saved open/collapsed state is applied before paint (same tiny inline script as the theme),
+  so the content does not jump after hydration.
+- Tile grids have fixed row heights; cards have aspect-ratio boxes.
+- The player stage has its aspect ratio from the server.
+- Ad slots reserve their size; a disabled slot renders nothing from the server, so it reserves nothing.
+- Skeletons have the same size as the content they replace.
+- Toasts and dialogs are overlays; they never push content.
+
+## 9. How we measure
+
+| When | Tool | What |
+|---|---|---|
+| While developing | Browser dev tools, Lighthouse on a throttled phone profile | LCP, CLS, long tasks, bundle size |
+| In CI (from Phase 8) | Lighthouse CI on key pages (home, a category, a game, a blog post) against a production build | Budgets for LCP, CLS, total blocking time and JavaScript size. Regressions fail the build. |
+| In CI | Playwright layout-shift check | CLS on key pages with ads on |
+| In production | Real-user monitoring: the `web-vitals` library sends LCP, INP and CLS to our own analytics endpoint | The 75th percentile per page type and device class, shown in the admin panel |
+| In production | Search Console's Core Web Vitals report | Google's field data |
+| Separately | The player reports "game load duration" and failures per game | Which games are slow or broken |
+
+Lab numbers guide development. Only field numbers at the 75th percentile decide whether a target is met.
+
+## 10. Checklist per page
+
+- [ ] The LCP element is known, loads with priority, and has the right `sizes`.
+- [ ] No image without dimensions. No ad without a reserved box.
+- [ ] No client component that could be a server component.
+- [ ] No new dependency without checking its size.
+- [ ] On-demand code is dynamically imported.
+- [ ] Non-essential blocks stream with `Suspense`.
+- [ ] Lighthouse on a throttled phone profile: LCP under 2.5 s, CLS under 0.1, no long task over 200 ms
+      caused by our code.
+- [ ] Checked in both themes and with the sidebar open and collapsed.

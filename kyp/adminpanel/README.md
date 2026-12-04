@@ -1,0 +1,94 @@
+# Admin Panel — Start Here
+
+This folder is the `kyp` for the Zappyo admin panel. Read the root [kyp/README.md](../README.md) first, then
+this file.
+
+> **Current state (update this line when it changes):** documentation only. `apps/admin` does not exist yet.
+> Next step: [Phase 1 — Foundation](./plans/phase-1-foundation.md).
+
+## What the admin panel is
+
+The admin panel is where Zappyo staff run the whole platform **without touching source code**. An admin can
+upload a game ZIP, watch it being processed, preview it safely, fill in its details, publish it, and later
+upload a new version or roll back. The same panel manages categories, pages, the blog, SEO, ads, developer
+submissions, analytics and settings.
+
+| | |
+|---|---|
+| **Code** | `apps/admin` (package `@zappyo/admin`) |
+| **Runs on** | Its own subdomain, for example `admin.<site domain>`. Dev port `3001`. |
+| **Built with** | Next.js 16, React 19, Tailwind v4, shadcn/ui from `packages/ui`, TanStack Table, React Hook Form + shared Zod schemas, Recharts, dnd-kit, TipTap, Uppy |
+| **Talks to** | Only the API, at the same origin under `/api/*`. Never the database. Never storage directly, except browser uploads through signed URLs the API issues. |
+| **Indexed by search engines** | Never. |
+
+## Who uses it
+
+| Role | Typical work |
+|---|---|
+| Super Admin | Everything, including admin users, roles and settings |
+| Administrator | Day-to-day management of the whole platform |
+| Game Manager | Games, builds, categories, tags, collections, media |
+| Content Manager | CMS pages, blog, FAQs, navigation, homepage |
+| SEO Manager | SEO settings, redirects, robots, metadata reports |
+| Advertising Manager | Ad providers, placements, campaigns, consent |
+| Submission Reviewer | Developer submissions and reports |
+| Analytics Viewer | Read-only dashboards and reports |
+
+Most users are **not technical**. Every screen must be clear without training: plain labels, helpful
+errors, and no action that breaks the site by accident.
+
+## Reading order
+
+| # | File | Read it to learn |
+|---|---|---|
+| 1 | [../project-understanding.md](../project-understanding.md) | What Zappyo is and what it must do |
+| 2 | [../conventions.md](../conventions.md) | Rules for all code |
+| 3 | [folder-structure.md](./folder-structure.md) | Where every admin file lives |
+| 4 | [conventions.md](./conventions.md) | The one way we build lists, forms and actions |
+| 5 | [ui-ux.md](./ui-ux.md) | How every admin screen looks and behaves |
+| 6 | [screens.md](./screens.md) | Every screen, its route, its permission and its phase |
+| 7 | [game-management-flow.md](./game-management-flow.md) | The most important journey: upload → preview → publish → roll back |
+| 8 | [roles-and-permissions.md](./roles-and-permissions.md) | How the UI uses permissions |
+| 9 | [security.md](./security.md) | How the admin panel is protected |
+| 10 | [testing.md](./testing.md) | What we test and how |
+| 11 | [decisions/README.md](./decisions/README.md) | Admin-only technical decisions |
+| 12 | [plans/README.md](./plans/README.md) | The step-by-step work for each phase |
+
+## Map of this folder
+
+```text
+kyp/adminpanel/
+├── README.md                    ← you are here
+├── folder-structure.md          The inside of apps/admin
+├── conventions.md               Admin code patterns
+├── ui-ux.md                     Admin look, layout and behaviour rules
+├── screens.md                   Catalogue of every screen
+├── game-management-flow.md      The upload-to-publish journey
+├── roles-and-permissions.md     Permissions in the UI
+├── security.md                  Admin-panel security
+├── testing.md                   Admin test strategy
+├── decisions/                   AD-NNNN decision records
+└── plans/                       Admin steps for each of the 8 phases
+```
+
+## Related docs outside this folder
+
+| Topic | File |
+|---|---|
+| The API the panel calls | [../api-design.md](../api-design.md) (rules) and [../backend/api-design.md](../backend/api-design.md) (endpoints) |
+| Login, sessions, the permission list | [../backend/auth-and-permissions.md](../backend/auth-and-permissions.md) |
+| What happens to an uploaded game | [../backend/game-pipeline.md](../backend/game-pipeline.md) |
+| Design tokens and base components | [../frontend/ui-ux-design-system.md](../frontend/ui-ux-design-system.md) |
+| The game player used in the preview | [../frontend/game-player.md](../frontend/game-player.md) |
+| Words and status values | [../glossary.md](../glossary.md) |
+
+## Rules that never change for the admin panel
+
+1. **The API is the real gate.** The UI hides what a user may not do, but it never decides security.
+2. **No business logic in components.** Components show data and call hooks. Rules live in the API.
+3. **One pattern each** for list screens, forms and destructive actions. See [conventions.md](./conventions.md).
+4. **Every screen has four states:** loading, success, empty, error.
+5. **Untrusted content stays untrusted.** Uploaded games and submitted text never run or render with admin
+   privileges. See [security.md](./security.md).
+6. **No third-party scripts.** No ad code, no analytics tags, no CDN scripts in the admin panel.
+7. **Nothing is hardcoded** that an admin should be able to change.

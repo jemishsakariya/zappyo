@@ -1,0 +1,282 @@
+# Authentication and Permissions
+
+How people log in, how sessions work, and how the API decides who may do what. We build this ourselves
+([decision 0007](../decisions/0007-self-built-session-auth.md)). Cross-cutting rules are in
+[../security.md](../security.md) and [../api-design.md](../api-design.md).
+
+> **Status:** planned. Built in Phase 1 (admins) and Phase 3 (players).
+
+## 1. Two kinds of account, fully separate
+
+| | Admin | Player |
+|---|---|---|
+| Table | `admin_users` | `player_users` |
+| Session table | `admin_sessions` | `player_sessions` |
+| Cookie | `__Host-zappyo_admin` on the admin site | `__Host-zappyo_session` on the public site |
+| Routes | `/v1/admin/…` | `/v1/auth/…`, `/v1/me/…` |
+| Two-factor | Required (TOTP) | None |
+| How created | Invited by an admin with `admin-users.manage` | Self-registration, when the `registration` setting is on |
+| Session plugin | `adminSession` | `playerSession` |
+
+A player session can never open an admin route, and an admin session means nothing on a player route. They
+are checked by different plugins that read different cookies and different tables
+([BE-0002](./decisions/BE-0002-separate-admin-and-player-accounts.md)).
+
+## 2. Passwords
+
+- Hash: **argon2id**. Parameters are constants in one file (`common/crypto/password.ts`) and start from the
+  current OWASP recommendation. Each hash stores its own parameters, so they can be raised later; a login
+  with an old hash re-hashes the password with the new parameters.
+- Rules: minimum 12 characters for admins, 8 for players; maximum 128; checked against a list of very common
+  passwords. No forced character classes.
+- Passwords are never logged, never returned, never stored anywhere except as the hash.
+- Comparing always runs the hash function, even when the email does not exist, so the response time does not
+  reveal which emails are registered.
+
+## 3. Sessions
+
+| Step | What happens |
+|---|---|
+| Create | Generate a 256-bit random token. Store its SHA-256 hash in the session table. Send the raw token in the cookie. |
+| Check | Hash the cookie value, look the session up (Redis first, then Postgres), check it is not expired or revoked and the account is active. |
+| Touch | Update `last_seen_at` at most once per minute. |
+| Rotate | A new token is issued when the session changes level (after two-factor succeeds) and after a password change. |
+| End | Logout or revocation sets `revoked_at` and deletes the Redis entry. |
+
+Postgres is the record of truth; Redis only speeds up lookups
+([BE-0003](./decisions/BE-0003-sessions-in-postgres-with-redis-cache.md)).
+
+| Setting (configurable) | Admin default | Player default |
+|---|---|---|
+| Idle timeout | 2 hours | 30 days |
+| Absolute lifetime | 12 hours | 90 days |
+| Pending two-factor session lifetime | 10 minutes | — |
+
+Admin sessions end at once when: the admin logs out, the password changes, two-factor is reset, the account
+is disabled, or its roles change (permissions are re-read).
+
+## 4. Cookies
+
+```text
+Set-Cookie: __Host-zappyo_admin=<token>; Path=/; Secure; HttpOnly; SameSite=Lax
+```
+
+- The `__Host-` prefix forces `Secure`, `Path=/` and **no `Domain`**. The cookie belongs to exactly one
+  host. The admin cookie exists only on the admin site, the player cookie only on the public site.
+- This works because browsers reach the API on the same origin as the page
+  ([decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)).
+- No cookie of ours is ever valid on the game domain. Games cannot read or send them.
+- In local development over plain `http://localhost`, the cookie name drops the `__Host-` prefix and the
+  `Secure` flag. This is the only difference and is controlled by one config value.
+
+## 5. CSRF
+
+For every `POST`, `PATCH`, `PUT`, `DELETE` that carries a session cookie:
+
+1. The `Origin` header must equal the site's own origin (from config). A missing or different origin is
+   refused.
+2. The `X-CSRF-Token` header must match the token tied to the session. The client gets the token from
+   `GET …/auth/session`. Only its hash is stored.
+
+Requests with no session (login, registration, contact form, submissions) cannot carry a session token, so
+they rely on the `Origin` check, `SameSite=Lax`, rate limiting and the bot check. Failures return
+`403 CSRF_FAILED`.
+
+## 6. Admin login flow
+
+```mermaid
+sequenceDiagram
+    participant B as Admin browser
+    participant A as API
+    B->>A: POST /v1/admin/auth/login (email, password)
+    A->>A: rate limit, lockout check, argon2id verify
+    alt wrong credentials
+        A-->>B: 401 INVALID_CREDENTIALS (same message for any failure)
+    else two-factor not enrolled yet
+        A-->>B: 200 { next: "ENROL_TOTP" } + session in PENDING_ENROLMENT
+        B->>A: POST /totp/enrol → secret and QR data
+        B->>A: POST /totp/confirm (first code)
+        A-->>B: 200 recovery codes (shown once) + session becomes ACTIVE, token rotated
+    else two-factor enrolled
+        A-->>B: 200 { next: "VERIFY_TOTP" } + session in PENDING_TOTP
+        B->>A: POST /totp/verify (code or recovery code)
+        A-->>B: 200 + session becomes ACTIVE, token rotated
+    end
+```
+
+A `PENDING_TOTP` or `PENDING_ENROLMENT` session can call only the two-factor endpoints and logout. Every
+other admin route answers `401 TOTP_REQUIRED`.
+
+## 7. TOTP two-factor
+
+- Standard TOTP: 6 digits, 30-second step, SHA-1 (what authenticator apps support). A window of one step
+  before and after is accepted.
+- The secret is created on the server and stored **encrypted** (AES-256-GCM with `ENCRYPTION_KEY`).
+- A code can be used only once: the last accepted time step is remembered per admin.
+- Wrong codes count toward the same lockout as wrong passwords.
+- **Recovery codes:** 10 single-use codes, shown once at enrolment, stored hashed. Regenerating replaces all
+  of them and needs the password again.
+- **Lost device:** an admin with `admin-users.manage` resets the user's two-factor. The user must enrol again
+  at next login. The reset is audit-logged and ends the user's sessions.
+- The last active Super Admin cannot be disabled, deleted or stripped of the role.
+
+## 8. Brute-force protection
+
+| Layer | Rule (defaults, configurable) |
+|---|---|
+| Per IP | 10 login attempts per 10 minutes |
+| Per account | 5 failed attempts → locked for 15 minutes; the lock time doubles on repeat, up to 24 hours |
+| Response | Always the same message and similar timing for "no such email", "wrong password" and "locked" |
+| Alert | Repeated lockouts are logged at `warn` and audit-logged |
+| Password reset and invite | Limited per IP and per email |
+
+Counters live in Redis. `failed_login_count` and `locked_until` are also saved on the account so a Redis
+restart does not unlock anyone.
+
+## 9. Password reset and invites
+
+1. The user asks for a reset with their email. The API always answers `200` with the same text.
+2. If the account exists, a random token is created, its hash stored with a 30-minute expiry, and an email
+   job is queued with a link to the reset page.
+3. The reset endpoint checks the hash, expiry and "not used", sets the new password, marks the token used,
+   and ends all sessions of that account.
+4. Admin invites work the same way with purpose `INVITE` and a 72-hour expiry. The invited admin sets a
+   password, then must enrol two-factor.
+
+Tokens are single-use and stored hashed. A reset never bypasses two-factor for admins.
+
+## 10. Permissions
+
+A permission is one allowed action, written `resource.action`. This list is fixed in code and seeded into
+the `permissions` table. The admin panel uses the same names to show or hide controls.
+
+| Permission | Allows |
+|---|---|
+| `dashboard.view` | See the admin dashboard |
+| `games.view` | See games and their builds |
+| `games.create` | Create and duplicate games |
+| `games.edit` | Edit game details, content, media, runtime config |
+| `games.delete` | Soft delete and restore games |
+| `games.publish` | Publish, schedule, unpublish, archive, emergency disable |
+| `games.preview` | Get a private preview URL for a build |
+| `builds.upload` | Upload builds, retry, cancel, override detection |
+| `builds.activate` | Make a build active (publish a version or roll back) |
+| `builds.delete` | Delete inactive builds |
+| `categories.manage` | Create, edit, reorder, merge, delete categories |
+| `tags.manage` | Create, edit, merge, delete tags |
+| `collections.manage` | Manage curated collections |
+| `media.manage` | Upload and manage media assets |
+| `submissions.view` | See developer submissions and developers |
+| `submissions.review` | Add notes, request changes, approve, reject, convert |
+| `pages.manage` | Manage CMS pages |
+| `blog.manage` | Manage blog posts, authors, blog categories and tags |
+| `faqs.manage` | Manage FAQ groups and questions |
+| `navigation.manage` | Manage header, sidebar and footer menus |
+| `homepage.manage` | Manage homepage sections |
+| `seo.manage` | Manage SEO settings, per-page metadata and SEO reports |
+| `redirects.manage` | Manage URL redirects |
+| `ads.view` | See ad configuration and reports |
+| `ads.manage` | Change providers, placements, units, campaigns, ad settings |
+| `analytics.view` | See analytics reports |
+| `reports.manage` | Handle game problem reports |
+| `contact.manage` | Handle contact messages |
+| `settings.manage` | Change global platform settings |
+| `admin-users.manage` | Manage admin accounts, roles and two-factor resets |
+| `audit-logs.view` | See the audit log |
+
+### Built-in roles
+
+Roles are bundles of permissions. These eight are seeded as system roles. Custom roles can be created.
+An admin may hold several roles; the result is the union of their permissions.
+
+Columns: **SA** Super Admin · **AD** Administrator · **GM** Game Manager · **CM** Content Manager ·
+**SEO** SEO Manager · **AM** Advertising Manager · **SR** Submission Reviewer · **AV** Analytics Viewer.
+
+| Permission | SA | AD | GM | CM | SEO | AM | SR | AV |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `dashboard.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `games.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `games.create` | ✓ | ✓ | ✓ | | | | ✓ | |
+| `games.edit` | ✓ | ✓ | ✓ | | | | | |
+| `games.delete` | ✓ | ✓ | ✓ | | | | | |
+| `games.publish` | ✓ | ✓ | ✓ | | | | | |
+| `games.preview` | ✓ | ✓ | ✓ | | | | ✓ | |
+| `builds.upload` | ✓ | ✓ | ✓ | | | | | |
+| `builds.activate` | ✓ | ✓ | ✓ | | | | | |
+| `builds.delete` | ✓ | ✓ | ✓ | | | | | |
+| `categories.manage` | ✓ | ✓ | ✓ | | ✓ | | | |
+| `tags.manage` | ✓ | ✓ | ✓ | | ✓ | | | |
+| `collections.manage` | ✓ | ✓ | ✓ | ✓ | | | | |
+| `media.manage` | ✓ | ✓ | ✓ | ✓ | | ✓ | | |
+| `submissions.view` | ✓ | ✓ | ✓ | | | | ✓ | |
+| `submissions.review` | ✓ | ✓ | | | | | ✓ | |
+| `pages.manage` | ✓ | ✓ | | ✓ | | | | |
+| `blog.manage` | ✓ | ✓ | | ✓ | | | | |
+| `faqs.manage` | ✓ | ✓ | | ✓ | | | | |
+| `navigation.manage` | ✓ | ✓ | | ✓ | | | | |
+| `homepage.manage` | ✓ | ✓ | ✓ | ✓ | | | | |
+| `seo.manage` | ✓ | ✓ | | | ✓ | | | |
+| `redirects.manage` | ✓ | ✓ | | | ✓ | | | |
+| `ads.view` | ✓ | ✓ | | | | ✓ | | ✓ |
+| `ads.manage` | ✓ | ✓ | | | | ✓ | | |
+| `analytics.view` | ✓ | ✓ | ✓ | | ✓ | ✓ | | ✓ |
+| `reports.manage` | ✓ | ✓ | ✓ | | | | | |
+| `contact.manage` | ✓ | ✓ | | ✓ | | | | |
+| `settings.manage` | ✓ | ✓ | | | | | | |
+| `admin-users.manage` | ✓ | | | | | | | |
+| `audit-logs.view` | ✓ | ✓ | | | | | | |
+
+This mapping is a starting point. The owner can change the bundles; system roles stay editable in their
+permissions but cannot be deleted. Super Admin always has every permission.
+
+### How a route declares its permission
+
+```ts
+app.post('/v1/admin/games/:gameId/publish', {
+  schema: { /* … */ },
+  config: { permission: 'games.publish' },
+  handler: /* … */,
+});
+```
+
+- The permission guard runs before the handler: session must be `ACTIVE`, account active, and the admin's
+  permission set (cached with the session) must contain the route's permission. Otherwise `403 FORBIDDEN`.
+- Routes any logged-in admin may use (own session, own password) set `config: { permission: 'authenticated' }`.
+  This is a deliberate marker, not a missing value.
+- At startup the API walks every `/v1/admin/` route. If one has no `config.permission`, the process refuses
+  to start. A test checks the same thing.
+- Checks happen in the API, always. Hiding a button in the admin panel is only for comfort.
+- Services check **ownership or state** rules where needed; the guard only checks the permission.
+- Never check role names in code. Check permissions.
+
+## 11. Player authentication
+
+Player auth uses the same building blocks (argon2id, hashed session tokens, CSRF, rate limits) with these
+differences:
+
+| Topic | Player rule |
+|---|---|
+| Registration | Open only when the `registration` setting is on. Needs email verification before login-only features (cloud favorites, progress) work. |
+| Two-factor | Not offered at launch. |
+| Sessions | Long-lived (30 days idle, 90 days absolute). "Log out everywhere" is available. |
+| Permissions | None. A player can only reach their own data under `/v1/me`. Every query filters by the session's `player_user_id`. |
+| Anonymous visitors | No account and no session. Favorites and recently played stay in the browser. On login the browser lists are merged into the account once. |
+| Account deletion | The player can delete their account. Favorites, history, progress and ratings tied to it are removed. |
+| Games | A game never receives the session token or any player identity. SDK calls such as save-progress go game → host page (`postMessage`) → API. |
+
+## 12. Preview and other special tokens
+
+| Token | Who gets it | Lifetime | Used for |
+|---|---|---|---|
+| Build preview token | Admin with `games.preview` | 15 minutes | Private preview of a build on the preview host ([game-pipeline.md](./game-pipeline.md)) |
+| Content preview token | Admin with `pages.manage` or `blog.manage` | 15 minutes | Viewing a draft page or post on the website |
+| Submission upload token | Developer who created a submission | 24 hours | Uploading that submission's files |
+| Submission status token | Developer, by email | 90 days | Reading that submission's status |
+
+All are signed (HMAC-SHA-256) with a dedicated secret per purpose, carry an expiry and the id they are for,
+and grant nothing else.
+
+## 13. What gets audit-logged
+
+Login success and failure, logout, two-factor enrolment and reset, password change and reset, session
+revocation, admin creation, disabling, role and permission changes. See [security.md](./security.md).

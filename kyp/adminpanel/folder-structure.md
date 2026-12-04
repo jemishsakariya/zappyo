@@ -1,0 +1,201 @@
+# Admin Panel — Folder Structure
+
+The inside of `apps/admin`. The top-level repository layout is in
+[../folder-structure.md](../folder-structure.md).
+
+> **Status:** target structure. Nothing exists yet. Folders are created in the phase that first needs them.
+> Update this file when a folder or a standard file changes.
+
+## The app
+
+```text
+apps/admin/
+├── app/                            Routes only. Pages are thin: they pick a feature screen and render it.
+│   ├── layout.tsx                  Root layout: fonts, theme, providers, noindex meta
+│   ├── global-error.tsx            Last-resort error screen
+│   ├── not-found.tsx               404 inside the panel
+│   │
+│   ├── (auth)/                     Screens for people who are NOT signed in
+│   │   ├── layout.tsx              Centered card layout
+│   │   ├── login/page.tsx
+│   │   ├── login/two-factor/page.tsx
+│   │   ├── forgot-password/page.tsx
+│   │   └── reset-password/page.tsx
+│   │
+│   └── (panel)/                    Everything behind login
+│       ├── layout.tsx              Guard: loads the admin session on the server, redirects if missing,
+│       │                           then renders the shell (sidebar, top bar)
+│       ├── page.tsx                Dashboard
+│       ├── two-factor/setup/page.tsx
+│       ├── account/page.tsx
+│       ├── games/                  /games, /games/new, /games/[gameId]/<tab>, builds, preview
+│       ├── categories/
+│       ├── tags/
+│       ├── collections/
+│       ├── media/
+│       ├── submissions/
+│       ├── homepage/
+│       ├── navigation/
+│       ├── pages/
+│       ├── blog/
+│       ├── faqs/
+│       ├── seo/
+│       ├── ads/
+│       ├── analytics/
+│       ├── inbox/                  contact messages and game reports
+│       ├── system/                 admin users, roles, audit log, settings, feature flags, jobs, storage
+│       └── no-access/page.tsx      Shown when the user lacks the permission for a route
+│
+├── features/                       One folder per feature. This is where the real work lives.
+│   ├── auth/
+│   ├── dashboard/
+│   ├── games/
+│   ├── game-builds/
+│   ├── categories/
+│   ├── tags/
+│   ├── collections/
+│   ├── media/
+│   ├── submissions/
+│   ├── homepage/
+│   ├── navigation/
+│   ├── pages/
+│   ├── blog/
+│   ├── faqs/
+│   ├── seo/
+│   ├── ads/
+│   ├── analytics/
+│   ├── contact/
+│   ├── game-reports/
+│   ├── admin-users/
+│   ├── audit-logs/
+│   ├── settings/
+│   └── jobs/
+│
+├── components/                     Building blocks used by MANY features (admin only)
+│   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header
+│   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
+│   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard
+│   ├── feedback/                   Loading, empty and error states, confirm dialog, stale-update dialog
+│   ├── status-badge/               One badge that knows every status value
+│   ├── rich-text/                  TipTap editor and the sanitised viewer
+│   ├── upload/                     Uppy wrappers: image upload, game build upload
+│   ├── pickers/                    Game picker, media picker, category picker, date-range picker
+│   ├── sortable/                   dnd-kit list and tree wrappers
+│   └── charts/                     Recharts wrappers with our styling
+│
+├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard)
+│
+├── services/                       Talking to the outside world
+│   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
+│   ├── api-error.ts                ApiError class with code, message, details, requestId
+│   ├── query-client.ts             Server-state cache setup
+│   └── session.server.ts           Server-only: read the current admin session for the guard
+│
+├── lib/                            Small pure helpers and configuration
+│   ├── env.ts                      Validated environment variables (the only place that reads process.env)
+│   ├── routes.ts                   Every admin route as a typed function: routes.games.edit(id)
+│   ├── navigation.ts               The sidebar definition: groups, items, icon, route, permission
+│   ├── permissions.ts              Permission names (from @zappyo/validation) and check helpers
+│   └── format.ts                   Admin-only formatting (file sizes, durations)
+│
+├── styles/
+│   └── globals.css                 Tailwind entry; imports the shared tokens from packages/ui
+│
+├── proxy.ts                        Next.js request proxy (called "middleware" before Next.js 16):
+│                                   fast redirect to /login when the session cookie is missing
+├── next.config.ts                  Security headers, /api rewrite for development
+├── vitest.config.ts
+├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin
+└── package.json
+```
+
+Notes:
+
+- **Admin components that the public site also needs** do not go here. They go in `packages/ui`.
+- **Request and response shapes** are never defined here. They come from `@zappyo/validation`.
+- The exact name of the request proxy file is checked against the installed Next.js version in Phase 1.
+
+## The standard file set of one feature
+
+Every feature folder has the same shape. If a feature is small it may have fewer files, never different ones.
+
+```text
+features/categories/
+├── api/
+│   ├── categories.api.ts           Plain typed functions that call the API client
+│   └── categories.queries.ts       Query keys and hooks: useCategories, useCategory, useSaveCategory
+├── components/
+│   ├── categories-screen.tsx       The list screen (what the page renders)
+│   ├── categories-table.tsx        Table wiring for this feature
+│   ├── categories.columns.tsx      Column definitions
+│   ├── category-form.tsx           Create and edit form
+│   ├── category-form-screen.tsx    The create/edit screen
+│   └── merge-categories-dialog.tsx Feature-specific dialogs
+├── hooks/                          Feature-only hooks (optional)
+├── categories.constants.ts         Feature-only constants (optional)
+├── index.ts                        The public surface: exports the screens only
+└── *.test.ts / *.test.tsx          Tests sit next to the file they test
+```
+
+| File | Its one job |
+|---|---|
+| `*.api.ts` | Call one endpoint and return typed data. No React, no state. |
+| `*.queries.ts` | Wrap API functions in hooks with cache keys and invalidation. |
+| `*-screen.tsx` | Compose a full screen: page header, permission checks, the table or form, the four states. |
+| `*-table.tsx`, `*.columns.tsx` | Describe the table. No fetching logic beyond calling the query hook. |
+| `*-form.tsx` | Fields and layout of the form. Validation comes from the shared Zod schema. |
+| `index.ts` | Export only what `app/` needs. Other features must not reach inside. |
+
+**Features do not import from each other's insides.** If two features need the same component, move it to
+`components/`. If they need another feature's data, they use that feature's exported query hook.
+
+## How a page file looks
+
+A page is a few lines. All the work is in the feature.
+
+```tsx
+// apps/admin/app/(panel)/categories/page.tsx
+import { CategoriesScreen } from '@/features/categories';
+import { requirePermission } from '@/lib/permissions';
+
+/** Categories list. Needs `categories.manage`. */
+export default async function CategoriesPage() {
+  await requirePermission('categories.manage');
+  return <CategoriesScreen />;
+}
+```
+
+## How to add a new admin screen
+
+Follow these steps in order. Example: adding a "Collections" list and editor.
+
+1. **Plan.** Find the plan step for the screen in [plans/](./plans/README.md). If there is none, add it first.
+2. **Contract.** Check that the request and response schemas exist in `@zappyo/validation` and the endpoint is
+   listed in [../backend/api-design.md](../backend/api-design.md). If not, that backend step comes first.
+3. **Catalogue.** Add the screen to [screens.md](./screens.md): route, purpose, permission, phase.
+4. **Route helper.** Add the route to `lib/routes.ts`.
+5. **Feature folder.** Create `features/collections/` with the standard file set above.
+6. **API functions and hooks.** Write `collections.api.ts`, then `collections.queries.ts`.
+7. **Screen.** Build the list with the shared `DataTable` and the form with the shared form building blocks,
+   following [conventions.md](./conventions.md) and [ui-ux.md](./ui-ux.md). Build all four states.
+8. **Page.** Add `app/(panel)/collections/page.tsx` that calls `requirePermission` and renders the screen.
+9. **Sidebar.** Add the item to `lib/navigation.ts` with its permission, so it only shows to allowed users.
+10. **Tests.** Write the tests the plan step lists. See [testing.md](./testing.md).
+11. **Update kyp.** Tick the plan step, and update [roles-and-permissions.md](./roles-and-permissions.md) if a
+    permission now unlocks something new.
+
+## Where does a new admin file go?
+
+| You are adding… | Put it in… |
+|---|---|
+| A new URL | `app/(panel)/…/page.tsx` (thin) |
+| The screen behind that URL | `features/<feature>/components/<name>-screen.tsx` |
+| A call to the API | `features/<feature>/api/<feature>.api.ts` |
+| A hook that loads or saves data | `features/<feature>/api/<feature>.queries.ts` |
+| A component used by one feature | `features/<feature>/components/` |
+| A component used by several admin features | `components/<group>/` |
+| A component the public site also uses | `packages/ui` |
+| A hook used by several features | `hooks/` |
+| A sidebar entry | `lib/navigation.ts` |
+| A route path | `lib/routes.ts` |
+| An environment variable | `lib/env.ts` and the root `.env.example` |

@@ -1,0 +1,285 @@
+# Phase 1 — Foundation · Admin panel
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Admin panel |
+| **Depends on** | Root Phase 1 platform steps (monorepo, `packages/config`, `packages/ui`, `packages/validation`, Docker Compose). Backend Phase 1 (admin auth, sessions, two-factor, permissions, admin users and roles endpoints). |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+`apps/admin` exists and runs on port 3001. An admin can sign in with password and two-factor, sees a layout
+shell that shows only what their permissions allow, and can manage admin users and roles. The shared building
+blocks for tables, forms, dialogs and the four states exist, so every later screen is built the same way.
+
+## Read first
+
+- [../README.md](../README.md), [../folder-structure.md](../folder-structure.md), [../conventions.md](../conventions.md)
+- [../ui-ux.md](../ui-ux.md), [../roles-and-permissions.md](../roles-and-permissions.md), [../security.md](../security.md)
+- [../decisions/README.md](../decisions/README.md) — AD-0001 to AD-0004 and AD-0007 are first used here
+- [../../api-design.md](../../api-design.md), [../../backend/auth-and-permissions.md](../../backend/auth-and-permissions.md)
+- [../../frontend/ui-ux-design-system.md](../../frontend/ui-ux-design-system.md) — tokens and base components
+- [../../plans/phase-1-foundation.md](../../plans/phase-1-foundation.md) — the phase overview
+
+## In scope / Out of scope
+
+- **In:** app skeleton, security headers, API client, server-state setup, login, two-factor, password reset,
+  route guards, permission helper, layout shell, building blocks (table, form, feedback, status badge),
+  admin users, roles, own account, welcome dashboard, first end-to-end tests.
+- **Out:** any game, content, SEO, ads or analytics screen (Phases 2–7). The real dashboard (Phase 7). The
+  rich-text editor, upload widgets, pickers and drag-and-drop wrappers (built in Phase 2 when first needed).
+
+## Steps
+
+### App skeleton
+
+- [ ] **P1-AD-01 — Create the admin app**
+  - **Do:** Create the Next.js 16 app as `@zappyo/admin` on port 3001. Extend the shared TypeScript, ESLint
+    and Tailwind config. Wire `packages/ui` tokens and fonts (self-hosted). Add `lib/env.ts` with validated
+    environment variables. Add the development `/api` rewrite to the API on port 4000. Add root layout,
+    `not-found` and `global-error` screens. Add `dev`, `build`, `lint`, `typecheck`, `test` scripts and
+    register them in Turborepo.
+  - **Where:** `apps/admin/` (root files, `app/layout.tsx`, `lib/env.ts`, `styles/globals.css`, `next.config.ts`)
+  - **Depends on:** root platform steps for the monorepo and shared config.
+  - **Done when:** `pnpm dev` serves the admin app on 3001 with the shared theme; a missing env variable
+    stops the app with a clear message.
+  - **Tests:** unit — env validation rejects a missing or malformed variable and names it.
+
+- [ ] **P1-AD-02 — Security headers and noindex**
+  - **Do:** Send the headers from [../security.md](../security.md) on every response: content security
+    policy with a nonce, `frame-ancestors 'none'`, `X-Robots-Tag`, `nosniff`, referrer policy, permissions
+    policy, `no-store` on panel pages. Add the robots meta tag and a disallow-all `robots.txt`.
+  - **Where:** `apps/admin/next.config.ts`, `apps/admin/proxy.ts`, `app/layout.tsx`, `app/robots.ts`
+  - **Depends on:** P1-AD-01
+  - **Done when:** the app works with the strict policy and the browser console shows no policy violations.
+  - **Tests:** end-to-end — a response from a panel page and from the login page carries each required
+    header; `robots.txt` disallows everything.
+
+- [ ] **P1-AD-03 — Typed API client**
+  - **Do:** Build the one fetch wrapper: same-origin `/api/v1/admin/…`, cookies included, `X-CSRF-Token` on
+    state-changing methods, unwrap `{ data, meta }`, throw `ApiError` (code, message, details, requestId,
+    status), signal on `401`. Types come from `@zappyo/validation`.
+  - **Where:** `apps/admin/services/api-client.ts`, `services/api-error.ts`
+  - **Depends on:** P1-AD-01; backend error format in place.
+  - **Done when:** a sample call returns typed data and a failing call throws an `ApiError` with the request id.
+  - **Tests:** unit — CSRF header only on `POST/PATCH/PUT/DELETE`; success unwrapping; error parsing for
+    `400`, `403`, `409`, `422`, `500`; `401` triggers the unauthenticated signal; a non-JSON error body still
+    produces a safe `ApiError`.
+
+- [ ] **P1-AD-04 — Server-state setup**
+  - **Do:** Add the query client with defaults (stale time, retry safe reads only, no retry for writes) and
+    its provider. Add the query-key factory convention with one example. Confirm
+    [AD-0007](../decisions/AD-0007-tanstack-query-for-server-state.md) with the owner first.
+  - **Where:** `apps/admin/services/query-client.ts`, `app/layout.tsx`
+  - **Depends on:** P1-AD-03; AD-0007 accepted.
+  - **Done when:** a test hook loads data, caches it and refetches after invalidation.
+  - **Tests:** unit — writes are not retried; a `401` is not retried; the cache is cleared by the sign-out helper.
+
+### Authentication
+
+- [ ] **P1-AD-05 — Login screen**
+  - **Do:** Build `/login` with email and password, using the shared login schema. Handle wrong credentials,
+    rate limit and disabled account with the messages in
+    [../roles-and-permissions.md](../roles-and-permissions.md). Honour the `next` parameter, accepting only
+    internal paths.
+  - **Where:** `app/(auth)/layout.tsx`, `app/(auth)/login/page.tsx`, `features/auth/`
+  - **Depends on:** P1-AD-03; backend admin login endpoint.
+  - **Done when:** valid credentials move to the two-factor step; invalid ones show the right message.
+  - **Tests:** component — each error message; submit disabled while sending; `next` with an outside URL is
+    ignored.
+
+- [ ] **P1-AD-06 — Two-factor challenge**
+  - **Do:** Build `/login/two-factor`: six-digit input that accepts paste and submits at six digits; switch
+    to a recovery code; show remaining recovery codes after using one.
+  - **Where:** `app/(auth)/login/two-factor/page.tsx`, `features/auth/`
+  - **Depends on:** P1-AD-05; backend two-factor verify endpoint.
+  - **Done when:** a correct code reaches the page named in `next` or the dashboard.
+  - **Tests:** component — auto-submit at six digits; wrong code message; rate-limit message; recovery-code mode.
+
+- [ ] **P1-AD-07 — Two-factor enrolment**
+  - **Do:** Build `/two-factor/setup` as a three-step wizard: scan QR or copy the secret, confirm with a
+    code, show recovery codes once with Copy, Download and the "I have saved these codes" tick box.
+  - **Where:** `app/(panel)/two-factor/setup/page.tsx`, `features/auth/`
+  - **Depends on:** P1-AD-06; backend enrolment endpoints.
+  - **Done when:** a new admin cannot leave the wizard until enrolment is confirmed and the box is ticked.
+  - **Tests:** component — Continue disabled until ticked; wrong confirmation code keeps the user on step 2.
+
+- [ ] **P1-AD-08 — Route guards and session provider**
+  - **Do:** Add the three guard layers: request proxy (cookie present), `(panel)` layout (real session from
+    the API; redirect to login or to enrolment), `requirePermission()` for pages. Provide the session (name,
+    roles, permissions, CSRF token) to client components. Add sign-out.
+  - **Where:** `apps/admin/proxy.ts`, `app/(panel)/layout.tsx`, `services/session.server.ts`,
+    `lib/permissions.ts`, `features/auth/`
+  - **Depends on:** P1-AD-05 to P1-AD-07; backend session endpoint.
+  - **Done when:** every panel URL is unreachable without a valid session; sign-out ends the session and
+    clears the cache.
+  - **Tests:** end-to-end — signed-out visit redirects to login and returns after sign-in; an admin without
+    two-factor only reaches the setup wizard; sign-out blocks the Back button from showing panel data.
+
+- [ ] **P1-AD-09 — Session expiry handling**
+  - **Do:** Add the idle warning dialog with "Stay signed in", and the **Sign in again** dialog that opens on
+    `401` on top of the current page so unsaved input survives.
+  - **Where:** `features/auth/components/`, `services/api-client.ts`
+  - **Depends on:** P1-AD-08
+  - **Done when:** an expired session during a form edit lets the user sign in again and save without
+    retyping.
+  - **Tests:** component — a `401` opens the dialog once even when several requests fail together; after
+    re-login the dialog closes and the form values are unchanged.
+
+- [ ] **P1-AD-10 — Forgot and reset password**
+  - **Do:** Build `/forgot-password` (always the same neutral answer) and `/reset-password` (new password
+    with the shared password rules; expired or used link message).
+  - **Where:** `app/(auth)/forgot-password/`, `app/(auth)/reset-password/`, `features/auth/`
+  - **Depends on:** P1-AD-05; backend reset endpoints. Sending real email needs SMTP details from the owner;
+    development uses a local mail catcher.
+  - **Done when:** the full reset loop works in development.
+  - **Tests:** component — neutral answer for known and unknown emails; password rule errors; expired link message.
+
+### Permissions and layout
+
+- [ ] **P1-AD-11 — Permission helper**
+  - **Do:** Add `useCan`, `<Can>`, `requirePermission` and the `/no-access` screen. Import permission names
+    from `@zappyo/validation`; do not retype them.
+  - **Where:** `lib/permissions.ts`, `hooks/use-can.ts`, `components/feedback/no-access-state.tsx`,
+    `app/(panel)/no-access/page.tsx`
+  - **Depends on:** P1-AD-08
+  - **Done when:** a page and a button can each be gated with one line.
+  - **Tests:** unit — `can()` for single and combined permissions; component — `<Can>` hides and shows.
+
+- [ ] **P1-AD-12 — Layout shell**
+  - **Do:** Build the sidebar (groups and items from `lib/navigation.ts`, filtered by permission, collapsible,
+    remembered), the top bar (toggle, breadcrumbs, theme toggle, user menu), the page header component and
+    the skip link. Responsive behaviour as in [../ui-ux.md](../ui-ux.md). Dark and light themes.
+  - **Where:** `components/layout/`, `lib/navigation.ts`, `lib/routes.ts`
+  - **Depends on:** P1-AD-11
+  - **Done when:** the shell works at desktop, tablet and phone widths in both themes, with the keyboard alone.
+  - **Tests:** unit — navigation filtering removes forbidden items and empty groups; component — active item
+    highlight, collapse state is remembered; end-to-end — accessibility scan of the shell passes.
+
+### Building blocks
+
+- [ ] **P1-AD-13 — Feedback building blocks**
+  - **Do:** Build toasts, `ConfirmDialog` (plain and typed confirmation), `EmptyState`, `ErrorState` (with
+    retry and request id), and the skeleton components.
+  - **Where:** `components/feedback/`
+  - **Depends on:** P1-AD-01
+  - **Done when:** each component has a documented example on an internal development-only page.
+  - **Tests:** component — confirm runs the action only after confirm; typed confirmation enforces the text;
+    focus returns to the opener; error state shows the request id.
+
+- [ ] **P1-AD-14 — Status badge**
+  - **Do:** Build `StatusBadge` with the full mapping table from [../ui-ux.md](../ui-ux.md) for game, build,
+    submission and content statuses.
+  - **Where:** `components/status-badge/`
+  - **Depends on:** P1-AD-01
+  - **Done when:** every status value in [../../glossary.md](../../glossary.md) renders with a label and tone.
+  - **Tests:** unit — the mapping covers every value exported by `@zappyo/validation`; an unknown value
+    falls back to neutral with the raw value as text.
+
+- [ ] **P1-AD-15 — DataTable and URL table state**
+  - **Do:** Build the shared table on TanStack Table: column definitions, toolbar (search, filters, filter
+    chips), sortable headers, pagination, row action menu, selection and bulk bar, the four states, mobile
+    card layout. Build `useUrlTableState`.
+  - **Where:** `components/data-table/`, `hooks/use-url-table-state.ts`
+  - **Depends on:** P1-AD-04, P1-AD-13
+  - **Done when:** a table can be added to a screen with columns, a query hook and a schema only.
+  - **Tests:** unit — URL parsing, defaults, page reset on filter change, invalid values fall back;
+    component — the four states, sorting and paging change the URL, bulk bar appears on selection, keyboard
+    navigation through rows and menus.
+
+- [ ] **P1-AD-16 — Form building blocks**
+  - **Do:** Build the form wrapper (React Hook Form + Zod resolver), field components (text, textarea, slug,
+    select, multi-select, switch, checkbox, date-time, number, secret), form sections, the sticky action
+    bar, `useUnsavedGuard`, server-error mapping to fields, and the stale-update dialog.
+  - **Where:** `components/form/`, `components/feedback/stale-update-dialog.tsx`, `hooks/use-unsaved-guard.ts`
+  - **Depends on:** P1-AD-13
+  - **Done when:** a form can be built from a shared schema with consistent save feedback and guards.
+  - **Tests:** component — field errors; Save disabled when clean; server validation errors land on fields;
+    unsaved guard asks only when dirty; `409 STALE_UPDATE` opens the dialog; `Ctrl/Cmd + S` saves.
+
+### First screens
+
+- [ ] **P1-AD-17 — Admin users**
+  - **Do:** Build the admin users table and the create/edit form (name, email, roles). Actions with confirm:
+    disable, enable, reset two-factor, sign out all sessions, send password reset. Show the safety rules
+    (cannot disable self or the last Super Admin).
+  - **Where:** `features/admin-users/`, `app/(panel)/system/admin-users/`
+  - **Depends on:** P1-AD-15, P1-AD-16; backend admin-users endpoints.
+  - **Done when:** a Super Admin can invite a new admin who can then sign in and enrol two-factor.
+  - **Tests:** component — four states, gated actions, safety-rule messages; end-to-end — create an admin,
+    sign in as them, enrol two-factor.
+
+- [ ] **P1-AD-18 — Roles**
+  - **Do:** Build the roles table and the role editor with the permission matrix grouped by area. Built-in
+    roles are marked. Prevent granting a permission the editor lacks.
+  - **Where:** `features/admin-users/` (roles sub-folder), `app/(panel)/system/roles/`
+  - **Depends on:** P1-AD-17; backend roles and permissions endpoints.
+  - **Done when:** a custom role can be created and assigned, and the sidebar of a user with that role changes.
+  - **Tests:** component — matrix renders every permission from the shared list; unavailable permissions are
+    disabled; end-to-end — custom role with one permission sees one sidebar item.
+
+- [ ] **P1-AD-19 — My account**
+  - **Do:** Build `/account`: change name, change password, re-enrol two-factor, list own sessions and sign
+    out the others.
+  - **Where:** `features/auth/` (account), `app/(panel)/account/`
+  - **Depends on:** P1-AD-16; backend account endpoints.
+  - **Done when:** changing the password signs out the other sessions.
+  - **Tests:** component — password rule errors, current-password check message; end-to-end — second
+    browser session is ended after a password change.
+
+- [ ] **P1-AD-20 — Welcome dashboard**
+  - **Do:** Build the Phase 1 dashboard: greeting, the signed-in admin's roles, and shortcut cards to the
+    sections they may open. No invented numbers. The real dashboard comes in Phase 7.
+  - **Where:** `features/dashboard/`, `app/(panel)/page.tsx`
+  - **Depends on:** P1-AD-12
+  - **Done when:** each role sees only shortcuts it can use.
+  - **Tests:** component — shortcuts follow permissions.
+
+### End-to-end
+
+- [ ] **P1-AD-21 — Phase 1 end-to-end suite**
+  - **Do:** Add the Playwright fixtures (sign in as a seeded role with a generated two-factor code) and the
+    tests: spec scenario 1 (admin logs in), guard redirects, the first version of the role matrix for the
+    Phase 1 routes, headers check, accessibility scan of every Phase 1 screen in both themes.
+  - **Where:** `tests/e2e/admin/`, `tests/e2e/fixtures/`
+  - **Depends on:** all steps above; root platform step for the end-to-end environment.
+  - **Done when:** the suite passes in CI on Chromium, and on Firefox and WebKit on the main branch.
+  - **Tests:** this step is the tests.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Env validation, API client, query defaults, permission helpers, navigation filtering, URL table state, status mapping | Vitest |
+| Integration | Login, two-factor, guards, admin users and roles against the real API (through the end-to-end environment) | Playwright |
+| End-to-end | Scenario 1, guard redirects, role matrix for Phase 1 routes, security headers, accessibility | Playwright |
+| Manual checks | Shell and building blocks in both themes at three widths; keyboard-only pass; screen-reader spot check of login and one table | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] kyp docs updated: [../folder-structure.md](../folder-structure.md), [../screens.md](../screens.md),
+      [../security.md](../security.md) (final CSP values), [../README.md](../README.md) current-state line.
+
+## Docs to update when this plan is finished
+
+- [../README.md](../README.md) — current state.
+- [../security.md](../security.md) — the exact content security policy that shipped.
+- [../decisions/README.md](../decisions/README.md) — statuses of AD-0002, AD-0003, AD-0004, AD-0007 after owner review.
+- [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P1-AD-04 | Owner confirmation of AD-0007 (TanStack Query is not on the tech stack sheet) | 2026-12-04 |
+| P1-AD-10 (real email only) | SMTP server details from the owner. Development and tests use a local mail catcher. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

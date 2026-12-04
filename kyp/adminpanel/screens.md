@@ -1,0 +1,154 @@
+# Admin Panel — Screens
+
+Every admin screen, grouped the way the sidebar groups them. Add a row here **before** building a screen.
+
+- **Route** is the path inside the admin site.
+- **Permission** is what the page needs to open. Extra permissions for single buttons are noted in the purpose
+  column. Names come from [../backend/auth-and-permissions.md](../backend/auth-and-permissions.md).
+- **Phase** is the phase that builds the screen. Plans are in [plans/](./plans/README.md).
+- Endpoints behind each screen are listed in [../backend/api-design.md](../backend/api-design.md).
+
+> **Status:** target list. No screen is built yet.
+
+## Signed-out screens
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/login` | Email and password sign-in. Shows a clear message after too many failed tries. | None | `LoginForm` | 1 |
+| `/login/two-factor` | Enter the 6-digit code, or a recovery code. | Password step passed | `TwoFactorChallengeForm` | 1 |
+| `/forgot-password` | Ask for a reset email. Always answers the same way, so it does not reveal who has an account. | None | `ForgotPasswordForm` | 1 |
+| `/reset-password` | Set a new password from the emailed link. | Valid reset token | `ResetPasswordForm` | 1 |
+
+## Account and access
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/two-factor/setup` | First-time two-factor enrolment: QR code, confirm with a code, show recovery codes once. An admin without two-factor is sent here and cannot go elsewhere. | Signed in | `TwoFactorSetupWizard` | 1 |
+| `/account` | Own name, password change, two-factor reset, list of own active sessions with "Sign out other sessions". | Signed in | `AccountForm`, `SessionsList` | 1 |
+| `/no-access` | Shown when the user opens a route they have no permission for. | Signed in | `NoAccessState` | 1 |
+
+## Dashboard
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/` | Phase 1: welcome page with shortcuts the user is allowed to use. Phase 7: full dashboard — totals (games by status, pending submissions, categories, launches, active users), popular games, recent activity, processing jobs, failed uploads, storage usage, ad performance and revenue where provider data exists. Date-range filter and charts. | `dashboard.view` | `StatCard`, `DateRangePicker`, `LineChartCard`, `RecentActivityList`, `JobsSummary` | 1, 7 |
+
+## Catalogue — Games
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/games` | Searchable, filterable, paginated games table: icon, title, type, categories, developer, active build version, processing status, publication status, plays, created, updated, quick actions. Bulk actions: publish, hide, archive, delete (each needs its own permission). | `games.view` | `DataTable`, `GameFilters`, `BulkBar` | 2 |
+| `/games/trash` | Soft-deleted games. Restore or delete forever. | `games.delete` | `DataTable` | 2 |
+| `/games/new` | Short create form: title, slug, integration method. Creates a draft and opens the editor. | `games.create` | `CreateGameForm` | 2 |
+| `/games/[gameId]/basic` | **Basic** tab: title, slug, short and long description, developer name and website, publisher, release date, language, categories with one primary, tags, age classification, licensing information and confirmation. | `games.view` (save: `games.edit`) | `GameEditorShell`, `GameBasicForm`, `CategoryPicker`, `TagInput` | 2 |
+| `/games/[gameId]/media` | **Media** tab: icon, thumbnail, featured image, banner, screenshots (reorder), preview GIF or video. | `games.view` (save: `games.edit`) | `MediaField`, `SortableList` | 2 |
+| `/games/[gameId]/configuration` | **Game configuration** tab: detected game type with manual override, integration method, external game URL with validation, entry-point file, aspect ratio, supported devices, orientation, fullscreen, required browser permissions, runtime configuration, SDK capabilities, loading timeout. | `games.view` (save: `games.edit`) | `GameConfigurationForm`, `ExternalUrlCheck` | 2 |
+| `/games/[gameId]/content` | **Content** tab: how to play, controls list, features, tips and tricks, extra rich text. Game-specific FAQs are added in Phase 4. | `games.view` (save: `games.edit`) | `RichTextField`, `ControlsEditor`, `FaqEditor` | 2, 4 |
+| `/games/[gameId]/seo` | **SEO** tab: meta title and description, canonical URL, Open Graph title, description and image, index/noindex, structured-data settings, search preview. | `games.view` (save: `seo.manage` or `games.edit`) | `SeoFieldsCard`, `SearchPreview` | 4 |
+| `/games/[gameId]/publication` | **Publication** tab: publish checklist, status changes (draft, in review, schedule, publish, hide, archive), featured toggle, homepage placement, manual sort order, duplicate game, delete. | `games.view` (status changes: `games.publish`; delete: `games.delete`) | `PublishChecklist`, `StatusActions`, `ScheduleDialog` | 2, 3 |
+| `/games/[gameId]/builds` | **Builds** tab: upload a new ZIP or folder, live processing status of the newest build, version history table (version, size, status, uploaded by, date, Active tag), actions: preview, activate, delete inactive. | `games.view` (upload: `builds.upload`; activate: `builds.activate`; delete: `builds.delete`) | `GameBuildUpload`, `BuildStatusPanel`, `BuildHistoryTable` | 2 |
+| `/games/[gameId]/builds/[buildId]` | One build in detail: status steps, detection result (engine, entry point), scan result, file count and size, full processing log, Retry for a failed build. | `games.view` | `BuildStatusPanel`, `BuildLog`, `DetectionSummary` | 2 |
+| `/games/[gameId]/builds/[buildId]/preview` | Private preview of one build in a sandboxed frame on the game domain. Device-size switcher, fullscreen, reload, player event log. | `games.preview` | `GamePreviewFrame`, `DeviceSwitcher`, `PlayerEventLog` | 2 |
+| `/games/[gameId]/advertising` | **Advertising** tab: ads on or off for this game, in-game ad capability, interstitial frequency override. | `games.view` (save: `ads.manage`) | `GameAdsForm` | 5 |
+| `/games/[gameId]/analytics` | **Analytics** tab: launches, successful loads, failed loads, load time, sessions for this game. | `analytics.view` | `LineChartCard`, `StatCard` | 7 |
+
+## Catalogue — Categories, tags, collections, media
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/categories` | Category tree. Drag to reorder and to nest. Shows visibility, featured flag and game count. Actions: edit, hide, feature, merge, delete. | `categories.manage` | `SortableTree`, `MergeCategoriesDialog` | 2 |
+| `/categories/new`, `/categories/[categoryId]` | Category form: name, slug, parent, icon, banner, description, visibility, featured. Phase 4 adds SEO fields and category FAQs. | `categories.manage` | `CategoryForm`, `MediaField`, `SeoFieldsCard`, `FaqEditor` | 2, 4 |
+| `/tags` | Tags table with game counts. Create and edit in a dialog. Merge duplicate tags. Delete. Phase 4 adds SEO fields and an index/noindex switch. | `tags.manage` | `DataTable`, `TagDialog`, `MergeTagsDialog` | 2, 4 |
+| `/collections` | Curated collections table. | `collections.manage` | `DataTable` | 3 |
+| `/collections/new`, `/collections/[collectionId]` | Collection form: title, slug, description, cover image, ordered list of games (pick and drag), visibility. | `collections.manage` | `CollectionForm`, `GamePicker`, `SortableList` | 3 |
+| `/media` | Media library: grid of images with search and type filter. Upload, edit alt text, see where an image is used, delete unused. | `media.manage` | `MediaGrid`, `ImageUpload`, `MediaDetailsDrawer` | 2 |
+
+The media **picker** dialog (choose an existing image inside a form) needs only the permission of the form it
+is used in. Managing the library itself needs `media.manage`.
+
+## Submissions
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/submissions` | Queue of developer submissions with status filter, search and age of each item. Default view: needs review. | `submissions.view` | `DataTable` | 6 |
+| `/submissions/[submissionId]` | Review screen: developer details, game details, files and scan results, private preview, internal notes, status history, emails sent. Actions: request changes, approve, reject with reason, convert an approved submission into a draft game. | `submissions.view` (actions: `submissions.review`; convert also needs `games.create`) | `SubmissionSummary`, `ScanResultCard`, `GamePreviewFrame`, `ReviewNotes`, `ReviewActions`, `StatusTimeline` | 6 |
+
+## Website
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/homepage` | Homepage sections: reorder, show or hide, rename, choose what each shows (automatic source or hand-picked games), set limits. | `homepage.manage` | `SortableList`, `HomepageSectionDialog`, `GamePicker` | 3 |
+| `/navigation` | Menus: header, sidebar and footer sections. Add internal links, external links and social links. Reorder and show or hide. | `navigation.manage` | `MenuTabs`, `SortableTree`, `NavigationItemDialog` | 4 |
+| `/pages` | CMS pages table (About, Privacy Policy, Terms, …) with status. | `pages.manage` | `DataTable` | 4 |
+| `/pages/new`, `/pages/[pageId]` | Page editor: title, slug, rich text (headings, images, links, tables), SEO fields, header and footer visibility, save draft, preview, publish, unpublish, schedule. | `pages.manage` | `PageForm`, `RichTextField`, `SeoFieldsCard`, `ScheduleDialog` | 4 |
+| `/pages/[pageId]/revisions` | Revision history. View a revision, compare with current, restore. | `pages.manage` | `RevisionList`, `RevisionCompare` | 4 |
+| `/blog/posts` | Blog posts table with status, author, category. | `blog.manage` | `DataTable` | 4 |
+| `/blog/posts/new`, `/blog/posts/[postId]` | Post editor: title, slug, excerpt, rich text, featured image, author, categories, tags, related articles, internal links to games and categories, SEO fields, draft, preview, publish, schedule. Reading time and table of contents are shown as calculated. | `blog.manage` | `PostForm`, `RichTextField`, `InternalLinkPicker`, `SeoFieldsCard` | 4 |
+| `/blog/posts/[postId]/revisions` | Revision history for a post. | `blog.manage` | `RevisionList`, `RevisionCompare` | 4 |
+| `/blog/categories`, `/blog/tags`, `/blog/authors` | Small tables with dialog editors. Authors have a name, bio and photo. | `blog.manage` | `DataTable`, dialogs | 4 |
+| `/faqs` | FAQ groups (global, developer, and others) and their questions. Reorder, show or hide. Game and category FAQs are edited inside the game and category editors. | `faqs.manage` | `FaqGroupList`, `SortableList`, `FaqItemDialog` | 4 |
+
+## SEO
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/seo/settings` | Default title template, default meta description, default social image, canonical domain, Search Console verification, analytics integration id. | `seo.manage` | `SeoSettingsForm` | 4 |
+| `/seo/redirects` | Redirects table: from, to, type, hits, created automatically or by hand. Add, edit, delete. Warns about loops and chains. | `redirects.manage` | `DataTable`, `RedirectDialog` | 4 |
+| `/seo/robots` | Robots rules editor with validation and preview, indexing rules for page types, sitemap status (last built, number of URLs) and a "Rebuild now" action. | `seo.manage` | `RobotsEditor`, `IndexingRulesForm`, `SitemapStatusCard` | 4 |
+| `/seo/missing-metadata` | Report of published games, categories, pages and posts with missing or too-long titles, descriptions or images. Each row links to the editor. | `seo.manage` | `DataTable` | 4 |
+| `/seo/broken-links` | Report of internal links that point to missing or unpublished pages. | `seo.manage` | `DataTable` | 4 |
+
+## Advertising
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/ads` | Overview: which providers are on, test mode, emergency switch, consent status. The **emergency "Turn all ads off"** switch lives here. | `ads.view` (switches: `ads.manage`) | `AdsOverview`, `EmergencySwitch` | 5 |
+| `/ads/providers` | Provider list: AdSense, H5 Games Ads, Ad Manager, direct sponsors, internal promos. Enable or disable, connection status. | `ads.view` | `ProviderCardList` | 5 |
+| `/ads/providers/[providerId]` | Provider settings: publisher id and other validated fields, test mode. Secret values can be replaced but are never shown again. | `ads.manage` | `ProviderForm`, `SecretField` | 5 |
+| `/ads/placements` | Named placements table: name, page type, device, reserved size, enabled, which unit fills it. | `ads.view` (edit: `ads.manage`) | `DataTable`, `PlacementDialog` | 5 |
+| `/ads/units` | Ad units table: provider, unit id, format, linked placements. | `ads.view` (edit: `ads.manage`) | `DataTable`, `AdUnitDialog` | 5 |
+| `/ads/campaigns` | Direct sponsorships and internal promotional banners: image, link, placements, start and end dates, status. | `ads.view` (edit: `ads.manage`) | `DataTable`, `CampaignForm` | 5 |
+| `/ads/ads-txt` | Edit and validate the `ads.txt` content. Shows what is live. | `ads.manage` | `AdsTxtEditor` | 5 |
+| `/ads/consent` | Consent settings: which consent tool, regions where consent is required, behaviour without consent, child-directed content rules. | `ads.manage` | `ConsentSettingsForm` | 5 |
+| `/ads/settings` | Global ad rules: interstitial frequency limits, pre-game and mid-game ad switches, default per-game behaviour. | `ads.manage` | `AdRulesForm` | 5 |
+| `/ads/reports` | Provider-reported numbers (impressions, requests, fill rate, clicks, CTR, CPM, RPM, earnings; by date, placement, game, device, country where available). Clearly separated from Zappyo's own counts. **Blocked until the providers approve the site.** | `ads.view` | `DateRangePicker`, `LineChartCard`, `DataTable` | 5 (blocked) |
+
+## Insights
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/analytics` | Overview: page views, game launches, successful and failed loads, sessions, top games, top categories, devices, traffic sources. Filters: date range, game, category, device, country where permitted, traffic source, game type. | `analytics.view` | `AnalyticsFilters`, `StatCard`, chart cards | 7 |
+| `/analytics/games` | Per-game table: launches, load success rate, load time, sessions, favourites, ratings, error rate. | `analytics.view` | `DataTable` | 7 |
+| `/analytics/search` | What visitors search for, including searches with no results. | `analytics.view` | `DataTable` | 7 |
+| `/analytics/errors` | Games with the highest load-failure rates and the failure reasons. | `analytics.view` | `DataTable`, `BarChartCard` | 7 |
+
+## Inbox
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/inbox/contact` | Contact form messages: inquiry type, status, priority. Open one in a drawer: message, internal notes, resolution history. | `contact.manage` | `DataTable`, `MessageDrawer`, `NotesThread` | 6 |
+| `/inbox/game-reports` | Reports from players about a game (not loading, broken controls, inappropriate, copyright, misleading, ads, other). Status, priority, notes, link to the game, quick "Hide game" for emergencies (needs `games.publish`). | `reports.manage` | `DataTable`, `ReportDrawer`, `NotesThread` | 6 |
+
+## System
+
+| Route | Purpose | Permission | Main components | Phase |
+|---|---|---|---|---|
+| `/system/admin-users` | Admin users table: name, email, roles, two-factor state, last sign-in, active or disabled. | `admin-users.manage` | `DataTable` | 1 |
+| `/system/admin-users/new`, `/system/admin-users/[adminUserId]` | Create or edit an admin: name, email, roles. Actions: disable, re-enable, reset two-factor, sign out all sessions, send password reset. | `admin-users.manage` | `AdminUserForm`, `ConfirmDialog` | 1 |
+| `/system/roles` | Roles list with user counts. Built-in roles are marked. | `admin-users.manage` | `DataTable` | 1 |
+| `/system/roles/new`, `/system/roles/[roleId]` | Role editor: name, description and a permission matrix grouped by area. | `admin-users.manage` | `RoleForm`, `PermissionMatrix` | 1 |
+| `/system/audit-log` | Who did what and when. Filters: admin, action, resource type, date. Open an entry to see before and after values. Read-only. | `audit-logs.view` | `DataTable`, `AuditEntryDrawer` | 7 |
+| `/system/settings/[group]` | Global settings in groups: General and branding (name, logo, favicon), Contact and social, Theme, Email, Game uploads (size, extracted size, file-count limits, allowed game types), Game player defaults, Submissions (open or closed), Registration, Maintenance mode, Storage retention, Analytics, Consent. | `settings.manage` | `SettingsNav`, one form per group, `SecretField` | 7 |
+| `/system/feature-flags` | Switch features on and off. Each flag has a description of what it controls. | `settings.manage` | `FlagList`, `ConfirmDialog` | 7 |
+| `/system/jobs` | Background jobs: queues and their counts, running, waiting and failed jobs, failed uploads with their error, Retry. | `games.view` (retry: `builds.upload`) | `QueueCards`, `DataTable`, `JobLogDrawer` | 7 |
+| `/system/storage` | Storage usage: total, by bucket, biggest games, inactive builds that can be cleaned, temporary files. | `settings.manage` | `StatCard`, `BarChartCard`, `DataTable` | 7 |
+
+## Screens that change in more than one phase
+
+| Screen | Phase that creates it | Later additions |
+|---|---|---|
+| Dashboard `/` | 1 (welcome page) | 2: game counts and recent builds · 6: pending submissions · 7: full dashboard |
+| Game editor | 2 (Basic, Media, Game configuration, Content, Publication, Builds) | 3: featured and homepage placement · 4: SEO tab and FAQs · 5: Advertising tab · 7: Analytics tab |
+| Category editor | 2 | 4: SEO fields and FAQs |
+| Tags | 2 | 4: SEO fields and index switch |
+| Sidebar | 1 | Each phase adds its items |

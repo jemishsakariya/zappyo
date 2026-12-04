@@ -1,0 +1,447 @@
+# Backend API — Endpoint Catalogue
+
+Every endpoint, grouped by module. The rules all endpoints follow are in
+[../api-design.md](../api-design.md). Once the API exists, the generated OpenAPI docs are the exact reference;
+this file is the map and must list every route.
+
+> **Status:** planned. No endpoint exists yet. When you add, change or remove a route, update its row here in
+> the same commit.
+
+How to read the tables:
+
+- **Access** is `public` (no login), `player` (player session required), `admin` (any logged-in admin), a
+  permission name such as `games.publish` (admin with that permission), or `internal` (private network only,
+  never reachable from the internet).
+- Browsers call these paths with an `/api` prefix (`/api/v1/games`). The proxy strips `/api`.
+- Lists accept `page`, `pageSize`, `sort`, `q` and filters as described in the root file.
+- **Ph** is the phase that introduces the route.
+
+---
+
+## health
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/health/live` | internal | The process is running. No dependencies checked. | 1 |
+| GET | `/health/ready` | internal | Database, Redis and storage answer. Used by the proxy and deploys. | 1 |
+
+Health routes have no `/v1` prefix and are not exposed through the public proxy.
+
+## admin-auth
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| POST | `/v1/admin/auth/login` | public (rate limited) | Check email and password. Starts a session that still needs two-factor. | 1 |
+| POST | `/v1/admin/auth/totp/verify` | pending session | Check the 6-digit code or a recovery code. Makes the session full. | 1 |
+| POST | `/v1/admin/auth/totp/enrol` | pending or full session | Create a TOTP secret and return the QR data. | 1 |
+| POST | `/v1/admin/auth/totp/confirm` | pending or full session | Confirm enrolment with a first code. Returns recovery codes once. | 1 |
+| POST | `/v1/admin/auth/recovery-codes/regenerate` | admin (password re-check) | Replace all recovery codes. | 1 |
+| GET | `/v1/admin/auth/session` | admin | Current admin, roles, permissions and the CSRF token. | 1 |
+| POST | `/v1/admin/auth/logout` | admin | End this session. | 1 |
+| GET | `/v1/admin/auth/sessions` | admin | List my active sessions. | 1 |
+| DELETE | `/v1/admin/auth/sessions/{sessionId}` | admin | End one of my sessions. | 1 |
+| POST | `/v1/admin/auth/password/change` | admin | Change my password. Ends my other sessions. | 1 |
+| POST | `/v1/admin/auth/password/forgot` | public (rate limited) | Email a reset link. Always answers the same way. | 1 |
+| POST | `/v1/admin/auth/password/reset` | public (rate limited) | Set a new password with a reset token. | 1 |
+
+## admin-users
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/admin-users` | `admin-users.manage` | List admin accounts. | 1 |
+| POST | `/v1/admin/admin-users` | `admin-users.manage` | Create an admin and email an invite link. | 1 |
+| GET | `/v1/admin/admin-users/{adminUserId}` | `admin-users.manage` | One admin account. | 1 |
+| PATCH | `/v1/admin/admin-users/{adminUserId}` | `admin-users.manage` | Change name, roles, active flag. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/disable` | `admin-users.manage` | Disable the account and end its sessions. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/enable` | `admin-users.manage` | Enable the account. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/reset-totp` | `admin-users.manage` | Clear two-factor so the admin must enrol again. | 1 |
+| GET | `/v1/admin/roles` | `admin-users.manage` | List roles with their permissions. | 1 |
+| POST | `/v1/admin/roles` | `admin-users.manage` | Create a custom role. | 1 |
+| PATCH | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Rename a role or change its permissions. | 1 |
+| DELETE | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Delete a custom role that nobody holds. | 1 |
+| GET | `/v1/admin/permissions` | `admin-users.manage` | The fixed permission list. | 1 |
+
+## audit-logs
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/audit-logs` | `audit-logs.view` | List entries. Filters: admin, action, entity, date range. | 7 |
+| GET | `/v1/admin/audit-logs/{auditLogId}` | `audit-logs.view` | One entry with before/after details. | 7 |
+
+Audit entries are **written** from Phase 1 onward. Only the read endpoints wait for Phase 7.
+
+## uploads
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| POST | `/v1/admin/upload-sessions` | `builds.upload` or `media.manage` (by purpose) | Open an upload session (ZIP, folder or media). Returns ids and part size. | 2 |
+| GET | `/v1/admin/upload-sessions/{uploadSessionId}` | same as create | Status and already-uploaded parts, for resume. | 2 |
+| POST | `/v1/admin/upload-sessions/{uploadSessionId}/parts` | same as create | Signed URLs for the requested part numbers or folder files. | 2 |
+| POST | `/v1/admin/upload-sessions/{uploadSessionId}/complete` | same as create | Finish the upload, verify size and checksum, queue processing. `202`. | 2 |
+| DELETE | `/v1/admin/upload-sessions/{uploadSessionId}` | same as create | Cancel and delete uploaded parts. | 2 |
+
+## games
+
+Public:
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/games` | public | List published games. Filters: `category`, `tag`, `list` (`new`, `popular`, `trending`), `device`. | 3 |
+| GET | `/v1/games/{slug}` | public | One published game page: content, media, categories, tags, FAQs, play info. | 3 |
+| GET | `/v1/games/{slug}/related` | public | Related games. | 3 |
+| GET | `/v1/games/{slug}/play` | public | Play info only: active build URL, adapter type, runtime config, SDK capabilities. Not cached long. | 3 |
+
+Admin:
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/games` | `games.view` | Game table. Filters: status, type, category, developer, processing status, deleted. | 2 |
+| POST | `/v1/admin/games` | `games.create` | Create a draft game. | 2 |
+| GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form. | 2 |
+| PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change fields. Sends `updatedAt` to detect stale edits. | 2 |
+| GET | `/v1/admin/games/{gameId}/publish-check` | `games.view` | What is still missing before publish. | 2 |
+| POST | `/v1/admin/games/{gameId}/submit-for-review` | `games.edit` | `DRAFT` → `IN_REVIEW`. | 2 |
+| POST | `/v1/admin/games/{gameId}/publish` | `games.publish` | Publish now. | 2 |
+| POST | `/v1/admin/games/{gameId}/schedule` | `games.publish` | Publish at a set time. | 2 |
+| POST | `/v1/admin/games/{gameId}/unpublish` | `games.publish` | `PUBLISHED` → `HIDDEN`. | 2 |
+| POST | `/v1/admin/games/{gameId}/archive` | `games.publish` | Move to `ARCHIVED`. | 2 |
+| POST | `/v1/admin/games/{gameId}/disable` | `games.publish` | Emergency switch: stop serving the game at once. | 2 |
+| POST | `/v1/admin/games/{gameId}/duplicate` | `games.create` | Copy a game as a new draft (without builds). | 2 |
+| DELETE | `/v1/admin/games/{gameId}` | `games.delete` | Soft delete. | 2 |
+| POST | `/v1/admin/games/{gameId}/restore` | `games.delete` | Undo a soft delete. | 2 |
+| POST | `/v1/admin/games/bulk` | per action | Bulk publish, unpublish, archive, delete, set category. | 2 |
+| PUT | `/v1/admin/games/order` | `games.edit` | Save manual sort order. | 2 |
+| GET | `/v1/admin/games/{gameId}/runtime-config` | `games.view` | Runtime configuration. | 2 |
+| PUT | `/v1/admin/games/{gameId}/runtime-config` | `games.edit` | Replace runtime configuration (aspect ratio, orientation, permissions, isolation, allowlists). | 2 |
+| PUT | `/v1/admin/games/{gameId}/media` | `games.edit` | Set icon, thumbnail, banner, screenshots, preview video from media assets. | 2 |
+| PUT | `/v1/admin/games/{gameId}/external-source` | `games.edit` | Set and validate an external game URL (Method C). | 2 |
+
+## game-builds
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/games/{gameId}/builds` | `games.view` | Version history with size and status. | 2 |
+| GET | `/v1/admin/games/{gameId}/builds/{buildId}` | `games.view` | One build: status, stage, progress, detected engine, scan result, error log. Polled during processing. | 2 |
+| PATCH | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.upload` | Override entry point or engine; add a version note. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/retry` | `builds.upload` | Retry a `FAILED` build. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/cancel` | `builds.upload` | Cancel processing where possible. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/preview-token` | `games.preview` | Short-lived private preview URL. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/activate` | `builds.activate` | Make this build the active one (new version or rollback). | 2 |
+| DELETE | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.delete` | Delete an inactive build and its files. | 2 |
+| GET | `/internal/preview-check` | internal | Called by the proxy for each preview request. Checks the preview token. | 2 |
+| GET | `/internal/game-origin-check` | internal | Called by the proxy for HTML documents on the game domain. Says whether the game may be served and which per-game headers to add. | 2 |
+
+## categories
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/categories` | public | Visible categories with game counts (tree). | 3 |
+| GET | `/v1/categories/{slug}` | public | One category: description, banner, FAQs, SEO data. | 3 |
+| GET | `/v1/admin/categories` | `categories.manage` | All categories as a tree. | 2 |
+| POST | `/v1/admin/categories` | `categories.manage` | Create. | 2 |
+| GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. | 2 |
+| PATCH | `/v1/admin/categories/{categoryId}` | `categories.manage` | Edit, move under another parent, toggle visibility or featured. | 2 |
+| PUT | `/v1/admin/categories/order` | `categories.manage` | Save order within a parent. | 2 |
+| POST | `/v1/admin/categories/{categoryId}/merge` | `categories.manage` | Merge into another category; adds a redirect. | 2 |
+| DELETE | `/v1/admin/categories/{categoryId}` | `categories.manage` | Delete. Refused with `CATEGORY_HAS_GAMES` unless a target is given. | 2 |
+
+## tags
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/tags` | public | Visible tags with counts. | 3 |
+| GET | `/v1/tags/{slug}` | public | One tag. | 3 |
+| GET | `/v1/admin/tags` | `tags.manage` | List and search tags. | 2 |
+| POST | `/v1/admin/tags` | `tags.manage` | Create. | 2 |
+| PATCH | `/v1/admin/tags/{tagId}` | `tags.manage` | Edit. | 2 |
+| POST | `/v1/admin/tags/{tagId}/merge` | `tags.manage` | Merge into another tag; adds a redirect. | 2 |
+| DELETE | `/v1/admin/tags/{tagId}` | `tags.manage` | Delete. | 2 |
+
+## media
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/media` | `media.manage` | Media library. Filters: kind, status, search. | 2 |
+| GET | `/v1/admin/media/{mediaAssetId}` | `media.manage` | One asset with its variants and where it is used. | 2 |
+| PATCH | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Edit alt text and title. | 2 |
+| DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while the asset is in use. | 2 |
+
+Media files are uploaded through the `uploads` module with purpose `MEDIA`.
+
+## collections
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/collections` | public | Published collections. | 3 |
+| GET | `/v1/collections/{slug}` | public | One collection with its games (paginated). | 3 |
+| GET | `/v1/admin/collections` | `collections.manage` | List. | 3 |
+| POST | `/v1/admin/collections` | `collections.manage` | Create. | 3 |
+| GET | `/v1/admin/collections/{collectionId}` | `collections.manage` | One collection. | 3 |
+| PATCH | `/v1/admin/collections/{collectionId}` | `collections.manage` | Edit. | 3 |
+| PUT | `/v1/admin/collections/{collectionId}/games` | `collections.manage` | Replace the ordered game list. | 3 |
+| DELETE | `/v1/admin/collections/{collectionId}` | `collections.manage` | Delete. | 3 |
+
+## homepage
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/homepage` | public | Visible sections in order, each with its games or content. | 3 |
+| GET | `/v1/admin/homepage/sections` | `homepage.manage` | All sections. | 3 |
+| POST | `/v1/admin/homepage/sections` | `homepage.manage` | Create a section. | 3 |
+| PATCH | `/v1/admin/homepage/sections/{sectionId}` | `homepage.manage` | Edit title, type, settings, visibility. | 3 |
+| PUT | `/v1/admin/homepage/sections/order` | `homepage.manage` | Save section order. | 3 |
+| PUT | `/v1/admin/homepage/sections/{sectionId}/games` | `homepage.manage` | Replace the manual game list of a section. | 3 |
+| DELETE | `/v1/admin/homepage/sections/{sectionId}` | `homepage.manage` | Delete. | 3 |
+
+## search
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/search` | public (rate limited) | Search published games by `q`. Paginated. | 3 |
+| GET | `/v1/search/suggestions` | public (rate limited) | Up to 8 quick matches while typing. | 3 |
+
+## player-auth
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| POST | `/v1/auth/register` | public (rate limited) | Create a player account and email a verification link. Refused when registration is off. | 3 |
+| POST | `/v1/auth/verify-email` | public | Confirm the email with a token. | 3 |
+| POST | `/v1/auth/login` | public (rate limited) | Log in. | 3 |
+| POST | `/v1/auth/logout` | player | Log out. | 3 |
+| GET | `/v1/auth/session` | public | Current player (or `null`) and the CSRF token. | 3 |
+| POST | `/v1/auth/password/forgot` | public (rate limited) | Email a reset link. | 3 |
+| POST | `/v1/auth/password/reset` | public (rate limited) | Set a new password. | 3 |
+| PATCH | `/v1/auth/account` | player | Change display name and preferences. | 3 |
+| POST | `/v1/auth/password/change` | player | Change password. | 3 |
+| DELETE | `/v1/auth/account` | player | Delete my account and my data. | 3 |
+
+## player-library
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/me/favorites` | player | My favorite games. | 3 |
+| PUT | `/v1/me/favorites/{gameId}` | player | Add a favorite. | 3 |
+| DELETE | `/v1/me/favorites/{gameId}` | player | Remove a favorite. | 3 |
+| POST | `/v1/me/favorites/sync` | player | Merge favorites kept in the browser after login. | 3 |
+| GET | `/v1/me/recently-played` | player | My recently played games. | 3 |
+| POST | `/v1/me/recently-played/sync` | player | Merge the browser's recent list after login. | 3 |
+| GET | `/v1/games/{slug}/rating` | public | Like and dislike counts, and my vote if known. | 3 |
+| PUT | `/v1/games/{slug}/rating` | public (rate limited) | Set my vote: `LIKE` or `DISLIKE`. One vote per visitor or player. | 3 |
+| DELETE | `/v1/games/{slug}/rating` | public (rate limited) | Remove my vote. | 3 |
+| GET | `/v1/me/progress/{gameId}` | player | Load saved progress (SDK-capable games only). | 3 |
+| PUT | `/v1/me/progress/{gameId}` | player | Save progress. Size limited. | 3 |
+
+Anonymous visitors keep favorites and recently played in the browser only. No endpoint is called for them.
+
+## seo
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/seo/settings` | public | Title templates, default description, default social image, verification codes. | 4 |
+| GET | `/v1/seo/redirects/resolve` | public | Given `path`, return the redirect target if one exists. Used by the website on a 404. | 4 |
+| GET | `/v1/seo/sitemap` | public | Sitemap index data: which sitemap files exist and their sizes. | 4 |
+| GET | `/v1/seo/sitemap/{type}` | public | Entries for one sitemap (`games`, `categories`, `tags`, `collections`, `pages`, `blog`), paginated. | 4 |
+| GET | `/v1/seo/robots` | public | Robots rules to render. | 4 |
+| GET | `/v1/admin/seo/settings` | `seo.manage` | Read settings. | 4 |
+| PUT | `/v1/admin/seo/settings` | `seo.manage` | Save settings. | 4 |
+| GET | `/v1/admin/seo/metadata/{entityType}/{entityId}` | `seo.manage` | Per-page SEO override. | 4 |
+| PUT | `/v1/admin/seo/metadata/{entityType}/{entityId}` | `seo.manage` | Save a per-page override. | 4 |
+| GET | `/v1/admin/seo/reports/missing-metadata` | `seo.manage` | Pages with no title or description. | 4 |
+| GET | `/v1/admin/seo/reports/broken-links` | `seo.manage` | Internal links in content that point to nothing. | 4 |
+| GET | `/v1/admin/redirects` | `redirects.manage` | List redirects. | 4 |
+| POST | `/v1/admin/redirects` | `redirects.manage` | Create. Refuses loops and chains. | 4 |
+| PATCH | `/v1/admin/redirects/{redirectId}` | `redirects.manage` | Edit. | 4 |
+| DELETE | `/v1/admin/redirects/{redirectId}` | `redirects.manage` | Delete. | 4 |
+
+## pages
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/pages/{slug}` | public | One published CMS page (sanitised HTML). | 4 |
+| GET | `/v1/admin/pages` | `pages.manage` | List. | 4 |
+| POST | `/v1/admin/pages` | `pages.manage` | Create a draft. | 4 |
+| GET | `/v1/admin/pages/{pageId}` | `pages.manage` | One page. | 4 |
+| PATCH | `/v1/admin/pages/{pageId}` | `pages.manage` | Edit. Saves a revision. | 4 |
+| POST | `/v1/admin/pages/{pageId}/publish` | `pages.manage` | Publish now. | 4 |
+| POST | `/v1/admin/pages/{pageId}/schedule` | `pages.manage` | Publish at a set time. | 4 |
+| POST | `/v1/admin/pages/{pageId}/unpublish` | `pages.manage` | Unpublish. | 4 |
+| POST | `/v1/admin/pages/{pageId}/preview-token` | `pages.manage` | Token to preview a draft on the website. | 4 |
+| GET | `/v1/admin/pages/{pageId}/revisions` | `pages.manage` | Revision history. | 4 |
+| POST | `/v1/admin/pages/{pageId}/revisions/{revisionId}/restore` | `pages.manage` | Restore an older revision. | 4 |
+| DELETE | `/v1/admin/pages/{pageId}` | `pages.manage` | Delete. | 4 |
+| GET | `/v1/preview/pages/{pageId}` | preview token | Draft content for the website's preview mode. | 4 |
+
+## blogs
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/blog/posts` | public | Published posts. Filters: `category`, `tag`. | 4 |
+| GET | `/v1/blog/posts/{slug}` | public | One post with author, reading time, table of contents, related posts. | 4 |
+| GET | `/v1/blog/categories` | public | Blog categories. | 4 |
+| GET | `/v1/admin/blog/posts` | `blog.manage` | List. | 4 |
+| POST | `/v1/admin/blog/posts` | `blog.manage` | Create a draft. | 4 |
+| GET | `/v1/admin/blog/posts/{postId}` | `blog.manage` | One post. | 4 |
+| PATCH | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Edit. Saves a revision. | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/publish` | `blog.manage` | Publish now. | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/schedule` | `blog.manage` | Publish at a set time. | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/unpublish` | `blog.manage` | Unpublish. | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/preview-token` | `blog.manage` | Token to preview a draft. | 4 |
+| GET | `/v1/admin/blog/posts/{postId}/revisions` | `blog.manage` | Revision history. | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/revisions/{revisionId}/restore` | `blog.manage` | Restore a revision. | 4 |
+| DELETE | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Delete. | 4 |
+| GET, POST | `/v1/admin/blog/categories` | `blog.manage` | List, create blog categories. | 4 |
+| PATCH, DELETE | `/v1/admin/blog/categories/{blogCategoryId}` | `blog.manage` | Edit, delete. | 4 |
+| GET, POST | `/v1/admin/blog/tags` | `blog.manage` | List, create blog tags. | 4 |
+| PATCH, DELETE | `/v1/admin/blog/tags/{blogTagId}` | `blog.manage` | Edit, delete. | 4 |
+| GET, POST | `/v1/admin/blog/authors` | `blog.manage` | List, create authors. | 4 |
+| PATCH, DELETE | `/v1/admin/blog/authors/{authorId}` | `blog.manage` | Edit, delete. | 4 |
+| GET | `/v1/preview/blog/posts/{postId}` | preview token | Draft content for preview mode. | 4 |
+
+## faqs
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/faqs` | public | Visible FAQ groups for a scope: `scope=GLOBAL` or `DEVELOPER`. Game and category FAQs come with the game and category responses. | 4 |
+| GET | `/v1/admin/faq-groups` | `faqs.manage` | List groups. Filters: scope, game, category. | 4 |
+| POST | `/v1/admin/faq-groups` | `faqs.manage` | Create a group. | 4 |
+| PATCH | `/v1/admin/faq-groups/{groupId}` | `faqs.manage` | Edit, toggle visibility. | 4 |
+| DELETE | `/v1/admin/faq-groups/{groupId}` | `faqs.manage` | Delete with its questions. | 4 |
+| POST | `/v1/admin/faq-groups/{groupId}/faqs` | `faqs.manage` | Add a question. | 4 |
+| PATCH | `/v1/admin/faqs/{faqId}` | `faqs.manage` | Edit a question. | 4 |
+| PUT | `/v1/admin/faq-groups/{groupId}/faqs/order` | `faqs.manage` | Save question order. | 4 |
+| DELETE | `/v1/admin/faqs/{faqId}` | `faqs.manage` | Delete a question. | 4 |
+
+## navigation
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/navigation` | public | All visible menus (header, sidebar, footer sections, social links) in one response. | 4 |
+| GET | `/v1/admin/navigation/menus` | `navigation.manage` | List menus. | 4 |
+| POST | `/v1/admin/navigation/menus` | `navigation.manage` | Create a menu (for example a new footer section). | 4 |
+| PATCH | `/v1/admin/navigation/menus/{menuId}` | `navigation.manage` | Rename, toggle visibility. | 4 |
+| DELETE | `/v1/admin/navigation/menus/{menuId}` | `navigation.manage` | Delete. | 4 |
+| PUT | `/v1/admin/navigation/menus/{menuId}/items` | `navigation.manage` | Replace the ordered item list. | 4 |
+
+## advertisements
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/ads/config` | public | What the website needs to show ads: enabled providers, public ids, placements for this page type and device, test mode, consent requirements, frequency limits. No secrets. | 5 |
+| GET | `/v1/ads/ads-txt` | public | The `ads.txt` content. The website serves it at `/ads.txt`. | 5 |
+| GET | `/v1/admin/ads/providers` | `ads.view` | Providers with status. | 5 |
+| PATCH | `/v1/admin/ads/providers/{providerId}` | `ads.manage` | Enable or disable, set publisher id and validated settings. | 5 |
+| POST | `/v1/admin/ads/providers/{providerId}/test-connection` | `ads.manage` | Check the provider configuration. | 5 |
+| GET | `/v1/admin/ads/placements` | `ads.view` | Placements. | 5 |
+| POST | `/v1/admin/ads/placements` | `ads.manage` | Create a placement. | 5 |
+| PATCH | `/v1/admin/ads/placements/{placementId}` | `ads.manage` | Edit: page types, devices, size, enabled. | 5 |
+| DELETE | `/v1/admin/ads/placements/{placementId}` | `ads.manage` | Delete. | 5 |
+| GET | `/v1/admin/ads/units` | `ads.view` | Ad units. | 5 |
+| POST | `/v1/admin/ads/units` | `ads.manage` | Create a unit and link it to a placement. | 5 |
+| PATCH | `/v1/admin/ads/units/{unitId}` | `ads.manage` | Edit. | 5 |
+| DELETE | `/v1/admin/ads/units/{unitId}` | `ads.manage` | Delete. | 5 |
+| GET | `/v1/admin/ads/campaigns` | `ads.view` | Internal promos and direct sponsorship campaigns. | 5 |
+| POST | `/v1/admin/ads/campaigns` | `ads.manage` | Create a campaign with dates, image and link. | 5 |
+| PATCH | `/v1/admin/ads/campaigns/{campaignId}` | `ads.manage` | Edit. | 5 |
+| DELETE | `/v1/admin/ads/campaigns/{campaignId}` | `ads.manage` | Delete. | 5 |
+| GET | `/v1/admin/ads/settings` | `ads.view` | Global ad settings: emergency off switch, test mode, consent, interstitial frequency limits. | 5 |
+| PUT | `/v1/admin/ads/settings` | `ads.manage` | Save global ad settings. | 5 |
+| GET | `/v1/admin/ads/ads-txt` | `ads.view` | Read `ads.txt` lines. | 5 |
+| PUT | `/v1/admin/ads/ads-txt` | `ads.manage` | Save `ads.txt` lines (validated line by line). | 5 |
+| GET | `/v1/admin/ads/reports` | `ads.view` | Provider-reported numbers by date, placement, game, device, country. **Blocked** until providers approve the site. | 5 (blocked) |
+
+Per-game ad on/off is a field on the game, changed with `PATCH /v1/admin/games/{gameId}`.
+
+## developers
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/developers` | `submissions.view` | List developers. | 6 |
+| GET | `/v1/admin/developers/{developerId}` | `submissions.view` | One developer with their submissions and games. | 6 |
+| PATCH | `/v1/admin/developers/{developerId}` | `submissions.review` | Edit details, internal notes. | 6 |
+
+## submissions
+
+Public:
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/submissions/config` | public | Whether submissions are open, allowed game types, size limits. | 6 |
+| POST | `/v1/submissions` | public (rate limited, bot check, idempotency key) | Create a submission. Sends the verification email. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions` | submission token | Open an upload session for the ZIP, icon or screenshots. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/parts` | submission token | Signed part URLs. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/complete` | submission token | Finish an upload. | 6 |
+| POST | `/v1/submissions/verify-email` | public | Confirm the email with a token. Moves the submission to `SCANNING`. | 6 |
+| POST | `/v1/submissions/{submissionId}/resend-verification` | public (rate limited) | Send the verification email again. | 6 |
+| GET | `/v1/submissions/status` | status token from email | Let the developer see the current status. | 6 |
+
+Admin:
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/admin/submissions` | `submissions.view` | List. Filters: status, developer, date. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}` | `submissions.view` | Details, files, scan results, review notes, history. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/notes` | `submissions.review` | Add an internal note. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/preview-token` | `submissions.review` | Private preview URL for the submitted build. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/request-changes` | `submissions.review` | Ask for changes. Emails the developer. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/approve` | `submissions.review` | Approve. Emails the developer. Does not publish. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/reject` | `submissions.review` | Reject with a reason. Emails the developer. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/convert` | `submissions.review` + `games.create` | Create a draft game from an approved submission. | 6 |
+
+## contact
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/contact/config` | public | Inquiry types to show in the form. | 6 |
+| POST | `/v1/contact` | public (rate limited, bot check, idempotency key) | Send a contact message. | 6 |
+| GET | `/v1/admin/contact-submissions` | `contact.manage` | List. Filters: status, type, priority. | 6 |
+| GET | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | One message with notes and history. | 6 |
+| PATCH | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | Change status, priority; add a note or resolution. | 6 |
+
+## game-reports
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| POST | `/v1/games/{slug}/reports` | public (rate limited, bot check) | Report a problem with a game. | 6 |
+| GET | `/v1/admin/game-reports` | `reports.manage` | List. Filters: game, reason, status, priority. | 6 |
+| GET | `/v1/admin/game-reports/{reportId}` | `reports.manage` | One report. | 6 |
+| PATCH | `/v1/admin/game-reports/{reportId}` | `reports.manage` | Change status, priority; add a note or resolution. | 6 |
+
+## analytics
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| POST | `/v1/analytics/events` | public (rate limited) | Receive a small batch of events. Answers `202` at once. | 7 |
+| GET | `/v1/admin/analytics/overview` | `analytics.view` | Totals and trends for a date range. | 7 |
+| GET | `/v1/admin/analytics/games` | `analytics.view` | Per-game numbers. Filters: date range, category, device, country, game type, traffic source. | 7 |
+| GET | `/v1/admin/analytics/games/{gameId}` | `analytics.view` | One game over time: loads, launches, failures, load time, sessions. | 7 |
+| GET | `/v1/admin/analytics/categories` | `analytics.view` | Popular categories. | 7 |
+| GET | `/v1/admin/analytics/search-queries` | `analytics.view` | Top search terms and terms with no results. | 7 |
+| GET | `/v1/admin/analytics/devices` | `analytics.view` | Device split. | 7 |
+| GET | `/v1/admin/analytics/traffic-sources` | `analytics.view` | Traffic sources. | 7 |
+| GET | `/v1/admin/dashboard` | `dashboard.view` | Dashboard numbers: game counts by status, pending submissions, processing jobs, failed uploads, storage use, recent activity. | 7 |
+
+A minimal `/v1/admin/dashboard` with game counts only may ship in Phase 2 for the admin shell; the full
+version is Phase 7.
+
+## settings
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| GET | `/v1/settings` | public | Public settings only: site name, logo, favicon, social links, default theme, feature flags the website needs, maintenance mode. | 1 |
+| GET | `/v1/admin/settings` | `settings.manage` | All setting groups. Secret values are masked. | 1 |
+| GET | `/v1/admin/settings/{group}` | `settings.manage` | One group (`general`, `branding`, `contact`, `email`, `uploads`, `games`, `registration`, `storage`, `analytics`, `consent`, `player`, `features`, `maintenance`). | 1 |
+| PUT | `/v1/admin/settings/{group}` | `settings.manage` | Save one group. Validated by that group's schema. | 1 |
+| POST | `/v1/admin/settings/email/test` | `settings.manage` | Send a test email. | 6 |
+
+Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups. Other groups are
+added by the phase that needs them. Phase 7 completes the list.
+
+## Internal calls the API makes
+
+These are not API endpoints, but they belong to the contract between apps.
+
+| Call | From → To | Purpose | Ph |
+|---|---|---|---|
+| `POST /internal/revalidate` with `{ tags: [...] }` and a shared secret | Worker → website (private network) | Refresh website cache tags after data changes. See [caching.md](./caching.md). | 3 |
+| `GET /internal/preview-check` | Proxy → API | Check a preview token for a preview-host request. See [game-pipeline.md](./game-pipeline.md). | 2 |
+| `GET /internal/game-origin-check` | Proxy → API | Gate and per-game headers for HTML documents on the game domain. See [game-pipeline.md](./game-pipeline.md). | 2 |

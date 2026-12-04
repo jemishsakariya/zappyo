@@ -1,0 +1,242 @@
+# Backend Folder Structure
+
+Where every backend file lives. This adds detail to [../folder-structure.md](../folder-structure.md) and never
+contradicts it.
+
+> **Status:** target structure. Create a folder only in the phase that first needs it. Update this file
+> whenever a backend folder, module or package is added, renamed or removed.
+
+## `apps/api` — the API
+
+```text
+apps/api/
+├── src/
+│   ├── main.ts                    Starts the server. Nothing else.
+│   ├── app.ts                     Builds the Fastify app: plugins, modules, error handler. Used by main.ts and by tests.
+│   │
+│   ├── config/
+│   │   ├── config.ts              Reads and validates every environment variable once (Zod)
+│   │   └── config.test.ts
+│   │
+│   ├── common/                    Code shared by all modules. No business rules here.
+│   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
+│   │   ├── http/                  Response helpers, pagination helper, request-id plugin
+│   │   ├── auth/                  Session plugins, permission guard, CSRF check
+│   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
+│   │   ├── cache/                 Redis client, cache helper, cache invalidator
+│   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
+│   │   ├── audit/                 recordAuditLog() helper
+│   │   ├── crypto/                Hashing, token generation, encryption of secrets
+│   │   ├── logger/                Pino logger setup and redaction list
+│   │   └── openapi/               Swagger setup
+│   │
+│   └── modules/                   One folder per module (see below)
+│       ├── health/
+│       ├── admin-auth/
+│       ├── admin-users/
+│       ├── audit-logs/
+│       ├── uploads/
+│       ├── games/
+│       ├── game-builds/
+│       ├── categories/
+│       ├── tags/
+│       ├── media/
+│       ├── collections/
+│       ├── homepage/
+│       ├── search/
+│       ├── player-auth/
+│       ├── player-library/
+│       ├── seo/
+│       ├── pages/
+│       ├── blogs/
+│       ├── faqs/
+│       ├── navigation/
+│       ├── advertisements/
+│       ├── developers/
+│       ├── submissions/
+│       ├── contact/
+│       ├── game-reports/
+│       ├── analytics/
+│       └── settings/
+│
+├── test/
+│   ├── setup.ts                   Starts the test database, Redis and Garage connections
+│   ├── helpers/                   buildTestApp(), loginAsAdmin(), factories for test data
+│   └── integration/               Tests that cross several modules
+├── package.json
+├── tsconfig.json
+└── vitest.config.ts
+```
+
+## The standard files of one module
+
+Every module has the same file set. Small modules may leave out files they do not need, but never rename them.
+
+```text
+modules/games/
+├── index.ts                    The Fastify plugin. Wires repository → service → routes. The only export other code uses.
+├── games.routes.ts             Public routes  (/v1/games…)
+├── games.admin-routes.ts       Admin routes   (/v1/admin/games…), each with its permission
+├── games.service.ts            Business rules. No HTTP, no Prisma calls.
+├── games.repository.ts         Database queries. The only file in the module that uses Prisma.
+├── games.mapper.ts             Turns database rows into public or admin response shapes
+├── games.publish-rules.ts      A focused piece of logic that deserves its own file and tests
+├── games.service.test.ts       Unit tests (repository is replaced by a fake)
+├── games.routes.test.ts        Integration tests (real database, real HTTP through app.inject)
+└── games.publish-rules.test.ts
+```
+
+| File | Job | May call |
+|---|---|---|
+| `*.routes.ts` / `*.admin-routes.ts` | HTTP only: path, method, schemas, permission, status code | The module's service |
+| `*.service.ts` | Business rules and state changes | Its own repository, other modules' **services**, `common/` helpers, `@zappyo/storage`, queue producers |
+| `*.repository.ts` | Queries | Prisma only |
+| `*.mapper.ts` | Shape conversion | Nothing |
+| `index.ts` | Wiring | Everything in its own module |
+
+Rules:
+
+- A module never imports another module's repository. It calls the other module's service.
+- Request and response schemas are not in the module. They live in `packages/validation/src/<module>/`.
+- Public and admin routes are in separate files so a public file can never mount an admin handler by mistake.
+
+## `apps/worker` — background jobs
+
+```text
+apps/worker/
+├── src/
+│   ├── main.ts                    Starts all workers and the scheduler; handles graceful shutdown
+│   ├── config/                    Same pattern as the API config
+│   ├── common/
+│   │   ├── define-job.ts          The helper every job uses (validation, logging, retries)
+│   │   ├── logger/
+│   │   └── scheduler.ts           Registers repeatable jobs
+│   │
+│   ├── game-processing/
+│   │   ├── process-build.job.ts            The staged build-processing job
+│   │   ├── stages/                         One file per stage (download, scan, validate, extract, detect, store, finalize)
+│   │   ├── zip-safety/                     ZIP checks (path traversal, zip bomb, symlinks, limits)
+│   │   ├── engine-detection/               One detector per engine + a registry
+│   │   ├── content-headers/                MIME map, Content-Encoding detection, per-game header builder
+│   │   ├── apply-build-headers.job.ts
+│   │   ├── delete-build-files.job.ts
+│   │   └── check-external-url.job.ts
+│   │
+│   ├── security-scanning/
+│   │   ├── clamav-client.ts                Talks to the ClamAV daemon
+│   │   └── script-heuristics.ts            Suspicious-script checks
+│   │
+│   ├── media-processing/
+│   │   ├── process-image.job.ts            sharp variants (WebP, AVIF)
+│   │   └── delete-media-files.job.ts
+│   │
+│   ├── email/
+│   │   ├── send-email.job.ts               Nodemailer through SMTP
+│   │   └── templates/                      One file per email
+│   │
+│   ├── analytics/
+│   │   ├── flush-event-buffer.job.ts
+│   │   ├── rollup-daily-statistics.job.ts
+│   │   └── compute-trending.job.ts
+│   │
+│   └── maintenance/
+│       ├── publish-scheduled-content.job.ts
+│       ├── revalidate-web-cache.job.ts
+│       ├── cleanup-upload-sessions.job.ts
+│       ├── cleanup-expired-sessions.job.ts
+│       ├── purge-inactive-builds.job.ts
+│       └── purge-old-analytics-events.job.ts
+│
+├── test/
+└── package.json
+```
+
+The spec lists `security-scanning`, `image-processing`, `analytics` and `cleanup` as worker folders. We keep
+the same idea; `image-processing` is named `media-processing` and `cleanup` is named `maintenance` so the
+folder names match the queue names.
+
+## `packages/database`
+
+```text
+packages/database/
+├── prisma/
+│   ├── schema.prisma              Every model. snake_case tables through @@map / @map.
+│   ├── migrations/                Generated by Prisma. Never edited after merge.
+│   └── seed/
+│       ├── seed.ts                Entry point
+│       ├── permissions.ts         The permission list and built-in roles
+│       ├── settings.ts            Default site settings
+│       └── demo-content.ts        Sample categories and games for local development only
+├── src/
+│   ├── index.ts                   Exports the Prisma client and the generated types
+│   ├── client.ts                  Creates the one PrismaClient (connection pool settings)
+│   └── transaction.ts             runInTransaction() helper
+└── package.json
+```
+
+Only this package imports Prisma. The API and the worker import `@zappyo/database`.
+
+## `packages/validation`
+
+```text
+packages/validation/
+├── src/
+│   ├── index.ts
+│   ├── common/                    Shared pieces: pagination query, id params, slug, error body, enums from the glossary
+│   ├── games/
+│   │   ├── game.schemas.ts        PublicGameSchema, AdminGameSchema, CreateGameSchema, UpdateGameSchema, ListGamesQuerySchema
+│   │   └── game.schemas.test.ts
+│   ├── game-builds/
+│   ├── …                          One folder per API module, same names as apps/api/src/modules
+│   ├── jobs/                      Job payload schemas, one file per queue
+│   ├── sdk/                       postMessage event schemas shared with the game SDK
+│   └── settings/                  Site settings schemas, one per settings group
+└── package.json
+```
+
+Naming inside a schema file:
+
+| Schema | Meaning |
+|---|---|
+| `Public<Thing>Schema` | What the public API returns. No internal fields. |
+| `Admin<Thing>Schema` | What the admin API returns. |
+| `Create<Thing>Schema` / `Update<Thing>Schema` | Request bodies. |
+| `List<Things>QuerySchema` | Query string of a list endpoint. |
+| `<Thing>` (type) | `z.infer` of the schema with the same name minus `Schema`. |
+
+## `packages/storage`
+
+```text
+packages/storage/
+├── src/
+│   ├── index.ts                   Public functions only (see storage.md)
+│   ├── client.ts                  Creates the S3 client from environment variables
+│   ├── buckets.ts                 Bucket names from config
+│   ├── keys.ts                    Functions that build storage keys. No key is ever written by hand elsewhere.
+│   ├── objects.ts                 put, get, head, copy, delete, list
+│   ├── multipart.ts               Start, sign parts, complete, abort
+│   ├── signed-urls.ts             Signed GET / PUT URLs
+│   └── public-urls.ts             Turns a storage key into the URL a browser can use
+└── package.json
+```
+
+Only this package imports `@aws-sdk/client-s3`.
+
+## How to add a new module
+
+1. **Plan.** Make sure a plan step covers it. Read [conventions.md](./conventions.md) and
+   [../api-design.md](../api-design.md).
+2. **Contract.** Add `packages/validation/src/<module>/<thing>.schemas.ts` with the request and response
+   schemas. Export them from the package `index.ts`.
+3. **Table.** If the module needs data, add the model to `schema.prisma`, create a migration, and describe the
+   table in [database-design.md](./database-design.md).
+4. **Repository.** Write `<module>.repository.ts` with the queries. Select only the fields you need.
+5. **Service.** Write `<module>.service.ts` with the rules. Throw typed errors. Write unit tests next to it.
+6. **Routes.** Write `<module>.routes.ts` and/or `<module>.admin-routes.ts`. Every admin route declares its
+   permission. Write integration tests.
+7. **Plugin.** Write `index.ts` that wires the three layers, and register it in `app.ts`.
+8. **Cache.** If the module changes data the website shows, call the cache invalidator with the right tags
+   ([caching.md](./caching.md)).
+9. **Audit.** Every admin action that changes data records an audit log entry.
+10. **Docs.** Add the endpoints to [api-design.md](./api-design.md), add the module to the tables in
+    [README.md](./README.md) and to this file, and tick the plan step.
