@@ -30,10 +30,32 @@ Screenshots of the prototype:
 | Item | Rule |
 |---|---|
 | Name | **Zappyo**. Never show "freeonlinegames" or "fog" — those are prototype placeholders. |
-| Logo mark | Prototype shape: a 34×34 rounded square (radius 10), filled `--acc`, rotated −8°, with a hard offset shadow `3px 3px 0 var(--acc3)` and white 800-weight text. The final Zappyo mark is an open question for the owner. Until it arrives, use the same shape with the letter "Z". |
+| Logo mark | Prototype shape: a 34×34 rounded square (radius 10), filled `--acc`, rotated −8°, with a hard offset shadow `3px 3px 0 var(--acc3)` and white 800-weight text. The owner will supply the final Zappyo logo (see "Brand assets the owner supplies" below). Until it arrives, use the same shape with the letter "Z". |
 | Wordmark | Text, weight 800, size 21px, letter-spacing −0.03em. Part of the word may be coloured `--acc`, as in the prototype ("zapp" in `--ink`, "yo" in `--acc` is the working default). |
 | Logo, favicon, site name | Configurable by admins in settings. Components read them from site settings, never from constants. |
 | Tone of text | Plain, short, friendly. "Play now", "See all", "No favorites yet". |
+
+### Brand assets the owner supplies
+
+The brand name is **Zappyo** (confirmed 2026-12-04). The owner will provide the logo. These are the files we
+need. Vector files (SVG) are best; if only PNG is available, send the sizes shown, with a transparent
+background.
+
+| # | Asset | Format and size | Where it is used |
+|---|---|---|---|
+| 1 | **Full logo** (icon + the word "Zappyo") for **dark** backgrounds | SVG, or PNG at least 800px wide | Header in the dark theme, admin login, emails |
+| 2 | **Full logo** for **light** backgrounds | SVG, or PNG at least 800px wide | Header in the light theme, documents |
+| 3 | **Icon only** (the square mark, no word) | SVG, or PNG 1024×1024 | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
+| 4 | **Social sharing image** | PNG or JPG, 1200×630 | Shown when a Zappyo link is shared; the default for pages without their own image |
+
+From asset 3 we generate the rest ourselves: `favicon.ico`, the SVG favicon, the 180×180 Apple touch icon and
+the 192 and 512 app icons. The owner does not need to make those.
+
+Optional, only if they exist: a single-colour (all white or all black) version of the logo; the exact brand
+colours as hex or oklch values, if they differ from the prototype's purple accent; and the name of the font
+used in the logo.
+
+All of these are uploaded through the admin settings screen once it exists — none is hardcoded.
 
 ## 3. Colour tokens
 

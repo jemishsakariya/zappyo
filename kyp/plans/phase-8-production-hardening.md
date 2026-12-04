@@ -61,7 +61,7 @@ the launch checklist is complete.
 
 - [ ] **P8-PL-02 — Collect the owner's inputs**
   - **Do:** Get the final domains (site and game domain), the hosting provider and server size, the
-    Cloudflare account, the SMTP server, off-server backup storage, and the lawyer-reviewed policy pages.
+    Cloudflare account, the Gmail address and app password for email, off-server backup storage, and the owner's decision on a professional legal review of the policy pages.
   - **Where:** [../README.md](../README.md) open questions; [../deployment.md](../deployment.md).
   - **Depends on:** the owner.
   - **Done when:** every open question needed for launch is answered and recorded.
@@ -208,7 +208,7 @@ the launch checklist is complete.
 | Step | Waiting for | Since |
 |---|---|---|
 | P8-PL-02 and everything after it | Domains, hosting choice, Cloudflare account, backup storage from the owner | 2026-12-04 |
-| Launch checklist: policy pages | Legal review | 2026-12-04 |
+| Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call. | 2026-12-04 |
 | Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
 
 ## Change log
@@ -216,3 +216,4 @@ the launch checklist is complete.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: hosting is decided after the build; Gmail for email; policy text is written by the team. |

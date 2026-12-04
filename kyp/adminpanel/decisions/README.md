@@ -12,12 +12,12 @@ The rules for when to write a record, the status values and the template are in 
 | # | Decision | Status |
 |---|---|---|
 | [AD-0001](./AD-0001-separate-next-app-on-its-own-subdomain.md) | The admin panel is a separate Next.js app on its own subdomain | Accepted |
-| [AD-0002](./AD-0002-client-rendered-screens-behind-a-server-guard.md) | Data screens are client-rendered behind a server-side guarded layout | Proposed |
-| [AD-0003](./AD-0003-table-state-lives-in-the-url.md) | Table state (page, sort, filters, search) lives in the URL | Proposed |
-| [AD-0004](./AD-0004-one-form-pattern-with-stale-update-handling.md) | One shared form pattern, with stale-update handling | Proposed |
+| [AD-0002](./AD-0002-client-rendered-screens-behind-a-server-guard.md) | Data screens are client-rendered behind a server-side guarded layout | Accepted |
+| [AD-0003](./AD-0003-table-state-lives-in-the-url.md) | Table state (page, sort, filters, search) lives in the URL | Accepted |
+| [AD-0004](./AD-0004-one-form-pattern-with-stale-update-handling.md) | One shared form pattern, with stale-update handling | Accepted |
 | [AD-0005](./AD-0005-uploads-go-from-browser-to-storage.md) | Uploads go from the browser straight to storage with Uppy multipart | Accepted |
-| [AD-0006](./AD-0006-untrusted-game-preview-on-the-game-domain.md) | Untrusted game preview runs on the game domain with a signed token | Proposed |
-| [AD-0007](./AD-0007-tanstack-query-for-server-state.md) | Use TanStack Query for server state in the admin panel | Proposed |
+| [AD-0006](./AD-0006-untrusted-game-preview-on-the-game-domain.md) | Untrusted game preview runs on the game domain with a signed token | Accepted |
+| [AD-0007](./AD-0007-tanstack-query-for-server-state.md) | Use TanStack Query for server state in the admin panel | Accepted |
 
 `Proposed` records are the working default. The owner should confirm them before the phase that depends on
 them starts (all of these are first used in Phase 1 or Phase 2).

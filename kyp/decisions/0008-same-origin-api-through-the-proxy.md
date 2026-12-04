@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team — needs owner confirmation before Phase 1 infrastructure work |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | Proxy, `apps/web`, `apps/admin`, `apps/api` auth; [api-design.md](../api-design.md) |
 
 ## Context
@@ -18,8 +18,8 @@ cookie visible to more hosts than necessary.
 
 The reverse proxy routes `/api/*` on **each site's own host** to the API:
 
-- `https://zappyo.com/api/…` → API
-- `https://admin.zappyo.com/api/…` → the same API
+- `https://zappyo.games/api/…` → API
+- `https://admin.zappyo.games/api/…` → the same API
 
 Browser code always calls the relative path `/api/…`. Next.js server code calls the API directly over the
 private network. In development, each Next.js app forwards `/api/*` to the local API so behaviour is the same.

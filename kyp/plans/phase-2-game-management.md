@@ -53,11 +53,12 @@ important phase: it delivers the core promise of the platform.
 
 - [ ] **P2-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 2 plans against the code Phase 1 produced. Correct file paths, names and
-    assumptions. Confirm the `Proposed` decisions this phase depends on. Choose DOMPurify or sanitize-html
-    for server-side rich-text sanitising (game descriptions need it in this phase) and record the decision.
-  - **Where:** `kyp/plans/`, the three area `plans/` folders, `kyp/decisions/`.
+    assumptions. Confirm the `Proposed` decisions this phase depends on. Rich text is cleaned with
+    sanitize-html ([decision 0015](../decisions/0015-sanitize-html-for-rich-text.md)); game descriptions need
+    it in this phase.
+  - **Where:** `kyp/plans/`, the three area `plans/` folders.
   - **Depends on:** Phase 1.
-  - **Done when:** each plan's change log has a "reviewed at phase start" line and the sanitiser decision exists.
+  - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
 
 - [ ] **P2-PL-02 — Test fixtures: real builds and bad archives**
@@ -155,10 +156,11 @@ important phase: it delivers the core promise of the platform.
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-PL-02, P2-PL-06 | Real game builds from the owner (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct), or approval to use open-source samples | 2026-12-04 |
-| Scenario 15 in P2-PL-05 | An authorised external game URL that allows embedding | 2026-12-04 |
+| Scenario 15 in P2-PL-05 | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12) | 2026-12-04 |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: sanitize-html chosen (0015); candidate external game sites listed in the pipeline doc, not yet verified. |

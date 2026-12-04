@@ -155,7 +155,7 @@ Things in the prototype that the real page adds or changes:
 
 | Topic | Prototype | Real build |
 |---|---|---|
-| Brand | "freeonlinegames", logo mark "fog" | **Zappyo**. Logo and name come from site settings. The final logo is an open question for the owner. |
+| Brand | "freeonlinegames", logo mark "fog" | **Zappyo**. Logo and name come from site settings. The owner will supply the logo files listed in ui-ux-design-system.md. |
 | Navigation | One page; views change in memory | A real URL for every view; back and forward work; links can be shared |
 | Rendering | In the browser, with Babel at runtime | On the server with Next.js; client code only where it is needed |
 | Theme | Light tokens exist, but dark is forced | Both themes work; a switch in the header; choice saved on the device |

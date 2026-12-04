@@ -6,9 +6,9 @@
 to build next. Code and `kyp` must always tell the same story.
 
 > **Current state (update this line when it changes):** documentation only. No application code exists yet.
-> The `kyp` knowledge base and the plans for all 8 phases are written. Next step: the owner reviews the
-> `Proposed` decisions and open questions below, then Phase 1 — Foundation
-> ([plan](./plans/phase-1-foundation.md)) starts.
+> The `kyp` knowledge base and the plans for all 8 phases are written, and the owner has accepted every
+> decision. **Development has not started — it waits for the owner's word.** The first step will be
+> Phase 1 — Foundation ([plan](./plans/phase-1-foundation.md)).
 
 ---
 
@@ -140,15 +140,36 @@ How to meet them is written in [conventions.md](./conventions.md).
 
 ## 7. Open questions for the owner
 
-Things that need the owner's answer. Remove a line when it is answered and record the answer in the right doc.
+Things that still need the owner. Remove a line when it is answered and record the answer in the right doc.
 
-| # | Question | Needed by |
+| # | Still open | Needed by |
 |---|----------|-----------|
-| 1 | Final domain names: the main site, and the separate game domain (the sheet's example is `zappyo-cdn.net`). | Phase 1 (config), Phase 8 (go-live) |
-| 2 | Final Zappyo logo and brand assets. The prototype still shows the placeholder brand "freeonlinegames / fog". | Phase 3 |
-| 3 | Real game builds for testing: at least one Unity WebGL, one Phaser, one plain HTML5 Canvas, one Godot, one Construct. | Phase 2 |
-| 4 | An authorised external game URL to test the iframe integration. | Phase 2 |
-| 5 | SMTP server details for email (Gmail/Workspace, Zoho, Brevo, SES…). | Phase 6 (earlier for admin password reset) |
-| 6 | AdSense and H5 Games Ads accounts, and which Google-certified consent tool to use. | Phase 5 |
-| 7 | Hosting choice: DigitalOcean Bangalore or Hetzner, and the server size. | Phase 8 |
-| 8 | Confirm the decisions marked **Proposed** in [decisions/README.md](./decisions/README.md). | Before the phase that uses each one |
+| 1 | **The game domain.** The main domain is `zappyo.games`. Games need a second, separately registered domain (not a subdomain of `zappyo.games`). The sheet's example is `zappyo-cdn.net`. Which domain will it be? | Phase 8 to go live. Local development does not need it |
+| 2 | **Logo files.** The owner will send them. The list of what is needed is in [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) under "Brand assets the owner supplies". | Phase 3 |
+| 3 | **Game builds for testing:** Unity WebGL, Phaser, plain HTML5 Canvas, Godot, Construct. The owner will send them later. | Phase 2 |
+| 4 | **Embedding permission for the external game sites.** The owner gave candidate sites; each must be checked before use. The list is in [backend/game-pipeline.md](./backend/game-pipeline.md) section 12. The last one, "Online Games.io", came without a link. | Phase 2 |
+| 5 | **Gmail credentials.** Gmail is the chosen SMTP server. Still needed: the Gmail address to send from and an app password, given as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
+| 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
+| 7 | **Hosting.** Not decided. The owner will choose after the platform is built. | Phase 8 |
+| 8 | **Professional legal review of the policy pages.** The team writes the pages; whether to have a lawyer check them before launch is the owner's call (recommended). | Before launch |
+
+## 8. Answers the owner has given
+
+A record of what was decided and where it is written down.
+
+| Date | Answer | Recorded in |
+|---|---|---|
+| 2026-12-04 | The project is named **Zappyo**. | Everywhere |
+| 2026-12-04 | Follow the tech stack sheet wherever it differs from the spec. | [decisions/0001](./decisions/0001-tech-stack-sheet-is-source-of-truth.md) |
+| 2026-12-04 | Work on the `main` branch. | — |
+| 2026-12-04 | Storage rules: Garage, environment variables, keys only in the database, URLs built at read time, easy to move. | [backend/storage.md](./backend/storage.md) |
+| 2026-12-04 | The main domain is `zappyo.games`. | [architecture.md](./architecture.md), [deployment.md](./deployment.md) |
+| 2026-12-04 | The brand name is Zappyo; the owner will supply the logo. | [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) |
+| 2026-12-04 | Candidate sites for external iframe games. | [backend/game-pipeline.md](./backend/game-pipeline.md) section 12 |
+| 2026-12-04 | Email is sent through Gmail. | [tech-stack.md](./tech-stack.md) |
+| 2026-12-04 | The reverse proxy is Nginx. | [decisions/0014](./decisions/0014-nginx-as-the-reverse-proxy.md) |
+| 2026-12-04 | Rich text cleaning: the team chooses — sanitize-html. | [decisions/0015](./decisions/0015-sanitize-html-for-rich-text.md) |
+| 2026-12-04 | The policy pages: the team decides and writes them. | [security.md](./security.md), Phase 4 plan |
+| 2026-12-04 | **All proposed decisions are accepted** (16 records, including TanStack Query). | The four `decisions/` folders |
+| 2026-12-04 | Game builds, ad accounts and hosting come later. | The open questions above |
+| 2026-12-04 | Do not start development yet. | The "Current state" line at the top |

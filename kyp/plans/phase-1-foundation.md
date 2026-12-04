@@ -51,11 +51,10 @@ game features yet — this phase is the ground everything else stands on.
 ### Decisions before any code
 
 - [ ] **P1-PL-01 — Confirm open decisions**
-  - **Do:** Ask the owner to confirm [decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)
-    and [decision 0013](../decisions/0013-uuid-v7-ids-and-random-game-keys.md), and every area decision
-    marked `Proposed` that Phase 1 depends on. Choose Nginx or Caddy for the reverse proxy and record it as
-    decision 0014. Check whether Prisma 8 is stable; record the pinned version in
-    [../tech-stack.md](../tech-stack.md).
+  - **Do:** The owner accepted every `Proposed` decision on 2026-12-04 and chose Nginx
+    ([decision 0014](../decisions/0014-nginx-as-the-reverse-proxy.md)), so that part is settled. Still to
+    do when Phase 1 starts: confirm no new `Proposed` record has appeared, check whether Prisma 8 is stable,
+    and record the pinned versions in [../tech-stack.md](../tech-stack.md).
   - **Where:** `kyp/decisions/`, `kyp/tech-stack.md`.
   - **Depends on:** none.
   - **Done when:** every decision Phase 1 relies on is `Accepted`, and the "Versions actually installed"
@@ -196,10 +195,10 @@ game features yet — this phase is the ground everything else stands on.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P1-PL-01 | Owner's confirmation of the `Proposed` decisions | 2026-12-04 |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: all proposed decisions accepted, Nginx chosen (0014). No step ticked; development has not started. |

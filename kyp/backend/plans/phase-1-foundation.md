@@ -298,7 +298,7 @@ Garage through one package. No game features yet. Everything later phases build 
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P1-BE-20 (real delivery only) | SMTP server details from the owner. The step is built and tested with a capture transport; only real sending waits. | 2026-12-04 |
+| P1-BE-20 (real delivery only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server). The step is built and tested with a capture transport; only real sending waits. | 2026-12-04 |
 | P1-BE-12 (production cookie config only) | Final domain names. Development and tests use localhost values. | 2026-12-04 |
 
 ## Change log

@@ -32,7 +32,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 - **In:** all SEO plumbing, all CMS content types, rich text editing and sanitising, starter policy page
   templates, end-to-end scenarios 18 and 20.
-- **Out:** writing the final legal text (needs a lawyer); multi-language content (the structure stays ready
+- **Out:** a professional legal review of the policy pages (the team writes the text; a review is the owner's call); multi-language content (the structure stays ready
   for it, but no second language is added); ads on blog pages (Phase 5).
 
 ## Order of work
@@ -123,7 +123,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 | Step | Waiting for | Since |
 |---|---|---|
-| Publishing the policy pages | Legal review of the Privacy Policy, Terms and other policy text | 2026-12-04 |
+| Publishing the policy pages | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call. | 2026-12-04 |
 | Search Console verification | The final domain | 2026-12-04 |
 
 ## Change log
@@ -131,3 +131,4 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: the team writes the policy pages; a professional legal review is the owner's call. |

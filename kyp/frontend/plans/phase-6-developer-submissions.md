@@ -155,7 +155,7 @@ email. Visitors can send a message through the contact form and report a problem
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P6-FE-05 (real email check only) | SMTP server details from the owner (open question 5). Until then, tests read the verification link from the test mail catcher. | 2026-12-04 |
+| P6-FE-05 (real email check only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server) (open question 5). Until then, tests read the verification link from the test mail catcher. | 2026-12-04 |
 
 ## Change log
 

@@ -339,7 +339,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-BE-26 | Real builds from the owner: Unity WebGL (each compression mode), Phaser, HTML5 Canvas, Godot, Construct. Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
-| P2-BE-22 (real-URL verification only) | An authorised external game URL from the owner. Built and tested with a local server until then. | 2026-12-04 |
+| P2-BE-22 (real-URL verification only) | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12). Built and tested with a local server until then. | 2026-12-04 |
 
 ## Change log
 

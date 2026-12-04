@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `apps/admin/services/query-client.ts`, every `features/*/api/*.queries.ts`, [../../tech-stack.md](../../tech-stack.md) |
 
 ## Context
@@ -15,7 +15,7 @@ a change, loading and error states, and polling for build status. The tech stack
 React Hook Form, Recharts and dnd-kit for the admin panel, but does not name a library for loading and
 caching server data.
 
-**This adds a library that is not on the sheet, so the owner should confirm it.**
+**This adds a library that is not on the sheet. The owner confirmed it on 2026-12-04.**
 
 ## Decision
 

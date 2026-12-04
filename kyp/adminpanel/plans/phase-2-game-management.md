@@ -303,11 +303,12 @@ it — all without touching code. Categories, tags and the media library are man
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-AD-24 (engine scenarios 3–5, 13, 14) | Real Unity WebGL, Phaser and HTML5 Canvas builds from the owner | 2026-12-04 |
-| P2-AD-24 (scenario 15) | An authorised external game URL from the owner | 2026-12-04 |
-| P2-AD-19 | Owner confirmation of AD-0006 and the game domain name | 2026-12-04 |
+| P2-AD-24 (scenario 15) | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12) | 2026-12-04 |
+| P2-AD-19 (production host only) | The game domain name from the owner. AD-0006 is accepted; local development uses `games.localhost`. | 2026-12-04 |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0006 accepted; only the production game domain is still open. |

@@ -48,12 +48,14 @@ Numbers go up by one and are never reused.
 | [0005](./0005-game-isolation-subdomain-per-game.md) | Serve every game from its own subdomain on a separate game domain | Accepted |
 | [0006](./0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract; no separate shared-types package | Accepted |
 | [0007](./0007-self-built-session-auth.md) | Build session authentication ourselves | Accepted |
-| [0008](./0008-same-origin-api-through-the-proxy.md) | Browsers reach the API through the same origin as the page | Proposed |
+| [0008](./0008-same-origin-api-through-the-proxy.md) | Browsers reach the API through the same origin as the page | Accepted |
 | [0009](./0009-postgres-full-text-search-first.md) | Use PostgreSQL full-text search first | Accepted |
 | [0010](./0010-single-server-docker-compose-at-launch.md) | Launch on one server with Docker Compose | Accepted |
 | [0011](./0011-monitoring-and-ad-reports-come-later.md) | Start with structured logs; add monitoring and ad revenue reports later | Accepted |
 | [0012](./0012-kyp-docs-first-workflow.md) | Docs-first workflow: read, plan, code, test, update kyp | Accepted |
-| [0013](./0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids everywhere and a random, permanent game key for game subdomains | Proposed |
+| [0013](./0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids everywhere and a random, permanent game key for game subdomains | Accepted |
+| [0014](./0014-nginx-as-the-reverse-proxy.md) | Use Nginx as the reverse proxy | Accepted |
+| [0015](./0015-sanitize-html-for-rich-text.md) | Use sanitize-html to clean rich text on the server | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

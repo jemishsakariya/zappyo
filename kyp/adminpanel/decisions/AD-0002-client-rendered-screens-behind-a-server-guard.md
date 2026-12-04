@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `apps/admin/app`, `apps/admin/features`, `apps/admin/proxy.ts` |
 
 ## Context

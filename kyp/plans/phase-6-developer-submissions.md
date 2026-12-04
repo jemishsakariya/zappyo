@@ -125,11 +125,12 @@ contact form and game reports work the same managed way.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| Real email delivery check | SMTP server details from the owner | 2026-12-04 |
-| Publishing the developer terms and submission guidelines | Legal review | 2026-12-04 |
+| Real email delivery check | The owner's Gmail address and app password (Gmail is the chosen SMTP server) | 2026-12-04 |
+| Publishing the developer terms and submission guidelines | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call. | 2026-12-04 |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: Gmail is the SMTP server; policy text is written by the team. |

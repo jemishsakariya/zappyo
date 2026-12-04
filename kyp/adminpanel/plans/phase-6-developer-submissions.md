@@ -161,7 +161,7 @@ inboxes for contact messages and player reports about games.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| Real developer emails (not the tests) | SMTP server details from the owner | 2026-12-04 |
+| Real developer emails (not the tests) | The owner's Gmail address and app password (Gmail is the chosen SMTP server) | 2026-12-04 |
 
 ## Change log
 

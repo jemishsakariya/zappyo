@@ -13,11 +13,11 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | # | Decision | Status |
 |---|---|---|
 | [FE-0001](./FE-0001-prototype-is-the-visual-source-of-truth.md) | The owner's prototype is the visual source of truth | Accepted |
-| [FE-0002](./FE-0002-design-tokens-as-css-variables.md) | Design tokens are CSS variables exposed through the Tailwind v4 theme | Proposed |
-| [FE-0003](./FE-0003-server-components-by-default.md) | Server components by default, with small client islands | Proposed |
+| [FE-0002](./FE-0002-design-tokens-as-css-variables.md) | Design tokens are CSS variables exposed through the Tailwind v4 theme | Accepted |
+| [FE-0003](./FE-0003-server-components-by-default.md) | Server components by default, with small client islands | Accepted |
 | [FE-0004](./FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md) | A game loads only on Play, inside a sandboxed iframe on the game domain | Accepted |
 | [FE-0005](./FE-0005-anonymous-favorites-in-local-storage.md) | Anonymous favorites and recently played live in localStorage, with optional account sync | Accepted |
-| [FE-0006](./FE-0006-url-state-instead-of-a-global-store.md) | URL state first; no global state library | Proposed |
+| [FE-0006](./FE-0006-url-state-instead-of-a-global-store.md) | URL state first; no global state library | Accepted |
 | [FE-0007](./FE-0007-real-page-urls-for-pagination.md) | Lists are paginated with real page URLs; infinite scroll is only an enhancement | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before

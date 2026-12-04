@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team — needs owner confirmation before Phase 1 database work |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `packages/database`, API contracts, game hosting; [api-design.md](../api-design.md), [glossary.md](../glossary.md) |
 
 ## Context

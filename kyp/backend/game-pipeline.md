@@ -378,6 +378,25 @@ The result (`VALID`, `INVALID`, `UNREACHABLE`, reason, time) is saved on the gam
 `check-external-url` job rechecks published external games. After several failures in a row the game is
 flagged in the admin panel and an admin is notified. It is not unpublished automatically.
 
+### Candidate external game sources from the owner
+
+The owner supplied these on 2026-12-04 as places to get iframe games from. **None has been checked yet.** Before
+any of them is used, Phase 2 must confirm two things for that source: its terms allow our site to embed its
+games, and its pages actually permit embedding (the `Embedding` check above). Some of these are business
+programmes that may need an account or a licence. Record the result in the last column.
+
+| Source | Link the owner gave | Verified for embedding? |
+|---|---|---|
+| Gamezop — Sudoku Classic (one game page) | `https://www.gamezop.com/en/game/sudoku-classic/SJgx126Qc0H` | Not checked |
+| Gamezop Business — embeddable HTML5 games | `https://business.gamezop.com/html5-games/` | Not checked |
+| HTML5Games.com | `https://html5games.com/` | Not checked |
+| MadKidGames — embeddable HTML5 games | `https://www.madkidgames.com/html5-games/14` | Not checked |
+| MarketJS — iframe games | `https://www.marketjs.com/iframe-games/` | Not checked |
+| Online Games.io | No link given yet | Not checked |
+
+A source goes onto the trusted external domains list only after its row says it is verified. If a source
+does not allow embedding, we do not use it — we never work around it.
+
 ## 13. Custom configuration (Method D)
 
 Advanced settings live in `game_runtime_configs` and are edited with

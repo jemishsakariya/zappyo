@@ -187,7 +187,7 @@ except secrets that belong to the server.
 | Step | Waiting for | Since |
 |---|---|---|
 | P7-AD-02 (revenue card only) | Provider approval and reporting access (see Phase 5) | 2026-12-04 |
-| P7-AD-07 ("Send test email" against a real server) | SMTP server details from the owner | 2026-12-04 |
+| P7-AD-07 ("Send test email" against a real server) | The owner's Gmail address and app password (Gmail is the chosen SMTP server) | 2026-12-04 |
 
 ## Change log
 

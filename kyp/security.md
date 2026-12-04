@@ -149,8 +149,9 @@ never a global setting.
 - A Google-certified consent tool is required before serving ads to EU and UK visitors.
 - Child-directed content must not get personalised ads; games carry a content classification to support this.
 - `ads.txt` is managed from the admin panel.
-- The policy pages (Privacy, Terms, Cookies and the rest) ship as templates and **must be reviewed by a
-  lawyer** before going live.
+- The policy pages (Privacy, Terms, Cookies and the rest) are written by the team from standard practice,
+  at the owner's request. We are not lawyers: a professional legal review before going live is
+  **recommended**, and whether to get one is the owner's decision.
 - Copyright complaints have a defined path: the game report form, the takedown policy page and the
   emergency disable switch.
 

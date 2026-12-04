@@ -253,7 +253,7 @@ panel can reuse the same player for build preview.
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-FE-15 (Unity part) | A real Unity WebGL build from the owner (open question 3 in the root README) | 2026-12-04 |
-| P2-FE-15 (external part) | An authorised external game URL from the owner (open question 4) | 2026-12-04 |
+| P2-FE-15 (external part) | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12) (open question 4) | 2026-12-04 |
 | Godot, Construct, PlayCanvas, Three.js "verified" status | Real builds of each. They use the hosted HTML5 adapter but are not called verified until tested. | 2026-12-04 |
 
 ## Change log

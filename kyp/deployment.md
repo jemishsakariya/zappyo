@@ -3,8 +3,9 @@
 How Zappyo runs in production and how changes reach it.
 
 > **Status:** target design. Infrastructure files are created in Phase 1 (local development) and Phase 8
-> (production). Hosting provider, server size and domain names are open questions for the owner
-> ([README.md](./README.md#7-open-questions-for-the-owner)).
+> (production). The main domain is `zappyo.games`. The hosting provider and server size are **not decided**:
+> the owner will choose after the platform is built (2026-12-04), so nothing in this file may depend on one
+> provider. The game domain is also still open ([README.md](./README.md#7-open-questions-for-the-owner)).
 
 ## 1. Launch setup
 
@@ -16,7 +17,7 @@ Internet ──► Cloudflare (DNS, CDN, firewall, TLS)
                   │
                   ▼
         ┌──────────────── one VPS ────────────────┐
-        │  reverse proxy (Nginx or Caddy)         │
+        │  reverse proxy (Nginx)                  │
         │     ├─ web       (Next.js)              │
         │     ├─ admin     (Next.js)              │
         │     ├─ api       (Fastify)              │
@@ -47,7 +48,7 @@ Every environment uses the same Docker images. Only environment variables differ
 
 | Container | Image | Notes |
 |---|---|---|
-| `proxy` | Nginx or Caddy | Routes hosts, sets game headers, terminates origin TLS |
+| `proxy` | Nginx | Routes hosts, sets game headers, terminates origin TLS |
 | `web` | Built from `infrastructure/docker/web.Dockerfile` | Next.js standalone output |
 | `admin` | Built from `infrastructure/docker/admin.Dockerfile` | Next.js standalone output |
 | `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
@@ -86,8 +87,8 @@ The proxy does five jobs:
 5. **Blocks internal paths:** any request from the internet to `/internal/*` on any host is refused. Those
    paths are for calls between our own containers only.
 
-Nginx or Caddy is chosen at the start of Phase 1 infrastructure work and recorded as a decision. The header
-table above is covered by an automated test either way.
+The proxy is Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)). The header table above
+is covered by an automated test.
 
 ## 5. Cloudflare
 
@@ -206,6 +207,6 @@ Completed in Phase 8.
 - [ ] All 23 end-to-end scenarios pass on staging.
 - [ ] Core Web Vitals targets met on key pages.
 - [ ] `robots.txt`, sitemap and Search Console verification in place; admin and game hosts are noindex.
-- [ ] Policy pages reviewed by a lawyer and published.
+- [ ] Policy pages written by the team and published; the owner has decided whether to have them professionally reviewed (recommended).
 - [ ] Consent tool live; `ads.txt` published; ad providers in the correct mode.
 - [ ] Rollback rehearsed once.

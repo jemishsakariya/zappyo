@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `apps/web`, [conventions.md](../conventions.md), [routing-and-rendering.md](../routing-and-rendering.md) |
 
 ## Context

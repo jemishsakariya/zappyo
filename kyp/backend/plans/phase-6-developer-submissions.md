@@ -228,7 +228,7 @@ and requests changes, approves or rejects, with emails sent at each step. An app
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P6-BE-15 (real delivery only) | SMTP server details and sender address from the owner | 2026-12-04 |
+| P6-BE-15 (real delivery only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server) | 2026-12-04 |
 | P6-BE-02 (production keys only) | Bot-check site and secret keys | 2026-12-04 |
 | P6-BE-03 (terms text only) | Developer submission terms, reviewed by the owner | 2026-12-04 |
 

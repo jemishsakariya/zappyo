@@ -198,7 +198,7 @@ menus. Content has drafts, previews, scheduling and revision history.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P4-BE-12 (publishing the pages, not building them) | Legal review of the policy texts by the owner for the real business and countries | 2026-12-04 |
+| P4-BE-12 (publishing the pages, not building them) | Nothing blocks building or writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call | 2026-12-04 |
 | P4-BE-02 (final canonical domain value) | Final domain names | 2026-12-04 |
 
 ## Change log

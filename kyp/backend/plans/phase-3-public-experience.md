@@ -219,7 +219,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P3-BE-09 (real email delivery only) | SMTP server details from the owner. Built and tested with a capture transport. | 2026-12-04 |
+| P3-BE-09 (real email delivery only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server). Built and tested with a capture transport. | 2026-12-04 |
 
 ## Change log
 

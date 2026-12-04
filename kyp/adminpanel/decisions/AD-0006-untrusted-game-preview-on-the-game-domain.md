@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `apps/admin/features/game-builds`, `apps/admin/features/submissions`, `packages/game-adapters`, [../security.md](../security.md) |
 
 ## Context

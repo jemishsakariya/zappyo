@@ -12,13 +12,13 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 
 | # | Decision | Status |
 |---|---|---|
-| [BE-0001](./BE-0001-route-service-repository-layers.md) | Every module has three layers: route → service → repository | Proposed |
-| [BE-0002](./BE-0002-separate-admin-and-player-accounts.md) | Admin accounts and player accounts are separate tables, sessions and cookies | Proposed |
-| [BE-0003](./BE-0003-sessions-in-postgres-with-redis-cache.md) | Sessions are stored in PostgreSQL and cached in Redis | Proposed |
-| [BE-0004](./BE-0004-staged-resumable-build-processing.md) | Build processing is one staged, resumable BullMQ job | Proposed |
-| [BE-0005](./BE-0005-atomic-active-build-pointer.md) | Publishing a version and rolling back are one atomic pointer change | Proposed |
+| [BE-0001](./BE-0001-route-service-repository-layers.md) | Every module has three layers: route → service → repository | Accepted |
+| [BE-0002](./BE-0002-separate-admin-and-player-accounts.md) | Admin accounts and player accounts are separate tables, sessions and cookies | Accepted |
+| [BE-0003](./BE-0003-sessions-in-postgres-with-redis-cache.md) | Sessions are stored in PostgreSQL and cached in Redis | Accepted |
+| [BE-0004](./BE-0004-staged-resumable-build-processing.md) | Build processing is one staged, resumable BullMQ job | Accepted |
+| [BE-0005](./BE-0005-atomic-active-build-pointer.md) | Publishing a version and rolling back are one atomic pointer change | Accepted |
 | [BE-0006](./BE-0006-analytics-buffer-and-daily-summaries.md) | Analytics events are buffered, then summarised into daily tables in PostgreSQL | Accepted |
-| [BE-0007](./BE-0007-proxy-served-game-files-and-preview-token.md) | The proxy serves game files from storage; previews need a signed token | Proposed |
+| [BE-0007](./BE-0007-proxy-served-game-files-and-preview-token.md) | The proxy serves game files from storage; previews need a signed token | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

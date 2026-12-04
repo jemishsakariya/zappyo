@@ -63,12 +63,24 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Object storage | "S3-compatible object storage" | Garage, self-hosted, behind one storage module |
 | Monitoring | Structured logging, error tracking and metrics | Structured Pino logs first; error tracking and metrics before public launch |
 | Ad revenue reporting | Build reporting where provider APIs allow | Build after the providers approve the site |
-| Reverse proxy | Nginx | Nginx or Caddy (choice recorded in a decision before Phase 1 infra work) |
+| Reverse proxy | Nginx | Nginx — the sheet allowed Nginx or Caddy; the owner chose Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)) |
 
-## Additions proposed during planning
+## Choices made after the sheet
 
-These tools are **not on the owner's sheet**. The plans assume them, but each needs the owner's agreement
-before the phase that first uses it. If one is refused, the plan step that uses it is changed first.
+Where the sheet offered a choice or left something open, this is what was decided.
+
+| Topic | Choice | Decided |
+|---|---|---|
+| Reverse proxy (sheet: "Nginx or Caddy") | **Nginx** | Owner, 2026-12-04 — [decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md) |
+| Rich text cleaning (sheet: "DOMPurify or sanitize-html") | **sanitize-html**, on the server | Team, at the owner's request, 2026-12-04 — [decision 0015](./decisions/0015-sanitize-html-for-rich-text.md) |
+| SMTP server for email (sheet: "any SMTP server") | **Gmail** | Owner, 2026-12-04. The Gmail address and an app password are supplied later as environment variables. Gmail limits how many emails one account may send per day; that is fine for launch and is rechecked when submission volume grows |
+| Main domain | **`zappyo.games`** | Owner, 2026-12-04. The separate game domain is still open |
+
+## Additions made during planning
+
+These tools are **not on the owner's sheet**. The owner confirmed TanStack Query on 2026-12-04 and raised no
+objection to the others when they were listed, so the plans use them. Any of them can still be replaced by a
+new decision record.
 
 | Tool | Used for | Where it is decided | First needed |
 |---|---|---|---|
@@ -79,9 +91,6 @@ before the phase that first uses it. If one is refused, the plan step that uses 
 | Lighthouse CI | Measuring Core Web Vitals on key pages | [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) | Phase 3 |
 | Cloudflare Turnstile | Bot protection on public forms | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
 | Mailpit | Catching emails in development and CI only | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
-
-The sheet leaves two choices open, and the plans say when each is made: Nginx or Caddy (Phase 1, step
-P1-PL-01) and DOMPurify or sanitize-html (Phase 2, step P2-PL-01).
 
 ## Version rules
 

@@ -29,7 +29,7 @@ zappyo/
 │
 ├── infrastructure/          Everything needed to run the system
 │   ├── docker/              Dockerfiles, one per app
-│   ├── proxy/               Reverse proxy config (Nginx or Caddy), including game-domain headers
+│   ├── proxy/               Nginx reverse proxy config, including game-domain headers
 │   ├── garage/              Garage config and bucket setup scripts
 │   └── backup/              Database and storage backup scripts
 │

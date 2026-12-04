@@ -41,14 +41,16 @@ everything.
 
 ## 2. Domains
 
-Domain names below are **placeholders** until the owner confirms them. They are configuration, never
-hardcoded.
+The main domain is **`zappyo.games`** (confirmed by the owner on 2026-12-04). The game domain is **not chosen
+yet**: `zappyo-cdn.net` below is the example from the tech stack sheet and stands in until the owner picks
+one. It must be a different registered domain — not a subdomain of `zappyo.games` — or game isolation does
+not work. All domain names are configuration, never hardcoded.
 
 | Host | Serves | Notes |
 |---|---|---|
-| `zappyo.com` | Public website | `/api/*` on this host is routed to the API |
-| `admin.zappyo.com` | Admin panel | `/api/*` on this host is routed to the API. Never indexed |
-| `assets.zappyo.com` | Images and other trusted media | Read-only, cached hard |
+| `zappyo.games` | Public website | `/api/*` on this host is routed to the API |
+| `admin.zappyo.games` | Admin panel | `/api/*` on this host is routed to the API. Never indexed |
+| `assets.zappyo.games` | Images and other trusted media | Read-only, cached hard |
 | `{gameKey}.zappyo-cdn.net` | One published game's files | A **different registered domain**. One subdomain per game |
 | `preview-{gameKey}.zappyo-cdn.net` | Private preview of a build | Needs a short-lived signed token. Never cached |
 

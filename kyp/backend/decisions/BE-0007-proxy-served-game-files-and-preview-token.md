@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-04 |
-| **Decided by** | Team |
+| **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `infrastructure/proxy`, `game-builds` module (`/internal/preview-check`, `/internal/game-origin-check`), `packages/storage`, the worker's header logic, the admin preview screen |
 
 ## Context
@@ -61,9 +61,9 @@ games only.
 
 ## Consequences
 
-- The proxy needs an "ask the API first" step for HTML documents and for the preview host. Both Nginx and
-  Caddy can do this; the exact configuration is written when the proxy is chosen and lives in
-  `infrastructure/proxy/`.
+- The proxy needs an "ask the API first" step for HTML documents and for the preview host. Nginx, the chosen
+  proxy ([decision 0014](../../decisions/0014-nginx-as-the-reverse-proxy.md)), does this with its
+  `auth_request` feature; the exact configuration lives in `infrastructure/proxy/`.
 - If the API is down, already-cached HTML keeps being served by the CDN and the proxy's short cache; new
   HTML requests fail closed after that. Non-HTML files are unaffected.
 - HTML documents get a short cache lifetime so disabling a game and header changes take effect quickly. All

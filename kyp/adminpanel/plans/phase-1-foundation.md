@@ -131,7 +131,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Do:** Build `/forgot-password` (always the same neutral answer) and `/reset-password` (new password
     with the shared password rules; expired or used link message).
   - **Where:** `app/(auth)/forgot-password/`, `app/(auth)/reset-password/`, `features/auth/`
-  - **Depends on:** P1-AD-05; backend reset endpoints. Sending real email needs SMTP details from the owner;
+  - **Depends on:** P1-AD-05; backend reset endpoints. Sending real email needs the owner's Gmail address and app password;
     development uses a local mail catcher.
   - **Done when:** the full reset loop works in development.
   - **Tests:** component — neutral answer for known and unknown emails; password rule errors; expired link message.
@@ -275,11 +275,11 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P1-AD-04 | Owner confirmation of AD-0007 (TanStack Query is not on the tech stack sheet) | 2026-12-04 |
-| P1-AD-10 (real email only) | SMTP server details from the owner. Development and tests use a local mail catcher. | 2026-12-04 |
+| P1-AD-10 (real email only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server). Development and tests use a local mail catcher. | 2026-12-04 |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |

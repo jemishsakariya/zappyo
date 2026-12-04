@@ -47,7 +47,7 @@ Rules that follow:
 
 - Every new screen is checked against the design system, and through it against the prototype.
 - When the owner supplies a new or updated prototype, the design system is updated first, then the code.
-- The brand in the prototype is a placeholder; Zappyo's final logo is still an open question for the owner.
+- The brand in the prototype is a placeholder; the owner will supply Zappyo's logo files (listed in the design system).
 
 ## When to revisit
 

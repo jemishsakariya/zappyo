@@ -46,8 +46,8 @@ All of them are listed in `.env.example`, validated at startup, and read only by
 
 ```text
 Database row            key = "media/2026/12/018f…/w640.webp"
-Environment             STORAGE_MEDIA_PUBLIC_BASE_URL = "https://assets.zappyo.com"
-publicUrls.media(key) → "https://assets.zappyo.com/media/2026/12/018f…/w640.webp"
+Environment             STORAGE_MEDIA_PUBLIC_BASE_URL = "https://assets.zappyo.games"
+publicUrls.media(key) → "https://assets.zappyo.games/media/2026/12/018f…/w640.webp"
 ```
 
 If the storage provider or the public domain changes, only the environment value changes. The row stays as
