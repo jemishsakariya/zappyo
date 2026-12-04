@@ -1,0 +1,263 @@
+# Phase 2 — Universal Game Management · Frontend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Frontend |
+| **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of this plan the game player exists as a shared package: a tested state machine, adapters for
+hosted HTML5, Unity WebGL, external iframe and custom games, the host side of the message protocol, and
+Game SDK v1. A minimal game page on the public site proves that **real** HTML5, Phaser and Unity WebGL
+builds, uploaded through the admin panel, load and play in a sandboxed iframe on the game domain. The admin
+panel can reuse the same player for build preview.
+
+## Read first
+
+- [../game-player.md](../game-player.md) — all of it
+- [../security.md](../security.md) (sections 2 and 3)
+- [../ui-ux-design-system.md](../ui-ux-design-system.md) (section 7.4, the game page components)
+- [../testing.md](../testing.md)
+- [../../backend/game-pipeline.md](../../backend/game-pipeline.md)
+- Decision [FE-0004](../decisions/FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md) and root decision
+  [0005](../../decisions/0005-game-isolation-subdomain-per-game.md)
+
+## In scope / Out of scope
+
+- **In:** `packages/game-adapters` (state machine, checks, frame builder, messaging, adapters, registry,
+  React player core), `packages/game-sdk` v1 with examples, a minimal `/games/{slug}` page, support for the
+  admin preview, real-build verification tests.
+- **Out:** the full game page content, votes, favorites, related games (Phase 3); in-game ads (Phase 5 —
+  `requestAd` answers `unavailable` until then); analytics events (Phase 7 — the player already emits its
+  events); cloud save through the API for logged-in players (Phase 3, with accounts).
+
+## Steps
+
+### Protocol
+
+- [ ] **P2-FE-01 — Message envelope and schemas**
+  - **Do:** Create `@zappyo/game-sdk`. Write `messages.ts`: the envelope schema, one Zod schema per message
+    type of protocol version 1, the capability list, and the map from message type to required capability.
+  - **Where:** `packages/game-sdk/src/messages.ts`.
+  - **Depends on:** none.
+  - **Done when:** both the host and the SDK can import one definition of every message.
+  - **Tests:** unit — a valid example of every type passes; wrong channel, wrong version, missing session
+    id, extra-large payload and unknown type fail; every type that needs a capability has one mapped.
+
+### Player core
+
+- [ ] **P2-FE-02 — Player state machine**
+  - **Do:** Create `@zappyo/game-adapters`. Write the state machine as plain code: states and transitions
+    from [../game-player.md](../game-player.md), the retry limit, the loading timeout, and the events it
+    emits.
+  - **Where:** `packages/game-adapters/src/player/player-machine.ts`.
+  - **Depends on:** none.
+  - **Done when:** every transition in the diagram is possible and no other is.
+  - **Tests:** unit — each transition; invalid transitions are ignored; timeout fires after the configured
+    seconds (fake timers); retry stops after three tries; restart from `playing` returns to `loading`;
+    events fire once per transition.
+
+- [ ] **P2-FE-03 — Pre-load checks**
+  - **Do:** Write the device, keyboard, WebGL / WebGL 2, WebAssembly, orientation and online checks as
+    functions that take an environment object and return a result with a reason code.
+  - **Where:** `packages/game-adapters/src/checks/`.
+  - **Depends on:** none.
+  - **Done when:** the player can explain, before loading, why a game cannot run.
+  - **Tests:** unit — desktop-only game on a phone; keyboard required without a keyboard; no WebGL; no
+    WebGL 2 for Unity; portrait phone for a landscape game returns `rotate`; offline; a supported case
+    passes.
+
+- [ ] **P2-FE-04 — Frame builder**
+  - **Do:** Write the function that turns a playable game into a `FrameSpec`: URL
+    (`https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>`), sandbox tokens, `allow` list from the
+    game's permissions, title and referrer policy. Refuse to build when the game domain is missing or when
+    the result would be on the website's own site.
+  - **Where:** `packages/game-adapters/src/frame/`.
+  - **Depends on:** none.
+  - **Done when:** the iframe attributes for any game come from one tested function.
+  - **Tests:** unit — exact URL for a sample game; entry points in sub-folders; forbidden sandbox tokens
+    never appear, whatever the input; each permission adds exactly its feature; throws without a game
+    domain; throws when the host equals the site host.
+
+- [ ] **P2-FE-05 — Host messaging**
+  - **Do:** Write the host side: the incoming-message validator (origin, source, envelope, session id,
+    payload schema, capability, rate limit), the handshake (`sdk_hello` → `host_init`), request/response
+    matching by `requestId`, and sending with an exact target origin.
+  - **Where:** `packages/game-adapters/src/messaging/`.
+  - **Depends on:** P2-FE-01.
+  - **Done when:** a message reaches the player only if it passes all eight checks.
+  - **Tests:** unit — one test per check that drops the message; a full handshake; `ad_request` without the
+    capability is answered `unavailable`; the rate limit drops extra messages; outgoing messages never use
+    `*` as the target.
+
+### Adapters
+
+- [ ] **P2-FE-06 — Adapter interface, registry and the hosted HTML5 adapter**
+  - **Do:** Define the `GameAdapter` interface and types. Write the registry (ordered list, first
+    `canHandle` wins, engine-to-adapter data map). Write the `hosted-html5` adapter: ready on SDK
+    `game_ready`, or on the iframe `load` event when no SDK speaks.
+  - **Where:** `packages/game-adapters/src/types.ts`, `registry.ts`, `adapters/hosted-html5.adapter.ts`.
+  - **Depends on:** P2-FE-02, P2-FE-04, P2-FE-05.
+  - **Done when:** HTML5, Phaser, Construct, Godot, PlayCanvas and Three.js games resolve to this adapter.
+  - **Tests:** unit — registry picks the right adapter for each engine and integration method; no adapter
+    found is reported; ready is signalled by `load` without the SDK and by `game_ready` with it; progress
+    messages reach the callbacks.
+
+- [ ] **P2-FE-07 — Unity WebGL adapter**
+  - **Do:** Write the `unity-webgl` adapter: WebGL 2 and WebAssembly checks, a phone warning for very large
+    builds, optional cross-origin-isolated mode from the runtime config.
+  - **Where:** `packages/game-adapters/src/adapters/unity-webgl.adapter.ts`.
+  - **Depends on:** P2-FE-06.
+  - **Done when:** a Unity game resolves to this adapter and its extra checks run.
+  - **Tests:** unit — `canHandle` only for Unity; unsupported without WebGL 2; isolated mode adds the right
+    `allow` entry.
+
+- [ ] **P2-FE-08 — External iframe adapter**
+  - **Do:** Write the `external-iframe` adapter: uses `externalUrl`, requires HTTPS, expects the origin of
+    that URL for messages, shows the error state when the frame is blocked or never loads.
+  - **Where:** `packages/game-adapters/src/adapters/external-iframe.adapter.ts`.
+  - **Depends on:** P2-FE-06.
+  - **Done when:** an authorised external game loads in the same player with the same sandbox.
+  - **Tests:** unit — non-HTTPS URL refused; expected origin is the external origin; forbidden sandbox
+    tokens still absent.
+
+- [ ] **P2-FE-09 — Custom adapter**
+  - **Do:** Write the `custom` adapter: reads the runtime config (entry path, query parameters, extra
+    approved sandbox or allow tokens from a fixed allow-list). It can never add a forbidden token.
+  - **Where:** `packages/game-adapters/src/adapters/custom.adapter.ts`.
+  - **Depends on:** P2-FE-06.
+  - **Done when:** a game with a custom runtime config loads with exactly the configured options.
+  - **Tests:** unit — query parameters are encoded; an unknown or forbidden token in the config is
+    rejected; checked before the general adapters in the registry.
+
+### Player UI
+
+- [ ] **P2-FE-10 — The `GamePlayer` React core**
+  - **Do:** Build the client component that runs the machine and draws the stage for every state: idle
+    (artwork, icon, title, big Play button, device line), checking, loading (real or indeterminate
+    progress), playing (iframe created here and only here), timeout, error, unsupported, rotate. Add
+    fullscreen on the container with the "fill the screen" fallback and orientation lock, Restart, focus
+    handling, and cleanup on unmount. Expose the player events as props.
+  - **Where:** `packages/game-adapters/src/player/`.
+  - **Depends on:** P2-FE-02 to P2-FE-06; `@zappyo/ui` components.
+  - **Done when:** the player matches the stage specs in the design system and never leaves an iframe
+    behind.
+  - **Tests:** component — each state renders its content; no iframe in the DOM before Play; Play creates
+    one iframe with the built attributes; Retry and Restart replace it; unmount removes it; buttons have
+    accessible names. Playwright (with a fixture) — covered in P2-FE-15.
+
+### Game SDK
+
+- [ ] **P2-FE-11 — Game SDK v1**
+  - **Do:** Write the SDK: `initialize`, `loadingProgress`, `gameReady`, `gameStarted`, `gamePaused`,
+    `gameResumed`, `gameOver`, `requestAd`, `saveProgress`, `loadProgress`, and `on('pause' | 'resume' |
+    'mute')`. Handshake with timeout and no-op mode outside Zappyo. Build it as one small script and as an
+    npm package, with no dependencies.
+  - **Where:** `packages/game-sdk/src/`.
+  - **Depends on:** P2-FE-01.
+  - **Done when:** a game can load the script, call `initialize()` and report progress and ready to the
+    host.
+  - **Tests:** unit — handshake success; no host within the time limit → no-op mode and every call resolves
+    safely; `host_init` from a window that is not the parent is ignored; later messages go only to the
+    host origin; `requestAd` always resolves; `saveProgress` rejects oversized data. Build check — the
+    script stays under its size limit.
+
+- [ ] **P2-FE-12 — SDK examples, fixtures and developer guide**
+  - **Do:** Write a small real game for each of: vanilla JavaScript / HTML5 Canvas, and Phaser, each in a
+    version with and without the SDK. Write the Unity WebGL bridge (`.jslib` + C# sample) and a guide for
+    external iframe games. Write the SDK README with integration steps. Add the built examples to
+    `tests/fixtures` as test builds.
+  - **Where:** `packages/game-sdk/examples/`, `packages/game-sdk/README.md`, `tests/fixtures/`.
+  - **Depends on:** P2-FE-11.
+  - **Done when:** each example runs inside the player, and the guide lets a developer integrate without
+    asking us.
+  - **Tests:** the examples are the fixtures used by P2-FE-15. A docs check: every public SDK method
+    appears in the README.
+
+### Website
+
+- [ ] **P2-FE-13 — Minimal game page**
+  - **Do:** Add the `games` service (get a game by slug with its playable data). Build
+    `/games/{slug}` with only: breadcrumb, `PlayerFrame` with the player, a minimal action bar (icon, name,
+    Restart, Fullscreen), title and short description. Draft, hidden or unknown slugs return 404. Load the
+    player core on demand.
+  - **Where:** `apps/web/app/(catalog)/games/[slug]/page.tsx`, `apps/web/features/player/`,
+    `apps/web/features/game/`, `apps/web/services/games.service.ts`.
+  - **Depends on:** P2-FE-10; backend public game resource; cache tag `game:{slug}`.
+  - **Done when:** a game published from the admin panel can be opened and played on the public site.
+  - **Tests:** component — the action bar buttons call the player. Playwright — see P2-FE-15; an
+    unpublished slug returns 404; publishing then calling revalidation makes the page appear.
+
+### Admin preview support
+
+- [ ] **P2-FE-14 — Preview mode for the admin panel**
+  - **Do:** Let the player accept a ready-made preview frame source issued by the backend (a short-lived
+    URL on the preview host) instead of building the public URL, and expose a debug event log. Export
+    everything the admin panel needs from the package index.
+  - **Where:** `packages/game-adapters/src/player/`, `packages/game-adapters/src/index.ts`.
+  - **Depends on:** P2-FE-10; backend preview URL design.
+  - **Done when:** the admin panel can render the same player for an unpublished build with no public URL
+    logic of its own.
+  - **Tests:** unit — a preview source must be on the game domain's preview host or it is refused; the
+    expected message origin follows the preview host. Component — the debug log lists state changes and
+    dropped messages.
+
+### Verification with real builds
+
+- [ ] **P2-FE-15 — Real-build verification**
+  - **Do:** Write Playwright tests that play real builds served from the game domain in the local stack:
+    the HTML5 Canvas fixture, the Phaser fixture, a real Unity WebGL build (compressed and uncompressed),
+    an SDK fixture, a build that never becomes ready, and an authorised external URL. Record the result in
+    the "engines verified" table in [../game-player.md](../game-player.md).
+  - **Where:** `apps/web/tests/player/`, `tests/fixtures/`.
+  - **Depends on:** P2-FE-13; backend upload and serving pipeline; owner-supplied Unity build and external
+    URL.
+  - **Done when:** each listed build reaches `playing` in the browser test, on desktop and phone projects.
+  - **Tests:** Playwright — no iframe and no request to the game domain before Play; HTML5, Phaser and
+    Unity reach `playing`; `.wasm` is served with the right content type and the build runs; the SDK
+    fixture moves the progress bar and ends loading on `game_ready`; the never-ready build shows timeout
+    and Retry works; desktop-only fixture on the phone project shows unsupported and no iframe; Fullscreen
+    and exit work; the iframe has no forbidden sandbox token; a message posted from another origin changes
+    nothing; the external game loads or shows the error state cleanly.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Message schemas, state machine, checks, frame builder, host messaging, registry, each adapter, the SDK | Vitest |
+| Component | `GamePlayer` states, iframe lifecycle, action bar | Vitest + Testing Library |
+| End-to-end | Real HTML5, Phaser and Unity builds; SDK progress; timeout; unsupported; fullscreen; sandbox; message origin; 404 for unpublished | Playwright |
+| Manual checks | Play each fixture on one real phone and one real desktop browser; try the Unity build on a mid-range phone | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] The "engines verified" table lists only engines whose real build ran in P2-FE-15.
+- [ ] kyp docs updated (see below).
+
+## Docs to update when this plan is finished
+
+- [../game-player.md](../game-player.md) — final interface, message list, an "engines verified" table.
+- [../security.md](../security.md) — final sandbox and `allow` lists.
+- [../folder-structure.md](../folder-structure.md) — the two packages as built.
+- [../routing-and-rendering.md](../routing-and-rendering.md) — the game page row.
+- [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P2-FE-15 (Unity part) | A real Unity WebGL build from the owner (open question 3 in the root README) | 2026-12-04 |
+| P2-FE-15 (external part) | An authorised external game URL from the owner (open question 4) | 2026-12-04 |
+| Godot, Construct, PlayCanvas, Three.js "verified" status | Real builds of each. They use the hosted HTML5 adapter but are not called verified until tested. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

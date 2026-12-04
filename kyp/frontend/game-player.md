@@ -409,7 +409,23 @@ Analytics events and their names are defined in [../backend/analytics.md](../bac
   untrusted game. Details: [../adminpanel/README.md](../adminpanel/README.md) and
   [../backend/game-pipeline.md](../backend/game-pipeline.md).
 
-## 14. Testing the player
+## 14. Engines verified
+
+An engine is "verified" only after a **real** build of it was uploaded, published and played in an
+automated browser test. Update this table when a test is added. Until then the honest status is "not yet".
+
+| Engine or type | Adapter | Verified with a real build? | Test |
+|---|---|---|---|
+| HTML5 Canvas / plain JavaScript | `hosted-html5` | Not yet | Planned in P2-FE-15 |
+| Phaser | `hosted-html5` | Not yet | Planned in P2-FE-15 |
+| Unity WebGL (compressed and uncompressed) | `unity-webgl` | Not yet | Planned in P2-FE-15 |
+| External iframe | `external-iframe` | Not yet | Planned in P2-FE-15 |
+| Construct | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
+| Godot | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
+| PlayCanvas | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
+| Three.js | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
+
+## 15. Testing the player
 
 See [testing.md](./testing.md). In short: the state machine, the checks, the frame builder and the message
 validator are unit-tested without a browser; each adapter is tested in Playwright with a **real** build of

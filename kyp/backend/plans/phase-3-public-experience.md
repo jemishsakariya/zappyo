@@ -1,0 +1,228 @@
+# Phase 3 — Public Gaming Experience · Backend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Backend |
+| **Depends on** | Backend Phase 2 done; platform step P3-PL-01 in [../../plans/phase-3-public-experience.md](../../plans/phase-3-public-experience.md) (plan review) |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+The public website can show everything a visitor needs: game lists, game pages, categories, tags,
+collections, a configurable homepage and search. Published changes reach the website within seconds through
+cache tags. Visitors can optionally register to keep favorites, recently played games, ratings and progress.
+
+## Read first
+
+- [../api-design.md](../api-design.md) (public groups), [../../api-design.md](../../api-design.md) (sections 2, 6, 13)
+- [../caching.md](../caching.md) — the whole file
+- [../database-design.md](../database-design.md) (sections 3, 5, 6, 12), [../auth-and-permissions.md](../auth-and-permissions.md) (section 11)
+- [../analytics.md](../analytics.md) (section 8, the temporary ranking rule)
+- [../../frontend/README.md](../../frontend/README.md)
+
+## In scope / Out of scope
+
+- **In:** public read endpoints for games, categories, tags, collections, homepage; search and suggestions;
+  collections and homepage section management endpoints; cache invalidation and the website refresh job;
+  Redis caching of hot reads; player registration, login and account; favorites, recently played, ratings,
+  saved progress.
+- **Out:** SEO metadata, sitemap, redirects, CMS pages, blog, FAQs, navigation management (Phase 4 — game and
+  category responses leave room for `seo` and `faqs` fields); ads (Phase 5); real popularity and trending
+  from analytics (Phase 7 — this phase uses the temporary rule below); game reports (Phase 6).
+
+**Temporary ranking rule for this phase:** New = `published_at` descending. Popular and Trending = manual
+`sort_order`, then `published_at`. This is replaced by real scores in P7-BE-06. The public responses already
+carry the fields the website needs, so nothing changes for the frontend later.
+
+## Steps
+
+### Schema
+
+- [ ] **P3-BE-01 — Tables for this phase**
+  - **Do:** Migration for `collections`, `collection_games`, `homepage_sections`, `homepage_section_games`,
+    `player_users`, `player_sessions`, `player_auth_tokens`, `game_favorites`, `game_play_history`,
+    `game_ratings`, `game_progress`. Add `games.search_vector`, the keyword column it needs, the GIN index
+    and the trigram index on `title`.
+  - **Where:** `packages/database/prisma/` (hand-written SQL for generated columns and GIN indexes).
+  - **Depends on:** P2-BE-01.
+  - **Done when:** the schema matches [../database-design.md](../database-design.md); the search-keyword
+    refresh method is chosen and written in its section 12.
+  - **Tests:** integration — one vote per voter per game enforced; a rating needs exactly one voter column;
+    `search_vector` updates when the title, tags or categories change.
+
+### Public catalogue
+
+- [ ] **P3-BE-02 — Public game endpoints**
+  - **Do:** `GET /v1/games` (filters `category`, `tag`, `list`, `device`), `GET /v1/games/{slug}`,
+    `…/related`, `…/play`. Public mappers that include only public fields and ready-to-use media URLs.
+    Related = same primary category and shared tags, excluding the game itself. Only `PUBLISHED`, not
+    deleted, not disabled games.
+  - **Where:** `apps/api/src/modules/games/games.routes.ts`, `games.mapper.ts`, `packages/validation/src/games/`.
+  - **Depends on:** P3-BE-01.
+  - **Done when:** the website can render lists and a full game page from these responses.
+  - **Tests:** unit — the public mapper never outputs internal fields (checked against a field denylist:
+    storage keys, scan results, admin ids, notes). Integration — draft, hidden, scheduled, archived, deleted
+    and disabled games all give `404` and never appear in lists; each filter; pagination meta; unknown sort
+    `400`; `/play` returns the active build URL and changes after an activation; cache headers as documented;
+    list query count does not grow with page size (no N+1).
+
+- [ ] **P3-BE-03 — Public categories and tags**
+  - **Do:** `GET /v1/categories` (tree with published-game counts), `GET /v1/categories/{slug}`,
+    `GET /v1/tags`, `GET /v1/tags/{slug}`. Only visible items. Include `isIndexable`.
+  - **Where:** `apps/api/src/modules/categories/`, `modules/tags/`.
+  - **Depends on:** P3-BE-01.
+  - **Done when:** counts are right after every publish, unpublish and re-categorise.
+  - **Tests:** integration — hidden category absent and `404`; counts change with game status; empty
+    category returns an empty list, not an error.
+
+- [ ] **P3-BE-04 — Search**
+  - **Do:** `GET /v1/search` with `websearch_to_tsquery`, rank by text match then popularity, paginated.
+    `GET /v1/search/suggestions` with trigram matching, maximum 8 results. Rate limited. Query length capped.
+  - **Where:** `apps/api/src/modules/search/`.
+  - **Depends on:** P3-BE-01, P3-BE-02.
+  - **Done when:** searching a title, a tag or a category word finds the game; a small typo still suggests it.
+  - **Tests:** integration — title match ranks above description match; tag and category words match;
+    suggestion with one typo; unpublished games never returned; empty and too-long queries handled; special
+    characters do not error; rate limit triggers.
+
+- [ ] **P3-BE-05 — Collections**
+  - **Do:** Admin CRUD and ordered game list; public list and detail (paginated games). Content status
+    `DRAFT` / `PUBLISHED`.
+  - **Where:** `apps/api/src/modules/collections/`.
+  - **Depends on:** P3-BE-01.
+  - **Done when:** all collection routes in [../api-design.md](../api-design.md) work.
+  - **Tests:** integration — order kept; unpublished games inside a collection are left out publicly; draft
+    collection `404` publicly; permission refusals.
+
+- [ ] **P3-BE-06 — Homepage sections**
+  - **Do:** Section types from [../database-design.md](../database-design.md); per-type `settings` schema
+    (game count, category, collection, text); admin CRUD, order, visibility, manual game list;
+    `GET /v1/homepage` that resolves each visible section to its content in as few queries as possible.
+    Seed default sections that match the prototype. Types that depend on the visitor (`RECENTLY_PLAYED`,
+    `FAVORITES`) return only their config; the website fills them.
+  - **Where:** `apps/api/src/modules/homepage/`, seed.
+  - **Depends on:** P3-BE-02, P3-BE-05.
+  - **Done when:** an admin can reorder, rename, hide and add sections without code changes.
+  - **Tests:** unit — settings schema per type. Integration — order and visibility respected; a section
+    pointing at a deleted collection is skipped, not an error; query count is bounded.
+
+### Cache refresh
+
+- [ ] **P3-BE-07 — Cache invalidator and website refresh job**
+  - **Do:** `cacheInvalidator.invalidate(tags)`; `revalidate-web-cache` job that calls the website's
+    `/internal/revalidate` with the shared secret; one `tagsFor…Change()` function per module; wire every
+    Phase 2 and Phase 3 write path (publish, unpublish, edit, activate, category and tag changes,
+    collections, homepage, scheduled publishing).
+  - **Where:** `apps/api/src/common/cache/cache-invalidator.ts`, `apps/worker/src/maintenance/revalidate-web-cache.job.ts`.
+  - **Depends on:** P1-BE-19, P3-BE-02.
+  - **Done when:** the mapping in [../caching.md](../caching.md) section 6 is implemented for everything
+    built so far. End-to-end proof is P3-PL-02.
+  - **Tests:** unit — each tag-mapping function. Integration — publishing a game queues one job with the
+    expected tags; bulk action queues one combined job; the job retries when the website is down and logs an
+    error when retries run out; invalidation is not sent when the transaction rolls back.
+
+- [ ] **P3-BE-08 — Redis caching of hot reads**
+  - **Do:** Cache homepage, category tree, first pages of list endpoints and suggestions as listed in
+    [../caching.md](../caching.md) section 4, with version counters for groups. Only after measuring.
+  - **Where:** the services of `homepage`, `categories`, `games`, `search`.
+  - **Depends on:** P3-BE-07.
+  - **Done when:** each cached read has a TTL and an invalidation path, both tested.
+  - **Tests:** integration — second read does not hit the database; a relevant change clears it; Redis
+    stopped, reads still answer.
+
+### Players
+
+- [ ] **P3-BE-09 — Player authentication**
+  - **Do:** Register (only when the `registration` setting is on), verify email, login, logout, session,
+    forgot and reset password, change password. `__Host-zappyo_session` cookie, `playerSession` plugin,
+    CSRF, rate limits. Email templates: verification, password reset. Add the `registration` settings group.
+  - **Where:** `apps/api/src/modules/player-auth/`, `apps/worker/src/email/templates/`.
+  - **Depends on:** P3-BE-01, P1-BE-12 (shared session helpers), P1-BE-20.
+  - **Done when:** a visitor can create an account, verify it and log in.
+  - **Tests:** integration — registration off gives a clear refusal; duplicate email answered without
+    revealing it exists; verification token single-use and expiring; login, logout, expiry; reset ends
+    sessions; a player cookie on an admin route is `401`; an admin cookie on a player route is ignored; rate
+    limits.
+
+- [ ] **P3-BE-10 — Favorites**
+  - **Do:** List, add, remove, and a sync endpoint that merges the browser's list once after login.
+    Maintain `games.favorites_count` atomically.
+  - **Where:** `apps/api/src/modules/player-library/favorites.*`.
+  - **Depends on:** P3-BE-09.
+  - **Done when:** favorites follow the player across devices.
+  - **Tests:** integration — add twice is one row; sync merges without duplicates and ignores unknown or
+    unpublished games; a player never sees another player's favorites; counter stays right under
+    concurrent adds.
+
+- [ ] **P3-BE-11 — Recently played**
+  - **Do:** List and sync endpoints backed by `game_play_history`, capped per player (default 50).
+  - **Where:** `apps/api/src/modules/player-library/recently-played.*`.
+  - **Depends on:** P3-BE-09.
+  - **Done when:** the newest plays come first and the list never grows past the cap.
+  - **Tests:** integration — ordering; cap enforced; sync merges by latest time.
+
+- [ ] **P3-BE-12 — Ratings (like / dislike)**
+  - **Do:** Get, set and remove a vote for a logged-in player or an anonymous visitor (visitor hash). One
+    vote per voter per game. Atomic `likes_count` / `dislikes_count`. Rating summary shown only above a
+    minimum number of votes (setting).
+  - **Where:** `apps/api/src/modules/player-library/ratings.*`.
+  - **Depends on:** P3-BE-01.
+  - **Done when:** the game page can show real vote counts and the visitor's own vote.
+  - **Tests:** integration — changing a vote moves both counters correctly; removing a vote; two requests at
+    once leave correct counters; below the minimum the summary is `null`; rate limit; anonymous vote merges
+    into the account vote after login without double counting.
+
+- [ ] **P3-BE-13 — Saved progress**
+  - **Do:** Load and save endpoints for SDK-capable games only, with a size limit per save (setting).
+  - **Where:** `apps/api/src/modules/player-library/progress.*`.
+  - **Depends on:** P3-BE-09.
+  - **Done when:** a game with the `PROGRESS` capability can store and read one save per player.
+  - **Tests:** integration — game without the capability refused; oversize save `413`; only the owner reads
+    it; invalid JSON refused.
+
+- [ ] **P3-BE-14 — Account settings and deletion**
+  - **Do:** Update display name and preferences; delete account with its favorites, history, progress and
+    rating links; end all sessions.
+  - **Where:** `apps/api/src/modules/player-auth/account.*`.
+  - **Depends on:** P3-BE-10 to P3-BE-13.
+  - **Done when:** after deletion no personal data of that player remains, and vote counters stay consistent.
+  - **Tests:** integration — all rows removed; counters adjusted; the email can register again.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Public mappers (no internal fields), tag-mapping functions, section settings schemas, related-games logic | Vitest |
+| Integration | Visibility rules on every public endpoint, filters and pagination, search ranking and typo tolerance, collections, homepage resolution, cache invalidation and the refresh job, Redis cache behaviour, player auth, favorites, recently played, ratings under concurrency, progress, account deletion | Vitest + real Postgres/Redis |
+| End-to-end | Scenarios 8 and 12 are owned by P3-PL-04; cache refresh proof by P3-PL-02 | Playwright |
+| Manual checks | Read `EXPLAIN ANALYZE` for the list, search and homepage queries with a seeded catalogue of a few thousand games | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] No public endpoint returns unpublished data or internal fields (covered by tests).
+- [ ] kyp docs updated (list below).
+
+## Docs to update when this plan is finished
+
+- [../api-design.md](../api-design.md), [../database-design.md](../database-design.md) (search method in section 12).
+- [../caching.md](../caching.md) — real TTLs and any tag change (also update the frontend doc in the same commit).
+- [../auth-and-permissions.md](../auth-and-permissions.md) — player session numbers as built.
+- [../decisions/BE-0002-separate-admin-and-player-accounts.md](../decisions/BE-0002-separate-admin-and-player-accounts.md),
+  [../decisions/BE-0003-sessions-in-postgres-with-redis-cache.md](../decisions/BE-0003-sessions-in-postgres-with-redis-cache.md) — status.
+- [../README.md](../README.md) — current state line.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P3-BE-09 (real email delivery only) | SMTP server details from the owner. Built and tested with a capture transport. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

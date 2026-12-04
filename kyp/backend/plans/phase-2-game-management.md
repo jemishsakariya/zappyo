@@ -1,0 +1,348 @@
+# Phase 2 — Universal Game Management · Backend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Backend |
+| **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+An admin can create a game, upload a ZIP or folder, watch it being scanned and processed, preview it
+privately on an isolated host, publish it, upload a new version without disturbing the live one, and roll
+back. Categories, tags and media exist. The pipeline is proven with real builds, not only with samples.
+
+## Read first
+
+- [../game-pipeline.md](../game-pipeline.md) — the whole file
+- [../storage.md](../storage.md), [../jobs-and-worker.md](../jobs-and-worker.md), [../database-design.md](../database-design.md) (sections 4, 5)
+- [../security.md](../security.md) (sections 1, 4, 10), [../testing.md](../testing.md) (section 3)
+- [../decisions/BE-0004-staged-resumable-build-processing.md](../decisions/BE-0004-staged-resumable-build-processing.md),
+  [../decisions/BE-0005-atomic-active-build-pointer.md](../decisions/BE-0005-atomic-active-build-pointer.md),
+  [../decisions/BE-0007-proxy-served-game-files-and-preview-token.md](../decisions/BE-0007-proxy-served-game-files-and-preview-token.md)
+
+## In scope / Out of scope
+
+- **In:** categories, tags, media library and image processing, games (create, edit, media, runtime config),
+  upload sessions (ZIP and folder), the full processing pipeline, engine detection, build versions, private
+  preview, activate and rollback, publication workflow and scheduling, external URL method, custom
+  configuration, cleanup jobs, bulk actions, minimal dashboard counts.
+- **Out:** public read endpoints and search (Phase 3); SEO fields and redirects on slug change (Phase 4);
+  per-game ad settings beyond the on/off flag (Phase 5); developer submissions (Phase 6).
+
+## Steps
+
+### Schema and contracts
+
+- [ ] **P2-BE-01 — Tables for the catalogue and games**
+  - **Do:** Migration for `categories`, `tags`, `media_assets`, `games`, `game_builds`,
+    `game_runtime_configs`, `upload_sessions`, `game_media`, `game_categories`, `game_tags`, with the
+    partial unique indexes, check constraints and indexes in [../database-design.md](../database-design.md).
+  - **Where:** `packages/database/prisma/`.
+  - **Depends on:** P1-BE-06.
+  - **Done when:** the migration applies cleanly and the doc matches the schema.
+  - **Tests:** integration — duplicate slug refused, allowed again after soft delete; a `PUBLISHED` game
+    without an active build or external URL is refused by the check constraint; `(game_id, version_number)`
+    is unique.
+
+- [ ] **P2-BE-02 — Contracts for this phase**
+  - **Do:** Zod schemas for categories, tags, media, games, runtime config, upload sessions, builds, job
+    payloads, and the build error codes. Public and admin shapes kept separate.
+  - **Where:** `packages/validation/src/{categories,tags,media,games,game-builds,uploads,jobs}/`.
+  - **Depends on:** P1-BE-05.
+  - **Done when:** every route in this plan has request and response schemas.
+  - **Tests:** unit — each schema accepts a valid example and refuses unknown keys, over-long strings and
+    bad enums; runtime config refuses sandbox flags and permissions outside the allowlists.
+
+### Catalogue
+
+- [ ] **P2-BE-03 — Categories module**
+  - **Do:** Admin CRUD, tree with a maximum depth of 3 and no cycles, reorder, visibility and featured
+    flags, merge into another category, delete refused while games use it unless a target is given.
+    Maintain `games_count`.
+  - **Where:** `apps/api/src/modules/categories/`.
+  - **Depends on:** P2-BE-01, P2-BE-02.
+  - **Done when:** all admin category routes in [../api-design.md](../api-design.md) work with `categories.manage`.
+  - **Tests:** unit — depth and cycle rules. Integration — CRUD; reorder; merge moves games and removes the
+    source; delete with games gives `422 CATEGORY_HAS_GAMES`; audit entries written; permission refusals.
+
+- [ ] **P2-BE-04 — Tags module**
+  - **Do:** Admin CRUD, search, merge, delete. Maintain `games_count`.
+  - **Where:** `apps/api/src/modules/tags/`.
+  - **Depends on:** P2-BE-01, P2-BE-02.
+  - **Done when:** all admin tag routes work with `tags.manage`.
+  - **Tests:** integration — CRUD; merge keeps each game tagged once; slug conflict `409`.
+
+### Uploads and media
+
+- [ ] **P2-BE-05 — Upload sessions (ZIP and single file)**
+  - **Do:** Create, status, sign parts, complete, abort. Limits read from the `uploads` settings group (add
+    the group). Session bound to its owner and target. Size and checksum verified on complete.
+  - **Where:** `apps/api/src/modules/uploads/`, `packages/validation/src/settings/uploads.ts`.
+  - **Depends on:** P1-BE-22, P1-BE-21, P2-BE-02.
+  - **Done when:** a browser client can upload a large file in parts straight to quarantine and resume it.
+  - **Tests:** integration against Garage — full multipart round trip; resume lists uploaded parts; declared
+    size above the limit refused before signing; another admin cannot sign or complete; wrong final size or
+    checksum refused; abort removes parts; expired session refused.
+
+- [ ] **P2-BE-06 — Folder uploads**
+  - **Do:** Session kind `FOLDER` with a manifest. Validate every relative path with the shared path-safety
+    function and the count and size limits before signing. Sign per-file URLs in batches.
+  - **Where:** `apps/api/src/modules/uploads/`.
+  - **Depends on:** P2-BE-05, P2-BE-10 (shared path rules).
+  - **Done when:** a folder keeps its exact structure in quarantine.
+  - **Tests:** integration — manifest with `../` refused; too many files refused; complete fails if a
+    manifest file is missing or has the wrong size.
+
+- [ ] **P2-BE-07 — Media library and image processing**
+  - **Do:** Media endpoints; upload purpose `MEDIA`; `process-image` job (verify real image, strip metadata,
+    WebP and AVIF variants at fixed widths, store, fill dimensions); usage check before delete;
+    `delete-media-files` job.
+  - **Where:** `apps/api/src/modules/media/`, `apps/worker/src/media-processing/`.
+  - **Depends on:** P2-BE-05, P1-BE-19.
+  - **Done when:** an uploaded image becomes `READY` with variant URLs on the assets host.
+  - **Tests:** integration — variants exist with the right content types; a non-image with an image
+    extension is `FAILED`; SVG refused; job twice is a no-op; in-use asset cannot be deleted.
+
+### Games
+
+- [ ] **P2-BE-08 — Rich-text sanitiser**
+  - **Do:** One server-side sanitiser with the allowlist in [../security.md](../security.md) section 1, used
+    for every HTML field. Lives where Phase 4 can reuse it.
+  - **Where:** `apps/api/src/common/html/sanitize.ts`.
+  - **Depends on:** P1-BE-04.
+  - **Done when:** no service writes an HTML column without calling it.
+  - **Tests:** unit — a list of attack strings (script tags, event attributes, `javascript:` and `data:`
+    URLs, iframes, style) comes out harmless; allowed formatting survives.
+
+- [ ] **P2-BE-09 — Games module: create, edit, list, delete**
+  - **Do:** Draft creation with a generated permanent `gameKey` and slug; edit with `updatedAt` stale check;
+    table list with filters and allowlisted sorts; soft delete and restore; duplicate; category and tag
+    assignment with a primary category; media roles; runtime config endpoints.
+  - **Where:** `apps/api/src/modules/games/`.
+  - **Depends on:** P2-BE-03, P2-BE-04, P2-BE-07, P2-BE-08.
+  - **Done when:** the admin game form can save every field in spec section 10 except SEO (Phase 4).
+  - **Tests:** unit — `gameKey` format (DNS-safe, lowercase). Integration — create, edit, stale edit `409`;
+    slug conflict `409`; filters and sorts; unknown sort `400`; soft delete hides, restore returns;
+    duplicate copies fields but no builds and gets a new `gameKey`; primary category must be one of the
+    game's categories; every route's permission refusals; audit entries.
+
+### Pipeline building blocks (worker)
+
+- [ ] **P2-BE-10 — Archive safety checks**
+  - **Do:** Read the ZIP directory without extracting and apply every "before extracting" rule in
+    [../game-pipeline.md](../game-pipeline.md) section 6. Export the path-normalising function for reuse.
+  - **Where:** `apps/worker/src/game-processing/zip-safety/`.
+  - **Depends on:** P2-PL-02 (fixtures).
+  - **Done when:** each rule returns a specific error code.
+  - **Tests:** unit — one test per rule using the `evil-*` and `broken-*` fixtures: traversal, absolute
+    path, backslash path, symlink, zip bomb ratio, too many files, duplicate paths, encrypted, truncated,
+    not a ZIP; a good archive passes.
+
+- [ ] **P2-BE-11 — Safe extraction**
+  - **Do:** Stream each entry into the job's temp folder, counting real bytes and stopping at the limits.
+    Detect and remove a single nested root folder. Skip OS leftovers. Fixed file permissions.
+  - **Where:** `apps/worker/src/game-processing/stages/extract.ts`.
+  - **Depends on:** P2-BE-10.
+  - **Done when:** nothing can be written outside the temp folder and limits hold even when the ZIP lies.
+  - **Tests:** unit — `evil-lying-sizes.zip` stops at the limit; nested root is stripped; `__MACOSX` is
+    skipped and logged; every extracted path is inside the temp folder.
+
+- [ ] **P2-BE-12 — File checks and script heuristics**
+  - **Do:** Forbidden extensions, executable magic bytes, unknown-type listing, advisory script heuristics
+    with an "always block" list. Produce the `scan_result` structure.
+  - **Where:** `apps/worker/src/game-processing/stages/file-check.ts`, `security-scanning/script-heuristics.ts`.
+  - **Depends on:** P2-BE-11.
+  - **Done when:** findings are saved in a shape the admin panel can show.
+  - **Tests:** unit — `evil-php-inside.zip` and `evil-exe-renamed.zip` rejected; each heuristic has a
+    matching and a non-matching sample; advisory findings do not reject.
+
+- [ ] **P2-BE-13 — ClamAV client**
+  - **Do:** Stream files to the ClamAV daemon; distinguish clean, infected and scanner unavailable. Never
+    treat "unavailable" as clean.
+  - **Where:** `apps/worker/src/security-scanning/clamav-client.ts`.
+  - **Depends on:** P2-PL-03.
+  - **Done when:** the pipeline can scan an archive and a folder of files.
+  - **Tests:** integration with the real daemon — the EICAR fixture is infected; a clean file is clean; a
+    stopped daemon gives a retryable error.
+
+- [ ] **P2-BE-14 — Entry point detection**
+  - **Do:** The rules in [../game-pipeline.md](../game-pipeline.md) section 7, including admin override.
+  - **Where:** `apps/worker/src/game-processing/stages/detect.ts`.
+  - **Depends on:** P2-BE-11.
+  - **Done when:** a build without a clear entry point fails with `ENTRY_POINT_NOT_FOUND` and lists the candidates.
+  - **Tests:** unit — root `index.html`; nested root; single other HTML file; two candidates fail; override
+    used when the file exists and refused when it does not.
+
+- [ ] **P2-BE-15 — Engine detection registry**
+  - **Do:** One detector per engine (Unity, Godot, Construct, Phaser, PlayCanvas, Three.js, HTML5 fallback)
+    behind a registry. Each returns type, confidence and evidence. Detect a raw Unity project and return
+    `UNSUPPORTED_BUILD` with a helpful message.
+  - **Where:** `apps/worker/src/game-processing/engine-detection/`.
+  - **Depends on:** P2-BE-11.
+  - **Done when:** adding an engine means adding one file and one registry line.
+  - **Tests:** unit — each detector against its fixture; HTML5 fallback; no false Unity match on a plain
+    game; raw Unity project recognised.
+
+- [ ] **P2-BE-16 — Content headers**
+  - **Do:** The extension-to-MIME map, pre-compressed file handling (`.br`, `.gz`, `.unityweb` by first
+    bytes), cache-control rules, isolation headers per build.
+  - **Where:** `apps/worker/src/game-processing/content-headers/`.
+  - **Depends on:** none.
+  - **Done when:** one function returns the full header set for a file path and build options.
+  - **Tests:** unit — every row of the header tables in [../game-pipeline.md](../game-pipeline.md) section
+    10; unknown extension is `application/octet-stream`; HTML gets the short cache lifetime; isolated builds
+    get the isolation headers.
+
+### The processing job
+
+- [ ] **P2-BE-17 — `process-build` job**
+  - **Do:** Wire the stages in order with saved stage, progress and log; resume from the saved stage;
+    recoverable versus permanent failures; cancel and shutdown checks; resumable `STORE`; manifest;
+    cleanup of temp files and of partly stored prefixes on failure. Suggest runtime config (`CONFIGURE`).
+  - **Where:** `apps/worker/src/game-processing/process-build.job.ts`, `stages/`.
+  - **Depends on:** P2-BE-10 to P2-BE-16, P2-BE-05.
+  - **Done when:** completing an upload leads to a `READY` build with files and headers in `zappyo-games`.
+  - **Tests:** integration — `html5-minimal.zip` ends `READY` with correct stored headers; every `evil-*`
+    fixture ends `REJECTED` and every `broken-*` fixture `FAILED`, each with its error code; a crash
+    simulated after each stage resumes and ends `READY`; `STORE` rerun uploads nothing twice; cancel ends
+    `FAILED` / `CANCELLED` and leaves no files; ClamAV down retries and never becomes `READY`; job run twice
+    on a `READY` build does nothing; folder upload takes the same path.
+
+- [ ] **P2-BE-18 — Build endpoints**
+  - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
+    `active_build_id`. `version_number` given under a row lock.
+  - **Where:** `apps/api/src/modules/game-builds/`.
+  - **Depends on:** P2-BE-17.
+  - **Done when:** the admin panel can show stage, progress, scan result and error for any build.
+  - **Tests:** integration — two uploads at once get different version numbers; retry only from `FAILED`;
+    override then retry resumes at `DETECT`; `REJECTED` cannot be retried; permission refusals.
+
+### Preview, activate, publish
+
+- [ ] **P2-BE-19 — Game-origin check and private preview**
+  - **Do:** `GET /internal/game-origin-check` (gate plus per-game headers from Redis),
+    `POST …/preview-token`, `GET /internal/preview-check` with the token and the host-scoped preview cookie.
+    Shared-secret check on `/internal/*`. Test the preview cookie inside an iframe in Chrome, Firefox and
+    Safari and record the outcome in BE-0007; switch to the fallback if needed.
+  - **Where:** `apps/api/src/modules/game-builds/preview.*`, `origin-check.*`; proxy config with P2-PL-03.
+  - **Depends on:** P2-BE-17, P2-PL-03, P1-BE-10.
+  - **Done when:** a `READY` draft build opens only with a valid token, and never on the published host.
+  - **Tests:** unit — CSP builder from a network allowlist; token sign and verify. Integration — valid token
+    passes; expired, wrong build, wrong host and tampered tokens fail; a draft build on the published host is
+    `404`; a disabled game's HTML is refused; headers include isolation only when the option is on; requests
+    without the internal secret are refused.
+
+- [ ] **P2-BE-20 — Activate and rollback**
+  - **Do:** `POST …/activate` as one transaction with a row lock, audit log with from → to build. Refuse
+    builds that are not `READY`, belong to another game or have deleted files.
+  - **Where:** `apps/api/src/modules/game-builds/activate.*`.
+  - **Depends on:** P2-BE-18.
+  - **Done when:** activating an older build restores it instantly.
+  - **Tests:** integration — activate, then activate an older build; two activations at once leave exactly
+    one consistent pointer; each refusal case; the previous build's files still exist after the switch.
+
+- [ ] **P2-BE-21 — Publication workflow**
+  - **Do:** Status transition table; publish rules (required metadata, licence confirmation, valid active
+    build or valid external URL) with `publish-check`; submit for review, publish, schedule, unpublish,
+    archive, emergency disable (`disable-game-origin` job); `publish-scheduled-content` repeatable job using
+    the same service function.
+  - **Where:** `apps/api/src/modules/games/games.publish-rules.ts`, `games.service.ts`,
+    `apps/worker/src/maintenance/publish-scheduled-content.job.ts`.
+  - **Depends on:** P2-BE-09, P2-BE-20.
+  - **Done when:** a game cannot become `PUBLISHED` unless every rule passes, by button or by schedule.
+  - **Tests:** unit — every allowed and refused transition; each missing requirement reported by name.
+    Integration — publish happy path; `422 GAME_NOT_READY` with the list; two publishes at once, one wins;
+    schedule fires at the right time (fake clock) and is skipped if the game is no longer ready; unpublish
+    and archive; disable sets the gate; audit entries.
+
+- [ ] **P2-BE-22 — External URL method**
+  - **Do:** Safe-fetch helper (HTTPS, trusted host list setting, private-address and redirect checks,
+    timeout, size cap); embedding check from response headers; `PUT …/external-source`; `check-external-url`
+    job and the daily fan-out job.
+  - **Where:** `apps/api/src/common/http/safe-fetch.ts`, `modules/games/external-source.*`,
+    `apps/worker/src/game-processing/check-external-url.job.ts`.
+  - **Depends on:** P2-BE-09, P1-BE-19.
+  - **Done when:** an external game can be published only after a `VALID` check.
+  - **Tests:** unit — private, loopback and link-local addresses refused, also after a redirect; `http://`
+    refused; host not on the list refused. Integration (local server) — `X-Frame-Options: DENY` and a
+    restrictive `frame-ancestors` give `INVALID`; `200` HTML with no restriction gives `VALID`; timeout gives
+    `UNREACHABLE`.
+
+### Housekeeping and admin support
+
+- [ ] **P2-BE-23 — Build deletion and cleanup jobs**
+  - **Do:** `DELETE …/builds/{buildId}` and `delete-build-files`; `purge-inactive-builds`;
+    `cleanup-upload-sessions`; `cleanup-temp-files`; `apply-build-headers` after a runtime config change that
+    affects stored headers.
+  - **Where:** `apps/worker/src/game-processing/`, `apps/worker/src/maintenance/`.
+  - **Depends on:** P2-BE-17, P2-BE-20.
+  - **Done when:** storage does not grow from abandoned uploads, failed builds or old versions.
+  - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
+    the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
+    run twice.
+
+- [ ] **P2-BE-24 — Bulk actions and manual order**
+  - **Do:** `POST /v1/admin/games/bulk` (each action checks its own permission and rules per game, returns
+    per-game results) and `PUT /v1/admin/games/order`.
+  - **Where:** `apps/api/src/modules/games/`.
+  - **Depends on:** P2-BE-21.
+  - **Done when:** a bulk publish reports which games succeeded and which failed and why.
+  - **Tests:** integration — mixed result set; no partial write for a single game; permission per action.
+
+- [ ] **P2-BE-25 — Minimal dashboard counts**
+  - **Do:** `GET /v1/admin/dashboard` returning game counts by status, builds in progress and failed builds.
+  - **Where:** `apps/api/src/modules/analytics/dashboard.*` (grown in Phase 7).
+  - **Depends on:** P2-BE-18.
+  - **Done when:** the admin shell can show real numbers.
+  - **Tests:** integration — counts match seeded data; needs `dashboard.view`.
+
+- [ ] **P2-BE-26 — Verify with real builds**
+  - **Do:** Run each real build fixture through upload → process → preview → activate → play through the
+    proxy. Fill the table at the end of [../game-pipeline.md](../game-pipeline.md). Fix what fails. Confirm
+    no double compression and WebAssembly streaming for Unity.
+  - **Where:** `tests/fixtures/`, pipeline integration tests, P2-PL-04 header test, P2-PL-06 record.
+  - **Depends on:** P2-BE-17 to P2-BE-21, P2-PL-02, P2-PL-04.
+  - **Done when:** every engine we claim to support has a dated row in the table.
+  - **Tests:** integration — one pipeline test per real fixture asserting status, detected engine, entry
+    point and stored headers. Playing in a browser is covered by the end-to-end scenarios in P2-PL-05.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | ZIP safety rules, extraction limits, file checks, heuristics, entry point, engine detectors, header map, publish rules, transition table, sanitiser, safe fetch, CSP builder, tree rules | Vitest |
+| Integration | Categories, tags, media, games, upload sessions against Garage, the full `process-build` job with good, broken and malicious fixtures, resume and cancel, ClamAV, preview and origin checks, activate and rollback under concurrency, scheduling, cleanup jobs | Vitest + real Postgres/Redis/Garage/ClamAV |
+| End-to-end | Scenarios 2–7, 9–11, 13–15, 21, 22 are owned by P2-PL-05 and exercise these endpoints | Playwright |
+| Manual checks | Upload a real Unity build through the admin panel; open the preview in three browsers; read `scan_result` for a suspicious sample | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] ZIP safety, token and safe-fetch code meet the security coverage target.
+- [ ] The real-build table in [../game-pipeline.md](../game-pipeline.md) is filled for every engine we claim.
+- [ ] kyp docs updated (list below).
+
+## Docs to update when this plan is finished
+
+- [../game-pipeline.md](../game-pipeline.md) — verified table, final limits, any changed rule.
+- [../api-design.md](../api-design.md), [../database-design.md](../database-design.md), [../jobs-and-worker.md](../jobs-and-worker.md), [../storage.md](../storage.md).
+- [../decisions/BE-0007-proxy-served-game-files-and-preview-token.md](../decisions/BE-0007-proxy-served-game-files-and-preview-token.md) — preview cookie outcome and status.
+- [../decisions/BE-0004-staged-resumable-build-processing.md](../decisions/BE-0004-staged-resumable-build-processing.md), [../decisions/BE-0005-atomic-active-build-pointer.md](../decisions/BE-0005-atomic-active-build-pointer.md) — status.
+- [../README.md](../README.md) — current state line.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P2-BE-26 | Real builds from the owner: Unity WebGL (each compression mode), Phaser, HTML5 Canvas, Godot, Construct. Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
+| P2-BE-22 (real-URL verification only) | An authorised external game URL from the owner. Built and tested with a local server until then. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

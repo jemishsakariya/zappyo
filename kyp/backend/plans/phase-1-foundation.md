@@ -1,0 +1,302 @@
+# Phase 1 — Foundation · Backend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Backend |
+| **Depends on** | Platform steps P1-PL-01 to P1-PL-06 in [../../plans/phase-1-foundation.md](../../plans/phase-1-foundation.md) (decisions confirmed, monorepo, shared config, Docker services, `.env.example`) |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+A running API and worker with a real database, where an admin can log in with a password and two-factor,
+every admin route is protected by a permission, every change is audit-logged, and files can be stored in
+Garage through one package. No game features yet. Everything later phases build on exists and is tested.
+
+## Read first
+
+- [../README.md](../README.md), [../folder-structure.md](../folder-structure.md), [../conventions.md](../conventions.md)
+- [../auth-and-permissions.md](../auth-and-permissions.md), [../database-design.md](../database-design.md) (sections 1, 3, 11, 13, 15)
+- [../storage.md](../storage.md), [../jobs-and-worker.md](../jobs-and-worker.md), [../security.md](../security.md), [../testing.md](../testing.md)
+- [../../api-design.md](../../api-design.md), [../../security.md](../../security.md)
+
+## In scope / Out of scope
+
+- **In:** `apps/api` and `apps/worker` skeletons; config, logging, errors, validation, OpenAPI; database
+  package and first migrations; Redis helpers and rate limiting; admin authentication, sessions, CSRF,
+  two-factor, brute-force protection; roles and permissions; audit log writing; settings engine; storage
+  package; email job for invites and password reset.
+- **Out:** games, builds, uploads, categories, media (Phase 2); player accounts (Phase 3); audit-log and
+  settings screens beyond the base (Phase 7); production deployment (Phase 8).
+
+## Steps
+
+### API skeleton
+
+- [ ] **P1-BE-01 — Create the API app**
+  - **Do:** Create `@zappyo/api` with Fastify 5. `app.ts` builds the app; `main.ts` only starts it. Add
+    graceful shutdown on `SIGTERM` (stop accepting, finish requests, close connections).
+  - **Where:** `apps/api/src/app.ts`, `main.ts`, `package.json`, `tsconfig.json`, `vitest.config.ts`.
+  - **Depends on:** P1-PL-02, P1-PL-03.
+  - **Done when:** `pnpm --filter @zappyo/api dev` starts on port 4000 and stops cleanly on `SIGTERM`.
+  - **Tests:** integration — the app builds and answers an unknown route with the standard `404` error body.
+
+- [ ] **P1-BE-02 — Config module**
+  - **Do:** Read and validate every environment variable once with Zod. Export a frozen, typed `config`.
+    Fail at startup with the variable's name when one is missing or wrong.
+  - **Where:** `apps/api/src/config/config.ts`; add each variable to `.env.example`.
+  - **Depends on:** P1-BE-01.
+  - **Done when:** no other file reads `process.env` (lint rule on).
+  - **Tests:** unit — valid env parses; a missing required variable throws naming it; a wrong type throws.
+
+- [ ] **P1-BE-03 — Logger and request ids**
+  - **Do:** Set up Pino with the redaction list. Give every request a `requestId` (reuse the proxy's
+    `X-Request-Id` when trusted), return it in the response header, attach it to `request.log`.
+  - **Where:** `apps/api/src/common/logger/`, `common/http/request-id.ts`.
+  - **Depends on:** P1-BE-02.
+  - **Done when:** every log line of a request carries the same id.
+  - **Tests:** unit — redaction hides `password`, `cookie`, `authorization`, `token`. Integration — the
+    response has `X-Request-Id`; an incoming id from a trusted proxy is reused.
+
+- [ ] **P1-BE-04 — Typed errors, error handler, response helpers**
+  - **Do:** Create the error classes and the central handler from [../conventions.md](../conventions.md)
+    section 3. Add `dataOf()` / `listOf()` response helpers and the `paginate()` helper.
+  - **Where:** `apps/api/src/common/errors/`, `common/http/`.
+  - **Depends on:** P1-BE-03.
+  - **Done when:** any thrown error becomes the documented error body; unknown errors become a generic `500`.
+  - **Tests:** unit — each error class maps to its status and code; a Zod failure becomes `VALIDATION_ERROR`
+    with `details`; an unknown error hides its message; known Prisma errors map to `409` and `404`. Unit —
+    `paginate()` meta for first, middle, last and empty pages; page size above the maximum is refused.
+
+- [ ] **P1-BE-05 — Validation package base and OpenAPI**
+  - **Do:** Create `@zappyo/validation` with `common/` schemas (pagination query, id params, slug, error
+    body, error codes, glossary enums). Wire `fastify-type-provider-zod` and `@fastify/swagger`. Serve
+    Swagger UI outside production only.
+  - **Where:** `packages/validation/src/common/`, `apps/api/src/common/openapi/`.
+  - **Depends on:** P1-BE-04.
+  - **Done when:** a sample route's schema appears in the generated OpenAPI document.
+  - **Tests:** unit — slug, id and pagination schemas accept and refuse the right values. Integration — the
+    OpenAPI JSON is produced and lists the sample route; Swagger UI is absent when `NODE_ENV=production`.
+
+### Database
+
+- [ ] **P1-BE-06 — Database package and baseline migration**
+  - **Do:** Create `@zappyo/database` with Prisma (check Prisma 8 vs 7 as [../../tech-stack.md](../../tech-stack.md)
+    says and record the result there). Add the client with pool settings, `runInTransaction()`, and a
+    baseline migration that enables the `pg_trgm` extension. Add `db:migrate`, `db:deploy`, `db:seed` scripts.
+  - **Where:** `packages/database/`.
+  - **Depends on:** P1-PL-06.
+  - **Done when:** migrations apply to a fresh local database with one command.
+  - **Tests:** integration — migrations apply to an empty database; `runInTransaction()` rolls back when the
+    callback throws.
+
+- [ ] **P1-BE-07 — Backend test setup**
+  - **Do:** Build the test infrastructure from [../testing.md](../testing.md) section 2: Docker `test`
+    profile use, fresh migrated database, per-file isolation, `buildTestApp()`, factory pattern.
+  - **Where:** `apps/api/test/setup.ts`, `test/helpers/`.
+  - **Depends on:** P1-BE-06.
+  - **Done when:** `pnpm --filter @zappyo/api test` runs unit and integration tests in parallel, in any order.
+  - **Tests:** a sample integration test proves two test files do not see each other's rows.
+
+- [ ] **P1-BE-08 — Health endpoints**
+  - **Do:** `/health/live` (process only) and `/health/ready` (database, Redis, storage). Not exposed through
+    the public proxy.
+  - **Where:** `apps/api/src/modules/health/`.
+  - **Depends on:** P1-BE-06, P1-BE-09, P1-BE-22 (ready check grows as each dependency arrives).
+  - **Done when:** `ready` is `503` with the failing dependency named when one is down.
+  - **Tests:** integration — live is `200`; ready is `200` with all up and `503` when the database check fails.
+
+### Redis, limits, crypto
+
+- [ ] **P1-BE-09 — Redis client, cache helper, rate limiting**
+  - **Do:** One Redis client with the key prefix rule. Cache helper with TTL and safe fallback. Rate-limit
+    plugin with named buckets from [../security.md](../security.md) section 2; `429` with `Retry-After`.
+  - **Where:** `apps/api/src/common/cache/`, `common/rate-limit/`.
+  - **Depends on:** P1-BE-04.
+  - **Done when:** a route can opt into a bucket with one line of config.
+  - **Tests:** unit — key builder. Integration — the limit triggers at the right count and resets; cache
+    read falls back when Redis errors.
+
+- [ ] **P1-BE-10 — Crypto helpers**
+  - **Do:** argon2id hash and verify with re-hash on old parameters; random token generation; SHA-256 token
+    hashing; AES-256-GCM `encryptSecret` / `decryptSecret` with key version; HMAC token signing helper.
+  - **Where:** `apps/api/src/common/crypto/`.
+  - **Depends on:** P1-BE-02.
+  - **Done when:** no other file imports a crypto library directly.
+  - **Tests:** unit — hash verifies, wrong password fails, old-parameter hash triggers re-hash; encrypt then
+    decrypt round-trips; tampered ciphertext fails; signed token rejects a changed payload and an expired time.
+
+### Admin authentication
+
+- [ ] **P1-BE-11 — Account tables and seed**
+  - **Do:** Migration for `admin_users`, `admin_sessions`, `admin_recovery_codes`, `admin_auth_tokens`,
+    `roles`, `permissions`, `admin_user_roles`, `role_permissions`. Seed the permission list, the eight
+    system roles and the first Super Admin (invite link printed, no password in code).
+  - **Where:** `packages/database/prisma/`, `prisma/seed/permissions.ts`.
+  - **Depends on:** P1-BE-06.
+  - **Done when:** the seed is safe to run twice and the role table matches [../auth-and-permissions.md](../auth-and-permissions.md).
+  - **Tests:** integration — seed twice gives the same rows; every permission in code exists in the table;
+    email uniqueness is case-insensitive.
+
+- [ ] **P1-BE-12 — Login, sessions and the session plugin**
+  - **Do:** `POST /v1/admin/auth/login`, `GET …/session`, `POST …/logout`, session list and revoke. Hashed
+    token in Postgres, short Redis copy, `__Host-zappyo_admin` cookie (dev variant without prefix), idle and
+    absolute timeouts, `adminSession` plugin that loads the admin and permission set.
+  - **Where:** `apps/api/src/modules/admin-auth/`, `common/auth/`, `packages/validation/src/admin-auth/`.
+  - **Depends on:** P1-BE-09, P1-BE-10, P1-BE-11.
+  - **Done when:** a seeded admin can log in and read their session; logout ends it at once.
+  - **Tests:** integration — correct and wrong password; same body for unknown email and wrong password;
+    cookie flags; idle expiry and absolute expiry (fake clock); revoked session refused immediately; Redis
+    down still authenticates from Postgres; raw token is not in the database.
+
+- [ ] **P1-BE-13 — CSRF protection**
+  - **Do:** `Origin` check and `X-CSRF-Token` check on every state-changing request with a session. Token
+    returned by the session endpoint, stored hashed.
+  - **Where:** `apps/api/src/common/auth/csrf.ts`.
+  - **Depends on:** P1-BE-12.
+  - **Done when:** the check applies automatically; a route cannot forget it.
+  - **Tests:** integration — missing token, wrong token, wrong origin and missing origin each give
+    `403 CSRF_FAILED`; `GET` is unaffected.
+
+- [ ] **P1-BE-14 — Two-factor (TOTP)**
+  - **Do:** Enrol, confirm, verify, recovery codes and regenerate. Pending session states that can reach
+    only two-factor routes. Token rotation when the session becomes `ACTIVE`. Secret stored encrypted. Code
+    replay blocked.
+  - **Where:** `apps/api/src/modules/admin-auth/totp.*`.
+  - **Depends on:** P1-BE-12.
+  - **Done when:** no admin route answers a session that has not passed two-factor.
+  - **Tests:** unit — code check with the allowed window. Integration — enrol and confirm; verify with a
+    valid code; the same code twice is refused; recovery code works once; pending session gets
+    `401 TOTP_REQUIRED` elsewhere; token changes after verification.
+
+- [ ] **P1-BE-15 — Brute-force protection**
+  - **Do:** Per-IP limit and per-account lockout with growing lock time, shared by password and two-factor
+    failures. Counters in Redis, lock also saved on the account. Same response for every failure reason.
+  - **Where:** `apps/api/src/modules/admin-auth/lockout.ts`.
+  - **Depends on:** P1-BE-12, P1-BE-14.
+  - **Done when:** defaults match [../auth-and-permissions.md](../auth-and-permissions.md) section 8 and are configurable.
+  - **Tests:** integration — account locks after the limit and unlocks after the time (fake clock); lock time
+    doubles; a correct password during lock is still refused; lock survives a Redis flush.
+
+- [ ] **P1-BE-16 — Permission guard**
+  - **Do:** Guard that reads `config.permission` on each route. `authenticated` marker for own-account
+    routes. Startup check that every `/v1/admin/` route declares a permission.
+  - **Where:** `apps/api/src/common/auth/permission-guard.ts`.
+  - **Depends on:** P1-BE-12.
+  - **Done when:** the API refuses to start if an admin route has no permission.
+  - **Tests:** unit — startup check throws for an undeclared route. Integration — no session `401`; missing
+    permission `403`; right permission `200`; one generic test walks every registered admin route and
+    asserts both refusals.
+
+- [ ] **P1-BE-17 — Audit log base**
+  - **Do:** `audit_logs` table and `recordAuditLog(tx, entry)` that writes inside the caller's transaction
+    and strips secrets from details. Log the auth events listed in [../security.md](../security.md) section 8.
+  - **Where:** `packages/database/prisma/`, `apps/api/src/common/audit/`, `modules/audit-logs/` (write side only).
+  - **Depends on:** P1-BE-11.
+  - **Done when:** login, logout, failed login and two-factor events create entries.
+  - **Tests:** integration — entry is written with the change and rolled back with it; `password`, `token`
+    and `secret` keys never reach `details`.
+
+- [ ] **P1-BE-18 — Admin users and roles**
+  - **Do:** The `admin-users` endpoints in [../api-design.md](../api-design.md): list, invite, edit, disable,
+    enable, reset two-factor, roles CRUD, permission list. Role or status changes end that admin's sessions.
+    The last Super Admin is protected.
+  - **Where:** `apps/api/src/modules/admin-users/`, `packages/validation/src/admin-users/`.
+  - **Depends on:** P1-BE-16, P1-BE-17.
+  - **Done when:** an admin with `admin-users.manage` can run the full account lifecycle.
+  - **Tests:** integration — each route's happy path and refusals; changing roles clears the cached session;
+    disabling ends sessions; last Super Admin cannot be disabled or demoted; system roles cannot be deleted.
+
+### Worker, email, settings, storage
+
+- [ ] **P1-BE-19 — Worker skeleton and queue producers**
+  - **Do:** Create `@zappyo/worker` with the five queues, `defineJob()`, the scheduler for repeatable jobs,
+    structured logging and graceful shutdown. Add typed producers in the API.
+  - **Where:** `apps/worker/src/main.ts`, `common/`, `apps/api/src/common/queues/`, `packages/validation/src/jobs/`.
+  - **Depends on:** P1-BE-02, P1-BE-09.
+  - **Done when:** a sample job added by the API runs in the worker and its request id appears in the log.
+  - **Tests:** unit — `defineJob()` refuses a bad payload. Integration — job runs through a real queue; a
+    thrown error is retried with backoff; a job past its attempts lands in the failed set; shutdown waits
+    for a running job; registering the schedule twice creates one repeatable job.
+
+- [ ] **P1-BE-20 — Email job, invites and password reset**
+  - **Do:** `send-email` job with Nodemailer over SMTP and a `dedupeKey`. Templates: admin invite, admin
+    password reset. Endpoints: forgot, reset, change password. In development without SMTP, log the link.
+  - **Where:** `apps/worker/src/email/`, `apps/api/src/modules/admin-auth/password.*`.
+  - **Depends on:** P1-BE-18, P1-BE-19.
+  - **Done when:** an invited admin can set a password and is then forced to enrol two-factor.
+  - **Tests:** integration (capture transport) — invite email sent once per `dedupeKey`; reset token is
+    single-use and expires; forgot answers the same for unknown emails; reset ends all sessions; reset does
+    not skip two-factor.
+
+- [ ] **P1-BE-21 — Settings engine**
+  - **Do:** `site_settings` table, one Zod schema per group, encrypted secret values, groups `general`,
+    `branding`, `maintenance`. Endpoints: public settings (allowlist), admin read and save per group.
+    Maintenance mode makes public routes answer `503 MAINTENANCE_MODE`.
+  - **Where:** `apps/api/src/modules/settings/`, `packages/validation/src/settings/`, seed defaults.
+  - **Depends on:** P1-BE-16, P1-BE-17, P1-BE-10.
+  - **Done when:** adding a new settings group later means adding one schema and one seed entry.
+  - **Tests:** unit — each group schema. Integration — invalid value refused; secret is never returned;
+    public endpoint exposes only allowlisted keys; save is audit-logged; maintenance mode blocks public
+    routes but not admin routes.
+
+- [ ] **P1-BE-22 — Storage package**
+  - **Do:** Build `@zappyo/storage` with every function in [../storage.md](../storage.md) section 4, the key
+    builders, typed `StorageError`, streaming reads and writes. Confirm which headers Garage keeps on put
+    and on copy and record any gap in `storage.md`.
+  - **Where:** `packages/storage/`, bucket setup in `infrastructure/garage/` (with P1-PL-06).
+  - **Depends on:** P1-PL-06.
+  - **Done when:** the API and worker can use Garage only through this package (lint rule on).
+  - **Tests:** integration against real Garage — put/get/head/copy/delete/list/deletePrefix; headers
+    round-trip (`Content-Type`, `Content-Encoding`, `Cache-Control`); multipart start, sign, list parts,
+    complete and abort; a signed part URL cannot read or write another key; missing object gives `NOT_FOUND`.
+    Unit — key builders reject path tricks.
+
+- [ ] **P1-BE-23 — Session cleanup job**
+  - **Do:** `cleanup-expired-sessions` repeatable job: delete long-expired sessions and used or expired
+    tokens.
+  - **Where:** `apps/worker/src/maintenance/`.
+  - **Depends on:** P1-BE-12, P1-BE-19.
+  - **Done when:** the job is scheduled daily and is safe to run at any time.
+  - **Tests:** integration — only rows past retention are deleted; running twice changes nothing more.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Config, redaction, errors, pagination, schemas, crypto, TOTP codes, key builders, job definition | Vitest |
+| Integration | App boot, health, rate limits, login, sessions, CSRF, two-factor, lockout, permission guard on every admin route, audit log, admin users, email job, settings, storage package against Garage, worker queues | Vitest + real Postgres/Redis/Garage |
+| End-to-end | Scenario 1 "Admin logs in" is owned by P1-PL-10 and uses these endpoints | Playwright |
+| Manual checks | Log in with a real authenticator app; read one full request's log lines; open Swagger UI in development | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] Security-critical code (auth, guard, crypto) meets the coverage target in [../testing.md](../testing.md).
+- [ ] kyp docs updated (list below).
+
+## Docs to update when this plan is finished
+
+- [../README.md](../README.md) — current state line.
+- [../api-design.md](../api-design.md) — any route that differs from the plan.
+- [../database-design.md](../database-design.md) — tables as built.
+- [../auth-and-permissions.md](../auth-and-permissions.md) — final timeouts, argon2id parameters, lockout numbers.
+- [../storage.md](../storage.md) — Garage header findings.
+- [../testing.md](../testing.md) and [../../getting-started.md](../../getting-started.md) — real script names.
+- [../../tech-stack.md](../../tech-stack.md) — installed versions, the Prisma 7 or 8 result.
+- [../decisions/README.md](../decisions/README.md) — move confirmed decisions from `Proposed` to `Accepted`.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P1-BE-20 (real delivery only) | SMTP server details from the owner. The step is built and tested with a capture transport; only real sending waits. | 2026-12-04 |
+| P1-BE-12 (production cookie config only) | Final domain names. Development and tests use localhost values. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

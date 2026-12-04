@@ -1,0 +1,247 @@
+# Phase 5 — Advertising and Monetization · Frontend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Frontend |
+| **Depends on** | Frontend Phases 2 and 3 done (player, SDK, ad slot placeholders). Backend Phase 5: public ad configuration, per-game ad switch, frequency rules. Outside: Google approval and the consent tool choice (see Blocked items). |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of this plan ads are a working system on the public site: named placements rendered by one
+`AdSlot` component, provider adapters behind one interface, consent handled before any provider code loads,
+and in-game ad breaks requested through the SDK. Everything is built and proven with the test provider and
+internal promos. Real Google ads switch on by configuration once the outside approvals arrive.
+
+## Read first
+
+- [../ads-and-consent.md](../ads-and-consent.md) — all of it
+- [../game-player.md](../game-player.md) (sections 9 and 10)
+- [../security.md](../security.md) (sections 3 and 9)
+- [../performance.md](../performance.md)
+- [../../backend/api-design.md](../../backend/api-design.md)
+
+## In scope / Out of scope
+
+- **In:** `packages/ad-providers` (interface, registry, test, internal promo, AdSense display and H5 Games
+  Ads adapters), the real `AdSlot`, slot placement on all page types, consent state and consent tool
+  adapter, the in-game ad break flow in the player host, pre-game ads, child-directed handling, `/ads.txt`,
+  CSP entries per enabled provider, failure handling.
+- **Out:** ad management screens and reports (admin panel plan); storing provider credentials and pulling
+  revenue reports (backend, and only after approval); Google Ad Manager and other networks (later, by
+  adding an adapter).
+
+## Steps
+
+### Provider layer
+
+- [ ] **P5-FE-01 — Provider interface, registry and the test provider**
+  - **Do:** Create `@zappyo/ad-providers`: the `AdProviderAdapter` interface, result types (`filled`,
+    `unfilled`, `blocked`, `no_consent`, `error`, `timeout`), per-adapter config schemas, the registry, and
+    the `test` provider that returns any outcome on demand for display, interstitial and rewarded.
+  - **Where:** `packages/ad-providers/src/`.
+  - **Depends on:** none.
+  - **Done when:** a caller can fill a slot or run an ad break through the registry without knowing the
+    provider.
+  - **Tests:** unit — registry lookup; unknown provider is a handled result, not a throw; the test provider
+    returns each outcome; an adapter that throws internally still resolves with `error`; the timeout
+    resolves with `timeout`; invalid config is rejected by the schema.
+
+- [ ] **P5-FE-02 — Internal promo provider**
+  - **Do:** Write the `internal_promo` adapter: renders an image banner with a link from campaign data,
+    respects start and end dates, uses `next/image`-equivalent sizing, labels itself as an advertisement
+    or promotion.
+  - **Where:** `packages/ad-providers/src/providers/internal-promo.provider.ts`.
+  - **Depends on:** P5-FE-01.
+  - **Done when:** an admin-made promotional campaign shows in a placement with no third-party code.
+  - **Tests:** unit — outside the date range gives `unfilled`; the link has safe `rel` values; missing
+    image gives `unfilled`.
+
+### Slots
+
+- [ ] **P5-FE-03 — Ad configuration service and switch logic**
+  - **Do:** Add the ads service (public configuration, cache tag `ads`). Write one pure function that
+    decides whether a placement renders on a given page, device class and game, applying the switches in
+    the documented order: emergency off, provider on, placement on, device and page rules, per-game ads,
+    campaign dates, test mode.
+  - **Where:** `apps/web/services/ads.service.ts`, `apps/web/features/ads/lib/`.
+  - **Depends on:** backend public ad configuration.
+  - **Done when:** every slot decision is made by this one function on the server.
+  - **Tests:** unit — one test per switch; the order (first "off" wins); test mode forces the test
+    provider.
+
+- [ ] **P5-FE-04 — The real `AdSlot`**
+  - **Do:** Replace the Phase 3 placeholder. Server part: decision, label and the reserved box per device
+    class. Client part: lazy fill near the viewport through the adapter, consent check, clean collapse
+    when unfilled, blocked, errored or timed out, its own error boundary, and one outcome callback for
+    analytics.
+  - **Where:** `apps/web/features/ads/components/`.
+  - **Depends on:** P5-FE-01, P5-FE-03, P5-FE-06.
+  - **Done when:** the slot follows every row of the contract in [../ads-and-consent.md](../ads-and-consent.md).
+  - **Tests:** component — reserved size per device; nothing rendered when the decision is "off"; label
+    present; collapse on each failure outcome; no request before consent. Playwright — layout shift stays
+    under 0.1 with slots filled, unfilled and blocked.
+
+- [ ] **P5-FE-05 — Place the slots on every page type**
+  - **Do:** Render placements by name on home (between sections), list pages (in-feed, only with more than
+    six games), game page (below the player, side column; the side slot moves below the info panel on
+    phones), blog list and post, with the spacing rules. Positions come from placement data where the
+    admin can choose them.
+  - **Where:** `apps/web/features/home/`, `features/catalog/`, `features/game/`, `features/blog/`.
+  - **Depends on:** P5-FE-04.
+  - **Done when:** every placement an admin enables appears in its position, and none sits within 24px of
+    Play, action-bar or pagination controls.
+  - **Tests:** Playwright — each seeded placement appears on its page on desktop and phone; disabling one
+    removes it after revalidation; a geometry check asserts the minimum distance from the Play button and
+    pagination; no slot inside the player stage.
+
+### Consent
+
+- [ ] **P5-FE-06 — Consent state and the consent tool adapter**
+  - **Do:** Define `ConsentState` (`adsAllowed`, `personalisedAdsAllowed`, `analyticsAllowed`) and a small
+    consent adapter interface. Set Google Consent Mode defaults to denied before any other script. Build a
+    stub adapter for development and tests, and the adapter for the chosen Google-certified tool. Add the
+    "Cookie settings" footer action that reopens the tool. Read consent requirements from settings.
+  - **Where:** `apps/web/features/consent/`.
+  - **Depends on:** backend consent settings; the owner's choice of consent tool for the real adapter.
+  - **Done when:** no ad or analytics request leaves the browser before the state allows it, and the
+    visitor can change the choice at any time.
+  - **Tests:** unit — tool signals map to `ConsentState`; tool failure maps to "not given". Playwright —
+    with the stub set to refused, zero requests to provider hosts; accept, and requests start; "Cookie
+    settings" reopens the tool; the site and a game work when the tool script is blocked.
+
+### Google providers
+
+- [ ] **P5-FE-07 — AdSense display adapter**
+  - **Do:** Write the `adsense_display` adapter: loads the script once with the publisher id from
+    configuration, fills a unit in the reserved box, sets non-personalised and child-directed flags from
+    consent and page data, detects unfilled and blocked, supports the provider's test flag.
+  - **Where:** `packages/ad-providers/src/providers/adsense-display.provider.ts`.
+  - **Depends on:** P5-FE-04, P5-FE-06.
+  - **Done when:** in test mode a test ad renders inside the reserved box without layout shift. Live
+    delivery is verified only after approval.
+  - **Tests:** unit — config validation; flags from consent and child-directed state; the script is
+    requested once however many slots exist; no load without consent. Playwright (script host mocked at
+    the network level) — unfilled and blocked both collapse cleanly.
+
+- [ ] **P5-FE-08 — In-game ad break flow**
+  - **Do:** In the player host, handle `ad_request`: check capability, per-game ads, global switch,
+    consent and the frequency limit; answer `unavailable` at once when any says no; otherwise send
+    `host_pause`, show the ad overlay above the stage through the adapter's `showAdBreak`, then send
+    `host_resume` and `ad_result`. Rewarded results are `rewarded: true` only from the provider callback.
+    The overlay is keyboard-accessible and works in fullscreen.
+  - **Where:** `packages/game-adapters/src/player/`, `apps/web/features/player/`, `apps/web/features/ads/`.
+  - **Depends on:** P5-FE-01, P5-FE-03, P5-FE-06; Phase 2 messaging.
+  - **Done when:** the SDK fixture game gets a paused–ad–resume cycle with the test provider, and always
+    gets an answer.
+  - **Tests:** unit — each "no" reason answers `unavailable` without pausing; the frequency limit; reward
+    only on provider confirmation; a provider timeout still resumes the game. Playwright — SDK fixture
+    requests an interstitial: pause, overlay, resume; with the test provider set to `error`, `blocked`
+    and `timeout`, the game continues; rewarded success and rewarded skipped give the right result in the
+    fixture; works in fullscreen.
+
+- [ ] **P5-FE-09 — H5 Games Ads adapter**
+  - **Do:** Write the `h5_games_ads` adapter implementing `showAdBreak` for interstitial and rewarded with
+    Google's ad placement API, mapping its callbacks to our results. Confirm with the provider's policy
+    whether the API may run in the host page for games on our game domain; if it must run inside the game
+    document, move the integration into the SDK and write a decision record.
+  - **Where:** `packages/ad-providers/src/providers/h5-games-ads.provider.ts`.
+  - **Depends on:** P5-FE-08.
+  - **Done when:** the adapter passes its tests against a mocked provider script. Live delivery is verified
+    only after approval.
+  - **Tests:** unit — callback mapping for shown, skipped, no fill and error; reward only on the reward
+    callback; never throws.
+
+- [ ] **P5-FE-10 — Pre-game ad**
+  - **Do:** Optional pre-game ad after the visitor presses Play and before the game loads, only when an
+    approved in-game provider is active, the game allows ads and the frequency limit allows it. Any
+    failure starts loading immediately.
+  - **Where:** `packages/game-adapters/src/player/`, `apps/web/features/player/`.
+  - **Depends on:** P5-FE-08.
+  - **Done when:** with the test provider, Play shows the ad and then loads; with ads off, Play loads at
+    once.
+  - **Tests:** unit — the decision function. Playwright — pre-game ad then `playing`; failure outcomes go
+    straight to loading; no pre-game ad for a game with ads disabled.
+
+### Compliance and safety
+
+- [ ] **P5-FE-11 — Child-directed content handling**
+  - **Do:** When a game (or the site) is marked child-directed, tag ad requests accordingly and force
+    non-personalised ads whatever the consent state; show no provider ad when the provider cannot comply.
+  - **Where:** `apps/web/features/ads/lib/`, adapters.
+  - **Depends on:** P5-FE-07; backend game classification field.
+  - **Done when:** pages of child-directed games never send a personalised ad request.
+  - **Tests:** unit — the flag reaches the adapter request for display and in-game ads; consent "all
+    allowed" does not override it.
+
+- [ ] **P5-FE-12 — `ads.txt`**
+  - **Do:** Serve `/ads.txt` as plain text from the admin-managed value, cached with the `ads` tag.
+  - **Where:** `apps/web/app/ads.txt/route.ts`.
+  - **Depends on:** backend ads settings.
+  - **Done when:** the file shows the saved text and updates after an admin edit.
+  - **Tests:** Playwright — content type is text; content matches; updates after revalidation; empty value
+    gives a 404.
+
+- [ ] **P5-FE-13 — Content Security Policy for providers**
+  - **Do:** Extend the CSP builder so each enabled provider and the consent tool add their own fixed list
+    of hosts to `script-src`, `frame-src`, `img-src` and `connect-src`. Disabled providers add nothing.
+  - **Where:** `apps/web` CSP builder, each adapter's host list.
+  - **Depends on:** P5-FE-07, P5-FE-09, P5-FE-06.
+  - **Done when:** enabling a provider in the admin panel is enough for its ads to load under the CSP, and
+    no host is present for a disabled provider.
+  - **Tests:** unit — the header for each combination of enabled providers. Playwright — no CSP violations
+    with the test provider and internal promos on.
+
+- [ ] **P5-FE-14 — Emergency off and failure drill**
+  - **Do:** Verify the emergency switch end to end and run the full failure matrix.
+  - **Where:** `apps/web/tests/ads/`.
+  - **Depends on:** all steps above.
+  - **Done when:** one admin action removes every ad, and no failure of any ad part stops a game.
+  - **Tests:** Playwright — emergency off: no slot, no provider request, `requestAd` answers
+    `unavailable`; provider script blocked at the network level (ad blocker): pages render, slots
+    collapse, the game plays; provider script hangs: timeout, collapse, game plays; consent tool blocked:
+    game plays.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Adapter contracts and result mapping, switch order, frequency limit, consent mapping, child-directed flags, CSP builder | Vitest |
+| Component | `AdSlot` sizes, label, collapse, nothing when off | Vitest + Testing Library |
+| End-to-end | Slots on every page type, zero layout shift, consent refused and accepted, in-game ad break with every outcome, pre-game ad, emergency off, ad blocker and hang simulations | Playwright with the test provider |
+| Manual checks | After approval: real ads render on the live site; Google's policy checklist for placement; ad review on a phone for accidental-click risk | — |
+
+## Definition of done
+
+- [ ] All steps ticked, or marked `Blocked` with the reason below.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] The spec scenario "advertising failure does not interrupt gameplay" passes.
+- [ ] Nothing in the UI shows revenue or performance numbers that did not come from a provider report.
+- [ ] kyp docs updated (see below).
+
+## Docs to update when this plan is finished
+
+- [../ads-and-consent.md](../ads-and-consent.md) — final interface, placements, the in-game ad decision.
+- [../security.md](../security.md) — provider hosts in the CSP.
+- [../game-player.md](../game-player.md) — ad messages as built.
+- [../performance.md](../performance.md) — measured effect of ads on the page.
+- [README.md](./README.md) and the root roadmap — status, including what stays blocked.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P5-FE-06 (real consent tool adapter only) | The owner's choice of a Google-certified consent tool and its account (open question 6). The stub adapter covers everything else. | 2026-12-04 |
+| P5-FE-07 (live verification only) | Google AdSense approval of the live site, publisher id and unit ids | 2026-12-04 |
+| P5-FE-09 (live verification only) | Google H5 Games Ads approval | 2026-12-04 |
+
+The code for these steps is written and tested against the test provider and mocked scripts. The steps are
+ticked only after live verification; until then they stay `Blocked` and the phase can still move on.
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

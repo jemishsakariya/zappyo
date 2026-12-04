@@ -1,0 +1,290 @@
+# Phase 3 — Public Gaming Experience · Frontend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Frontend |
+| **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of this plan the public website is the product a visitor uses: the homepage with every section
+from the prototype, all list pages, the full game page, search, favorites, recently played and optional
+player accounts — on desktop, tablet and phone, in both themes, with real data. The built pages match the
+owner's prototype.
+
+## Read first
+
+- [../prototype-reference.md](../prototype-reference.md) — all of it
+- [../ui-ux-design-system.md](../ui-ux-design-system.md) — all of it
+- [../routing-and-rendering.md](../routing-and-rendering.md)
+- [../conventions.md](../conventions.md)
+- [../game-player.md](../game-player.md) (section 12, hooks into the site)
+- [../performance.md](../performance.md)
+- [../../backend/api-design.md](../../backend/api-design.md)
+- Decisions [FE-0005](../decisions/FE-0005-anonymous-favorites-in-local-storage.md),
+  [FE-0006](../decisions/FE-0006-url-state-instead-of-a-global-store.md),
+  [FE-0007](../decisions/FE-0007-real-page-urls-for-pagination.md)
+
+## In scope / Out of scope
+
+- **In:** catalogue components, homepage, list pages (`/games`, `/new-games`, `/popular-games`,
+  `/trending-games`, `/category/{slug}`, `/tag/{slug}`, `/collection/{slug}`), search, favorites, recently
+  played, the full game page, votes, share, ad slot placeholders with reserved sizes, player accounts,
+  responsive and visual polish. Each page gets a basic title and description.
+- **Out:** full metadata, canonical rules, sitemaps, JSON-LD, redirects, CMS pages, blog, FAQ page
+  (Phase 4); real ads and consent (Phase 5); the report dialog, contact and submission forms (Phase 6 —
+  the "Report a problem" link is not shown until then); analytics events (Phase 7). Until Phase 7, popular
+  and trending lists show whatever order the API returns, which may be manual or by date.
+
+## Steps
+
+### Catalogue building blocks
+
+- [ ] **P3-FE-01 — Catalogue services and formatting helpers**
+  - **Do:** Add services for game lists, categories, tags, collections and homepage sections, with cache
+    tags. Add helpers: compact play counts (`133K`, `4.9M`), relative and absolute dates with `Intl`, and
+    the list query parser (`page`, `sort`).
+  - **Where:** `apps/web/services/`, `apps/web/features/catalog/lib/`, `packages/utilities` if shared.
+  - **Depends on:** backend public catalogue resources.
+  - **Done when:** every list page can get typed, paginated data with one call.
+  - **Tests:** unit — formatting at boundaries (999, 1,000, 999,999, 1,000,000); parser defaults, invalid
+    values, unknown parameters; services set the documented tags.
+
+- [ ] **P3-FE-02 — Game tiles, cards and grids**
+  - **Do:** Build `GameTile` (1×1 and 2×2), `HeroSideTile`, `GameCard` (4:3 and 16:10), `TileGrid`,
+    `GameGrid` and their skeletons. Images with `next/image`, correct `sizes`, the category swatch as
+    placeholder. One badge at most, from API data. Every tile and card is a link. The favorite heart marker
+    is a small island.
+  - **Where:** `apps/web/features/catalog/components/`.
+  - **Depends on:** P3-FE-01.
+  - **Done when:** the grids match the prototype at 118px tiles and 180px cards and reflow fluidly.
+  - **Tests:** component — link `href`, title, badge variant, no badge when none, rating hidden when the
+    API returns none, 2×2 span, skeleton sizes. Playwright — gallery screenshots in both themes.
+
+- [ ] **P3-FE-03 — Section and row components**
+  - **Do:** Build `SectionHeader`, `Hero`, `PlayPill`, `ContinueCard`, `MostPlayedRow`, `CategoryCard`,
+    `ContentPanel`, and the horizontal strip container (keyboard and touch scrolling, no page-level
+    sideways scroll).
+  - **Where:** `apps/web/features/home/components/`, `apps/web/features/catalog/components/`.
+  - **Depends on:** P3-FE-02.
+  - **Done when:** each matches its spec in the design system.
+  - **Tests:** component — content and links; category card uses the hue; the strip is reachable and
+    scrollable with the keyboard. Playwright — gallery screenshots.
+
+### Homepage
+
+- [ ] **P3-FE-04 — Homepage with configurable sections**
+  - **Do:** Build the section renderer: it takes the ordered list of homepage sections from the API and
+    renders the matching component for each type (hero with side tiles, trending tile grid with category
+    chips, new-games strip, popular categories, most played, intro panel, plus the extra types recommended,
+    favorites and promotional banner). Unknown types are skipped and logged. Non-essential sections stream
+    with `Suspense`. Replace the Phase 1 placeholder home.
+  - **Where:** `apps/web/app/page.tsx`, `apps/web/features/home/`.
+  - **Depends on:** P3-FE-03; backend homepage sections resource.
+  - **Done when:** the home page shows the sections in the order, with the titles and visibility, set in
+    the admin panel, and matches the prototype's home screenshot with the seed layout.
+  - **Tests:** unit — the renderer maps each type and skips unknown ones. Playwright — sections appear in
+    the configured order; a hidden section is absent; changing the order in the API plus revalidation
+    changes the page; hero is one link to its game; LCP image has priority; screenshots in both themes.
+
+### List pages
+
+- [ ] **P3-FE-05 — List page layout**
+  - **Do:** Build `ListBanner`, the list page template (breadcrumb, banner, optional tag pills, grid, empty
+    state, ad slot position, pagination) and wire `SortSwitch` and `Pagination` to `?sort=` and `?page=`.
+    A page beyond the last returns 404.
+  - **Where:** `apps/web/features/catalog/`.
+  - **Depends on:** P3-FE-02.
+  - **Done when:** one template renders every list variant from props.
+  - **Tests:** component — banner with hue, title, description; sort links keep other parameters and drop
+    `page`; pagination links are correct at the first, middle and last page.
+
+- [ ] **P3-FE-06 — Category pages**
+  - **Do:** Build `/category/{slug}`: banner with the category hue and description, related tag pills,
+    games, pagination, and the "About + FAQ" panel shown only when the category has that content.
+  - **Where:** `apps/web/app/(catalog)/category/[slug]/`.
+  - **Depends on:** P3-FE-05.
+  - **Done when:** it matches the prototype's category screenshot with real data.
+  - **Tests:** Playwright — games listed; sort changes URL and order; page 2 link works; beyond-last page
+    is 404; unknown or hidden category is 404; the panel is absent when there is no long description;
+    screenshot vs the prototype layout.
+
+- [ ] **P3-FE-07 — All, new, popular and trending pages**
+  - **Do:** Build `/games`, `/new-games`, `/popular-games`, `/trending-games` with the template, the fixed
+    banner hues and the texts from [../prototype-reference.md](../prototype-reference.md).
+  - **Where:** `apps/web/app/(catalog)/`.
+  - **Depends on:** P3-FE-05.
+  - **Done when:** each lists published games in its order with working pagination.
+  - **Tests:** Playwright — each page renders and paginates; only published games appear (the seeded draft
+    and hidden games are absent).
+
+- [ ] **P3-FE-08 — Tag and collection pages**
+  - **Do:** Build `/tag/{slug}` and `/collection/{slug}` (collection keeps the admin's order; no sort
+    switch).
+  - **Where:** `apps/web/app/(catalog)/tag/[slug]/`, `apps/web/app/(catalog)/collection/[slug]/`.
+  - **Depends on:** P3-FE-05.
+  - **Done when:** both render with real data and 404 correctly.
+  - **Tests:** Playwright — tag page lists its games; collection keeps the configured order; unknown slug
+    is 404.
+
+### Search
+
+- [ ] **P3-FE-09 — Search**
+  - **Do:** Finish `SearchBox` (real `<form role="search">`, Clear button, keeps the current query on the
+    results page). Build `/search?q=`: dynamic, `noindex`, results grid, count line, empty state text from
+    the prototype, pagination. Validate and trim the query; an empty query redirects home.
+  - **Where:** `apps/web/features/search/`, `apps/web/app/(catalog)/search/`.
+  - **Depends on:** P3-FE-05; backend search resource.
+  - **Done when:** searching from any page shows matching games.
+  - **Tests:** unit — query validation and length limit. Playwright — a query finds a seeded game; an
+    unknown query shows "No games match that search"; the form works with JavaScript disabled; markup in
+    the query is shown as text; the page is `noindex`.
+
+### Visitor features
+
+- [ ] **P3-FE-10 — Favorites**
+  - **Do:** Build the favorites storage module (validated, versioned, limit 500), the `useFavorites` hook
+    on `useSyncExternalStore`, `FavoriteButton`, the header count (reserved width), the heart marker on
+    cards, and `/favorites` (client page, `noindex`, empty state "No favorites yet").
+  - **Where:** `apps/web/features/favorites/`, `apps/web/app/(personal)/favorites/`.
+  - **Depends on:** P3-FE-02.
+  - **Done when:** hearting a game updates the button, the header count and the favorites page at once and
+    survives a reload.
+  - **Tests:** unit — add, remove, duplicates, limit, corrupted storage ignored, storage errors do not
+    throw. Component — `aria-pressed` and label change. Playwright — heart, count, page, reload, remove;
+    an unpublished favorite disappears from the page; no layout shift from the count.
+
+- [ ] **P3-FE-11 — Recently played**
+  - **Do:** Build the storage module (latest 50, newest first), `useRecentlyPlayed`, the wiring from the
+    player's `onReady` event, the "Continue playing" strip on home (hidden when empty), and
+    `/recently-played` (client page, `noindex`, empty state "Nothing played yet").
+  - **Where:** `apps/web/features/recently-played/`, `apps/web/app/(personal)/recently-played/`.
+  - **Depends on:** P3-FE-03; the Phase 2 player events.
+  - **Done when:** a game appears in "Continue playing" after it reached `playing`, not just after its
+    page was opened.
+  - **Tests:** unit — order, de-duplication, the 50 limit. Playwright — play a fixture game, see it first
+    in the strip and on the page; opening a page without pressing Play adds nothing.
+
+### Game page
+
+- [ ] **P3-FE-12 — Full game page content**
+  - **Do:** Extend `/games/{slug}`: `GameInfoPanel` (h1, meta row, long description, how to play, controls
+    with `KeyCap`, features, tips, screenshots, supported devices, category and tag pills, game FAQ,
+    developer and dates), `RelatedPanel`, `PopularStrip`, the two-column layout that wraps on small
+    screens. Blocks with no content are not rendered. Rich text goes through the sanitising renderer.
+  - **Where:** `apps/web/features/game/`, `apps/web/app/(catalog)/games/[slug]/`.
+  - **Depends on:** P2-FE-13; backend full game resource.
+  - **Done when:** it matches the prototype's game page screenshot and all text is in the server HTML.
+  - **Tests:** component — each block renders from data and hides when empty. Playwright — content is
+    present with JavaScript disabled; related and popular lists link to games; a script tag in a
+    description does not run; screenshot vs the prototype layout.
+
+- [ ] **P3-FE-13 — Action bar: votes, favorite and share**
+  - **Do:** Complete `PlayerActionBar`: like with count, dislike, favorite, Share (Web Share API with a
+    copy-link fallback and "Link copied"), Restart, Fullscreen. Votes go through the API with CSRF and an
+    optimistic update that rolls back on error. The visitor's own vote is loaded in the browser.
+  - **Where:** `apps/web/features/game/components/`.
+  - **Depends on:** P3-FE-12, P3-FE-10; backend votes resource.
+  - **Done when:** every button in the prototype's action bar works for real.
+  - **Tests:** component — active states and `aria-pressed`; rollback on API error; rate-limit message.
+    Playwright — like, switch to dislike, remove; share copies the page URL; the vote survives reload.
+
+- [ ] **P3-FE-14 — Ad slot placeholders**
+  - **Do:** Build the first version of `AdSlot`: label, reserved size per device from a static seed of the
+    four prototype placements, the dashed development placeholder, nothing in production. Place it on
+    home, list and game pages at the prototype positions.
+  - **Where:** `apps/web/features/ads/`.
+  - **Depends on:** P3-FE-04, P3-FE-05, P3-FE-12.
+  - **Done when:** layouts already reserve the right space, so Phase 5 changes no layout.
+  - **Tests:** component — size per placement and device; renders nothing when disabled. Playwright —
+    layout shift on home and game page is under 0.1.
+
+### Player accounts
+
+- [ ] **P3-FE-15 — Player accounts**
+  - **Do:** Build the session hook (asks the API for the session state and CSRF token; memory only),
+    `/login`, `/register`, `/account` (preferences), logout, and the header login state with reserved
+    space. All hidden (404 and no button) when registration is off in settings. Forms use React Hook Form
+    with the shared schemas; errors do not reveal whether an email exists.
+  - **Where:** `apps/web/features/account/`, `apps/web/app/(personal)/`.
+  - **Depends on:** backend player authentication.
+  - **Done when:** a visitor can register, log in, see the logged-in state and log out.
+  - **Tests:** component — validation messages; submit disabled while sending. Playwright — register, log
+    in, wrong password message, log out; `/account` redirects to login when logged out; with registration
+    off, the pages are 404 and the button is absent; `next` with an external URL is ignored.
+
+- [ ] **P3-FE-16 — Sync favorites, history and progress on login**
+  - **Do:** On first login, merge the device favorites and recently played into the account through the
+    API, then treat the account as the source of truth with the device copy as a cache. Clear the device
+    lists on logout. Route SDK `saveProgress` / `loadProgress` to the API for logged-in players.
+  - **Where:** `apps/web/features/favorites/`, `apps/web/features/recently-played/`,
+    `apps/web/features/player/`.
+  - **Depends on:** P3-FE-10, P3-FE-11, P3-FE-15; backend sync resources.
+  - **Done when:** favorites made before login appear on another browser after login there.
+  - **Tests:** unit — merge rules (union, newest timestamp wins, limits). Playwright — add favorites
+    anonymously, log in, log in from a second browser context and see them; log out clears the device
+    lists; SDK fixture progress is restored for a logged-in player in a second context.
+
+### Polish
+
+- [ ] **P3-FE-17 — Responsive pass**
+  - **Do:** Check and fix every page at 360px, 768px, 1024px, 1440px and 1920px: header on small screens,
+    drawer, grids, the game page column wrap, action bar wrap, touch target sizes, horizontal strips, the
+    sidebar's full-height background, fullscreen on phones.
+  - **Where:** all Phase 3 features.
+  - **Depends on:** P3-FE-04 to P3-FE-16.
+  - **Done when:** no page scrolls sideways, nothing overlaps, and every control is usable by touch.
+  - **Tests:** Playwright — each key page at each width has no horizontal overflow; touch targets are at
+    least 44px on the phone project; screenshots at phone and desktop widths.
+
+- [ ] **P3-FE-18 — Visual and state review against the prototype**
+  - **Do:** Compare built home, category and game pages with the three prototype screenshots, in dark.
+    Review light theme by eye. Confirm each data block has loading, empty and error states. Fix
+    differences or record accepted ones in [../prototype-reference.md](../prototype-reference.md).
+  - **Where:** all Phase 3 features; kyp docs.
+  - **Depends on:** P3-FE-17.
+  - **Done when:** the differences list is empty or every remaining item is written down with a reason.
+  - **Tests:** Playwright — screenshot baselines for home, category, game (idle and playing), favorites
+    empty, search empty, in both themes; axe passes on each in both themes; forced API failure shows the
+    error state with "Try again" on a list page.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Formatting, list query parsing, section renderer, favorites and history storage, merge rules, search validation | Vitest |
+| Component | Tiles, cards, sections, banner, action bar, forms, ad slot placeholder | Vitest + Testing Library |
+| End-to-end | Home sections and order, every list page, pagination and sort, search, favorites, recently played, full game page, votes, share, accounts and sync, 404 for unpublished | Playwright (desktop and phone) |
+| Accessibility | axe on every key page in both themes; keyboard pass through home → category → game → Play | Playwright + manual |
+| Visual | Baselines for key pages and states in both themes | Playwright |
+| Manual checks | Side-by-side comparison with the prototype; one real phone and one real desktop | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] No hardcoded categories, navigation, homepage order or sample data anywhere.
+- [ ] kyp docs updated (see below).
+
+## Docs to update when this plan is finished
+
+- [../prototype-reference.md](../prototype-reference.md) — accepted differences.
+- [../ui-ux-design-system.md](../ui-ux-design-system.md) — any component or value that changed or was added.
+- [../routing-and-rendering.md](../routing-and-rendering.md) — final modes and tags for each route.
+- [../folder-structure.md](../folder-structure.md) — features as built.
+- [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P3-FE-18 (final brand visuals only) | Final Zappyo logo and brand assets from the owner (open question 2). All other work continues with the placeholder mark. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |

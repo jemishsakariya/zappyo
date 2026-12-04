@@ -1,0 +1,164 @@
+# Phase 6 — Developer Submission System · Frontend
+
+| | |
+|---|---|
+| **Status** | Not started |
+| **Area** | Frontend |
+| **Depends on** | Frontend Phases 1, 3 and 4 done (shell, forms, rich text, CMS content). Backend Phase 6: submission, upload session, email verification, contact and game report endpoints. SMTP details from the owner for real emails. |
+| **Last updated** | 2026-12-04 |
+
+## Goal
+
+At the end of this plan a game developer can open `/submit-game`, read what Zappyo expects, fill in the
+submission form, upload a large game ZIP in resumable chunks straight to private storage, and confirm their
+email. Visitors can send a message through the contact form and report a problem with a game.
+
+## Read first
+
+- [../prototype-reference.md](../prototype-reference.md) (the "Make games?" block and "Report a problem")
+- [../ui-ux-design-system.md](../ui-ux-design-system.md) (inputs, dialog, states)
+- [../conventions.md](../conventions.md) (section 4, forms)
+- [../security.md](../security.md) (sections 5, 6 and 11)
+- [../../backend/api-design.md](../../backend/api-design.md), [../../backend/game-pipeline.md](../../backend/game-pipeline.md)
+
+## In scope / Out of scope
+
+- **In:** the `/submit-game` page and form, resumable upload with Uppy, bot protection, the email
+  verification pages, the submissions-closed state, the `/contact-us` form, the game report dialog.
+- **Out:** reviewing submissions (admin panel plan); scanning and processing uploads (backend); a developer
+  dashboard and revenue sharing (future — nothing here should block it); emails themselves (backend).
+
+## Steps
+
+### Submission page
+
+- [ ] **P6-FE-01 — `/submit-game` page content**
+  - **Do:** Build the page: why publish on Zappyo, supported game technologies, submission and technical
+    requirements, the review process, intellectual property requirements, monetization note, developer
+    contact, and developer FAQs. Text comes from the CMS page and FAQ group, the allowed game types and
+    size limits come from settings. Link the homepage "Submit your game" button and the footer link here.
+  - **Where:** `apps/web/app/(content)/submit-game/`, `apps/web/features/submissions/`.
+  - **Depends on:** Phase 4 CMS and FAQ; backend settings.
+  - **Done when:** the page is server-rendered, indexable, and shows the current limits without a code
+    change.
+  - **Tests:** Playwright — content present with JavaScript disabled; limits match settings; metadata and
+    breadcrumb present; axe passes.
+
+- [ ] **P6-FE-02 — Submission form**
+  - **Do:** Build the form with React Hook Form and the shared Zod schema: developer or studio name,
+    contact name, email, website, game title, description, game type, proposed categories, external game
+    or demo URL, supported devices, controls, licensing information, existing ads or third-party SDKs,
+    notes, the distribution-rights confirmation and the agreement to the developer terms (both required,
+    with links). Group fields into clear sections; show errors next to fields; keep entered data if a
+    request fails; send an `Idempotency-Key`.
+  - **Where:** `apps/web/features/submissions/components/`.
+  - **Depends on:** P6-FE-01; `@zappyo/validation` submission schema.
+  - **Done when:** a valid form creates a submission and an invalid one explains exactly what to fix.
+  - **Tests:** component — each required field's message; URL and email validation; both checkboxes
+    required; submit disabled while sending; focus moves to the first error. Playwright — fill and submit
+    successfully; a double click creates one submission; a server validation error is shown on the right
+    field.
+
+- [ ] **P6-FE-03 — Resumable file uploads**
+  - **Do:** Add Uppy with S3 multipart upload for the game ZIP, the icon and screenshots. The API issues
+    the upload session and signed part URLs; bytes go straight to quarantine storage. Show per-file
+    progress, pause, resume, retry and cancel. Check type and size in the browser first for a quick
+    message. Load the uploader code only on this page, on demand.
+  - **Where:** `apps/web/features/submissions/components/`, `apps/web/features/submissions/lib/`.
+  - **Depends on:** P6-FE-02; backend upload session endpoints.
+  - **Done when:** a large ZIP uploads with visible progress, survives a dropped connection, and no file
+    byte goes through the website or API server.
+  - **Tests:** unit — client checks for type and size against the settings. Playwright — upload the small
+    fixture ZIP and see 100%; an oversized file is refused with the limit in the message; a wrong file type
+    is refused; a simulated network drop then resume completes; cancel stops the upload and tells the API;
+    requests for file parts go to the storage host, not to `/api`.
+
+- [ ] **P6-FE-04 — Bot protection and friendly limits**
+  - **Do:** Add the bot-protection widget chosen with the backend to the submission and contact forms,
+    behind a small adapter and loaded on demand. Show clear messages for rate limits (`429` with the wait
+    time) and for a failed bot check. Add the widget's hosts to the CSP only on these pages.
+  - **Where:** `apps/web/features/submissions/`, `apps/web/features/contact/`, CSP builder.
+  - **Depends on:** P6-FE-02; backend choice of bot protection.
+  - **Done when:** a normal person is not blocked and a rate-limited one is told when to try again.
+  - **Tests:** component — the rate-limit message shows the wait time. Playwright — with the test key the
+    form submits; a failed check shows a message and keeps the form data; no CSP violation.
+
+- [ ] **P6-FE-05 — Email verification pages**
+  - **Do:** After submitting, show a "Check your email" state with the address and a resend action. Build
+    `/submit-game/verify`: reads the token from the URL, asks the API, and shows success ("Your game is in
+    the review queue"), expired (with resend) or invalid. `noindex`.
+  - **Where:** `apps/web/app/(content)/submit-game/verify/`, `apps/web/features/submissions/`.
+  - **Depends on:** P6-FE-02; backend verification endpoint.
+  - **Done when:** a developer who clicks the email link sees a clear result in every case.
+  - **Tests:** Playwright — valid token shows success; expired token shows resend and resend works; garbage
+    token shows invalid; the page is `noindex`; the token is not kept in any link on the page.
+
+- [ ] **P6-FE-06 — Submissions closed state**
+  - **Do:** When submissions are turned off in settings, the page still explains the programme but replaces
+    the form with a clear notice; the homepage "Make games?" block and footer link follow the same setting.
+  - **Where:** `apps/web/features/submissions/`, `apps/web/features/home/`.
+  - **Depends on:** P6-FE-01.
+  - **Done when:** one setting opens and closes submissions everywhere on the site.
+  - **Tests:** Playwright — with the setting off, no form is rendered and the notice shows; the home block
+    is hidden; turning it on restores both after revalidation.
+
+### Contact and reports
+
+- [ ] **P6-FE-07 — Contact form**
+  - **Do:** Build `/contact-us`: page text from the CMS, then the form with name, email, subject, message
+    and the inquiry type list from settings. Success state, error state, idempotency, bot protection.
+  - **Where:** `apps/web/app/(content)/contact-us/`, `apps/web/features/contact/`.
+  - **Depends on:** P6-FE-04; backend contact endpoint.
+  - **Done when:** a visitor can send a message and gets a clear confirmation.
+  - **Tests:** component — validation messages; inquiry types from data. Playwright — send successfully;
+    rate limit message; markup in the message is sent as plain text.
+
+- [ ] **P6-FE-08 — Game report dialog**
+  - **Do:** Build `ReportGameDialog`, opened from "Report a problem" on the game page and from the player's
+    error and timeout states (with "Game not loading" pre-selected). Reasons: game not loading, broken
+    controls, inappropriate content, copyright concern, misleading content, advertising concern, other.
+    Optional details and email. It attaches the game id, the active build id and basic browser information
+    automatically. Show the link now that the dialog exists. Confirm with a toast.
+  - **Where:** `apps/web/features/game/components/`.
+  - **Depends on:** backend game report endpoint; Phase 3 game page.
+  - **Done when:** a report made on the site appears for admins with the game and reason attached.
+  - **Tests:** component — reason required; pre-selection from the player error; dialog focus trap and Esc.
+    Playwright — open from the game page, send, see the confirmation; open from a timeout state with the
+    reason pre-selected; rate limit message.
+
+## Testing summary
+
+| Level | What is covered | Tool |
+|---|---|---|
+| Unit | Client file checks, form schema use | Vitest |
+| Component | Submission form, contact form, report dialog, messages and states | Vitest + Testing Library |
+| End-to-end | Full submission with upload, resume after a drop, verification pages, closed state, contact form, report dialog, rate limits | Playwright (desktop and phone) |
+| Manual checks | Upload a ZIP of several hundred megabytes on a slow connection; submit from a phone; read the verification email on a real mailbox | — |
+
+## Definition of done
+
+- [ ] All steps ticked.
+- [ ] All tests listed above pass in CI.
+- [ ] Lint and type-check pass.
+- [ ] The spec scenario "Developer submits a game" passes from the public side.
+- [ ] kyp docs updated (see below).
+
+## Docs to update when this plan is finished
+
+- [../routing-and-rendering.md](../routing-and-rendering.md) — submission and contact routes.
+- [../security.md](../security.md) — upload and bot-protection notes.
+- [../ui-ux-design-system.md](../ui-ux-design-system.md) — upload and form components.
+- [../prototype-reference.md](../prototype-reference.md) — "Report a problem" as built.
+- [README.md](./README.md) and the root roadmap — status.
+
+## Blocked items
+
+| Step | Waiting for | Since |
+|---|---|---|
+| P6-FE-05 (real email check only) | SMTP server details from the owner (open question 5). Until then, tests read the verification link from the test mail catcher. | 2026-12-04 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Plan created. |
