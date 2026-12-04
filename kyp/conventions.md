@@ -109,6 +109,9 @@ Use the words in [glossary.md](./glossary.md). Do not invent a second word for t
   module. Code never reads `process.env` anywhere else.
 - If a required variable is missing or wrong, the app refuses to start and says which one.
 - Every variable is listed in `.env.example` with a comment. Real secrets are never committed.
+- **Stored files:** the database keeps only the storage key (path) of a file, never a full URL. URLs are
+  built at read time from the key and the storage settings in the environment, by `packages/storage`. See the
+  storage architecture note in [backend/storage.md](./backend/storage.md).
 
 ## 8. Performance habits
 

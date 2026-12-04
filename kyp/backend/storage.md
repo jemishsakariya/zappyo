@@ -6,11 +6,71 @@ How Zappyo stores and serves files: game builds, images and uploads waiting to b
 
 > **Status:** planned. The storage package is built in Phase 1; game and media flows in Phase 2.
 
+## Storage architecture note (owner's rule)
+
+This note comes from the owner. Everything else in this file must agree with it.
+
+We use **Garage** (S3-compatible object storage) for **all** files and folders: game builds, images and
+every other kind of media.
+
+| # | Rule | How we meet it |
+|---|---|---|
+| 1 | The storage endpoint, domain and credentials are managed through **environment variables**. | The variable table below. Nothing about the storage location is written in code or in the database. |
+| 2 | The database stores **only the object key (path)** — never a complete storage URL. | Every file column holds a key such as `media/2026/12/{assetId}/w640.webp`. See section 3. |
+| 3 | File URLs are **generated at read time** from the key and the storage configuration. | The `publicUrls.*` and `sign*` functions in section 4 are the only places that build a URL. |
+| 4 | The storage code is **modular**, so another S3-compatible provider can replace Garage with minimal code changes. | Only `packages/storage` talks to storage and only it imports the S3 client. See section 1. |
+| 5 | A future migration needs only: new environment variables, minor code changes if the provider requires them, and copying the existing files across. | The migration steps in section 8. |
+
+**Goal: no vendor lock-in.** Moving to another storage service must never require changing existing database
+records.
+
+### Environment variables for storage
+
+| Variable | What it holds | Example (local development) |
+|---|---|---|
+| `STORAGE_ENDPOINT` | Address of the S3-compatible API | `http://localhost:3900` |
+| `STORAGE_REGION` | Region name the provider expects | `garage` |
+| `STORAGE_ACCESS_KEY_ID` | Access key id. Each app (API, worker, proxy) gets its own key | — |
+| `STORAGE_SECRET_ACCESS_KEY` | Secret for that key. Never committed, never logged | — |
+| `STORAGE_FORCE_PATH_STYLE` | `true` for Garage and most self-hosted stores; `false` for providers that use bucket subdomains | `true` |
+| `STORAGE_BUCKET_QUARANTINE` | Bucket for uploads waiting to be checked | `zappyo-quarantine` |
+| `STORAGE_BUCKET_GAMES` | Bucket for processed game builds | `zappyo-games` |
+| `STORAGE_BUCKET_MEDIA` | Bucket for images and other media | `zappyo-media` |
+| `STORAGE_MEDIA_PUBLIC_BASE_URL` | Public base URL that media keys are joined to | `http://localhost:8080` |
+| `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally) | `games.localhost:8080` |
+| `GAME_DOMAIN_PROTOCOL` | `https` in production, `http` locally | `http` |
+
+All of them are listed in `.env.example`, validated at startup, and read only by the config module.
+
+### How a URL is made
+
+```text
+Database row            key = "media/2026/12/018f…/w640.webp"
+Environment             STORAGE_MEDIA_PUBLIC_BASE_URL = "https://assets.zappyo.com"
+publicUrls.media(key) → "https://assets.zappyo.com/media/2026/12/018f…/w640.webp"
+```
+
+If the storage provider or the public domain changes, only the environment value changes. The row stays as
+it is, and every URL the API returns is correct again on the next request.
+
+### What is forbidden
+
+- A full URL (anything starting with `http://` or `https://`) saved in a column that refers to one of our
+  stored files. External links that are not our files — a developer's website, an external game URL — are
+  normal URL columns and are not affected by this rule.
+- Building a storage URL by hand in a service, a job, the website or the admin panel. They receive ready-made
+  URLs from the API.
+- Reading `STORAGE_*` variables outside the config module, or importing `@aws-sdk/client-s3` outside
+  `packages/storage`.
+- Using a feature that only one provider has, without hiding it inside `packages/storage` and writing down
+  the fallback.
+
 ## 1. Rules
 
 1. **One door.** Only `packages/storage` talks to Garage. Only it imports `@aws-sdk/client-s3`.
 2. **Keys, not URLs.** The database stores storage keys. A URL is built at the last moment from the key and a
-   configured base URL. Moving to Amazon S3 later is a config change plus one file copy.
+   base URL from the environment. Moving to another S3-compatible provider later is a config change plus one
+   file copy.
 3. **Keys are built by functions,** never typed by hand in a service or job.
 4. **File bytes never pass through the API.** Browsers upload with signed URLs. The worker moves files.
 5. **Buckets are private.** Nothing is public in Garage itself. The proxy decides what the outside world can
@@ -96,7 +156,10 @@ Rules for the package:
 - Every function takes and returns plain typed values. It throws a typed `StorageError` with a `code`
   (`NOT_FOUND`, `UNAVAILABLE`, `ACCESS_DENIED`). Callers decide whether to retry.
 - The client is created once from config (`STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`,
-  `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_FORCE_PATH_STYLE`).
+  `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_FORCE_PATH_STYLE`). The `publicUrls.*` functions read
+  `STORAGE_MEDIA_PUBLIC_BASE_URL`, `GAME_DOMAIN` and `GAME_DOMAIN_PROTOCOL` from the same config.
+- The package uses only standard S3 operations, so it works with any S3-compatible provider. Anything
+  provider-specific stays inside the package, behind the functions above.
 - Uploads and downloads are streamed. A whole game file is never held in memory.
 - Signed URLs are short-lived (15 minutes for upload parts by default) and allow exactly one action on one key.
 - The package is tested against a real Garage container, not a mock ([testing.md](./testing.md)).
@@ -145,17 +208,37 @@ Garage runs in Docker on port 3900 with the same three buckets, created by a set
 `infrastructure/garage/`. The local proxy serves `*.localhost`-style game hosts so per-game origins behave
 like production. See [../getting-started.md](../getting-started.md).
 
-## 8. Moving to Amazon S3 later
+## 8. Moving to another storage provider later
 
-Because the database holds only keys and all access goes through one package:
+The target can be Amazon S3, Cloudflare R2, Backblaze B2, another Garage cluster or any other S3-compatible
+service. Because the database holds only keys and all access goes through one package, the move is:
 
-1. Create the buckets in S3 with the same names (or new names in the environment variables).
-2. Copy every object with its headers (one sync run).
-3. Point `STORAGE_ENDPOINT`, region and credentials at S3.
-4. Point the proxy (or the CDN) at the new origin.
+1. **Create the buckets** at the new provider, with the same names or new names.
+2. **Copy every object with its headers** (`Content-Type`, `Content-Encoding`, `Cache-Control`, custom
+   metadata) in one sync run. Keys stay exactly the same.
+3. **Check the copy:** object count and checksums match the build manifests.
+4. **Update the environment variables:** `STORAGE_ENDPOINT`, `STORAGE_REGION`, the access keys,
+   `STORAGE_FORCE_PATH_STYLE`, and the bucket names if they changed. Update
+   `STORAGE_MEDIA_PUBLIC_BASE_URL` and `GAME_DOMAIN` only if the public addresses change too.
+5. **Point the proxy (or the CDN) at the new origin** and restart the apps.
+6. **Run the storage tests and the game header test** against the new provider, then keep the old storage
+   read-only for a while as a fallback before deleting it.
 
-No table changes and no code changes outside configuration. Anything that would break this (a URL stored in
-the database, an S3 call outside the package) is a bug.
+**What does not change:** no database migration and no edit to any existing row. Keys are the same before
+and after.
+
+**Minor code changes that a new provider may need** — all of them inside `packages/storage`:
+
+| Possible difference | Where it is handled |
+|---|---|
+| Path-style or bucket-subdomain addressing | `STORAGE_FORCE_PATH_STYLE` (configuration only) |
+| Multipart limits (minimum part size, maximum number of parts) | Constants in the package |
+| Which headers and metadata survive a copy | `copyObject` and the `apply-build-headers` job |
+| Signed-URL details (maximum lifetime, signature version) | The `sign*` functions |
+| Listing behaviour and page size | `listObjects` and `deletePrefix` |
+
+Anything that would break this — a URL stored in the database, an S3 call outside the package, a
+provider-only feature used directly — is a bug.
 
 ## 9. Backups
 

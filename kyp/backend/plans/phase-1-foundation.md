@@ -242,15 +242,21 @@ Garage through one package. No game features yet. Everything later phases build 
 
 - [ ] **P1-BE-22 — Storage package**
   - **Do:** Build `@zappyo/storage` with every function in [../storage.md](../storage.md) section 4, the key
-    builders, typed `StorageError`, streaming reads and writes. Confirm which headers Garage keeps on put
-    and on copy and record any gap in `storage.md`.
+    builders, typed `StorageError`, streaming reads and writes. Follow the storage architecture note at the
+    top of `storage.md`: endpoint, credentials, bucket names and public base URLs come only from
+    environment variables; the `publicUrls.*` functions build every URL from a key plus that configuration;
+    only standard S3 operations are used. Confirm which headers Garage keeps on put and on copy and record
+    any gap in `storage.md`.
   - **Where:** `packages/storage/`, bucket setup in `infrastructure/garage/` (with P1-PL-06).
   - **Depends on:** P1-PL-06.
   - **Done when:** the API and worker can use Garage only through this package (lint rule on).
   - **Tests:** integration against real Garage — put/get/head/copy/delete/list/deletePrefix; headers
     round-trip (`Content-Type`, `Content-Encoding`, `Cache-Control`); multipart start, sign, list parts,
     complete and abort; a signed part URL cannot read or write another key; missing object gives `NOT_FOUND`.
-    Unit — key builders reject path tricks.
+    Unit — key builders reject path tricks; `publicUrls.*` return a different URL for the same key when only
+    the environment base URL changes; the package refuses to start when a `STORAGE_*` variable is missing.
+    Guard — a test scans the Prisma schema and fails if a column that refers to a stored file is named or
+    typed as a URL; a lint rule fails on `@aws-sdk/client-s3` imported outside `packages/storage`.
 
 - [ ] **P1-BE-23 — Session cleanup job**
   - **Do:** `cleanup-expired-sessions` repeatable job: delete long-expired sessions and used or expired
@@ -300,3 +306,4 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |

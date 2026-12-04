@@ -249,7 +249,7 @@ design allows these steps in this order, each only when measurements say it is n
 | The database competes with the apps for memory or disk | Move PostgreSQL to a managed service |
 | Web or API CPU is the limit | Run several web and API containers behind the proxy (they are stateless) |
 | Game processing delays other jobs | Give the worker its own server; add workers |
-| Disk fills with game files | Add block storage, or move the buckets to Amazon S3 (a config change plus one copy) |
+| Disk fills with game files | Add block storage, or move the buckets to another S3-compatible provider such as Amazon S3 (new environment variables plus one copy; no database changes) |
 | Search is slow or too simple | Add a search engine behind the search module |
 | Analytics slows PostgreSQL | Move raw events to a dedicated analytics store |
 | One module needs its own scaling or team | Extract that module into a service along its existing boundary |

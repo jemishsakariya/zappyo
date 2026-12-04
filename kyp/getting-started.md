@@ -101,7 +101,9 @@ production. Browser code always calls `/api/...`.
 - Each app validates its variables when it starts. If one is missing or wrong, the app stops and tells you
   which one.
 - Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `SESSION_*`, `SMTP_*`, `WEB_*`, `ADMIN_*`, `API_*`,
-  `GAME_DOMAIN_*`.
+  `GAME_DOMAIN*`.
+- Everything about file storage — endpoint, credentials, bucket names and public base URLs — is set here and
+  nowhere else. The full list is in [backend/storage.md](./backend/storage.md).
 
 ## 7. The first admin account
 
