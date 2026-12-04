@@ -26,7 +26,7 @@ Per the tech stack: **Vitest** for unit and integration tests, **Playwright** fo
 | Unit | Vitest | Pure code, no network or database | Milliseconds | Next to the code: `thing.test.ts` |
 | Component | Vitest + Testing Library | One React component in a simulated browser | Fast | Next to the component: `game-card.test.tsx` |
 | Integration | Vitest | Real PostgreSQL, Redis and Garage in Docker | Seconds | Next to the module: `games.integration.test.ts` |
-| End-to-end | Playwright | The whole running system in real browsers | Slow | `tests/e2e/` for flows that cross apps; `apps/web/tests/` and `apps/admin/tests/` for flows inside one app |
+| End-to-end | Playwright | The whole running system in real browsers | Slow | `tests/e2e/` for flows that cross apps and for all admin flows; `apps/web/tests/` for flows inside the public website only |
 
 ## 3. What each level covers
 
