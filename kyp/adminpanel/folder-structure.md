@@ -51,8 +51,8 @@ apps/admin/
 │       └── internal/gallery/       Building-blocks gallery (404 unless ADMIN_ENABLE_GALLERY=true)
 │
 ├── features/                       One folder per feature. This is where the real work lives.
-│   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu and
-│   │                               sign-out (api/, components/, hooks/, lib/)
+│   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu,
+│   │                               sign-out and My account (api/, components/, hooks/, lib/)
 │   ├── dashboard/
 │   ├── games/
 │   ├── game-builds/

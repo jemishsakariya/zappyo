@@ -134,6 +134,7 @@ export type TotpVerifyResult = z.infer<typeof TotpVerifyResultSchema>;
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
 export type TwoFactorStatus = z.infer<typeof TwoFactorStatusSchema>;
 export type DisableTwoFactorBody = z.infer<typeof DisableTwoFactorBodySchema>;
+export type RegenerateRecoveryCodesBody = z.infer<typeof RegenerateRecoveryCodesBodySchema>;
 
 // ── Passwords ─────────────────────────────────────────────────────────────────────────────────────────
 

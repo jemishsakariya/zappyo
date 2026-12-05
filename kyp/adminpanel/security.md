@@ -196,7 +196,7 @@ Actions that must always appear in the audit log:
 
 | Area | Actions |
 |---|---|
-| Access | Sign-in, failed sign-in, sign-out, password change, two-factor turned on, off and reset, session ended by an admin |
+| Access | Sign-in, failed sign-in, sign-out, password change, own name change, two-factor turned on, off and reset, new recovery codes, one or all other sessions ended by the admin, sessions ended by a manager |
 | Admin users | Create, disable, enable, role changes, role permission changes |
 | Games | Create, publish, schedule, hide, archive, delete, restore, delete forever |
 | Builds | Upload, activate (publish or rollback), delete, preview token issued |

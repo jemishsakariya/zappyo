@@ -3,14 +3,19 @@ import type { JSX } from 'react';
 
 import { PageBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { PageHeader } from '@/components/layout/page-header';
-import { TwoFactorSettings } from '@/features/auth';
+import {
+  AccountNameForm,
+  ChangePasswordForm,
+  MySessionsList,
+  TwoFactorSettings,
+} from '@/features/auth';
 import { requireAdminSession } from '@/services/session.server';
 
 export const metadata: Metadata = { title: 'My account' };
 
 /**
- * `/account`: the signed-in admin's own settings. Two-factor is here now (decision 0019); name, password
- * and sessions come with P1-AD-19.
+ * `/account`: the signed-in admin's own settings: name, password, two-factor (decision 0019) and where
+ * they are signed in. Every signed-in admin may open it.
  */
 export default async function AccountPage(): Promise<JSX.Element> {
   const session = await requireAdminSession();
@@ -18,7 +23,10 @@ export default async function AccountPage(): Promise<JSX.Element> {
     <div className="flex flex-col gap-6">
       <PageBreadcrumbs items={[{ label: 'My account' }]} />
       <PageHeader title="My account" description={session.admin.email} />
+      <AccountNameForm />
+      <ChangePasswordForm />
       <TwoFactorSettings />
+      <MySessionsList />
     </div>
   );
 }

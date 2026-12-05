@@ -10,11 +10,17 @@ import { createQueryClient } from '@/services/query-client';
 
 import { TwoFactorSettings } from './two-factor-settings';
 
-const { getTwoFactorStatus, disableTwoFactor } = vi.hoisted(() => ({
+const { getTwoFactorStatus, disableTwoFactor, regenerateRecoveryCodes } = vi.hoisted(() => ({
   getTwoFactorStatus: vi.fn<() => Promise<TwoFactorStatus>>(),
   disableTwoFactor: vi.fn<(body: { password: string }) => Promise<void>>(),
+  regenerateRecoveryCodes:
+    vi.fn<(body: { password: string }) => Promise<{ recoveryCodes: string[] }>>(),
 }));
-vi.mock('../api/auth.api', () => ({ getTwoFactorStatus, disableTwoFactor }));
+vi.mock('../api/auth.api', () => ({
+  getTwoFactorStatus,
+  disableTwoFactor,
+  regenerateRecoveryCodes,
+}));
 
 const OFF: TwoFactorStatus = { isEnabled: false, enabledAt: null, recoveryCodesLeft: 0 };
 const ON: TwoFactorStatus = {
@@ -42,6 +48,7 @@ function section(): HTMLElement {
 beforeEach(() => {
   getTwoFactorStatus.mockReset();
   disableTwoFactor.mockReset();
+  regenerateRecoveryCodes.mockReset();
 });
 
 describe('TwoFactorSettings', () => {
@@ -66,6 +73,7 @@ describe('TwoFactorSettings', () => {
       '/account/two-factor',
     );
     expect(screen.getByRole('button', { name: 'Turn off two-factor' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Make new recovery codes' })).toBeDefined();
   });
 
   it('says so when no recovery codes are left', async () => {
@@ -73,7 +81,7 @@ describe('TwoFactorSettings', () => {
     renderSettings();
     expect(
       await screen.findByText(
-        'You have no recovery codes left. Set two-factor up again to get new ones.',
+        'You have no recovery codes left. Make new ones so you can still sign in without your phone.',
       ),
     ).toBeDefined();
   });
@@ -141,5 +149,64 @@ describe('Turn off two-factor', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Turn off two-factor?' })).toBeNull();
     expect(disableTwoFactor).not.toHaveBeenCalled();
+  });
+});
+
+describe('Make new recovery codes', () => {
+  const NEW_CODES = Array.from({ length: 10 }, (_, index) => `abcd-efg${String(index)}`);
+
+  async function openDialog(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+    await user.click(await screen.findByRole('button', { name: 'Make new recovery codes' }));
+    return screen.getByRole('dialog', { name: 'Make new recovery codes?' });
+  }
+
+  it('is not offered while two-factor is off', async () => {
+    getTwoFactorStatus.mockResolvedValue(OFF);
+    renderSettings();
+    expect(await screen.findByText('Off')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Make new recovery codes' })).toBeNull();
+  });
+
+  it('needs the right password and keeps the dialog open after a wrong one', async () => {
+    getTwoFactorStatus.mockResolvedValue(ON);
+    const user = renderSettings();
+    const dialog = await openDialog(user);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+    expect(await within(dialog).findByText('Enter your password.')).toBeDefined();
+    expect(regenerateRecoveryCodes).not.toHaveBeenCalled();
+
+    regenerateRecoveryCodes.mockRejectedValueOnce(
+      new ApiError({ status: 401, code: 'INVALID_CREDENTIALS', message: 'x', requestId: 'r' }),
+    );
+    await user.type(within(dialog).getByLabelText('Your password'), 'wrong one');
+    await user.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'That password is not correct.',
+    );
+  });
+
+  it('shows the ten new codes once, then reloads the codes left', async () => {
+    getTwoFactorStatus
+      .mockResolvedValueOnce({ ...ON, recoveryCodesLeft: 1 })
+      .mockResolvedValue({ ...ON, recoveryCodesLeft: 10 });
+    regenerateRecoveryCodes.mockResolvedValue({ recoveryCodes: NEW_CODES });
+    const user = renderSettings();
+    const dialog = await openDialog(user);
+
+    await user.type(within(dialog).getByLabelText('Your password'), 'correct horse');
+    await user.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+
+    expect(regenerateRecoveryCodes.mock.calls[0]?.[0]).toEqual({ password: 'correct horse' });
+    const codes = await screen.findByRole('dialog', { name: 'Your new recovery codes' });
+    expect(within(codes).getAllByRole('listitem')).toHaveLength(10);
+    expect(await screen.findByText('Recovery codes left: 10 of 10.')).toBeDefined();
+
+    await user.click(within(codes).getByRole('button', { name: 'I have saved them' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    // Opening it again starts from the password, not the old codes.
+    expect(await openDialog(user)).toBeDefined();
   });
 });

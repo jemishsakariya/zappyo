@@ -573,7 +573,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     deleted; an unheld one can, a built-in one cannot; the Super Admin role is read-only; axe on the list
     and the editor in both themes.
 
-- [ ] **P1-AD-19 — My account**
+- [x] **P1-AD-19 — My account**
   - **Do:** Build `/account`: change name, change password, list own sessions and sign out the others, and
     make new recovery codes. The two-factor section (on, off, set up on a new phone) is already built by
     P1-AD-22; add the rest around it.
@@ -582,6 +582,26 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** changing the password signs out the other sessions.
   - **Tests:** component — password rule errors, current-password check message; end-to-end — second
     browser session is ended after a password change.
+  - **Built (2026-12-05):** `/account` now has four cards (`AccountSection`): **Your name**
+    (`AccountNameForm`, the form building blocks on the shared `UpdateMyProfileBodySchema`; after saving the
+    panel reads the session again with `router.refresh()` so the account menu shows the new name),
+    **Password** (`ChangePasswordForm`: current, new and again; the shared rules plus "different from the
+    current one" and "the same twice"; a wrong current password lands on its field; after the change the
+    panel reads the session again for the new CSRF token, because the API gave this session a new token),
+    **Two-factor sign-in** (P1-AD-22, now with **Make new recovery codes**: `NewRecoveryCodesDialog` asks
+    for the password and shows the ten codes once) and **Where you are signed in** (`MySessionsList`: this
+    device first, then by last use; the browser named from the user agent by `lib/describe-device.ts`;
+    Sign out per session; **Sign out other sessions** after a confirm). **Plan change:** the API had no
+    route for changing one's own name or ending all other sessions, so P1-BE-26 added
+    `PATCH /auth/profile` and `POST /auth/sessions/end-others`. Tests: unit — the browser and system names,
+    unknown agents; component (`account.test.tsx`, `two-factor-settings.test.tsx`) — the password rules on
+    their fields and nothing sent, the wrong current password on its field with focus, too many attempts,
+    success empties the form and says the others are signed out; the name saved trimmed with a session
+    reload, an empty name refused; sessions in order with names, signing out one and all others, a failed
+    sign-out, a load error with retry; new recovery codes not offered while two-factor is off, a wrong
+    password, the ten codes then the count reloaded; Playwright (`tests/account.spec.ts`) — a password
+    change signs out a second browser and this one stays signed in and can still save; "Sign out other
+    sessions" signs out a second browser; a new name shows in the account menu at once; axe in both themes.
 
 - [ ] **P1-AD-20 — Welcome dashboard**
   - **Do:** Build the Phase 1 dashboard: greeting, the signed-in admin's roles, and shortcut cards to the
@@ -615,7 +635,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     `TurnOffTwoFactorDialog` uses `useDisableTwoFactor`, which refreshes the status. The wizard has no
     `next` any more: Cancel and Done go to `/account`, Done shows "Two-factor is on.", and it no longer
     handles an ended session itself (Sign in again does). `routes.twoFactorSetup` became
-    `routes.accountTwoFactor`. `/account` has only this section until P1-AD-19. Test admins
+    `routes.accountTwoFactor`. P1-AD-19 added the other sections of `/account`. Test admins
     (`createTestAdmin`) now start with two-factor off, like real ones; `twoFactor: true` turns it on.
 
 ### End-to-end
@@ -665,6 +685,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-19 done: My account has the name, password, two-factor (now with new recovery codes) and signed-in sessions. Needed P1-BE-26 (`PATCH auth/profile`, `POST auth/sessions/end-others`). |
 | 2026-12-05 | P1-AD-18 done: the roles list, the role editor with the permission matrix (locked where the editor lacks the permission), and deleting custom roles. The matrix uses the shared list, not `GET /permissions`. |
 | 2026-12-05 | P1-AD-17 done: the admin users table, invite and edit form, and the account actions. Two API routes added as P1-BE-25. `DataTable` fix: the sticky header no longer covers the first row (`overflow-clip`). |
 | 2026-12-05 | P1-AD-16 done: `AppForm`, `useAppForm`, the ten field components, the stale-update dialog and `useUnsavedGuard`; the guard takes `isDirty` and does not cover the Back button. |

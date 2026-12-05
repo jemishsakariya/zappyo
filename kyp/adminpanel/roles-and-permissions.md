@@ -162,6 +162,9 @@ The same wizard moves two-factor to a new phone (**Set up on a new phone**).
 working and sign-in needs only the email and password. A wrong password shows "That password is not
 correct." and counts toward the lockout.
 
+**Make new recovery codes** (while two-factor is on) also asks for the password, then shows ten new codes
+once. The old codes stop working at once.
+
 ### Sign-in
 
 1. Email and password on `/login`. With two-factor off, the admin goes straight to the page they asked for

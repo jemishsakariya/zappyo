@@ -13,9 +13,10 @@ import { routes } from '@/lib/routes';
 
 import { useTwoFactorStatus } from '../api/auth.queries';
 
+import { AccountSection } from './account-section';
+import { NewRecoveryCodesDialog } from './new-recovery-codes-dialog';
 import { TurnOffTwoFactorDialog } from './turn-off-two-factor-dialog';
 
-const TITLE_ID = 'two-factor-title';
 const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' });
 
 /** "Since 5 December 2026", or nothing when the API sent no date. */
@@ -25,7 +26,7 @@ function sinceText(enabledAt: string | null): string {
 
 function recoveryCodesText(left: number): string {
   if (left === 0) {
-    return 'You have no recovery codes left. Set two-factor up again to get new ones.';
+    return 'You have no recovery codes left. Make new ones so you can still sign in without your phone.';
   }
   return `Recovery codes left: ${String(left)} of 10.`;
 }
@@ -39,18 +40,14 @@ export function TwoFactorSettings(): JSX.Element {
   const status = useTwoFactorStatus();
 
   return (
-    <section
-      aria-labelledby={TITLE_ID}
-      className="flex max-w-160 flex-col gap-4 rounded-lg border border-line bg-surf p-5"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id={TITLE_ID} className="text-title-small">
-          Two-factor sign-in
-        </h2>
-        {status.data === undefined ? null : (
+    <AccountSection
+      title="Two-factor sign-in"
+      aside={
+        status.data === undefined ? null : (
           <StatusBadge kind="twoFactor" status={status.data.isEnabled ? 'ON' : 'OFF'} />
-        )}
-      </div>
+        )
+      }
+    >
       {status.isPending ? (
         <LoadingRegion label="Loading your two-factor settings">
           <div aria-hidden="true" className="flex flex-col gap-2">
@@ -68,7 +65,7 @@ export function TwoFactorSettings(): JSX.Element {
         />
       ) : null}
       {status.data === undefined ? null : <TwoFactorDetails status={status.data} />}
-    </section>
+    </AccountSection>
   );
 }
 
@@ -99,6 +96,7 @@ function TwoFactorDetails({ status }: { status: TwoFactorStatus }): JSX.Element 
         <Button asChild variant="soft">
           <Link href={routes.accountTwoFactor()}>Set up on a new phone</Link>
         </Button>
+        <NewRecoveryCodesDialog />
         <TurnOffTwoFactorDialog />
       </div>
     </>

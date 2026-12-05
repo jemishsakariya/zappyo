@@ -1,6 +1,9 @@
 /** Sign-in, two-factor (optional, set on My account), password reset and the signed-in admin's session. */
+export { AccountNameForm } from './components/account-name-form';
+export { ChangePasswordForm } from './components/change-password-form';
 export { ForgotPasswordForm } from './components/forgot-password-form';
 export { LoginForm } from './components/login-form';
+export { MySessionsList } from './components/my-sessions-list';
 export { RecoveryCodesList } from './components/recovery-codes-list';
 export { ResetPasswordForm } from './components/reset-password-form';
 export { SessionExpiry } from './components/session-expiry';

@@ -1,18 +1,24 @@
 import {
+  AdminCurrentSessionSchema,
   AdminSessionSummarySchema,
   ForgotPasswordResultSchema,
+  MyProfileSchema,
   RecoveryCodesSchema,
   TotpEnrolmentSchema,
   TwoFactorStatusSchema,
   type AdminSessionSummary,
+  type ChangePasswordBody,
   type DisableTwoFactorBody,
+  type MyProfile,
   type ForgotPasswordBody,
   type PaginationQuery,
   type RecoveryCodes,
+  type RegenerateRecoveryCodesBody,
   type ResetPasswordBody,
   type TotpConfirmBody,
   type TotpEnrolment,
   type TwoFactorStatus,
+  type UpdateMyProfileBody,
 } from '@zappyo/validation';
 
 import { apiClient, type ListResult } from '@/services/api-client';
@@ -36,6 +42,31 @@ export function listMySessions(
 /** `DELETE /auth/sessions/:sessionId`: ends one of my sessions. */
 export function endMySession(sessionId: string): Promise<void> {
   return apiClient.sendWithoutData('DELETE', `/auth/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+/** `POST /auth/sessions/end-others`: ends every session of mine except this one. */
+export function endMyOtherSessions(): Promise<void> {
+  return apiClient.sendWithoutData('POST', '/auth/sessions/end-others');
+}
+
+/** `PATCH /auth/profile`: changes my name. */
+export function updateMyProfile(body: UpdateMyProfileBody): Promise<MyProfile> {
+  return apiClient.send('PATCH', '/auth/profile', MyProfileSchema, { body });
+}
+
+/**
+ * `POST /auth/password/change`: my other sessions end and this one gets a new token, so the CSRF token
+ * the panel holds is read again from the session before the next change.
+ */
+export async function changeMyPassword(body: ChangePasswordBody): Promise<void> {
+  await apiClient.sendWithoutData('POST', '/auth/password/change', { body });
+  const session = await apiClient.get('/auth/session', AdminCurrentSessionSchema);
+  apiClient.setCsrfToken(session.csrfToken);
+}
+
+/** `POST /auth/recovery-codes/regenerate`: ten new codes, shown once. The old ones stop working. */
+export function regenerateRecoveryCodes(body: RegenerateRecoveryCodesBody): Promise<RecoveryCodes> {
+  return apiClient.send('POST', '/auth/recovery-codes/regenerate', RecoveryCodesSchema, { body });
 }
 
 /** `GET /auth/totp`: whether two-factor is on for me, and how many recovery codes are left. */

@@ -8,7 +8,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 - **Phase** is the phase that builds the screen. Plans are in [plans/](./plans/README.md).
 - Endpoints behind each screen are listed in [../backend/api-design.md](../backend/api-design.md).
 
-> **Status:** target list, being built. Built so far: `/login` (P1-AD-05), `/login/two-factor` (P1-AD-06), `/account` (two-factor only so far) and `/account/two-factor` (P1-AD-22), `/forgot-password` and `/reset-password` (P1-AD-10), `/no-access` (P1-AD-11).
+> **Status:** target list, being built. Built so far: `/login` (P1-AD-05), `/login/two-factor` (P1-AD-06), `/account` (P1-AD-19, P1-AD-22) and `/account/two-factor` (P1-AD-22), `/forgot-password` and `/reset-password` (P1-AD-10), `/no-access` (P1-AD-11).
 
 ## Signed-out screens
 
@@ -23,7 +23,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 
 | Route | Purpose | Permission | Main components | Phase |
 |---|---|---|---|---|
-| `/account` | Own name, password change, two-factor (on or off, recovery codes left, turn on, set up on a new phone, turn off with the password), list of own active sessions with "Sign out other sessions". | Signed in | `AccountForm`, `TwoFactorSettings`, `SessionsList` | 1 |
+| `/account` | Own name, password change (signs out the other sessions), two-factor (on or off, recovery codes left, make new recovery codes, turn on, set up on a new phone, turn off with the password), the browsers where the admin is signed in with Sign out per session and "Sign out other sessions". | Signed in | `AccountNameForm`, `ChangePasswordForm`, `TwoFactorSettings`, `MySessionsList` | 1 |
 | `/account/two-factor` | Turn two-factor on, or move it to a new phone (decision 0019): QR code, confirm with a code, show recovery codes once, then back to My account. | Signed in | `TwoFactorSetupWizard` | 1 |
 | `/no-access` | Shown when the user opens a route they have no permission for. | Signed in | `NoAccessState` | 1 |
 

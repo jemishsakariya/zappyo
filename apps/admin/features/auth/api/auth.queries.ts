@@ -7,14 +7,28 @@ import {
 } from '@tanstack/react-query';
 import type {
   AdminSessionSummary,
+  ChangePasswordBody,
   DisableTwoFactorBody,
+  MyProfile,
   PaginationQuery,
+  RecoveryCodes,
+  RegenerateRecoveryCodesBody,
   TwoFactorStatus,
+  UpdateMyProfileBody,
 } from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
 
-import { disableTwoFactor, endMySession, getTwoFactorStatus, listMySessions } from './auth.api';
+import {
+  changeMyPassword,
+  disableTwoFactor,
+  endMyOtherSessions,
+  endMySession,
+  getTwoFactorStatus,
+  listMySessions,
+  regenerateRecoveryCodes,
+  updateMyProfile,
+} from './auth.api';
 
 /*
  * Cache keys and hooks for the admin auth routes. Every feature builds its keys with one small factory
@@ -40,7 +54,7 @@ export function useTwoFactorStatus(): UseQueryResult<TwoFactorStatus> {
 export function useDisableTwoFactor(): UseMutationResult<void, Error, DisableTwoFactorBody> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: disableTwoFactor,
+    mutationFn: (body) => disableTwoFactor(body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.twoFactor() }),
   });
 }
@@ -59,7 +73,43 @@ export function useMySessions(
 export function useEndMySession(): UseMutationResult<void, Error, string> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: endMySession,
+    mutationFn: (sessionId) => endMySession(sessionId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.sessions() }),
+  });
+}
+
+/** Ends every session of mine except this one, then reloads the list. */
+export function useEndMyOtherSessions(): UseMutationResult<void, Error, void> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => endMyOtherSessions(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.sessions() }),
+  });
+}
+
+/** Changes my name. The panel layout reads the session again to show it (`router.refresh()`). */
+export function useUpdateMyProfile(): UseMutationResult<MyProfile, Error, UpdateMyProfileBody> {
+  return useMutation({ mutationFn: (body) => updateMyProfile(body) });
+}
+
+/** Changes my password. My other sessions end, so the list is loaded again. */
+export function useChangeMyPassword(): UseMutationResult<void, Error, ChangePasswordBody> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => changeMyPassword(body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.sessions() }),
+  });
+}
+
+/** Makes ten new recovery codes, then reloads the two-factor status (codes left). */
+export function useRegenerateRecoveryCodes(): UseMutationResult<
+  RecoveryCodes,
+  Error,
+  RegenerateRecoveryCodesBody
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => regenerateRecoveryCodes(body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.twoFactor() }),
   });
 }
