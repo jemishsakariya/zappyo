@@ -1,0 +1,111 @@
+/**
+ * The API's configuration: every environment variable is read here once, checked with Zod and turned into
+ * one frozen, typed object (kyp/backend/conventions.md section 6). No other file reads `process.env`.
+ *
+ * `loadConfig()` is called by main.ts. Tests build a config with `parseConfig()` from plain values.
+ */
+import { isIP } from 'node:net';
+
+import { z } from 'zod';
+
+const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+
+/** "a, b ,c" → ["a", "b", "c"]; an empty value gives an empty list. */
+const commaSeparatedList = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0),
+  );
+
+/** One IP address or one network in CIDR form, for example `10.0.0.0/8`. */
+function isAddressOrNetwork(entry: string): boolean {
+  const [address = '', prefix] = entry.split('/');
+  const version = isIP(address);
+  if (version === 0) {
+    return false;
+  }
+  if (prefix === undefined) {
+    return true;
+  }
+  const bits = Number(prefix);
+  return Number.isInteger(bits) && bits >= 0 && bits <= (version === 4 ? 32 : 128);
+}
+
+const EnvironmentSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  API_HOST: z.string().min(1).default('0.0.0.0'),
+  API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+  API_TRUSTED_PROXIES: commaSeparatedList.refine((entries) => entries.every(isAddressOrNetwork), {
+    message: 'must be a comma-separated list of IP addresses or CIDR networks',
+  }),
+});
+
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+export interface Config {
+  readonly environment: 'development' | 'test' | 'production';
+  readonly isProduction: boolean;
+  readonly log: { readonly level: LogLevel };
+  readonly server: {
+    readonly host: string;
+    readonly port: number;
+    /** Proxies whose `X-Request-Id` and `X-Forwarded-For` headers we believe. Empty: believe none. */
+    readonly trustedProxies: readonly string[];
+  };
+  /** Swagger UI and the OpenAPI JSON. Never served in production (kyp/backend/security.md section 7). */
+  readonly docs: { readonly enabled: boolean };
+}
+
+/** Thrown when variables are missing or wrong. The message names every one of them. */
+export class ConfigError extends Error {
+  readonly variables: readonly string[];
+
+  constructor(problems: ReadonlyArray<{ variable: string; message: string }>) {
+    const lines = problems.map((problem) => `  ${problem.variable}: ${problem.message}`);
+    super(`Invalid environment variables (see .env.example):\n${lines.join('\n')}`);
+    this.name = 'ConfigError';
+    this.variables = problems.map((problem) => problem.variable);
+  }
+}
+
+function deepFreeze<T extends object>(value: T): Readonly<T> {
+  for (const child of Object.values(value)) {
+    if (typeof child === 'object' && child !== null) {
+      deepFreeze(child);
+    }
+  }
+  return Object.freeze(value);
+}
+
+/** Check plain environment values and build the config. Throws `ConfigError` naming every bad variable. */
+export function parseConfig(environment: Record<string, string | undefined>): Config {
+  const result = EnvironmentSchema.safeParse(environment);
+  if (!result.success) {
+    throw new ConfigError(
+      result.error.issues.map((issue) => ({
+        variable: issue.path.join('.'),
+        message: issue.message,
+      })),
+    );
+  }
+  const env = result.data;
+  const isProduction = env.NODE_ENV === 'production';
+
+  return deepFreeze({
+    environment: env.NODE_ENV,
+    isProduction,
+    log: { level: env.LOG_LEVEL },
+    server: { host: env.API_HOST, port: env.API_PORT, trustedProxies: env.API_TRUSTED_PROXIES },
+    docs: { enabled: !isProduction },
+  });
+}
+
+/** Read the real process environment. Called once, by main.ts. */
+export function loadConfig(): Config {
+  return parseConfig(process.env);
+}

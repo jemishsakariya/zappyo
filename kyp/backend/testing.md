@@ -14,7 +14,7 @@ root doc).
 | Tests | One function or one service in isolation | A route, a job or a package against real services |
 | Real database, Redis, storage? | No | **Yes** — real PostgreSQL, Redis and Garage in Docker |
 | Speed | Milliseconds | Slower; still seconds |
-| File name | `<name>.test.ts` next to the code | `<name>.routes.test.ts`, `<name>.job.test.ts`, or under `test/integration/` |
+| File name | `<name>.test.ts` next to the code | `<name>.integration.test.ts` next to the code (for example `games.routes.integration.test.ts`), or under `test/integration/` |
 | Use for | Rules, calculations, parsers, validators, mappers, state tables | HTTP behaviour, permissions, queries, transactions, jobs, storage |
 
 We do not mock the database, Redis or storage in integration tests. Mocks hide exactly the bugs these tests
@@ -150,14 +150,14 @@ CI fails if security-critical code drops below its target.
 
 ## 6. How to run
 
-Script names are fixed in Phase 1 and recorded in [../getting-started.md](../getting-started.md). Planned:
+Script names are fixed in Phase 1 and recorded in [../getting-started.md](../getting-started.md).
 
 | Command | Runs |
 |---|---|
-| `pnpm test` | Everything, through Turborepo |
-| `pnpm --filter @zappyo/api test` | API unit and integration tests |
-| `pnpm --filter @zappyo/api test:unit` | Unit tests only (no Docker needed) |
-| `pnpm --filter @zappyo/api test:integration` | Integration tests (starts the Docker test services) |
+| `pnpm test` | Every unit test, through Turborepo (no Docker needed) |
+| `pnpm test:integration` | Every integration test, through Turborepo (needs `docker compose up -d`) |
+| `pnpm --filter @zappyo/api test` | API unit tests. Tests that build the app and call it with `app.inject()` but need no database, Redis or storage are unit tests |
+| `pnpm --filter @zappyo/api test:integration` | API integration tests (`*.integration.test.ts`) |
 | `pnpm --filter @zappyo/worker test` | Worker tests |
 | `pnpm --filter @zappyo/storage test` | Storage package tests against Garage |
 | `pnpm --filter @zappyo/api test -- games` | Tests whose path matches `games` |

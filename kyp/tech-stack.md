@@ -131,11 +131,11 @@ will install.
 | Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Chosen | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
 | Next.js / React | 16.5.0 / 19.3.1 | Chosen | |
 | Tailwind CSS | 4.3.5 | Chosen | |
-| Fastify | 5.12.8 | Chosen | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5, `@fastify/cookie` 11.1.5 |
+| Fastify | 5.12.8 | Installed | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5 installed; `@fastify/cookie` 11.1.5 chosen |
 | BullMQ | 6.7.12 | Chosen | |
 | argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | Chosen | |
 | Nodemailer | 10.6.3 | Chosen | |
-| Pino | 10.4.0 | Chosen | |
+| Pino | 10.4.0 | Installed | |
 | TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Chosen | |
 | React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Chosen | |
 | lucide-react | 1.87.0 | Chosen | |

@@ -20,7 +20,7 @@ apps/api/
 │   │
 │   ├── common/                    Code shared by all modules. No business rules here.
 │   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
-│   │   ├── http/                  Response helpers, pagination helper, request-id plugin
+│   │   ├── http/                  Pagination helper, request ids, trusted proxies, response and security headers, the ZappyoApp type
 │   │   ├── auth/                  Session plugins, permission guard, CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
 │   │   ├── cache/                 Redis client, cache helper, cache invalidator
@@ -61,11 +61,12 @@ apps/api/
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
-│   ├── helpers/                   buildTestApp(), loginAsAdmin(), factories for test data
+│   ├── helpers/                   buildTestApp() (real app, test config, readable log lines), loginAsAdmin(), factories
 │   └── integration/               Tests that cross several modules
 ├── package.json
-├── tsconfig.json
-└── vitest.config.ts
+├── tsconfig.json                  Type-checks src and test; tsconfig.build.json compiles src to dist
+├── vitest.config.ts               Unit tests
+└── vitest.integration.config.ts   Integration tests (*.integration.test.ts)
 ```
 
 ## The standard files of one module
@@ -82,7 +83,7 @@ modules/games/
 ├── games.mapper.ts             Turns database rows into public or admin response shapes
 ├── games.publish-rules.ts      A focused piece of logic that deserves its own file and tests
 ├── games.service.test.ts       Unit tests (repository is replaced by a fake)
-├── games.routes.test.ts        Integration tests (real database, real HTTP through app.inject)
+├── games.routes.integration.test.ts  Integration tests (real database, real HTTP through app.inject)
 └── games.publish-rules.test.ts
 ```
 
@@ -182,7 +183,8 @@ Only this package imports Prisma. The API and the worker import `@zappyo/databas
 packages/validation/
 ├── src/
 │   ├── index.ts
-│   ├── common/                    Shared pieces: pagination query, id params, slug, error body, enums from the glossary
+│   ├── common/                    Shared pieces: pagination query, id params, slug, error body and error codes,
+│   │                              response envelopes dataOf() / listOf(), status enums from the glossary
 │   ├── games/
 │   │   ├── game.schemas.ts        PublicGameSchema, AdminGameSchema, CreateGameSchema, UpdateGameSchema, ListGamesQuerySchema
 │   │   └── game.schemas.test.ts

@@ -4,8 +4,8 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 [../api-design.md](../api-design.md). Once the API exists, the generated OpenAPI docs are the exact reference;
 this file is the map and must list every route.
 
-> **Status:** planned. No endpoint exists yet. When you add, change or remove a route, update its row here in
-> the same commit.
+> **Status:** being built in Phase 1. Built so far: `GET /health/live`. Every other row is planned. When you
+> add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
 

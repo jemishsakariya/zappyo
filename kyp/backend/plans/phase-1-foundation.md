@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Platform steps P1-PL-01 to P1-PL-06 in [../../plans/phase-1-foundation.md](../../plans/phase-1-foundation.md) (decisions confirmed, monorepo, shared config, Docker services, `.env.example`) |
 | **Last updated** | 2026-12-05 |
@@ -33,13 +33,15 @@ Garage through one package. No game features yet. Everything later phases build 
 
 ### API skeleton
 
-- [ ] **P1-BE-01 — Create the API app**
+- [x] **P1-BE-01 — Create the API app**
   - **Do:** Create `@zappyo/api` with Fastify 5. `app.ts` builds the app; `main.ts` only starts it. Add
     graceful shutdown on `SIGTERM` (stop accepting, finish requests, close connections).
   - **Where:** `apps/api/src/app.ts`, `main.ts`, `package.json`, `tsconfig.json`, `vitest.config.ts`.
   - **Depends on:** P1-PL-02, P1-PL-03.
   - **Done when:** `pnpm --filter @zappyo/api dev` starts on port 4000 and stops cleanly on `SIGTERM`.
-  - **Tests:** integration — the app builds and answers an unknown route with the standard `404` error body.
+  - **Tests:** the app builds and answers an unknown route with the standard `404` error body
+    (`src/app.test.ts`, through `app.inject()`, so it runs with the unit tests); integration — the real
+    process starts, answers `/health/live` and exits with code 0 on `SIGTERM` (`src/main.integration.test.ts`).
 
 - [ ] **P1-BE-02 — Config module**
   - **Do:** Read and validate every environment variable once with Zod. Export a frozen, typed `config`.
@@ -48,33 +50,42 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Depends on:** P1-BE-01.
   - **Done when:** no other file reads `process.env` (lint rule on).
   - **Tests:** unit — valid env parses; a missing required variable throws naming it; a wrong type throws.
+  - **Progress (2026-12-05):** `parseConfig()` / `loadConfig()` exist with `NODE_ENV`, `LOG_LEVEL`, `API_HOST`,
+    `API_PORT`, `API_TRUSTED_PROXIES`; valid, wrong-type and several-wrong tests pass. Not ticked yet: every
+    variable so far has a default, so the "missing required variable" test is written when `DATABASE_URL`
+    arrives with P1-BE-06.
 
-- [ ] **P1-BE-03 — Logger and request ids**
+- [x] **P1-BE-03 — Logger and request ids**
   - **Do:** Set up Pino with the redaction list. Give every request a `requestId` (reuse the proxy's
     `X-Request-Id` when trusted), return it in the response header, attach it to `request.log`.
-  - **Where:** `apps/api/src/common/logger/`, `common/http/request-id.ts`.
+  - **Where:** `apps/api/src/common/logger/`, `common/http/request-id.ts`, `common/http/trusted-proxies.ts`
+    (trusted proxies come from `API_TRUSTED_PROXIES`).
   - **Depends on:** P1-BE-02.
   - **Done when:** every log line of a request carries the same id.
   - **Tests:** unit — redaction hides `password`, `cookie`, `authorization`, `token`. Integration — the
     response has `X-Request-Id`; an incoming id from a trusted proxy is reused.
 
-- [ ] **P1-BE-04 — Typed errors, error handler, response helpers**
+- [x] **P1-BE-04 — Typed errors, error handler, response helpers**
   - **Do:** Create the error classes and the central handler from [../conventions.md](../conventions.md)
-    section 3. Add `dataOf()` / `listOf()` response helpers and the `paginate()` helper.
-  - **Where:** `apps/api/src/common/errors/`, `common/http/`.
+    section 3. Add `dataOf()` / `listOf()` response helpers and the `paginate()` helper. Also set the API
+    response headers from [../security.md](../security.md) section 6 on every response.
+  - **Where:** `apps/api/src/common/errors/`, `common/http/` (`paginate.ts`, `security-headers.ts`).
+    `dataOf()` / `listOf()` are Zod schema builders, so they live in `packages/validation/src/common/` where
+    the website and admin panel can use them too.
   - **Depends on:** P1-BE-03.
   - **Done when:** any thrown error becomes the documented error body; unknown errors become a generic `500`.
   - **Tests:** unit — each error class maps to its status and code; a Zod failure becomes `VALIDATION_ERROR`
     with `details`; an unknown error hides its message; known Prisma errors map to `409` and `404`. Unit —
     `paginate()` meta for first, middle, last and empty pages; page size above the maximum is refused.
 
-- [ ] **P1-BE-05 — Validation package base and OpenAPI**
+- [x] **P1-BE-05 — Validation package base and OpenAPI**
   - **Do:** Create `@zappyo/validation` with `common/` schemas (pagination query, id params, slug, error
     body, error codes, glossary enums). Wire `fastify-type-provider-zod` and `@fastify/swagger`. Serve
     Swagger UI outside production only.
   - **Where:** `packages/validation/src/common/`, `apps/api/src/common/openapi/`.
   - **Depends on:** P1-BE-04.
-  - **Done when:** a sample route's schema appears in the generated OpenAPI document.
+  - **Done when:** a sample route's schema appears in the generated OpenAPI document. The sample route is
+    `GET /health/live` (the process-only half of P1-BE-08).
   - **Tests:** unit — slug, id and pagination schemas accept and refuse the right values. Integration — the
     OpenAPI JSON is produced and lists the sample route; Swagger UI is absent when `NODE_ENV=production`.
 
@@ -310,3 +321,4 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
+| 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |

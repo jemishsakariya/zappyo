@@ -20,6 +20,13 @@ catalog:
   '@types/node': 24.19.4
   # Shared runtime libraries
   zod: 4.6.7
+  # Backend
+  fastify: 5.12.8
+  fastify-type-provider-zod: 7.0.0
+  '@fastify/swagger': 9.9.5
+  '@fastify/swagger-ui': 6.1.5
+  '@fastify/cookie': 11.1.5
+  pino: 10.4.0
   # Service clients
   pg: 8.23.1
   '@types/pg': 8.23.1

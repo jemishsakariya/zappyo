@@ -33,8 +33,8 @@ The monorepo shares code through internal packages (`@zappyo/utilities`, `@zappy
    ```
 
 3. The shared tsconfig (`packages/config/tsconfig/base.json`) sets `customConditions: ["@zappyo/source"]`,
-   and the shared Vitest config sets the same resolve condition. So TypeScript, Vitest and `tsx` read the
-   package **source**. `tsconfig.build.json` resets `customConditions` to `[]` so the build uses only `dist`.
+   and the shared Vitest config sets the same resolve condition. So TypeScript and Vitest read the package
+   **source**. `tsx` does too when it runs with `--conditions=@zappyo/source` (the apps' `dev` scripts do). `tsconfig.build.json` resets `customConditions` to `[]` so the build uses only `dist`.
 4. Node.js at runtime and the Next.js apps use the `default` condition, which is the compiled `dist/`.
    Turborepo runs `^build` before `build`, `dev`, `lint`, `typecheck` and `test`, so `dist/` always exists.
 5. Only the package root is exported. Deep imports into `src/` or `dist/` are refused by lint.
