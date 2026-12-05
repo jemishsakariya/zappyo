@@ -9,7 +9,7 @@ may index it, and which phase builds it.
 
 | Mode | Meaning | We use it for |
 |---|---|---|
-| **Static + on-demand refresh (ISR)** | The page is rendered once, cached, and re-rendered in the background when its cache tags are refreshed or its time limit passes. | Almost every public page |
+| **Cached data + on-demand refresh** | The page renders per request from API data kept in the Next.js data cache under its tags. The data is fetched again when its tags are refreshed or its time limit passes ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)). | Almost every public page |
 | **Dynamic (SSR)** | Rendered on each request. | Search results; pages that depend on the query in ways we do not want to cache |
 | **Client island** | A small client component inside a server-rendered page. | Anything that depends on the visitor or the device |
 | **Client page** | The shell is server-rendered; the list is filled in the browser. | Favorites, recently played |
@@ -19,8 +19,12 @@ Rules:
 - No public page is a client-only single-page app. Game descriptions, categories, navigation and blog text
   are always in the server HTML.
 - Pages never read cookies during rendering, so they stay cacheable. Visitor-specific parts are islands.
-- The exact Next.js 16 caching API used to implement "static + on-demand refresh" is chosen in Phase 1
-  (step P1-FE-07) and recorded here.
+- How "static + on-demand refresh" is built (P1-FE-07, [FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)):
+  the root layout calls `connection()`, so pages render per request and `next build` never calls the API;
+  `services/api-client.ts` stores each server-side `GET` that has a cache policy with `cache: 'force-cache'`
+  and `next: { tags, revalidate }`; `/internal/revalidate` calls `revalidateTag(tag, { expire: 0 })`.
+  Never `export const dynamic = 'force-dynamic'` on a page: it switches the data cache off. In the route
+  tables below, "Static + refresh" means this.
 
 ## 2. Cache tags
 
@@ -58,7 +62,12 @@ pages), so a missed refresh heals itself.
   backend by the reverse proxy.
 - Only the API may call it, over the private network, with a shared secret header. The reverse proxy blocks
   `/internal/*` from the public internet.
-- Body: a list of tags. It refreshes each tag and answers with the list it refreshed.
+- `POST`, header `X-Revalidate-Secret: <REVALIDATE_SECRET>` (compared in constant time), body
+  `{ "tags": ["settings", "game:car-racing"] }` (1–100 tags). The contract is `RevalidateRequestSchema` in
+  `@zappyo/validation`.
+- Answers `200 { "refreshed": [...] }` (each tag once), `401` for a missing or wrong secret, `400` for a bad
+  body or any unknown tag (`details.unknownTags`; nothing is refreshed then). Built in
+  `app/internal/revalidate/route.ts` with the logic in `lib/revalidate.ts`.
 
 ## 3. Route table
 

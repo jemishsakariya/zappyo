@@ -73,18 +73,24 @@ apps/web/
 ├── hooks/                        Hooks shared by several features of this app only
 ├── services/                     The typed API client and one file per API resource
 │   ├── api-client.ts             The only place that calls fetch
+│   ├── api-errors.ts             Typed errors: one class per status, contract and network errors
+│   ├── api-base-url.server.ts    `#api-base-url` for server code: the private API address (config)
+│   ├── api-base-url.ts           `#api-base-url` for client code: `/api` (package.json `imports` picks)
+│   ├── settings.service.ts
 │   ├── games.service.ts
 │   ├── categories.service.ts
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── config.ts                 Reads and validates environment variables once
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
-│   ├── cache-tags.ts             Every cache tag name, as functions
+│   ├── cache-tags.ts             Every cache tag name, as functions, and the cache time limits
+│   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
 │   └── routes.ts                 Every URL of the site, as functions
 ├── styles/
 │   └── globals.css               Imports Tailwind and the tokens from packages/ui
 ├── public/                       Static files that never change (fallback icon, robots helpers)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
+│   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`)
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server

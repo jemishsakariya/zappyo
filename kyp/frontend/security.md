@@ -85,8 +85,10 @@ Rules:
 - Inline scripts we need (the theme script, JSON-LD) carry the nonce.
 - Adding a host to the CSP is a reviewed change inside a provider adapter, never an admin text field.
 - The list of allowed external game hosts comes from the API and is part of the `frame-src` builder.
-- A nonce makes HTML responses per-request. How this fits with static caching is settled in Phase 1 (step
-  P1-FE-10) and recorded here; the fallback is hash-based CSP for the few fixed inline scripts.
+- A nonce makes HTML responses per-request. Pages already render per request over a tagged data cache
+  ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)), so the nonce costs no
+  caching. P1-FE-10 wires it and confirms Next.js puts it on its own inline scripts; the fallback is a
+  hash-based CSP for the few fixed inline scripts.
 
 ## 4. Rich text and other content
 

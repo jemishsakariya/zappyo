@@ -153,7 +153,10 @@ sequenceDiagram
 ```
 
 - The call goes over the private network to the website's `/internal/revalidate` endpoint, with the shared
-  secret `REVALIDATE_SECRET` in a header. The proxy blocks `/internal/*` from the internet.
+  secret `REVALIDATE_SECRET` in the `X-Revalidate-Secret` header and the body `{ tags }`. The contract
+  (`REVALIDATE_SECRET_HEADER`, `RevalidateRequestSchema`, `RevalidateResponseSchema`) is in
+  `@zappyo/validation`; a `400` lists unknown tags and refreshes nothing. The proxy blocks `/internal/*` from
+  the internet.
 - It is sent **through a job**, not directly from the request, so it is retried if the website is restarting
   and a failed call is never lost silently. Normal delay is well under a second.
 - `cacheInvalidator.invalidate(tags)` is the one function services call. It does both steps: Redis keys and

@@ -3,7 +3,22 @@
  * of the website and the real API. Every pull request runs the two Chromium projects; the full matrix
  * runs before a release and nightly.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+
 import { defineConfig, devices } from '@playwright/test';
+
+// The tests read the same root .env as the servers they start (database, Redis, the revalidation secret).
+// Variables already set win. NODE_ENV is left out: `next build` refuses NODE_ENV=development.
+const rootEnvFile = path.join(import.meta.dirname, '../../.env');
+if (existsSync(rootEnvFile)) {
+  for (const [name, value] of Object.entries(parseEnv(readFileSync(rootEnvFile, 'utf8')))) {
+    if (name !== 'NODE_ENV' && process.env[name] === undefined && value !== undefined) {
+      process.env[name] = value;
+    }
+  }
+}
 
 const PORT = 3100;
 const isCi = process.env.CI === 'true';

@@ -26,7 +26,13 @@ See [decisions/FE-0003-server-components-by-default.md](./decisions/FE-0003-serv
 - **One service file per API resource** (`games.service.ts`, `categories.service.ts`). Components call
   services, never the client directly, and never `fetch`.
 - **Server side:** server components call services, which reach the API over the private network.
-- **Browser side:** client components call the same services, which reach the API at same-origin `/api/*`.
+- **Browser side:** client components call the same services, which reach the API at same-origin `/api/*`,
+  from an effect or an event handler, never while rendering (the browser base URL refuses to run on the
+  server). The `#api-base-url` import in `package.json` picks the server or browser file, so the
+  server-only config never reaches a browser bundle.
+- **Errors:** services throw the typed errors of `services/api-errors.ts` (`ApiNotFoundError`,
+  `ApiUnavailableError`, … with `code` and `requestId`), `ApiContractError` when an answer breaks its schema,
+  and `ApiNetworkError` when the API cannot be reached.
 - The website never imports `@zappyo/database` or `@zappyo/storage`. ESLint blocks it.
 - Fetch in parallel when two requests do not depend on each other.
 - Every response is validated. If the API sends something the schema does not expect, that is an error we
@@ -34,8 +40,12 @@ See [decisions/FE-0003-server-components-by-default.md](./decisions/FE-0003-serv
 
 ### Cache tags
 
-- Every cached server fetch carries cache tags. Tag names are built by functions in `lib/cache-tags.ts`;
-  nobody writes a tag string by hand.
+- Every cached server fetch carries cache tags: a service passes
+  `cache: { tags: [cacheTags.settings()], revalidateSeconds: CACHE_LIFETIME_SECONDS.list }` to
+  `apiRequest`. Tag names are built by functions in `lib/cache-tags.ts`; nobody writes a tag string by hand.
+- Pages render per request over this data cache
+  ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)). Never put
+  `export const dynamic = 'force-dynamic'` on a page: it switches the data cache off.
 - The API tells the website which tags to refresh after an admin publishes, unpublishes or edits something.
 - Data that depends on the visitor (favorites, votes, session) is never cached on the server.
 - The list of tags is in [routing-and-rendering.md](./routing-and-rendering.md).

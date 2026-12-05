@@ -4,6 +4,12 @@
   "private": true,
   "description": "The public website: Next.js App Router, server-rendered, data only through the API.",
   "type": "module",
+  "imports": {
+    "#api-base-url": {
+      "react-server": "./services/api-base-url.server.ts",
+      "default": "./services/api-base-url.ts"
+    }
+  },
   "scripts": {
     "dev": "node scripts/run-next.mjs dev --port 3000",
     "build": "node scripts/run-next.mjs build",
@@ -33,12 +39,15 @@
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@zappyo/config": "workspace:*",
     "eslint": "catalog:",
+    "ioredis": "catalog:",
     "jsdom": "catalog:",
+    "pg": "catalog:",
     "postcss": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

@@ -316,6 +316,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -331,9 +334,15 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)
+      ioredis:
+        specifier: 'catalog:'
+        version: 6.1.1
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1(@noble/hashes@2.4.0)
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
       postcss:
         specifier: 'catalog:'
         version: 8.5.34

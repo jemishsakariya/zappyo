@@ -114,7 +114,9 @@ Rules:
 - Independent requests run in parallel.
 - Navigation, settings and categories are fetched once per render and cached with tags.
 - Visitor-specific data is fetched in the browser after the page is shown and never blocks rendering.
-- The HTML document is cached at the CDN where safe; static assets have long-lived immutable cache headers.
+- The HTML document is rendered per request from cached API data and is not cached at the CDN
+  ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)); static assets have
+  long-lived immutable cache headers.
 
 ## 8. Layout stability checklist
 

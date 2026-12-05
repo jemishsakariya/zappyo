@@ -5,6 +5,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
+import { readSiteName } from './support/backend-state';
+
 const THEMES = ['dark', 'light'] as const;
 
 async function openGallery(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
@@ -45,4 +47,14 @@ test('an FAQ item opens with Enter and closes with Space', async ({ page }) => {
   await expect(details).toHaveAttribute('open');
   await page.keyboard.press('Space');
   await expect(details).not.toHaveAttribute('open');
+});
+
+test('a client component loads the public settings through /api', async ({ page }) => {
+  const settingsRequest = page.waitForRequest((request) =>
+    request.url().endsWith('/api/v1/settings'),
+  );
+  await page.goto('/internal/gallery');
+  await page.getByRole('button', { name: 'Load settings in the browser' }).click();
+  await settingsRequest;
+  await expect(page.locator('output')).toHaveText(await readSiteName());
 });

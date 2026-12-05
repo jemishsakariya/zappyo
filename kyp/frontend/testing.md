@@ -84,6 +84,10 @@ release and nightly.
 ### Test data
 
 - Tests run against the real API with a seeded test database. No mocked API in Playwright.
+- The Playwright config reads the root `.env` (without `NODE_ENV`), so the tests reach the same database,
+  Redis and revalidation secret as the servers they start. When a test must change what the API serves
+  (until admin flows can be driven), it uses the helpers in `apps/web/tests/support/` and restores the
+  value in `finally`. Such a test runs in one project only, so parallel projects never fight over the data.
 - The seed has: a few categories with hues, about 30 published games across them, one draft game, one
   hidden game, one desktop-only game, one game with ads disabled, a collection, tags (one indexable, one
   not), CMS pages, blog posts, navigation and footer menus, homepage sections, ad placements using the

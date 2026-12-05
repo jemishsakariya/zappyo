@@ -183,7 +183,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 
 ### Data layer
 
-- [ ] **P1-FE-06 — API client and service layer**
+- [x] **P1-FE-06 — API client and service layer**
   - **Plan change (2026-12-05):** the backend serves navigation menus only from Phase 4
     (`GET /v1/navigation`, P4-FE-11 makes the menus dynamic). So this step adds the `settings` service only.
     Until Phase 4 the shell (P1-FE-11) draws its main nav and footer from one fixed list in
@@ -202,8 +202,29 @@ a typed API client, and proper not-found and error pages. No game features yet.
     `404`, `401`, `429`, `500` map to the right error types and keep the request id; the browser base URL
     is `/api` and the server base URL is the internal one; CSRF header is added only on state-changing
     methods.
+  - **Built (2026-12-05):** `services/api-client.ts` (`apiRequest(path, { schema, method, query, body,
+    cache, csrfToken, idempotencyKey })`; pure `buildRequest` and `buildApiUrl`; 10 s timeout on the
+    server), `services/api-errors.ts` (`ApiError` with `status`, `code`, `requestId`, `details`,
+    `retryAfterSeconds`; one class per status: 400, 401, 403, 404, 409, 429, 503, other 5xx; plus
+    `ApiContractError` and `ApiNetworkError`) and `services/settings.service.ts` (`getPublicSettings`, tag
+    `settings`, 1 h). The base URL comes from `#api-base-url` (package.json `imports`): the `react-server`
+    condition gives server components `api-base-url.server.ts` (config, server-only); client components
+    get `api-base-url.ts` (`/api`, and an error if called during server rendering). A first try with a
+    dynamic import of the config failed the build ("importing a module that depends on server-only"), which
+    is why the split is at the bundler. The home placeholder now shows the site name from the settings
+    (server component); the gallery has a "Load settings in the browser" button (client component). The
+    CSRF token is passed by the caller; the session hook that holds it arrives with player accounts.
+    Tests: unit — success parses; schema mismatch throws `ApiContractError` with the path, request id and
+    issue paths; 404, 401, 429, 500 and 503 map to their classes and keep `code`, `requestId` and
+    `Retry-After`; a non-JSON 502 keeps the header request id; a failed connection is `ApiNetworkError`;
+    browser base URL `/api`, server base URL from the config, the browser file refuses to run on the server;
+    CSRF and idempotency headers only on POST, PUT, PATCH, DELETE; the server `GET` with a policy uses
+    `force-cache` and the tags, without one `no-store`, the browser never sends Next.js cache options;
+    `getPublicSettings` types the result and surfaces a 503 as `ApiUnavailableError`; the home page renders
+    the site name. Playwright — the gallery's client component loads the settings through `/api/v1/settings`.
+    Checked in the build output: no browser chunk mentions the config, the internal URL or the secret.
 
-- [ ] **P1-FE-07 — Caching approach, cache tags and the revalidation endpoint**
+- [x] **P1-FE-07 — Caching approach, cache tags and the revalidation endpoint**
   - **Do:** Choose the Next.js 16 caching API for "static with on-demand refresh" and record it in
     [../routing-and-rendering.md](../routing-and-rendering.md) (and a decision record if the choice has
     trade-offs). Write `lib/cache-tags.ts` with a function per tag from the routing doc. Build
@@ -215,6 +236,23 @@ a typed API client, and proper not-found and error pages. No game features yet.
     tag, and not before.
   - **Tests:** unit — each tag helper returns the documented string. Playwright/integration — wrong or
     missing secret gets `401`; unknown tag gets `400`; a valid call refreshes a cached page.
+  - **Built (2026-12-05):** the choice is
+    [FE-0012](../decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md): pages render per request
+    (`await connection()` in the root layout), API data is kept in the tagged data cache, and the endpoint
+    calls `revalidateTag(tag, { expire: 0 })`. `lib/cache-tags.ts` (`cacheTags.*`, `isKnownCacheTag`,
+    `CACHE_LIFETIME_SECONDS`), `lib/revalidate.ts` (constant-time secret check on SHA-256 digests, body
+    schema, unknown tags refused before anything is refreshed, duplicates removed) and
+    `app/internal/revalidate/route.ts`. The contract (`X-Revalidate-Secret`, `RevalidateRequestSchema`,
+    `RevalidateResponseSchema`) is in `@zappyo/validation` for the worker too. The Playwright config now
+    reads the root `.env` (without `NODE_ENV`), and `tests/support/backend-state.ts` changes the stored site
+    name with `pg` and drops the API's Redis copy, as an admin save would. Tests: unit — every tag helper,
+    every built tag is known, malformed and unknown tags refused; the request schema; `secretsMatch`;
+    the handler refreshes known tags once, answers 401 (missing or wrong secret) and 400 (unknown tag, bad
+    JSON, no tags, empty list) without refreshing. Playwright — 401 without or with a wrong secret, 400
+    with `unknownTags`, 405 for GET; and the cache test (Desktop Chromium only, it changes shared data):
+    after the stored site name changes the page still shows the old name, the endpoint answers
+    `{ refreshed: ['settings'] }`, and the next load shows the new name; the original is restored. Checked
+    in the build output: every route is dynamic and the build calls no API.
 
 - [ ] **P1-FE-08 — Route helpers**
   - **Do:** Write `lib/routes.ts`: one function per public URL in the routing doc, the reserved slug list,
@@ -317,6 +355,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-06 and P1-FE-07 done: API client, typed errors, settings service, cache tags and `/internal/revalidate`. Caching choice recorded in FE-0012 (per-request pages over the tagged data cache). |
 | 2026-12-05 | P1-FE-05 done: base components and the gallery; FE-0010 (`--danger`) and FE-0011 (text links underlined). Plan change: the gallery is switched by `WEB_ENABLE_GALLERY` instead of left out of the build. |
 | 2026-12-05 | P1-FE-04 done: self-hosted fonts from npm with `next/font/local`, base rules, type-scale utilities. |
 | 2026-12-05 | P1-FE-03 done: tokens in `packages/ui`; decision FE-0009 re-tunes the alternative accents for contrast. |
