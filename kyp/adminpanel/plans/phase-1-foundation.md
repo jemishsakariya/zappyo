@@ -82,7 +82,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     working, framing refused, `robots.txt` disallows all. The sign-in screen joins the header list in
     P1-AD-05.
 
-- [ ] **P1-AD-03 — Typed API client**
+- [x] **P1-AD-03 — Typed API client**
   - **Do:** Build the one fetch wrapper: same-origin `/api/v1/admin/…`, cookies included, `X-CSRF-Token` on
     state-changing methods, unwrap `{ data, meta }`, throw `ApiError` (code, message, details, requestId,
     status), signal on `401`. Types come from `@zappyo/validation`.
@@ -92,6 +92,18 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Tests:** unit — CSRF header only on `POST/PATCH/PUT/DELETE`; success unwrapping; error parsing for
     `400`, `403`, `409`, `422`, `500`; `401` triggers the unauthenticated signal; a non-JSON error body still
     produces a safe `ApiError`.
+  - **Built (2026-12-05):** `services/api-client.ts` — `createApiClient({ baseUrl, fetch })` and the one
+    browser instance `apiClient` (base `/api/v1/admin`, `credentials: 'same-origin'`, `cache: 'no-store'`).
+    Methods: `get` (returns `data`), `list` (returns `{ data, meta }`), `send(method, path, schema)` and
+    `sendWithoutData(method, path)` for changes. Every answer is checked against the shared Zod schema.
+    The CSRF token is set by the session provider (`setCsrfToken`), read from `GET …/auth/session` when
+    the client has none, and refreshed once after `403 CSRF_FAILED` without retrying the change
+    (security.md section 6); `refreshCsrfToken()` is for after sign-in. `onUnauthenticated(listener)`
+    fires on `401 UNAUTHENTICATED` only (not on a wrong password). `services/api-error.ts` — one
+    `ApiError` (status, code, message, details, requestId, retryAfterSeconds) with two client codes,
+    `NETWORK_ERROR` and `UNEXPECTED_RESPONSE` (non-JSON body or wrong shape: a generic message and the
+    `X-Request-Id` header). Tests: unit — everything listed above plus `Retry-After`, the lazy and
+    refreshed CSRF token, schema mismatch, network failure and the query string builder.
 
 - [ ] **P1-AD-04 — Server-state setup**
   - **Do:** Add the query client with defaults (stale time, retry safe reads only, no retry for writes) and
@@ -309,5 +321,6 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-03 done: the typed API client. (Its docs landed in the commit after the code.) |
 | 2026-12-05 | P1-AD-02 done: enforced nonce CSP, noindex everywhere, robots.txt. Admin browser tests live in `apps/admin/tests/`. |
 | 2026-12-05 | P1-AD-01 done: the admin app skeleton. The `/api` rewrite is behind `ADMIN_API_REWRITE` so production builds never forward. |

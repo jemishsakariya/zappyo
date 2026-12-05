@@ -13,8 +13,13 @@ you can read any screen.
   - calls the same origin under `/api/v1/admin/…`, with cookies included;
   - adds the `X-CSRF-Token` header to every `POST`, `PATCH`, `PUT` and `DELETE`;
   - unwraps `{ data, meta }` on success;
-  - turns `{ error }` into a thrown `ApiError` with `code`, `message`, `details`, `requestId` and `status`;
-  - on `401 UNAUTHENTICATED`, sends the user to the login screen and remembers where they were.
+  - turns `{ error }` into a thrown `ApiError` with `code`, `message`, `details`, `requestId` and `status`
+    (plus `NETWORK_ERROR` and `UNEXPECTED_RESPONSE` for answers that never reached an API error body);
+  - on `401 UNAUTHENTICATED`, signals the session layer, which opens the **Sign in again** dialog on top of
+    the page (roles-and-permissions.md section 7).
+- Reads use `apiClient.get(path, ItemSchema)` or `apiClient.list(path, ItemSchema, { query })`; changes use
+  `apiClient.send('PATCH', path, ItemSchema, { body })` or `apiClient.sendWithoutData('DELETE', path)`.
+  Paths start after `/api/v1/admin`.
 - **Responses are typed from the shared Zod schemas** in `@zappyo/validation`. Never write a response type by hand.
 - **Server state lives in the query cache** (see
   [AD-0007](./decisions/AD-0007-tanstack-query-for-server-state.md)). Do not copy server data into `useState`.
