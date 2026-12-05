@@ -162,14 +162,16 @@ toggle, login state) are small client islands.
 
 | Case | Result |
 |---|---|
-| The slug does not exist, or the item is not published | `notFound()` → the 404 page with a real `404` status |
+| The slug does not exist, or the item is not published | `notFound()` → the 404 page with a real `404` status. The page checks this before anything streams ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md)) |
 | A page number beyond the last page | `404` |
-| The API is down or answers `5xx` | The route `error.tsx`: a friendly message and "Try again". Status `500`. Cached pages keep being served while they exist. |
+| The API is down or answers `5xx` | `app/error.tsx` inside the shell: "Something went wrong", no details, and "Try again" (Next.js `retry`, which fetches the page again). Status `500`. Cached data keeps being served while it exists; the shell itself falls back to the built-in brand and theme. |
 | A JavaScript error in an island | That island's error boundary. The rest of the page stays usable. |
-| An error in the root layout | `global-error.tsx`: a minimal page with no dependencies |
+| An error in the root layout | `global-error.tsx`: a minimal page with its own `<html>`, styles and fonts, the dark theme, and no data |
 
-The 404 page keeps the shell, says the page was not found in plain words, and offers a search box and links
-to popular games. It is `noindex`.
+The 404 page keeps the shell, says the page was not found in plain words, and offers a search box, a link
+home and (from Phase 3) links to popular games. It is `noindex`. Outside production every page is
+`noindex, nofollow`: a page that sets its own robots rule builds it with `robotsFor` (`lib/robots.ts`), so
+it cannot undo that.
 
 A draft, hidden, scheduled or archived game returns exactly the same 404 as a game that never existed.
 

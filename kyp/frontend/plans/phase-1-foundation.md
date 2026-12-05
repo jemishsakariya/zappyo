@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | In progress — every step done; waiting for CI (P1-PL-08) and the phase review (P1-PL-11) |
 | **Area** | Frontend |
 | **Depends on** | Platform steps of [the Phase 1 overview](../../plans/phase-1-foundation.md) (monorepo, tooling, Docker). Backend Phase 1 for the health and public settings resources. (The navigation resource, `GET /v1/navigation`, is backend Phase 4: see the note under P1-FE-06.) |
 | **Last updated** | 2026-12-05 |
@@ -381,7 +381,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
     followed; the skip link is the first Tab stop and focuses `<main>`; axe in both themes; screenshots in
     both themes (gallery screenshots updated on purpose: it now sits in the shell).
 
-- [ ] **P1-FE-12 — System pages and a placeholder home**
+- [x] **P1-FE-12 — System pages and a placeholder home**
   - **Do:** Build `not-found.tsx` (real 404 status, search box, link home, `noindex`), `error.tsx` with
     "Try again", `global-error.tsx`, and a route-level `loading.tsx` pattern with skeletons. Add a
     placeholder home page that shows the shell and a short "coming soon" block, set to `noindex`.
@@ -391,6 +391,27 @@ a typed API client, and proper not-found and error pages. No game features yet.
     without a stack trace; non-production environments send `noindex`.
   - **Tests:** Playwright — unknown URL gives status 404 and the page; a forced error shows the error page
     and "Try again" recovers; no stack trace text in the HTML; `noindex` present outside production.
+  - **Plan change (2026-12-05):** no route-level `loading.tsx`. Its fallback starts the response with
+    status 200, so a page under it that calls `notFound()` could no longer answer 404. The pattern instead:
+    decide "not found" first, then `<Suspense>` with a same-size skeleton around slow blocks (`GridSkeleton`,
+    [FE-0013](../decisions/FE-0013-real-404-before-streaming.md)).
+  - **Built (2026-12-05):** `app/not-found.tsx` (inside the shell: "We couldn't find that page", link home,
+    a second search box named "Find a game"; Phase 3 adds popular games), `app/error.tsx` ("Something went
+    wrong", no details, "Try again" calls Next.js `retry`), `app/global-error.tsx` (own `<html>`, styles and
+    fonts, dark theme, no data), `components/page-skeleton.tsx` (`GridSkeleton`), and the placeholder home
+    (coming-soon block with the site name and tagline from the settings). The root layout's
+    `generateMetadata` gives the title (site name, with a `%s | {siteName}` template) and robots;
+    `lib/robots.ts` (`robotsFor`) makes every page `noindex, nofollow` outside production even when the
+    page sets its own rule; home and 404 are `noindex` everywhere. State blocks gained `titleLevel` (an `h1`
+    when the block is the page). For the tests, `/internal/gallery/error-check` fails while a cookie is set
+    (gallery-gated, never in production). The gallery lost `force-dynamic`, which FE-0012 forbids.
+    Tests: unit — `robotsFor` in and outside production; component — the error page hides the error text
+    and "Try again" retries; `GridSkeleton` is a named busy region with the asked number of tiles; the home
+    placeholder has one `h1`; state blocks' heading level; the search box landmark name. Playwright —
+    unknown URL: status 404, the page inside the shell, search box, link home, robots `noindex`, axe clean;
+    a failing page: status 500, the error page inside the shell, no error text, no stack lines, no
+    `node_modules` paths in the HTML, and "Try again" recovers once the failure stops; home has the site
+    name as title and `noindex, nofollow` outside production.
 
 ## Testing summary
 
@@ -405,9 +426,9 @@ a typed API client, and proper not-found and error pages. No game features yet.
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All steps ticked.
+- [ ] All tests listed above pass in CI. (They pass locally on Desktop and Phone Chromium; CI is P1-PL-08.)
+- [x] Lint and type-check pass.
 - [ ] The shell looks like the prototype in dark and is correct in light.
 - [ ] kyp docs updated (see below).
 
@@ -432,6 +453,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-12 done: 404, error and global error pages, placeholder home, noindex outside production. Plan change: no route-level `loading.tsx` (FE-0013). All frontend steps are done; the definition of done waits for CI (P1-PL-08) and the phase review (P1-PL-11). |
 | 2026-12-05 | P1-FE-11 done: the site shell with the fixed default menus. Sidebar categories move to P3-FE-06; "Log in" waits for the registration setting (P3-FE-15). |
 | 2026-12-05 | P1-FE-10 fix: Radix dialog `<style>` elements carry the nonce (`StyleNonce`, `get-nonce`). |
 | 2026-12-05 | P1-FE-10 done: security headers and a report-only, nonce-based CSP sent from `proxy.ts`. The website now reads `STORAGE_MEDIA_PUBLIC_BASE_URL` for `img-src`; Zod runs without `eval` in the browser. |

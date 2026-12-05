@@ -12,6 +12,8 @@ export type ErrorStateProps = {
   onRetry?: () => void;
   retryLabel?: string;
   className?: string;
+  /** 1 when the error is the whole page. */
+  titleLevel?: 1 | 2;
 };
 
 /** What a block shows when its data failed to load. Never shows a stack trace or a bare error code. */
@@ -21,6 +23,7 @@ export function ErrorState({
   onRetry,
   retryLabel = 'Try again',
   className,
+  titleLevel,
 }: ErrorStateProps): JSX.Element {
   const action =
     onRetry === undefined ? undefined : (
@@ -35,6 +38,7 @@ export function ErrorState({
       description={description}
       action={action}
       className={className}
+      titleLevel={titleLevel}
     />
   );
 }

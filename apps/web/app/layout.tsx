@@ -8,13 +8,24 @@ import { StyleNonce, ToastProvider } from '@zappyo/ui';
 import { DEFAULT_NAVIGATION, loadBrand, SidebarScript, SiteShell } from '@/features/navigation';
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
+import { robotsFor } from '@/lib/robots';
 import { NONCE_HEADER } from '@/lib/security-headers';
 
 import '@/styles/globals.css';
 
-export const metadata: Metadata = {
-  title: 'Zappyo',
-};
+/**
+ * The defaults every page starts from. Only production allows indexing (`WEB_ALLOW_INDEXING`); every
+ * other environment tells search engines `noindex, nofollow` on every page (pages that set their own
+ * robots rule use `robotsFor` too). Phase 4 adds the title
+ * template and descriptions from the SEO settings.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await loadBrand();
+  return {
+    title: { default: brand.siteName, template: `%s | ${brand.siteName}` },
+    robots: robotsFor({ index: true, follow: true }),
+  };
+}
 
 type RootLayoutProps = {
   children: ReactNode;

@@ -15,8 +15,8 @@ to build next. Code and `kyp` must always tell the same story.
 > (P1-BE-21), and the session cleanup job (P1-BE-23): every backend step is done. Website: the `apps/web`
 > skeleton, its test and lint tooling, the design tokens, fonts and global styles, the base components and
 > gallery, the API client and cache tags, route helpers, the theme switch, and the security headers with a
-> report-only CSP, and the site shell: header, sidebar, phone drawer and footer (P1-FE-01 to 11). Next: the
-> system pages and a placeholder home (P1-FE-12).
+> report-only CSP, the site shell (header, sidebar, phone drawer, footer), and the 404, error and
+> placeholder home pages (P1-FE-01 to 12: every website step). Next: the admin panel (P1-AD-01).
 
 ---
 

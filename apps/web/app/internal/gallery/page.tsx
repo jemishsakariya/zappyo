@@ -35,8 +35,6 @@ import { InteractiveDemos } from './_parts/interactive-demos';
  * never the case in production. Hrefs here are examples.
  */
 
-export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {
   title: 'Component gallery · Zappyo',
   robots: { index: false, follow: false },

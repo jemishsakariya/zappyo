@@ -10,6 +10,8 @@ export type StateBlockProps = {
   /** `alert` for an error block, so screen readers announce it. */
   role?: 'alert' | undefined;
   className?: string | undefined;
+  /** 1 when the block is the whole page (the 404 and error pages); 2 inside a page. */
+  titleLevel?: 1 | 2 | undefined;
 };
 
 /** The dashed, centred block used by the empty and error states (ui-ux-design-system.md 8). */
@@ -19,7 +21,9 @@ export function StateBlock({
   action,
   role,
   className,
+  titleLevel = 2,
 }: StateBlockProps): JSX.Element {
+  const Title = titleLevel === 1 ? 'h1' : 'h2';
   return (
     <div
       role={role}
@@ -28,7 +32,7 @@ export function StateBlock({
         className,
       )}
     >
-      <h2 className="text-title-empty text-ink">{title}</h2>
+      <Title className="text-title-empty text-ink">{title}</Title>
       <p className="max-w-95 text-body text-mute">{description}</p>
       {action === undefined ? null : <div className="mt-2">{action}</div>}
     </div>

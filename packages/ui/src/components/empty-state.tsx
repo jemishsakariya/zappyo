@@ -10,6 +10,8 @@ export type EmptyStateProps = {
   /** One Accent button (size `lg`), usually a link such as "Browse all games". */
   action?: ReactNode;
   className?: string;
+  /** 1 when the block is the whole page (the 404 page). */
+  titleLevel?: 1 | 2;
 };
 
 /** What a list shows when it has nothing in it. */

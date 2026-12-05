@@ -24,6 +24,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0010](./FE-0010-danger-colour-for-errors.md) | A `--danger` token for errors | Accepted |
 | [FE-0011](./FE-0011-text-links-are-always-underlined.md) | Links inside text are always underlined | Accepted |
 | [FE-0012](./FE-0012-dynamic-pages-over-a-tagged-data-cache.md) | Pages render per request; API data is kept in the tagged Next.js data cache | Accepted |
+| [FE-0013](./FE-0013-real-404-before-streaming.md) | A page decides "not found" before it streams; no route-level `loading.tsx` where a page can 404 | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

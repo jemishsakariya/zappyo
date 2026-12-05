@@ -45,7 +45,8 @@ apps/web/
 │   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
 │   └── internal/                 Server-only endpoints called by our own systems
 │       ├── health/route.ts       Health check for Docker and the proxy
-│       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true)
+│       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true);
+│       │                         error-check/ fails on purpose for the error-page tests
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
@@ -73,6 +74,7 @@ apps/web/
 │   └── analytics/                Event client
 │
 ├── components/                   Small pieces shared by several features of this app only
+│   └── page-skeleton.tsx         GridSkeleton: the Suspense fallback for game grids (FE-0013)
 ├── hooks/                        Hooks shared by several features of this app only
 ├── services/                     The typed API client and one file per API resource
 │   ├── api-client.ts             The only place that calls fetch

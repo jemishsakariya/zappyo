@@ -180,6 +180,14 @@ describe('states', () => {
     expect(retries).toBe(1);
   });
 
+  it('state blocks use an h2 inside a page and an h1 when they are the whole page', () => {
+    const { unmount } = render(<EmptyState title="Nothing here" description="Try later." />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Nothing here' })).toBeDefined();
+    unmount();
+    render(<ErrorState title="Something went wrong" description="Try again." titleLevel={1} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' })).toBeDefined();
+  });
+
   it('KeyCap shows the key and what it does', () => {
     render(<KeyCap keys="Space" action="Jump" />);
     expect(screen.getByText('Space').tagName).toBe('KBD');

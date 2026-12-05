@@ -7,10 +7,15 @@ import { SearchBox } from './search-box';
 describe('SearchBox', () => {
   it('is a search form that sends q to /search', () => {
     render(<SearchBox />);
-    const form = screen.getByRole('search');
+    const form = screen.getByRole('search', { name: 'Site search' });
     expect(form.getAttribute('action')).toBe('/search');
     expect(form.getAttribute('method')).toBe('get');
     expect(screen.getByRole('searchbox', { name: 'Search games' }).getAttribute('name')).toBe('q');
+  });
+
+  it('takes another landmark name when a page has a second search box', () => {
+    render(<SearchBox label="Find a game" />);
+    expect(screen.getByRole('search', { name: 'Find a game' })).toBeDefined();
   });
 
   it('shows Clear only with text, and Clear empties the box and keeps focus in it', async () => {

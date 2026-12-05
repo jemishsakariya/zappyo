@@ -115,11 +115,11 @@ Every data-driven block has **loading, success, empty and error** states. In the
 
 | State | How |
 |---|---|
-| Loading | `loading.tsx` for a route, or `<Suspense fallback={<…Skeleton />}>` around a slow block |
+| Loading | `<Suspense fallback={<…Skeleton />}>` around a slow block, after the page has decided it exists (`GridSkeleton` for game grids). No route-level `loading.tsx` where a page can 404: it would turn the 404 into a `200` ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md)) |
 | Success | The component |
 | Empty | The component checks for an empty list and renders `EmptyState` |
 | Error | `error.tsx` for a route; an error boundary or an inline `ErrorState` with "Try again" for a block |
-| Not found | `notFound()` → `not-found.tsx`, with a real 404 status |
+| Not found | `notFound()` → `not-found.tsx`, with a real 404 status, called before anything streams |
 
 A block that is not essential (ads, "More like this", "Popular right now") must fail quietly: if it breaks,
 the rest of the page still works.

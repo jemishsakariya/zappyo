@@ -9,13 +9,19 @@ import { routes } from '@/lib/routes';
  * The header search (ui-ux-design-system.md 7.1): a real form that sends `q` to `/search`, so it works
  * before the page's JavaScript has loaded. The focus ring is drawn on the pill, not the bare input.
  */
-export function SearchBox(): JSX.Element {
+type SearchBoxProps = {
+  /** Names the search landmark; a page with a second search box gives it its own name. */
+  readonly label?: string;
+};
+
+export function SearchBox({ label = 'Site search' }: SearchBoxProps): JSX.Element {
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
 
   return (
     <form
       role="search"
+      aria-label={label}
       action={routes.search()}
       method="get"
       className="flex h-11 w-full max-w-130 items-center gap-2.5 rounded-pill bg-surf2 pr-1.5 pl-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-acc"
