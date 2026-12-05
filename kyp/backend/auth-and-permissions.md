@@ -186,6 +186,19 @@ account only, so a Redis flush or restart unlocks nobody (`apps/api/src/modules/
 
 Tokens are single-use and stored hashed. A reset never bypasses two-factor for admins.
 
+How it is built (`apps/api/src/modules/admin-auth/password.*`):
+
+- Forgot: limited per IP and per email. Only an active account with a password gets a link; an invited
+  admin is sent a new invite by an admin instead ("Resend invite"). A new link removes the older unused
+  ones. The email is queued without waiting, so the answer does not depend on the queue.
+- Reset: the token is claimed inside the transaction that saves the password, so of two requests with the
+  same token only one wins. Saving a password also clears the lockout and removes every other unused
+  reset and invite token. All sessions end; no session is started.
+- Change: needs the current password (a wrong one counts toward the lockout). Other sessions end and this
+  session gets a new token with the same expiry (`sessions.renewToken`).
+- Audit: `auth.password.reset_requested`, `auth.password.reset`, `auth.invite.accepted`,
+  `auth.password.changed`, `auth.password.change_failed`.
+
 ## 10. Permissions
 
 A permission is one allowed action, written `resource.action`. This list is fixed in code and seeded into
@@ -283,7 +296,7 @@ permissions but cannot be deleted. Super Admin always has every permission, and 
   saved. A change to a role's permissions keeps sessions open but drops their cached copies, so every
   holder's next request uses the new permissions.
 - An invite creates the account without a password and a 72-hour `INVITE` token; the link is
-  `ADMIN_ORIGIN/reset-password?token=…` (P1-BE-20 adds the page's API and the email).
+  `ADMIN_ORIGIN/reset-password?token=…`, sent by email (section 9). "Resend invite" replaces the link.
 - Every change is audit-logged in its own transaction (`admin_users.*`, `roles.*`).
 
 ### How a route declares its permission

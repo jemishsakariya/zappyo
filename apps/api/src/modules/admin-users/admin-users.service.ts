@@ -10,6 +10,8 @@
  * - A role or status change, and a two-factor reset, end every session of that admin after the change is
  *   saved, so the next request uses the new rights.
  * - Every change is audit-logged in its own transaction.
+ * - The invite email is queued after the account is saved. If the queue cannot be reached the account
+ *   still exists (status `INVITED`): the error is logged and "Resend invite" sends a new link.
  */
 import {
   isUniqueConstraintError,
@@ -22,11 +24,14 @@ import {
   type AdminUser,
   type CreateAdminUserBody,
   type ListAdminUsersQuery,
+  type SendEmailPayload,
 } from '@zappyo/validation';
+import type { Logger } from 'pino';
 
 import type { AuditAction, AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import { generateToken, sha256Hex } from '../../common/crypto/index.js';
+import type { EmailOutbox } from '../../common/email/index.js';
 import {
   BusinessRuleError,
   ConflictError,
@@ -40,8 +45,7 @@ import type { Clock } from '../../common/time/clock.js';
 import type { AdminSessionService } from '../admin-auth/index.js';
 import { permissionKeysOf, toAdminUser } from './admin-users.mapper.js';
 import type { AdminUserRow, AdminUsersRepository, Database } from './admin-users.repository.js';
-import { listChanges, permissionsMissing } from './admin-users.rules.js';
-import type { InviteSender } from './invite-sender.js';
+import { adminStatusOf, listChanges, permissionsMissing } from './admin-users.rules.js';
 import type { RoleRow, RolesRepository } from './roles.repository.js';
 
 const INVITE_LIFETIME_MS = 72 * 60 * 60 * 1000;
@@ -73,6 +77,12 @@ export interface AdminUsersService {
     adminUserId: string,
     context: RequestContext,
   ): Promise<AdminUser>;
+  /** A new invite link for an admin who has not set a password yet; the old link stops working. */
+  resendInvite(
+    actor: AdminSessionContext,
+    adminUserId: string,
+    context: RequestContext,
+  ): Promise<AdminUser>;
 }
 
 export interface AdminUsersServiceDependencies {
@@ -81,7 +91,8 @@ export interface AdminUsersServiceDependencies {
   roles: RolesRepository;
   sessions: AdminSessionService;
   audit: AuditLog;
-  inviteSender: InviteSender;
+  emailOutbox: EmailOutbox;
+  logger: Logger;
   adminOrigin: string;
   clock: Clock;
 }
@@ -109,10 +120,37 @@ export function createAdminUsersService({
   roles,
   sessions,
   audit,
-  inviteSender,
+  emailOutbox,
+  logger,
   adminOrigin,
   clock,
 }: AdminUsersServiceDependencies): AdminUsersService {
+  /** Store a new invite token (older unused ones stop working) and build the email that carries it. */
+  async function createInvite(
+    transaction: Transaction,
+    admin: AdminUserRow,
+  ): Promise<SendEmailPayload> {
+    const token = generateToken();
+    const expiresAt = new Date(clock.now().getTime() + INVITE_LIFETIME_MS);
+    const invite = await repository.replaceInvite(transaction, {
+      adminUserId: admin.id,
+      tokenHash: sha256Hex(token),
+      expiresAt,
+    });
+    const inviteUrl = new URL('/reset-password', adminOrigin);
+    inviteUrl.searchParams.set('token', token);
+    return {
+      template: 'admin-invite',
+      to: admin.email,
+      dedupeKey: `admin-invite:${invite.id}`,
+      variables: {
+        displayName: admin.displayName,
+        inviteUrl: inviteUrl.toString(),
+        expiresAt: expiresAt.toISOString(),
+      },
+    };
+  }
+
   async function loadAdmin(client: Database, adminUserId: string): Promise<AdminUserRow> {
     const admin = await repository.findById(client, adminUserId);
     if (admin === null) {
@@ -188,11 +226,7 @@ export function createAdminUsersService({
     },
 
     async invite(actor, { email, displayName, roleIds }, context) {
-      const now = clock.now();
-      const token = generateToken();
-      const expiresAt = new Date(now.getTime() + INVITE_LIFETIME_MS);
-
-      const created = await runInTransaction(database, async (transaction) => {
+      const { created, inviteEmail } = await runInTransaction(database, async (transaction) => {
         const roleRows = await loadRoles(transaction, roleIds);
         requirePermissionsOf(
           actor,
@@ -208,11 +242,7 @@ export function createAdminUsersService({
           }
           throw error;
         }
-        await repository.replaceInvite(transaction, {
-          adminUserId: admin.id,
-          tokenHash: sha256Hex(token),
-          expiresAt,
-        });
+        const inviteEmail = await createInvite(transaction, admin);
         await audit.record(
           {
             adminUserId: actor.adminUserId,
@@ -225,18 +255,17 @@ export function createAdminUsersService({
           },
           transaction,
         );
-        return admin;
+        return { created: admin, inviteEmail };
       });
 
-      const inviteUrl = new URL('/reset-password', adminOrigin);
-      inviteUrl.searchParams.set('token', token);
-      await inviteSender.send({
-        adminUserId: created.id,
-        email: created.email,
-        displayName: created.displayName,
-        inviteUrl: inviteUrl.toString(),
-        expiresAt,
-      });
+      try {
+        await emailOutbox.send(inviteEmail, { requestId: context.requestId });
+      } catch (error) {
+        logger.error(
+          { err: error, adminUserId: created.id },
+          'the invite email could not be queued; "Resend invite" sends a new one',
+        );
+      }
       return toAdminUser(created);
     },
 
@@ -355,6 +384,35 @@ export function createAdminUsersService({
       });
       await sessions.endAllOf(adminUserId);
       return toAdminUser(after);
+    },
+
+    async resendInvite(actor, adminUserId, context) {
+      const { admin, inviteEmail } = await runInTransaction(database, async (transaction) => {
+        const found = await loadAdmin(transaction, adminUserId);
+        await requireCanManage(transaction, actor, found);
+        if (adminStatusOf(found) !== 'INVITED') {
+          throw new BusinessRuleError(
+            'BUSINESS_RULE_FAILED',
+            'Only an active admin who has not set a password yet can get a new invite.',
+          );
+        }
+        const email = await createInvite(transaction, found);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'admin_users.invite_resent',
+            entityType: 'admin_user',
+            entityId: adminUserId,
+            summary: `Sent a new invite to ${found.displayName}`,
+            context,
+          },
+          transaction,
+        );
+        return { admin: found, inviteEmail: email };
+      });
+      // Here the admin asked for the email, so a queue failure is their answer (503).
+      await emailOutbox.send(inviteEmail, { requestId: context.requestId });
+      return toAdminUser(admin);
     },
   };
 }

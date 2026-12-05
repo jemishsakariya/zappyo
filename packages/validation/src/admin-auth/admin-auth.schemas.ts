@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { EmailSchema } from '../common/email.js';
 import { IdSchema } from '../common/ids.js';
+import { AdminNewPasswordSchema } from '../common/passwords.js';
 import { PermissionKeySchema } from '../permissions/permissions.js';
 
 /** Passwords are limited to 128 characters (kyp/backend/auth-and-permissions.md section 2). */
@@ -83,3 +84,28 @@ export const RegenerateRecoveryCodesBodySchema = z.object({
 
 export type TotpEnrolment = z.infer<typeof TotpEnrolmentSchema>;
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
+
+// ── Passwords ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** `POST …/password/forgot`. The answer is always the same, whether the email exists or not. */
+export const ForgotPasswordBodySchema = z.object({ email: EmailSchema });
+
+/** `POST …/password/reset`: the token from the reset or invite link, and the new password. */
+export const ResetPasswordBodySchema = z.object({
+  token: z.string().min(20).max(200),
+  password: AdminNewPasswordSchema,
+});
+
+/** `POST …/password/change`. */
+export const ChangePasswordBodySchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password.').max(PASSWORD_MAX_LENGTH),
+  newPassword: AdminNewPasswordSchema,
+});
+
+/** The answer to `POST …/password/forgot`: the same text whether the email has an account or not. */
+export const ForgotPasswordResultSchema = z.object({ message: z.string() });
+
+export type ForgotPasswordResult = z.infer<typeof ForgotPasswordResultSchema>;
+export type ForgotPasswordBody = z.infer<typeof ForgotPasswordBodySchema>;
+export type ResetPasswordBody = z.infer<typeof ResetPasswordBodySchema>;
+export type ChangePasswordBody = z.infer<typeof ChangePasswordBodySchema>;

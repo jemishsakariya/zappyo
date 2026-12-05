@@ -12,10 +12,13 @@ import { UnrecoverableError } from 'bullmq';
 import type { Logger } from 'pino';
 import type { z } from 'zod';
 
+import type { EmailTransport } from '../email/transport.js';
+
 /** What the worker gives every job. */
 export interface JobServices {
   logger: Logger;
   database: DatabaseClient;
+  email: EmailTransport;
   now: () => Date;
 }
 

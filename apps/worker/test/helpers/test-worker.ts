@@ -19,6 +19,21 @@ import { afterAll, inject } from 'vitest';
 import type { z } from 'zod';
 
 import { createLogger } from '../../src/common/logger/logger.js';
+import type { EmailTransport, OutgoingEmail } from '../../src/email/transport.js';
+
+/** An email transport that keeps every email in memory. */
+export function captureEmails(): { transport: EmailTransport; sent: OutgoingEmail[] } {
+  const sent: OutgoingEmail[] = [];
+  return {
+    sent,
+    transport: {
+      send(email) {
+        sent.push(email);
+        return Promise.resolve();
+      },
+    },
+  };
+}
 
 export interface CapturedLogger {
   logger: Logger;

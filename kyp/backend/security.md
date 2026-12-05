@@ -79,11 +79,11 @@ verifier is one small module so the provider can be swapped. The secret key is a
 Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 
 - [x] argon2id for passwords; hashes carry their parameters.
-- [ ] Session, CSRF, reset, invite and recovery values stored hashed.
+- [x] Session, CSRF, reset, invite and recovery values stored hashed.
 - [x] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
 - [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
 - [x] A request from a game-host `Origin` is refused even with a valid session cookie.
-- [ ] Token rotated after two-factor and after a password change.
+- [x] Token rotated after two-factor and after a password change.
 - [x] Admin two-factor required; pending sessions can reach only two-factor routes.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
 - [x] Same response and timing for unknown email, wrong password and locked account.
@@ -162,7 +162,10 @@ most of them (a failed sign-in, a wrong code) change nothing, so they are writte
 without a transaction. Built so far: `auth.login.succeeded` (after two-factor), `auth.login.failed` (with
 the reason: `unknown-email`, `no-password-yet`, `disabled`, `locked`, `wrong-password`; the typed email is
 never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.recovery_codes.regenerated`,
-`auth.account.locked`, `auth.logout`, `auth.session.ended`. The list of actions is `AUDIT_ACTIONS`.
+`auth.account.locked`, `auth.logout`, `auth.session.ended`, `auth.password.reset_requested`,
+`auth.password.reset`, `auth.password.changed`, `auth.password.change_failed`, `auth.invite.accepted`, and
+the account changes `admin_users.*` (including `admin_users.invite_resent`) and `roles.*`. The list of
+actions is `AUDIT_ACTIONS`.
 
 | Always logged | Examples |
 |---|---|

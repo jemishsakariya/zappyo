@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { useTestDatabase } from '#test/helpers/test-database.js';
-import { captureLogger } from '#test/helpers/test-worker.js';
+import { captureEmails, captureLogger } from '#test/helpers/test-worker.js';
 
 import { cleanupExpiredSessionsJob } from './cleanup-expired-sessions.job.js';
 
@@ -21,7 +21,12 @@ async function run(): Promise<void> {
       data: { payload: {}, requestId: null },
       attemptsMade: 0,
     },
-    { logger: captureLogger().logger, database: database.client, now: () => NOW },
+    {
+      logger: captureLogger().logger,
+      database: database.client,
+      email: captureEmails().transport,
+      now: () => NOW,
+    },
     new AbortController().signal,
   );
 }

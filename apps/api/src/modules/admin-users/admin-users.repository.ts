@@ -39,11 +39,11 @@ export interface AdminUsersRepository {
     transaction: Transaction,
     admin: { email: string; displayName: string; roleIds: readonly string[] },
   ): Promise<AdminUserRow>;
-  /** Remove the admin's unused invites and store a new one. */
+  /** Remove the admin's unused invites and store a new one. Returns the new invite's id. */
   replaceInvite(
     transaction: Transaction,
     invite: { adminUserId: string; tokenHash: string; expiresAt: Date },
-  ): Promise<void>;
+  ): Promise<{ id: string }>;
   /**
    * Change the account if it still has the `updatedAt` the caller read. `false` when someone else
    * changed it first.
@@ -138,8 +138,9 @@ export function createAdminUsersRepository(database: DatabaseClient): AdminUsers
       await transaction.adminAuthToken.deleteMany({
         where: { adminUserId, purpose: 'INVITE', usedAt: null },
       });
-      await transaction.adminAuthToken.create({
+      return transaction.adminAuthToken.create({
         data: { adminUserId, purpose: 'INVITE', tokenHash, expiresAt },
+        select: { id: true },
       });
     },
 

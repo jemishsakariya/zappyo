@@ -105,6 +105,23 @@ export function registerAdminUsersRoutes(
     });
   }
 
+  app.post('/v1/admin/admin-users/:adminUserId/resend-invite', {
+    config: { permission: 'admin-users.manage' },
+    schema: {
+      summary: 'Email a new invite link to an admin who has not set a password yet',
+      tags: TAGS,
+      params: AdminUserParamsSchema,
+      response: { 200: dataOf(AdminUserSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.resendInvite(
+        requireAdminSession(request),
+        request.params.adminUserId,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
   app.post('/v1/admin/admin-users/:adminUserId/reset-totp', {
     config: { permission: 'admin-users.manage' },
     schema: {

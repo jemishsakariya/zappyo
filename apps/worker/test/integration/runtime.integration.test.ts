@@ -11,6 +11,7 @@ import { registerSchedules } from '#src/common/scheduler.js';
 import { DEFAULT_CONCURRENCY } from '#src/config/config.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import {
+  captureEmails,
   captureLogger,
   useTestQueues,
   waitForState,
@@ -43,7 +44,12 @@ function runtimeWith(
   return createWorkerRuntime({
     redisUrl: queues.redisUrl,
     prefix: queues.prefix,
-    services: { logger: captured.logger, database: database.client, now: () => new Date() },
+    services: {
+      logger: captured.logger,
+      database: database.client,
+      email: captureEmails().transport,
+      now: () => new Date(),
+    },
     jobs,
     concurrency: DEFAULT_CONCURRENCY,
     shutdownTimeoutMs,

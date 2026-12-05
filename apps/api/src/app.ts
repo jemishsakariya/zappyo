@@ -5,6 +5,7 @@
  */
 import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
+import { queuePrefixOf } from '@zappyo/validation';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
@@ -19,12 +20,14 @@ import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
 import { createIpHasher, secretBoxFromConfig } from './common/crypto/index.js';
+import { createQueueEmailOutbox, type EmailOutbox } from './common/email/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
 import { registerResponseHeaders } from './common/http/security-headers.js';
 import { createProxyTrust } from './common/http/trusted-proxies.js';
 import { registerOpenApi } from './common/openapi/openapi.js';
+import { createJobProducer, type JobProducer } from './common/queues/job-producer.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './common/rate-limit/buckets.js';
 import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
 import { createRateLimiter } from './common/rate-limit/rate-limiter.js';
@@ -35,11 +38,7 @@ import {
   DEFAULT_LOCKOUT_POLICY,
   type LockoutPolicy,
 } from './modules/admin-auth/index.js';
-import {
-  adminUsersModule,
-  createLogInviteSender,
-  type InviteSender,
-} from './modules/admin-users/index.js';
+import { adminUsersModule } from './modules/admin-users/index.js';
 import { healthModule } from './modules/health/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
@@ -56,8 +55,13 @@ export interface AppDependencies {
   clock?: Clock;
   /** Admin account lockout numbers. Defaults to kyp/backend/auth-and-permissions.md section 8. */
   lockoutPolicy?: LockoutPolicy;
-  /** Sends admin invite links. Defaults to the log (P1-BE-20 adds the email). Tests capture them. */
-  inviteSender?: InviteSender;
+  /**
+   * Adds jobs for the worker. Defaults to BullMQ on `REDIS_URL` with the environment's queue prefix; the
+   * app closes the one it creates.
+   */
+  jobs?: JobProducer;
+  /** Queues emails for the worker. Defaults to `send-email` jobs; tests capture the emails instead. */
+  emailOutbox?: EmailOutbox;
 }
 
 export async function buildApp({
@@ -69,10 +73,8 @@ export async function buildApp({
   rateLimits = DEFAULT_RATE_LIMITS,
   clock = systemClock,
   lockoutPolicy = DEFAULT_LOCKOUT_POLICY,
-  inviteSender = createLogInviteSender({
-    logger,
-    showLink: config.environment !== 'production',
-  }),
+  jobs,
+  emailOutbox,
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -93,14 +95,22 @@ export async function buildApp({
   registerResponseHeaders(app);
   await app.register(fastifyCookie);
   const adminCookie = adminSessionCookie(config.cookies.adminSecure);
-  registerRateLimits(
-    app,
-    createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger }),
-    {
-      adminCookieName: adminCookie.name,
-    },
-  );
+  const rateLimiter = createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger });
+  registerRateLimits(app, rateLimiter, { adminCookieName: adminCookie.name });
   await registerOpenApi(app, { serveUi: config.docs.enabled });
+
+  // Connects to Redis only when the first job is added, so building the app stays cheap.
+  let jobProducer = jobs;
+  if (jobProducer === undefined) {
+    const ownProducer = createJobProducer({
+      redisUrl: config.redis.url,
+      prefix: queuePrefixOf(config.environment),
+      logger,
+    });
+    app.addHook('onClose', () => ownProducer.close());
+    jobProducer = ownProducer;
+  }
+  const outbox = emailOutbox ?? createQueueEmailOutbox(jobProducer);
 
   const hashIp = createIpHasher(config.encryption.current.keyHex);
   const audit = createAuditLog({ database, hashIp });
@@ -115,6 +125,9 @@ export async function buildApp({
     lockoutPolicy,
     audit,
     hashIp,
+    emailOutbox: outbox,
+    rateLimiter,
+    adminOrigin: config.sites.adminOrigin,
   });
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
   registerCsrfProtection(app, config.sites);
@@ -125,7 +138,8 @@ export async function buildApp({
     database,
     sessions: adminAuth.sessions,
     audit,
-    inviteSender,
+    emailOutbox: outbox,
+    logger,
     adminOrigin: config.sites.adminOrigin,
     clock,
   });

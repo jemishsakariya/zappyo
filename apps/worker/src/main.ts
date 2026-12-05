@@ -10,6 +10,7 @@ import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
 import { registerSchedules } from './common/scheduler.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
+import { createLogTransport, createSmtpTransport } from './email/transport.js';
 import { JOBS, SCHEDULES } from './jobs.js';
 
 function readConfigOrExit(): Config {
@@ -34,7 +35,15 @@ const prefix = queuePrefixOf(config.environment);
 const runtime = createWorkerRuntime({
   redisUrl: config.redis.url,
   prefix,
-  services: { logger, database, now: () => new Date() },
+  services: {
+    logger,
+    database,
+    email:
+      config.email.smtp === null
+        ? createLogTransport(logger)
+        : createSmtpTransport(config.email.smtp, config.email.from),
+    now: () => new Date(),
+  },
   jobs: JOBS,
   concurrency: config.concurrency,
   shutdownTimeoutMs: config.shutdownTimeoutMs,

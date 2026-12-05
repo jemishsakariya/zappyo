@@ -26,6 +26,32 @@ describe('worker config', () => {
     expect(config.concurrency.email).toBe(DEFAULT_CONCURRENCY.email);
   });
 
+  it('has no SMTP server unless one is set, and needs one in production', () => {
+    expect(parseConfig(REQUIRED).email.smtp).toBeNull();
+    expect(
+      parseConfig({
+        ...REQUIRED,
+        SMTP_HOST: 'smtp.gmail.com',
+        SMTP_SECURE: 'true',
+        SMTP_USER: 'team@example.com',
+        SMTP_PASSWORD: 'app-password',
+        EMAIL_FROM: 'Zappyo <team@example.com>',
+      }).email,
+    ).toEqual({
+      from: 'Zappyo <team@example.com>',
+      smtp: {
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        user: 'team@example.com',
+        password: 'app-password',
+      },
+    });
+    expect(() => parseConfig({ ...REQUIRED, NODE_ENV: 'production' })).toThrow(
+      /SMTP_HOST[\s\S]*EMAIL_FROM/,
+    );
+  });
+
   it('names every wrong variable', () => {
     expect(() => parseConfig({ REDIS_URL: 'http://x', WORKER_CONCURRENCY_EMAIL: '0' })).toThrow(
       ConfigError,

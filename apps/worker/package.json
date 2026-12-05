@@ -22,6 +22,7 @@
     "@zappyo/validation": "workspace:*",
     "bullmq": "catalog:",
     "ioredis": "catalog:",
+    "nodemailer": "catalog:",
     "pino": "catalog:",
     "zod": "catalog:"
   },

@@ -5,6 +5,8 @@
 export const ERROR_CODES = [
   // 400
   'VALIDATION_ERROR',
+  /** A reset or invite link that is unknown, used or expired. */
+  'INVALID_TOKEN',
   // 401
   'UNAUTHENTICATED',
   'TOTP_REQUIRED',

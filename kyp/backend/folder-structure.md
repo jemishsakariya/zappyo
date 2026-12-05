@@ -25,6 +25,7 @@ apps/api/
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
 │   │   ├── cache/                 Redis client, cache helper, cache invalidator
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
+│   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
@@ -135,8 +136,9 @@ apps/worker/
 │   │   └── delete-media-files.job.ts
 │   │
 │   ├── email/
-│   │   ├── send-email.job.ts               Nodemailer through SMTP
-│   │   └── templates/                      One file per email
+│   │   ├── send-email.job.ts               Renders the template, sends through the transport
+│   │   ├── transport.ts                    Nodemailer through SMTP, or the log in development
+│   │   └── templates/                      layout.ts (shared frame) and index.ts (one case per email)
 │   │
 │   ├── analytics/
 │   │   ├── flush-event-buffer.job.ts

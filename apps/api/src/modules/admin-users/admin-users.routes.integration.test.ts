@@ -9,7 +9,6 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { sha256Hex } from '#src/common/crypto/index.js';
-import type { AdminInvite } from '#src/modules/admin-users/index.js';
 import { ADMIN_COOKIE } from '#test/helpers/admin-requests.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import { createAdminSession, createAdminUser } from '#test/helpers/factories/index.js';
@@ -25,21 +24,17 @@ const AdminBody = dataOf(AdminUserSchema);
 const AdminList = listOf(AdminUserSchema);
 const SessionBody = dataOf(AdminCurrentSessionSchema);
 
-type InviteApp = TestApp & { invites: AdminInvite[] };
+function adminApp(): Promise<TestApp> {
+  return buildTestApp({ database: database.client, redis });
+}
 
-async function adminApp(): Promise<InviteApp> {
-  const invites: AdminInvite[] = [];
-  const testApp = await buildTestApp({
-    database: database.client,
-    redis,
-    inviteSender: {
-      send: (invite) => {
-        invites.push(invite);
-        return Promise.resolve();
-      },
-    },
-  });
-  return { ...testApp, invites };
+/** The link of the invite email at `index` that the app queued. */
+function inviteLinkOf(testApp: TestApp, index = 0): URL {
+  const email = testApp.emails[index];
+  if (email?.template !== 'admin-invite') {
+    throw new Error('No invite email was queued.');
+  }
+  return new URL(email.variables.inviteUrl);
 }
 
 async function roleId(key: string): Promise<string> {
@@ -141,14 +136,20 @@ describe('inviting an admin', () => {
       isTwoFactorEnrolled: false,
       roles: [{ key: 'content-manager' }],
     });
-    expect(testApp.invites).toHaveLength(1);
-    const link = new URL(testApp.invites[0]?.inviteUrl ?? '');
+    expect(testApp.emails).toHaveLength(1);
+    expect(testApp.emails[0]).toMatchObject({
+      template: 'admin-invite',
+      to: 'new.person@example.com',
+      variables: { displayName: 'New Person' },
+    });
+    const link = inviteLinkOf(testApp);
     expect(link.origin + link.pathname).toBe('https://admin.zappyo.test/reset-password');
     const token = link.searchParams.get('token') ?? '';
     const stored = await database.client.adminAuthToken.findUniqueOrThrow({
       where: { tokenHash: sha256Hex(token) },
     });
     expect(stored).toMatchObject({ adminUserId: created.id, purpose: 'INVITE', usedAt: null });
+    expect(testApp.emails[0]?.dedupeKey).toBe(`admin-invite:${stored.id}`);
     expect(stored.expiresAt.getTime() - stored.createdAt.getTime()).toBeGreaterThan(71 * 3_600_000);
     expect(JSON.stringify(await database.client.auditLog.findMany())).not.toContain(token);
     const entry = await database.client.auditLog.findFirstOrThrow({
@@ -177,7 +178,7 @@ describe('inviting an admin', () => {
       roleIds: ['0190f0f0-0000-7000-8000-00000000abcd'],
     });
     expect(unknownRole.statusCode).toBe(400);
-    expect(testApp.invites).toHaveLength(0);
+    expect(testApp.emails).toHaveLength(0);
     await testApp.close();
   });
 
@@ -406,6 +407,84 @@ describe('resetting two-factor', () => {
       `/v1/admin/admin-users/${actor.adminUserId}/reset-totp`,
     );
     expect(response.statusCode).toBe(422);
+    await testApp.close();
+  });
+});
+
+describe('resending an invite', () => {
+  it('sends a new link, makes the old one stop working, and is audit-logged', async () => {
+    const testApp = await adminApp();
+    const actor = await superAdmin();
+    const created = await send(testApp, actor, 'POST', '/v1/admin/admin-users', {
+      email: 'slow.reader@example.com',
+      displayName: 'Slow Reader',
+      roleIds: [await roleId('content-manager')],
+    });
+    const invited = AdminBody.parse(created.json()).data;
+    const firstToken = inviteLinkOf(testApp, 0).searchParams.get('token') ?? '';
+
+    const response = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/admin-users/${invited.id}/resend-invite`,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(AdminBody.parse(response.json()).data.status).toBe('INVITED');
+    expect(testApp.emails).toHaveLength(2);
+    expect(testApp.emails[1]?.dedupeKey).not.toBe(testApp.emails[0]?.dedupeKey);
+    const secondToken = inviteLinkOf(testApp, 1).searchParams.get('token') ?? '';
+    expect(secondToken).not.toBe(firstToken);
+
+    const tokens = await database.client.adminAuthToken.findMany({
+      where: { adminUserId: invited.id, purpose: 'INVITE' },
+    });
+    expect(tokens.map((token) => token.tokenHash)).toEqual([sha256Hex(secondToken)]);
+    expect(
+      await database.client.auditLog.count({
+        where: { action: 'admin_users.invite_resent', entityId: invited.id },
+      }),
+    ).toBe(1);
+    await testApp.close();
+  });
+
+  it('refuses an admin who already has a password, or is disabled', async () => {
+    const testApp = await adminApp();
+    const actor = await superAdmin();
+    const active = await createAdminUser(database.client);
+    const disabled = await createAdminUser(database.client, { password: null, isActive: false });
+
+    for (const target of [active, disabled]) {
+      const response = await send(
+        testApp,
+        actor,
+        'POST',
+        `/v1/admin/admin-users/${target.id}/resend-invite`,
+      );
+      expect(response.statusCode).toBe(422);
+      expect(errorCode(response)).toBe('BUSINESS_RULE_FAILED');
+    }
+    expect(testApp.emails).toHaveLength(0);
+    await testApp.close();
+  });
+
+  it('still creates the account when the invite email cannot be queued', async () => {
+    const testApp = await buildTestApp({
+      database: database.client,
+      redis,
+      emailOutbox: { send: () => Promise.reject(new Error('queue down')) },
+    });
+    const actor = await superAdmin();
+    const created = await send(testApp, actor, 'POST', '/v1/admin/admin-users', {
+      email: 'unlucky@example.com',
+      displayName: 'Unlucky',
+      roleIds: [await roleId('content-manager')],
+    });
+    expect(created.statusCode).toBe(201);
+    const invited = AdminBody.parse(created.json()).data;
+    expect(
+      testApp.logLines.some((line) => line.level === 'error' && line.adminUserId === invited.id),
+    ).toBe(true);
     await testApp.close();
   });
 });

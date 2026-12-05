@@ -78,6 +78,11 @@ export interface AdminSessionService extends AdminSessionAuthenticator {
    * working at once). Its 12-hour lifetime starts now.
    */
   activate(sessionId: string): Promise<StartedSession>;
+  /**
+   * Give a full session a new token, keeping its expiry (after a password change). The old token stops
+   * working at once.
+   */
+  renewToken(sessionId: string, expiresAt: Date): Promise<StartedSession>;
   /** End one session at once (database and cache). */
   end(sessionId: string): Promise<void>;
   /** End every session of an admin at once, except `exceptSessionId`. */
@@ -178,6 +183,27 @@ export function createAdminSessionService({
     }
   }
 
+  /** A new token for a session that becomes (or stays) `ACTIVE`; the old token is forgotten at once. */
+  async function rotateToken(
+    sessionId: string,
+    now: Date,
+    expiresAt: Date,
+  ): Promise<StartedSession> {
+    const token = generateToken();
+    const oldTokenHash = await repository.rotate(sessionId, {
+      tokenHash: sha256Hex(token),
+      csrfTokenHash: hashCsrfToken(deriveCsrfToken(token)),
+      state: 'ACTIVE',
+      now,
+      expiresAt,
+    });
+    if (oldTokenHash === null) {
+      throw new UnauthenticatedError('UNAUTHENTICATED', 'Please sign in again.');
+    }
+    await forget([oldTokenHash]);
+    return { token, sessionId, expiresAt };
+  }
+
   async function forget(tokenHashes: readonly string[]): Promise<void> {
     if (tokenHashes.length === 0) {
       return;
@@ -244,22 +270,13 @@ export function createAdminSessionService({
       return toContext(session);
     },
 
-    async activate(sessionId) {
+    activate(sessionId) {
       const now = clock.now();
-      const token = generateToken();
-      const expiresAt = new Date(now.getTime() + policy.absoluteLifetimeMs);
-      const oldTokenHash = await repository.rotate(sessionId, {
-        tokenHash: sha256Hex(token),
-        csrfTokenHash: hashCsrfToken(deriveCsrfToken(token)),
-        state: 'ACTIVE',
-        now,
-        expiresAt,
-      });
-      if (oldTokenHash === null) {
-        throw new UnauthenticatedError('UNAUTHENTICATED', 'Please sign in again.');
-      }
-      await forget([oldTokenHash]);
-      return { token, sessionId, expiresAt };
+      return rotateToken(sessionId, now, new Date(now.getTime() + policy.absoluteLifetimeMs));
+    },
+
+    renewToken(sessionId, expiresAt) {
+      return rotateToken(sessionId, clock.now(), expiresAt);
     },
 
     async end(sessionId) {

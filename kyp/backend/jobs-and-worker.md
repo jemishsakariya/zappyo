@@ -15,7 +15,9 @@ that takes jobs from BullMQ queues stored in Redis.
 | `defineJob(spec, handler)`: checks the payload (a bad one fails at once with `UnrecoverableError`, no retry), gives the handler a logger with `jobId`, `jobName`, `requestId`, `attempt`, logs start and end, enforces the timeout, passes an `AbortSignal` that fires at the timeout or shutdown | `apps/worker/src/common/define-job.ts` |
 | One BullMQ worker per queue; a job that used all attempts is logged at `error`; `close()` waits for running jobs up to `WORKER_SHUTDOWN_TIMEOUT_MS`, then aborts them | `apps/worker/src/common/runtime.ts` |
 | Repeatable jobs: `upsertJobScheduler` with the job name as id, so registering twice keeps one schedule | `apps/worker/src/common/scheduler.ts`, list in `apps/worker/src/jobs.ts` |
-| Typed producer: `createJobProducer({ redisUrl, prefix, logger }).enqueue(spec, payload, { requestId })` | `apps/api/src/common/queues/job-producer.ts` |
+| Typed producer: `createJobProducer({ redisUrl, prefix, logger }).enqueue(spec, payload, { requestId })`. `buildApp` creates one (Redis is reached on the first add) and closes it with the app | `apps/api/src/common/queues/job-producer.ts` |
+| Email outbox: `emailOutbox.send(payload, { requestId })` queues `send-email`; tests pass one that keeps the emails in memory (`testApp.emails`) | `apps/api/src/common/email/` |
+| `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
 
 - BullMQ keys live under `zappyo:{env}:bull:…` (`queuePrefixOf`), next to the API's own Redis keys.
 - **Job ids use `.`, not `:`.** BullMQ refuses `:` in custom ids, so the ids in the tables below are built
@@ -85,7 +87,17 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 |---|---|---|---|---|
 | `send-email` | `{ template, to, variables, dedupeKey }` | `send-email:{dedupeKey}` | 6 / exponential from 1 min | Renders the template and sends it through SMTP with Nodemailer. `dedupeKey` (for example `submission-approved:{submissionId}`) stops the same email going out twice. |
 
-Email templates (added by the phase that needs them): admin invite, admin password reset, player email
+- `send-email` is the one job whose payload is not ids only: invite and reset links carry a one-time token
+  that is stored only as a hash, so the link travels with the job. These tokens are single-use and
+  short-lived (30 minutes for a reset, 72 hours for an invite). Dedupe keys: `admin-invite:{tokenId}`,
+  `admin-password-reset:{tokenId}`.
+- An SMTP answer in the 500s (no such mailbox, wrong login) fails the job at once, without retries. The
+  error keeps only the SMTP code, because the server's text often repeats the address.
+- The email is plain text plus a simple HTML version in the Zappyo purple (`templates/layout.ts`). Every
+  value is escaped for HTML; times are written in UTC.
+
+Email templates (added by the phase that needs them): admin invite and admin password reset (built in
+P1-BE-20), player email
 verification, player password reset, submission email verification, submission received, changes requested,
 submission approved, submission rejected, contact message received (to staff), new submission (to staff),
 test email.

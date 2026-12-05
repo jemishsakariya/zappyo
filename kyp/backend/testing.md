@@ -24,7 +24,7 @@ What we **do** replace:
 
 | Dependency | Replaced by |
 |---|---|
-| SMTP | A capture transport that records sent emails |
+| SMTP | A capture transport that records sent emails: `captureEmails()` in the worker; in the API, `buildTestApp()` keeps every queued email in `testApp.emails` |
 | ClamAV | The real daemon in CI for the pipeline tests (using the standard EICAR test file); a fake client in unit tests |
 | Website revalidate endpoint | A tiny local HTTP server that records calls |
 | Bot-check verifier | A fake that accepts a known test token |
@@ -46,7 +46,7 @@ What we **do** replace:
   file's keys afterwards; `flush()` deletes them during a test, to check what survives a Redis restart. `buildTestApp()` without `redis` uses a client for an address nobody listens on,
   so unit tests see "Redis down". The worker has the same `useTestDatabase()` (template `zappyo_test_worker`)
   and `useTestQueues()` (`apps/worker/test/helpers/test-worker.ts`): a BullMQ prefix of the file's own, a
-  producer that adds jobs the way the API does, `waitForState()` and `captureLogger()`. Storage uses a unique key prefix per test. Tests can run in parallel and in any order.
+  producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage uses a unique key prefix per test. Tests can run in parallel and in any order.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.
 - `buildTestApp()` creates the real Fastify app with test config. Requests use `app.inject()`, so no network
   port is needed.

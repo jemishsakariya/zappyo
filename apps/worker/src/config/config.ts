@@ -21,11 +21,12 @@ export function concurrencyVariableOf(queue: QueueName): string {
   return `WORKER_CONCURRENCY_${queue.toUpperCase().replaceAll('-', '_')}`;
 }
 
-/** An empty value (as in .env.example) means "use the default". */
-const concurrency = z.preprocess(
-  (value) => (value === '' ? undefined : value),
-  z.coerce.number().int().min(1).max(50).optional(),
-);
+/** An empty value (as in .env.example) means "not set". */
+function optional<Schema extends z.ZodType>(schema: Schema) {
+  return z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+}
+
+const concurrency = optional(z.coerce.number().int().min(1).max(50));
 
 const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -39,6 +40,13 @@ const EnvironmentSchema = z.object({
     .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
   /** How long a shutdown waits for running jobs before it stops them. */
   WORKER_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(0).default(60_000),
+  SMTP_HOST: optional(z.string().min(1)),
+  SMTP_PORT: optional(z.coerce.number().int().min(1).max(65_535)),
+  /** `true`: TLS from the start (port 465). `false`: STARTTLS (port 587). */
+  SMTP_SECURE: optional(z.enum(['true', 'false'])),
+  SMTP_USER: optional(z.string().min(1)),
+  SMTP_PASSWORD: optional(z.string().min(1)),
+  EMAIL_FROM: optional(z.string().min(3)),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
 });
 
@@ -51,7 +59,20 @@ export interface Config {
   readonly redis: { readonly url: string };
   readonly shutdownTimeoutMs: number;
   readonly concurrency: Readonly<Record<QueueName, number>>;
+  readonly email: {
+    readonly from: string;
+    /** `null`: no SMTP server; outside production the emails are written to the log instead. */
+    readonly smtp: {
+      readonly host: string;
+      readonly port: number;
+      readonly secure: boolean;
+      readonly user: string | undefined;
+      readonly password: string | undefined;
+    } | null;
+  };
 }
+
+const DEVELOPMENT_SENDER = 'Zappyo <no-reply@zappyo.local>';
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
 export class ConfigError extends Error {
@@ -73,6 +94,16 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     );
   }
   const env = result.data;
+  if (env.NODE_ENV === 'production') {
+    const missing = (['SMTP_HOST', 'EMAIL_FROM'] as const).filter(
+      (name) => env[name] === undefined,
+    );
+    if (missing.length > 0) {
+      throw new ConfigError(
+        missing.map((variable) => ({ variable, message: 'is required in production' })),
+      );
+    }
+  }
   const perQueue = Object.fromEntries(
     QUEUE_NAMES.map((queue) => {
       const value: unknown = Reflect.get(env, concurrencyVariableOf(queue));
@@ -86,6 +117,19 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     redis: Object.freeze({ url: env.REDIS_URL }),
     shutdownTimeoutMs: env.WORKER_SHUTDOWN_TIMEOUT_MS,
     concurrency: Object.freeze({ ...DEFAULT_CONCURRENCY, ...perQueue }),
+    email: Object.freeze({
+      from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
+      smtp:
+        env.SMTP_HOST === undefined
+          ? null
+          : Object.freeze({
+              host: env.SMTP_HOST,
+              port: env.SMTP_PORT ?? (env.SMTP_SECURE === 'true' ? 465 : 587),
+              secure: env.SMTP_SECURE === 'true',
+              user: env.SMTP_USER,
+              password: env.SMTP_PASSWORD,
+            }),
+    }),
   });
 }
 

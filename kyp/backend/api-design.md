@@ -47,6 +47,16 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | POST | `/v1/admin/auth/password/forgot` | public (rate limited) | Email a reset link. Always answers the same way. | 1 |
 | POST | `/v1/admin/auth/password/reset` | public (rate limited) | Set a new password with a reset token. | 1 |
 
+- `forgot` (`{ email }`) always answers `200` with the same `{ data: { message } }`. It is limited per IP
+  and per email (`password-reset`). Only an active account that has a password gets a link.
+- `reset` (`{ token, password }`) takes a reset or an invite token, answers `204` and sets no cookie: the
+  admin then signs in with the new password and two-factor. An unknown, used or expired token, or one of a
+  disabled account, is `400 INVALID_TOKEN`. Rate limited with `admin-login`.
+- `change` (`{ currentPassword, newPassword }`) answers `204` with a new session cookie (and so a new CSRF
+  token: read `GET /v1/admin/auth/session` again). A wrong current password is `401 INVALID_CREDENTIALS`
+  and counts toward the lockout; the same password again is `400 VALIDATION_ERROR`.
+- New admin passwords: 12 to 128 characters, not a very common or trivially patterned password.
+
 ## admin-users
 
 | Method | Path | Access | Purpose | Ph |
@@ -58,14 +68,18 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | POST | `/v1/admin/admin-users/{adminUserId}/disable` | `admin-users.manage` | Disable the account and end its sessions. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/enable` | `admin-users.manage` | Enable the account. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/reset-totp` | `admin-users.manage` | Clear two-factor so the admin must enrol again. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/resend-invite` | `admin-users.manage` | Email a new invite link; the old one stops working. | 1 |
 | GET | `/v1/admin/roles` | `admin-users.manage` | List roles with their permissions. | 1 |
 | POST | `/v1/admin/roles` | `admin-users.manage` | Create a custom role. | 1 |
 | PATCH | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Rename a role or change its permissions. | 1 |
 | DELETE | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Delete a custom role that nobody holds. | 1 |
 | GET | `/v1/admin/permissions` | `admin-users.manage` | The fixed permission list. | 1 |
 
-- `POST /v1/admin/admin-users` answers `201` with the new account (status `INVITED`); the invite link goes to
-  the invite sender (the log until P1-BE-20 adds the email). An email in use is `409 ALREADY_EXISTS`.
+- `POST /v1/admin/admin-users` answers `201` with the new account (status `INVITED`) and queues the invite
+  email. If the queue cannot be reached the account is still created and the error is logged; "Resend
+  invite" sends a new link. An email in use is `409 ALREADY_EXISTS`.
+- `resend-invite` works only for an active admin with status `INVITED` (else `422 BUSINESS_RULE_FAILED`);
+  here a queue failure is `503 SERVICE_UNAVAILABLE`.
 - `PATCH` bodies of accounts and roles must send the `updatedAt` they loaded (`409 STALE_UPDATE`).
   `disable` and `enable` need no body.
 - `403 FORBIDDEN` (with `details.missingPermissions`) when the acting admin would give, take away or manage

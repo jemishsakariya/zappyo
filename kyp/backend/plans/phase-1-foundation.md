@@ -332,7 +332,7 @@ Garage through one package. No game features yet. Everything later phases build 
     (payload and settings stored, stable id dedupes, bad payload refused, `503` when Redis is down).
     Checked by hand: the worker starts, registers its schedule and stops cleanly on SIGTERM.
 
-- [ ] **P1-BE-20 — Email job, invites and password reset**
+- [x] **P1-BE-20 — Email job, invites and password reset**
   - **Do:** `send-email` job with Nodemailer over SMTP and a `dedupeKey`. Templates: admin invite, admin
     password reset. Endpoints: forgot, reset, change password. In development without SMTP, log the link.
   - **Where:** `apps/worker/src/email/`, `apps/api/src/modules/admin-auth/password.*`.
@@ -341,6 +341,26 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Tests:** integration (capture transport) — invite email sent once per `dedupeKey`; reset token is
     single-use and expires; forgot answers the same for unknown emails; reset ends all sessions; reset does
     not skip two-factor.
+  - **Built (2026-12-05):** worker `src/email/` (`send-email` job, SMTP or log transport, templates) with
+    `SMTP_*` and `EMAIL_FROM` config (production requires `SMTP_HOST` and `EMAIL_FROM`); API
+    `common/email/` (`EmailOutbox` over the job producer, which `buildApp` now creates and closes) and
+    `modules/admin-auth/password.*` (forgot, reset, change). The `InviteSender` is gone: invites go through
+    the outbox with `dedupeKey` `admin-invite:{tokenId}`. Added beyond the plan: `POST
+    /v1/admin/admin-users/{id}/resend-invite`; forgot is also limited per email; a new password clears the
+    lockout and removes other unused links; change keeps the session's expiry but gives it a new token;
+    neither the logs nor SMTP error texts hold email addresses. Shared: `AdminNewPasswordSchema` (12+
+    characters, not common or patterned), error code `INVALID_TOKEN`. Tests: worker — templates (escaping,
+    UTC time, links), log transport leaves out the address, one email per `dedupeKey` through a real queue,
+    reset email; API — outbox queues one job per key; forgot gives one answer for unknown, invited,
+    disabled and active accounts and emails only the active one; only the newest link works; per-email
+    limit across IPs; forgot still answers when the queue is down; reset is single-use, expires, ends every
+    session, clears the lockout, sets no cookie and the next sign-in asks for two-factor; weak password and
+    disabled account refused; an invited admin sets a password and must then enrol two-factor; change
+    renews the token and ends other sessions, a wrong current password counts toward the lockout, the same
+    password and a pending session are refused; resend invite replaces the link, refuses active and
+    disabled admins; an invite whose email cannot be queued still creates the account. Checked by hand
+    with the real API, worker and queue: seed link → reset `204`, reuse `400`, sign-in asks to enrol
+    two-factor, forgot answers the same for a known and an unknown email and the worker logs the link.
 
 - [ ] **P1-BE-21 — Settings engine**
   - **Do:** `site_settings` table, one Zod schema per group, encrypted secret values, groups `general`,
@@ -411,7 +431,7 @@ Garage through one package. No game features yet. Everything later phases build 
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P1-BE-20 (real delivery only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server). The step is built and tested with a capture transport; only real sending waits. | 2026-12-04 |
+| P1-BE-20 (real delivery only) | The owner's Gmail address and app password (Gmail is the chosen SMTP server), set as `SMTP_USER` and `SMTP_PASSWORD` in the environment. The step is built and tested with a capture transport; only real sending waits. | 2026-12-04 |
 | P1-BE-12 (production cookie config only) | Final domain names. Development and tests use localhost values. | 2026-12-04 |
 
 ## Change log
@@ -422,6 +442,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-20 done: `send-email` job (Nodemailer, log transport in development), email outbox in the API, forgot/reset/change password, resend invite. Real Gmail delivery still waits for the owner's app password. |
 | 2026-12-05 | P1-BE-19 done: worker skeleton, job specs, scheduler, graceful shutdown, API job producer, cleanup job. |
 | 2026-12-05 | P1-BE-18 done: admin users and roles endpoints with no-escalation and last-Super-Admin rules. |
 | 2026-12-05 | P1-BE-17 done: audit log table and writer, secrets removed from details, auth events logged, keyed IP hash. |

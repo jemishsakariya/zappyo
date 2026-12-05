@@ -6,3 +6,4 @@ export * from './pagination.js';
 export * from './slug.js';
 export * from './statuses.js';
 export * from './email.js';
+export * from './passwords.js';

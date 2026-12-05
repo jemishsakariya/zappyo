@@ -5,16 +5,17 @@
 import { Writable } from 'node:stream';
 
 import { createDatabaseClient, type DatabaseClient } from '@zappyo/database';
+import type { SendEmailPayload } from '@zappyo/validation';
 import { z } from 'zod';
 
 import { buildApp } from '../../src/app.js';
 import type { RedisClient, RedisKeys } from '../../src/common/cache/redis.js';
+import type { EmailOutbox } from '../../src/common/email/index.js';
 import type { ZappyoApp } from '../../src/common/http/app-types.js';
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { RateLimitRules } from '../../src/common/rate-limit/buckets.js';
 import type { Clock } from '../../src/common/time/clock.js';
 import type { LockoutPolicy } from '../../src/modules/admin-auth/index.js';
-import type { InviteSender } from '../../src/modules/admin-users/index.js';
 import { parseConfig } from '../../src/config/config.js';
 import { createUnreachableRedis } from './test-redis.js';
 
@@ -47,14 +48,16 @@ export interface TestAppOptions {
   clock?: Clock;
   /** Other admin lockout numbers for a test. */
   lockoutPolicy?: LockoutPolicy;
-  /** Captures invite links instead of logging them. */
-  inviteSender?: InviteSender;
+  /** Replaces the capturing outbox, for example with one that fails. */
+  emailOutbox?: EmailOutbox;
 }
 
 export interface TestApp {
   app: ZappyoApp;
   /** Every log line the app wrote, parsed. */
   logLines: LogLine[];
+  /** Every email the app queued (unless the test passed its own `emailOutbox`). */
+  emails: SendEmailPayload[];
   /** Close the app, and the clients the helper created itself. */
   close(): Promise<void>;
 }
@@ -66,7 +69,7 @@ export async function buildTestApp({
   rateLimits,
   clock,
   lockoutPolicy,
-  inviteSender,
+  emailOutbox,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
@@ -85,6 +88,13 @@ export async function buildTestApp({
       done();
     },
   });
+  const emails: SendEmailPayload[] = [];
+  const capturingOutbox: EmailOutbox = {
+    send(email) {
+      emails.push(email);
+      return Promise.resolve();
+    },
+  };
   const isOwnDatabase = database === undefined;
   const appDatabase = database ?? createDatabaseClient({ url: config.database.url });
   const ownRedis = redis === undefined ? createUnreachableRedis() : undefined;
@@ -97,11 +107,12 @@ export async function buildTestApp({
     ...(rateLimits === undefined ? {} : { rateLimits }),
     ...(clock === undefined ? {} : { clock }),
     ...(lockoutPolicy === undefined ? {} : { lockoutPolicy }),
-    ...(inviteSender === undefined ? {} : { inviteSender }),
+    emailOutbox: emailOutbox ?? capturingOutbox,
   });
   return {
     app,
     logLines,
+    emails,
     close: async () => {
       await app.close();
       if (isOwnDatabase) {
