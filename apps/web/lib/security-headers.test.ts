@@ -109,4 +109,8 @@ describe('STATIC_SECURITY_HEADERS', () => {
       expect(permissions).not.toContain(gameFeature);
     }
   });
+
+  it('names no feature current browsers reject (each one is an error in the console)', () => {
+    expect(byName.get('Permissions-Policy')).not.toContain('browsing-topics');
+  });
 });

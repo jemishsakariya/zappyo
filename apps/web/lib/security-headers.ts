@@ -86,8 +86,8 @@ export function createNonce(): string {
  * the browser default: listing them here would stop the iframe from ever receiving them
  * (kyp/frontend/game-player.md section 6).
  */
+// `browsing-topics` is not listed: Chromium dropped the Topics API and reports the name as an error.
 const DISABLED_FEATURES = [
-  'browsing-topics',
   'display-capture',
   'geolocation',
   'hid',

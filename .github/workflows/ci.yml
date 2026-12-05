@@ -50,37 +50,51 @@ jobs:
       - name: Run the setup again (it must be safe to repeat)
         run: pnpm run setup
       - run: pnpm test:integration
+      - name: Coverage floors (kyp/testing.md section 10)
+        run: pnpm test:coverage
       - name: Service logs
         if: failure()
         run: docker compose logs --tail 200
 
   e2e:
-    name: Browser tests (${{ matrix.app }}, Chromium)
+    name: Browser tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - app: admin
+          - name: admin, Chromium
+            package: '@zappyo/admin'
+            folder: apps/admin
+            browsers: chromium
             projects: --project="Desktop Chromium"
-          - app: web
+          - name: website, Chromium
+            package: '@zappyo/web'
+            folder: apps/web
+            browsers: chromium
             projects: --project="Desktop Chromium" --project="Phone Chromium"
+          # The end-to-end scenarios run on every browser and phone project (kyp/testing.md section 6).
+          - name: scenarios, all browsers
+            package: '@zappyo/e2e'
+            folder: tests/e2e
+            browsers: chromium firefox webkit
+            projects: ''
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
-      - name: Install Chromium for Playwright
-        run: pnpm --filter "@zappyo/${{ matrix.app }}" exec playwright install --with-deps chromium
-      - run: pnpm turbo run test:e2e --filter "@zappyo/${{ matrix.app }}" -- ${{ matrix.projects }}
+      - name: Install the browsers for Playwright
+        run: pnpm --filter "${{ matrix.package }}" exec playwright install --with-deps ${{ matrix.browsers }}
+      - run: pnpm turbo run test:e2e --filter "${{ matrix.package }}" -- ${{ matrix.projects }}
         env:
           CI: 'true'
       - name: Keep the Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.app }}
-          path: apps/${{ matrix.app }}/playwright-report
+          name: playwright-report-${{ strategy.job-index }}
+          path: ${{ matrix.folder }}/playwright-report
           retention-days: 7
 
   images:

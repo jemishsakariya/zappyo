@@ -35,7 +35,8 @@ zappyo/
 │   └── backup/              Database and storage backup scripts
 │
 ├── tests/
-│   ├── e2e/                 Playwright tests that cross apps (admin uploads → player plays)
+│   ├── e2e/                 Playwright scenarios across the system (workspace @zappyo/e2e):
+│   │                        scenarios/ (one file per scenario), fixtures/ (test data helpers)
 │   ├── load/                Load-test scripts (added in Phase 8)
 │   └── fixtures/            Test game builds, sample ZIPs, malicious archives
 │

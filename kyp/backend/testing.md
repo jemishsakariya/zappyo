@@ -160,7 +160,12 @@ Coverage is a signal, not a goal. Targets:
 | Services and jobs | 85% or more |
 | Repositories and routes | Covered through integration tests; no separate target |
 
-CI fails if security-critical code drops below its target.
+CI fails if security-critical code drops below its target. As built: `apps/api/vitest.coverage.config.ts`
+holds 95% on sign-in and sessions (`src/modules/admin-auth/`), the permission guard and CSRF
+(`src/common/auth/`) and the crypto helpers (`src/common/crypto/`), and 80% on the rest; run it with
+`pnpm --filter @zappyo/api test:coverage` (needs the Docker services). Per-branch coverage of refusals is
+checked by review, not by a number. ZIP safety, the sanitiser and safe fetch join the list when they are
+built.
 
 ## 6. How to run
 

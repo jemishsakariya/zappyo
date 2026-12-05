@@ -73,8 +73,8 @@ export function createNonce(): string {
  * list (fullscreen, gamepad, autoplay, motion sensors, camera, microphone, clipboard) are left at the
  * browser default, as on the website, so the Phase 2 preview can grant them.
  */
+// `browsing-topics` is not listed: Chromium dropped the Topics API and reports the name as an error.
 const DISABLED_FEATURES = [
-  'browsing-topics',
   'display-capture',
   'geolocation',
   'hid',

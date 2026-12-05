@@ -101,6 +101,14 @@ Playwright runs each end-to-end scenario on:
 - Mobile sizes: a small Android phone and an iPhone viewport (portrait and landscape where the scenario
   involves the game player).
 
+As built (P1-PL-10): the scenarios live in `tests/e2e/scenarios/` (one file per scenario, named by its
+number), with the projects Desktop Chromium, Firefox and WebKit, Phone Chromium (Pixel 7) and Phone WebKit
+(iPhone 15) in `tests/e2e/playwright.config.ts`. The config starts the system: the API and a production
+build of the admin panel on the admin tests' ports (4101 and 3101), against the services `pnpm run setup`
+prepared; the website joins with the first scenario that needs it. Test admins come from the admin panel's
+helpers (`tests/e2e/fixtures/admin-accounts.ts` re-exports them through the `@admin-tests/*` path), so
+there is one way to make one. `pnpm test:e2e` runs every project; CI runs them on every pull request.
+
 ## 7. Other kinds of checks
 
 | Check | Tool | When |
@@ -153,6 +161,15 @@ We care more about covering the risky rules than about a number. As a floor, CI 
 on `apps/api`, `apps/worker` and the logic packages (`validation`, `storage`, `game-adapters`,
 `game-sdk`, `ad-providers`, `utilities`). The security-critical code — archive extraction, permission
 checks, session handling, message validation — must have every branch covered.
+
+As built (2026-12-05): each of those packages that exists has a `test:coverage` script
+(`vitest.coverage.config.ts`, V8 coverage of `src/`). `coverageOptions()` in `@zappyo/config/vitest` sets the
+80% line floor; the API adds 95% for `src/common/auth/`, `src/common/crypto/` and `src/modules/admin-auth/`
+([backend/testing.md](./backend/testing.md) section 5). The API, worker and storage count unit and
+integration tests in one run, so they need the Docker services. `pnpm test:coverage` runs them all, and CI
+runs it in the integration job; a floor that is not met fails the run. Measured then: API 96.9%, storage
+94.5%, worker 89.2%, validation 84.3%, utilities 96.2%. `game-adapters`, `game-sdk` and `ad-providers`
+get theirs when they are created.
 
 ## 11. Reporting status honestly
 

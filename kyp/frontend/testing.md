@@ -164,6 +164,11 @@ The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-u
 - Playwright takes screenshots of the gallery and of the key pages (home, category, game page idle, game
   page playing with a fixture, favorites empty, 404) in **dark and light**, at desktop and phone widths.
 - A change in a screenshot fails CI until someone looks at it and accepts the new image on purpose.
+- The approved images are the ones Playwright's own Chromium draws (`playwright install chromium`), which
+  is what CI uses. A different Chromium build (`PLAYWRIGHT_CHROMIUM_PATH`) smooths text a little
+  differently: the phone gallery images then differ by about 2% and fail locally, though they look the
+  same. Accept new images from a CI run, not from such a browser (2026-12-05: the two phone gallery images
+  were replaced with CI's after exactly this).
 - Screenshots use seeded data and fixture thumbnails so they are stable. Animations are disabled.
 - A lint rule forbids raw colour values and default palette colours in app code, so token drift is caught
   before the screenshots.
