@@ -151,8 +151,8 @@ Two-factor with an authenticator app (TOTP) is required for every admin.
 1. Email and password on `/login`.
 2. `/login/two-factor` asks for the 6-digit code. The input accepts paste and submits itself when six digits
    are entered.
-3. A link "Use a recovery code" switches the field. A used recovery code cannot be used again; the UI says
-   how many are left.
+3. A link "Use a recovery code" switches the field. A used recovery code cannot be used again; after one is
+   used the screen says how many are left (the verify answer carries `recoveryCodesLeft`) before going on.
 
 ### Lost device
 
@@ -167,4 +167,5 @@ Two-factor with an authenticator app (TOTP) is required for every admin.
 | Wrong password or unknown email | "Email or password is incorrect." The same text for both, on purpose. |
 | Wrong code | "That code is not correct. Check the time on your phone and try again." |
 | Too many tries (`429`) | "Too many attempts. Try again in N minutes." |
+| Password step expired on the two-factor screen | "Your sign-in has expired. Please sign in again." with a link back to sign-in. |
 | Account disabled or locked | "Email or password is incorrect." The API gives a disabled or locked account the same answer as a wrong password, on purpose, so the screen cannot tell them apart (backend auth-and-permissions.md sections 6 and 8). A Super Admin sees the reason in the audit log. |

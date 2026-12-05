@@ -49,6 +49,8 @@ export interface AdminAuthRepository {
   claimTotpStep(adminUserId: string, step: number): Promise<boolean>;
   /** Mark an unused recovery code as used. `false` when there is no such unused code. */
   useRecoveryCode(adminUserId: string, codeHash: string, now: Date): Promise<boolean>;
+  /** How many recovery codes the admin has not used yet. */
+  countUnusedRecoveryCodes(adminUserId: string): Promise<number>;
   replaceRecoveryCodes(adminUserId: string, codeHashes: readonly string[]): Promise<void>;
   /** A full sign-in: remember the time and clear the failure count and lock history. */
   recordLogin(adminUserId: string, now: Date): Promise<void>;
@@ -138,6 +140,10 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
         data: { usedAt: now },
       });
       return count === 1;
+    },
+
+    countUnusedRecoveryCodes(adminUserId) {
+      return database.adminRecoveryCode.count({ where: { adminUserId, usedAt: null } });
     },
 
     async replaceRecoveryCodes(adminUserId, codeHashes) {

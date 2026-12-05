@@ -490,6 +490,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | For P1-AD-06: `POST /v1/admin/auth/totp/verify` answers `200` with `{ method, recoveryCodesLeft }` (`TotpVerifyResultSchema`) instead of `204`, so the sign-in screen can say how many recovery codes are left. Integration tests updated. |
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |

@@ -187,7 +187,8 @@ describe('two-factor verification', () => {
       code: generateTotpCode(secret, testApp.clock.now()),
     });
 
-    expect(response.statusCode).toBe(204);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ data: { method: 'TOTP', recoveryCodesLeft: 0 } });
     const fullToken = tokenFrom(response);
     expect(fullToken).not.toBe(pendingToken);
     expect(await sessionState(testApp, pendingToken)).toBe(401);
@@ -206,17 +207,20 @@ describe('two-factor verification', () => {
     const accepted = await post(testApp, '/v1/admin/auth/totp/verify', first, { code });
     const replayed = await post(testApp, '/v1/admin/auth/totp/verify', second, { code });
 
-    expect(accepted.statusCode).toBe(204);
+    expect(accepted.statusCode).toBe(200);
     expect(replayed.statusCode).toBe(401);
     expect(ErrorBodySchema.parse(replayed.json()).error.code).toBe('INVALID_CREDENTIALS');
     await testApp.close();
   });
 
-  it('accepts a recovery code once', async () => {
+  it('accepts a recovery code once and says how many are left', async () => {
     const testApp = await appAt();
     const admin = await enrolledAdmin(createTotpSecret());
-    await database.client.adminRecoveryCode.create({
-      data: { adminUserId: admin.id, codeHash: hashRecoveryCode('k7m2q-9xw4p') },
+    await database.client.adminRecoveryCode.createMany({
+      data: ['k7m2q-9xw4p', 'a2b3c-d4e5f', 'g6h7j-k8m9n'].map((code) => ({
+        adminUserId: admin.id,
+        codeHash: hashRecoveryCode(code),
+      })),
     });
 
     const first = await post(
@@ -236,7 +240,8 @@ describe('two-factor verification', () => {
       },
     );
 
-    expect(first.statusCode).toBe(204);
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toEqual({ data: { method: 'RECOVERY_CODE', recoveryCodesLeft: 2 } });
     expect(second.statusCode).toBe(401);
     await testApp.close();
   });

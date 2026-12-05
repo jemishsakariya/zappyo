@@ -8,6 +8,7 @@ import {
   TotpConfirmBodySchema,
   TotpEnrolmentSchema,
   TotpVerifyBodySchema,
+  TotpVerifyResultSchema,
 } from '@zappyo/validation';
 import type { FastifyReply } from 'fastify';
 
@@ -80,15 +81,17 @@ export function registerTotpRoutes(
       summary: 'Check the two-factor code or a recovery code; makes the session full',
       tags: ['admin-auth'],
       body: TotpVerifyBodySchema,
+      response: { 200: dataOf(TotpVerifyResultSchema) },
     },
     handler: async (request, reply) => {
-      const activated = await service.verify(
+      const result = await service.verify(
         requireAdminSession(request),
         request.body.code,
         requestContextOf(request),
       );
-      sendNewToken(reply, activated);
-      return reply.code(204).send();
+      sendNewToken(reply, result.activated);
+      reply.header('cache-control', 'no-store');
+      return { data: { method: result.method, recoveryCodesLeft: result.recoveryCodesLeft } };
     },
   });
 

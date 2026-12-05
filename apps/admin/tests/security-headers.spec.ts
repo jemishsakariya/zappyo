@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 import { watchForViolations } from './support/csp-watch';
 
 /** Screens checked: a panel page, the sign-in screen and an unknown URL (the 404 screen). */
-const SCREENS = ['/', '/login', '/a-page-that-does-not-exist'];
+const SCREENS = ['/', '/login', '/login/two-factor', '/a-page-that-does-not-exist'];
 
 test('every screen carries the security headers, noindex and no-store', async ({ request }) => {
   for (const path of SCREENS) {

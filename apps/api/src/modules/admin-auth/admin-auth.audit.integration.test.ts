@@ -82,7 +82,7 @@ describe('authentication audit events', () => {
     const verified = await post(testApp, '/v1/admin/auth/totp/verify', token, {
       code: generateTotpCode(secret, testApp.clock.now()),
     });
-    expect(verified.statusCode).toBe(204);
+    expect(verified.statusCode).toBe(200);
     const fullToken = tokenFrom(verified);
     expect((await post(testApp, '/v1/admin/auth/logout', fullToken)).statusCode).toBe(204);
 

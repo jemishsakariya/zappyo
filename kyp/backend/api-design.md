@@ -6,7 +6,7 @@ this file is the map and must list every route.
 
 > **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
-> `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `204` with the new cookie),
+> `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
 > `settings` rows. Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
@@ -36,7 +36,7 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | POST | `/v1/admin/auth/login` | public (rate limited) | Check email and password. Starts a session that still needs two-factor. | 1 |
-| POST | `/v1/admin/auth/totp/verify` | pending session | Check the 6-digit code or a recovery code. Makes the session full. | 1 |
+| POST | `/v1/admin/auth/totp/verify` | pending session | Check the 6-digit code or a recovery code. Makes the session full. Answers `{ method: TOTP \| RECOVERY_CODE, recoveryCodesLeft }`. | 1 |
 | POST | `/v1/admin/auth/totp/enrol` | pending or full session | Create a TOTP secret and return the QR data. | 1 |
 | POST | `/v1/admin/auth/totp/confirm` | pending or full session | Confirm enrolment with a first code. Returns recovery codes once. | 1 |
 | POST | `/v1/admin/auth/recovery-codes/regenerate` | admin (password re-check) | Replace all recovery codes. | 1 |

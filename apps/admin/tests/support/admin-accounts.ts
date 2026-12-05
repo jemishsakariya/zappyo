@@ -44,6 +44,16 @@ export function totpCode(secret: string): string {
 }
 
 /**
+ * The code for the next 30-second step. The API accepts one step either side of now, and the next step
+ * has never been used, so this works even right after enrolment used the current one.
+ */
+export function upcomingTotpCode(secret: string): string {
+  return new TOTP({ secret: Secret.fromBase32(secret), digits: 6, period: 30 }).generate({
+    timestamp: Date.now() + 30_000,
+  });
+}
+
+/**
  * A code that has not been used yet. The API refuses a code from a 30-second step it has already accepted
  * (replay protection), so a second sign-in in the same step waits for the next one.
  */

@@ -155,13 +155,29 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     `/two-factor/setup`, a wrong password shows the message, axe clean in both themes, and `/login` joins
     the security-header checks.
 
-- [ ] **P1-AD-06 — Two-factor challenge**
+- [x] **P1-AD-06 — Two-factor challenge**
   - **Do:** Build `/login/two-factor`: six-digit input that accepts paste and submits at six digits; switch
     to a recovery code; show remaining recovery codes after using one.
   - **Where:** `app/(auth)/login/two-factor/page.tsx`, `features/auth/`
   - **Depends on:** P1-AD-05; backend two-factor verify endpoint.
   - **Done when:** a correct code reaches the page named in `next` or the dashboard.
   - **Tests:** component — auto-submit at six digits; wrong code message; rate-limit message; recovery-code mode.
+  - **Built (2026-12-05):** `app/(auth)/login/two-factor/page.tsx` and
+    `features/auth/components/two-factor-challenge-form.tsx` (React Hook Form with the shared
+    `TotpVerifyBodySchema`). The six-digit field keeps digits only, so a pasted `123 456` works, and sends
+    itself at the sixth digit; a wrong code empties it and puts the focus back. "Use a recovery code"
+    switches to a recovery-code field with a Verify button. After success the screen reads the full
+    session's new CSRF token and replaces the URL with the checked `next` or the dashboard; after a recovery
+    code it first says how many codes are left, with Continue. A `401 UNAUTHENTICATED` (the password step
+    expired) shows "Your sign-in has expired" with a link back to `/login`. **Plan change:** the API did
+    not say how many recovery codes were left, so `POST …/totp/verify` now answers `200` with
+    `{ method, recoveryCodesLeft }` instead of `204` (`TotpVerifyResultSchema`; backend plan change log).
+    Tests: component — auto-submit at six digits and only once, pasted code with a space, wrong code
+    (message, empty field, focus), rate limit (minutes), recovery-code mode with the count and Continue,
+    switching back, expired password step, an outside `next` ignored by the page; Playwright — a correct
+    app code reaches `next`, a recovery code works once and shows the count, a wrong code shows the
+    message, axe clean in both themes, and `/login/two-factor` joins the security-header checks. The
+    fixture's `upcomingTotpCode()` uses the next 30-second step, which enrolment has not used.
 
 - [ ] **P1-AD-07 — Two-factor enrolment**
   - **Do:** Build `/two-factor/setup` as a three-step wizard: scan QR or copy the secret, confirm with a
@@ -349,6 +365,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-06 done: the two-factor challenge. Verify now answers `200` with the recovery codes left. |
 | 2026-12-05 | P1-AD-05 done: the sign-in screen. No separate "account disabled" message: the API answers it like a wrong password. |
 | 2026-12-05 | P1-AD-04 done: TanStack Query with the admin defaults. |
 | 2026-12-05 | P1-AD-03 done: the typed API client. (Its docs landed in the commit after the code.) |

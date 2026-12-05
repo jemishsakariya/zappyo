@@ -170,7 +170,7 @@ describe('admin account lockout', () => {
     await failLogins(testApp, admin.email, 4);
     const token = tokenFrom(await login(testApp, admin.email, TEST_ADMIN_PASSWORD));
     const verified = await verify(testApp, token, generateTotpCode(secret, testApp.clock.now()));
-    expect(verified.statusCode).toBe(204);
+    expect(verified.statusCode).toBe(200);
     expect(await lockState(admin.id)).toEqual({
       failedLoginCount: 0,
       lockCount: 0,

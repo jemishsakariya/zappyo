@@ -75,6 +75,18 @@ export const TotpVerifyBodySchema = z.object({
   code: z.string().trim().min(6, 'Enter your code.').max(20),
 });
 
+/** How the admin passed the two-factor step. */
+export const TotpVerifyMethodSchema = z.enum(['TOTP', 'RECOVERY_CODE']);
+
+/**
+ * `POST …/totp/verify`: the session is now full. After a recovery code the sign-in screen tells the admin
+ * how many unused codes are left, so they re-enrol before they run out.
+ */
+export const TotpVerifyResultSchema = z.object({
+  method: TotpVerifyMethodSchema,
+  recoveryCodesLeft: z.number().int().min(0),
+});
+
 /** Shown once: the admin must save them. */
 export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 
@@ -82,7 +94,10 @@ export const RegenerateRecoveryCodesBodySchema = z.object({
   password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
 });
 
+export type TotpConfirmBody = z.infer<typeof TotpConfirmBodySchema>;
+export type TotpVerifyBody = z.infer<typeof TotpVerifyBodySchema>;
 export type TotpEnrolment = z.infer<typeof TotpEnrolmentSchema>;
+export type TotpVerifyResult = z.infer<typeof TotpVerifyResultSchema>;
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
 
 // ── Passwords ─────────────────────────────────────────────────────────────────────────────────────────

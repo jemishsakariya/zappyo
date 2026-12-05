@@ -10,7 +10,7 @@
  * - Wrong codes and wrong passwords count toward the account lockout (lockout.ts); while the account is
  *   locked every code is refused with the same answer as a wrong one.
  */
-import type { RecoveryCodes, TotpEnrolment } from '@zappyo/validation';
+import type { RecoveryCodes, TotpEnrolment, TotpVerifyResult } from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
@@ -37,6 +37,13 @@ export interface ConfirmResult extends RecoveryCodes {
   activated: StartedSession | null;
 }
 
+/** A passed two-factor step: the full session, and what the sign-in screen tells the admin. */
+export interface VerifyResult {
+  activated: StartedSession;
+  method: TotpVerifyResult['method'];
+  recoveryCodesLeft: number;
+}
+
 export interface TotpService {
   enrol(session: AdminSessionContext): Promise<TotpEnrolment>;
   confirm(
@@ -48,7 +55,7 @@ export interface TotpService {
     session: AdminSessionContext,
     code: string,
     context: RequestContext,
-  ): Promise<StartedSession>;
+  ): Promise<VerifyResult>;
   regenerateRecoveryCodes(
     session: AdminSessionContext,
     password: string,
@@ -228,7 +235,11 @@ export function createTotpService({
       const activated = await sessions.activate(session.sessionId);
       await repository.recordLogin(session.adminUserId, now);
       await recordSignIn(session, method, context);
-      return activated;
+      return {
+        activated,
+        method: isRecoveryCode ? 'RECOVERY_CODE' : 'TOTP',
+        recoveryCodesLeft: await repository.countUnusedRecoveryCodes(session.adminUserId),
+      };
     },
 
     async regenerateRecoveryCodes(session, password, context) {

@@ -120,7 +120,7 @@ sequenceDiagram
     else two-factor enrolled
         A-->>B: 200 { next: "VERIFY_TOTP" } + session in PENDING_TOTP
         B->>A: POST /totp/verify (code or recovery code)
-        A-->>B: 200 + session becomes ACTIVE, token rotated
+        A-->>B: 200 { method, recoveryCodesLeft } + session becomes ACTIVE, token rotated
     end
 ```
 
@@ -138,7 +138,8 @@ other admin route answers `401 TOTP_REQUIRED`.
 - A code can be used only once: the last accepted time step is stored in `admin_users.totp_last_used_step`
   and claimed with a conditional update (`… WHERE totp_last_used_step < step`), so two requests with the
   same code cannot both pass, even after a Redis restart.
-- `POST …/totp/verify` answers `204` and sets the cookie with the new, full session token. A wrong code
+- `POST …/totp/verify` answers `200` with `{ method, recoveryCodesLeft }` (`TOTP` or `RECOVERY_CODE`, and
+  how many unused recovery codes remain) and sets the cookie with the new, full session token. A wrong code
   is `401 INVALID_CREDENTIALS`.
 - The TOTP and recovery-code primitives are in `apps/api/src/common/crypto/totp.ts` (otpauth); the flows
   are in `modules/admin-auth/totp.service.ts`.
