@@ -24,7 +24,6 @@ import {
   errorId,
 } from '@zappyo/ui';
 
-import { ThemeToggle } from '@/features/theme';
 import { getConfig } from '@/lib/config';
 import { routes } from '@/lib/routes';
 
@@ -93,7 +92,7 @@ export default function GalleryPage(): JSX.Element {
   }
 
   return (
-    <main className="mx-auto flex max-w-350 flex-col gap-10 px-[clamp(14px,2.5vw,32px)] py-6">
+    <div className="flex flex-col gap-10 pb-6">
       <header className="flex flex-col gap-2">
         <p className="label-mono text-mute">Development only</p>
         <h1 className="text-display-list">Component gallery</h1>
@@ -141,7 +140,6 @@ export default function GalleryPage(): JSX.Element {
           <IconButton aria-label="Menu, solid" variant="solid">
             <Menu />
           </IconButton>
-          <ThemeToggle />
         </div>
       </GallerySection>
 
@@ -284,6 +282,6 @@ export default function GalleryPage(): JSX.Element {
         />
         <InteractiveDemos />
       </GallerySection>
-    </main>
+    </div>
   );
 }

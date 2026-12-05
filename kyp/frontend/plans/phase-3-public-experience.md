@@ -103,8 +103,10 @@ owner's prototype.
 
 - [ ] **P3-FE-06 — Category pages**
   - **Do:** Build `/category/{slug}`: banner with the category hue and description, related tag pills,
-    games, pagination, and the "About + FAQ" panel shown only when the category has that content.
-  - **Where:** `apps/web/app/(catalog)/category/[slug]/`.
+    games, pagination, and the "About + FAQ" panel shown only when the category has that content. Add the
+    sidebar's "Categories" group (divider, `label-mono` heading, `SidebarCategoryItem` with swatch, name and
+    game count) from the categories shown in the sidebar; P1-FE-11 built the sidebar without it.
+  - **Where:** `apps/web/app/(catalog)/category/[slug]/`, `apps/web/features/navigation/`.
   - **Depends on:** P3-FE-05.
   - **Done when:** it matches the prototype's category screenshot with real data.
   - **Tests:** Playwright — games listed; sort changes URL and order; page 2 link works; beyond-last page
@@ -290,4 +292,5 @@ owner's prototype.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so P3-FE-18 is no longer blocked and also checks the logo, favicons and accent colour. |
+| 2026-12-05 | P3-FE-06 also adds the sidebar's category group, left out of P1-FE-11 until categories exist. |
 | 2026-12-05 | The owner replaced the logo with a second version and the theme colours now follow it (FE-0008); P3-FE-18 checks them. |

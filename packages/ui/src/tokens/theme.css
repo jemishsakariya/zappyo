@@ -1,10 +1,16 @@
 /*
  * The Tailwind v4 mapping of the Zappyo tokens (ui-ux-design-system.md 3.5, 5.2, 5.4). Import it after
- * `tailwindcss` and tokens.css. Tailwind's default colours, radii and shadows are removed, so only the
- * design-system names exist: bg-surf, text-mute, rounded-xl, shadow-press, …
+ * `tailwindcss` and tokens.css. Tailwind's default breakpoints, colours, radii and shadows are removed, so
+ * only the design-system names exist: tablet:, bg-surf, text-mute, rounded-xl, shadow-press, …
  */
 
 @theme inline {
+  /* The shell breakpoints (ui-ux-design-system.md 6): phone below 640px, tablet, desktop, wide. */
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 40rem;
+  --breakpoint-desktop: 56.25rem;
+  --breakpoint-wide: 87.5rem;
+
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;

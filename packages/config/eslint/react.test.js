@@ -56,6 +56,7 @@ describe('React lint rules', () => {
     const code = "export const a = <script dangerouslySetInnerHTML={{ __html: 'x' }} />;\n";
     expect(await ruleIds(code)).toContain('no-restricted-syntax');
     expect(await ruleIds(code, 'theme-script.tsx')).not.toContain('no-restricted-syntax');
+    expect(await ruleIds(code, 'sidebar-script.tsx')).not.toContain('no-restricted-syntax');
   });
 
   it('still refuses an enum in a React file', async () => {

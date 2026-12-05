@@ -124,9 +124,10 @@ Rules:
 - Rich text is rendered through **one** component (`RichText`), which sanitises once more with an
   allow-list (headings, paragraphs, lists, links, images, tables, basic formatting). No `<script>`,
   `<iframe>`, `<object>`, event attributes, inline styles or `javascript:` links survive.
-- `dangerouslySetInnerHTML` is allowed in exactly three files: `rich-text.tsx` (after sanitising),
-  `json-ld.tsx` (see below) and `theme-script.tsx` (the fixed theme script; a `<script>`'s text cannot be
-  passed as React children without breaking it). ESLint forbids it everywhere else.
+- `dangerouslySetInnerHTML` is allowed in exactly four files: `rich-text.tsx` (after sanitising),
+  `json-ld.tsx` (see below), and `theme-script.tsx` and `sidebar-script.tsx` (fixed scripts that run before
+  first paint; a `<script>`'s text cannot be passed as React children without breaking it). ESLint forbids
+  it everywhere else.
 - Everything else is rendered as text by React, which escapes it.
 - JSON-LD is built from objects with a serializer that escapes `<`, `>` and `&`, so a game title cannot
   break out of the script tag.

@@ -72,7 +72,7 @@ export function ToastProvider({ children }: ToastProviderProps): JSX.Element {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-60 flex flex-col items-center gap-2 sm:right-6 sm:bottom-6 sm:left-auto sm:items-end"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-60 flex flex-col items-center gap-2 tablet:right-6 tablet:bottom-6 tablet:left-auto tablet:items-end"
       >
         {toasts.map((toast) => (
           <p

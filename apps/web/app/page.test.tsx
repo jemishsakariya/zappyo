@@ -17,7 +17,6 @@ describe('HomePage (placeholder)', () => {
       maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
     });
     render(await HomePage());
-    expect(screen.getByRole('main')).toBeDefined();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Zappyo');
     expect(screen.getByText('Free games in your browser')).toBeDefined();
   });

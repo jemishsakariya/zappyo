@@ -9,6 +9,7 @@ export {
 export { cn, TEXT_STYLES } from './lib/cn.js';
 export { hueStyle, type HueStyle } from './lib/hue.js';
 export type { LinkComponent, LinkProps } from './lib/link.js';
+export { isNavIconName, NAV_ICONS, type NavIconName } from './icons/nav-icons.js';
 
 export { Badge, type BadgeKind, type BadgeProps } from './components/badge.js';
 export { Breadcrumb, type BreadcrumbItem, type BreadcrumbProps } from './components/breadcrumb.js';
@@ -21,6 +22,7 @@ export {
   DialogTrigger,
   type DialogContentProps,
 } from './components/dialog.js';
+export { Drawer, DrawerContent, type DrawerContentProps } from './components/drawer.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export { ErrorState, type ErrorStateProps } from './components/error-state.js';
 export { FaqItem, type FaqItemProps } from './components/faq-item.js';

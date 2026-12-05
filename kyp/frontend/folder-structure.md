@@ -57,7 +57,10 @@ apps/web/
 │   ├── favorites/                Favorites store, heart button, favorites page
 │   ├── recently-played/          Recently played store, continue-playing strip
 │   ├── account/                  Login, register, account pages, session hook
-│   ├── navigation/               Header, sidebar, footer, breadcrumb
+│   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
+│   │                             Logo, SearchBox, Sidebar (+ nav, drawer, state, before-paint script),
+│   │                             SiteFooter; lib: menus (DEFAULT_NAVIGATION until Phase 4), sidebar storage,
+│   │                             brand from settings
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
 │   ├── ads/                      AdSlot wiring, consent gate (uses packages/ad-providers)
 │   ├── consent/                  Consent tool integration
@@ -90,6 +93,7 @@ apps/web/
 ├── styles/
 │   └── globals.css               Imports Tailwind and the tokens from packages/ui
 ├── public/                       Static files that never change (fallback icon, robots helpers)
+│   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`)
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
@@ -147,9 +151,9 @@ packages/ui/
 │   │                             icon-button, badge, chip, tag-pill, input, textarea, select, field,
 │   │                             skeleton, empty-state, error-state (state-block), toast, dialog,
 │   │                             breadcrumb, pagination (+ pagination-items), sort-switch, faq-item, key-cap,
-│   │                             style-nonce (gives the CSP nonce to Radix's <style> elements)
+│   │                             style-nonce (gives the CSP nonce to Radix's <style> elements), drawer
 │   ├── lib/                      cn (class merging with the type scale), link (LinkComponent), hue
-│   ├── icons/                    The allowed icon list (when the shell adds its icons)
+│   ├── icons/nav-icons.ts        The allowed navigation icons (NAV_ICONS, isNavIconName)
 │   └── index.ts
 ├── test/setup.ts                 Vitest setup (jsdom cleanup)
 └── package.json

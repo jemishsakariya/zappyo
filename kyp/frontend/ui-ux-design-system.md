@@ -45,9 +45,9 @@ unchanged in [../reference/brand/](../reference/brand/README.md).
 
 | # | Asset | Status | Where it is used |
 |---|---|---|---|
-| 1 | **Full logo** (the word "Zappyo") | **Received** 2026-12-05: `zappyo-logo-full-v2.webp`, 1443×724, transparent background | Header in both themes, admin login, emails |
+| 1 | **Full logo** (the word "Zappyo") | **Received** 2026-12-05: `zappyo-logo-full-v2.webp`, 1443×724, transparent background. Work copy trimmed to the artwork: `apps/web/public/brand/zappyo-logo.webp` (251×112) | Header in both themes, admin login, emails |
 | 2 | **Full logo** for **light** backgrounds | **Not needed.** The dark purple and yellow-to-orange outlines keep the same file readable on both theme backgrounds (checked) | — |
-| 3 | **Icon only** | **Received** 2026-12-05: `zappyo-logo-icon-v2.webp`, 724×724. Its background outside the rounded square is **light grey, not transparent**: the Phase 3 work copy cuts it away, unless the owner sends a transparent or SVG version | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
+| 3 | **Icon only** | **Received** 2026-12-05: `zappyo-logo-icon-v2.webp`, 724×724. Its background outside the rounded square is **light grey, not transparent**: the work copy `apps/web/public/brand/zappyo-icon.webp` (P1-FE-11, 128×128) cuts it away with a rounded mask, unless the owner sends a transparent or SVG version | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
 | 4 | **Social sharing image** (1200×630) | **Made by the team** in Phase 3 from the full logo on the brand purple | Shown when a Zappyo link is shared; the default for pages without their own image |
 
 From asset 3 we generate the rest ourselves: `favicon.ico`, the SVG favicon, the 180×180 Apple touch icon and
@@ -339,7 +339,8 @@ Shadows are rare. Surfaces are separated by colour, not by shadow.
 ## 6. Breakpoints and responsive rules
 
 Most layouts in the prototype are fluid grids (`auto-fill` / `auto-fit` with `minmax`), so they adapt
-without breakpoints. Keep that approach. Breakpoints are only for the shell.
+without breakpoints. Keep that approach. Breakpoints are only for the shell. In Tailwind they are the only
+breakpoints (`theme.css` removes the default ones): `tablet:` (640px), `desktop:` (900px), `wide:` (1400px).
 
 | Name | Width | What changes |
 |---|---|---|
@@ -375,13 +376,14 @@ games). Names below are the component names to use in code.
 |---|---|
 | `SiteHeader` | Height 64px, sticky top, `bg-surf`, bottom border, padding 0 16px, gap 14px. Contents left to right: `SidebarToggle`, `Logo`, `SearchBox` (centred, grows), `FavoritesButton`, `ThemeToggle`, `LoginButton`. |
 | `SidebarToggle` | 40×40, radius 12, `bg-surf2`. Three bars 16×2px, 4px apart, `bg-ink`. `aria-label="Toggle menu"`, `aria-expanded`. |
-| `Logo` | Mark 34×34 (see Brand) + wordmark 21px/800. Links to `/`. |
+| `Logo` | The full logo image in a 99×44 box (`object-fit: contain`), or the icon at 34×34 below 640px; the footer shows the full logo in an 81×36 box. Alt text is the site name. The image is the uploaded one from settings, else the work copy in `apps/web/public/brand/`. Links to `/`. |
 | `SearchBox` | Max width 520px, height 44px, pill, `bg-surf2`, padding `0 6px 0 16px`, gap 10px. Magnifier icon in `--mute`. Input 15px, no border, transparent. Placeholder "Search games". A "Clear" button appears when there is text: height 32, pill, `bg-line`, 13px. It is a real `<form role="search">` that submits to `/search?q=`. |
 | `FavoritesButton` | Height 40, padding 0 14px, radius 12, `bg-surf2`, 14px/600. Heart in `--acc` + count. Links to `/favorites`. Count width is reserved to avoid a jump after hydration. |
 | `ThemeToggle` | Same shape as `FavoritesButton`, icon only, 40×40. Not in the prototype header; added because the real site has both themes. Shows a sun in dark (switch to light) and a moon in light; `aria-label` "Switch to light theme" / "Switch to dark theme". The choice is saved on the device (`zappyo:theme:v1`) and applied before first paint; without a choice the site's default theme from settings is used. |
 | `LoginButton` | Height 40, padding 0 18px, radius 12, **solid**: `bg-ink text-bg`, 14px/700. Hidden when player registration is turned off in settings. |
 | `Sidebar` | Sticky at top 64px, height `calc(100vh - 64px)`, own vertical scroll, `bg-surf`, right border, width transition 0.2s ease. Two groups split by a 1px divider (margin 12px 6px): main nav, then "CATEGORIES" label (`label-mono`, padding 4px 10px 8px) and category list. Content comes from the navigation API, not from code. |
-| `SidebarNavItem` | Height 42px, padding 0 9px, radius 12, gap 12px, 15px/600. Icon square 28×28, radius 9, `bg-surf2`, icon in `--acc`. Active: `bg-surf2`. Hover: `bg-surf2`. Collapsed: only the icon square shows; the label becomes a tooltip. |
+| `Drawer` (phone sidebar) | From `packages/ui`: 232px panel from the left over a `bg-stage/70` backdrop, z-index 30, close button at the top ("Close menu"), focus trapped, Esc and a tap outside close it, focus returns to the menu button. Holds the same `SidebarNav`. |
+| `SidebarNavItem` | Height 42px, padding 0 9px, radius 12, gap 12px, 15px/600. Icon square 28×28, radius 9, `bg-surf2`, icon in `--acc`. Active: `bg-surf2`. Hover: `bg-surf2`. Collapsed: only the icon square shows; the label becomes a tooltip (`title`) and stays as the link's name for screen readers. The rail is detected with a container query on the sidebar, so one markup serves open, rail and drawer. Icons come from `NAV_ICONS` in `packages/ui/src/icons/`. |
 | `SidebarCategoryItem` | Height 38px, same padding and radius, 14px/500. Swatch square 28×28, radius 9, filled with the category swatch (or the category icon on top of it). Name grows; count on the right in 11px mono `--mute`. Active and hover: `bg-surf2`. |
 | `SiteFooter` | See layout table. First column: wordmark 19px/800 + tagline 13px `--mute`. Then link columns: heading 14px/700, links 14px in `--acc`, gap 8px. Columns and links come from the navigation API. |
 | `Breadcrumb` | 13px, `--mute`, gap 8px, "/" separators. Links in `--acc`; the current page is plain text in `--ink`. Rendered as `<nav aria-label="Breadcrumb">` with an ordered list. |

@@ -11,16 +11,18 @@ import {
   ErrorState,
   Field,
   Input,
-  ToastProvider,
   useToast,
 } from '@zappyo/ui';
 
 import { getPublicSettings } from '@/services/settings.service';
 
-/** The gallery pieces that need the browser: a dialog, a toast and an error state with a retry. */
+/**
+ * The gallery pieces that need the browser: a dialog, a toast (shown in the shell's toast region) and an
+ * error state with a retry.
+ */
 export function InteractiveDemos(): JSX.Element {
   return (
-    <ToastProvider>
+    <>
       <div className="flex flex-wrap gap-3">
         <DialogDemo />
         <ToastDemo />
@@ -32,7 +34,7 @@ export function InteractiveDemos(): JSX.Element {
         description="Check your connection and try again."
         onRetry={() => undefined}
       />
-    </ToastProvider>
+    </>
   );
 }
 

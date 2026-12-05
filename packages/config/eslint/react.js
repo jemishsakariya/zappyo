@@ -9,14 +9,19 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import { zappyoPlugin } from './design-tokens-rule.js';
 
 /** The only files that may render HTML from a string (kyp/frontend/security.md section 4). */
-export const INNER_HTML_FILES = ['**/rich-text.tsx', '**/json-ld.tsx', '**/theme-script.tsx'];
+export const INNER_HTML_FILES = [
+  '**/rich-text.tsx',
+  '**/json-ld.tsx',
+  '**/theme-script.tsx',
+  '**/sidebar-script.tsx',
+];
 
 /** `no-restricted-syntax` entries for React code. */
 export const REACT_RESTRICTED_SYNTAX = [
   {
     selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
     message:
-      'Only RichText, JSON-LD and the theme script may render HTML from a string (frontend/security.md section 4).',
+      'Only RichText, JSON-LD and the theme and sidebar scripts may render HTML from a string (frontend/security.md section 4).',
   },
 ];
 

@@ -335,7 +335,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
     Radix reads; the root layout renders it. Tests: unit — `StyleNonce` renders nothing and sets the nonce.
     Playwright — the no-violation test now also opens and closes the gallery dialog.
 
-- [ ] **P1-FE-11 — Layout shell: header, sidebar, footer**
+- [x] **P1-FE-11 — Layout shell: header, sidebar, footer**
   - **Do:** Build `SiteHeader` (sidebar toggle, logo from settings, search form placeholder that submits to
     `/search`, favorites button placeholder with reserved width, theme toggle, login button hidden unless
     registration is on), `Sidebar` (main nav and category list from the navigation resource; open 232px /
@@ -350,6 +350,36 @@ a typed API client, and proper not-found and error pages. No game features yet.
     `aria-expanded`. Playwright — shell on desktop and phone; collapse is remembered after reload; the
     drawer opens, traps focus and closes with Esc; the sidebar background reaches the bottom of a long
     page; skip link works; axe passes in both themes; screenshots of the shell.
+  - **Built (2026-12-05):** `features/navigation/`: `SiteShell` (skip link, header, the row with the
+    sidebar and the page, `<main id="main">`, footer) rendered by the root layout inside `ToastProvider`;
+    `SiteHeader` with `SidebarToggle`, `Logo` (settings logo, else trimmed work copies of the owner's files
+    in `public/brand/`; the icon below 640px), `SearchBox` (a real GET form to `/search`, Clear button,
+    ring on the pill), `FavoritesButton` (count slot reserved and empty until P3-FE-10), `ThemeToggle`
+    and `LoginButton` (not rendered: the registration setting arrives with player accounts, P3-FE-15);
+    `Sidebar` (232px / 64px rail by width or the saved choice on `<html data-sidebar>`, set before paint by
+    `SidebarScript`; sticky inner box, background stretched with the page; labels hidden in the rail by a
+    container query and kept as link names and `title` tooltips) with `SidebarNav` (`aria-current` from
+    the path) and, below 640px, `SidebarDrawer`; `SiteFooter` (logo, tagline, columns). Menus come from
+    `DEFAULT_NAVIGATION` (prototype links, without "Collections" and "Cookie settings", which wait for
+    their features; "All games" instead). The category group waits for categories (P3-FE-06). Also:
+    `Drawer` and `NAV_ICONS` in `packages/ui`; design-named Tailwind breakpoints `tablet:`/`desktop:`/
+    `wide:` replace the defaults; `sidebar-script.tsx` joins the files allowed to use
+    `dangerouslySetInnerHTML`. The gallery lost its own toggle and toast provider (the shell has both).
+    Compared by eye with the prototype home screenshot: same header, sidebar and footer layout; the logo
+    image is narrower than the prototype's mark and wordmark, and the favorites count is empty for now.
+    Tests: unit — active link rule; default menus built with route helpers and allowed icons; sidebar
+    storage (key, read back, unknown values, blocked storage); the sidebar script; brand from settings
+    and its fallback; `isNavIconName`. Component — `SidebarNav` renders the data's links in order and marks
+    only the current page; `SidebarToggle` switches open/rail, saves it and updates `aria-expanded` on a
+    desktop, starts as the rail on a tablet unless "open" is saved, opens the drawer on a phone without
+    saving, and a followed link closes the drawer; `SearchBox` form, Clear; `Drawer` traps focus, closes
+    on Esc and with its button, returns focus. Playwright (Desktop and Phone Chromium) — header (brand
+    from the settings, search, favorites, theme, no "Log in"), menus and footer; search goes to
+    `/search?q=`; the rail is remembered after a reload with every Next.js script held back; the sidebar
+    reaches the bottom of the long gallery page; a tablet starts with the rail; the phone drawer opens,
+    keeps focus inside over eight Tabs, closes with Esc and returns focus, and closes when a link is
+    followed; the skip link is the first Tab stop and focuses `<main>`; axe in both themes; screenshots in
+    both themes (gallery screenshots updated on purpose: it now sits in the shell).
 
 - [ ] **P1-FE-12 — System pages and a placeholder home**
   - **Do:** Build `not-found.tsx` (real 404 status, search box, link home, `noindex`), `error.tsx` with
@@ -402,6 +432,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-11 done: the site shell with the fixed default menus. Sidebar categories move to P3-FE-06; "Log in" waits for the registration setting (P3-FE-15). |
 | 2026-12-05 | P1-FE-10 fix: Radix dialog `<style>` elements carry the nonce (`StyleNonce`, `get-nonce`). |
 | 2026-12-05 | P1-FE-10 done: security headers and a report-only, nonce-based CSP sent from `proxy.ts`. The website now reads `STORAGE_MEDIA_PUBLIC_BASE_URL` for `img-src`; Zod runs without `eval` in the browser. |
 | 2026-12-05 | P1-FE-09 done: theme script, toggle and saved choice. |
