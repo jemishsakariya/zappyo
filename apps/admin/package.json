@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "catalog:",
     "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "lucide-react": "catalog:",

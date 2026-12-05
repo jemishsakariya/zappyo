@@ -59,6 +59,12 @@ catalog:
   tailwind-merge: 3.7.3
   radix-ui: 1.8.2
   get-nonce: 1.0.1
+  # Admin panel
+  '@tanstack/react-query': 5.108.4
+  '@tanstack/react-table': 9.3.1
+  react-hook-form: 7.92.0
+  '@hookform/resolvers': 7.0.12
+  qrcode: 1.5.4
   server-only: 0.0.1
   # Frontend tooling
   '@next/eslint-plugin-next': 16.5.0

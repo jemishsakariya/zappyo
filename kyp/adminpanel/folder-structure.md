@@ -76,6 +76,7 @@ apps/admin/
 │   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
 ├── components/                     Building blocks used by MANY features (admin only)
+│   ├── providers/                  App-wide providers: the server-state cache (QueryProvider)
 │   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard

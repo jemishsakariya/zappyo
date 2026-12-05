@@ -105,7 +105,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     `X-Request-Id` header). Tests: unit — everything listed above plus `Retry-After`, the lazy and
     refreshed CSRF token, schema mismatch, network failure and the query string builder.
 
-- [ ] **P1-AD-04 — Server-state setup**
+- [x] **P1-AD-04 — Server-state setup**
   - **Do:** Add the query client with defaults (stale time, retry safe reads only, no retry for writes) and
     its provider. Add the query-key factory convention with one example. Confirm
     [AD-0007](../decisions/AD-0007-tanstack-query-for-server-state.md) with the owner first.
@@ -113,6 +113,15 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Depends on:** P1-AD-03; AD-0007 accepted.
   - **Done when:** a test hook loads data, caches it and refetches after invalidation.
   - **Tests:** unit — writes are not retried; a `401` is not retried; the cache is cleared by the sign-out helper.
+  - **Built (2026-12-05):** AD-0007 was already accepted by the owner (2026-12-04). TanStack Query
+    5.108.4 (catalog). `services/query-client.ts`: `createQueryClient()` — reads fresh for 30 s, refetch on
+    window focus, retried at most twice (1 s, 2 s, then up to 8 s apart) only for no answer, `429` or
+    `5xx` (`shouldRetryRead`); writes never retried; `clearServerState()` cancels and clears everything
+    (sign-out calls it in P1-AD-08). `components/providers/query-provider.tsx` in the root layout. The
+    key-factory example is `features/auth/api/` (`authKeys`, `useMySessions`, `useEndMySession`, used by
+    `/account` in P1-AD-19). Tests: unit — retry rules per status and the delays; a hook loads, a second
+    hook gets the cached answer without a request, invalidation refetches; a `401` read is tried once; a
+    failing write is tried once; `clearServerState` empties the cache.
 
 ### Authentication
 
@@ -321,6 +330,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-04 done: TanStack Query with the admin defaults. |
 | 2026-12-05 | P1-AD-03 done: the typed API client. (Its docs landed in the commit after the code.) |
 | 2026-12-05 | P1-AD-02 done: enforced nonce CSP, noindex everywhere, robots.txt. Admin browser tests live in `apps/admin/tests/`. |
 | 2026-12-05 | P1-AD-01 done: the admin app skeleton. The `/api` rewrite is behind `ADMIN_API_REWRITE` so production builds never forward. |

@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react';
 
 import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
+import { QueryProvider } from '@/components/providers/query-provider';
 import { ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { NONCE_HEADER } from '@/lib/security-headers';
@@ -43,7 +44,9 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       </head>
       <body>
         <StyleNonce nonce={nonce} />
-        <ToastProvider>{children}</ToastProvider>
+        <QueryProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </QueryProvider>
       </body>
     </html>
   );
