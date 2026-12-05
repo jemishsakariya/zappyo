@@ -68,6 +68,18 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('can leave out the Close button for a dialog that must be answered', () => {
+    render(
+      <Dialog open>
+        <DialogContent title="Sign in again" showClose={false}>
+          <Button>Sign in</Button>
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Sign in again' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
 });
 
 describe('Toast', () => {

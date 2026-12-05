@@ -16,7 +16,9 @@ you can read any screen.
   - turns `{ error }` into a thrown `ApiError` with `code`, `message`, `details`, `requestId` and `status`
     (plus `NETWORK_ERROR` and `UNEXPECTED_RESPONSE` for answers that never reached an API error body);
   - on `401 UNAUTHENTICATED`, signals the session layer, which opens the **Sign in again** dialog on top of
-    the page (roles-and-permissions.md section 7).
+    the page (roles-and-permissions.md section 7), and sends nothing more except signing in until
+    `resumeSession()`;
+  - signals `onActivity` for every other answer, which restarts the idle warning's count.
 - Reads use `apiClient.get(path, ItemSchema)` or `apiClient.list(path, ItemSchema, { query })`; changes use
   `apiClient.send('PATCH', path, ItemSchema, { body })` or `apiClient.sendWithoutData('DELETE', path)`.
   Paths start after `/api/v1/admin`.

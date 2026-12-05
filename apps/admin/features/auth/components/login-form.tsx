@@ -5,6 +5,7 @@ import {
   AdminLoginBodySchema,
   AdminLoginResultSchema,
   type AdminLoginBody,
+  type AdminLoginNextStep,
 } from '@zappyo/validation';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,10 +22,17 @@ import { signInErrorMessage, WRONG_CREDENTIALS_MESSAGE } from '../lib/auth-messa
 type LoginFormProps = {
   /** The checked page to return to after signing in (`safeNextPath`), or `null`. */
   next: string | null;
+  /** Signing in again inside the panel: the email is the signed-out admin's and cannot be changed. */
+  fixedEmail?: string;
+  /**
+   * Signing in again inside the panel: called with the next step instead of going to another page (and
+   * the "Forgot your password?" link, which would leave the page, is not shown).
+   */
+  onSignedIn?: (step: AdminLoginNextStep) => void;
 };
 
 /** `/login`: email and password, the first of the two sign-in steps. */
-export function LoginForm({ next }: LoginFormProps): JSX.Element {
+export function LoginForm({ next, fixedEmail, onSignedIn }: LoginFormProps): JSX.Element {
   const router = useRouter();
   const [failure, setFailure] = useState<string | null>(null);
   const {
@@ -33,7 +41,7 @@ export function LoginForm({ next }: LoginFormProps): JSX.Element {
     formState: { errors, isSubmitting },
   } = useForm<AdminLoginBody>({
     resolver: zodResolver(AdminLoginBodySchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: fixedEmail ?? '', password: '' },
   });
 
   const submit = handleSubmit(async (values) => {
@@ -44,6 +52,10 @@ export function LoginForm({ next }: LoginFormProps): JSX.Element {
       });
       // The new session has its own CSRF token for the two-factor step.
       await apiClient.refreshCsrfToken();
+      if (onSignedIn !== undefined) {
+        onSignedIn(result.next);
+        return;
+      }
       router.push(
         result.next === 'VERIFY_TOTP' ? routes.loginTwoFactor(next) : routes.twoFactorSetup(next),
       );
@@ -64,6 +76,7 @@ export function LoginForm({ next }: LoginFormProps): JSX.Element {
           id="login-email"
           type="email"
           autoComplete="username"
+          readOnly={fixedEmail !== undefined}
           className="h-10"
           aria-invalid={errors.email === undefined ? undefined : true}
           aria-describedby={errors.email === undefined ? undefined : errorId('login-email')}
@@ -84,9 +97,14 @@ export function LoginForm({ next }: LoginFormProps): JSX.Element {
       <Button type="submit" variant="accent" disabled={isSubmitting} className="mt-2">
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </Button>
-      <Link href={routes.forgotPassword()} className="self-center text-body-sm text-mute underline">
-        Forgot your password?
-      </Link>
+      {onSignedIn === undefined && (
+        <Link
+          href={routes.forgotPassword()}
+          className="self-center text-body-sm text-mute underline"
+        >
+          Forgot your password?
+        </Link>
+      )}
     </form>
   );
 }

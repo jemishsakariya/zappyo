@@ -490,6 +490,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | For P1-AD-09: `GET /v1/admin/auth/session` also returns `idleTimeoutSeconds` (from the session policy), so the admin panel can warn before the idle limit. Integration test updated. |
 | 2026-12-05 | For P1-AD-06: `POST /v1/admin/auth/totp/verify` answers `200` with `{ method, recoveryCodesLeft }` (`TotpVerifyResultSchema`) instead of `204`, so the sign-in screen can say how many recovery codes are left. Integration tests updated. |
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |

@@ -129,6 +129,7 @@ export function createAdminAuthService({
         permissions: [...session.permissions],
         csrfToken: deriveCsrfToken(token),
         expiresAt: session.expiresAt.toISOString(),
+        idleTimeoutSeconds: Math.round(sessions.policy.idleTimeoutMs / 1000),
       };
     },
 

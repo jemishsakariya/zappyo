@@ -5,12 +5,7 @@ import {
 } from '@zappyo/validation';
 import { z } from 'zod';
 
-import {
-  apiErrorFromResponse,
-  networkError,
-  unexpectedResponseError,
-  type ApiError,
-} from './api-error';
+import { ApiError, apiErrorFromResponse, networkError, unexpectedResponseError } from './api-error';
 
 /*
  * The one way the admin panel talks to the API (kyp/adminpanel/conventions.md section 1):
@@ -49,6 +44,19 @@ export type ListResult<Item> = {
 
 export type UnauthenticatedListener = (error: ApiError) => void;
 
+export type ActivityListener = () => void;
+
+/**
+ * The routes that still go out after the session has ended: signing in again, reading the new session and
+ * signing out (kyp/adminpanel/roles-and-permissions.md section 7).
+ */
+const SIGN_IN_PATHS = new Set([
+  '/auth/login',
+  '/auth/totp/verify',
+  '/auth/session',
+  '/auth/logout',
+]);
+
 export type ApiClientOptions = {
   /** Where requests go: `/api/v1/admin` in the browser. */
   baseUrl: string;
@@ -82,8 +90,19 @@ export interface ApiClient {
   setCsrfToken(token: string | null): void;
   /** Reads a fresh CSRF token: after sign-in starts a new session. */
   refreshCsrfToken(): Promise<void>;
-  /** Called on every `401 UNAUTHENTICATED`: the session has ended. Returns a function that stops it. */
+  /**
+   * Called on every `401 UNAUTHENTICATED`: the session has ended. From then on every request except
+   * signing in again fails at once with the same error, without reaching the API, until
+   * `resumeSession()`. Returns a function that stops the listener.
+   */
   onUnauthenticated(listener: UnauthenticatedListener): () => void;
+  /** After signing in again: requests go out again. */
+  resumeSession(): void;
+  /**
+   * Called whenever the API answered with the session still alive (any answer but `401`): each request
+   * resets the server's idle timer, so the idle warning restarts its count. Returns a stop function.
+   */
+  onActivity(listener: ActivityListener): () => void;
 }
 
 /** Builds `?a=1&b=x&b=y` from a query object. */
@@ -111,12 +130,37 @@ export function queryString(query: Query | undefined): string {
 const DataEnvelopeSchema = z.object({ data: z.unknown() });
 const ListEnvelopeSchema = z.object({ data: z.array(z.unknown()), meta: PaginationMetaSchema });
 
+/** The error a request gets while the session has ended and the admin has not signed in again. */
+function sessionEndedError(): ApiError {
+  return new ApiError({
+    status: 401,
+    code: 'UNAUTHENTICATED',
+    message: 'Please sign in again.',
+    requestId: null,
+  });
+}
+
 /** Creates a client. The admin panel uses the one `apiClient` below; tests create their own. */
 export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions): ApiClient {
   let csrfToken: string | null = null;
+  let sessionEnded = false;
   const unauthenticatedListeners = new Set<UnauthenticatedListener>();
+  const activityListeners = new Set<ActivityListener>();
 
   async function request(method: Method, path: string, options: SendOptions): Promise<Response> {
+    if (sessionEnded && !SIGN_IN_PATHS.has(path)) {
+      throw sessionEndedError();
+    }
+    const response = await send(method, path, options);
+    if (response.status !== 401) {
+      for (const listener of activityListeners) {
+        listener();
+      }
+    }
+    return response;
+  }
+
+  async function send(method: Method, path: string, options: SendOptions): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (options.body !== undefined) {
       headers['content-type'] = 'application/json';
@@ -167,6 +211,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
     const error = await apiErrorFromResponse(response);
     if (error.code === 'UNAUTHENTICATED') {
       csrfToken = null;
+      sessionEnded = true;
       for (const listener of unauthenticatedListeners) {
         listener(error);
       }
@@ -273,6 +318,17 @@ export function createApiClient({ baseUrl, fetch: fetchImpl }: ApiClientOptions)
       unauthenticatedListeners.add(listener);
       return () => {
         unauthenticatedListeners.delete(listener);
+      };
+    },
+
+    resumeSession(): void {
+      sessionEnded = false;
+    },
+
+    onActivity(listener: ActivityListener): () => void {
+      activityListeners.add(listener);
+      return () => {
+        activityListeners.delete(listener);
       };
     },
   };

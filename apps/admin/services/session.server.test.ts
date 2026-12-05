@@ -1,22 +1,12 @@
-import type { AdminCurrentSession } from '@zappyo/validation';
 import { describe, expect, it, vi } from 'vitest';
+
+import { sampleSession } from '@/test/sample-session';
 
 import { SessionCheckError, fetchAdminSession, signInStepFor } from './session.server';
 
 vi.mock('server-only', () => ({}));
 
-const SESSION: AdminCurrentSession = {
-  admin: {
-    id: '01937c6e-5b2a-7000-8000-000000000001',
-    email: 'ada@zappyo.games',
-    displayName: 'Ada',
-  },
-  state: 'ACTIVE',
-  roles: [{ key: 'super-admin', name: 'Super Admin' }],
-  permissions: ['games.view'],
-  csrfToken: 'csrf',
-  expiresAt: '2026-12-05T12:00:00.000Z',
-};
+const SESSION = sampleSession();
 
 function answer(status: number, body: unknown): typeof fetch {
   return vi.fn(() => Promise.resolve(Response.json(body, { status })));

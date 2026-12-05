@@ -1,25 +1,15 @@
 import { render, screen } from '@testing-library/react';
-import type { AdminCurrentSession } from '@zappyo/validation';
 import type { JSX } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { sampleSession } from '@/test/sample-session';
 
 import { SessionProvider, useAdminSession } from './session-provider';
 
 const { setCsrfToken } = vi.hoisted(() => ({ setCsrfToken: vi.fn() }));
 vi.mock('@/services/api-client', () => ({ apiClient: { setCsrfToken } }));
 
-const SESSION: AdminCurrentSession = {
-  admin: {
-    id: '01937c6e-5b2a-7000-8000-000000000001',
-    email: 'ada@zappyo.games',
-    displayName: 'Ada',
-  },
-  state: 'ACTIVE',
-  roles: [{ key: 'super-admin', name: 'Super Admin' }],
-  permissions: ['games.view'],
-  csrfToken: 'csrf-1',
-  expiresAt: '2026-12-05T12:00:00.000Z',
-};
+const SESSION = sampleSession();
 
 function WhoAmI(): JSX.Element {
   const session = useAdminSession();

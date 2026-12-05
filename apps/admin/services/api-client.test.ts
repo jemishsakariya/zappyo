@@ -1,19 +1,14 @@
 import { z } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 
+import { sampleSession } from '@/test/sample-session';
+
 import { createApiClient, queryString, type WriteMethod } from './api-client';
 import { ApiError, isApiError } from './api-error';
 
 type Call = { url: string; init: RequestInit };
 
-const SESSION = {
-  admin: { id: '0190f0e8-7c3a-7d6e-9b1a-2b3c4d5e6f70', email: 'a@b.co', displayName: 'Ada' },
-  state: 'ACTIVE',
-  roles: [],
-  permissions: [],
-  csrfToken: 'fresh-token',
-  expiresAt: '2026-12-05T12:00:00.000Z',
-};
+const SESSION = sampleSession({ csrfToken: 'fresh-token' });
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -229,5 +224,64 @@ describe('queryString', () => {
     expect(queryString({ q: 'car racing', page: 2, ids: ['x', 'y'], on: true })).toBe(
       '?q=car+racing&page=2&ids=x&ids=y&on=true',
     );
+  });
+});
+
+describe('after the session has ended', () => {
+  it('sends nothing more except signing in again, until the session resumes', async () => {
+    let status = 401;
+    const { client, fetchStub } = clientWith((call) =>
+      status === 401 && !call.url.includes('/auth/')
+        ? json(401, errorBody('UNAUTHENTICATED'))
+        : json(200, { data: { id: '1', name: 'x' } }),
+    );
+    const listener = vi.fn();
+    client.onUnauthenticated(listener);
+    await expect(client.get('/things', Item)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    const callsAfterFirst = fetchStub.mock.calls.length;
+
+    // Several requests at once: none reaches the API, the signal is not repeated.
+    const blocked = await Promise.allSettled([
+      client.get('/things', Item),
+      client.list('/things', Item),
+      client.send('POST', '/things', Item),
+    ]);
+    expect(blocked.map((result) => result.status)).toEqual(['rejected', 'rejected', 'rejected']);
+    expect(fetchStub.mock.calls.length).toBe(callsAfterFirst);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Signing in again still goes out.
+    await client.send('POST', '/auth/login', Item, { body: {} });
+    expect(fetchStub.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+
+    status = 200;
+    client.resumeSession();
+    await expect(client.get('/things', Item)).resolves.toEqual({ id: '1', name: 'x' });
+  });
+});
+
+describe('activity', () => {
+  it('is signalled for every answer while the session is alive, but not for a 401', async () => {
+    let answer = json(200, { data: { id: '1', name: 'x' } });
+    const { client } = clientWith(() => answer);
+    const listener = vi.fn();
+    const stop = client.onActivity(listener);
+
+    await client.get('/things/1', Item);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    answer = json(404, errorBody('NOT_FOUND'));
+    await client.get('/things/2', Item).catch(() => undefined);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    answer = json(401, errorBody('UNAUTHENTICATED'));
+    await client.get('/things/3', Item).catch(() => undefined);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    stop();
+    client.resumeSession();
+    answer = json(200, { data: { id: '1', name: 'x' } });
+    await client.get('/things/1', Item);
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

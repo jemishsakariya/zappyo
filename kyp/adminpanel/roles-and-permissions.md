@@ -121,11 +121,16 @@ And always behind them: **the API** returns `401` or `403` for every call, whate
 - Admin sessions end after a period of inactivity and after a maximum lifetime. Both values are set on the
   server. See [../backend/auth-and-permissions.md](../backend/auth-and-permissions.md).
 - Shortly before the idle limit, a dialog appears: "You will be signed out in 2 minutes. Stay signed in?"
-  Choosing **Stay signed in** makes one call that refreshes the session.
+  Choosing **Stay signed in** makes one call that refreshes the session. The panel counts from the last
+  answer of the API, as the server does, using the `idleTimeoutSeconds` the session answer carries. If
+  nobody answers, the session is checked when it should have ended, and the `401` opens Sign in again.
 - When any call returns `401 UNAUTHENTICATED`:
   1. the API client stops sending further requests;
-  2. a **Sign in again** dialog opens **on top of the current page**, so unsaved form input is not lost;
-  3. after a successful sign-in (password and two-factor code), the failed call can be retried by the user.
+  2. a **Sign in again** dialog opens **on top of the current page**, so unsaved form input is not lost.
+     It cannot be dismissed, and the email is the signed-out admin's (the same admin signs in again);
+  3. after a successful sign-in (password and two-factor code), every loaded list is fetched again and the
+     failed change can be saved again by the user. If two-factor was reset meanwhile, the admin goes to
+     `/two-factor/setup` and comes back to the page afterwards.
 - If the user reloads instead, they go to `/login?next=<path>` and return to the same page afterwards.
 - **Sign out** ends the session on the server, clears the query cache and goes to `/login`.
 - Sensitive actions may ask for the password or a fresh two-factor code again even inside a valid session

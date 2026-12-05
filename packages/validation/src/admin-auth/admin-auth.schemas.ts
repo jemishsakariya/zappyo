@@ -31,7 +31,13 @@ export const AdminCurrentSessionSchema = z.object({
   permissions: z.array(PermissionKeySchema),
   /** Send it back in the `X-CSRF-Token` header of every POST, PATCH, PUT and DELETE. */
   csrfToken: z.string(),
+  /** The session ends at this time however active the admin is (absolute lifetime). */
   expiresAt: z.iso.datetime(),
+  /**
+   * A full session also ends after this many seconds without a request. The admin panel warns shortly
+   * before (kyp/adminpanel/roles-and-permissions.md section 7).
+   */
+  idleTimeoutSeconds: z.number().int().positive(),
 });
 
 /** One of my sessions, in `GET /v1/admin/auth/sessions`. */

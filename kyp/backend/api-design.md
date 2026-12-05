@@ -40,7 +40,7 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | POST | `/v1/admin/auth/totp/enrol` | pending or full session | Create a TOTP secret and return the QR data. | 1 |
 | POST | `/v1/admin/auth/totp/confirm` | pending or full session | Confirm enrolment with a first code. Returns recovery codes once. | 1 |
 | POST | `/v1/admin/auth/recovery-codes/regenerate` | admin (password re-check) | Replace all recovery codes. | 1 |
-| GET | `/v1/admin/auth/session` | admin | Current admin, roles, permissions and the CSRF token. | 1 |
+| GET | `/v1/admin/auth/session` | admin | Current admin, roles, permissions, the CSRF token, `expiresAt` (absolute end) and `idleTimeoutSeconds`. | 1 |
 | POST | `/v1/admin/auth/logout` | admin | End this session. | 1 |
 | GET | `/v1/admin/auth/sessions` | admin | List my active sessions. | 1 |
 | DELETE | `/v1/admin/auth/sessions/{sessionId}` | admin | End one of my sessions. | 1 |

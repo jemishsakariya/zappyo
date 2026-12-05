@@ -188,6 +188,8 @@ describe('GET /v1/admin/auth/session', () => {
       roles: [{ key: 'analytics-viewer', name: 'Analytics Viewer' }],
       permissions: ['ads.view', 'analytics.view', 'dashboard.view', 'games.view'],
       csrfToken: session.csrfToken,
+      // Two hours, the admin default (auth-and-permissions.md section 3).
+      idleTimeoutSeconds: 7200,
     });
     await testApp.close();
   });

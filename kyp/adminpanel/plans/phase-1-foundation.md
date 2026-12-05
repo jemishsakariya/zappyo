@@ -248,7 +248,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     wizard's CSP check moved to its own spec. Desktop Chromium only here: Firefox and WebKit are not
     installed in this environment; CI runs them (P1-PL-08).
 
-- [ ] **P1-AD-09 — Session expiry handling**
+- [x] **P1-AD-09 — Session expiry handling**
   - **Do:** Add the idle warning dialog with "Stay signed in", and the **Sign in again** dialog that opens on
     `401` on top of the current page so unsaved input survives.
   - **Where:** `features/auth/components/`, `services/api-client.ts`
@@ -257,6 +257,29 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     retyping.
   - **Tests:** component — a `401` opens the dialog once even when several requests fail together; after
     re-login the dialog closes and the form values are unchanged.
+  - **Built (2026-12-05):** `features/auth/components/session-expiry.tsx` (mounted by the panel layout)
+    holds both dialogs. **Sign in again** (`sign-in-again-dialog.tsx`) opens on the API client's
+    `UNAUTHENTICATED` signal, once however many requests failed, on top of the page; it has no Close
+    button and ignores Esc and outside clicks (new `showClose` option on the shared `DialogContent`). It
+    reuses `LoginForm` (email fixed to the signed-out admin, no "Forgot your password?" link) and
+    `TwoFactorChallengeForm` (`onVerified`, `onExpired`), then resumes the API client and refetches every
+    loaded query; if two-factor was reset meanwhile it loads `/two-factor/setup?next=<page>`. The API
+    client now stops sending after `UNAUTHENTICATED` (every request except sign-in, session and sign-out
+    fails at once without reaching the API) until `resumeSession()`, and signals `onActivity` for every
+    answer but `401`. **The idle warning** (`idle-warning-dialog.tsx`): "You will be signed out in 2
+    minutes. Stay signed in?" opens 2 minutes before the idle limit, counted from the last API answer as
+    the server counts it; Stay signed in makes one `GET …/auth/session` call; Sign out is there too; if
+    nobody answers, the session is checked 5 seconds after it should have ended, and the `401` opens Sign
+    in again. **Plan change:** the panel had no way to know the idle limit, which the settings can change,
+    so `GET /v1/admin/auth/session` now also returns `idleTimeoutSeconds` (backend change log). Tests:
+    unit — the client sends nothing but sign-in after the session ends and resumes after
+    `resumeSession()`, activity for every answer but `401`; component — the dialog opens once for several
+    failures and cannot be dismissed, the same admin signs in again (email fixed, password, code) and the
+    half-filled form keeps its value, an expired code step goes back to the password, a reset two-factor
+    goes to setup with the page in `next`, the warning opens 2 minutes before the limit and Stay signed in
+    closes it, every API answer restarts the count, the end-of-session check opens Sign in again; the
+    shared dialog without its Close button (`packages/ui`). The Playwright suite still passes with the
+    dialogs mounted.
 
 - [ ] **P1-AD-10 — Forgot and reset password**
   - **Do:** Build `/forgot-password` (always the same neutral answer) and `/reset-password` (new password
@@ -415,6 +438,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-09 done: the idle warning and the Sign in again dialog. The session answer now carries `idleTimeoutSeconds`. |
 | 2026-12-05 | P1-AD-08 done: the guards, the session provider and sign-out. `requirePermission()` moves to P1-AD-11 with its `/no-access` screen. |
 | 2026-12-05 | P1-AD-07 done: the two-factor setup wizard. It lives in the `(enrolment)` route group so the panel guard cannot loop; qrcode installed. |
 | 2026-12-05 | P1-AD-06 done: the two-factor challenge. Verify now answers `200` with the recovery codes left. |

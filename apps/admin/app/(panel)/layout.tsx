@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 
-import { SessionProvider, SignOutButton } from '@/features/auth';
+import { SessionExpiry, SessionProvider, SignOutButton } from '@/features/auth';
 import { requireAdminSession } from '@/services/session.server';
 
 type PanelLayoutProps = {
@@ -26,6 +26,7 @@ export default async function PanelLayout({ children }: PanelLayoutProps): Promi
       <main id="main" className="flex flex-col gap-6 p-4 tablet:p-6">
         {children}
       </main>
+      <SessionExpiry />
     </SessionProvider>
   );
 }

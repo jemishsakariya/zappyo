@@ -23,6 +23,10 @@ import { ONE_TIME_CODE_INPUT_CLASS, ONE_TIME_CODE_LENGTH, onlyDigits } from '../
 type TwoFactorChallengeFormProps = {
   /** The checked page to return to after signing in (`safeNextPath`), or `null`. */
   next: string | null;
+  /** Signing in again inside the panel: called when the session is full, instead of going to `next`. */
+  onVerified?: () => void;
+  /** Signing in again inside the panel: the password step has expired, go back to it. */
+  onExpired?: () => void;
 };
 
 type Mode = 'app' | 'recovery';
@@ -34,7 +38,11 @@ const FIELD_ID = 'two-factor-code';
  * six-digit field sends itself at six digits; "Use a recovery code" switches to a recovery code. After a
  * recovery code the screen says how many are left before going on.
  */
-export function TwoFactorChallengeForm({ next }: TwoFactorChallengeFormProps): JSX.Element {
+export function TwoFactorChallengeForm({
+  next,
+  onVerified,
+  onExpired,
+}: TwoFactorChallengeFormProps): JSX.Element {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('app');
   const [failure, setFailure] = useState<string | null>(null);
@@ -51,6 +59,14 @@ export function TwoFactorChallengeForm({ next }: TwoFactorChallengeFormProps): J
     defaultValues: { code: '' },
   });
   const destination = next ?? routes.dashboard();
+
+  function finish(): void {
+    if (onVerified === undefined) {
+      router.replace(destination);
+    } else {
+      onVerified();
+    }
+  }
 
   // The code is the only thing to do on this screen, so the field starts with focus.
   useEffect(() => {
@@ -69,11 +85,15 @@ export function TwoFactorChallengeForm({ next }: TwoFactorChallengeFormProps): J
         setRecoveryCodesLeft(result.recoveryCodesLeft);
         return;
       }
-      router.replace(destination);
+      finish();
     } catch (error) {
       if (isApiError(error, 'UNAUTHENTICATED')) {
         // The password step has expired (or was never done): start again.
-        setExpired(true);
+        if (onExpired === undefined) {
+          setExpired(true);
+        } else {
+          onExpired();
+        }
         return;
       }
       setFailure(signInErrorMessage(error, WRONG_CODE_MESSAGE));
@@ -129,12 +149,7 @@ export function TwoFactorChallengeForm({ next }: TwoFactorChallengeFormProps): J
           <p className="font-semibold">{recoveryCodesLeftText(recoveryCodesLeft)}</p>
           <p className="text-mute">Make new codes on your Account page before you run out.</p>
         </div>
-        <Button
-          variant="accent"
-          onClick={() => {
-            router.replace(destination);
-          }}
-        >
+        <Button variant="accent" onClick={finish}>
           Continue
         </Button>
       </div>

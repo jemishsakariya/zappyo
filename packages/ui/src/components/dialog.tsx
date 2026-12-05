@@ -24,6 +24,11 @@ export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> 
   title: string;
   /** One line under the title, also read when it opens. */
   description?: string;
+  /**
+   * Show the Close button (the default). A dialog that must be answered, such as "Sign in again", hides it
+   * and also ignores Esc and clicks outside (`onEscapeKeyDown`, `onInteractOutside`).
+   */
+  showClose?: boolean;
   children?: ReactNode;
 };
 
@@ -31,6 +36,7 @@ export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> 
 export function DialogContent({
   title,
   description,
+  showClose = true,
   children,
   className,
   ...props
@@ -55,11 +61,13 @@ export function DialogContent({
               </DialogPrimitive.Description>
             )}
           </div>
-          <DialogPrimitive.Close asChild>
-            <IconButton aria-label="Close" shape="round">
-              <X />
-            </IconButton>
-          </DialogPrimitive.Close>
+          {showClose && (
+            <DialogPrimitive.Close asChild>
+              <IconButton aria-label="Close" shape="round">
+                <X />
+              </IconButton>
+            </DialogPrimitive.Close>
+          )}
         </div>
         {children}
       </DialogPrimitive.Content>
