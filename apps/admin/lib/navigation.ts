@@ -16,6 +16,8 @@ export type NavigationItem = {
   readonly icon: LucideIcon;
   /** Shown only to admins with this permission. */
   readonly permission: PermissionKey;
+  /** One line for the shortcut card on the dashboard: what the admin does there. */
+  readonly description: string;
 };
 
 export type NavigationGroup = {
@@ -28,7 +30,13 @@ export const NAVIGATION: readonly NavigationGroup[] = [
   {
     title: null,
     items: [
-      { label: 'Dashboard', href: routes.dashboard(), icon: House, permission: 'dashboard.view' },
+      {
+        label: 'Dashboard',
+        href: routes.dashboard(),
+        icon: House,
+        permission: 'dashboard.view',
+        description: 'The welcome page with these shortcuts.',
+      },
     ],
   },
   {
@@ -39,8 +47,15 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         href: routes.adminUsers(),
         icon: Users,
         permission: 'admin-users.manage',
+        description: 'Invite admins, give them roles, sign them out or disable them.',
       },
-      { label: 'Roles', href: routes.roles(), icon: ShieldCheck, permission: 'admin-users.manage' },
+      {
+        label: 'Roles',
+        href: routes.roles(),
+        icon: ShieldCheck,
+        permission: 'admin-users.manage',
+        description: 'Choose what each role may see and change.',
+      },
     ],
   },
 ];

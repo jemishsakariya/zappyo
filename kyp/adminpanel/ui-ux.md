@@ -44,7 +44,7 @@ Every signed-in screen sits inside the same shell.
 - Width 248 px open, 64 px collapsed (icons only, labels as tooltips). The choice is remembered per browser
   (`zappyo:admin-sidebar:v1`) and applied before first paint; without a choice the screen width decides
   (section 14). Below 1024 px the sidebar is an overlay opened from the top bar menu button.
-- Items are grouped. Group titles are small uppercase labels. Groups and items come from `lib/navigation.ts`.
+- Items are grouped. Group titles are small uppercase labels. Groups and items come from `lib/navigation.ts`. Each item also has a one-line description, used by its shortcut card on the dashboard.
 - An item is shown only if the user has its permission. A group with no visible items is hidden.
 - The current item is highlighted with the surface-2 background and a bold label.
 - Items with waiting work show a small count badge (pending submissions, open reports, failed builds).

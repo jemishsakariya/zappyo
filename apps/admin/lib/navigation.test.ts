@@ -12,11 +12,21 @@ import {
 const GROUPS: NavigationGroup[] = [
   {
     title: null,
-    items: [{ label: 'Dashboard', href: '/', icon: House, permission: 'dashboard.view' }],
+    items: [
+      {
+        label: 'Dashboard',
+        href: '/',
+        icon: House,
+        permission: 'dashboard.view',
+        description: 'x',
+      },
+    ],
   },
   {
     title: 'Catalogue',
-    items: [{ label: 'Tags', href: '/tags', icon: Tag, permission: 'tags.manage' }],
+    items: [
+      { label: 'Tags', href: '/tags', icon: Tag, permission: 'tags.manage', description: 'x' },
+    ],
   },
   {
     title: 'System',
@@ -26,8 +36,15 @@ const GROUPS: NavigationGroup[] = [
         href: '/system/admin-users',
         icon: Users,
         permission: 'admin-users.manage',
+        description: 'x',
       },
-      { label: 'Audit log', href: '/system/audit-log', icon: Users, permission: 'audit-logs.view' },
+      {
+        label: 'Audit log',
+        href: '/system/audit-log',
+        icon: Users,
+        permission: 'audit-logs.view',
+        description: 'x',
+      },
     ],
   },
 ];

@@ -8,7 +8,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 - **Phase** is the phase that builds the screen. Plans are in [plans/](./plans/README.md).
 - Endpoints behind each screen are listed in [../backend/api-design.md](../backend/api-design.md).
 
-> **Status:** target list, being built. Built so far: `/login` (P1-AD-05), `/login/two-factor` (P1-AD-06), `/account` (P1-AD-19, P1-AD-22) and `/account/two-factor` (P1-AD-22), `/forgot-password` and `/reset-password` (P1-AD-10), `/no-access` (P1-AD-11).
+> **Status:** target list, being built. Built so far: `/` (welcome page, P1-AD-20), `/system/admin-users` (P1-AD-17), `/system/roles` (P1-AD-18), `/login` (P1-AD-05), `/login/two-factor` (P1-AD-06), `/account` (P1-AD-19, P1-AD-22) and `/account/two-factor` (P1-AD-22), `/forgot-password` and `/reset-password` (P1-AD-10), `/no-access` (P1-AD-11).
 
 ## Signed-out screens
 
@@ -31,7 +31,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 
 | Route | Purpose | Permission | Main components | Phase |
 |---|---|---|---|---|
-| `/` | Phase 1: welcome page with shortcuts the user is allowed to use. Phase 7: full dashboard — totals (games by status, pending submissions, categories, launches, active users), popular games, recent activity, processing jobs, failed uploads, storage usage, ad performance and revenue where provider data exists. Date-range filter and charts. | `dashboard.view` | `StatCard`, `DateRangePicker`, `LineChartCard`, `RecentActivityList`, `JobsSummary` | 1, 7 |
+| `/` | Phase 1 (built, P1-AD-20): welcome page with the admin's roles and a shortcut card for each section they may open; it opens for every signed-in admin, as it is where sign-in lands. Phase 7: full dashboard — totals (games by status, pending submissions, categories, launches, active users), popular games, recent activity, processing jobs, failed uploads, storage usage, ad performance and revenue where provider data exists. Date-range filter and charts. | Signed in (Phase 1); `dashboard.view` for the numbers | `WelcomeScreen`, `StatCard`, `DateRangePicker`, `LineChartCard`, `RecentActivityList`, `JobsSummary` | 1, 7 |
 
 ## Catalogue — Games
 

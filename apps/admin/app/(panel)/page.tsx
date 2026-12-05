@@ -1,15 +1,14 @@
 import type { JSX } from 'react';
 
-import { PageHeader } from '@/components/layout/page-header';
+import { WelcomeScreen } from '@/features/dashboard';
 import { requireAdminSession } from '@/services/session.server';
 
-/** `/`: a placeholder until the welcome dashboard (P1-AD-20). */
+/**
+ * `/`: where every admin lands after signing in. In Phase 1 it holds only the greeting and the shortcuts
+ * the admin's permissions allow, so every signed-in admin may open it; the numbers that come later need
+ * `dashboard.view` (kyp/adminpanel/screens.md).
+ */
 export default async function DashboardPage(): Promise<JSX.Element> {
   const session = await requireAdminSession();
-  return (
-    <PageHeader
-      title={`Welcome, ${session.admin.displayName}`}
-      description="The admin panel is being built."
-    />
-  );
+  return <WelcomeScreen session={session} />;
 }

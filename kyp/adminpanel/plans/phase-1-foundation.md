@@ -603,13 +603,26 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     change signs out a second browser and this one stays signed in and can still save; "Sign out other
     sessions" signs out a second browser; a new name shows in the account menu at once; axe in both themes.
 
-- [ ] **P1-AD-20 — Welcome dashboard**
+- [x] **P1-AD-20 — Welcome dashboard**
   - **Do:** Build the Phase 1 dashboard: greeting, the signed-in admin's roles, and shortcut cards to the
     sections they may open. No invented numbers. The real dashboard comes in Phase 7.
   - **Where:** `features/dashboard/`, `app/(panel)/page.tsx`
   - **Depends on:** P1-AD-12
   - **Done when:** each role sees only shortcuts it can use.
   - **Tests:** component — shortcuts follow permissions.
+  - **Built (2026-12-05):** `features/dashboard/` with `WelcomeScreen` (a server component: "Welcome,
+    name", the roles in a sentence, and a "Where to go" grid of shortcut cards) and `lib/shortcuts.ts`
+    (`shortcutsFor`: the sidebar's own list and permissions, without the dashboard, then My account). Each
+    sidebar item now has a one-line `description` for its card, so every new section gets a shortcut with
+    no extra work. **Plan change:** `/` is where every admin lands after signing in and in Phase 1 it shows
+    nothing but the greeting and the shortcuts their permissions allow, so it opens for every signed-in
+    admin; the numbers that come from Phase 2 need `dashboard.view`. Sending an admin without it to
+    `/no-access` would loop, as that page links back to the dashboard. Tests: unit — every section for full
+    permissions, the sidebar's rules, My account always, a description on each card; component — the
+    greeting and role, the shortcuts of an admin manager and of an admin without that permission, no digits
+    on the page, the role sentence for one, several and no roles; Playwright (`tests/dashboard.spec.ts`) — a
+    Super Admin sees three shortcuts that open Roles and My account, an Analytics Viewer sees only My
+    account, axe in both themes.
 
 - [x] **P1-AD-22 — Optional two-factor on My account (owner change, 2026-12-05)**
   - **Do:** Make two-factor optional and off by default ([decision 0019](../../decisions/0019-optional-admin-two-factor.md)):
@@ -685,6 +698,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-20 done: the welcome dashboard with the roles and a shortcut per allowed section (from the sidebar list). `/` opens for every signed-in admin in Phase 1; its numbers will need `dashboard.view`. |
 | 2026-12-05 | P1-AD-19 done: My account has the name, password, two-factor (now with new recovery codes) and signed-in sessions. Needed P1-BE-26 (`PATCH auth/profile`, `POST auth/sessions/end-others`). |
 | 2026-12-05 | P1-AD-18 done: the roles list, the role editor with the permission matrix (locked where the editor lacks the permission), and deleting custom roles. The matrix uses the shared list, not `GET /permissions`. |
 | 2026-12-05 | P1-AD-17 done: the admin users table, invite and edit form, and the account actions. Two API routes added as P1-BE-25. `DataTable` fix: the sticky header no longer covers the first row (`overflow-clip`). |
