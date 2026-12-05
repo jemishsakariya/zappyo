@@ -12,7 +12,8 @@ to build next. Code and `kyp` must always tell the same story.
 > admin accounts, sign-in with two-factor, lockout, the route guard, the audit log, and admin users and
 > roles (P1-BE-11 to 18); the worker skeleton (P1-BE-19); email, invites and password reset (P1-BE-20);
 > the health checks (P1-BE-08), the storage package (P1-BE-22) and the settings engine with maintenance mode
-> (P1-BE-21). Next: the session cleanup job (P1-BE-23).
+> (P1-BE-21), and the session cleanup job (P1-BE-23): every backend step is done. Next: the public website
+> foundation (P1-FE-01 to 12).
 
 ---
 

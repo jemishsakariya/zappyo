@@ -13,7 +13,9 @@ function daysAgo(days: number): Date {
   return new Date(NOW.getTime() - days * DAY_MS);
 }
 
-async function run(): Promise<void> {
+/** Run the job once; returns how many sessions and tokens it reported deleting. */
+async function run(): Promise<{ sessions: unknown; tokens: unknown }> {
+  const captured = captureLogger();
   await cleanupExpiredSessionsJob.run(
     {
       id: '1',
@@ -22,13 +24,15 @@ async function run(): Promise<void> {
       attemptsMade: 0,
     },
     {
-      logger: captureLogger().logger,
+      logger: captured.logger,
       database: database.client,
       email: captureEmails().transport,
       now: () => NOW,
     },
     new AbortController().signal,
   );
+  const summary = captured.lines.find((line) => line.msg === 'old sessions and tokens deleted');
+  return { sessions: summary?.sessions, tokens: summary?.tokens };
 }
 
 describe('cleanup-expired-sessions', () => {
@@ -50,6 +54,7 @@ describe('cleanup-expired-sessions', () => {
         session('old-expired', daysAgo(31), null),
         session('old-revoked', daysAgo(-1), daysAgo(45)),
         session('recent-expired', daysAgo(5), null),
+        session('just-inside-retention', daysAgo(29), daysAgo(29)),
         session('open', daysAgo(-1), null),
       ],
     });
@@ -74,15 +79,26 @@ describe('cleanup-expired-sessions', () => {
           tokenHash: 'still-valid',
           expiresAt: daysAgo(-2),
         },
+        {
+          adminUserId: admin.id,
+          purpose: 'PASSWORD_RESET',
+          tokenHash: 'used-recently',
+          expiresAt: daysAgo(10),
+          usedAt: daysAgo(10),
+        },
       ],
     });
 
-    await run();
-    await run();
+    expect(await run()).toEqual({ sessions: 2, tokens: 2 });
+    expect(await run()).toEqual({ sessions: 0, tokens: 0 });
 
     const sessions = await database.client.adminSession.findMany({ select: { tokenHash: true } });
-    expect(sessions.map((row) => row.tokenHash).sort()).toEqual(['open', 'recent-expired']);
+    expect(sessions.map((row) => row.tokenHash).sort()).toEqual([
+      'just-inside-retention',
+      'open',
+      'recent-expired',
+    ]);
     const tokens = await database.client.adminAuthToken.findMany({ select: { tokenHash: true } });
-    expect(tokens.map((row) => row.tokenHash)).toEqual(['still-valid']);
+    expect(tokens.map((row) => row.tokenHash).sort()).toEqual(['still-valid', 'used-recently']);
   });
 });

@@ -433,13 +433,20 @@ Garage through one package. No game features yet. Everything later phases build 
     health ok / `UNAVAILABLE` / `ACCESS_DENIED`. API — ready check with storage up and down; config names
     storage and app problems together.
 
-- [ ] **P1-BE-23 — Session cleanup job**
+- [x] **P1-BE-23 — Session cleanup job**
   - **Do:** `cleanup-expired-sessions` repeatable job: delete long-expired sessions and used or expired
     tokens.
   - **Where:** `apps/worker/src/maintenance/`.
   - **Depends on:** P1-BE-12, P1-BE-19.
   - **Done when:** the job is scheduled daily and is safe to run at any time.
   - **Tests:** integration — only rows past retention are deleted; running twice changes nothing more.
+  - **Built (2026-12-05, with P1-BE-19):** `apps/worker/src/maintenance/cleanup-expired-sessions.job.ts`,
+    scheduled daily at 03:00 in `apps/worker/src/jobs.ts` (BullMQ job scheduler, registered once however
+    often the worker starts). Retention 30 days; deletes in batches of 1,000, at most 20 batches a run, and
+    stops when the worker shuts down. Tests: integration — sessions expired or revoked over 30 days ago and
+    tokens used or expired over 30 days ago are deleted; open, recently expired, revoked 29 days ago,
+    still-valid and recently used rows are kept; the first run reports 2 sessions and 2 tokens, the second
+    run 0 and 0. Unit — every schedule has a job, and the cleanup runs once a day.
 
 ## Testing summary
 
@@ -452,10 +459,12 @@ Garage through one package. No game features yet. Everything later phases build 
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All steps ticked (2026-12-05).
+- [ ] All tests listed above pass in CI. They pass locally (`pnpm check`, `pnpm test:integration`); CI
+  arrives with P1-PL-08.
+- [x] Lint and type-check pass (`pnpm check`).
 - [ ] Security-critical code (auth, guard, crypto) meets the coverage target in [../testing.md](../testing.md).
+  Coverage is measured from P1-PL-08 (CI), which installs the coverage tool.
 - [ ] kyp docs updated (list below).
 
 ## Docs to update when this plan is finished
@@ -484,6 +493,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-23 ticked (built with P1-BE-19; test now checks the 30-day boundary and that a second run deletes nothing). Every backend step is done; the definition of done waits for CI and coverage (P1-PL-08). |
 | 2026-12-05 | P1-BE-21 done: settings engine (`general`, `branding`, `maintenance`), public and admin settings endpoints, maintenance mode. Open item: seed the default brand logo once the Phase 2 media flow exists. |
 | 2026-12-05 | P1-BE-22 done (before P1-BE-21, whose public logo URLs need it) and P1-BE-08 ticked: storage package, storage ready check. |
 | 2026-12-05 | P1-BE-20 done: `send-email` job (Nodemailer, log transport in development), email outbox in the API, forgot/reset/change password, resend invite. Real Gmail delivery still waits for the owner's app password. |
