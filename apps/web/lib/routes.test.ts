@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+
+import { isReservedSlug, RESERVED_SLUGS, routes, withListQuery } from './routes';
+
+describe('routes', () => {
+  it.each([
+    [routes.home(), '/'],
+    [routes.games(), '/games'],
+    [routes.game('car-racing'), '/games/car-racing'],
+    [routes.category('puzzle'), '/category/puzzle'],
+    [routes.tag('retro'), '/tag/retro'],
+    [routes.collection('best-of-2026'), '/collection/best-of-2026'],
+    [routes.newGames(), '/new-games'],
+    [routes.popularGames(), '/popular-games'],
+    [routes.trendingGames(), '/trending-games'],
+    [routes.search(), '/search'],
+    [routes.favorites(), '/favorites'],
+    [routes.recentlyPlayed(), '/recently-played'],
+    [routes.login(), '/login'],
+    [routes.register(), '/register'],
+    [routes.account(), '/account'],
+    [routes.blog(), '/blog'],
+    [routes.blogPost('how-we-test'), '/blog/how-we-test'],
+    [routes.blogCategory('news'), '/blog/category/news'],
+    [routes.faq(), '/faq'],
+    [routes.cmsPage('about-us'), '/about-us'],
+    [routes.contactUs(), '/contact-us'],
+    [routes.submitGame(), '/submit-game'],
+    [routes.submitGameVerify(), '/submit-game/verify'],
+    [routes.robots(), '/robots.txt'],
+    [routes.sitemapIndex(), '/sitemap.xml'],
+    [routes.sitemap('games'), '/sitemaps/games.xml'],
+    [routes.adsTxt(), '/ads.txt'],
+  ])('%s is %s', (actual, expected) => {
+    expect(actual).toBe(expected);
+  });
+
+  it('adds page and sort, but never page 1 or the default sort', () => {
+    expect(routes.games({ page: 1 })).toBe('/games');
+    expect(routes.games({ sort: 'popular' })).toBe('/games');
+    expect(routes.games({ page: 2 })).toBe('/games?page=2');
+    expect(routes.games({ sort: 'new' })).toBe('/games?sort=new');
+    expect(routes.category('puzzle', { sort: 'rated', page: 3 })).toBe(
+      '/category/puzzle?sort=rated&page=3',
+    );
+    expect(routes.tag('retro', { page: 1, sort: 'popular' })).toBe('/tag/retro');
+    expect(routes.newGames({ page: 4 })).toBe('/new-games?page=4');
+    expect(routes.blog({ page: 2 })).toBe('/blog?page=2');
+  });
+
+  it('uses the list default sort given', () => {
+    expect(withListQuery('/new-games', { sort: 'new' }, 'new')).toBe('/new-games');
+    expect(withListQuery('/new-games', { sort: 'popular' }, 'new')).toBe('/new-games?sort=popular');
+  });
+
+  it('refuses a page that is not a whole number from 1', () => {
+    expect(() => routes.games({ page: 0 })).toThrow(RangeError);
+    expect(() => routes.games({ page: 1.5 })).toThrow(RangeError);
+  });
+
+  it('encodes slugs and search text', () => {
+    expect(routes.game('a b/c')).toBe('/games/a%20b%2Fc');
+    expect(routes.cmsPage('über')).toBe('/%C3%BCber');
+    expect(routes.search('  car racing & more ')).toBe('/search?q=car+racing+%26+more');
+    expect(routes.search('cars', { page: 2 })).toBe('/search?q=cars&page=2');
+    expect(routes.search('   ')).toBe('/search');
+  });
+});
+
+describe('reserved slugs', () => {
+  it('lists every first-level path of the website', () => {
+    expect(RESERVED_SLUGS).toHaveLength(20);
+    for (const slug of ['games', 'category', 'internal', 'api', 'sitemaps', 'new-games']) {
+      expect(isReservedSlug(slug)).toBe(true);
+    }
+  });
+
+  it('allows ordinary CMS slugs and ignores case', () => {
+    expect(isReservedSlug('about-us')).toBe(false);
+    expect(isReservedSlug('Games')).toBe(true);
+  });
+});

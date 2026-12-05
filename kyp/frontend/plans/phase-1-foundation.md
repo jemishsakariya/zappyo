@@ -254,7 +254,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
     `{ refreshed: ['settings'] }`, and the next load shows the new name; the original is restored. Checked
     in the build output: every route is dynamic and the build calls no API.
 
-- [ ] **P1-FE-08 — Route helpers**
+- [x] **P1-FE-08 — Route helpers**
   - **Do:** Write `lib/routes.ts`: one function per public URL in the routing doc, the reserved slug list,
     and a helper that adds `page` and `sort` correctly (never `?page=1`).
   - **Where:** `apps/web/lib/routes.ts`.
@@ -262,6 +262,14 @@ a typed API client, and proper not-found and error pages. No game features yet.
   - **Done when:** no component needs to write a URL string by hand.
   - **Tests:** unit — every helper returns the documented path; page 1 and the default sort add no query;
     slugs are encoded.
+  - **Built (2026-12-05):** `lib/routes.ts`: `routes.*` for every URL in the route tables (catalog,
+    personal, content, system), `withListQuery` (adds `sort` then `page`, leaves out page 1 and the list's
+    default sort, refuses a page that is not a whole number from 1), `GAME_SORTS` and `DEFAULT_GAME_SORT`,
+    `RESERVED_SLUGS` (the 20 words of the routing doc) and `isReservedSlug`. The gallery now builds all its
+    links with it. Tests: unit — 27 helpers return their documented path; page 1 and the default sort add
+    nothing, other pages and sorts are added; a list's own default sort; bad page numbers refused; slugs,
+    non-ASCII slugs and search text encoded, blank search text dropped; the reserved list and its
+    case-insensitive check.
 
 ### Shell
 
@@ -355,6 +363,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-08 done: route helpers and the reserved slug list. |
 | 2026-12-05 | P1-FE-06 and P1-FE-07 done: API client, typed errors, settings service, cache tags and `/internal/revalidate`. Caching choice recorded in FE-0012 (per-request pages over the tagged data cache). |
 | 2026-12-05 | P1-FE-05 done: base components and the gallery; FE-0010 (`--danger`) and FE-0011 (text links underlined). Plan change: the gallery is switched by `WEB_ENABLE_GALLERY` instead of left out of the build. |
 | 2026-12-05 | P1-FE-04 done: self-hosted fonts from npm with `next/font/local`, base rules, type-scale utilities. |

@@ -25,6 +25,7 @@ import {
 } from '@zappyo/ui';
 
 import { getConfig } from '@/lib/config';
+import { routes } from '@/lib/routes';
 
 import { InteractiveDemos } from './_parts/interactive-demos';
 
@@ -42,9 +43,9 @@ export const metadata: Metadata = {
 };
 
 const SORT_OPTIONS = [
-  { value: 'popular', label: 'Popular', href: '/games' },
-  { value: 'newest', label: 'Newest', href: '/games?sort=newest' },
-  { value: 'rating', label: 'Top rated', href: '/games?sort=rating' },
+  { value: 'popular', label: 'Popular', href: routes.games({ sort: 'popular' }) },
+  { value: 'new', label: 'Newest', href: routes.games({ sort: 'new' }) },
+  { value: 'rated', label: 'Top rated', href: routes.games({ sort: 'rated' }) },
 ];
 
 const BUTTON_VARIANTS = ['solid', 'soft', 'accent', 'warm'] as const;
@@ -67,7 +68,7 @@ const TYPE_STYLES = [
 ] as const;
 
 function pageHref(page: number): string {
-  return page === 1 ? '/games' : `/games?page=${page}`;
+  return routes.games({ page });
 }
 
 type GallerySectionProps = {
@@ -152,21 +153,26 @@ export default function GalleryPage(): JSX.Element {
           <Badge kind="top" size="lg" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Chip href="/category/puzzle" hue={200} linkComponent={Link}>
+          <Chip href={routes.category('puzzle')} hue={200} linkComponent={Link}>
             Puzzle
           </Chip>
-          <Chip href="/category/racing" hue={30} linkComponent={Link}>
+          <Chip href={routes.category('racing')} hue={30} linkComponent={Link}>
             Racing
           </Chip>
-          <Chip href="/games" linkComponent={Link}>
+          <Chip href={routes.games()} linkComponent={Link}>
             All games
           </Chip>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <TagPill href="/tag/retro" label="retro" linkComponent={Link} />
-          <TagPill href="/tag/two-player" label="two-player" surface="page" linkComponent={Link} />
+          <TagPill href={routes.tag('retro')} label="retro" linkComponent={Link} />
           <TagPill
-            href="/category/puzzle"
+            href={routes.tag('two-player')}
+            label="two-player"
+            surface="page"
+            linkComponent={Link}
+          />
+          <TagPill
+            href={routes.category('puzzle')}
             label="Puzzle"
             surface="category"
             hue={200}
@@ -209,8 +215,8 @@ export default function GalleryPage(): JSX.Element {
         <Breadcrumb
           linkComponent={Link}
           items={[
-            { label: 'Home', href: '/' },
-            { label: 'Puzzle', href: '/category/puzzle' },
+            { label: 'Home', href: routes.home() },
+            { label: 'Puzzle', href: routes.category('puzzle') },
             { label: 'Block Drop' },
           ]}
         />
@@ -270,7 +276,7 @@ export default function GalleryPage(): JSX.Element {
           description="Tap the heart on any game page to save it here."
           action={
             <Button asChild variant="accent" size="lg">
-              <Link href="/games">Browse all games</Link>
+              <Link href={routes.games()}>Browse all games</Link>
             </Button>
           }
         />

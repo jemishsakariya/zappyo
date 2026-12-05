@@ -143,7 +143,8 @@ enforces this list; the website keeps the same list in `lib/routes.ts`.
 
 - Parameters are parsed and validated by one function (`parseListQuery`). A bad value becomes the default; a
   page number beyond the last page returns 404.
-- `?page=1` is never linked; page 1 is the plain URL.
+- `?page=1` is never linked; page 1 is the plain URL. Neither is the default sort. `lib/routes.ts`
+  (`routes.*`, `withListQuery`) builds every URL this way, `sort` before `page`.
 - Unknown parameters are ignored and never appear in canonical URLs.
 
 ## 5. Layouts
