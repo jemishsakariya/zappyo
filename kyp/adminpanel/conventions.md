@@ -148,9 +148,10 @@ are in [roles-and-permissions.md](./roles-and-permissions.md).
 
 | Tool | Use it for |
 |---|---|
-| `requirePermission('games.edit')` | In a page file (server). Redirects to `/no-access` if the user lacks it. |
+| `requirePermission('games.edit')` | In a page file (server), from `@/lib/permissions.server`. Redirects to `/no-access` if the user lacks it. Returns the session. |
 | `useCan('games.publish')` | In a component. Returns a boolean. |
-| `<Can permission="games.delete">…</Can>` | Wrap a button or section that should disappear. |
+| `<Can permission="games.delete">…</Can>` | Wrap a button or section that should disappear. `fallback` shows something else instead. |
+| `{ allOf: [...] }`, `{ anyOf: [...] }` | Any of the above can take several permissions instead of one. |
 | `permission` field in `lib/navigation.ts` | Hides a sidebar item. |
 
 Rules:

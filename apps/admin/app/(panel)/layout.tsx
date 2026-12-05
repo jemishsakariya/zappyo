@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 
-import { SessionExpiry, SessionProvider, SignOutButton } from '@/features/auth';
+import { SessionProvider } from '@/components/providers/session-provider';
+import { SessionExpiry, SignOutButton } from '@/features/auth';
 import { requireAdminSession } from '@/services/session.server';
 
 type PanelLayoutProps = {

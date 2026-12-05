@@ -3,13 +3,13 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SessionProvider } from '@/components/providers/session-provider';
 import { ApiError } from '@/services/api-error';
 import { createQueryClient } from '@/services/query-client';
 import { sampleSession } from '@/test/sample-session';
 
 import { IDLE_WARNING_LEAD_MS } from './idle-warning-dialog';
 import { SessionExpiry } from './session-expiry';
-import { SessionProvider } from './session-provider';
 
 /** A stand-in for the API client that lets the test fire its signals. */
 const api = vi.hoisted(() => {

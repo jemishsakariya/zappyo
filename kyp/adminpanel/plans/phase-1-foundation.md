@@ -307,7 +307,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ### Permissions and layout
 
-- [ ] **P1-AD-11 — Permission helper**
+- [x] **P1-AD-11 — Permission helper**
   - **Do:** Add `useCan`, `<Can>`, `requirePermission` (built on `requireAdminSession()` from P1-AD-08)
     and the `/no-access` screen. Import permission names
     from `@zappyo/validation`; do not retype them.
@@ -316,6 +316,19 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Depends on:** P1-AD-08
   - **Done when:** a page and a button can each be gated with one line.
   - **Tests:** unit — `can()` for single and combined permissions; component — `<Can>` hides and shows.
+  - **Built (2026-12-05):** `lib/permissions.ts` — `can(granted, rule)` where a rule is one permission,
+    `{ allOf }` or `{ anyOf }`, typed with `PermissionKey` from `@zappyo/validation`;
+    `lib/permissions.server.ts` — `requirePermission(rule)` for pages (server-only, so it has its own file:
+    `can()` is also used in the browser), built on `requireAdminSession()`, redirects to `/no-access` and
+    returns the session; `hooks/use-can.ts` — `useCan(rule)`; `components/permissions/can.tsx` —
+    `<Can permission fallback>`; `components/feedback/no-access-state.tsx` and
+    `app/(panel)/no-access/page.tsx` ("You do not have access to this page", "Ask a Super Admin if you
+    need it.", Go to the dashboard; the panel stays around it). `SessionProvider` moved from
+    `features/auth` to `components/providers/` next to the query provider, since `useCan` and every
+    feature read it. Tests: unit — `can()` for one, all-of and any-of; `requirePermission` returns the
+    session or redirects to `/no-access`; component — `<Can>` shows, hides and shows the fallback; the
+    no-access screen; Playwright — a restricted admin sees `/no-access` inside the panel, axe clean in
+    both themes, the link goes to the dashboard.
 
 - [ ] **P1-AD-12 — Layout shell**
   - **Do:** Build the sidebar (groups and items from `lib/navigation.ts`, filtered by permission, collapsible,
@@ -453,6 +466,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-11 done: `can`, `useCan`, `<Can>`, `requirePermission` (in `lib/permissions.server.ts`) and `/no-access`. |
 | 2026-12-05 | P1-AD-10 done: forgot and reset password. The browser test follows the link from the queued email job. |
 | 2026-12-05 | P1-AD-09 done: the idle warning and the Sign in again dialog. The session answer now carries `idleTimeoutSeconds`. |
 | 2026-12-05 | P1-AD-08 done: the guards, the session provider and sign-out. `requirePermission()` moves to P1-AD-11 with its `/no-access` screen. |

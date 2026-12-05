@@ -80,11 +80,14 @@ apps/admin/
 │   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
 ├── components/                     Building blocks used by MANY features (admin only)
-│   ├── providers/                  App-wide providers: the server-state cache (QueryProvider)
+│   ├── providers/                  App-wide providers: the server-state cache (QueryProvider), the
+│   │                               signed-in admin (SessionProvider, useAdminSession)
+│   ├── permissions/                <Can permission="…">
 │   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header, the sign-in card
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard
-│   ├── feedback/                   Loading, empty and error states, confirm dialog, stale-update dialog
+│   ├── feedback/                   Loading, empty and error states, no-access state, confirm dialog,
+│   │                               stale-update dialog
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  TipTap editor and the sanitised viewer
 │   ├── upload/                     Uppy wrappers: image upload, game build upload
@@ -114,7 +117,9 @@ apps/admin/
 │   ├── browser-navigation.ts       A full page load (sign-out)
 │   ├── routes.ts                   Every admin route as a typed function: routes.games.edit(id)
 │   ├── navigation.ts               The sidebar definition: groups, items, icon, route, permission
-│   ├── permissions.ts              Permission names (from @zappyo/validation) and check helpers
+│   ├── permissions.ts              can(granted, rule): one permission, allOf or anyOf (names from
+│   │                               @zappyo/validation); used by the browser and the server
+│   ├── permissions.server.ts       requirePermission(rule) for page files (server-only)
 │   └── format.ts                   Admin-only formatting (file sizes, durations)
 │
 ├── styles/
@@ -181,7 +186,7 @@ A page is a few lines. All the work is in the feature.
 ```tsx
 // apps/admin/app/(panel)/categories/page.tsx
 import { CategoriesScreen } from '@/features/categories';
-import { requirePermission } from '@/lib/permissions';
+import { requirePermission } from '@/lib/permissions.server';
 
 /** Categories list. Needs `categories.manage`. */
 export default async function CategoriesPage() {

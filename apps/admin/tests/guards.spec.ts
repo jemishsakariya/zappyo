@@ -3,6 +3,7 @@
  * a signed-out visit returns to the page after sign-in; an admin without two-factor only reaches the setup
  * wizard; sign-out ends the session and the Back button cannot show panel data again.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -113,4 +114,26 @@ test('sign-out ends the session and Back does not show panel data again', async 
   // The session is really over on the server, not just forgotten by the browser.
   const response = await page.request.get('/api/v1/admin/auth/session');
   expect(response.status()).toBe(401);
+});
+
+test('the /no-access screen keeps the panel around it and passes axe in both themes', async ({
+  page,
+  context,
+}) => {
+  const admin = await createTestAdmin({ roles: ['analytics-viewer'] });
+  await signInThroughApi(context, admin);
+  for (const theme of ['dark', 'light']) {
+    await page.addInitScript((name) => {
+      localStorage.setItem('zappyo:admin-theme:v1', name);
+    }, theme);
+    await page.goto('/no-access');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'You do not have access to this page' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  }
+  await page.getByRole('link', { name: 'Go to the dashboard' }).click();
+  await expect(page).toHaveURL('/');
 });

@@ -2,10 +2,10 @@
 
 import { useEffect, useState, type JSX } from 'react';
 
+import { useAdminSession } from '@/components/providers/session-provider';
 import { apiClient } from '@/services/api-client';
 
 import { IdleWarningDialog } from './idle-warning-dialog';
-import { useAdminSession } from './session-provider';
 import { SignInAgainDialog } from './sign-in-again-dialog';
 
 /**
