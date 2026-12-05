@@ -5,9 +5,9 @@ How to run Zappyo on your own machine.
 > **Status — read this first:** Phase 1 ([plan](./plans/phase-1-foundation.md)) is being built. Verified on
 > 2026-12-05: `pnpm install`, `cp .env.example .env`, `docker compose up -d --wait`, `pnpm storage:bootstrap`,
 > `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm check`,
-> `pnpm format`, and `pnpm --filter @zappyo/api dev` (API on port 4000, Swagger UI at `/docs`). Not working
-> yet: `pnpm run setup`, `pnpm dev` for all apps, `pnpm test:e2e` and the `db:*` commands — they arrive with
-> the other apps and the database in later Phase 1 steps. When Phase 1 is finished this notice is
+> `pnpm format`, `pnpm db:deploy`, `pnpm db:seed` (nothing to seed yet), and `pnpm --filter @zappyo/api dev`
+> (API on port 4000, Swagger UI at `/docs`). Not working yet: `pnpm run setup`, `pnpm dev` for all apps and
+> `pnpm test:e2e` — they arrive with the other apps in later Phase 1 steps. When Phase 1 is finished this notice is
 > replaced with the date every command was last verified (step P1-PL-11).
 
 ## 1. Before you write code
@@ -82,6 +82,7 @@ Until `pnpm run setup` exists (step P1-PL-09), prepare storage on its own with `
 | `pnpm storage:bootstrap` | Creates the Garage storage role, buckets and access key from `.env`. Safe to run again |
 | `pnpm test:e2e` | Runs Playwright end-to-end tests |
 | `pnpm db:migrate` | Creates and applies a database migration in development |
+| `pnpm db:deploy` | Applies pending migrations without creating new ones (what production and CI run) |
 | `pnpm db:seed` | Loads seed data |
 | `pnpm db:studio` | Opens Prisma Studio to look at the database |
 | `pnpm check` | Lint + type-check + unit tests — run this before every commit |

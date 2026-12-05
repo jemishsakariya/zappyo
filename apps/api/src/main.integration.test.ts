@@ -31,8 +31,14 @@ describe('main.ts', () => {
       ['--conditions=@zappyo/source', '--import', 'tsx', 'src/main.ts'],
       {
         cwd: API_ROOT,
-        // eslint-disable-next-line no-restricted-properties -- the child needs the parent's PATH and HOME.
-        env: { ...process.env, NODE_ENV: 'test', API_HOST: '127.0.0.1', API_PORT: String(port) },
+        env: {
+          // eslint-disable-next-line no-restricted-properties -- the child needs the parent's PATH and HOME.
+          ...process.env,
+          NODE_ENV: 'test',
+          API_HOST: '127.0.0.1',
+          API_PORT: String(port),
+          DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused',
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );

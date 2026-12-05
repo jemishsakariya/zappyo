@@ -43,17 +43,16 @@ Garage through one package. No game features yet. Everything later phases build 
     (`src/app.test.ts`, through `app.inject()`, so it runs with the unit tests); integration — the real
     process starts, answers `/health/live` and exits with code 0 on `SIGTERM` (`src/main.integration.test.ts`).
 
-- [ ] **P1-BE-02 — Config module**
+- [x] **P1-BE-02 — Config module**
   - **Do:** Read and validate every environment variable once with Zod. Export a frozen, typed `config`.
     Fail at startup with the variable's name when one is missing or wrong.
   - **Where:** `apps/api/src/config/config.ts`; add each variable to `.env.example`.
   - **Depends on:** P1-BE-01.
   - **Done when:** no other file reads `process.env` (lint rule on).
   - **Tests:** unit — valid env parses; a missing required variable throws naming it; a wrong type throws.
-  - **Progress (2026-12-05):** `parseConfig()` / `loadConfig()` exist with `NODE_ENV`, `LOG_LEVEL`, `API_HOST`,
-    `API_PORT`, `API_TRUSTED_PROXIES`; valid, wrong-type and several-wrong tests pass. Not ticked yet: every
-    variable so far has a default, so the "missing required variable" test is written when `DATABASE_URL`
-    arrives with P1-BE-06.
+  - **Result (2026-12-05):** `parseConfig()` (pure, used by tests) and `loadConfig()` (reads `process.env`,
+    used by main.ts) return a deep-frozen config. `DATABASE_URL` is the first required variable; its missing
+    test passes.
 
 - [x] **P1-BE-03 — Logger and request ids**
   - **Do:** Set up Pino with the redaction list. Give every request a `requestId` (reuse the proxy's
@@ -91,22 +90,29 @@ Garage through one package. No game features yet. Everything later phases build 
 
 ### Database
 
-- [ ] **P1-BE-06 — Database package and baseline migration**
+- [x] **P1-BE-06 — Database package and baseline migration**
   - **Do:** Create `@zappyo/database` with Prisma (check Prisma 8 vs 7 as [../../tech-stack.md](../../tech-stack.md)
     says and record the result there). Add the client with pool settings, `runInTransaction()`, and a
     baseline migration that enables the `pg_trgm` extension. Add `db:migrate`, `db:deploy`, `db:seed` scripts.
   - **Where:** `packages/database/`.
   - **Depends on:** P1-PL-06.
-  - **Done when:** migrations apply to a fresh local database with one command.
+  - **Done when:** migrations apply to a fresh local database with one command (`pnpm db:deploy`).
+  - **Result (2026-12-05):** Prisma 8 is still a release candidate, so Prisma 7.10.1 (recorded in
+    tech-stack.md). The client uses the `pg` driver adapter; Prisma error checks are exported so apps never
+    import Prisma.
   - **Tests:** integration — migrations apply to an empty database; `runInTransaction()` rolls back when the
     callback throws.
 
-- [ ] **P1-BE-07 — Backend test setup**
+- [x] **P1-BE-07 — Backend test setup**
   - **Do:** Build the test infrastructure from [../testing.md](../testing.md) section 2: Docker `test`
     profile use, fresh migrated database, per-file isolation, `buildTestApp()`, factory pattern.
   - **Where:** `apps/api/test/setup.ts`, `test/helpers/`.
   - **Depends on:** P1-BE-06.
-  - **Done when:** `pnpm --filter @zappyo/api test` runs unit and integration tests in parallel, in any order.
+  - **Done when:** `pnpm --filter @zappyo/api test` (unit) and `test:integration` run their files in parallel,
+    in any order.
+  - **Result (2026-12-05):** a template database per suite, copied into a private database per test file
+    (`useTestDatabase()`), `buildTestApp()` with readable log lines, and the `#test/…` import alias. Test-data
+    factories need tables, so the first ones are written with P1-BE-11.
   - **Tests:** a sample integration test proves two test files do not see each other's rows.
 
 - [ ] **P1-BE-08 — Health endpoints**
@@ -116,6 +122,8 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Depends on:** P1-BE-06, P1-BE-09, P1-BE-22 (ready check grows as each dependency arrives).
   - **Done when:** `ready` is `503` with the failing dependency named when one is down.
   - **Tests:** integration — live is `200`; ready is `200` with all up and `503` when the database check fails.
+  - **Progress (2026-12-05):** live and ready exist; ready checks the database (tests pass). Redis and storage
+    checks are added with P1-BE-09 and P1-BE-22, then the step is ticked.
 
 ### Redis, limits, crypto
 
@@ -142,7 +150,8 @@ Garage through one package. No game features yet. Everything later phases build 
 - [ ] **P1-BE-11 — Account tables and seed**
   - **Do:** Migration for `admin_users`, `admin_sessions`, `admin_recovery_codes`, `admin_auth_tokens`,
     `roles`, `permissions`, `admin_user_roles`, `role_permissions`. Seed the permission list, the eight
-    system roles and the first Super Admin (invite link printed, no password in code).
+    system roles and the first Super Admin (invite link printed, no password in code). Add the first test-data
+    factories (`createAdminUser()`, `createRole()`) in `apps/api/test/helpers/factories/` (from P1-BE-07).
   - **Where:** `packages/database/prisma/`, `prisma/seed/permissions.ts`.
   - **Depends on:** P1-BE-06.
   - **Done when:** the seed is safe to run twice and the role table matches [../auth-and-permissions.md](../auth-and-permissions.md).
@@ -322,3 +331,4 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-02, 06 and 07 done; P1-BE-08 in progress (database check). Prisma 7.10.1 with the `pg` adapter, `prisma.config.ts`, baseline migration with `pg_trgm`, per-file test databases copied from a template. |

@@ -21,6 +21,8 @@ const CONFIG_FILES = [
   '**/lib/config.ts',
   '**/lib/env.ts',
   '**/*.config.{js,ts,mjs}',
+  // Vitest global setup reads the test services' addresses and hands them to tests with `provide`.
+  '**/test/global-setup.ts',
 ];
 
 /** Files where a default export is required by a framework or tool. */

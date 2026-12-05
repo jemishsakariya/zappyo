@@ -38,9 +38,12 @@ What we **do** replace:
   PostgreSQL container creates on first start.
 - Before the suite: migrations are applied to the test database (from the migration files, never
   `db push`), and the three buckets are created by the same idempotent bootstrap as `pnpm storage:bootstrap`.
-- Isolation: each test file gets its own database schema or runs inside a transaction that is rolled back;
-  Redis uses a unique key prefix per file; storage uses a unique key prefix per test. Tests can run in
-  parallel and in any order.
+- Isolation: each package's Vitest global setup (`test/global-setup.ts`) builds a template database
+  `zappyo_test_<suite>` from the migrations. Each test file calls `useTestDatabase()`
+  (`apps/api/test/helpers/test-database.ts`), which copies the template into a private database
+  (`CREATE DATABASE … TEMPLATE …`, a fraction of a second) and drops it afterwards. Redis uses a unique key
+  prefix per file; storage uses a unique key prefix per test. Tests can run in parallel and in any order.
+- Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.
 - `buildTestApp()` creates the real Fastify app with test config. Requests use `app.inject()`, so no network
   port is needed.
 - Helpers: `loginAsAdmin({ permissions })`, `loginAsPlayer()`, and factories (`createGame()`,

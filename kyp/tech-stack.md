@@ -128,7 +128,7 @@ will install.
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |
 | Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
 | Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2 |
-| Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Chosen | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
+| Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Installed | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
 | Next.js / React | 16.5.0 / 19.3.1 | Chosen | |
 | Tailwind CSS | 4.3.5 | Chosen | |
 | Fastify | 5.12.8 | Installed | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5 installed; `@fastify/cookie` 11.1.5 chosen |

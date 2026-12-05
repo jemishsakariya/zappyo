@@ -1,0 +1,14 @@
+// The Zappyo database schema (kyp/backend/database-design.md).
+// Tables are snake_case and plural through @@map; columns are snake_case through @map.
+// The connection URL is not here: prisma.config.ts reads it from the environment.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

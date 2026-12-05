@@ -1,3 +1,4 @@
+import { createKnownPrismaError } from '@zappyo/database/testing';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -19,15 +20,7 @@ const anyText: unknown = expect.any(String);
 
 const REQUEST_ID = 'req_test';
 
-/** A stand-in for Prisma's known request error, with the same name and code fields. */
-class FakePrismaError extends Error {
-  readonly code: string;
-  constructor(code: string) {
-    super('prisma internals: table admin_users, constraint xyz');
-    this.name = 'PrismaClientKnownRequestError';
-    this.code = code;
-  }
-}
+const PRISMA_INTERNALS = 'prisma internals: table admin_users, constraint xyz';
 
 describe('toErrorResponse', () => {
   it.each([
@@ -82,7 +75,7 @@ describe('toErrorResponse', () => {
   });
 
   it('maps a Prisma unique violation to 409 without leaking its message', () => {
-    const response = toErrorResponse(new FakePrismaError('P2002'), REQUEST_ID);
+    const response = toErrorResponse(createKnownPrismaError('P2002', PRISMA_INTERNALS), REQUEST_ID);
 
     expect(response.statusCode).toBe(409);
     expect(response.body.error.code).toBe('ALREADY_EXISTS');
@@ -90,7 +83,7 @@ describe('toErrorResponse', () => {
   });
 
   it('maps a Prisma "record not found" to 404', () => {
-    const response = toErrorResponse(new FakePrismaError('P2025'), REQUEST_ID);
+    const response = toErrorResponse(createKnownPrismaError('P2025', PRISMA_INTERNALS), REQUEST_ID);
 
     expect(response.statusCode).toBe(404);
     expect(response.body.error.code).toBe('NOT_FOUND');

@@ -1,4 +1,7 @@
 import { baseIntegrationTestConfig } from '@zappyo/config/vitest';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
 
-export default defineConfig(baseIntegrationTestConfig);
+export default mergeConfig(
+  baseIntegrationTestConfig,
+  defineConfig({ test: { globalSetup: ['test/global-setup.ts'] } }),
+);

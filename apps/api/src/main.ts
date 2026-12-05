@@ -2,6 +2,8 @@
  * Starts the API. Nothing else: everything is built in app.ts.
  * On SIGTERM or SIGINT it stops accepting connections, lets running requests finish, then exits.
  */
+import { createDatabaseClient } from '@zappyo/database';
+
 import { buildApp } from './app.js';
 import { createLogger } from './common/logger/logger.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
@@ -23,7 +25,11 @@ function readConfigOrExit(): Config {
 
 const config = readConfigOrExit();
 const logger = createLogger({ level: config.log.level });
-const app = await buildApp({ config, logger });
+const database = createDatabaseClient({
+  url: config.database.url,
+  poolMax: config.database.poolMax,
+});
+const app = await buildApp({ config, logger, database });
 
 let isShuttingDown = false;
 async function shutDown(signal: NodeJS.Signals): Promise<void> {
@@ -39,6 +45,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   forceExit.unref();
 
   await app.close();
+  await database.$disconnect();
   logger.info('stopped');
   process.exit(0);
 }

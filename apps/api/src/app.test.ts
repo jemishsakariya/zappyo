@@ -2,7 +2,7 @@ import { ErrorBodySchema } from '@zappyo/validation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { buildTestApp, type TestApp } from '../test/helpers/build-test-app.js';
+import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 
 /** Matches any string. Typed, so the lint rule against `any` values is satisfied. */
 const anyText: unknown = expect.any(String);
@@ -10,12 +10,12 @@ const anyText: unknown = expect.any(String);
 let testApp: TestApp | undefined;
 
 async function start(environment: Record<string, string> = {}): Promise<TestApp> {
-  testApp = await buildTestApp(environment);
+  testApp = await buildTestApp({ environment });
   return testApp;
 }
 
 afterEach(async () => {
-  await testApp?.app.close();
+  await testApp?.close();
   testApp = undefined;
 });
 

@@ -3,6 +3,7 @@
  * call it with their own config and logger. Building the app never opens a network port; `listen()`
  * (main.ts) or `inject()` (tests) finishes loading it.
  */
+import type { DatabaseClient } from '@zappyo/database';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
@@ -20,12 +21,14 @@ import { registerOpenApi } from './common/openapi/openapi.js';
 import type { Config } from './config/config.js';
 import { healthModule } from './modules/health/index.js';
 
+/** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
 export interface AppDependencies {
   config: Config;
   logger: Logger;
+  database: DatabaseClient;
 }
 
-export async function buildApp({ config, logger }: AppDependencies): Promise<ZappyoApp> {
+export async function buildApp({ config, logger, database }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
   const loggerInstance: FastifyBaseLogger = logger;
@@ -45,7 +48,7 @@ export async function buildApp({ config, logger }: AppDependencies): Promise<Zap
   registerResponseHeaders(app);
   await registerOpenApi(app, { serveUi: config.docs.enabled });
 
-  healthModule(app);
+  healthModule(app, { database });
 
   return app;
 }

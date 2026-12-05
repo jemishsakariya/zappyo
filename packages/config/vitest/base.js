@@ -29,6 +29,10 @@ export const baseUnitTestConfig = {
 export const baseIntegrationTestConfig = {
   resolve: { conditions: [SOURCE_CONDITION] },
   ssr: { resolve: { conditions: [SOURCE_CONDITION] } },
+  // Global setup files run in Vitest's own `__vitest__` environment; they read our packages' source too.
+  environments: {
+    __vitest__: { resolve: { conditions: [SOURCE_CONDITION], noExternal: [/^@zappyo\//] } },
+  },
   test: {
     include: integrationTestInclude,
     exclude: ['**/node_modules/**', '**/dist/**'],

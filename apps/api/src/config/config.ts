@@ -43,6 +43,10 @@ const EnvironmentSchema = z.object({
   API_TRUSTED_PROXIES: commaSeparatedList.refine((entries) => entries.every(isAddressOrNetwork), {
     message: 'must be a comma-separated list of IP addresses or CIDR networks',
   }),
+  DATABASE_URL: z
+    .string({ error: 'is required' })
+    .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// connection URL'),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -59,6 +63,7 @@ export interface Config {
   };
   /** Swagger UI and the OpenAPI JSON. Never served in production (kyp/backend/security.md section 7). */
   readonly docs: { readonly enabled: boolean };
+  readonly database: { readonly url: string; readonly poolMax: number };
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -102,6 +107,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     log: { level: env.LOG_LEVEL },
     server: { host: env.API_HOST, port: env.API_PORT, trustedProxies: env.API_TRUSTED_PROXIES },
     docs: { enabled: !isProduction },
+    database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
   });
 }
 

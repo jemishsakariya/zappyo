@@ -4,6 +4,9 @@
   "private": true,
   "description": "The Zappyo HTTP API (Fastify). See kyp/backend.",
   "type": "module",
+  "imports": {
+    "#test/*": "./test/*"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts",
@@ -16,6 +19,7 @@
   "dependencies": {
     "@fastify/swagger": "catalog:",
     "@fastify/swagger-ui": "catalog:",
+    "@zappyo/database": "workspace:*",
     "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "fastify": "catalog:",

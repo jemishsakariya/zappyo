@@ -27,6 +27,10 @@ catalog:
   '@fastify/swagger-ui': 6.1.5
   '@fastify/cookie': 11.1.5
   pino: 10.4.0
+  # Database
+  prisma: 7.10.1
+  '@prisma/client': 7.10.1
+  '@prisma/adapter-pg': 7.10.1
   # Service clients
   pg: 8.23.1
   '@types/pg': 8.23.1
@@ -37,3 +41,5 @@ catalog:
 onlyBuiltDependencies:
   - esbuild
   - lefthook
+  - prisma
+  - '@prisma/engines'

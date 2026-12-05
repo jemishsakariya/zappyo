@@ -2,13 +2,13 @@
  * The one central error handler (kyp/backend/conventions.md section 3). Every error, from anywhere,
  * leaves the API as the documented error body; unknown errors never show their real message.
  */
+import { isRecordNotFoundError, isUniqueConstraintError } from '@zappyo/database';
 import type { ErrorBody, ErrorCode, ValidationIssue } from '@zappyo/validation';
 import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { ZodError } from 'zod';
 
 import { AppError, RateLimitedError } from './app-errors.js';
-import { isRecordNotFoundError, isUniqueConstraintError } from './prisma-errors.js';
 
 export interface ErrorResponse {
   statusCode: number;
