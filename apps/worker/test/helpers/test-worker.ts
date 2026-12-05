@@ -114,9 +114,13 @@ export async function waitForState(
 ): Promise<Job> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const job = await queue.getJob(jobId);
-    if (job !== undefined && states.includes(await job.getState())) {
-      return job;
+    // The state first, the job after: read the other way round, a job that finishes in between comes back
+    // with its old fields (an `attemptsMade` one short).
+    if (states.includes(await queue.getJobState(jobId))) {
+      const job = await queue.getJob(jobId);
+      if (job !== undefined) {
+        return job;
+      }
     }
     if (Date.now() > deadline) {
       throw new Error(`Job ${jobId} did not reach ${states.join(' or ')} in ${timeoutMs} ms.`);
