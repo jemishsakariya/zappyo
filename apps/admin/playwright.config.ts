@@ -9,6 +9,13 @@ import { parseEnv } from 'node:util';
 
 import { defineConfig, devices } from '@playwright/test';
 
+import {
+  ADMIN_TEST_ORIGIN,
+  ADMIN_TEST_PORT,
+  API_TEST_PORT,
+  API_TEST_URL,
+} from './tests/support/test-servers';
+
 // The tests read the same root .env as the servers they start. Variables already set win. NODE_ENV is
 // left out: `next build` refuses NODE_ENV=development.
 const rootEnvFile = path.join(import.meta.dirname, '../../.env');
@@ -20,7 +27,6 @@ if (existsSync(rootEnvFile)) {
   }
 }
 
-const PORT = 3101;
 const isCi = process.env.CI === 'true';
 /** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
@@ -36,7 +42,7 @@ export default defineConfig({
   retries: isCi ? 1 : 0,
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: ADMIN_TEST_ORIGIN,
     trace: 'off',
   },
   expect: {
@@ -59,19 +65,25 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // The real API, reading the repository's .env (database, Redis and storage from Docker).
+      // The real API, reading the repository's .env (database, Redis and storage from Docker), on its own
+      // port and with the test admin origin, which its Origin check requires.
       command:
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../api',
-      url: 'http://localhost:4000/health/live',
+      url: `${API_TEST_URL}/health/live`,
+      env: { API_PORT: String(API_TEST_PORT), ADMIN_ORIGIN: ADMIN_TEST_ORIGIN },
       reuseExistingServer: !isCi,
       timeout: 60_000,
     },
     {
-      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
-      url: `http://localhost:${PORT}/internal/health`,
+      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
+      url: `${ADMIN_TEST_ORIGIN}/internal/health`,
       // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
-      env: { ADMIN_API_REWRITE: 'true' },
+      env: {
+        ADMIN_API_REWRITE: 'true',
+        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+        API_INTERNAL_URL: API_TEST_URL,
+      },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

@@ -66,6 +66,13 @@ They prove whole journeys with real services.
   `pnpm --filter @zappyo/admin test:e2e` against a production build of the admin panel on port 3101 and the
   real API (`apps/admin/playwright.config.ts`). Pull requests run Desktop Chromium; Firefox and WebKit run
   on the main branch.
+- **Test admins** come from `apps/admin/tests/support/admin-accounts.ts`: `createTestAdmin({ roles,
+  enrolTwoFactor })` writes the admin row and an invite to PostgreSQL the way the seed does, then sets the
+  password and enrols two-factor through the real API, and returns the secret so the test can make codes
+  (`totpCode`). The admin tests start their own API on port 4101 with `ADMIN_ORIGIN=http://localhost:3101`,
+  because the API accepts a change only from the exact admin origin. Every sign-in route shares one
+  rate-limit bucket (10 per address in 10 minutes), so `resetSignInLimits()` clears those counters in Redis
+  before a test signs in.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). Admin helpers they share (sign in as a role, open a game editor) live in a
   fixtures folder there.

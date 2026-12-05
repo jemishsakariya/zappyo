@@ -1,14 +1,14 @@
 /**
  * P1-AD-02: every admin response carries the security headers and noindex, the screens run under the
  * enforced Content Security Policy without a single violation, another site cannot frame the panel, and
- * robots.txt disallows everything. The sign-in screen is added to the list by P1-AD-05.
+ * robots.txt disallows everything.
  */
 import { expect, test } from '@playwright/test';
 
 import { watchForViolations } from './support/csp-watch';
 
-/** Screens checked: a panel page and an unknown URL (the 404 screen). */
-const SCREENS = ['/', '/a-page-that-does-not-exist'];
+/** Screens checked: a panel page, the sign-in screen and an unknown URL (the 404 screen). */
+const SCREENS = ['/', '/login', '/a-page-that-does-not-exist'];
 
 test('every screen carries the security headers, noindex and no-store', async ({ request }) => {
   for (const path of SCREENS) {

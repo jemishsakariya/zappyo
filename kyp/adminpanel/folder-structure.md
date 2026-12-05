@@ -50,7 +50,7 @@ apps/admin/
 │       └── no-access/page.tsx      Shown when the user lacks the permission for a route
 │
 ├── features/                       One folder per feature. This is where the real work lives.
-│   ├── auth/
+│   ├── auth/                       Sign-in screens, safe `next`, messages, the session (api/, components/, lib/)
 │   ├── dashboard/
 │   ├── games/
 │   ├── game-builds/

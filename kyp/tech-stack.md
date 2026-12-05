@@ -124,7 +124,7 @@ will install.
 | tsx | 4.23.15 | Installed | |
 | Lefthook | 2.3.1 | Installed | |
 | Zod | 4.6.7 | Installed | |
-| pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | pg by the database package, ioredis by the API and BullMQ, the S3 client only by `packages/storage` (and the services smoke test). `apps/web` has pg and ioredis as dev dependencies for its browser-test helpers only (`tests/support/`) |
+| pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | pg by the database package, ioredis by the API and BullMQ, the S3 client only by `packages/storage` (and the services smoke test). `apps/web` and `apps/admin` have pg and ioredis as dev dependencies for their browser-test helpers only (`tests/support/`); `apps/admin` also has otpauth there, to make two-factor codes for test admins |
 | `@aws-sdk/s3-request-presigner` / `@aws-sdk/lib-storage` | 3.1185.0 / 3.1185.0 | Installed | Only in `packages/storage`: signed URLs, and streamed uploads in parts |
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |
 | Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
@@ -139,7 +139,7 @@ will install.
 | Nodemailer | 10.6.3 | Installed | Worker only (`apps/worker/src/email/transport.ts`); ships its own types |
 | Pino | 10.4.0 | Installed | |
 | TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Query Installed; Table Chosen | `apps/admin` only. Both, React Hook Form, `@hookform/resolvers` and qrcode are pinned in the pnpm catalog under "Admin panel" |
-| React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Chosen | |
+| React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Installed | `apps/admin` only; the resolver accepts Zod 4 |
 | lucide-react | 1.87.0 | Installed | `packages/ui` and `apps/web` |
 | shadcn/ui building blocks: `radix-ui` / `class-variance-authority` / `clsx` / `tailwind-merge` | 1.8.2 / 0.7.1 / 2.1.1 / 3.7.3 | Installed | Only in `packages/ui`. The components follow shadcn/ui's pattern (Radix primitive + `cva` variants + `cn`) but are written in the repository with our tokens; the shadcn CLI is not used, because its generated classes use Tailwind's default sizes and colours, which `theme.css` removes. `tailwind-merge` is taught the type-scale names in `src/lib/cn.ts` |
 | `get-nonce` | 1.0.1 | Installed | Only in `packages/ui` (`StyleNonce`). Not a new tool: it is the hook Radix's style helper (`react-style-singleton`) already reads, made a direct dependency so the CSP nonce can be handed to it |

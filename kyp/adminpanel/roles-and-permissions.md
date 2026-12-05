@@ -167,4 +167,4 @@ Two-factor with an authenticator app (TOTP) is required for every admin.
 | Wrong password or unknown email | "Email or password is incorrect." The same text for both, on purpose. |
 | Wrong code | "That code is not correct. Check the time on your phone and try again." |
 | Too many tries (`429`) | "Too many attempts. Try again in N minutes." |
-| Account disabled | "This account is disabled. Contact a Super Admin." |
+| Account disabled or locked | "Email or password is incorrect." The API gives a disabled or locked account the same answer as a wrong password, on purpose, so the screen cannot tell them apart (backend auth-and-permissions.md sections 6 and 8). A Super Admin sees the reason in the audit log. |

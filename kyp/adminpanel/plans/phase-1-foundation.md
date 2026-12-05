@@ -125,7 +125,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ### Authentication
 
-- [ ] **P1-AD-05 — Login screen**
+- [x] **P1-AD-05 — Login screen**
   - **Do:** Build `/login` with email and password, using the shared login schema. Handle wrong credentials,
     rate limit and disabled account with the messages in
     [../roles-and-permissions.md](../roles-and-permissions.md). Honour the `next` parameter, accepting only
@@ -135,6 +135,25 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** valid credentials move to the two-factor step; invalid ones show the right message.
   - **Tests:** component — each error message; submit disabled while sending; `next` with an outside URL is
     ignored.
+  - **Built (2026-12-05):** `app/(auth)/layout.tsx` (one centred card, nothing about the system),
+    `app/(auth)/login/page.tsx`, `features/auth/components/login-form.tsx` (React Hook Form with the shared
+    `AdminLoginBodySchema`; after success it reads the new session's CSRF token and goes to
+    `/login/two-factor` or `/two-factor/setup`, keeping `next`), `features/auth/lib/safe-next-path.ts`
+    (only a path on this site; `//host`, `/\host`, control characters and schemes are refused),
+    `features/auth/lib/auth-messages.ts`, and `lib/routes.ts` (the sign-in routes; P1-AD-12 adds the rest).
+    **Plan change:** there is no "account disabled" message. The API answers a disabled or locked account
+    exactly like a wrong password so it never reveals which accounts exist (backend
+    auth-and-permissions.md, which wins), so the screen shows "Email or password is incorrect." for all of
+    them; [../roles-and-permissions.md](../roles-and-permissions.md) section 8 is corrected. Browser tests
+    get test admins from `apps/admin/tests/support/admin-accounts.ts` (row and invite in PostgreSQL as the
+    seed does, then password and two-factor through the real API; sign-in rate-limit counters cleared in
+    Redis before each sign-in) and their own API on port 4101 with `ADMIN_ORIGIN=http://localhost:3101`,
+    which the API's exact Origin check needs. Tests: unit — `safeNextPath`, the messages, the routes;
+    component — wrong password, rate limit (minutes), unexpected error, field checks before sending, the
+    button disabled and sent once, the two next steps, an outside `next` ignored by the page;
+    Playwright — the right password reaches `/login/two-factor?next=…`, a new admin reaches
+    `/two-factor/setup`, a wrong password shows the message, axe clean in both themes, and `/login` joins
+    the security-header checks.
 
 - [ ] **P1-AD-06 — Two-factor challenge**
   - **Do:** Build `/login/two-factor`: six-digit input that accepts paste and submits at six digits; switch
@@ -330,6 +349,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-05 done: the sign-in screen. No separate "account disabled" message: the API answers it like a wrong password. |
 | 2026-12-05 | P1-AD-04 done: TanStack Query with the admin defaults. |
 | 2026-12-05 | P1-AD-03 done: the typed API client. (Its docs landed in the commit after the code.) |
 | 2026-12-05 | P1-AD-02 done: enforced nonce CSP, noindex everywhere, robots.txt. Admin browser tests live in `apps/admin/tests/`. |
