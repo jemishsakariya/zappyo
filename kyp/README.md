@@ -19,8 +19,8 @@ to build next. Code and `kyp` must always tell the same story.
 > placeholder home pages (P1-FE-01 to 12: every website step). Admin panel: the `apps/admin` skeleton
 > and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
 > challenge, the two-factor setup wizard, the route guards and sign-out, session expiry handling, and
-> forgot and reset password, the permission helper, and the layout shell (P1-AD-01 to 12). Next: the
-> feedback building blocks (P1-AD-13).
+> forgot and reset password, the permission helper, the layout shell, and the feedback building blocks
+> (P1-AD-01 to 13). Next: the status badge (P1-AD-14).
 
 ---
 

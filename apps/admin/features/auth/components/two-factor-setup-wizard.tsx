@@ -12,8 +12,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Button, Field, Input, errorId, useToast } from '@zappyo/ui';
+import { Button, Field, Input, errorId } from '@zappyo/ui';
 
+import { toast } from '@/components/feedback/toast-store';
 import { routes } from '@/lib/routes';
 import { apiClient } from '@/services/api-client';
 import { isApiError } from '@/services/api-error';
@@ -54,7 +55,6 @@ const ALERT_CLASS = 'rounded-md bg-surf2 px-4 py-3 text-body-sm text-danger';
  */
 export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.Element {
   const router = useRouter();
-  const { showToast } = useToast();
   const [step, setStep] = useState<Step>('scan');
   const [enrolment, setEnrolment] = useState<TotpEnrolment | null>(null);
   const [loadFailure, setLoadFailure] = useState<string | null>(null);
@@ -98,9 +98,9 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
   async function copySecret(secret: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(secret);
-      showToast('Key copied.');
+      toast.success('Key copied.');
     } catch {
-      showToast('Could not copy. Select the key and copy it by hand.');
+      toast.error(null, 'Could not copy. Select the key and copy it by hand.');
     }
   }
 

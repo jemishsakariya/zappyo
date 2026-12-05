@@ -408,7 +408,7 @@ games). Names below are the component names to use in code.
 
 | Component | Spec |
 |---|---|
-| `Button` variants | **Solid** (`bg-ink text-bg`, 700) — Log in, Fullscreen, Submit your game. **Soft** (`bg-surf2 text-ink`, 600) — header and action-bar buttons. **Accent** (`bg-acc-fill text-white`, 700) — empty-state action, active like. **Warm** (`bg-acc2 text-on-warm`, 800) — Play only. No border on any of them. |
+| `Button` variants | **Solid** (`bg-ink text-bg`, 700) — Log in, Fullscreen, Submit your game. **Soft** (`bg-surf2 text-ink`, 600) — header and action-bar buttons. **Accent** (`bg-acc-fill text-white`, 700) — empty-state action, active like. **Warm** (`bg-acc2 text-on-warm`, 800) — Play only. **Danger** (`bg-danger text-bg`, 700) — only the confirm of a destructive action ([FE-0014](./decisions/FE-0014-danger-button-for-destructive-confirms.md)). No border on any of them. |
 | `Button` sizes | 54px (the big Play: padding 0 34px, 18px, pill, `shadow-press`, hover lift 2px) · 44px (pill) · 42px (pill) · 40px (radius 12) · 38px (radius 10, action bar) · 34px (pill, chips and sort) · 32px (pill, small). |
 | `Chip` | Height 34, padding 0 14px, pill, `bg-surf`, border `--line`, 13px/600, gap 8px. Optional 10×10 dot (radius 3) in the category swatch. Hover: border `--ink`. A chip is a link. |
 | `TagPill` | Height 32, padding 0 12px, pill, 13px/600, text "# tag". On a surface: border `--line` only. On the page background: `bg-surf` + border. The category pill is the same shape with the category tint as background and weight 700. |
@@ -463,7 +463,7 @@ Every screen and every data-driven block has four states. All four are designed,
 | **Loading** | Skeletons with the same size and shape as the real content: tiles are `bg-surf2` squares with radius 18; cards are a 4:3 block plus two text bars; rows are a square plus two bars. A slow shimmer is allowed; it stops under reduced motion. No spinners for page content. |
 | **Success** | The component as specified above. |
 | **Empty** | The prototype's empty block: padding 60px 20px, radius 24, dashed border, centred. Title 22px/800, one line of help 15px `--mute` (max-width 380px), and one Accent button (height 42, pill) such as "Browse all games". Texts from the prototype: "No favorites yet — Tap the heart on any game page to save it here." · "Nothing played yet — Games you open will show up here." · "No games match that search — Try a shorter word or browse a category instead." |
-| **Error** | Same block shape as empty. Title says what failed in plain words, one line says what to do, and a "Try again" button retries. Never show a stack trace or an error code alone. |
+| **Error** | Same block shape as empty. Title says what failed in plain words, one line says what to do, and a "Try again" button retries. Never show a stack trace or an error code alone. The admin panel adds an icon above the title (`icon`, 32px, `--mute`) and the request id in small text under the button (`requestId`); the website uses neither. |
 
 Feedback:
 

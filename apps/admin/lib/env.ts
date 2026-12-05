@@ -20,6 +20,8 @@ const EnvironmentSchema = z.object({
   API_INTERNAL_URL: z.url(),
   /** Development and tests only: the app itself forwards `/api/*` to the API (read by next.config.ts). */
   ADMIN_API_REWRITE: BooleanText,
+  /** Development and tests only: opens the building-blocks gallery at `/internal/gallery`. */
+  ADMIN_ENABLE_GALLERY: BooleanText,
 });
 
 export interface AdminEnv {
@@ -27,6 +29,7 @@ export interface AdminEnv {
   readonly adminOrigin: string;
   readonly apiInternalUrl: string;
   readonly apiRewrite: boolean;
+  readonly galleryEnabled: boolean;
 }
 
 export class AdminEnvError extends Error {
@@ -52,6 +55,7 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
     adminOrigin: env.ADMIN_ORIGIN.replace(/\/$/, ''),
     apiInternalUrl: env.API_INTERNAL_URL.replace(/\/$/, ''),
     apiRewrite: env.ADMIN_API_REWRITE,
+    galleryEnabled: env.ADMIN_ENABLE_GALLERY,
   };
 }
 

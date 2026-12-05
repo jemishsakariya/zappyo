@@ -12,6 +12,8 @@ export type EmptyStateProps = {
   className?: string;
   /** 1 when the block is the whole page (the 404 page). */
   titleLevel?: 1 | 2;
+  /** An icon above the title (admin panel). */
+  icon?: ReactNode;
 };
 
 /** What a list shows when it has nothing in it. */

@@ -17,6 +17,8 @@ export const buttonVariants = cva(
         soft: 'bg-surf2 text-ink font-semibold',
         accent: 'bg-acc-fill text-white font-bold',
         warm: 'bg-acc2 text-on-warm font-extrabold',
+        /** The confirm button of a destructive action ("Delete game"). Text in the page colour passes AA. */
+        danger: 'bg-danger text-bg font-bold',
       },
       size: {
         /** 54px, the big Play button on the player. */

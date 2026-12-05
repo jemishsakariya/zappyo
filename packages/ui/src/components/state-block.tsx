@@ -12,6 +12,10 @@ export type StateBlockProps = {
   className?: string | undefined;
   /** 1 when the block is the whole page (the 404 and error pages); 2 inside a page. */
   titleLevel?: 1 | 2 | undefined;
+  /** An icon above the title (the admin panel uses one; the website does not). */
+  icon?: ReactNode | undefined;
+  /** Small print under the action, such as the request id of a failed call. */
+  footnote?: ReactNode | undefined;
 };
 
 /** The dashed, centred block used by the empty and error states (ui-ux-design-system.md 8). */
@@ -22,6 +26,8 @@ export function StateBlock({
   role,
   className,
   titleLevel = 2,
+  icon,
+  footnote,
 }: StateBlockProps): JSX.Element {
   const Title = titleLevel === 1 ? 'h1' : 'h2';
   return (
@@ -32,9 +38,15 @@ export function StateBlock({
         className,
       )}
     >
+      {icon === undefined ? null : (
+        <span aria-hidden="true" className="text-mute [&_svg]:size-8">
+          {icon}
+        </span>
+      )}
       <Title className="text-title-empty text-ink">{title}</Title>
       <p className="max-w-95 text-body text-mute">{description}</p>
       {action === undefined ? null : <div className="mt-2">{action}</div>}
+      {footnote === undefined ? null : <p className="text-meta text-mute">{footnote}</p>}
     </div>
   );
 }

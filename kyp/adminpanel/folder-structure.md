@@ -51,7 +51,8 @@ apps/admin/
 │       ├── analytics/
 │       ├── inbox/                  contact messages and game reports
 │       ├── system/                 admin users, roles, audit log, settings, feature flags, jobs, storage
-│       └── no-access/page.tsx      Shown when the user lacks the permission for a route
+│       ├── no-access/page.tsx      Shown when the user lacks the permission for a route
+│       └── internal/gallery/       Building-blocks gallery (404 unless ADMIN_ENABLE_GALLERY=true)
 │
 ├── features/                       One folder per feature. This is where the real work lives.
 │   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu and
@@ -88,8 +89,8 @@ apps/admin/
 │   │                               breadcrumbs, page header, the sign-in card
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard
-│   ├── feedback/                   Loading, empty and error states, no-access state, confirm dialog,
-│   │                               stale-update dialog
+│   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
+│   │                               states, confirm dialog, stale-update dialog
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  TipTap editor and the sanitised viewer
 │   ├── upload/                     Uppy wrappers: image upload, game build upload

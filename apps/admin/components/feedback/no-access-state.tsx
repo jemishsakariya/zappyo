@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import type { JSX } from 'react';
 
@@ -13,6 +14,7 @@ export function NoAccessState(): JSX.Element {
   return (
     <EmptyState
       titleLevel={1}
+      icon={<Lock />}
       title="You do not have access to this page"
       description="Ask a Super Admin if you need it."
       action={

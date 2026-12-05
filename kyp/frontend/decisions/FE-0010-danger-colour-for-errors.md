@@ -37,6 +37,8 @@ the design system's table.
 
 ## Consequences
 
-- Components use `text-danger` / `border-danger` for errors and nothing else.
+- Components use `text-danger` / `border-danger` for errors and nothing else. Since
+  [FE-0014](./FE-0014-danger-button-for-destructive-confirms.md) also `bg-danger` for the confirm button of
+  a destructive action.
 - The admin panel's other tones (`info`, `success`, `warning`) are added the same way when the admin
   status badge is built, each with its own contrast test.

@@ -365,7 +365,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ### Building blocks
 
-- [ ] **P1-AD-13 — Feedback building blocks**
+- [x] **P1-AD-13 — Feedback building blocks**
   - **Do:** Build toasts, `ConfirmDialog` (plain and typed confirmation), `EmptyState`, `ErrorState` (with
     retry and request id), and the skeleton components.
   - **Where:** `components/feedback/`
@@ -373,6 +373,33 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** each component has a documented example on an internal development-only page.
   - **Tests:** component — confirm runs the action only after confirm; typed confirmation enforces the text;
     focus returns to the opener; error state shows the request id.
+  - **Plan change (2026-12-05):** the development-only page is `/internal/gallery` inside the panel,
+    answering 404 unless `ADMIN_ENABLE_GALLERY=true`, the same way as the website's gallery (P1-FE-05):
+    the browser tests run against a production build and must reach it. Production never sets it.
+  - **Built (2026-12-05):** `components/feedback/`: `toast-store.ts` — `toast.success(message, { action })`
+    (5 s, an optional Undo-style button), `toast.error(error, fallback)` (stays until closed; the API's
+    message, or the fallback for anything else; "Details" shows the request id), at most three at once;
+    a small store outside React, so save hooks call `toast.success('Category saved')` as in
+    conventions.md section 9; `toaster.tsx` — draws them bottom-right in a polite status region and an
+    alert region, rendered once in the root layout (it replaces the `ToastProvider` from `packages/ui` in
+    the admin app; the setup wizard's Copy now uses it); `confirm-dialog.tsx` — `ConfirmDialog` (an
+    `alertdialog`: question, what happens, Cancel and the named action; `tone="danger"`;
+    `typedConfirmation`; busy while the action runs and runs it once; shows the API's reason and stays
+    open on failure; `trigger`, or `open`/`onOpenChange`/`returnFocusTo` for a dialog opened from a
+    menu); `load-error-state.tsx` — `LoadErrorState` (icon, "We could not load …", advice by error code,
+    Try again, the request id); `skeletons.tsx` — `LoadingRegion`, `PageHeaderSkeleton`,
+    `TableSkeleton`, `FormSkeleton`. `NoAccessState` gained its lock icon. `EmptyState` is the shared one
+    from `packages/ui`, which gained an optional `icon`; `ErrorState` gained `icon` and `requestId`;
+    `Button` gained the `danger` look ([FE-0014](../../frontend/decisions/FE-0014-danger-button-for-destructive-confirms.md)).
+    The gallery: `app/(panel)/internal/gallery/` (`ADMIN_ENABLE_GALLERY`, checked in `lib/env.ts`). Tests:
+    component — confirm runs the action only after confirm, Cancel and Esc do nothing, typed confirmation
+    enforced and reset, busy and run once, the API's reason on failure then retry, focus returns to the
+    opener (also when opened from elsewhere); toasts — success leaves after 5 s, error stays with the
+    request id under Details, a non-API error shows the fallback, Undo, at most three; the error state
+    shows the request id and retries; skeletons are hidden behind a status line; the gallery is 404
+    unless enabled; ui — the danger look, the request id line and icon; Playwright (`tests/gallery.spec.ts`)
+    — toasts, focus trapped in the confirm dialog and returned, typed confirmation, a refused action,
+    retry, axe clean in both themes with the dialog open.
 
 - [ ] **P1-AD-14 — Status badge**
   - **Do:** Build `StatusBadge` with the full mapping table from [../ui-ux.md](../ui-ux.md) for game, build,
@@ -489,6 +516,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-13 done: toasts, `ConfirmDialog`, `LoadErrorState`, skeletons and the development-only gallery (`ADMIN_ENABLE_GALLERY`). FE-0014 adds the `danger` button. |
 | 2026-12-05 | P1-AD-12 done: the layout shell (sidebar, top bar, breadcrumbs, page header, theme toggle, user menu, skip link). `Menu` added to `packages/ui`. |
 | 2026-12-05 | P1-AD-11 done: `can`, `useCan`, `<Can>`, `requirePermission` (in `lib/permissions.server.ts`) and `/no-access`. |
 | 2026-12-05 | P1-AD-10 done: forgot and reset password. The browser test follows the link from the queued email job. |

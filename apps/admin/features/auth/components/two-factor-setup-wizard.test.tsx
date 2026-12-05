@@ -2,8 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ToastProvider } from '@zappyo/ui';
-
+import { Toaster } from '@/components/feedback/toaster';
 import { ApiError } from '@/services/api-error';
 
 import TwoFactorSetupPage from '@/app/(enrolment)/two-factor/setup/page';
@@ -31,11 +30,7 @@ function apiError(status: number, code: ApiError['code']): ApiError {
 }
 
 function renderWizard(next: string | null = null): ReturnType<typeof userEvent.setup> {
-  render(
-    <ToastProvider>
-      <TwoFactorSetupWizard next={next} />
-    </ToastProvider>,
-  );
+  render(<TwoFactorSetupWizard next={next} />);
   return userEvent.setup();
 }
 
@@ -107,6 +102,7 @@ describe('TwoFactorSetupWizard', () => {
   });
 
   it('copies the recovery codes and confirms it with a toast', async () => {
+    render(<Toaster />);
     const user = renderWizard();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     await reachRecoveryCodes(user);
@@ -170,11 +166,9 @@ describe('TwoFactorSetupWizard', () => {
 describe('the /two-factor/setup page', () => {
   it('ignores a next parameter that points to another site', async () => {
     render(
-      <ToastProvider>
-        {await TwoFactorSetupPage({
-          searchParams: Promise.resolve({ next: 'https://evil.example' }),
-        })}
-      </ToastProvider>,
+      await TwoFactorSetupPage({
+        searchParams: Promise.resolve({ next: 'https://evil.example' }),
+      }),
     );
     const user = userEvent.setup();
     expect(screen.getByRole('heading', { level: 1, name: 'Set up two-factor' })).toBeDefined();

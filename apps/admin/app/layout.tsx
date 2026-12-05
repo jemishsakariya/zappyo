@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { JSX, ReactNode } from 'react';
 
-import { StyleNonce, ToastProvider } from '@zappyo/ui';
+import { StyleNonce } from '@zappyo/ui';
 
 import { QueryProvider } from '@/components/providers/query-provider';
+import { Toaster } from '@/components/feedback/toaster';
 import { SidebarScript } from '@/components/layout/sidebar-script';
 import { ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
@@ -47,7 +48,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       <body>
         <StyleNonce nonce={nonce} />
         <QueryProvider>
-          <ToastProvider>{children}</ToastProvider>
+          {children}
+          <Toaster />
         </QueryProvider>
       </body>
     </html>

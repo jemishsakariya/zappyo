@@ -3,7 +3,9 @@
 import { Copy, Download } from 'lucide-react';
 import type { JSX } from 'react';
 
-import { Button, useToast } from '@zappyo/ui';
+import { Button } from '@zappyo/ui';
+
+import { toast } from '@/components/feedback/toast-store';
 
 import { recoveryCodesFile } from '../lib/one-time-code';
 
@@ -15,15 +17,14 @@ const FILE_NAME = 'zappyo-admin-recovery-codes.txt';
 
 /** The recovery codes in a grid, with Copy and Download. Used by enrolment and by "make new codes". */
 export function RecoveryCodesList({ codes }: RecoveryCodesListProps): JSX.Element {
-  const { showToast } = useToast();
   const text = recoveryCodesFile(codes);
 
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
-      showToast('Recovery codes copied.');
+      toast.success('Recovery codes copied.');
     } catch {
-      showToast('Could not copy. Select the codes and copy them by hand.');
+      toast.error(null, 'Could not copy. Select the codes and copy them by hand.');
     }
   }
 

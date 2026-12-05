@@ -21,6 +21,7 @@ describe('Button', () => {
     ['soft', 'bg-surf2'],
     ['accent', 'bg-acc-fill'],
     ['warm', 'bg-acc2'],
+    ['danger', 'bg-danger'],
   ] as const)('renders the %s look', (variant, expectedClass) => {
     render(<Button variant={variant}>Go</Button>);
     const button = screen.getByRole('button', { name: 'Go' });
@@ -178,6 +179,25 @@ describe('states', () => {
     expect(screen.getByRole('alert')).toBeDefined();
     screen.getByRole('button', { name: 'Try again' }).click();
     expect(retries).toBe(1);
+  });
+
+  it('ErrorState shows the request id in small text, and an icon hidden from screen readers', () => {
+    const { container } = render(
+      <ErrorState
+        title="We could not load the games"
+        description="Try again."
+        requestId="req-42"
+        icon={<svg data-testid="icon" />}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toContain('Request id: req-42');
+    expect(screen.getByTestId('icon').parentElement?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.textContent).not.toContain('null');
+  });
+
+  it('ErrorState shows no request id line when there is none', () => {
+    render(<ErrorState title="Failed" description="Try again." requestId={null} />);
+    expect(screen.getByRole('alert').textContent).not.toContain('Request id');
   });
 
   it('state blocks use an h2 inside a page and an h1 when they are the whole page', () => {

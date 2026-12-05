@@ -229,6 +229,8 @@ Two upload widgets, both built on Uppy and both in `components/upload`.
 ## 12. Feedback and toasts
 
 - Toasts appear bottom-right, stack up to three, and leave after 5 seconds. Error toasts stay until closed.
+  Success toasts are announced politely; error toasts are announced at once and have "Details" (the
+  request id) and Close. A success toast can carry one action, such as **Undo**.
 - Toast text is short and past tense: "Game published".
 - Anything that takes longer than a moment shows progress where the user is looking, not in a toast.
 - Buttons that start work show a spinner and are disabled until the work ends. No double submits.

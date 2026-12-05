@@ -81,6 +81,7 @@ export default defineConfig({
       // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
       env: {
         ADMIN_API_REWRITE: 'true',
+        ADMIN_ENABLE_GALLERY: 'true',
         ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
         API_INTERNAL_URL: API_TEST_URL,
       },

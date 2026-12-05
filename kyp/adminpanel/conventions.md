@@ -162,8 +162,10 @@ Rules:
 
 ## 6. Toasts and messages
 
-- Success: a short toast, past tense, names the thing: "Category saved", "Build activated".
-- Failure of an action the user just took: a toast with the message, plus "Details" showing the request id.
+- Success: a short toast, past tense, names the thing: "Category saved", "Build activated". Call
+  `toast.success(…)` from `components/feedback/toast-store.ts`; it works outside components too.
+- Failure of an action the user just took: a toast with the message, plus "Details" showing the request id
+  (`toast.error(error)`). Inside a `ConfirmDialog` the reason shows in the dialog instead.
 - Failure to load a screen: the error state inside the page, not a toast.
 - Long-running work (build processing) is never a toast. It has its own visible status area.
 - Messages never contain stack traces or internal ids other than the request id.
