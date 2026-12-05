@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
-import type { ButtonHTMLAttributes, JSX } from 'react';
+import type { ButtonHTMLAttributes, JSX, Ref } from 'react';
 
 import { cn } from '../lib/cn.js';
 
@@ -37,6 +37,8 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'ari
     'aria-label': string;
     /** Render the single child (for example a link) with this look. */
     asChild?: boolean;
+    /** The button element, for focus handling (a menu button that a dialog returns focus to). */
+    ref?: Ref<HTMLButtonElement>;
   };
 
 /** A button that shows only an icon. It always has an `aria-label`. */

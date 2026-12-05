@@ -52,8 +52,9 @@ Rules:
 3. The query parameters match the API rules in [../api-design.md](../api-design.md) exactly, so the URL state
    can be passed straight to the list endpoint after validation.
 4. Changing a filter or the search text resets `page` to 1. Search input is debounced (300 ms).
-5. Columns are defined in `<feature>.columns.tsx`. A column says: header, how to render the cell, whether it
-   can be sorted.
+5. Columns are defined in `<feature>.columns.tsx` as `DataTableColumn<Row>[]`. A column says: header, how to
+   render the cell, the API sort field if it can be sorted, alignment, the width below which it hides, and
+   its place in the phone card (`title`, `status`, `field`, `hidden`).
 6. **Row actions** sit in a menu at the end of the row. The most common action is also the row click (open
    the editor).
 7. **Bulk actions** appear in a bar when rows are selected. Selection covers the current page only.
@@ -68,18 +69,24 @@ export function CategoriesScreen() {
   const canManage = useCan('categories.manage');
 
   return (
-    <PageShell
-      title="Categories"
-      primaryAction={canManage && <LinkButton href={routes.categories.new()}>New category</LinkButton>}
-    >
+    <>
+      <PageHeader
+        title="Categories"
+        actions={canManage && <Button asChild variant="accent"><Link href={routes.newCategory()}>New category</Link></Button>}
+      />
       <DataTable
+        label="Categories"
+        subject="the categories"
         columns={categoryColumns}
         query={categories}
         state={tableState}
+        getRowId={(category) => category.id}
+        getRowLabel={(category) => category.name}
+        searchLabel="Search categories"
         emptyTitle="No categories yet"
         emptyHint="Create the first category to group your games."
       />
-    </PageShell>
+    </>
   );
 }
 ```

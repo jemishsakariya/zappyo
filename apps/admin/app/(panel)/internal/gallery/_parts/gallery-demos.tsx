@@ -17,6 +17,8 @@ import { toast } from '@/components/feedback/toast-store';
 import { ActiveTag, STATUS_LOOKS, StatusBadge, type StatusKind } from '@/components/status-badge';
 import { ApiError } from '@/services/api-error';
 
+import { TableDemo } from './table-demo';
+
 /** A failure as the API client would give it, so the request id shows. */
 const SAMPLE_ERROR = new ApiError({
   status: 422,
@@ -172,6 +174,10 @@ export function GalleryDemos(): JSX.Element {
             </div>
           ))}
         </dl>
+      </Section>
+
+      <Section title="Data table">
+        <TableDemo />
       </Section>
 
       <Section title="Skeletons">

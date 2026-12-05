@@ -18,6 +18,7 @@
     "@fontsource-variable/jetbrains-mono": "catalog:",
     "@hookform/resolvers": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@tanstack/react-table": "catalog:",
     "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "lucide-react": "catalog:",

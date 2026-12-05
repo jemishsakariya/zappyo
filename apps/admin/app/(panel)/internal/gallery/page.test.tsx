@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -5,7 +6,8 @@ import GalleryPage from './page';
 
 const env = vi.hoisted(() => ({ galleryEnabled: false }));
 vi.mock('@/lib/env', () => ({ getEnv: () => env }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => ({
+  ...(await import('@/test/memory-router')),
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
@@ -22,7 +24,7 @@ describe('the building-blocks gallery', () => {
 
   it('shows every block when it is enabled', () => {
     env.galleryEnabled = true;
-    render(GalleryPage());
+    render(<QueryClientProvider client={new QueryClient()}>{GalleryPage()}</QueryClientProvider>);
     expect(screen.getByRole('heading', { level: 1, name: 'Building blocks' })).toBeDefined();
     for (const section of [
       'Toasts',
@@ -30,6 +32,7 @@ describe('the building-blocks gallery', () => {
       'Empty states',
       'Error state',
       'Status badges',
+      'Data table',
       'Skeletons',
     ]) {
       expect(screen.getByRole('heading', { level: 2, name: section })).toBeDefined();

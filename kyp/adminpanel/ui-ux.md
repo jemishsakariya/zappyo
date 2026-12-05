@@ -250,6 +250,7 @@ Two upload widgets, both built on Uppy and both in `components/upload`.
 - Everything works with the keyboard alone. Tab order follows the visual order.
 - A visible focus ring on every interactive element, in both themes.
 - Skip link "Skip to content" as the first focusable element.
+- Focus never lands under the sticky top bar or table header: the page has `scroll-padding-top` (7.5 rem).
 - Real elements: `<button>` for actions, `<a>` for navigation, `<table>` for tables, headings in order.
 - Every input has a label. Icon-only buttons have an `aria-label`. Errors are linked to their field.
 - Status changes that happen without a click (build finished, toast) are announced to screen readers.

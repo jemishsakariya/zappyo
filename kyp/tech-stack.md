@@ -138,7 +138,7 @@ will install.
 | argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | Installed | argon2 and otpauth are used only in `apps/api/src/common/crypto/`; qrcode (with `@types/qrcode` 1.5.6) draws the enrolment QR code in the admin panel, as an SVG |
 | Nodemailer | 10.6.3 | Installed | Worker only (`apps/worker/src/email/transport.ts`); ships its own types |
 | Pino | 10.4.0 | Installed | |
-| TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Query Installed; Table Chosen | `apps/admin` only. Both, React Hook Form, `@hookform/resolvers` and qrcode are pinned in the pnpm catalog under "Admin panel" |
+| TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Installed | `apps/admin` only. Table v9 is used through `useTable` with `rowSelectionFeature` only: paging, sorting and filtering are done by the API (`components/data-table/`). Both, React Hook Form, `@hookform/resolvers` and qrcode are pinned in the pnpm catalog under "Admin panel" |
 | React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Installed | `apps/admin` only; the resolver accepts Zod 4 |
 | lucide-react | 1.87.0 | Installed | `packages/ui` and `apps/web` |
 | shadcn/ui building blocks: `radix-ui` / `class-variance-authority` / `clsx` / `tailwind-merge` | 1.8.2 / 0.7.1 / 2.1.1 / 3.7.3 | Installed | Only in `packages/ui`. The components follow shadcn/ui's pattern (Radix primitive + `cva` variants + `cn`) but are written in the repository with our tokens; the shadcn CLI is not used, because its generated classes use Tailwind's default sizes and colours, which `theme.css` removes. `tailwind-merge` is taught the type-scale names in `src/lib/cn.ts` |

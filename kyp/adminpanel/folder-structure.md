@@ -123,6 +123,7 @@ apps/admin/
 │   ├── permissions.ts              can(granted, rule): one permission, allOf or anyOf (names from
 │   │                               @zappyo/validation); used by the browser and the server
 │   ├── permissions.server.ts       requirePermission(rule) for page files (server-only)
+│   ├── url-table-state.ts          A list page's URL query: parse (each key on its own) and write back
 │   └── format.ts                   Admin-only formatting (file sizes, durations)
 │
 ├── styles/
@@ -136,6 +137,8 @@ apps/admin/
 │                                   cookie is missing
 ├── next.config.ts                  Security headers, /api rewrite for development
 ├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers
+├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
+│                                   stand-in for next/navigation), empty-module.ts
 ├── playwright.config.ts            Production build on port 3101 + the real API
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin

@@ -421,7 +421,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     system and pass AA on `--bg`, `--surf` and `--surf2` in both themes, and `--bg` on `--danger`;
     Playwright — the badges show on the gallery and axe passes in both themes.
 
-- [ ] **P1-AD-15 — DataTable and URL table state**
+- [x] **P1-AD-15 — DataTable and URL table state**
   - **Do:** Build the shared table on TanStack Table: column definitions, toolbar (search, filters, filter
     chips), sortable headers, pagination, row action menu, selection and bulk bar, the four states, mobile
     card layout. Build `useUrlTableState`.
@@ -431,6 +431,29 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Tests:** unit — URL parsing, defaults, page reset on filter change, invalid values fall back;
     component — the four states, sorting and paging change the URL, bulk bar appears on selection, keyboard
     navigation through rows and menus.
+  - **Built (2026-12-05):** `lib/url-table-state.ts` — `parseTableQuery` (each key checked on its own
+    with the list schema, so one bad value falls back to its default), `tableQueryToSearch` (defaults
+    left out, other keys kept), `checkedValue`, `filterKeysOf`; `hooks/use-url-table-state.ts` —
+    `useUrlTableState(schema)` giving `params`, `search`, `sort`, `filters`, `isFiltered` and setters
+    (page, page size and sort push a history entry; search and filters replace it; all but paging go back
+    to page 1). `components/data-table/`: `DataTable` (TanStack Table v9 `useTable` with
+    `rowSelectionFeature`; the four states with `LoadingRegion`/`TableSkeleton`, `LoadErrorState`, two
+    empty states — "nothing yet" and "no match" with Clear filters; sortable headers with `aria-sort`;
+    sticky header; columns that hide below `lg`/`xl`; stacked cards below 768px, one layout drawn at a
+    time), `DataTableToolbar` (search debounced 300 ms, filter selects, chips and Clear all),
+    `DataTablePagination` ("1–24 of 312", 24/48/96 rows, Previous and Next), `RowActionsMenu` (the
+    `Menu`, destructive actions last in red after a divider), `BulkBar`, and one `ConfirmDialog` for any
+    action with `confirm`, which returns focus to the menu or bulk button. Selection belongs to one page
+    of one view. `IconButton` in `packages/ui` now takes a `ref`. The page got `scroll-padding-top`
+    so focus never hides under the sticky bars. The gallery has a sample games table over a pretend
+    endpoint. `test/memory-router.ts` stands in for `next/navigation` in component tests. Tests: unit —
+    URL parsing, defaults left out, invalid values fall back, round trip, filter keys; component — the
+    four states, sort and paging push the URL, filter and search replace it and reset the page, search
+    debounced, chips and Clear all, invalid URL values, bulk bar on selection with confirm, select all
+    and selection dropped on another page, the row menu from the keyboard with the destructive action
+    last and confirmed, Tab order through rows, phone cards; Playwright (`tests/data-table.spec.ts`) —
+    the URL and Back/Forward, the row menu by keyboard and focus return, the bulk bar, phone cards
+    without sideways scroll, axe in both themes.
 
 - [ ] **P1-AD-16 — Form building blocks**
   - **Do:** Build the form wrapper (React Hook Form + Zod resolver), field components (text, textarea, slug,
@@ -527,6 +550,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-15 done: `DataTable` on TanStack Table v9 and `useUrlTableState`; sample table on the gallery. |
 | 2026-12-05 | P1-AD-14 done: `StatusBadge` and `ActiveTag`; the `info`, `success` and `warning` tokens; admin account statuses added to the table. |
 | 2026-12-05 | P1-AD-13 done: toasts, `ConfirmDialog`, `LoadErrorState`, skeletons and the development-only gallery (`ADMIN_ENABLE_GALLERY`). FE-0014 adds the `danger` button. |
 | 2026-12-05 | P1-AD-12 done: the layout shell (sidebar, top bar, breadcrumbs, page header, theme toggle, user menu, skip link). `Menu` added to `packages/ui`. |

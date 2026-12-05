@@ -1,0 +1,119 @@
+/**
+ * P1-AD-15: the DataTable and its URL state in a real browser, on the gallery's sample games. Sorting,
+ * paging, search and filters change the URL; Back returns to the earlier view; the row menu and the bulk
+ * bar work from the keyboard; a phone gets stacked cards; axe passes in both themes.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+
+const table = (page: Page) => page.getByRole('table', { name: 'Sample games' });
+
+/** Ticks a row's checkbox from the keyboard (row 1 is the first row under the header). */
+async function selectRow(page: Page, row: number): Promise<void> {
+  const box = table(page).getByRole('checkbox').nth(row);
+  await box.focus();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+}
+
+test.beforeEach(async ({ context }) => {
+  await signInThroughApi(context, await createTestAdmin());
+});
+
+test('sorting, paging, search and filters live in the URL, and Back returns', async ({ page }) => {
+  await page.goto('/internal/gallery');
+  await expect(table(page).getByRole('row')).toHaveCount(25);
+  await expect(page.getByRole('navigation', { name: 'Pagination' })).toContainText('1–24 of 60');
+
+  await table(page).getByRole('button', { name: 'Title' }).click();
+  await expect(page).toHaveURL('/internal/gallery?sort=title');
+  await expect(table(page).getByRole('row').nth(1)).toContainText('Block Drop 1');
+
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page).toHaveURL('/internal/gallery?page=2&sort=title');
+  await expect(page.getByRole('navigation', { name: 'Pagination' })).toContainText('25–48 of 60');
+
+  await page.getByLabel('Status').selectOption('HIDDEN');
+  await expect(page).toHaveURL('/internal/gallery?sort=title&status=HIDDEN');
+  await page.getByLabel('Search sample games').fill('car');
+  await expect(page).toHaveURL('/internal/gallery?q=car&sort=title&status=HIDDEN');
+  // Car Racing games that are hidden: 5 of the 60.
+  await expect(table(page).getByRole('row')).toHaveCount(1 + 5);
+
+  // Filters and search replaced the history entry; Back goes to the page before them.
+  await page.goBack();
+  await expect(page).toHaveURL('/internal/gallery?sort=title');
+  await expect(page.getByLabel('Search sample games')).toHaveValue('');
+  await page.goForward();
+  await expect(page).toHaveURL('/internal/gallery?q=car&sort=title&status=HIDDEN');
+
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page).toHaveURL('/internal/gallery?sort=title');
+});
+
+test('the row menu works from the keyboard and asks before a destructive action', async ({
+  page,
+}) => {
+  await page.goto('/internal/gallery?sort=title');
+  const menuButton = page.getByRole('button', { name: 'Actions for Block Drop 1', exact: true });
+  await menuButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Open' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('alertdialog', { name: "Delete 'Block Drop 1'?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete game' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Block Drop 1 moved to Trash' }),
+  ).toBeVisible();
+  await expect(menuButton).toBeFocused();
+  // Nothing is left blocking the page after the menu and the dialog.
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page).toHaveURL('/internal/gallery?page=2&sort=title');
+});
+
+test('selecting rows shows the bulk bar; a bulk delete asks first', async ({ page }) => {
+  await page.goto('/internal/gallery');
+  await selectRow(page, 1);
+  await selectRow(page, 2);
+  const bar = page.getByRole('region', { name: 'Bulk actions' });
+  await expect(bar).toContainText('2 selected');
+  await bar.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete games' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '2 games moved to Trash' }),
+  ).toBeVisible();
+  await expect(bar).toBeHidden();
+});
+
+test('a phone gets stacked cards and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/internal/gallery');
+  const cards = page.getByRole('list', { name: 'Sample games' });
+  await expect(cards.getByRole('listitem')).toHaveCount(24);
+  await expect(table(page)).toHaveCount(0);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
+
+test('the table passes axe in both themes, with rows selected', async ({ page }) => {
+  for (const theme of ['dark', 'light']) {
+    await page.addInitScript((name) => {
+      localStorage.setItem('zappyo:admin-theme:v1', name);
+    }, theme);
+    await page.goto('/internal/gallery?status=PUBLISHED');
+    await selectRow(page, 1);
+    await expect(page.getByRole('region', { name: 'Bulk actions' })).toBeVisible();
+    const results = await new AxeBuilder({ page }).include('main').analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  }
+});

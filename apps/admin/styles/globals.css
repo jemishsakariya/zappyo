@@ -22,6 +22,8 @@
 @layer base {
   html {
     scrollbar-color: var(--line) var(--bg);
+    /* Focus and scrolling stop below the sticky top bar and table header, never under them. */
+    scroll-padding-top: 7.5rem;
     -webkit-text-size-adjust: 100%;
   }
 
