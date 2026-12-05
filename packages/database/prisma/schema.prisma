@@ -46,8 +46,11 @@ model AdminUser {
   totpPendingSecretEncrypted String?   @map("totp_pending_secret_encrypted")
   /// The last accepted 30-second step. A code of this step or an earlier one is refused (no replay).
   totpLastUsedStep           Int?      @map("totp_last_used_step")
+  /// Wrong passwords and two-factor codes since the last lock or full sign-in.
   failedLoginCount           Int       @default(0) @map("failed_login_count")
   lockedUntil                DateTime? @map("locked_until") @db.Timestamptz(3)
+  /// Locks since the last full sign-in. Each new lock lasts twice as long as the one before.
+  lockCount                  Int       @default(0) @map("lock_count")
   lastLoginAt                DateTime? @map("last_login_at") @db.Timestamptz(3)
   mustChangePassword         Boolean   @default(false) @map("must_change_password")
   createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

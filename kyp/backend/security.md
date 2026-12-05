@@ -86,7 +86,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [ ] Token rotated after two-factor and after a password change.
 - [x] Admin two-factor required; pending sessions can reach only two-factor routes.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
-- [ ] Same response and timing for unknown email, wrong password and locked account.
+- [x] Same response and timing for unknown email, wrong password and locked account.
 - [ ] Every admin route declares a permission; startup fails if one does not.
 - [ ] Player routes filter every query by the session's player id.
 

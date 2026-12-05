@@ -19,12 +19,21 @@ export interface TestRedis {
   readonly client: RedisClient;
   /** Key builder with this file's scope: `zappyo:test:{scope}:…`. */
   readonly keys: RedisKeys;
+  /** Delete every key of this file's scope, as if Redis had restarted empty. */
+  flush(): Promise<void>;
 }
 
 export function useTestRedis(): TestRedis {
   const scope = `t${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const keys = createRedisKeys('test', scope);
   let client: RedisClient | undefined;
+
+  async function deleteScopeKeys(redis: RedisClient): Promise<void> {
+    const scopeKeys = await redis.keys(`zappyo:test:${scope}:*`);
+    if (scopeKeys.length > 0) {
+      await redis.del(...scopeKeys);
+    }
+  }
 
   beforeAll(async () => {
     client = createRedisClient({ url: inject('redisUrl'), logger: pino({ level: 'silent' }) });
@@ -39,10 +48,7 @@ export function useTestRedis(): TestRedis {
     if (client === undefined) {
       return;
     }
-    const leftovers = await client.keys(`zappyo:test:${scope}:*`);
-    if (leftovers.length > 0) {
-      await client.del(...leftovers);
-    }
+    await deleteScopeKeys(client);
     client.disconnect();
   });
 
@@ -54,6 +60,12 @@ export function useTestRedis(): TestRedis {
       return client;
     },
     keys,
+    flush() {
+      if (client === undefined) {
+        throw new Error('The test Redis client is ready only inside tests and hooks.');
+      }
+      return deleteScopeKeys(client);
+    },
   };
 }
 

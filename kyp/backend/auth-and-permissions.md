@@ -159,8 +159,19 @@ other admin route answers `401 TOTP_REQUIRED`.
 | Alert | Repeated lockouts are logged at `warn` and audit-logged |
 | Password reset and invite | Limited per IP and per email |
 
-Counters live in Redis. `failed_login_count` and `locked_until` are also saved on the account so a Redis
-restart does not unlock anyone.
+The per-IP counter is the `admin-login` rate-limit bucket in Redis. The account side is saved on the
+account only, so a Redis flush or restart unlocks nobody (`apps/api/src/modules/admin-auth/lockout.ts`):
+
+- Every wrong password and every wrong two-factor or recovery code adds one to `failed_login_count`, with
+  a conditional update, so requests at the same time cannot skip the limit.
+- At the limit the account gets `locked_until`, the count starts again and `lock_count` goes up by one.
+  The next lock lasts `15 minutes × 2^lock_count`, at most 24 hours.
+- During a lock every login and code is refused with the same answer as a wrong one, even when right.
+  Attempts during a lock do not count.
+- A full sign-in (two-factor passed) clears the count, the lock and `lock_count`. A right password alone
+  does not, so the password cannot be used to keep guessing codes.
+- A lock is logged at `warn`; the audit entry comes with P1-BE-17.
+- The numbers are `DEFAULT_LOCKOUT_POLICY`; `buildApp({ lockoutPolicy })` takes others (tests do).
 
 ## 9. Password reset and invites
 

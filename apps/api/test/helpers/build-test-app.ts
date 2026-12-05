@@ -13,6 +13,7 @@ import type { ZappyoApp } from '../../src/common/http/app-types.js';
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { RateLimitRules } from '../../src/common/rate-limit/buckets.js';
 import type { Clock } from '../../src/common/time/clock.js';
+import type { LockoutPolicy } from '../../src/modules/admin-auth/index.js';
 import { parseConfig } from '../../src/config/config.js';
 import { createUnreachableRedis } from './test-redis.js';
 
@@ -43,6 +44,8 @@ export interface TestAppOptions {
   rateLimits?: RateLimitRules;
   /** A manual clock (`createManualClock`) for tests that move time forward. */
   clock?: Clock;
+  /** Other admin lockout numbers for a test. */
+  lockoutPolicy?: LockoutPolicy;
 }
 
 export interface TestApp {
@@ -59,6 +62,7 @@ export async function buildTestApp({
   redis,
   rateLimits,
   clock,
+  lockoutPolicy,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
@@ -88,6 +92,7 @@ export async function buildTestApp({
     ...(redis === undefined ? {} : { redisKeys: redis.keys }),
     ...(rateLimits === undefined ? {} : { rateLimits }),
     ...(clock === undefined ? {} : { clock }),
+    ...(lockoutPolicy === undefined ? {} : { lockoutPolicy }),
   });
   return {
     app,

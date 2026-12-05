@@ -108,7 +108,7 @@ become `admin_users`, `admin_user_roles`, plus `player_users`.
 
 | Table | Key columns | Constraints and indexes | Ph |
 |---|---|---|---|
-| `admin_users` | `email`, `password_hash` (empty until the invite is accepted), `display_name`, `is_active`, `totp_secret_encrypted`, `totp_enrolled_at`, `totp_pending_secret_encrypted`, `totp_last_used_step`, `failed_login_count`, `locked_until`, `last_login_at`, `must_change_password`, `deleted_at` | `email` stored lowercase (check constraint); unique `email` where not deleted ([BE-0008](./decisions/BE-0008-lowercase-emails-and-prisma-partial-indexes.md)) | 1 |
+| `admin_users` | `email`, `password_hash` (empty until the invite is accepted), `display_name`, `is_active`, `totp_secret_encrypted`, `totp_enrolled_at`, `totp_pending_secret_encrypted`, `totp_last_used_step`, `failed_login_count`, `locked_until`, `lock_count`, `last_login_at`, `must_change_password`, `deleted_at` | `email` stored lowercase (check constraint); unique `email` where not deleted ([BE-0008](./decisions/BE-0008-lowercase-emails-and-prisma-partial-indexes.md)) | 1 |
 | `admin_sessions` | `admin_user_id`, `token_hash`, `state` (`PENDING_TOTP`, `PENDING_ENROLMENT`, `ACTIVE`), `csrf_token_hash`, `ip_hash`, `user_agent`, `last_seen_at`, `expires_at`, `revoked_at` | Unique `token_hash`; index `(admin_user_id, revoked_at)`; index `expires_at` | 1 |
 | `admin_recovery_codes` | `admin_user_id`, `code_hash`, `used_at` | Index `admin_user_id`; cascade on admin delete | 1 |
 | `admin_auth_tokens` | `admin_user_id`, `purpose` (`INVITE`, `PASSWORD_RESET`), `token_hash`, `expires_at`, `used_at` | Unique `token_hash` | 1 |

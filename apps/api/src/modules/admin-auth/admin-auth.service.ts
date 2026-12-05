@@ -17,6 +17,7 @@ import type { Clock } from '../../common/time/clock.js';
 import type { AdminAuthRepository } from './admin-auth.repository.js';
 import type { AdminSessionsRepository } from './admin-sessions.repository.js';
 import type { AdminSessionService, StartedSession } from './admin-sessions.service.js';
+import type { Lockout } from './lockout.js';
 
 /** One message for every login failure, so a response never tells which part was wrong. */
 const INVALID_CREDENTIALS_MESSAGE = 'The email or password is not right.';
@@ -45,6 +46,7 @@ export interface AdminAuthServiceDependencies {
   repository: AdminAuthRepository;
   sessionsRepository: AdminSessionsRepository;
   sessions: AdminSessionService;
+  lockout: Lockout;
   clock: Clock;
 }
 
@@ -52,6 +54,7 @@ export function createAdminAuthService({
   repository,
   sessionsRepository,
   sessions,
+  lockout,
   clock,
 }: AdminAuthServiceDependencies): AdminAuthService {
   // Checked when the email is unknown, so a wrong email takes as long as a wrong password.
@@ -61,8 +64,17 @@ export function createAdminAuthService({
   return {
     async login({ email, password, ip, userAgent }) {
       const admin = await repository.findAdminForLogin(email);
+      // The password is always checked, so unknown, locked and wrong all take about as long.
       const check = await verifyPassword(admin?.passwordHash ?? (await getDummyHash()), password);
-      if (admin === null || admin.passwordHash === null || !admin.isActive || !check.valid) {
+      if (admin === null || admin.passwordHash === null || !admin.isActive) {
+        throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (lockout.isLocked(admin.lockedUntil)) {
+        // Even the right password is refused, with the same answer as a wrong one.
+        throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+      }
+      if (!check.valid) {
+        await lockout.recordFailure(admin.id);
         throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
       }
       if (check.needsRehash) {

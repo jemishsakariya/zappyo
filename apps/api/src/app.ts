@@ -29,7 +29,11 @@ import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
 import { createRateLimiter } from './common/rate-limit/rate-limiter.js';
 import { systemClock, type Clock } from './common/time/clock.js';
 import type { Config } from './config/config.js';
-import { createAdminAuthModule } from './modules/admin-auth/index.js';
+import {
+  createAdminAuthModule,
+  DEFAULT_LOCKOUT_POLICY,
+  type LockoutPolicy,
+} from './modules/admin-auth/index.js';
 import { healthModule } from './modules/health/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
@@ -44,6 +48,8 @@ export interface AppDependencies {
   rateLimits?: RateLimitRules;
   /** The current time. Tests pass a manual clock to move time forward. */
   clock?: Clock;
+  /** Admin account lockout numbers. Defaults to kyp/backend/auth-and-permissions.md section 8. */
+  lockoutPolicy?: LockoutPolicy;
 }
 
 export async function buildApp({
@@ -54,6 +60,7 @@ export async function buildApp({
   redisKeys = createRedisKeys(config.environment),
   rateLimits = DEFAULT_RATE_LIMITS,
   clock = systemClock,
+  lockoutPolicy = DEFAULT_LOCKOUT_POLICY,
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -91,6 +98,7 @@ export async function buildApp({
     clock,
     cookie: adminCookie,
     secretBox: secretBoxFromConfig(config.encryption),
+    lockoutPolicy,
   });
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
   registerCsrfProtection(app, config.sites);

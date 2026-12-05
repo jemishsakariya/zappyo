@@ -9,6 +9,7 @@ export interface AdminForLogin {
   passwordHash: string | null;
   isActive: boolean;
   totpEnrolledAt: Date | null;
+  lockedUntil: Date | null;
 }
 
 export interface AdminTotpState {
@@ -16,6 +17,13 @@ export interface AdminTotpState {
   passwordHash: string | null;
   totpSecretEncrypted: string | null;
   totpPendingSecretEncrypted: string | null;
+  lockedUntil: Date | null;
+}
+
+export interface FailedAttemptCount {
+  failedLoginCount: number;
+  /** Locks so far (before the one this attempt may start). */
+  lockCount: number;
 }
 
 export interface AdminAuthRepository {
@@ -42,7 +50,18 @@ export interface AdminAuthRepository {
   /** Mark an unused recovery code as used. `false` when there is no such unused code. */
   useRecoveryCode(adminUserId: string, codeHash: string, now: Date): Promise<boolean>;
   replaceRecoveryCodes(adminUserId: string, codeHashes: readonly string[]): Promise<void>;
+  /** A full sign-in: remember the time and clear the failure count and lock history. */
   recordLogin(adminUserId: string, now: Date): Promise<void>;
+  /** Count one wrong attempt. `null` when the account is locked now (attempts during a lock do not count). */
+  addFailedAttempt(adminUserId: string, now: Date): Promise<FailedAttemptCount | null>;
+  /**
+   * Lock the account if its count reached `maxFailures`, and start the count again. `false` when another
+   * request locked it first.
+   */
+  lockAccount(
+    adminUserId: string,
+    lock: { maxFailures: number; lockedUntil: Date },
+  ): Promise<boolean>;
 }
 
 export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRepository {
@@ -50,7 +69,13 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
     async findAdminForLogin(email) {
       return database.adminUser.findFirst({
         where: { email, deletedAt: null },
-        select: { id: true, passwordHash: true, isActive: true, totpEnrolledAt: true },
+        select: {
+          id: true,
+          passwordHash: true,
+          isActive: true,
+          totpEnrolledAt: true,
+          lockedUntil: true,
+        },
       });
     },
 
@@ -66,6 +91,7 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
           passwordHash: true,
           totpSecretEncrypted: true,
           totpPendingSecretEncrypted: true,
+          lockedUntil: true,
         },
       });
     },
@@ -124,7 +150,27 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
     },
 
     async recordLogin(adminUserId, now) {
-      await database.adminUser.update({ where: { id: adminUserId }, data: { lastLoginAt: now } });
+      await database.adminUser.update({
+        where: { id: adminUserId },
+        data: { lastLoginAt: now, failedLoginCount: 0, lockCount: 0, lockedUntil: null },
+      });
+    },
+
+    async addFailedAttempt(adminUserId, now) {
+      const [counted] = await database.adminUser.updateManyAndReturn({
+        where: { id: adminUserId, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
+        data: { failedLoginCount: { increment: 1 } },
+        select: { failedLoginCount: true, lockCount: true },
+      });
+      return counted ?? null;
+    },
+
+    async lockAccount(adminUserId, { maxFailures, lockedUntil }) {
+      const { count } = await database.adminUser.updateMany({
+        where: { id: adminUserId, failedLoginCount: { gte: maxFailures } },
+        data: { failedLoginCount: 0, lockCount: { increment: 1 }, lockedUntil },
+      });
+      return count === 1;
     },
   };
 }

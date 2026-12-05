@@ -237,7 +237,7 @@ Garage through one package. No game features yet. Everything later phases build 
     sessions, recovery code regeneration needs the password. Test helpers `loginAsAdmin()` and
     `encryptForTest()`.
 
-- [ ] **P1-BE-15 — Brute-force protection**
+- [x] **P1-BE-15 — Brute-force protection**
   - **Do:** Per-IP limit and per-account lockout with growing lock time, shared by password and two-factor
     failures. Counters in Redis, lock also saved on the account. Same response for every failure reason.
   - **Where:** `apps/api/src/modules/admin-auth/lockout.ts`.
@@ -245,6 +245,14 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Done when:** defaults match [../auth-and-permissions.md](../auth-and-permissions.md) section 8 and are configurable.
   - **Tests:** integration — account locks after the limit and unlocks after the time (fake clock); lock time
     doubles; a correct password during lock is still refused; lock survives a Redis flush.
+  - **Built (2026-12-05):** `lockout.ts` with `DEFAULT_LOCKOUT_POLICY` (passed through `buildApp`), used
+    by login, two-factor confirm and verify, and recovery-code regeneration. Change from the plan: the
+    account counter is not in Redis. It is `failed_login_count`, raised with a conditional update, so the
+    database is the one source and a Redis flush cannot reset it; the per-IP part is the `admin-login`
+    rate-limit bucket. Migration `add_admin_lock_count` adds `lock_count` for the doubling. A full sign-in
+    resets everything. Tests: all listed above, plus attempts during a lock do not count, wrong two-factor
+    codes count toward the same lock, a full sign-in resets the count, a smaller policy is obeyed; unit
+    tests for the lock length.
 
 - [ ] **P1-BE-16 — Permission guard**
   - **Do:** Guard that reads `config.permission` on each route. `authenticated` marker for own-account
@@ -378,6 +386,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-15 done: account lockout with doubling lock time, saved on the account; wrong codes count. |
 | 2026-12-05 | P1-BE-14 done: TOTP enrolment, confirm, verify, recovery codes; token rotation on activation; replay guard in PostgreSQL. |
 | 2026-12-05 | P1-BE-13 done: CSRF origin and token checks for every state-changing `/v1/` request. |
 | 2026-12-05 | P1-BE-12 done: admin login, sessions, cookie, logout, my sessions, the route guard; `global-admin` per session. |

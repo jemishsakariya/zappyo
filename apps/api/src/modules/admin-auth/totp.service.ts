@@ -7,6 +7,8 @@
  *   the admin's other sessions.
  * - Verify accepts a six-digit code (each 30-second step only once) or an unused recovery code, then makes
  *   the session full with a new token.
+ * - Wrong codes and wrong passwords count toward the account lockout (lockout.ts); while the account is
+ *   locked every code is refused with the same answer as a wrong one.
  */
 import type { RecoveryCodes, TotpEnrolment } from '@zappyo/validation';
 
@@ -24,6 +26,7 @@ import { ConflictError, UnauthenticatedError } from '../../common/errors/index.j
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminAuthRepository, AdminTotpState } from './admin-auth.repository.js';
 import type { AdminSessionService, StartedSession } from './admin-sessions.service.js';
+import type { Lockout } from './lockout.js';
 
 const WRONG_CODE_MESSAGE = 'The code is not right.';
 
@@ -43,6 +46,7 @@ export interface TotpServiceDependencies {
   repository: AdminAuthRepository;
   sessions: AdminSessionService;
   secretBox: SecretBox;
+  lockout: Lockout;
   clock: Clock;
 }
 
@@ -50,6 +54,7 @@ export function createTotpService({
   repository,
   sessions,
   secretBox,
+  lockout,
   clock,
 }: TotpServiceDependencies): TotpService {
   /** An admin who still has to type their code may not set up a new secret. */
@@ -74,6 +79,12 @@ export function createTotpService({
     throw new UnauthenticatedError('INVALID_CREDENTIALS', WRONG_CODE_MESSAGE);
   }
 
+  /** Count a wrong code toward the lockout, then refuse. */
+  async function refuseCode(adminUserId: string): Promise<never> {
+    await lockout.recordFailure(adminUserId);
+    return wrongCode();
+  }
+
   function newRecoveryCodes(): { codes: string[]; hashes: string[] } {
     const codes = createRecoveryCodes();
     return { codes, hashes: codes.map(hashRecoveryCode) };
@@ -94,6 +105,9 @@ export function createTotpService({
       if (state.totpPendingSecretEncrypted === null) {
         throw new ConflictError('INVALID_STATE_TRANSITION', 'Start the two-factor setup first.');
       }
+      if (lockout.isLocked(state.lockedUntil)) {
+        wrongCode();
+      }
       const now = clock.now();
       const step = matchTotpCode(
         secretBox.decryptSecret(state.totpPendingSecretEncrypted),
@@ -101,7 +115,7 @@ export function createTotpService({
         now,
       );
       if (step === null) {
-        wrongCode();
+        return refuseCode(session.adminUserId);
       }
       const { codes, hashes } = newRecoveryCodes();
       await repository.confirmTotpEnrolment(session.adminUserId, {
@@ -135,6 +149,9 @@ export function createTotpService({
           'Two-factor is not set up for this account.',
         );
       }
+      if (lockout.isLocked(state.lockedUntil)) {
+        wrongCode();
+      }
       const now = clock.now();
       const isRecoveryCode = !/^\d{6}$/.test(code);
       let isAccepted: boolean;
@@ -149,7 +166,7 @@ export function createTotpService({
         isAccepted = step !== null && (await repository.claimTotpStep(session.adminUserId, step));
       }
       if (!isAccepted) {
-        wrongCode();
+        return refuseCode(session.adminUserId);
       }
       const activated = await sessions.activate(session.sessionId);
       await repository.recordLogin(session.adminUserId, now);
@@ -159,7 +176,11 @@ export function createTotpService({
     async regenerateRecoveryCodes(session, password) {
       const state = await loadState(session);
       const check = await verifyPassword(state.passwordHash ?? '', password);
-      if (!check.valid) {
+      const isLocked = lockout.isLocked(state.lockedUntil);
+      if (!isLocked && !check.valid) {
+        await lockout.recordFailure(session.adminUserId);
+      }
+      if (isLocked || !check.valid) {
         throw new UnauthenticatedError('INVALID_CREDENTIALS', 'The password is not right.');
       }
       const { codes, hashes } = newRecoveryCodes();

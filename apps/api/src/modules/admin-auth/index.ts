@@ -15,6 +15,7 @@ import { createAdminAuthRepository } from './admin-auth.repository.js';
 import { createAdminAuthService } from './admin-auth.service.js';
 import { createAdminSessionsRepository } from './admin-sessions.repository.js';
 import { createAdminSessionService, type AdminSessionService } from './admin-sessions.service.js';
+import { createLockout, type LockoutPolicy } from './lockout.js';
 import { registerTotpRoutes } from './totp.admin-routes.js';
 import { createTotpService } from './totp.service.js';
 
@@ -26,6 +27,7 @@ export interface AdminAuthModuleDependencies {
   clock: Clock;
   cookie: SessionCookie;
   secretBox: SecretBox;
+  lockoutPolicy: LockoutPolicy;
 }
 
 export interface AdminAuthModule {
@@ -41,6 +43,7 @@ export function createAdminAuthModule({
   clock,
   cookie,
   secretBox,
+  lockoutPolicy,
 }: AdminAuthModuleDependencies): AdminAuthModule {
   const sessionsRepository = createAdminSessionsRepository(database);
   const sessions = createAdminSessionService({
@@ -51,11 +54,13 @@ export function createAdminAuthModule({
     clock,
   });
   const repository = createAdminAuthRepository(database);
-  const totp = createTotpService({ repository, sessions, secretBox, clock });
+  const lockout = createLockout({ repository, policy: lockoutPolicy, clock, logger });
+  const totp = createTotpService({ repository, sessions, secretBox, lockout, clock });
   const service = createAdminAuthService({
     repository,
     sessionsRepository,
     sessions,
+    lockout,
     clock,
   });
   return {
@@ -68,3 +73,4 @@ export function createAdminAuthModule({
 }
 
 export type { AdminSessionService } from './admin-sessions.service.js';
+export { DEFAULT_LOCKOUT_POLICY, type LockoutPolicy } from './lockout.js';
