@@ -1,0 +1,30 @@
+# Temporary, on this branch only: regenerate the website's Phone Chromium gallery screenshots with
+# Playwright's own Chromium and print them into the log, to update the baselines on main.
+name: Screenshot refresh (temporary)
+on:
+  push:
+    branches: [claude/eager-pascal-aky8wl]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+  LEFTHOOK: 0
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - run: pnpm --filter @zappyo/web exec playwright install --with-deps chromium
+      - run: pnpm turbo run test:e2e --filter @zappyo/web -- tests/gallery.spec.ts --project="Phone Chromium" --update-snapshots
+        env:
+          CI: 'true'
+      - name: Print the screenshots
+        run: |
+          for f in apps/web/tests/__screenshots__/Phone-Chromium/gallery.spec.ts/*.png; do
+            echo "FILE $f $(base64 -w0 "$f")"
+          done
