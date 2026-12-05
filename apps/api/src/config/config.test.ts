@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { ConfigError, parseConfig } from './config.js';
 
+/** Storage variables (all required; checked by @zappyo/storage). */
+const STORAGE = {
+  STORAGE_ENDPOINT: 'http://localhost:3900',
+  STORAGE_REGION: 'garage',
+  STORAGE_ACCESS_KEY_ID: 'GK-test',
+  STORAGE_SECRET_ACCESS_KEY: 'secret',
+  STORAGE_FORCE_PATH_STYLE: 'true',
+  STORAGE_MEDIA_PUBLIC_BASE_URL: 'http://localhost:8080',
+  GAME_DOMAIN: 'games.localhost:8080',
+  GAME_DOMAIN_PROTOCOL: 'http',
+};
+
 /** The variables that have no default. */
 const REQUIRED = {
   DATABASE_URL: 'postgresql://user:password@localhost:5432/zappyo',
@@ -9,6 +21,7 @@ const REQUIRED = {
   WEB_ORIGIN: 'http://localhost:3000',
   ADMIN_ORIGIN: 'http://localhost:3001',
   ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111',
+  ...STORAGE,
 };
 
 describe('parseConfig', () => {
@@ -28,6 +41,11 @@ describe('parseConfig', () => {
       ENCRYPTION_KEY_VERSION: '3',
       ENCRYPTION_KEYS_PREVIOUS:
         '2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      ...STORAGE,
+      STORAGE_ENDPOINT: 'https://storage.internal',
+      STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
+      GAME_DOMAIN: 'play.zappyo.games',
+      GAME_DOMAIN_PROTOCOL: 'https',
     });
 
     expect(config).toEqual({
@@ -51,6 +69,17 @@ describe('parseConfig', () => {
             keyHex: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
           },
         ],
+      },
+      storage: {
+        endpoint: 'https://storage.internal',
+        region: 'garage',
+        accessKeyId: 'GK-test',
+        secretAccessKey: 'secret',
+        forcePathStyle: true,
+        buckets: { quarantine: 'zappyo-quarantine', games: 'zappyo-games', media: 'zappyo-media' },
+        mediaPublicBaseUrl: 'https://assets.zappyo.games',
+        gameDomain: 'play.zappyo.games',
+        gameDomainProtocol: 'https',
       },
     });
   });
@@ -79,6 +108,8 @@ describe('parseConfig', () => {
     expect(() => parseConfig({})).toThrow(/DATABASE_URL: is required/);
     expect(() => parseConfig({})).toThrow(/REDIS_URL: is required/);
     expect(() => parseConfig({})).toThrow(/ENCRYPTION_KEY: is required/);
+    expect(() => parseConfig({})).toThrow(/STORAGE_ENDPOINT: is required/);
+    expect(() => parseConfig({})).toThrow(/GAME_DOMAIN: is required/);
   });
 
   it('uses plain cookies over http (local development)', () => {
@@ -97,8 +128,23 @@ describe('parseConfig', () => {
     ['ENCRYPTION_KEY', 'too-short'],
     ['ENCRYPTION_KEYS_PREVIOUS', 'no-version-here'],
     ['ENCRYPTION_KEY_VERSION', '0'],
+    ['STORAGE_FORCE_PATH_STYLE', 'yes'],
+    ['STORAGE_MEDIA_PUBLIC_BASE_URL', 'assets.zappyo.games'],
   ])('refuses a bad %s', (variable, value) => {
     expect(() => parseConfig({ ...REQUIRED, [variable]: value })).toThrow(new RegExp(variable));
+  });
+
+  it('names app and storage problems together, without the secret value', () => {
+    const run = (): unknown =>
+      parseConfig({
+        ...REQUIRED,
+        API_PORT: 'four thousand',
+        STORAGE_REGION: '',
+        STORAGE_ENDPOINT: 'not a url secret',
+      });
+    expect(run).toThrow(ConfigError);
+    expect(run).toThrow(/API_PORT[\s\S]*STORAGE_ENDPOINT[\s\S]*STORAGE_REGION: is required/);
+    expect(run).not.toThrow(/not a url secret/);
   });
 
   it('names a variable with the wrong type', () => {

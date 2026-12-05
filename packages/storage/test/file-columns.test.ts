@@ -1,0 +1,74 @@
+/**
+ * Guard for the owner's storage rule 2 (kyp/backend/storage.md): the database stores only object keys,
+ * never a URL to one of our files. Any column whose name looks like a URL fails this test unless it is
+ * listed below as an external link that is not one of our files (a developer's website, an external game).
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+/** `Model.field` of columns that hold links to other sites. Each needs a reason. */
+const EXTERNAL_URL_COLUMNS = new Map<string, string>([
+  // Phase 2 adds `Game.externalUrl` (an external game's address) here.
+]);
+
+const URL_LIKE = /(url|uri|href|link)s?$/i;
+
+/** Every `Model.field` whose field or column name looks like a URL. */
+export function findUrlColumns(schema: string): string[] {
+  const found: string[] = [];
+  let model: string | null = null;
+  for (const rawLine of schema.split('\n')) {
+    const line = rawLine.trim();
+    const opened = /^model\s+(\w+)\s*\{/.exec(line);
+    if (opened !== null) {
+      model = opened[1] ?? null;
+      continue;
+    }
+    if (line === '}') {
+      model = null;
+      continue;
+    }
+    if (model === null || line === '' || line.startsWith('//') || line.startsWith('@@')) {
+      continue;
+    }
+    const field = /^(\w+)\s+\S+/.exec(line)?.[1];
+    const column = /@map\("([^"]+)"\)/.exec(line)?.[1];
+    if (field === undefined) {
+      continue;
+    }
+    if (URL_LIKE.test(field) || (column !== undefined && URL_LIKE.test(column))) {
+      found.push(`${model}.${field}`);
+    }
+  }
+  return found;
+}
+
+describe('file columns in the database schema', () => {
+  it('finds URL-looking columns (the guard itself works)', () => {
+    const sample = [
+      'model MediaAsset {',
+      '  id          String @id',
+      '  thumbnailUrl String @map("thumbnail_url")',
+      '  storageKey  String @map("storage_key")',
+      '  previewHref String',
+      '  other       String @map("image_uri")',
+      '  @@map("media_assets")',
+      '}',
+    ].join('\n');
+    expect(findUrlColumns(sample)).toEqual([
+      'MediaAsset.thumbnailUrl',
+      'MediaAsset.previewHref',
+      'MediaAsset.other',
+    ]);
+  });
+
+  it('has no URL column except the listed external links', () => {
+    const schemaFile = path.resolve(import.meta.dirname, '../../database/prisma/schema.prisma');
+    const offenders = findUrlColumns(readFileSync(schemaFile, 'utf8')).filter(
+      (column) => !EXTERNAL_URL_COLUMNS.has(column),
+    );
+    expect(offenders).toEqual([]);
+  });
+});

@@ -46,7 +46,9 @@ What we **do** replace:
   file's keys afterwards; `flush()` deletes them during a test, to check what survives a Redis restart. `buildTestApp()` without `redis` uses a client for an address nobody listens on,
   so unit tests see "Redis down". The worker has the same `useTestDatabase()` (template `zappyo_test_worker`)
   and `useTestQueues()` (`apps/worker/test/helpers/test-worker.ts`): a BullMQ prefix of the file's own, a
-  producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage uses a unique key prefix per test. Tests can run in parallel and in any order.
+  producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage tests write under their own random `uploads/{uuid}/` prefix and delete it
+  afterwards. `buildTestApp()` points storage at an address nobody listens on (`UNREACHABLE_STORAGE_ENV`); a
+  test that needs the real Garage passes `inject('storageEnv')` as `environment`. Tests can run in parallel and in any order.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.
 - `buildTestApp()` creates the real Fastify app with test config. Requests use `app.inject()`, so no network
   port is needed.
@@ -171,7 +173,8 @@ Script names are fixed in Phase 1 and recorded in [../getting-started.md](../get
 | `pnpm --filter @zappyo/api test` | API unit tests. Tests that build the app and call it with `app.inject()` but need no database, Redis or storage are unit tests |
 | `pnpm --filter @zappyo/api test:integration` | API integration tests (`*.integration.test.ts`) |
 | `pnpm --filter @zappyo/worker test` | Worker tests |
-| `pnpm --filter @zappyo/storage test` | Storage package tests against Garage |
+| `pnpm --filter @zappyo/storage test` | Storage unit tests (config, keys, public URLs, errors, the file-column guard) |
+| `pnpm --filter @zappyo/storage test:integration` | Storage package tests against Garage |
 | `pnpm --filter @zappyo/api test -- games` | Tests whose path matches `games` |
 
 CI runs lint, type-check, unit tests, then integration tests with the service containers, on every pull

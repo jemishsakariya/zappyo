@@ -32,6 +32,21 @@ const UNUSED_DATABASE_URL = 'postgresql://unused:unused@127.0.0.1:1/unused';
 export const TEST_WEB_ORIGIN = 'https://zappyo.test';
 export const TEST_ADMIN_ORIGIN = 'https://admin.zappyo.test';
 
+/**
+ * Storage settings for an address nobody listens on: unit tests never reach storage, so the ready check
+ * sees it "down". Integration tests that need real Garage pass `useTestStorageEnv()` as `environment`.
+ */
+export const UNREACHABLE_STORAGE_ENV: Record<string, string> = {
+  STORAGE_ENDPOINT: 'http://127.0.0.1:1',
+  STORAGE_REGION: 'garage',
+  STORAGE_ACCESS_KEY_ID: 'GK-unused',
+  STORAGE_SECRET_ACCESS_KEY: 'unused',
+  STORAGE_FORCE_PATH_STYLE: 'true',
+  STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.test',
+  GAME_DOMAIN: 'play.zappyo.test',
+  GAME_DOMAIN_PROTOCOL: 'https',
+};
+
 /** A fixed key for tests only. */
 export const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
 
@@ -79,6 +94,7 @@ export async function buildTestApp({
     WEB_ORIGIN: TEST_WEB_ORIGIN,
     ADMIN_ORIGIN: TEST_ADMIN_ORIGIN,
     ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    ...UNREACHABLE_STORAGE_ENV,
     ...environment,
   });
   const logLines: LogLine[] = [];

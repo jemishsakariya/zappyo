@@ -5,6 +5,7 @@
  */
 import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
+import { createStorage, type Storage } from '@zappyo/storage';
 import { queuePrefixOf } from '@zappyo/validation';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
@@ -62,6 +63,8 @@ export interface AppDependencies {
   jobs?: JobProducer;
   /** Queues emails for the worker. Defaults to `send-email` jobs; tests capture the emails instead. */
   emailOutbox?: EmailOutbox;
+  /** File storage. Defaults to `@zappyo/storage` with `config.storage`; the app closes the one it creates. */
+  storage?: Storage;
 }
 
 export async function buildApp({
@@ -75,6 +78,7 @@ export async function buildApp({
   lockoutPolicy = DEFAULT_LOCKOUT_POLICY,
   jobs,
   emailOutbox,
+  storage,
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -112,6 +116,16 @@ export async function buildApp({
   }
   const outbox = emailOutbox ?? createQueueEmailOutbox(jobProducer);
 
+  // The S3 client connects on its first request.
+  let fileStorage = storage;
+  if (fileStorage === undefined) {
+    const ownStorage = createStorage(config.storage);
+    app.addHook('onClose', () => {
+      ownStorage.close();
+    });
+    fileStorage = ownStorage;
+  }
+
   const hashIp = createIpHasher(config.encryption.current.keyHex);
   const audit = createAuditLog({ database, hashIp });
   const adminAuth = createAdminAuthModule({
@@ -132,7 +146,7 @@ export async function buildApp({
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
   registerCsrfProtection(app, config.sites);
 
-  healthModule(app, { database, redis });
+  healthModule(app, { database, redis, storage: fileStorage });
   adminAuth.registerRoutes(app);
   adminUsersModule(app, {
     database,

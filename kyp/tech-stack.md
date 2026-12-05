@@ -124,7 +124,8 @@ will install.
 | tsx | 4.23.15 | Installed | |
 | Lefthook | 2.3.1 | Installed | |
 | Zod | 4.6.7 | Installed | |
-| pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | Used by the services smoke test now; by the database, queue and storage packages later |
+| pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | pg by the database package, ioredis by the API and BullMQ, the S3 client only by `packages/storage` (and the services smoke test) |
+| `@aws-sdk/s3-request-presigner` / `@aws-sdk/lib-storage` | 3.1185.0 / 3.1185.0 | Installed | Only in `packages/storage`: signed URLs, and streamed uploads in parts |
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |
 | Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
 | Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2 |

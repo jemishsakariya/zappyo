@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+
+import { StorageError } from './errors.js';
+import { checkRelativePath, storageKeys } from './keys.js';
+
+const ID = '0190f0f0-0000-7000-8000-000000000001';
+
+function codeOf(run: () => unknown): string | undefined {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof StorageError ? error.code : 'OTHER';
+  }
+  return undefined;
+}
+
+describe('storage keys', () => {
+  it('builds every key of the layout', () => {
+    expect(storageKeys.uploadArchive(ID)).toBe(`uploads/${ID}/archive.zip`);
+    expect(storageKeys.uploadFile(ID, 'Build/game.wasm.br')).toBe(
+      `uploads/${ID}/files/Build/game.wasm.br`,
+    );
+    expect(storageKeys.buildFile('g7k2m9xq', ID, 'index.html')).toBe(
+      `games/g7k2m9xq/builds/${ID}/index.html`,
+    );
+    expect(storageKeys.buildPrefix('g7k2m9xq', ID)).toBe(`games/g7k2m9xq/builds/${ID}/`);
+    expect(storageKeys.buildManifest(ID)).toBe(`manifests/${ID}.json`);
+    expect(storageKeys.mediaVariant(ID, new Date('2026-12-31T23:30:00Z'), 'w640', 'webp')).toBe(
+      `media/2026/12/${ID}/w640.webp`,
+    );
+  });
+
+  it.each([
+    ['../escape.js'],
+    ['Build/../../escape.js'],
+    ['./index.html'],
+    ['/etc/passwd'],
+    ['C:/windows/file'],
+    ['Build\\game.js'],
+    ['Build//game.js'],
+    ['Build/'],
+    [''],
+    ['bad\u0000name'],
+    ['line\nbreak'],
+    [`${'a/'.repeat(20)}file`],
+    ['x'.repeat(256)],
+  ])('refuses the path trick %j', (path) => {
+    expect(codeOf(() => checkRelativePath(path))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.buildFile('g7k2m9xq', ID, path))).toBe('INVALID_KEY');
+  });
+
+  it('keeps unusual but safe file names as they are', () => {
+    expect(checkRelativePath('StreamingAssets/My Level (1).json')).toBe(
+      'StreamingAssets/My Level (1).json',
+    );
+    expect(checkRelativePath('.well-known/data.txt')).toBe('.well-known/data.txt');
+  });
+
+  it('refuses ids, game keys, variants and extensions that are not in the expected form', () => {
+    expect(codeOf(() => storageKeys.uploadArchive('../x'))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.buildPrefix('preview-abc', ID))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.buildPrefix('ABC123', ID))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.buildManifest(ID.toUpperCase()))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.mediaVariant(ID, new Date(), 'photo', 'webp'))).toBe(
+      'INVALID_KEY',
+    );
+    expect(codeOf(() => storageKeys.mediaVariant(ID, new Date(), 'w640', 'web/p'))).toBe(
+      'INVALID_KEY',
+    );
+    expect(codeOf(() => storageKeys.mediaVariant(ID, new Date('nope'), 'w640', 'webp'))).toBe(
+      'INVALID_KEY',
+    );
+  });
+});

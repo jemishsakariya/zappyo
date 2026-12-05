@@ -6,6 +6,7 @@
  */
 import { isIP } from 'node:net';
 
+import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { z } from 'zod';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -115,6 +116,8 @@ export interface Config {
     readonly current: { readonly version: number; readonly keyHex: string };
     readonly previous: ReadonlyArray<{ readonly version: number; readonly keyHex: string }>;
   };
+  /** Where files live and how their public URLs are made (kyp/backend/storage.md), from `STORAGE_*`. */
+  readonly storage: StorageConfig;
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -141,13 +144,17 @@ function deepFreeze<T extends object>(value: T): Readonly<T> {
 /** Check plain environment values and build the config. Throws `ConfigError` naming every bad variable. */
 export function parseConfig(environment: Record<string, string | undefined>): Config {
   const result = EnvironmentSchema.safeParse(environment);
-  if (!result.success) {
-    throw new ConfigError(
-      result.error.issues.map((issue) => ({
-        variable: issue.path.join('.'),
-        message: issue.message,
-      })),
-    );
+  const storage = checkStorageConfig(environment);
+  if (!result.success || !storage.success) {
+    throw new ConfigError([
+      ...(result.success
+        ? []
+        : result.error.issues.map((issue) => ({
+            variable: issue.path.join('.'),
+            message: issue.message,
+          }))),
+      ...(storage.success ? [] : storage.problems),
+    ]);
   }
   const env = result.data;
   const isProduction = env.NODE_ENV === 'production';
@@ -177,6 +184,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       current: { version: env.ENCRYPTION_KEY_VERSION, keyHex: env.ENCRYPTION_KEY },
       previous: env.ENCRYPTION_KEYS_PREVIOUS,
     },
+    storage: storage.config,
   });
 }
 

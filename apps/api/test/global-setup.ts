@@ -7,12 +7,15 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import { prepareTemplateDatabase } from '@zappyo/database/testing';
+import { STORAGE_ENV_NAMES } from '@zappyo/storage';
 import type { TestProject } from 'vitest/node';
 
 declare module 'vitest' {
   export interface ProvidedContext {
     databaseTemplateUrl: string;
     redisUrl: string;
+    /** The `STORAGE_*` and `GAME_DOMAIN*` values of the local Garage. */
+    storageEnv: Record<string, string>;
   }
 }
 
@@ -29,5 +32,13 @@ export async function setup({ provide }: TestProject): Promise<void> {
     );
   }
   provide('redisUrl', redisUrl);
+  const storageEnv: Record<string, string> = {};
+  for (const name of STORAGE_ENV_NAMES) {
+    const value = process.env[name];
+    if (value !== undefined) {
+      storageEnv[name] = value;
+    }
+  }
+  provide('storageEnv', storageEnv);
   provide('databaseTemplateUrl', await prepareTemplateDatabase(url, 'api'));
 }

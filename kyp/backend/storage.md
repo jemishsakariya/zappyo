@@ -4,7 +4,8 @@ How Zappyo stores and serves files: game builds, images and uploads waiting to b
 **Garage**, a self-hosted server that speaks the Amazon S3 protocol
 ([decision 0004](../decisions/0004-garage-storage-with-keys-only.md)).
 
-> **Status:** planned. The storage package is built in Phase 1; game and media flows in Phase 2.
+> **Status:** the package `@zappyo/storage` is built (P1-BE-22) and the API uses it for its ready check.
+> Game and media flows arrive in Phase 2.
 
 ## Storage architecture note (owner's rule)
 
@@ -171,6 +172,30 @@ Rules for the package:
 - Signed URLs are short-lived (15 minutes for upload parts by default) and allow exactly one action on one key.
 - The package is tested against a real Garage container, not a mock ([testing.md](./testing.md)).
 
+How it is built (`packages/storage/src/`):
+
+| Piece | File |
+|---|---|
+| `parseStorageConfig(env)` (throws naming every bad variable) and `checkStorageConfig(env)` (returns the problems, so the API config reports them with its own) | `config.ts` |
+| `storageKeys.*` and `checkRelativePath()`. Ids must be lowercase UUIDs; a game key 4 to 32 lowercase letters and digits (no `-`, so it never looks like `preview-…`); paths follow the "Path sanity" limits of [game-pipeline.md](./game-pipeline.md) section 6 | `keys.ts` |
+| `createPublicUrls(config)`: each path part is percent-encoded; `media()` accepts only `media/…` keys | `public-urls.ts` |
+| `createStorage(config)` returns every function of the table above plus `close()`. Buckets are named by role (`'quarantine'`, `'games'`, `'media'`) | `storage.ts` |
+| `StorageError` with `NOT_FOUND`, `UNAVAILABLE`, `ACCESS_DENIED`, and `INVALID_KEY` for a key that breaks the key rules | `errors.ts` |
+
+- Every key and prefix is checked again inside each function: `..`, `.`, empty parts, backslashes, control
+  characters and absolute paths are refused. A prefix must end with `/` (`deletePrefix` refuses anything
+  else, so it can never empty a bucket); `listObjects` also accepts `''` for a whole bucket.
+- The S3 client sends checksums only where S3 requires them (`requestChecksumCalculation: 'WHEN_REQUIRED'`):
+  the newer default checksums are not supported by every S3-compatible service, and a signed URL must not
+  include a checksum the browser cannot know in advance.
+- `putObject` with a stream uploads in 8 MiB parts (`@aws-sdk/lib-storage`), so the length need not be
+  known and the file is never held in memory. `completeMultipartUpload` returns the size from a `head`.
+- `signPutObject` signs the `Content-Type` (and `Content-Length`, when given): an upload with another type
+  is refused (`403`).
+- `checkStorageHealth()` sends `HeadBucket` to the three buckets with a 2-second limit.
+- Guard: `packages/storage/test/file-columns.test.ts` reads the Prisma schema and fails when a column name
+  ends in `url`, `uri`, `href` or `link`, unless it is listed there as an external link with a reason.
+
 ## 5. Headers stored with each object
 
 The worker decides the headers once, when it stores a file. The proxy sends them as they are.
@@ -184,8 +209,20 @@ The worker decides the headers once, when it stores a file. The proxy sends them
 | Custom metadata | `checksum-sha256` | `checksum-sha256` |
 
 Changing stored headers later (for example turning isolation on) is done by the `apply-build-headers` job,
-which copies each object onto itself with new headers. Whether Garage supports every header we need on copy
-is confirmed in Phase 1 when the package is tested; if a gap is found, record it here.
+which copies each object onto itself with new headers.
+
+**Checked against Garage v2.6.0 (P1-BE-22, integration tests):**
+
+- On put, Garage keeps `Content-Type`, `Content-Encoding`, `Cache-Control` and custom metadata
+  (`x-amz-meta-*`), and returns them on `head` and `get`.
+- A copy without new headers (`MetadataDirective: COPY`) keeps all of them. A copy with new headers
+  (`REPLACE`), including a copy of an object onto itself, replaces all of them: a header that is not given
+  again (for example `Content-Encoding`) is gone. So `apply-build-headers` must always send the full set.
+- **Gap:** the isolation headers (`Cross-Origin-Resource-Policy`, `Cross-Origin-Embedder-Policy`) are not
+  object headers in S3 or Garage; only the standard ones above (plus `Content-Disposition`,
+  `Content-Language`, `Expires`) and metadata can be stored. The proxy therefore sets the isolation headers
+  itself, from the build's settings (or a metadata flag such as `x-amz-meta-isolation`). The exact way is
+  decided with the proxy configuration in Phase 2.
 
 ## 6. How the proxy serves files
 

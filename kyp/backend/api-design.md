@@ -4,7 +4,7 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 [../api-design.md](../api-design.md). Once the API exists, the generated OpenAPI docs are the exact reference;
 this file is the map and must list every route.
 
-> **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database and Redis checks; storage joins in P1-BE-22);
+> **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
 > `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `204` with the new cookie),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions). Every other row is planned. When you

@@ -115,15 +115,16 @@ Garage through one package. No game features yet. Everything later phases build 
     factories need tables, so the first ones are written with P1-BE-11.
   - **Tests:** a sample integration test proves two test files do not see each other's rows.
 
-- [ ] **P1-BE-08 — Health endpoints**
+- [x] **P1-BE-08 — Health endpoints**
   - **Do:** `/health/live` (process only) and `/health/ready` (database, Redis, storage). Not exposed through
     the public proxy.
   - **Where:** `apps/api/src/modules/health/`.
   - **Depends on:** P1-BE-06, P1-BE-09, P1-BE-22 (ready check grows as each dependency arrives).
   - **Done when:** `ready` is `503` with the failing dependency named when one is down.
   - **Tests:** integration — live is `200`; ready is `200` with all up and `503` when the database check fails.
-  - **Progress (2026-12-05):** live and ready exist; ready checks the database and Redis (tests pass for each
-    one down). The storage check is added with P1-BE-22, then the step is ticked.
+  - **Built (2026-12-05):** live and ready; ready checks the database, Redis and storage (all three buckets).
+    Tests: live `200`; ready `200` with all up; `503` naming the database, Redis or storage when each one is
+    down.
 
 ### Redis, limits, crypto
 
@@ -373,7 +374,7 @@ Garage through one package. No game features yet. Everything later phases build 
     public endpoint exposes only allowlisted keys; save is audit-logged; maintenance mode blocks public
     routes but not admin routes.
 
-- [ ] **P1-BE-22 — Storage package**
+- [x] **P1-BE-22 — Storage package**
   - **Do:** Build `@zappyo/storage` with every function in [../storage.md](../storage.md) section 4, the key
     builders, typed `StorageError`, streaming reads and writes. Follow the storage architecture note at the
     top of `storage.md`: endpoint, credentials, bucket names and public base URLs come only from
@@ -390,6 +391,22 @@ Garage through one package. No game features yet. Everything later phases build 
     the environment base URL changes; the package refuses to start when a `STORAGE_*` variable is missing.
     Guard — a test scans the Prisma schema and fails if a column that refers to a stored file is named or
     typed as a URL; a lint rule fails on `@aws-sdk/client-s3` imported outside `packages/storage`.
+  - **Built (2026-12-05), before P1-BE-21:** the settings engine's logo and icon URLs need `publicUrls.media`,
+    so this step came first. `packages/storage/` (`config.ts`, `errors.ts`, `keys.ts`, `public-urls.ts`,
+    `storage.ts`). The API reads `STORAGE_*` through `checkStorageConfig` (they are now required by the API)
+    and uses `checkStorageHealth()` in `/health/ready`; the worker gets storage with its first file job
+    (Phase 2). The lint rule (`@aws-sdk/*` only in the `storage-package` kind) already existed with its
+    test. Added beyond the plan: an `INVALID_KEY` error code; `deletePrefix` refuses a prefix without a
+    trailing `/`. Garage findings are in `storage.md` section 5 (a copy with new headers replaces all of
+    them; isolation headers cannot be stored and are set by the proxy). Tests: unit — config (each missing
+    variable named, no secret in the error), 13 path tricks refused, ids and game keys checked, public URLs
+    change with the environment only, path parts encoded, non-media keys refused, error mapping, schema
+    guard (finds URL-looking columns in a sample; none in the real schema). Integration (Garage) —
+    put/get/head/delete with headers, a 9 MiB stream, copy keeping and replacing headers, list and
+    deletePrefix of only that prefix, missing object, multipart start/sign/list/complete/abort, a signed part
+    URL refused for another key and for reading, signed put refused with another content type, signed get,
+    health ok / `UNAVAILABLE` / `ACCESS_DENIED`. API — ready check with storage up and down; config names
+    storage and app problems together.
 
 - [ ] **P1-BE-23 — Session cleanup job**
   - **Do:** `cleanup-expired-sessions` repeatable job: delete long-expired sessions and used or expired
@@ -442,6 +459,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-22 done (before P1-BE-21, whose public logo URLs need it) and P1-BE-08 ticked: storage package, storage ready check. |
 | 2026-12-05 | P1-BE-20 done: `send-email` job (Nodemailer, log transport in development), email outbox in the API, forgot/reset/change password, resend invite. Real Gmail delivery still waits for the owner's app password. |
 | 2026-12-05 | P1-BE-19 done: worker skeleton, job specs, scheduler, graceful shutdown, API job producer, cleanup job. |
 | 2026-12-05 | P1-BE-18 done: admin users and roles endpoints with no-escalation and last-Super-Admin rules. |

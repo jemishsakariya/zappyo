@@ -1,3 +1,14 @@
+packages/storage/
+├── src/
+│   ├── index.ts                   Public functions only (see storage.md)
+│   ├── config.ts                  parseStorageConfig / checkStorageConfig: STORAGE_* and GAME_DOMAIN*
+│   ├── errors.ts                  StorageError (NOT_FOUND, UNAVAILABLE, ACCESS_DENIED, INVALID_KEY)
+│   ├── keys.ts                    Functions that build storage keys. No key is ever written by hand elsewhere.
+│   ├── public-urls.ts             Turns a storage key into the URL a browser can use
+│   └── storage.ts                 createStorage(config): objects, multipart, signed URLs, health
+├── test/
+│   ├── global-setup.ts            Hands the Garage settings to the integration tests
+│   └── file-columns.test.ts       Guard: no URL-looking column in the Prisma schema
 # Backend Folder Structure
 
 Where every backend file lives. This adds detail to [../folder-structure.md](../folder-structure.md) and never
@@ -240,7 +251,7 @@ packages/storage/
 └── package.json
 ```
 
-Only this package imports `@aws-sdk/client-s3`.
+Only this package imports `@aws-sdk/*` (the S3 client, the URL signer and the streamed-upload helper).
 
 ## How to add a new module
 
