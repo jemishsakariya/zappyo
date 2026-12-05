@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
-| **Depends on** | Platform steps of [the Phase 1 overview](../../plans/phase-1-foundation.md) (monorepo, tooling, Docker). Backend Phase 1 for the health, public settings and navigation resources. |
+| **Depends on** | Platform steps of [the Phase 1 overview](../../plans/phase-1-foundation.md) (monorepo, tooling, Docker). Backend Phase 1 for the health and public settings resources. (The navigation resource, `GET /v1/navigation`, is backend Phase 4: see the note under P1-FE-06.) |
 | **Last updated** | 2026-12-05 |
 
 ## Goal
@@ -40,7 +40,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 
 ### App and tooling
 
-- [ ] **P1-FE-01 — Create the `apps/web` skeleton**
+- [x] **P1-FE-01 — Create the `apps/web` skeleton**
   - **Do:** Create the Next.js 16 app (App Router, React 19, strict TypeScript) as `@zappyo/web` on port
     3000. Add `lib/config.ts` that reads and validates environment variables with Zod and fails at start
     with a clear message. Add `/internal/health`. Use the shared TypeScript, ESLint and Prettier config.
@@ -51,8 +51,18 @@ a typed API client, and proper not-found and error pages. No game features yet.
     required variable stops the app with its name in the message.
   - **Tests:** unit — config accepts a valid environment; config rejects a missing or malformed variable
     and names it. Playwright — `/internal/health` answers `200`.
+  - **Built (2026-12-05):** Next.js 16.5.0 / React 19.3.1 (Turbopack). `lib/config.ts` (`server-only`,
+    `parseWebConfig` + `getConfig`) reads `WEB_ORIGIN`, `API_INTERNAL_URL`, `REVALIDATE_SECRET` (≥ 32
+    characters) and `WEB_ALLOW_INDEXING` (default `false`: every environment but production says
+    `noindex`); `instrumentation.ts` reads it at server start, so a bad variable stops the server with its
+    name (checked by hand: exit 1, "REVALIDATE_SECRET: must be at least 32 characters"). The `dev`, `build`
+    and `start` scripts run `scripts/run-next.mjs`, which loads the root `.env` (never its `NODE_ENV`, never
+    over a variable that is already set) and turns Next.js telemetry off. `next.config.ts` forwards `/api/*`
+    to the API for development and tests. Tests: unit — valid environment accepted (trailing slashes
+    trimmed, noindex by default); each missing or malformed variable refused and named; the secret is never
+    repeated. Playwright — `/internal/health` answers `200` with `no-store`.
 
-- [ ] **P1-FE-02 — Frontend test and lint tooling**
+- [x] **P1-FE-02 — Frontend test and lint tooling**
   - **Do:** Set up Vitest with Testing Library (jsdom) for `apps/web` and the frontend packages. Set up
     Playwright in `apps/web/tests` with the five projects from [../testing.md](../testing.md), axe checks
     and screenshot comparison. Add ESLint rules: import boundaries (no `@zappyo/database` or
@@ -64,6 +74,17 @@ a typed API client, and proper not-found and error pages. No game features yet.
   - **Done when:** one sample unit test, one component test and one Playwright test run locally and in CI;
     each lint rule fails on a deliberate bad example.
   - **Tests:** the sample tests themselves; a lint fixture file per rule that must produce an error.
+  - **Built (2026-12-05):** Vitest (jsdom, `@vitejs/plugin-react`, `server-only` replaced by an empty module,
+    `test/setup.ts` cleans up after each test); Playwright in `apps/web/tests` (`*.spec.ts`) with the five
+    projects, `@axe-core/playwright` and screenshot settings, starting the real API and a production build
+    of the website on port 3100 (`PLAYWRIGHT_CHROMIUM_PATH` points at a local Chromium when the installed
+    browsers do not match). Lint: `zappyoEslintConfig({ react: 'next' })` adds React hooks, jsx-a11y, the
+    Next.js rules and `zappyo/no-raw-colors` (raw colour values and default palette classes; token files
+    and tests are left out); `dangerouslySetInnerHTML` only in `rich-text.tsx`, `json-ld.tsx` and
+    `theme-script.tsx`; `@/features/<name>/…` deep imports refused (browser apps); `no-console` already on.
+    Tests: `packages/config/eslint/react.test.js` lints a bad example for each rule (and a clean component,
+    and the allowed file); sample unit test (config), component test (the placeholder home), Playwright test
+    (health). They run locally; CI runs them from P1-PL-08.
 
 ### Design system base
 
@@ -112,6 +133,11 @@ a typed API client, and proper not-found and error pages. No game features yet.
 ### Data layer
 
 - [ ] **P1-FE-06 — API client and service layer**
+  - **Plan change (2026-12-05):** the backend serves navigation menus only from Phase 4
+    (`GET /v1/navigation`, P4-FE-11 makes the menus dynamic). So this step adds the `settings` service only.
+    Until Phase 4 the shell (P1-FE-11) draws its main nav and footer from one fixed list in
+    `features/navigation/lib/default-navigation.ts` built with `lib/routes.ts`, in the same shape the
+    navigation resource will have; the category list appears with the categories resource (Phase 3).
   - **Do:** Write `services/api-client.ts`: the only place that calls `fetch`. It picks the base URL
     (private network on the server, `/api` in the browser), validates responses with the shared Zod
     schemas, maps the API error format to typed errors with `code` and `requestId`, adds `X-CSRF-Token`
@@ -240,4 +266,5 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-01 and P1-FE-02 done. Plan change: no navigation resource before backend Phase 4, so the shell uses one fixed default navigation until then (note under P1-FE-06). |
 | 2026-12-05 | Theme colours now follow the logo (FE-0008): the token step writes the new values, including `--accFill`, and its contrast tests cover the pairs listed in FE-0008. |

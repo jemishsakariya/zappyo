@@ -54,6 +54,11 @@ export function buildRestrictedImports(kind) {
     rules.patterns = rules.patterns.filter((pattern) => !pattern.group.includes('@prisma/*'));
   }
   if (kind === 'browser-app') {
+    rules.patterns.push({
+      group: ['@/features/*/**'],
+      message:
+        "Import another feature only through its index.ts: '@/features/<name>' (frontend/folder-structure.md).",
+    });
     rules.paths.push(
       path(
         '@zappyo/database',

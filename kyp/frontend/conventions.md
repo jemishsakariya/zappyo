@@ -119,7 +119,10 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
 
 ## 9. Environment variables
 
-- Read once in `lib/config.ts` and validated with Zod.
+- Read once in `lib/config.ts` and validated with Zod. The website's variables: `WEB_ORIGIN`,
+  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING` (see `.env.example`).
+- Code outside `app/` and `features/` imports another feature only through its `index.ts`; ESLint refuses
+  `@/features/<name>/…`.
 - Only variables that start with `NEXT_PUBLIC_` reach the browser. **Nothing secret may use that prefix.**
 - Things an admin can change (site name, logo, ad ids, default theme) are **settings from the API**, not
   environment variables.
@@ -132,8 +135,7 @@ A page fetches; a feature component draws; a small client island handles the one
 // app/(catalog)/category/[slug]/page.tsx — server component
 import { notFound } from 'next/navigation';
 
-import { CategoryBanner, GameGrid, ListPagination } from '@/features/catalog';
-import { parseListQuery } from '@/features/catalog/lib/list-query';
+import { CategoryBanner, GameGrid, ListPagination, parseListQuery } from '@/features/catalog';
 import { getCategoryBySlug, listCategoryGames } from '@/services/categories.service';
 
 type CategoryPageProps = {

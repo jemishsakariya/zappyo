@@ -44,6 +44,7 @@ apps/web/
 │   │   ├── contact-us/page.tsx
 │   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
 │   └── internal/                 Server-only endpoints called by our own systems
+│       ├── health/route.ts       Health check for Docker and the proxy
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
@@ -81,8 +82,13 @@ apps/web/
 ├── styles/
 │   └── globals.css               Imports Tailwind and the tokens from packages/ui
 ├── public/                       Static files that never change (fallback icon, robots helpers)
-├── tests/                        Playwright tests for this app only
+├── tests/                        Playwright tests for this app only (`*.spec.ts`)
+├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
+├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
+├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
 ├── next.config.ts
+├── vitest.config.ts              Unit and component tests (jsdom)
+├── playwright.config.ts          Browser tests: five projects, starts the API and a production build
 ├── tsconfig.json
 └── package.json
 ```

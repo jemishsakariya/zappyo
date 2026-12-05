@@ -9,6 +9,7 @@ import prettierConfig from 'eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { reactLayer, REACT_RESTRICTED_SYNTAX } from './react.js';
 import { buildRestrictedImports } from './restricted-imports.js';
 
 /**
@@ -32,12 +33,26 @@ const DEFAULT_EXPORT_FILES = [
   '**/{proxy,middleware}.ts',
 ];
 
+/** `no-restricted-syntax` entries for every workspace. */
+const BASE_RESTRICTED_SYNTAX = [
+  {
+    selector: 'TSEnumDeclaration',
+    message:
+      'Use a string-literal union or an `as const` object instead of an enum (kyp/conventions.md section 2).',
+  },
+];
+
 /**
  * Build the ESLint config for one workspace.
- * @param {{ kind: WorkspaceKind, tsconfigRootDir: string, ignores?: string[] }} options
+ * @param {{ kind: WorkspaceKind, tsconfigRootDir: string, ignores?: string[], react?: 'react' | 'next' }} options
+ *   `react` adds the React layer (`'next'` also adds the Next.js rules): hooks, accessibility, design tokens.
  * @returns {import('typescript-eslint').ConfigArray}
  */
-export function zappyoEslintConfig({ kind, tsconfigRootDir, ignores = [] }) {
+export function zappyoEslintConfig({ kind, tsconfigRootDir, ignores = [], react }) {
+  const restrictedSyntax =
+    react === undefined
+      ? BASE_RESTRICTED_SYNTAX
+      : [...BASE_RESTRICTED_SYNTAX, ...REACT_RESTRICTED_SYNTAX];
   return tseslint.config(
     { ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', '**/generated/**', ...ignores] },
     js.configs.recommended,
@@ -62,14 +77,7 @@ export function zappyoEslintConfig({ kind, tsconfigRootDir, ignores = [] }) {
           'error',
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
         ],
-        'no-restricted-syntax': [
-          'error',
-          {
-            selector: 'TSEnumDeclaration',
-            message:
-              'Use a string-literal union or an `as const` object instead of an enum (kyp/conventions.md section 2).',
-          },
-        ],
+        'no-restricted-syntax': ['error', ...restrictedSyntax],
         // Named exports only (kyp/conventions.md section 4).
         'no-restricted-exports': [
           'error',
@@ -96,6 +104,9 @@ export function zappyoEslintConfig({ kind, tsconfigRootDir, ignores = [] }) {
         ],
       },
     },
+    ...(react === undefined
+      ? []
+      : reactLayer({ next: react === 'next', restrictedSyntax: BASE_RESTRICTED_SYNTAX })),
     { files: CONFIG_FILES, rules: { 'no-restricted-properties': 'off' } },
     { files: DEFAULT_EXPORT_FILES, rules: { 'no-restricted-exports': 'off' } },
     {

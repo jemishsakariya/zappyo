@@ -130,7 +130,7 @@ will install.
 | Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
 | Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2 |
 | Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Installed | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
-| Next.js / React | 16.5.0 / 19.3.1 | Chosen | |
+| Next.js / React | 16.5.0 / 19.3.1 | Installed | `apps/web`. Telemetry is turned off by `apps/web/scripts/run-next.mjs` |
 | Tailwind CSS | 4.3.5 | Chosen | |
 | Fastify | 5.12.8 | Installed | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5 installed; `@fastify/cookie` 11.1.5 chosen |
 | BullMQ | 6.7.12 | Installed | API (`common/queues/job-producer.ts`) and worker. Uses our ioredis as a peer; its optional `msgpackr-extract` speed-up is not built (not in `onlyBuiltDependencies`) |
@@ -140,5 +140,6 @@ will install.
 | TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Chosen | |
 | React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Chosen | |
 | lucide-react | 1.87.0 | Chosen | |
-| Testing Library (React) / jsdom | 16.3.3 / 31.0.1 | Chosen | |
-| Playwright | 1.65.2 | Chosen | |
+| Testing Library (React) / jsdom | 16.3.3 / 31.0.1 | Installed | With `@testing-library/user-event` 14.6.14 and `@vitejs/plugin-react` 6.3.1 |
+| Playwright | 1.65.2 | Installed | `apps/web`, with `@axe-core/playwright` 4.14.1 |
+| Lint plugins for React | `@next/eslint-plugin-next` 16.5.0, `eslint-plugin-react-hooks` 7.1.1, `eslint-plugin-jsx-a11y` 6.10.2 | Installed | In `@zappyo/config`. jsx-a11y declares ESLint ≤ 9 as its peer; it runs correctly on ESLint 10 (its rule tests pass) |

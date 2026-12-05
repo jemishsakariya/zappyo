@@ -1,0 +1,73 @@
+/**
+ * Browser tests for the website (kyp/frontend/testing.md section 4). They run against a production build
+ * of the website and the real API. Every pull request runs the two Chromium projects; the full matrix
+ * runs before a release and nightly.
+ */
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 3100;
+const isCi = process.env.CI === 'true';
+/** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
+const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+const chromiumLaunch =
+  chromiumPath === undefined ? {} : { launchOptions: { executablePath: chromiumPath } };
+
+export default defineConfig({
+  testDir: 'tests',
+  testMatch: '**/*.spec.ts',
+  fullyParallel: true,
+  forbidOnly: isCi,
+  retries: isCi ? 1 : 0,
+  reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: 'off',
+  },
+  expect: {
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01 },
+  },
+  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
+  projects: [
+    {
+      name: 'Desktop Chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        ...chromiumLaunch,
+      },
+    },
+    {
+      name: 'Phone Chromium',
+      use: { ...devices['Pixel 7'], ...chromiumLaunch },
+    },
+    {
+      name: 'Desktop Firefox',
+      use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'Desktop WebKit',
+      use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'Phone WebKit',
+      use: { ...devices['iPhone 15'] },
+    },
+  ],
+  webServer: [
+    {
+      // The real API, reading the repository's .env (database, Redis and storage from Docker).
+      command:
+        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+      cwd: '../api',
+      url: 'http://localhost:4000/health/live',
+      reuseExistingServer: !isCi,
+      timeout: 60_000,
+    },
+    {
+      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
+      url: `http://localhost:${PORT}/internal/health`,
+      reuseExistingServer: !isCi,
+      timeout: 240_000,
+    },
+  ],
+});

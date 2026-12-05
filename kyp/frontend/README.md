@@ -4,8 +4,9 @@ This folder is the knowledge base for the **public website** of Zappyo: the site
 play games. Read [../README.md](../README.md) first. It holds the working rule
 (read → plan → code → test → update kyp) that applies to everything here.
 
-> **Current state (update when it changes):** documentation only. No frontend code exists yet.
-> Next step: [plans/phase-1-foundation.md](./plans/phase-1-foundation.md).
+> **Current state (update when it changes):** Phase 1 in progress
+> ([plan](./plans/phase-1-foundation.md)). Done: the `apps/web` skeleton with config and health route
+> (P1-FE-01) and the test and lint tooling (P1-FE-02). Next: design tokens in `packages/ui` (P1-FE-03).
 
 ## What "frontend" covers
 
