@@ -59,9 +59,16 @@ what a user can see and do.
 
 ### End-to-end tests
 
-They prove whole journeys with real services. They live in `tests/e2e/` at the repository root because
-several of them cross from the admin panel to the public site. Admin-only helpers (sign in as a role, open a
-game editor) live in a shared fixtures folder there.
+They prove whole journeys with real services.
+
+- **Admin-only browser tests** (security headers, guards, screens, the role matrix, accessibility) live in
+  `apps/admin/tests/*.spec.ts`, the same way the website keeps its own in `apps/web/tests/`. They run with
+  `pnpm --filter @zappyo/admin test:e2e` against a production build of the admin panel on port 3101 and the
+  real API (`apps/admin/playwright.config.ts`). Pull requests run Desktop Chromium; Firefox and WebKit run
+  on the main branch.
+- **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
+  root (created by P1-PL-10). Admin helpers they share (sign in as a role, open a game editor) live in a
+  fixtures folder there.
 
 ## 3. End-to-end flows driven by the admin panel
 

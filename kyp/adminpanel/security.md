@@ -52,24 +52,39 @@ strangers. This file is about keeping those two facts apart.
 The admin panel loads **nothing from third parties**: no ad code, no analytics tags, no fonts or scripts
 from a CDN. Fonts are self-hosted. This makes a strict policy possible.
 
-Target policy (exact values are finalised in Phase 1 and tested in Phase 8):
+The policy is **enforced** (not report-only) from Phase 1. It is built in one place,
+`apps/admin/lib/security-headers.ts`; `proxy.ts` creates a fresh nonce for every page request and sends the
+policy, and the root layout gives the nonce to the theme script and to `StyleNonce` (Radix's scroll-lock
+`<style>`). Tested in Phase 1 (`apps/admin/tests/security-headers.spec.ts`) and again in Phase 8.
+
+The policy that shipped in Phase 1:
 
 | Directive | Value | Why |
 |---|---|---|
 | `default-src` | `'self'` | Deny by default |
-| `script-src` | `'self'` plus a per-request nonce | No inline scripts without the nonce, no `eval` |
+| `script-src` | `'self'` plus a per-request nonce | No inline scripts without the nonce, no `eval`. Zod runs in jitless mode in the browser (`instrumentation-client.ts`) so it never tries `new Function` |
 | `style-src` | `'self'` plus the nonce | Tailwind compiles to files |
-| `img-src` | `'self'`, the assets host, `data:`, `blob:` | Media previews and upload thumbnails |
-| `connect-src` | `'self'`, the storage upload host | API calls and direct multipart uploads |
-| `frame-src` | The game domain (preview subdomains) only | The game preview |
+| `style-src-attr` | `'unsafe-inline'` | React and Radix set sizes and positions as `style="…"`; an attribute cannot carry a nonce and cannot run code |
+| `img-src` | `'self'`, `data:`, `blob:` | Upload thumbnails. **Phase 2** adds the media host |
+| `font-src` | `'self'` | Self-hosted fonts |
+| `connect-src` | `'self'` | API calls. **Phase 2** adds the storage upload host for direct multipart uploads |
+| `frame-src` | `'none'` | **Phase 2** allows the game domain (preview subdomains) on the preview route only |
 | `frame-ancestors` | `'none'` | The panel can never be framed |
-| `form-action` | `'self'` | Forms post only to us |
 | `base-uri` | `'none'` | No base tag tricks |
+| `form-action` | `'self'` | Forms post only to us |
 | `object-src` | `'none'` | No plugins |
+| `upgrade-insecure-requests` | (present) | Only when `ADMIN_ORIGIN` is `https://` |
 
-Other headers on every response: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, and
-`Cache-Control: no-store` on all panel pages.
+In development only, `script-src` adds `'unsafe-eval'` (React rebuilds server error stacks with it) and
+`style-src` becomes `'self' 'unsafe-inline'` (the Next.js dev tools inject `<style>` without a nonce).
+
+Other headers on every response (`next.config.ts`): `X-Robots-Tag: noindex, nofollow, noarchive`,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
+that turns off browsing-topics, display-capture, geolocation, hid, idle-detection, midi, payment, serial and
+usb (features a previewed game may be granted are left alone, as on the website), `X-Frame-Options: DENY`,
+`Origin-Agent-Cluster: ?1`, and `Strict-Transport-Security` when `ADMIN_ORIGIN` is `https://`. Every panel
+page renders per request (the root layout reads the nonce), so Next.js sends `Cache-Control: private,
+no-cache, no-store, max-age=0, must-revalidate` on all of them.
 
 **Ad code never runs in the admin panel.** Ad settings screens show identifiers and switches. To see how a
 placement looks, the admin opens the public site.
@@ -114,8 +129,9 @@ names.
 
 Hard rules:
 
-- `dangerouslySetInnerHTML` is allowed in exactly one file: the sanitised rich-text viewer. An ESLint rule
-  forbids it everywhere else.
+- `dangerouslySetInnerHTML` is allowed only in the sanitised rich-text viewer and the before-paint theme
+  script (`theme-script.tsx`, a fixed string with no outside input). An ESLint rule forbids it everywhere
+  else.
 - Rich text is sanitised on the server before it is stored **and** in the viewer before it is shown.
 - Never build HTML strings in feature code.
 

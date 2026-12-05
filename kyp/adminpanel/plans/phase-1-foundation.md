@@ -60,7 +60,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     env validation (valid, each variable missing or malformed and named, all named at once); theme storage;
     the theme script (saved choice first, then the system setting, invalid values ignored).
 
-- [ ] **P1-AD-02 — Security headers and noindex**
+- [x] **P1-AD-02 — Security headers and noindex**
   - **Do:** Send the headers from [../security.md](../security.md) on every response: content security
     policy with a nonce, `frame-ancestors 'none'`, `X-Robots-Tag`, `nosniff`, referrer policy, permissions
     policy, `no-store` on panel pages. Add the robots meta tag and a disallow-all `robots.txt`.
@@ -69,6 +69,18 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** the app works with the strict policy and the browser console shows no policy violations.
   - **Tests:** end-to-end — a response from a panel page and from the login page carries each required
     header; `robots.txt` disallows everything.
+  - **Built (2026-12-05):** `lib/security-headers.ts` (policy builder, nonce, static headers), `proxy.ts`
+    (nonce and the enforced policy on every page request), `next.config.ts` (static headers on every
+    response, HSTS only on an `https://` origin), the root layout (nonce to the theme script and
+    `StyleNonce`, robots meta `noindex, nofollow, noarchive`, per-request render so pages are `no-store`),
+    `app/robots.ts` (disallow all). The final values are in [../security.md](../security.md) section 4.
+    Admin browser tests live in `apps/admin/tests/` with their own Playwright config (port 3101, real API),
+    like the website's ([../testing.md](../testing.md) section 2). Tests: unit — the exact production
+    policy, no third-party host, development relaxations, upgrade only on HTTPS, nonce shape, static
+    headers; Playwright — every header and the robots meta on a panel page and the 404 screen, a new nonce
+    per response on every inline script, no CSP or permissions-policy violation with the theme script
+    working, framing refused, `robots.txt` disallows all. The sign-in screen joins the header list in
+    P1-AD-05.
 
 - [ ] **P1-AD-03 — Typed API client**
   - **Do:** Build the one fetch wrapper: same-origin `/api/v1/admin/…`, cookies included, `X-CSRF-Token` on
@@ -297,4 +309,5 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-02 done: enforced nonce CSP, noindex everywhere, robots.txt. Admin browser tests live in `apps/admin/tests/`. |
 | 2026-12-05 | P1-AD-01 done: the admin app skeleton. The `/api` rewrite is behind `ADMIN_API_REWRITE` so production builds never forward. |

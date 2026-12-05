@@ -1,23 +1,34 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import type { JSX, ReactNode } from 'react';
 
-import { ToastProvider } from '@zappyo/ui';
+import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
 import { ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
+import { NONCE_HEADER } from '@/lib/security-headers';
 
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Zappyo Admin', template: '%s · Zappyo Admin' },
+  // Never indexed (security.md section 3); the X-Robots-Tag header says the same on every response.
+  robots: { index: false, follow: false, noarchive: true },
 };
 
 type RootLayoutProps = {
   children: ReactNode;
 };
 
-/** The root of every admin screen: `<html>` with the font variables, the theme script and the providers. */
-export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
+/**
+ * The root of every admin screen: `<html>` with the font variables, the theme script and the providers.
+ * Reading the request headers makes every screen render per request, so each gets its own nonce and
+ * Next.js sends `Cache-Control: no-store` on every panel page (security.md section 4).
+ */
+export default async function RootLayout({ children }: RootLayoutProps): Promise<JSX.Element> {
+  // Set by proxy.ts for every page; Next.js puts the same nonce on its own scripts.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
+
   // The server sends dark; the theme script swaps in the saved choice or the system setting before first
   // paint, which is why React must not warn that `data-theme` changed before hydration.
   return (
@@ -28,9 +39,10 @@ export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
       suppressHydrationWarning
     >
       <head>
-        <ThemeScript />
+        <ThemeScript nonce={nonce} />
       </head>
       <body>
+        <StyleNonce nonce={nonce} />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

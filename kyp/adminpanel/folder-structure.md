@@ -15,6 +15,7 @@ apps/admin/
 │   ├── layout.tsx                  Root layout: fonts, theme, providers, noindex meta
 │   ├── global-error.tsx            Last-resort error screen
 │   ├── not-found.tsx               404 inside the panel
+│   ├── robots.ts                   `robots.txt`: disallow everything
 │   ├── internal/health/route.ts    `GET /internal/health` for Docker and the proxy
 │   │
 │   ├── (auth)/                     Screens for people who are NOT signed in
@@ -100,6 +101,7 @@ apps/admin/
 │
 ├── lib/                            Small pure helpers and configuration
 │   ├── env.ts                      Validated environment variables (the only place that reads process.env)
+│   ├── security-headers.ts         The CSP builder, the nonce, and the headers that never change
 │   ├── routes.ts                   Every admin route as a typed function: routes.games.edit(id)
 │   ├── navigation.ts               The sidebar definition: groups, items, icon, route, permission
 │   ├── permissions.ts              Permission names (from @zappyo/validation) and check helpers
@@ -111,9 +113,12 @@ apps/admin/
 ├── instrumentation.ts              Reads lib/env.ts at server start, so a bad variable stops the app
 ├── instrumentation-client.ts       Browser start-up: Zod in jitless mode (the CSP forbids eval)
 ├── scripts/run-next.mjs            Runs the Next.js CLI with the root .env loaded and telemetry off
-├── proxy.ts                        Next.js request proxy (called "middleware" before Next.js 16):
-│                                   fast redirect to /login when the session cookie is missing
+├── proxy.ts                        Next.js request proxy (called "middleware" before Next.js 16): the
+│                                   per-request CSP nonce, and a fast redirect to /login when the session
+│                                   cookie is missing
 ├── next.config.ts                  Security headers, /api rewrite for development
+├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers
+├── playwright.config.ts            Production build on port 3101 + the real API
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin
 └── package.json

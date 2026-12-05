@@ -4,6 +4,8 @@
  */
 import type { NextConfig } from 'next';
 
+import { isSecureOrigin, staticSecurityHeaders } from './lib/security-headers';
+
 /**
  * Where `/api/*` goes when the admin panel itself receives it: in local development and tests only. In
  * production the reverse proxy sends `/api/*` to the API before it reaches the admin panel
@@ -16,6 +18,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  headers() {
+    // Every response; the Content Security Policy is per request and set in proxy.ts.
+    const headers = staticSecurityHeaders({
+      secureOrigin: isSecureOrigin(process.env.ADMIN_ORIGIN),
+    });
+    return Promise.resolve([{ source: '/:path*', headers }]);
+  },
   rewrites() {
     return Promise.resolve(
       apiRewriteTarget === null

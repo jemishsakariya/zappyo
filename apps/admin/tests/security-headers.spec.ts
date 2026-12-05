@@ -1,0 +1,103 @@
+/**
+ * P1-AD-02: every admin response carries the security headers and noindex, the screens run under the
+ * enforced Content Security Policy without a single violation, another site cannot frame the panel, and
+ * robots.txt disallows everything. The sign-in screen is added to the list by P1-AD-05.
+ */
+import { expect, test } from '@playwright/test';
+
+import { watchForViolations } from './support/csp-watch';
+
+/** Screens checked: a panel page and an unknown URL (the 404 screen). */
+const SCREENS = ['/', '/a-page-that-does-not-exist'];
+
+test('every screen carries the security headers, noindex and no-store', async ({ request }) => {
+  for (const path of SCREENS) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    const headers = response.headers();
+    expect(headers['content-type'], path).toContain('text/html');
+
+    const policy = headers['content-security-policy'] ?? '';
+    expect(policy, path).toContain("default-src 'self'");
+    expect(policy, path).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/]{22}=='(;|$)/);
+    expect(policy, path).toContain("frame-ancestors 'none'");
+    expect(policy, path).toContain("frame-src 'none'");
+    expect(policy, path).toContain("object-src 'none'");
+    expect(policy, path).toContain("base-uri 'none'");
+    expect(policy, path).toContain("form-action 'self'");
+    expect(policy, path).not.toContain('unsafe-eval');
+
+    expect(headers['x-robots-tag'], path).toBe('noindex, nofollow, noarchive');
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(headers['permissions-policy'], path).toContain('geolocation=()');
+    expect(headers['x-frame-options'], path).toBe('DENY');
+    expect(headers['cache-control'], path).toContain('no-store');
+
+    expect(await response.text(), path).toMatch(
+      /<meta name="robots" content="noindex, nofollow, noarchive"\/>/,
+    );
+  }
+});
+
+test('every response gets a new nonce, and the inline scripts carry it', async ({
+  page,
+  request,
+}) => {
+  const nonceOf = (policy: string | undefined): string | undefined =>
+    /'nonce-([^']+)'/.exec(policy ?? '')?.[1];
+  const first = nonceOf((await request.get('/')).headers()['content-security-policy']);
+  const second = nonceOf((await request.get('/')).headers()['content-security-policy']);
+  expect(first).toBeDefined();
+  expect(second).not.toBe(first);
+
+  const response = await page.goto('/');
+  const nonce = nonceOf(response?.headers()['content-security-policy']);
+  const inlineScriptNonces = await page.evaluate(() =>
+    [...document.querySelectorAll('script:not([src])')].map((script) =>
+      script instanceof HTMLScriptElement ? script.nonce : '',
+    ),
+  );
+  expect(inlineScriptNonces.length).toBeGreaterThan(0);
+  expect(new Set(inlineScriptNonces)).toEqual(new Set([nonce]));
+});
+
+test('the screens run with no policy violation, including the theme script', async ({ page }) => {
+  const violations = await watchForViolations(page);
+  // A saved theme makes the theme script do real work under the policy.
+  await page.addInitScript(() => {
+    localStorage.setItem('zappyo:admin-theme:v1', 'light');
+  });
+  for (const path of SCREENS) {
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.waitForLoadState('load');
+  }
+  expect(await violations()).toEqual([]);
+});
+
+test('another site cannot frame the panel', async ({ page, baseURL }) => {
+  const framer = 'http://framer.test/';
+  await page.route(framer, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><title>Framer</title><iframe src="${baseURL ?? ''}/"></iframe>`,
+    }),
+  );
+  const childNavigation = page.waitForEvent(
+    'framenavigated',
+    (frame) => frame !== page.mainFrame(),
+  );
+
+  await page.goto(framer);
+  // The browser replaces the refused frame with its own error page (chrome-error://… in Chromium).
+  const child = await childNavigation;
+  expect(child.url()).not.toContain(new URL(baseURL ?? 'http://localhost').host);
+  expect(await child.locator('html[data-theme]').count()).toBe(0);
+});
+
+test('robots.txt disallows everything and is also noindex', async ({ request }) => {
+  const response = await request.get('/robots.txt');
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toMatch(/User-Agent: \*\s+Disallow: \//);
+  expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow, noarchive');
+});

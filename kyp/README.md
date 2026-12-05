@@ -17,7 +17,7 @@ to build next. Code and `kyp` must always tell the same story.
 > gallery, the API client and cache tags, route helpers, the theme switch, and the security headers with a
 > report-only CSP, the site shell (header, sidebar, phone drawer, footer), and the 404, error and
 > placeholder home pages (P1-FE-01 to 12: every website step). Admin panel: the `apps/admin` skeleton
-> (P1-AD-01). Next: the admin security headers (P1-AD-02).
+> and its enforced CSP and noindex headers (P1-AD-01, 02). Next: the admin API client (P1-AD-03).
 
 ---
 
