@@ -5,7 +5,8 @@ How people log in, how sessions work, and how the API decides who may do what. W
 [../security.md](../security.md) and [../api-design.md](../api-design.md).
 
 > **Status:** being built in Phase 1 (admins); players in Phase 3. Built so far: admin login, sessions (Postgres
-> with a Redis copy), the session cookie, logout, my sessions, and the admin route guard
+> with a Redis copy), the session cookie, logout, my sessions, two-factor and recovery codes, account
+> lockout, and the admin route guard with its startup check
 > (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`).
 
 ## 1. Two kinds of account, fully separate
@@ -289,8 +290,12 @@ app.post('/v1/admin/games/:gameId/publish', {
   two-factor gets `401 TOTP_REQUIRED` on any other route; a missing permission is `403 FORBIDDEN`.
 - The guard lives in `common/auth/permission-guard.ts` and puts the checked session on
   `request.adminSession`.
-- At startup the API walks every `/v1/admin/` route. If one has no `config.permission`, the process refuses
-  to start. A test checks the same thing.
+- The guard's `onRoute` hook checks every `/v1/admin/` route as it is registered: without a valid
+  `config.permission` (a real permission key or one of the three markers) registering it throws, so the API
+  refuses to start. The guard is therefore registered before any module's routes. `app.adminRoutes` lists
+  every admin route with its access; `test/integration/admin-route-guard.integration.test.ts` walks that
+  list and checks the refusals (`401` without a session, `401 TOTP_REQUIRED` before two-factor, `403`
+  without the permission) for every route, so a new route is covered without a new test.
 - Checks happen in the API, always. Hiding a button in the admin panel is only for comfort.
 - Services check **ownership or state** rules where needed; the guard only checks the permission.
 - Never check role names in code. Check permissions.

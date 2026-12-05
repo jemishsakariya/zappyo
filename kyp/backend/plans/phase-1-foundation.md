@@ -254,7 +254,7 @@ Garage through one package. No game features yet. Everything later phases build 
     codes count toward the same lock, a full sign-in resets the count, a smaller policy is obeyed; unit
     tests for the lock length.
 
-- [ ] **P1-BE-16 — Permission guard**
+- [x] **P1-BE-16 — Permission guard**
   - **Do:** Guard that reads `config.permission` on each route. `authenticated` marker for own-account
     routes. Startup check that every `/v1/admin/` route declares a permission. (The guard itself was built
     with P1-BE-12, because the session routes need it; this step adds the startup check and its tests.)
@@ -264,6 +264,12 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Tests:** unit — startup check throws for an undeclared route. Integration — no session `401`; missing
     permission `403`; right permission `200`; one generic test walks every registered admin route and
     asserts both refusals.
+  - **Built (2026-12-05):** an `onRoute` hook in `registerAdminGuard` throws on an admin route without a
+    valid `config.permission`, and records every admin route in `app.adminRoutes`. Tests: unit — undeclared
+    and misspelt permissions throw, declared routes are listed, other routes are left alone; integration —
+    the generic walk (no session `401`, pending two-factor `401 TOTP_REQUIRED`, missing permission `403`) and
+    a test route with `games.view` (`401`, `403`, `200` directly and through the Super Admin role). Until
+    P1-BE-18 no app route uses a permission key, so the walk's `403` part starts checking routes then.
 
 - [ ] **P1-BE-17 — Audit log base**
   - **Do:** `audit_logs` table and `recordAuditLog(tx, entry)` that writes inside the caller's transaction
@@ -386,6 +392,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-16 done: startup check for admin route permissions; generic route-walking test. |
 | 2026-12-05 | P1-BE-15 done: account lockout with doubling lock time, saved on the account; wrong codes count. |
 | 2026-12-05 | P1-BE-14 done: TOTP enrolment, confirm, verify, recovery codes; token rotation on activation; replay guard in PostgreSQL. |
 | 2026-12-05 | P1-BE-13 done: CSRF origin and token checks for every state-changing `/v1/` request. |

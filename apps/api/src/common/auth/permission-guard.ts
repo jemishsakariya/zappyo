@@ -10,6 +10,10 @@
  * | a permission key | A signed-in admin who passed two-factor and holds that permission. |
  *
  * The guard runs before the handler. It also puts the session on `request.adminSession` for handlers.
+ *
+ * Startup check: registering a `/v1/admin/` route without a valid `config.permission` throws, so the API
+ * cannot start with an unguarded admin route. The guard must therefore be registered before any admin
+ * route. `app.adminRoutes` lists every admin route with its access, for tests and documentation.
  */
 import { PERMISSION_KEYS, type PermissionKey } from '@zappyo/validation';
 import type { FastifyInstance } from 'fastify';
@@ -20,7 +24,17 @@ import { readSessionToken, type SessionCookie } from './session-cookie.js';
 
 export type RouteAccess = PermissionKey | 'authenticated' | 'any-session' | 'public';
 
+export interface AdminRouteInfo {
+  method: string;
+  url: string;
+  access: RouteAccess;
+}
+
 declare module 'fastify' {
+  interface FastifyInstance {
+    /** Every `/v1/admin/` route registered so far, with who may call it. */
+    adminRoutes: readonly AdminRouteInfo[];
+  }
   interface FastifyContextConfig {
     /** Who may call this admin route. Required on every `/v1/admin/` route. */
     permission?: RouteAccess;
@@ -66,6 +80,24 @@ export function registerAdminGuard(
   app.decorateRequest('adminSession', null);
   app.decorateRequest('adminSessionToken', null);
 
+  const adminRoutes: AdminRouteInfo[] = [];
+  app.decorate('adminRoutes', adminRoutes);
+  app.addHook('onRoute', (route) => {
+    if (!isAdminRoute(route.url)) {
+      return;
+    }
+    const access = route.config?.permission;
+    if (!isRouteAccess(access)) {
+      throw new Error(
+        `Admin route ${String(route.method)} ${route.url} must declare config.permission ` +
+          `(a permission key, 'authenticated', 'any-session' or 'public').`,
+      );
+    }
+    for (const method of [route.method].flat()) {
+      adminRoutes.push({ method, url: route.url, access });
+    }
+  });
+
   app.addHook('onRequest', async (request) => {
     const path = request.routeOptions.url;
     if (path === undefined || !isAdminRoute(path)) {
@@ -73,7 +105,7 @@ export function registerAdminGuard(
     }
     const access = request.routeOptions.config.permission;
     if (!isRouteAccess(access)) {
-      // The startup check (P1-BE-16) stops this from happening; refuse rather than allow.
+      // The startup check above stops this from happening; refuse rather than allow.
       throw new ForbiddenError('FORBIDDEN', 'You do not have permission to do this.');
     }
 

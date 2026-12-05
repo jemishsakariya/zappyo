@@ -87,7 +87,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] Admin two-factor required; pending sessions can reach only two-factor routes.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
 - [x] Same response and timing for unknown email, wrong password and locked account.
-- [ ] Every admin route declares a permission; startup fails if one does not.
+- [x] Every admin route declares a permission; startup fails if one does not.
 - [ ] Player routes filter every query by the session's player id.
 
 ## 4. Upload authorisation
