@@ -41,3 +41,21 @@ export const baseIntegrationTestConfig = {
     hookTimeout: 60_000,
   },
 };
+
+/** Unit and integration tests in one run, so coverage counts code that only integration tests reach. */
+export const allTestsInclude = [...unitTestInclude, ...integrationTestInclude];
+
+/**
+ * Coverage settings (kyp/testing.md section 10): V8 coverage of the package's own source, with the 80%
+ * line floor plus any stricter floors passed in (for example `{ 'src/common/crypto/**': { lines: 95 } }`).
+ * Used by each package's `test:coverage` script; a floor that is not met fails the run.
+ */
+export function coverageOptions(stricterFloors = {}) {
+  return {
+    provider: 'v8',
+    include: ['src/**/*.{ts,tsx}'],
+    exclude: ['src/**/*.test.{ts,tsx}', 'src/main.ts', 'src/generated/**'],
+    reporter: ['text-summary', 'text'],
+    thresholds: { lines: 80, ...stricterFloors },
+  };
+}

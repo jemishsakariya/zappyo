@@ -1,0 +1,23 @@
+{
+  "name": "@zappyo/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end scenarios across the whole system (kyp/testing.md section 4), run with Playwright.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "ioredis": "catalog:",
+    "otpauth": "catalog:",
+    "pg": "catalog:",
+    "typescript": "catalog:"
+  }
+}

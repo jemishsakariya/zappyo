@@ -1,0 +1,15 @@
+{
+  "extends": "@zappyo/config/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Playwright compiles the tests itself, like Next.js does for the admin panel whose test helpers they
+    // share, so imports are resolved the bundler way (no file extensions).
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM"],
+    // The admin panel's test helpers, shared rather than copied (fixtures/admin-accounts.ts).
+    "paths": { "@admin-tests/*": ["../../apps/admin/tests/support/*"] }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "playwright-report", "test-results"]
+}

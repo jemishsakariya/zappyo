@@ -80,8 +80,8 @@ They prove whole journeys with real services.
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
-  root (created by P1-PL-10). Admin helpers they share (sign in as a role, open a game editor) live in a
-  fixtures folder there.
+  root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
+  re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both.
 
 ## 3. End-to-end flows driven by the admin panel
 

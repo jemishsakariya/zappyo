@@ -77,6 +77,8 @@ describe('staticSecurityHeaders', () => {
     expect(byName.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(byName.get('X-Frame-Options')).toBe('DENY');
     expect(byName.get('Permissions-Policy')).toContain('geolocation=()');
+    // Chromium dropped the Topics API: naming it is an error in the console.
+    expect(byName.get('Permissions-Policy')).not.toContain('browsing-topics');
     expect(byName.has('Strict-Transport-Security')).toBe(false);
   });
 });

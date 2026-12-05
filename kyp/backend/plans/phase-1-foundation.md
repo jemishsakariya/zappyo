@@ -536,8 +536,9 @@ Garage through one package. No game features yet. Everything later phases build 
 - [ ] All tests listed above pass in CI. They pass locally (`pnpm check`, `pnpm test:integration`); CI
   arrives with P1-PL-08.
 - [x] Lint and type-check pass (`pnpm check`).
-- [ ] Security-critical code (auth, guard, crypto) meets the coverage target in [../testing.md](../testing.md).
-  Coverage is measured from P1-PL-08 (CI), which installs the coverage tool.
+- [x] Security-critical code (auth, guard, crypto) meets the coverage target in [../testing.md](../testing.md):
+  95% lines enforced by `pnpm --filter @zappyo/api test:coverage`, which CI runs (P1-PL-08). Measured
+  2026-12-05: auth 97.0%, crypto 97.9%, admin sign-in 96.2%; the API as a whole 96.9%.
 - [ ] kyp docs updated (list below).
 
 ## Docs to update when this plan is finished

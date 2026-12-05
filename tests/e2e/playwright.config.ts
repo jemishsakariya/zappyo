@@ -1,0 +1,79 @@
+/**
+ * The end-to-end scenarios (kyp/testing.md sections 4 and 6). They start the system the way the admin
+ * panel's own browser tests do: the API on its test port and a production build of the admin panel, both
+ * against the Docker services prepared by `pnpm run setup`. The website joins when the first scenario that
+ * crosses to it arrives (scenario 8, Phase 3). Every scenario runs on desktop Chromium, Firefox and WebKit,
+ * and on a phone with Chromium and WebKit.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+
+import { defineConfig, devices } from '@playwright/test';
+
+import {
+  ADMIN_TEST_ORIGIN,
+  ADMIN_TEST_PORT,
+  API_TEST_PORT,
+  API_TEST_URL,
+} from './fixtures/admin-accounts';
+
+const rootEnvFile = path.join(import.meta.dirname, '../../.env');
+if (existsSync(rootEnvFile)) {
+  for (const [name, value] of Object.entries(parseEnv(readFileSync(rootEnvFile, 'utf8')))) {
+    if (name !== 'NODE_ENV' && process.env[name] === undefined && value !== undefined) {
+      process.env[name] = value;
+    }
+  }
+}
+
+const isCi = process.env.CI === 'true';
+/** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
+const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+const chromiumLaunch =
+  chromiumPath === undefined ? {} : { launchOptions: { executablePath: chromiumPath } };
+const desktop = { viewport: { width: 1440, height: 900 } };
+
+export default defineConfig({
+  testDir: 'scenarios',
+  testMatch: '**/*.spec.ts',
+  fullyParallel: true,
+  forbidOnly: isCi,
+  retries: isCi ? 1 : 0,
+  reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: ADMIN_TEST_ORIGIN, trace: 'off' },
+  projects: [
+    {
+      name: 'Desktop Chromium',
+      use: { ...devices['Desktop Chrome'], ...desktop, ...chromiumLaunch },
+    },
+    { name: 'Desktop Firefox', use: { ...devices['Desktop Firefox'], ...desktop } },
+    { name: 'Desktop WebKit', use: { ...devices['Desktop Safari'], ...desktop } },
+    { name: 'Phone Chromium', use: { ...devices['Pixel 7'], ...chromiumLaunch } },
+    { name: 'Phone WebKit', use: { ...devices['iPhone 15'] } },
+  ],
+  webServer: [
+    {
+      command:
+        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+      cwd: '../../apps/api',
+      url: `${API_TEST_URL}/health/live`,
+      env: { API_PORT: String(API_TEST_PORT), ADMIN_ORIGIN: ADMIN_TEST_ORIGIN },
+      reuseExistingServer: !isCi,
+      timeout: 60_000,
+    },
+    {
+      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
+      cwd: '../../apps/admin',
+      url: `${ADMIN_TEST_ORIGIN}/internal/health`,
+      // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
+      env: {
+        ADMIN_API_REWRITE: 'true',
+        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+        API_INTERNAL_URL: API_TEST_URL,
+      },
+      reuseExistingServer: !isCi,
+      timeout: 240_000,
+    },
+  ],
+});

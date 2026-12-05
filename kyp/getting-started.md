@@ -80,8 +80,9 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | `pnpm format` | Formats with Prettier |
 | `pnpm test` | Runs unit tests |
 | `pnpm test:integration` | Runs integration tests (needs Docker services running) |
+| `pnpm test:coverage` | Runs unit and integration tests with coverage for the API, worker and logic packages, and fails below the floors in testing.md section 10 (needs Docker services) |
 | `pnpm storage:bootstrap` | Creates the Garage storage role, buckets and access key from `.env`. Safe to run again |
-| `pnpm test:e2e` | Runs Playwright end-to-end tests |
+| `pnpm test:e2e` | Runs the end-to-end scenarios (`tests/e2e`) on every browser and phone project. It starts the API and the admin panel on test ports unless they already run. First time: `pnpm --filter @zappyo/e2e exec playwright install --with-deps`. Add `-- --project="Desktop Chromium"` for one browser |
 | `pnpm turbo run test:e2e --filter=@zappyo/web -- --project="Desktop Chromium" --project="Phone Chromium"` | Runs the website's Playwright tests after building the packages it uses (the website reads `@zappyo/ui` from its `dist/`, decision 0017). It starts the API and a production build of the website (port 3100) unless they already run. First time: `pnpm --filter @zappyo/web exec playwright install chromium` |
 | `pnpm docker:smoke` | Builds the four app images and checks each starts healthy against the Compose services (`--skip-build` reuses the last images) |
 | `pnpm run setup` | Prepares the services after `docker compose up -d --wait`: Prisma client, storage, migrations, seed. Safe to run again |

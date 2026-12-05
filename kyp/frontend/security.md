@@ -83,7 +83,7 @@ Other headers, the same on every response, set from `next.config.ts` (`STATIC_SE
 |---|---|---|
 | `X-Content-Type-Options` | `nosniff` | |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | |
-| `Permissions-Policy` | `browsing-topics=(), display-capture=(), geolocation=(), hid=(), idle-detection=(), midi=(), payment=(), serial=(), usb=()` | Turns off what neither the site nor any game may use. Features a game can be granted through its iframe `allow` list (fullscreen, gamepad, autoplay, motion sensors, camera, microphone, clipboard) are **not** listed: a feature the page's header restricts can never be delegated to the iframe ([game-player.md](./game-player.md) section 6). |
+| `Permissions-Policy` | `display-capture=(), geolocation=(), hid=(), idle-detection=(), midi=(), payment=(), serial=(), usb=()` | Turns off what neither the site nor any game may use. Features a game can be granted through its iframe `allow` list (fullscreen, gamepad, autoplay, motion sensors, camera, microphone, clipboard) are **not** listed: a feature the page's header restricts can never be delegated to the iframe ([game-player.md](./game-player.md) section 6). `browsing-topics` is not listed either: Chromium dropped the Topics API and logs an error for the unknown name (found by CI, 2026-12-05). |
 | `X-Frame-Options` | `DENY` | `frame-ancestors` has no effect in a report-only policy, so this is what refuses framing until the policy enforces (and for old browsers after). |
 | `Origin-Agent-Cluster` | `?1` | Game hosts are the same site (section 2). |
 
