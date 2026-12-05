@@ -653,7 +653,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ### End-to-end
 
-- [ ] **P1-AD-21 — Phase 1 end-to-end suite**
+- [x] **P1-AD-21 — Phase 1 end-to-end suite**
   - **Do:** Add the Playwright fixtures (sign in as a seeded role with a generated two-factor code) and the
     tests: spec scenario 1 (admin logs in), guard redirects, the first version of the role matrix for the
     Phase 1 routes, headers check, accessibility scan of every Phase 1 screen in both themes.
@@ -661,6 +661,23 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Depends on:** all steps above; root platform step for the end-to-end environment.
   - **Done when:** the suite passes in CI on Chromium, and on Firefox and WebKit on the main branch.
   - **Tests:** this step is the tests.
+  - **Built (2026-12-05):** `tests/support/fixtures.ts` — a Playwright `test` with the `signInAs({ roles,
+    twoFactor })` fixture (a new admin with seeded built-in roles, signed in through the real API; with
+    two-factor on, the code is made from its secret), plus `waitForSettledPage`, `setTheme`, `THEMES` and
+    `axeViolations`. `tests/role-matrix.spec.ts` — one test per built-in role (eight, each with two-factor
+    on): the sidebar items, every Phase 1 panel route (allowed: the screen loads; forbidden: `/no-access`)
+    and the admin API reads behind the same permissions (`200` or `403`), from a hand-written table so a
+    wrong permission in the code fails; and a signed-out browser is sent to sign-in from every route while
+    the API answers `401`. `tests/accessibility.spec.ts` — axe on every Phase 1 screen in both themes with
+    its data loaded: eleven panel screens (the 404 page among them), the three signed-out screens and the
+    two-factor step. `tests/scenario-1-admin-logs-in.spec.ts` — spec scenario 1 as one journey: a protected
+    URL, a wrong password, the password, a wrong code, the right code, back on the page asked for.
+    `tests/security-headers.spec.ts` now checks every Phase 1 panel route too. The full suite is 94 tests
+    and passes on Desktop Chromium. **Plan change:** the tests stay in `apps/admin/tests/` and the fixtures
+    in `apps/admin/tests/support/`, as [../testing.md](../testing.md) section 2 already says
+    (`tests/e2e/` at the root is for journeys that cross to the public site, P1-PL-10). Firefox and WebKit
+    are not installed in this environment, so the suite has not run on them yet: they run in CI on the main
+    branch from P1-PL-08, which also keeps the "pass in CI" box below open.
 
 ## Testing summary
 
@@ -673,10 +690,11 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] kyp docs updated: [../folder-structure.md](../folder-structure.md), [../screens.md](../screens.md),
+- [x] All steps ticked (2026-12-05).
+- [ ] All tests listed above pass in CI. They pass locally (`pnpm check`; `pnpm --filter @zappyo/admin
+  test:e2e` on Desktop Chromium, 94 tests); CI, Firefox and WebKit arrive with P1-PL-08.
+- [x] Lint and type-check pass (`pnpm check`).
+- [x] kyp docs updated: [../folder-structure.md](../folder-structure.md), [../screens.md](../screens.md),
       [../security.md](../security.md) (final CSP values), [../README.md](../README.md) current-state line.
 
 ## Docs to update when this plan is finished
@@ -698,6 +716,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-21 done: the `signInAs` fixture, the Phase 1 role matrix (eight built-in roles, routes and API reads), axe on every Phase 1 screen in both themes, scenario 1 as one journey, and the headers check on every panel route. Every admin step is ticked; CI and Firefox/WebKit wait for P1-PL-08. |
 | 2026-12-05 | P1-AD-20 done: the welcome dashboard with the roles and a shortcut per allowed section (from the sidebar list). `/` opens for every signed-in admin in Phase 1; its numbers will need `dashboard.view`. |
 | 2026-12-05 | P1-AD-19 done: My account has the name, password, two-factor (now with new recovery codes) and signed-in sessions. Needed P1-BE-26 (`PATCH auth/profile`, `POST auth/sessions/end-others`). |
 | 2026-12-05 | P1-AD-18 done: the roles list, the role editor with the permission matrix (locked where the editor lacks the permission), and deleting custom roles. The matrix uses the shared list, not `GET /permissions`. |

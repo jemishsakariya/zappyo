@@ -1,0 +1,139 @@
+/**
+ * P1-AD-21: the first version of the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1
+ * routes. One admin per built-in role signs in (with a two-factor code) and the table below says what it
+ * may open. The table is data written by hand, not read from the code, so a wrong permission in the code
+ * fails here. Phase 8 grows it to every route.
+ */
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './support/fixtures';
+
+/** The built-in roles (packages/validation, SYSTEM_ROLES). Only Super Admin manages admins and roles. */
+const ROLES = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'content-manager',
+  'seo-manager',
+  'advertising-manager',
+  'submission-reviewer',
+  'analytics-viewer',
+] as const;
+type RoleKey = (typeof ROLES)[number];
+
+/** `everyone`: any signed-in admin. Otherwise the roles that may open it. */
+type Allowed = 'everyone' | readonly RoleKey[];
+
+type MatrixRow = {
+  /** The route, with `:me` for the signed-in admin's id and `:role` for a role's id. */
+  route: string;
+  allowed: Allowed;
+};
+
+const MANAGERS: readonly RoleKey[] = ['super-admin'];
+
+/** A well-formed id that names nothing. */
+const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
+
+const PANEL_ROUTES: readonly MatrixRow[] = [
+  { route: '/', allowed: 'everyone' },
+  { route: '/account', allowed: 'everyone' },
+  { route: '/account/two-factor', allowed: 'everyone' },
+  { route: '/system/admin-users', allowed: MANAGERS },
+  { route: '/system/admin-users/new', allowed: MANAGERS },
+  { route: '/system/admin-users/:me', allowed: MANAGERS },
+  { route: '/system/roles', allowed: MANAGERS },
+  { route: '/system/roles/new', allowed: MANAGERS },
+  { route: '/system/roles/:role', allowed: MANAGERS },
+];
+
+/** Admin API reads behind the same permissions: the API is the real gate, not the screens. */
+const API_ROUTES: readonly MatrixRow[] = [
+  { route: '/api/v1/admin/auth/session', allowed: 'everyone' },
+  { route: '/api/v1/admin/auth/sessions', allowed: 'everyone' },
+  { route: '/api/v1/admin/auth/totp', allowed: 'everyone' },
+  { route: '/api/v1/admin/admin-users', allowed: MANAGERS },
+  { route: '/api/v1/admin/admin-users/:me', allowed: MANAGERS },
+  { route: '/api/v1/admin/roles', allowed: MANAGERS },
+  { route: '/api/v1/admin/permissions', allowed: MANAGERS },
+];
+
+/** The sidebar of each role in Phase 1: every built-in role sees the dashboard. */
+function sidebarOf(role: RoleKey): string[] {
+  return MANAGERS.includes(role) ? ['Dashboard', 'Admin users', 'Roles'] : ['Dashboard'];
+}
+
+function mayOpen(row: MatrixRow, role: RoleKey): boolean {
+  return row.allowed === 'everyone' || row.allowed.includes(role);
+}
+
+/** The `id` of the first item of a list answer, or `null`. */
+function firstIdOf(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('data' in body)) {
+    return null;
+  }
+  const items: unknown = body.data;
+  const first: unknown = Array.isArray(items) ? items[0] : undefined;
+  if (typeof first !== 'object' || first === null || !('id' in first)) {
+    return null;
+  }
+  return typeof first.id === 'string' ? first.id : null;
+}
+
+/** A role id for `:role`, read with the session of an admin who may read roles. */
+async function someRoleId(page: Page): Promise<string> {
+  const response = await page.request.get('/api/v1/admin/roles?page=1&pageSize=1');
+  return firstIdOf(await response.json()) ?? UNKNOWN_ID;
+}
+
+for (const role of ROLES) {
+  test(`role matrix: ${role}`, async ({ page, signInAs }) => {
+    const admin = await signInAs({ roles: [role], twoFactor: true });
+    // A role id that exists, so an allowed editor shows the role and not "does not exist".
+    const roleId = MANAGERS.includes(role) ? await someRoleId(page) : UNKNOWN_ID;
+    const fill = (route: string): string => route.replace(':me', admin.id).replace(':role', roleId);
+
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(
+      sidebarOf(role),
+    );
+
+    for (const row of PANEL_ROUTES) {
+      const route = fill(row.route);
+      await page.goto(route);
+      const heading = page.getByRole('heading', { level: 1 });
+      if (mayOpen(row, role)) {
+        await expect(page, route).toHaveURL(route);
+        await expect(heading, route).toBeVisible();
+        await expect(heading, route).not.toHaveText('You do not have access to this page');
+      } else {
+        await expect(page, route).toHaveURL('/no-access');
+        await expect(heading, route).toHaveText('You do not have access to this page');
+      }
+    }
+
+    for (const row of API_ROUTES) {
+      const route = fill(row.route);
+      const response = await page.request.get(route);
+      expect(response.status(), `${role} ${route}`).toBe(mayOpen(row, role) ? 200 : 403);
+    }
+  });
+}
+
+test('a signed-out browser is sent to sign-in from every panel route, and the API answers 401', async ({
+  page,
+}) => {
+  const someId = UNKNOWN_ID;
+  for (const row of PANEL_ROUTES) {
+    const route = row.route.replace(':me', someId).replace(':role', someId);
+    await page.goto(route);
+    // The dashboard is where sign-in goes anyway, so it needs no `next`.
+    const signIn = route === '/' ? '/login' : `/login?next=${encodeURIComponent(route)}`;
+    await expect(page, route).toHaveURL(signIn);
+  }
+  for (const row of API_ROUTES) {
+    const route = row.route.replace(':me', someId);
+    const response = await page.request.get(route);
+    expect(response.status(), route).toBe(401);
+  }
+});

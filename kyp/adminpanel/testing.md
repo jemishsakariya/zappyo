@@ -74,7 +74,9 @@ They prove whole journeys with real services.
   because the API accepts a change only from the exact admin origin. Every sign-in route shares one
   rate-limit bucket (10 per address in 10 minutes), so `resetSignInLimits()` clears those counters in Redis
   before a test signs in. `signInThroughApi(context, admin)` signs the admin in through the API (with a code when two-factor is on) and
-  puts the session cookie in the browser, for tests that start on a panel page. `latestEmailLink(template,
+  puts the session cookie in the browser, for tests that start on a panel page. `tests/support/fixtures.ts`
+  wraps this in a Playwright fixture, `signInAs({ roles, twoFactor })`, and adds `waitForSettledPage`,
+  `setTheme` and `axeViolations` for the accessibility scans. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
@@ -129,8 +131,9 @@ Permissions are tested at three levels so a mistake in one is caught by another.
 
 ### The role matrix test
 
-One Playwright test file signs in once per built-in role and checks a table of expectations. The table is
-data, so adding a screen means adding a row.
+One Playwright test file (`apps/admin/tests/role-matrix.spec.ts`) signs in once per built-in role and checks
+a table of expectations. The table is data written by hand, so adding a screen means adding a row. Phase 1
+covers its own routes and API reads; Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

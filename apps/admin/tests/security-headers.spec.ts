@@ -9,13 +9,18 @@ import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { watchForViolations } from './support/csp-watch';
 
 /**
- * Screens checked, signed in: panel pages (My account and the two-factor setup wizard among them), the
+ * Screens checked, signed in: every Phase 1 panel page (the editors of one item share their list's layout), the
  * sign-in screens and an unknown URL (the 404 screen).
  */
 const SCREENS = [
   '/',
   '/account',
   '/account/two-factor',
+  '/no-access',
+  '/system/admin-users',
+  '/system/admin-users/new',
+  '/system/roles',
+  '/system/roles/new',
   '/login',
   '/login/two-factor',
   '/forgot-password',
