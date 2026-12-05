@@ -58,7 +58,7 @@ apps/web/
 │   ├── recently-played/          Recently played store, continue-playing strip
 │   ├── account/                  Login, register, account pages, session hook
 │   ├── navigation/               Header, sidebar, footer, breadcrumb
-│   ├── theme/                    Theme script, theme toggle
+│   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
 │   ├── ads/                      AdSlot wiring, consent gate (uses packages/ad-providers)
 │   ├── consent/                  Consent tool integration
 │   ├── cms/                      CMS page and rich text rendering

@@ -24,6 +24,7 @@ import {
   errorId,
 } from '@zappyo/ui';
 
+import { ThemeToggle } from '@/features/theme';
 import { getConfig } from '@/lib/config';
 import { routes } from '@/lib/routes';
 
@@ -140,6 +141,7 @@ export default function GalleryPage(): JSX.Element {
           <IconButton aria-label="Menu, solid" variant="solid">
             <Menu />
           </IconButton>
+          <ThemeToggle />
         </div>
       </GallerySection>
 

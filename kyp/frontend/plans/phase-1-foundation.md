@@ -273,7 +273,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 
 ### Shell
 
-- [ ] **P1-FE-09 — Theme switch**
+- [x] **P1-FE-09 — Theme switch**
   - **Do:** Add the tiny inline script that sets `data-theme` before first paint from the saved choice or
     the site default. Build `ThemeToggle`. Save the choice in `localStorage` (`zappyo:` prefix, validated).
   - **Where:** `apps/web/features/theme/`.
@@ -283,6 +283,20 @@ a typed API client, and proper not-found and error pages. No game features yet.
   - **Tests:** unit — storage read ignores bad values. Playwright — toggle changes `data-theme`; the choice
     survives reload; first paint already has the saved theme (screenshot at first frame); works with
     JavaScript-disabled fallback to the site default.
+  - **Built (2026-12-05):** `features/theme/`: `lib/theme-storage.ts` (key `zappyo:theme:v1`, reads checked
+    with `ThemeSchema`, storage errors swallowed), `lib/load-default-theme.ts` (settings default; the
+    built-in default if the API cannot answer, so the theme never breaks a page), `ThemeScript` (one
+    import-free line in `<head>`; takes the CSP nonce in P1-FE-10) and `ThemeToggle` (client island;
+    `useSyncExternalStore` over `data-theme`, so the server renders a neutral "Switch theme" label and the
+    browser the real one). The root layout renders `<html data-theme={default}>` with
+    `suppressHydrationWarning`. The toggle sits in the gallery until the header exists (P1-FE-11).
+    Tests: unit — the saved theme is read; nothing saved, an unknown value and a JSON string are ignored;
+    blocked storage never throws; the key; the opposite theme; the script reads the toggle's key, accepts
+    only the two themes and carries a nonce. Component — the toggle switches `data-theme` at once, saves the
+    choice and updates its label both ways. Playwright (Desktop and Phone Chromium) — the toggle changes
+    `data-theme`, the choice survives a reload; with every Next.js script held back, the saved theme is
+    already on `<html>` and the body already has that theme's background (instead of a first-frame
+    screenshot, which cannot be timed reliably); with JavaScript off the page has the site default.
 
 - [ ] **P1-FE-10 — Security headers and Content Security Policy**
   - **Do:** Add the headers from [../security.md](../security.md): CSP (report-only in this phase),
@@ -363,6 +377,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-09 done: theme script, toggle and saved choice. |
 | 2026-12-05 | P1-FE-08 done: route helpers and the reserved slug list. |
 | 2026-12-05 | P1-FE-06 and P1-FE-07 done: API client, typed errors, settings service, cache tags and `/internal/revalidate`. Caching choice recorded in FE-0012 (per-request pages over the tagged data cache). |
 | 2026-12-05 | P1-FE-05 done: base components and the gallery; FE-0010 (`--danger`) and FE-0011 (text links underlined). Plan change: the gallery is switched by `WEB_ENABLE_GALLERY` instead of left out of the build. |

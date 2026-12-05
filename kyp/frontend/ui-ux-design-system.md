@@ -204,8 +204,9 @@ The theme is chosen with `data-theme="dark"` or `data-theme="light"` on `<html>`
 
 - Both themes ship. The prototype forces dark; the real site has a working switch.
 - Order of choice: the visitor's saved choice → the site default set by admins (dark at launch).
-- The choice is saved in `localStorage` and applied by a tiny inline script before first paint, so there is
-  no flash and pages can stay statically rendered.
+- The choice is saved in `localStorage` (`zappyo:theme:v1`) and applied by a tiny inline script before
+  first paint, so there is no flash. The server sends the site default on `<html data-theme>`, so without
+  JavaScript the default is used (`apps/web/features/theme`).
 - The body background changes with a 0.2s transition.
 
 ## 4. Typography
@@ -377,7 +378,7 @@ games). Names below are the component names to use in code.
 | `Logo` | Mark 34×34 (see Brand) + wordmark 21px/800. Links to `/`. |
 | `SearchBox` | Max width 520px, height 44px, pill, `bg-surf2`, padding `0 6px 0 16px`, gap 10px. Magnifier icon in `--mute`. Input 15px, no border, transparent. Placeholder "Search games". A "Clear" button appears when there is text: height 32, pill, `bg-line`, 13px. It is a real `<form role="search">` that submits to `/search?q=`. |
 | `FavoritesButton` | Height 40, padding 0 14px, radius 12, `bg-surf2`, 14px/600. Heart in `--acc` + count. Links to `/favorites`. Count width is reserved to avoid a jump after hydration. |
-| `ThemeToggle` | Same shape as `FavoritesButton`, icon only, 40×40. Not in the prototype header; added because the real site has both themes. |
+| `ThemeToggle` | Same shape as `FavoritesButton`, icon only, 40×40. Not in the prototype header; added because the real site has both themes. Shows a sun in dark (switch to light) and a moon in light; `aria-label` "Switch to light theme" / "Switch to dark theme". The choice is saved on the device (`zappyo:theme:v1`) and applied before first paint; without a choice the site's default theme from settings is used. |
 | `LoginButton` | Height 40, padding 0 18px, radius 12, **solid**: `bg-ink text-bg`, 14px/700. Hidden when player registration is turned off in settings. |
 | `Sidebar` | Sticky at top 64px, height `calc(100vh - 64px)`, own vertical scroll, `bg-surf`, right border, width transition 0.2s ease. Two groups split by a 1px divider (margin 12px 6px): main nav, then "CATEGORIES" label (`label-mono`, padding 4px 10px 8px) and category list. Content comes from the navigation API, not from code. |
 | `SidebarNavItem` | Height 42px, padding 0 9px, radius 12, gap 12px, 15px/600. Icon square 28×28, radius 9, `bg-surf2`, icon in `--acc`. Active: `bg-surf2`. Hover: `bg-surf2`. Collapsed: only the icon square shows; the label becomes a tooltip. |
