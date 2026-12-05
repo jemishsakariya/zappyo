@@ -77,6 +77,7 @@ apps/web/
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── config.ts                 Reads and validates environment variables once
+│   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             Every cache tag name, as functions
 │   └── routes.ts                 Every URL of the site, as functions
 ├── styles/

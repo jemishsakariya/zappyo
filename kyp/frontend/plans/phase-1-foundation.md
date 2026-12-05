@@ -111,7 +111,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
     every alternative accent; the FE-0008 ratios reproduced. Checked in the built CSS: `bg-bg` maps to the
     token, the light block exists, no default palette class exists.
 
-- [ ] **P1-FE-04 — Fonts and global styles**
+- [x] **P1-FE-04 — Fonts and global styles**
   - **Do:** Self-host Bricolage Grotesque (variable, 400–800) and JetBrains Mono (400, 500) with
     `next/font`, with `swap` and size-adjusted fallbacks. Add base rules: body colours, font smoothing,
     `box-sizing`, link colour and hover underline, scrollbar style, the `:focus-visible` ring, and
@@ -123,6 +123,23 @@ a typed API client, and proper not-found and error pages. No game features yet.
   - **Tests:** Playwright — no network request to `fonts.googleapis.com` or `fonts.gstatic.com`; computed
     font family on `body` and on a mono label; focus ring visible on Tab; transitions disabled under
     reduced motion.
+  - **Built (2026-12-05):** `apps/web/lib/fonts.ts` loads both fonts with `next/font/local` from the
+    `@fontsource-variable` packages (Latin, variable weight; `swap`; next/font adds Arial-based fallback faces
+    with `size-adjust` and ascent/descent overrides). Using local files instead of `next/font/google` means
+    the build downloads nothing either. `layout.tsx` puts `--font-bricolage` and `--font-jetbrains` on
+    `<html>`. `globals.css` adds the base layer: body colours, font, 15px size, smoothing, the 0.2s
+    background transition, `text-wrap: pretty` on paragraphs, plain links (`a:not([class])`) in the accent
+    with an underline on hover, the scrollbar colours, the `:focus-visible` ring, and a reduced-motion block
+    that turns off every transition and animation (`box-sizing` comes from Tailwind's preflight).
+    `theme.css` replaces Tailwind's text sizes with the type scale (`text-display-list` … `text-badge`, plus
+    `text-badge-lg` for the 11px badge on large tiles) and adds the `label-mono` and `label-mono-xs`
+    utilities. The home placeholder now uses `text-display-list` and `label-mono`. Tests: Playwright
+    (`tests/global-styles.spec.ts`, Desktop and Phone Chromium) — every request of the page is same-origin
+    and none goes to the Google font hosts, a `.woff2` is requested; the computed family of `body` is
+    Bricolage and of `.label-mono` is JetBrains Mono, and both faces are loaded; Tab reaches a link that shows
+    a solid 2px ring, offset 2px, in the accent colour (skipped on phones); body transition is 0.2s
+    normally and 0s under reduced motion. Checked in the built CSS: the two `.woff2` files are in
+    `.next/static/media` and the fallback faces carry `size-adjust`.
 
 - [ ] **P1-FE-05 — Base components and the component gallery**
   - **Do:** Add shadcn/ui to `packages/ui` and restyle with our tokens. Build the generic components from
@@ -276,6 +293,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-04 done: self-hosted fonts from npm with `next/font/local`, base rules, type-scale utilities. |
 | 2026-12-05 | P1-FE-03 done: tokens in `packages/ui`; decision FE-0009 re-tunes the alternative accents for contrast. |
 | 2026-12-05 | P1-FE-01 and P1-FE-02 done. Plan change: no navigation resource before backend Phase 4, so the shell uses one fixed default navigation until then (note under P1-FE-06). |
 | 2026-12-05 | Theme colours now follow the logo (FE-0008): the token step writes the new values, including `--accFill`, and its contrast tests cover the pairs listed in FE-0008. |

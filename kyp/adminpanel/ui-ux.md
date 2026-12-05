@@ -79,7 +79,7 @@ Use the spacing scale from the design system. These are the admin defaults:
 
 | Thing | Value |
 |---|---|
-| Base text size | 14 px (body), 13 px (table cells and hints), 12 px (uppercase labels) |
+| Base text size | 14 px (body), 13 px (table cells and hints), 12 px (uppercase labels): the shared classes `text-body-sm`, `text-meta`, `text-meta-sm` (Tailwind's default sizes are removed by `@zappyo/ui/theme.css`) |
 | Page padding | 24 px desktop, 16 px mobile |
 | Gap between sections | 24 px |
 | Card padding | 20 px |

@@ -5,7 +5,7 @@ prototype ([prototype/free-online-games.dc.html](./prototype/free-online-games.d
 screen with only the tokens and components in this file, it will look like it belongs.
 
 > **Status:** being built in Phase 1. Built: the colour tokens, accents and the Tailwind mapping
-> (`packages/ui/src/tokens/`, P1-FE-03). When a value changes in code, change it here in the same commit:
+> (`packages/ui/src/tokens/`, P1-FE-03); fonts, base rules and the type-scale classes (P1-FE-04). When a value changes in code, change it here in the same commit:
 > a unit test compares `tokens.css` with the table in 3.1.
 
 Screenshots of the prototype:
@@ -213,8 +213,16 @@ The theme is chosen with `data-theme="dark"` or `data-theme="light"` on `<html>`
 | **Bricolage Grotesque** (fallback `system-ui, sans-serif`) | All UI and content text | 400, 500, 600, 700, 800 |
 | **JetBrains Mono** (fallback `monospace`) | Small labels and meta: "CATEGORIES", "ADVERTISEMENT", counts, key caps | 400, 500 |
 
-Fonts are self-hosted through `next/font`, not loaded from Google at runtime. Text uses font smoothing
-(`antialiased`). Long paragraphs use `text-wrap: pretty`.
+Fonts are self-hosted through `next/font/local` from the `@fontsource-variable` npm packages
+(`apps/web/lib/fonts.ts`): neither the build nor a page asks Google. Both are variable fonts, so the weights
+above are one file each. Text uses font smoothing (`antialiased`). Paragraphs use `text-wrap: pretty`.
+
+In code, each style below is a Tailwind class `text-<style name>` that sets size, weight, letter-spacing
+and line-height together (`text-title-section`, `text-meta`, …). Tailwind's own sizes (`text-sm`,
+`text-lg`, …) are removed. Where a row allows a range, the class uses the first value; add `font-*` or
+`leading-*` for the others. The two mono styles are the classes `label-mono` and `label-mono-xs`, which also
+set the mono family and upper case (add `normal-case` for counts). The 11px badge on large tiles is
+`text-badge-lg`.
 
 ### Type scale
 

@@ -6,7 +6,8 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 
 > **Current state (update when it changes):** Phase 1 in progress
 > ([plan](./plans/phase-1-foundation.md)). Done: the `apps/web` skeleton with config and health route
-> (P1-FE-01) and the test and lint tooling (P1-FE-02), the design tokens in `packages/ui` (P1-FE-03). Next: fonts and global styles (P1-FE-04).
+> (P1-FE-01) and the test and lint tooling (P1-FE-02), the design tokens in `packages/ui` (P1-FE-03), the fonts and global styles (P1-FE-04). Next: base
+> components and the component gallery (P1-FE-05).
 
 ## What "frontend" covers
 

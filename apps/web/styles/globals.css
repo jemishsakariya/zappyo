@@ -8,3 +8,60 @@
 
 /* Classes used inside packages/ui components. */
 @source '../../../packages/ui/src';
+
+/*
+ * Base rules (ui-ux-design-system.md sections 4, 9 and 10). Tailwind's preflight already sets
+ * `box-sizing: border-box` on every element and resets margins.
+ */
+@layer base {
+  html {
+    scrollbar-color: var(--line) var(--bg);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.2s;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /*
+   * Plain text links (in paragraphs and CMS content) use the accent and underline on hover. A link with
+   * its own classes (a tile, a card, a nav item) is styled by those classes instead.
+   */
+  a:not([class]) {
+    color: var(--acc);
+    text-underline-offset: 2px;
+  }
+  a:not([class]):hover {
+    color: var(--accHi);
+    text-decoration: underline;
+  }
+
+  /* Every focusable element shows the same ring when focused from the keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  /* Visitors who ask for less motion get none: no transitions, no animations, no smooth scrolling. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

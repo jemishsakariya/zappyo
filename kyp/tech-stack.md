@@ -131,7 +131,8 @@ will install.
 | Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2 |
 | Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Installed | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
 | Next.js / React | 16.5.0 / 19.3.1 | Installed | `apps/web`. Telemetry is turned off by `apps/web/scripts/run-next.mjs` |
-| Tailwind CSS | 4.3.5 | Chosen | |
+| Tailwind CSS | 4.3.5 | Installed | `@tailwindcss/postcss` 4.3.5, PostCSS 8.5.34 |
+| Fonts (`@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/jetbrains-mono`) | 5.3.0 / 5.3.0 | Installed | `apps/web/lib/fonts.ts` loads the Latin variable files with `next/font/local`, so the build needs no font download and pages ask no third-party font host. SIL Open Font License |
 | Fastify | 5.12.8 | Installed | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5 installed; `@fastify/cookie` 11.1.5 chosen |
 | BullMQ | 6.7.12 | Installed | API (`common/queues/job-producer.ts`) and worker. Uses our ioredis as a peer; its optional `msgpackr-extract` speed-up is not built (not in `onlyBuiltDependencies`) |
 | argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | argon2 and otpauth Installed; qrcode Chosen | argon2 and otpauth are used only in `apps/api/src/common/crypto/`; qrcode draws the enrolment QR code in the admin panel |
