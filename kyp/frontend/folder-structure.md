@@ -129,7 +129,9 @@ packages/ui/
 │   ├── tokens/
 │   │   ├── tokens.css            CSS variables for dark and light, plus fixed colours
 │   │   ├── theme.css             Tailwind v4 @theme mapping (colours, radius, fonts, shadows)
-│   │   └── category-color.ts     swatch and tint from a hue
+│   │   ├── category-color.ts     swatch and tint from a hue
+│   │   ├── tokens.test.ts        Token values = the design system table; WCAG AA for every text pair
+│   │   └── contrast.test-helpers.ts  oklch → WCAG contrast (tests only, not built)
 │   ├── components/               Generic components: button, input, chip, tag-pill, badge, dialog,
 │   │                             toast, skeleton, empty-state, error-state, pagination, breadcrumb,
 │   │                             faq-item, key-cap, sort-switch, icon-button, …

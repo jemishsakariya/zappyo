@@ -88,7 +88,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 
 ### Design system base
 
-- [ ] **P1-FE-03 — Design tokens in `packages/ui`**
+- [x] **P1-FE-03 — Design tokens in `packages/ui`**
   - **Do:** Create `@zappyo/ui`. Write `tokens.css` with every colour variable for dark and light exactly
     as in the design system (section 3), the fixed colours, and the accent sets. Write `theme.css` with the
     Tailwind v4 `@theme` mapping for colours, radius scale, shadows and font families. Add
@@ -100,6 +100,16 @@ a typed API client, and proper not-found and error pages. No game features yet.
   - **Tests:** unit — `category-color` returns the documented swatch and tint for a hue; a contrast test
     computes the ratio for the documented text/background pairs in both themes and fails under AA; a
     snapshot test compares the token values with the table in the design system.
+  - **Built (2026-12-05):** `@zappyo/ui` with `src/tokens/tokens.css` (dark default and light; the four
+    alternative accents under `data-accent`; fixed colours), `theme.css` (Tailwind v4 `@theme inline`;
+    Tailwind's default colours, radii and shadows removed; `bg-swatch` / `bg-tint` utilities from `--hue`)
+    and `category-color.ts`. `apps/web/styles/globals.css` imports Tailwind and both files and scans
+    `packages/ui/src`. The test found that the prototype's alternative accents fail AA, so they were
+    re-tuned ([FE-0009](../decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)). Tests: unit —
+    swatch and tint for a hue (and hue wrapping); token values compared with the design system's table
+    (read from the markdown); AA for 11 text pairs and white on `--accFill` in both themes, the NEW badge,
+    every alternative accent; the FE-0008 ratios reproduced. Checked in the built CSS: `bg-bg` maps to the
+    token, the light block exists, no default palette class exists.
 
 - [ ] **P1-FE-04 — Fonts and global styles**
   - **Do:** Self-host Bricolage Grotesque (variable, 400–800) and JetBrains Mono (400, 500) with
@@ -266,5 +276,6 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-03 done: tokens in `packages/ui`; decision FE-0009 re-tunes the alternative accents for contrast. |
 | 2026-12-05 | P1-FE-01 and P1-FE-02 done. Plan change: no navigation resource before backend Phase 4, so the shell uses one fixed default navigation until then (note under P1-FE-06). |
 | 2026-12-05 | Theme colours now follow the logo (FE-0008): the token step writes the new values, including `--accFill`, and its contrast tests cover the pairs listed in FE-0008. |

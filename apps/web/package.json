@@ -14,6 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
+    "@tailwindcss/postcss": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
@@ -34,6 +36,8 @@
     "@zappyo/config": "workspace:*",
     "eslint": "catalog:",
     "jsdom": "catalog:",
+    "postcss": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

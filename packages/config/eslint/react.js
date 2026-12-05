@@ -44,6 +44,8 @@ export function reactLayer({ next, restrictedSyntax }) {
             rules: {
               ...nextPlugin.configs.recommended.rules,
               ...nextPlugin.configs['core-web-vitals'].rules,
+              // Our apps use the App Router only; this rule looks for a pages/ folder.
+              '@next/next/no-html-link-for-pages': 'off',
             },
           },
         ]

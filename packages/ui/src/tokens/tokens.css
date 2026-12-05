@@ -1,0 +1,90 @@
+/*
+ * Zappyo colour tokens (kyp/frontend/ui-ux-design-system.md section 3; values from the logo, FE-0008).
+ * A theme is a set of values for the same variable names, chosen with data-theme on <html>. Components use
+ * the variables only (through Tailwind classes), so they work in both themes without change.
+ */
+
+/* Dark is the default theme. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: oklch(0.17 0.04 300);
+  --surf: oklch(0.22 0.05 300);
+  --surf2: oklch(0.27 0.055 300);
+  --line: oklch(0.31 0.05 300);
+  --ink: oklch(0.97 0.008 300);
+  --mute: oklch(0.76 0.03 300);
+  --acc: oklch(0.7 0.19 300);
+  --accHi: oklch(0.7 0.19 300);
+  --accFill: oklch(0.54 0.22 297);
+  --acc2: oklch(0.7 0.19 47);
+  --acc3: oklch(0.86 0.17 90);
+  --onWarm: oklch(0.24 0.12 302);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: oklch(0.97 0.012 300);
+  --surf: oklch(0.995 0.003 300);
+  --surf2: oklch(0.94 0.018 300);
+  --line: oklch(0.9 0.02 300);
+  --ink: oklch(0.23 0.06 300);
+  --mute: oklch(0.5 0.04 300);
+  --acc: oklch(0.43 0.22 297);
+  --accHi: oklch(0.36 0.2 298);
+  --accFill: oklch(0.43 0.22 297);
+  --acc2: oklch(0.7 0.19 47);
+  --acc3: oklch(0.86 0.17 90);
+  --onWarm: oklch(0.24 0.12 302);
+}
+
+/*
+ * Alternative accents (section 3.3, FE-0009), chosen later in admin settings with data-accent on <html>.
+ * They change only --acc, --accHi and --accFill; orange and yellow belong to the logo and stay.
+ */
+[data-accent='coral'] {
+  --acc: oklch(0.68 0.19 30);
+  --accHi: oklch(0.68 0.19 30);
+  --accFill: oklch(0.56 0.19 30);
+}
+[data-theme='light'][data-accent='coral'] {
+  --acc: oklch(0.54 0.19 30);
+  --accHi: oklch(0.48 0.19 30);
+}
+[data-accent='blue'] {
+  --acc: oklch(0.66 0.18 255);
+  --accHi: oklch(0.66 0.18 255);
+  --accFill: oklch(0.54 0.18 255);
+}
+[data-theme='light'][data-accent='blue'] {
+  --acc: oklch(0.5 0.18 255);
+  --accHi: oklch(0.44 0.18 255);
+}
+[data-accent='violet'] {
+  --acc: oklch(0.68 0.2 295);
+  --accHi: oklch(0.68 0.2 295);
+  --accFill: oklch(0.56 0.2 295);
+}
+[data-theme='light'][data-accent='violet'] {
+  --acc: oklch(0.52 0.2 295);
+  --accHi: oklch(0.46 0.2 295);
+}
+[data-accent='green'] {
+  --acc: oklch(0.64 0.15 155);
+  --accHi: oklch(0.64 0.15 155);
+  --accFill: oklch(0.52 0.15 155);
+}
+[data-theme='light'][data-accent='green'] {
+  --acc: oklch(0.48 0.15 155);
+  --accHi: oklch(0.42 0.15 155);
+}
+
+/* Fixed colours (section 3.2): the same in both themes. */
+:root {
+  --new-bg: oklch(0.86 0.17 135);
+  --new-ink: oklch(0.25 0.06 140);
+  --stage: oklch(0.18 0.04 300);
+  --on-fill: #fff;
+  --stage-overlay: linear-gradient(180deg, rgb(18 11 30 / 0.1), rgb(18 11 30 / 0.75));
+  --progress-track: rgb(255 255 255 / 0.15);
+}

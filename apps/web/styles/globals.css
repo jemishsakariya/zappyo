@@ -1,0 +1,10 @@
+/*
+ * Global CSS: Tailwind, the Zappyo tokens from packages/ui, and base rules only
+ * (kyp/frontend/conventions.md section 5). No component styles here.
+ */
+@import 'tailwindcss';
+@import '@zappyo/ui/tokens.css';
+@import '@zappyo/ui/theme.css';
+
+/* Classes used inside packages/ui components. */
+@source '../../../packages/ui/src';

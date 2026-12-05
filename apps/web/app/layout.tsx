@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { JSX, ReactNode } from 'react';
 
+import '@/styles/globals.css';
+
 export const metadata: Metadata = {
   title: 'Zappyo',
 };
@@ -13,7 +15,7 @@ type RootLayoutProps = {
 export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="bg-bg text-ink">{children}</body>
     </html>
   );
 }

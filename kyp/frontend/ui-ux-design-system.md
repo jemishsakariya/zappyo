@@ -4,8 +4,9 @@ This is the consistency document for the public website. Every value here was re
 prototype ([prototype/free-online-games.dc.html](./prototype/free-online-games.dc.html)). If you build a new
 screen with only the tokens and components in this file, it will look like it belongs.
 
-> **Status:** target design. Nothing is built yet. When a value changes in code, change it here in the same
-> commit.
+> **Status:** being built in Phase 1. Built: the colour tokens, accents and the Tailwind mapping
+> (`packages/ui/src/tokens/`, P1-FE-03). When a value changes in code, change it here in the same commit:
+> a unit test compares `tokens.css` with the table in 3.1.
 
 Screenshots of the prototype:
 [home](./prototype/screenshots/home.png) ·
@@ -119,17 +120,19 @@ These do not change with the theme.
 ### 3.3 Accent options
 
 The prototype offers five accents. Purple is the default and the Zappyo brand accent, from the logo. The
-others exist so admins can later pick an accent in settings ("selected theme settings" in the spec).
-Choosing another accent changes only `--acc`, `--accHi` and `--accFill`; orange and yellow stay, because
-they are part of the logo. An option's `--accFill` must give white text at least 4.5:1 in both themes.
+others exist so admins can later pick an accent in settings ("selected theme settings" in the spec), which
+sets `data-accent` on `<html>`. Choosing another accent changes only `--acc`, `--accHi` and `--accFill`;
+orange and yellow stay, because they are part of the logo. Every accent passes 4.5:1 as text on `--bg`,
+`--surf` and `--surf2`, and white on its `--accFill`, in both themes. The four alternatives were re-tuned
+from the prototype's values to reach that ([FE-0009](./decisions/FE-0009-alternative-accents-re-tuned-for-contrast.md)).
 
-| Accent | `--acc` (light) | `--accHi` (light) | `--acc` (dark) |
-|---|---|---|---|
-| Purple (default, from the logo) | `oklch(0.43 0.22 297)` | `oklch(0.36 0.2 298)` | `oklch(0.70 0.19 300)` |
-| Coral | `oklch(0.64 0.19 30)` | `oklch(0.56 0.19 30)` | `oklch(0.64 0.19 30)` |
-| Blue | `oklch(0.58 0.18 255)` | `oklch(0.5 0.18 255)` | `oklch(0.58 0.18 255)` |
-| Violet | `oklch(0.58 0.2 295)` | `oklch(0.5 0.2 295)` | `oklch(0.58 0.2 295)` |
-| Green | `oklch(0.6 0.15 155)` | `oklch(0.52 0.15 155)` | `oklch(0.6 0.15 155)` |
+| Accent | `--acc` (light) | `--accHi` (light) | `--acc` and `--accHi` (dark) | `--accFill` (both) |
+|---|---|---|---|---|
+| Purple (default, from the logo) | `oklch(0.43 0.22 297)` | `oklch(0.36 0.2 298)` | `oklch(0.70 0.19 300)` | dark `oklch(0.54 0.22 297)`, light `oklch(0.43 0.22 297)` |
+| Coral | `oklch(0.54 0.19 30)` | `oklch(0.48 0.19 30)` | `oklch(0.68 0.19 30)` | `oklch(0.56 0.19 30)` |
+| Blue | `oklch(0.5 0.18 255)` | `oklch(0.44 0.18 255)` | `oklch(0.66 0.18 255)` | `oklch(0.54 0.18 255)` |
+| Violet | `oklch(0.52 0.2 295)` | `oklch(0.46 0.2 295)` | `oklch(0.68 0.2 295)` | `oklch(0.56 0.2 295)` |
+| Green | `oklch(0.48 0.15 155)` | `oklch(0.42 0.15 155)` | `oklch(0.64 0.15 155)` | `oklch(0.52 0.15 155)` |
 
 ### 3.4 Category colour
 
@@ -178,6 +181,15 @@ are the same short names, so there is one vocabulary.
 | `--acc2` | `acc2` | `bg-acc2` |
 | `--acc3` | `acc3` | `bg-acc3` |
 | `--onWarm` | `on-warm` | `text-on-warm` |
+| Fixed: NEW badge background / text | `new-bg` / `new-ink` | `bg-new-bg text-new-ink` |
+| Fixed: player stage, progress track | `stage`, `progress-track` | `bg-stage`, `bg-progress-track` |
+| Fixed: white (`--on-fill`) | `white` | `text-white` on `bg-acc-fill` and the stage |
+
+Tailwind's default colours, radii and shadows are removed in `theme.css`, so only these names exist (plus
+`transparent` and `current`). Radii are `rounded-xs` … `rounded-3xl` and `rounded-pill` (5.2); shadows are
+`shadow-tile-hover`, `shadow-icon`, `shadow-press`, `shadow-logo` (5.4). Category colours use
+`style={{ '--hue': hue }}` with the utilities `bg-swatch` and `bg-tint`, or `categoryColors(hue)` from
+`@zappyo/ui`.
 
 The theme is chosen with `data-theme="dark"` or `data-theme="light"` on `<html>`. See
 [decisions/FE-0002-design-tokens-as-css-variables.md](./decisions/FE-0002-design-tokens-as-css-variables.md).
