@@ -330,6 +330,10 @@ a typed API client, and proper not-found and error pages. No game features yet.
     applying a saved theme, theme toggle) report no CSP violation and no policy warning; a page on another
     origin that frames the site gets the browser's error page. Checked by hand: `next dev` reports no
     violation either; `/api` responses keep the API's own headers.
+  - **Fix (2026-12-05):** opening a Radix dialog added a scroll-lock `<style>` element without the nonce
+    (found while preparing P1-FE-11). `StyleNonce` in `@zappyo/ui` hands the nonce to `get-nonce`, which
+    Radix reads; the root layout renders it. Tests: unit — `StyleNonce` renders nothing and sets the nonce.
+    Playwright — the no-violation test now also opens and closes the gallery dialog.
 
 - [ ] **P1-FE-11 — Layout shell: header, sidebar, footer**
   - **Do:** Build `SiteHeader` (sidebar toggle, logo from settings, search form placeholder that submits to
@@ -398,6 +402,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-10 fix: Radix dialog `<style>` elements carry the nonce (`StyleNonce`, `get-nonce`). |
 | 2026-12-05 | P1-FE-10 done: security headers and a report-only, nonce-based CSP sent from `proxy.ts`. The website now reads `STORAGE_MEDIA_PUBLIC_BASE_URL` for `img-src`; Zod runs without `eval` in the browser. |
 | 2026-12-05 | P1-FE-09 done: theme script, toggle and saved choice. |
 | 2026-12-05 | P1-FE-08 done: route helpers and the reserved slug list. |

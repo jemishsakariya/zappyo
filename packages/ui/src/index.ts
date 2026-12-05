@@ -32,6 +32,7 @@ export { Pagination, type PaginationProps } from './components/pagination.js';
 export { paginationItems, type PaginationItem } from './components/pagination-items.js';
 export { Select, type SelectProps } from './components/select.js';
 export { Skeleton, type SkeletonProps } from './components/skeleton.js';
+export { StyleNonce } from './components/style-nonce.js';
 export { SortSwitch, type SortOption, type SortSwitchProps } from './components/sort-switch.js';
 export { TagPill, type TagPillProps } from './components/tag-pill.js';
 export { Textarea, type TextareaProps } from './components/textarea.js';

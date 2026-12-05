@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import type { JSX, ReactNode } from 'react';
 
+import { StyleNonce } from '@zappyo/ui';
+
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { NONCE_HEADER } from '@/lib/security-headers';
@@ -38,7 +40,10 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       <head>
         <ThemeScript nonce={nonce} />
       </head>
-      <body>{children}</body>
+      <body>
+        <StyleNonce nonce={nonce} />
+        {children}
+      </body>
     </html>
   );
 }

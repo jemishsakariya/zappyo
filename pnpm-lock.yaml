@@ -99,6 +99,9 @@ catalogs:
     fastify-type-provider-zod:
       specifier: 7.0.0
       version: 7.0.0
+    get-nonce:
+      specifier: 1.0.1
+      version: 1.0.1
     ioredis:
       specifier: 6.1.1
       version: 6.1.1
@@ -515,6 +518,9 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
+      get-nonce:
+        specifier: 'catalog:'
+        version: 1.0.1
       lucide-react:
         specifier: 'catalog:'
         version: 1.87.0(@types/react@19.3.3)(react@19.3.1)

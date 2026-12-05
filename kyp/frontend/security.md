@@ -99,6 +99,9 @@ HSTS is set at the proxy; see [../deployment.md](../deployment.md).
   ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)), so the nonce costs no
   caching. A hash-based policy would need a hash for every inline script Next.js writes, which change with
   each page and build; a nonce needs nothing.
+- Radix adds a `<style>` element while a dialog is open (its scroll lock). `StyleNonce` from `@zappyo/ui`,
+  rendered once in the root layout, hands the nonce to the helper it uses (`get-nonce`), so that element
+  carries the nonce too.
 - The proxy skips `/api/`, `/_next/static`, `/_next/image`, `favicon.ico` and link prefetches.
 - Zod compiles schemas with `new Function` and probes for it once. The browser sets `z.config({ jitless:
   true })` in `instrumentation-client.ts`, so nothing in the browser needs `eval`. The server keeps the

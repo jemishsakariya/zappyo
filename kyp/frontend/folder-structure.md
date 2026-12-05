@@ -146,7 +146,8 @@ packages/ui/
 │   ├── components/               Generic components, one per file with tests beside them: button,
 │   │                             icon-button, badge, chip, tag-pill, input, textarea, select, field,
 │   │                             skeleton, empty-state, error-state (state-block), toast, dialog,
-│   │                             breadcrumb, pagination (+ pagination-items), sort-switch, faq-item, key-cap
+│   │                             breadcrumb, pagination (+ pagination-items), sort-switch, faq-item, key-cap,
+│   │                             style-nonce (gives the CSP nonce to Radix's <style> elements)
 │   ├── lib/                      cn (class merging with the type scale), link (LinkComponent), hue
 │   ├── icons/                    The allowed icon list (when the shell adds its icons)
 │   └── index.ts

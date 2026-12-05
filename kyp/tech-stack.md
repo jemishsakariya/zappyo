@@ -142,6 +142,7 @@ will install.
 | React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Chosen | |
 | lucide-react | 1.87.0 | Installed | `packages/ui` and `apps/web` |
 | shadcn/ui building blocks: `radix-ui` / `class-variance-authority` / `clsx` / `tailwind-merge` | 1.8.2 / 0.7.1 / 2.1.1 / 3.7.3 | Installed | Only in `packages/ui`. The components follow shadcn/ui's pattern (Radix primitive + `cva` variants + `cn`) but are written in the repository with our tokens; the shadcn CLI is not used, because its generated classes use Tailwind's default sizes and colours, which `theme.css` removes. `tailwind-merge` is taught the type-scale names in `src/lib/cn.ts` |
+| `get-nonce` | 1.0.1 | Installed | Only in `packages/ui` (`StyleNonce`). Not a new tool: it is the hook Radix's style helper (`react-style-singleton`) already reads, made a direct dependency so the CSP nonce can be handed to it |
 | Testing Library (React) / jsdom | 16.3.3 / 31.0.1 | Installed | With `@testing-library/user-event` 14.6.14 and `@vitejs/plugin-react` 6.3.1 |
 | Playwright | 1.65.2 | Installed | `apps/web`, with `@axe-core/playwright` 4.14.1 |
 | Lint plugins for React | `@next/eslint-plugin-next` 16.5.0, `eslint-plugin-react-hooks` 7.1.1, `eslint-plugin-jsx-a11y` 6.10.2 | Installed | In `@zappyo/config`. jsx-a11y declares ESLint ≤ 9 as its peer; it runs correctly on ESLint 10 (its rule tests pass) |

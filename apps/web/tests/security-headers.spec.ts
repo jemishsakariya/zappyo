@@ -77,7 +77,7 @@ test('every response gets a new nonce, and the inline scripts carry it', async (
   expect(new Set(inlineScriptNonces)).toEqual(new Set([nonce]));
 });
 
-test('the shell and the gallery run with no CSP violation, theme script included', async ({
+test('the shell and the gallery run with no CSP violation: theme script, toggle and dialog', async ({
   page,
 }) => {
   const violations = await watchForViolations(page);
@@ -91,6 +91,10 @@ test('the shell and the gallery run with no CSP violation, theme script included
   await page.goto('/internal/gallery');
   await page.getByRole('button', { name: 'Switch to dark theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // An open dialog adds a scroll-lock <style> element, which must carry the nonce.
+  await page.getByRole('button', { name: 'Open dialog' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.waitForLoadState('load');
 
   expect(await violations()).toEqual([]);
