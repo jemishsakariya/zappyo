@@ -72,7 +72,8 @@ They prove whole journeys with real services.
   (`totpCode`). The admin tests start their own API on port 4101 with `ADMIN_ORIGIN=http://localhost:3101`,
   because the API accepts a change only from the exact admin origin. Every sign-in route shares one
   rate-limit bucket (10 per address in 10 minutes), so `resetSignInLimits()` clears those counters in Redis
-  before a test signs in.
+  before a test signs in. `signInThroughApi(context, admin)` signs an enrolled admin in through the API and
+  puts the session cookie in the browser, for tests that start on a panel page.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). Admin helpers they share (sign in as a role, open a game editor) live in a
   fixtures folder there.

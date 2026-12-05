@@ -13,6 +13,7 @@ import {
   upcomingTotpCode,
   type TestAdmin,
 } from './support/admin-accounts';
+import { watchForViolations } from './support/csp-watch';
 
 /** Signs in with the password; a new admin is sent to the setup wizard. */
 async function signInToSetup(page: Page, admin: TestAdmin): Promise<void> {
@@ -36,6 +37,7 @@ test.beforeEach(async () => {
 test('a new admin enrols, saves the codes and continues; the secret works at the next sign-in', async ({
   page,
 }) => {
+  const violations = await watchForViolations(page);
   const admin = await createTestAdmin({ enrolTwoFactor: false });
   await signInToSetup(page, admin);
 
@@ -63,6 +65,8 @@ test('a new admin enrols, saves the codes and continues; the secret works at the
   await page.getByRole('checkbox', { name: 'I have saved these codes' }).check();
   await continueButton.click();
   await expect(page).toHaveURL('/account');
+  // The QR code is a data: image: allowed by the policy, like everything else on the wizard.
+  expect(await violations()).toEqual([]);
 
   // The confirmed secret is the admin's two-factor from now on.
   await page.context().clearCookies();

@@ -1,12 +1,19 @@
 /**
- * Runs before every admin page render: creates the request's CSP nonce and sends the Content Security
- * Policy (kyp/adminpanel/security.md section 4). Next.js reads the policy from the request headers and
- * puts the nonce on its own scripts; the root layout reads `x-nonce` for ours. The headers that never
- * change are set in `next.config.ts`.
+ * Runs before every admin page render:
+ *
+ * 1. Guard layer 1 (kyp/adminpanel/roles-and-permissions.md section 5): a page that needs a session and
+ *    a request without the session cookie go straight to `/login?next=<page>`. The cookie is not trusted
+ *    here, only noticed; the panel layout checks the real session with the API.
+ * 2. The request's CSP nonce and Content Security Policy (kyp/adminpanel/security.md section 4). Next.js
+ *    reads the policy from the request headers and puts the nonce on its own scripts; the root layout
+ *    reads `x-nonce` for ours. The headers that never change are set in `next.config.ts`.
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { getEnv } from '@/lib/env';
+import { isPublicPath } from '@/lib/public-paths';
+import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/request-path';
+import { routes } from '@/lib/routes';
 import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
@@ -14,9 +21,19 @@ import {
   isSecureOrigin,
   NONCE_HEADER,
 } from '@/lib/security-headers';
+import { adminSessionCookieName } from '@/lib/session-cookie';
 
 export function proxy(request: NextRequest): NextResponse {
   const env = getEnv();
+  const path = requestPathOf(request.nextUrl);
+
+  if (
+    !isPublicPath(request.nextUrl.pathname) &&
+    !request.cookies.has(adminSessionCookieName(env.adminOrigin))
+  ) {
+    return NextResponse.redirect(new URL(routes.login(path), env.adminOrigin));
+  }
+
   const nonce = createNonce();
   const policy = buildContentSecurityPolicy({
     nonce,
@@ -27,6 +44,7 @@ export function proxy(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(NONCE_HEADER, nonce);
   requestHeaders.set(CONTENT_SECURITY_POLICY_HEADER, policy);
+  requestHeaders.set(REQUEST_PATH_HEADER, path);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);

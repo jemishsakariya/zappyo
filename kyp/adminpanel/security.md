@@ -97,7 +97,9 @@ placement looks, the admin opens the public site.
   [roles-and-permissions.md](./roles-and-permissions.md).
 - Nothing sensitive is kept in `localStorage` or `sessionStorage`: no tokens, no personal data, no drafts of
   submitted content. Only UI preferences (theme, sidebar state, page size).
-- Signing out clears the in-memory query cache.
+- Signing out ends the session on the server, clears the in-memory query cache and the CSRF token, and
+  loads `/login` as a new page. A panel page restored from the browser's back-forward cache reloads itself,
+  so Back after sign-out meets the guards and shows sign-in, never panel data.
 - Changing a password or resetting two-factor signs out the account's other sessions.
 - Admins can see and end their own sessions on `/account`.
 

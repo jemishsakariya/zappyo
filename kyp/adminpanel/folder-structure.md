@@ -102,11 +102,16 @@ apps/admin/
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
 │   ├── api-error.ts                ApiError class with code, message, details, requestId
 │   ├── query-client.ts             Server-state cache setup
-│   └── session.server.ts           Server-only: read the current admin session for the guard
+│   └── session.server.ts           Server-only: the admin session from the API (once per request) and
+│                                   requireAdminSession(), the panel guard
 │
 ├── lib/                            Small pure helpers and configuration
 │   ├── env.ts                      Validated environment variables (the only place that reads process.env)
 │   ├── security-headers.ts         The CSP builder, the nonce, and the headers that never change
+│   ├── session-cookie.ts           The session cookie's name (`__Host-` over https, like the API)
+│   ├── public-paths.ts             The pages that open without a session (sign-in screens, robots.txt)
+│   ├── request-path.ts             The asked-for page, passed from proxy.ts to the guards as x-admin-path
+│   ├── browser-navigation.ts       A full page load (sign-out)
 │   ├── routes.ts                   Every admin route as a typed function: routes.games.edit(id)
 │   ├── navigation.ts               The sidebar definition: groups, items, icon, route, permission
 │   ├── permissions.ts              Permission names (from @zappyo/validation) and check helpers

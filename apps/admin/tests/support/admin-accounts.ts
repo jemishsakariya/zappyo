@@ -6,6 +6,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
+import type { BrowserContext } from '@playwright/test';
 import { Redis } from 'ioredis';
 import { Secret, TOTP } from 'otpauth';
 import pg from 'pg';
@@ -117,6 +118,11 @@ class ApiSession {
     return parsed;
   }
 
+  /** `zappyo_admin=<token>`, the cookie of the latest session. */
+  sessionCookie(): string {
+    return this.cookie;
+  }
+
   async refreshCsrf(): Promise<void> {
     const session = await this.call('GET', '/auth/session');
     this.csrfToken = readString(session, ['data', 'csrfToken']);
@@ -210,4 +216,24 @@ export async function createTestAdmin(options: TestAdminOptions = {}): Promise<T
     totpSecret: secret,
     recoveryCodes: Array.isArray(codes) ? codes.map(String) : [],
   };
+}
+
+/**
+ * Signs the admin in through the real API (password, then the next step's two-factor code) and puts the
+ * session cookie in the browser, so a test can start on a panel page. Uses the code of the next 30-second
+ * step, so call it once per admin per minute.
+ */
+export async function signInThroughApi(context: BrowserContext, admin: TestAdmin): Promise<void> {
+  if (admin.totpSecret === null) {
+    throw new Error('The test admin has no two-factor yet.');
+  }
+  await resetSignInLimits();
+  const api = new ApiSession();
+  await api.call('POST', '/auth/login', { email: admin.email, password: admin.password });
+  await api.refreshCsrf();
+  await api.call('POST', '/auth/totp/verify', { code: upcomingTotpCode(admin.totpSecret) });
+  const [name = '', value = ''] = api.sessionCookie().split('=');
+  await context.addCookies([
+    { name, value, url: ADMIN_TEST_ORIGIN, httpOnly: true, sameSite: 'Lax' },
+  ]);
 }

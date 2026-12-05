@@ -18,7 +18,8 @@ to build next. Code and `kyp` must always tell the same story.
 > report-only CSP, the site shell (header, sidebar, phone drawer, footer), and the 404, error and
 > placeholder home pages (P1-FE-01 to 12: every website step). Admin panel: the `apps/admin` skeleton
 > and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
-> challenge and the two-factor setup wizard (P1-AD-01 to 07). Next: route guards and the session (P1-AD-08).
+> challenge, the two-factor setup wizard, the route guards and sign-out (P1-AD-01 to 08). Next: session
+> expiry handling (P1-AD-09).
 
 ---
 

@@ -206,7 +206,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     new secret works at the next sign-in; Download saves the codes; axe clean in both themes; the page
     joins the security-header checks.
 
-- [ ] **P1-AD-08 — Route guards and session provider**
+- [x] **P1-AD-08 — Route guards and session provider**
   - **Do:** Add the three guard layers: request proxy (cookie present), `(panel)` layout (real session from
     the API; redirect to login or to enrolment), `requirePermission()` for pages. Provide the session (name,
     roles, permissions, CSRF token) to client components. Add sign-out.
@@ -218,6 +218,35 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     clears the cache.
   - **Tests:** end-to-end — signed-out visit redirects to login and returns after sign-in; an admin without
     two-factor only reaches the setup wizard; sign-out blocks the Back button from showing panel data.
+  - **Built (2026-12-05):** Layer 1 in `proxy.ts`: a path not in `lib/public-paths.ts` (the sign-in
+    screens, `robots.txt`, the health check) without the session cookie (`lib/session-cookie.ts`, the
+    API's `__Host-` rule) is redirected to `/login?next=<path>`; the proxy also passes the asked-for path
+    to the server in `x-admin-path` (`lib/request-path.ts`, always overwritten, `_rsc` dropped). Layer 2
+    in `services/session.server.ts`: `getAdminSession()` asks the API's `GET /v1/admin/auth/session` with
+    only the session cookie, once per request (React `cache`); `401` means signed out, any other failure
+    throws `SessionCheckError` (the error screen, never a silent sign-out); `requireAdminSession()` sends
+    a missing session to `/login`, `PENDING_TOTP` to `/login/two-factor` and `PENDING_ENROLMENT` to
+    `/two-factor/setup`, keeping `next`. `app/(panel)/layout.tsx` uses it, gives client components the
+    session through `SessionProvider` / `useAdminSession()` (which also hands the API client its CSRF
+    token) and has a minimal top bar with the name and Sign out until the shell (P1-AD-12). The
+    `(enrolment)` layout lets only a `PENDING_ENROLMENT` session stay and sends a full session on to its
+    `next`. `/` moved into `(panel)` (a welcome placeholder until P1-AD-20). Sign-out
+    (`SignOutButton`) ends the session on the server (and signs out here even if that fails), clears the
+    query cache and the CSRF token, and loads `/login` as a new page; `SessionProvider` reloads any page
+    the browser restores from its back-forward cache, so Back always meets the guards. **Plan change:**
+    `requirePermission()` is built in P1-AD-11, which lists it with the `/no-access` screen it redirects
+    to. A URL with no page renders the plain 404 screen after layer 1 (no panel data). Tests: unit —
+    public paths, cookie name, requested path, the session fetch (only the cookie sent; `401` is `null`;
+    `503`, bad shape and no answer throw), the step for each session state; component — the provider
+    gives the session and the CSRF token, reloads a restored page, refuses use outside the panel;
+    sign-out empties the cache and loads `/login`, also when the session had already ended; Playwright —
+    a signed-out visit returns to the page (with its query) after sign-in, the dashboard shows the admin,
+    an unknown cookie goes to sign-in, a `PENDING_TOTP` session is held at the code step, an admin
+    without two-factor only reaches the wizard, an enrolled admin is sent on from the wizard, sign-out
+    removes the cookie and ends the server session and Back shows sign-in, not panel data. The
+    security-header checks now run signed in (`signInThroughApi()` in the test fixture), and the setup
+    wizard's CSP check moved to its own spec. Desktop Chromium only here: Firefox and WebKit are not
+    installed in this environment; CI runs them (P1-PL-08).
 
 - [ ] **P1-AD-09 — Session expiry handling**
   - **Do:** Add the idle warning dialog with "Stay signed in", and the **Sign in again** dialog that opens on
@@ -241,7 +270,8 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 ### Permissions and layout
 
 - [ ] **P1-AD-11 — Permission helper**
-  - **Do:** Add `useCan`, `<Can>`, `requirePermission` and the `/no-access` screen. Import permission names
+  - **Do:** Add `useCan`, `<Can>`, `requirePermission` (built on `requireAdminSession()` from P1-AD-08)
+    and the `/no-access` screen. Import permission names
     from `@zappyo/validation`; do not retype them.
   - **Where:** `lib/permissions.ts`, `hooks/use-can.ts`, `components/feedback/no-access-state.tsx`,
     `app/(panel)/no-access/page.tsx`
@@ -385,6 +415,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-08 done: the guards, the session provider and sign-out. `requirePermission()` moves to P1-AD-11 with its `/no-access` screen. |
 | 2026-12-05 | P1-AD-07 done: the two-factor setup wizard. It lives in the `(enrolment)` route group so the panel guard cannot loop; qrcode installed. |
 | 2026-12-05 | P1-AD-06 done: the two-factor challenge. Verify now answers `200` with the recovery codes left. |
 | 2026-12-05 | P1-AD-05 done: the sign-in screen. No separate "account disabled" message: the API answers it like a wrong password. |

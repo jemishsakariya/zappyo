@@ -5,20 +5,22 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { watchForViolations } from './support/csp-watch';
 
-/** Screens checked: a panel page, the sign-in screen and an unknown URL (the 404 screen). */
-const SCREENS = [
-  '/',
-  '/login',
-  '/login/two-factor',
-  '/two-factor/setup',
-  '/a-page-that-does-not-exist',
-];
+/**
+ * Screens checked, signed in: a panel page, the sign-in screens and an unknown URL (the 404 screen). The
+ * setup wizard is checked in two-factor-setup.spec.ts, as it needs an admin without two-factor.
+ */
+const SCREENS = ['/', '/login', '/login/two-factor', '/a-page-that-does-not-exist'];
 
-test('every screen carries the security headers, noindex and no-store', async ({ request }) => {
+test.beforeEach(async ({ context }) => {
+  await signInThroughApi(context, await createTestAdmin());
+});
+
+test('every screen carries the security headers, noindex and no-store', async ({ page }) => {
   for (const path of SCREENS) {
-    const response = await request.get(path, { maxRedirects: 0 });
+    const response = await page.request.get(path, { maxRedirects: 0 });
     const headers = response.headers();
     expect(headers['content-type'], path).toContain('text/html');
 
@@ -45,10 +47,8 @@ test('every screen carries the security headers, noindex and no-store', async ({
   }
 });
 
-test('every response gets a new nonce, and the inline scripts carry it', async ({
-  page,
-  request,
-}) => {
+test('every response gets a new nonce, and the inline scripts carry it', async ({ page }) => {
+  const request = page.request;
   const nonceOf = (policy: string | undefined): string | undefined =>
     /'nonce-([^']+)'/.exec(policy ?? '')?.[1];
   const first = nonceOf((await request.get('/')).headers()['content-security-policy']);
@@ -101,8 +101,8 @@ test('another site cannot frame the panel', async ({ page, baseURL }) => {
   expect(await child.locator('html[data-theme]').count()).toBe(0);
 });
 
-test('robots.txt disallows everything and is also noindex', async ({ request }) => {
-  const response = await request.get('/robots.txt');
+test('robots.txt disallows everything and is also noindex', async ({ page }) => {
+  const response = await page.request.get('/robots.txt');
   expect(response.status()).toBe(200);
   expect(await response.text()).toMatch(/User-Agent: \*\s+Disallow: \//);
   expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow, noarchive');
