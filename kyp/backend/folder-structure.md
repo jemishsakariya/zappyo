@@ -27,6 +27,7 @@ apps/api/
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
 │   │   ├── audit/                 recordAuditLog() helper
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
+│   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
 │   │   └── openapi/               Swagger setup
 │   │

@@ -47,7 +47,8 @@ Redis never holds raw IP addresses or emails. Every `/v1/admin/` route counts ag
 other `/v1/` route against `global-public`; a route adds its own bucket with `config: { rateLimit: '<bucket>' }`.
 When Redis cannot be reached, `admin-login`, `player-login`, `register`, `password-reset`, `contact`,
 `game-report`, `submission-create` and `email-resend` refuse the request (`503 SERVICE_UNAVAILABLE`); the
-others let it through. Until sessions exist (P1-BE-12), `global-admin` is keyed by IP.
+others let it through. `global-admin` counts per session when the request carries the admin session cookie (the token is hashed
+before it reaches Redis) and per IP otherwise; route buckets such as `admin-login` count per IP.
 
 | Bucket | Applies to | Limit | Key |
 |---|---|---|---|

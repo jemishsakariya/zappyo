@@ -6,6 +6,8 @@ import { ConfigError, parseConfig } from './config.js';
 const REQUIRED = {
   DATABASE_URL: 'postgresql://user:password@localhost:5432/zappyo',
   REDIS_URL: 'redis://localhost:6379',
+  WEB_ORIGIN: 'http://localhost:3000',
+  ADMIN_ORIGIN: 'http://localhost:3001',
   ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111',
 };
 
@@ -20,6 +22,8 @@ describe('parseConfig', () => {
       DATABASE_URL: 'postgresql://user:password@db:5432/zappyo',
       DATABASE_POOL_MAX: '20',
       REDIS_URL: 'rediss://cache:6380',
+      WEB_ORIGIN: 'https://zappyo.games',
+      ADMIN_ORIGIN: 'https://admin.zappyo.games',
       ENCRYPTION_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       ENCRYPTION_KEY_VERSION: '3',
       ENCRYPTION_KEYS_PREVIOUS:
@@ -34,6 +38,8 @@ describe('parseConfig', () => {
       docs: { enabled: false },
       database: { url: 'postgresql://user:password@db:5432/zappyo', poolMax: 20 },
       redis: { url: 'rediss://cache:6380' },
+      sites: { webOrigin: 'https://zappyo.games', adminOrigin: 'https://admin.zappyo.games' },
+      cookies: { adminSecure: true, webSecure: true },
       encryption: {
         current: {
           version: 3,
@@ -75,7 +81,19 @@ describe('parseConfig', () => {
     expect(() => parseConfig({})).toThrow(/ENCRYPTION_KEY: is required/);
   });
 
+  it('uses plain cookies over http (local development)', () => {
+    expect(parseConfig(REQUIRED).cookies).toEqual({ adminSecure: false, webSecure: false });
+  });
+
+  it('refuses http origins in production', () => {
+    expect(() => parseConfig({ ...REQUIRED, NODE_ENV: 'production' })).toThrow(
+      /WEB_ORIGIN: must use https in production[\s\S]*ADMIN_ORIGIN/,
+    );
+  });
+
   it.each([
+    ['ADMIN_ORIGIN', 'https://admin.zappyo.games/'],
+    ['WEB_ORIGIN', 'zappyo.games'],
     ['ENCRYPTION_KEY', 'too-short'],
     ['ENCRYPTION_KEYS_PREVIOUS', 'no-version-here'],
     ['ENCRYPTION_KEY_VERSION', '0'],

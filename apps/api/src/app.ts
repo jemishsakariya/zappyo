@@ -3,6 +3,7 @@
  * call it with their own config and logger. Building the app never opens a network port; `listen()`
  * (main.ts) or `inject()` (tests) finishes loading it.
  */
+import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
@@ -12,6 +13,8 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Logger } from 'pino';
 
+import { registerAdminGuard } from './common/auth/permission-guard.js';
+import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import type { ZappyoApp } from './common/http/app-types.js';
@@ -22,7 +25,9 @@ import { registerOpenApi } from './common/openapi/openapi.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './common/rate-limit/buckets.js';
 import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
 import { createRateLimiter } from './common/rate-limit/rate-limiter.js';
+import { systemClock, type Clock } from './common/time/clock.js';
 import type { Config } from './config/config.js';
+import { createAdminAuthModule } from './modules/admin-auth/index.js';
 import { healthModule } from './modules/health/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
@@ -35,6 +40,8 @@ export interface AppDependencies {
   redisKeys?: RedisKeys;
   /** Rate-limit numbers. Defaults to kyp/backend/security.md section 2; tests pass smaller ones. */
   rateLimits?: RateLimitRules;
+  /** The current time. Tests pass a manual clock to move time forward. */
+  clock?: Clock;
 }
 
 export async function buildApp({
@@ -44,6 +51,7 @@ export async function buildApp({
   redis,
   redisKeys = createRedisKeys(config.environment),
   rateLimits = DEFAULT_RATE_LIMITS,
+  clock = systemClock,
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -62,10 +70,29 @@ export async function buildApp({
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
   registerResponseHeaders(app);
-  registerRateLimits(app, createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger }));
+  await app.register(fastifyCookie);
+  const adminCookie = adminSessionCookie(config.cookies.adminSecure);
+  registerRateLimits(
+    app,
+    createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger }),
+    {
+      adminCookieName: adminCookie.name,
+    },
+  );
   await registerOpenApi(app, { serveUi: config.docs.enabled });
 
+  const adminAuth = createAdminAuthModule({
+    database,
+    redis,
+    redisKeys,
+    logger,
+    clock,
+    cookie: adminCookie,
+  });
+  registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
+
   healthModule(app, { database, redis });
+  adminAuth.registerRoutes(app);
 
   return app;
 }

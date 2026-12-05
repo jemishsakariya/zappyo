@@ -26,17 +26,32 @@ function globalBucketOf(request: FastifyRequest): RateLimitBucket | null {
   return null;
 }
 
-export function registerRateLimits(app: FastifyInstance, rateLimiter: RateLimiter): void {
+export interface RateLimitHookOptions {
+  /** Name of the admin session cookie: `global-admin` counts per session when one is sent. */
+  adminCookieName: string;
+}
+
+/** Register after the cookie plugin, so `request.cookies` is filled. */
+export function registerRateLimits(
+  app: FastifyInstance,
+  rateLimiter: RateLimiter,
+  { adminCookieName }: RateLimitHookOptions,
+): void {
   app.addHook('onRequest', async (request) => {
-    // Keyed by IP until sessions exist; global-admin moves to the session in P1-BE-12.
-    const subject = `ip:${request.ip}`;
+    const ipSubject = `ip:${request.ip}`;
     const globalBucket = globalBucketOf(request);
     if (globalBucket !== null) {
+      // The rate limiter hashes the subject, so the session token never reaches Redis.
+      const sessionToken = request.cookies[adminCookieName];
+      const subject =
+        globalBucket === 'global-admin' && sessionToken !== undefined
+          ? `session:${sessionToken}`
+          : ipSubject;
       await rateLimiter.consume(globalBucket, subject);
     }
     const routeBucket = request.routeOptions.config.rateLimit;
     if (routeBucket !== undefined) {
-      await rateLimiter.consume(routeBucket, subject);
+      await rateLimiter.consume(routeBucket, ipSubject);
     }
   });
 }

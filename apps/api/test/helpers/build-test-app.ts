@@ -12,6 +12,7 @@ import type { RedisClient, RedisKeys } from '../../src/common/cache/redis.js';
 import type { ZappyoApp } from '../../src/common/http/app-types.js';
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { RateLimitRules } from '../../src/common/rate-limit/buckets.js';
+import type { Clock } from '../../src/common/time/clock.js';
 import { parseConfig } from '../../src/config/config.js';
 import { createUnreachableRedis } from './test-redis.js';
 
@@ -23,6 +24,10 @@ export type LogLine = z.infer<typeof LogLineSchema>;
  * connects only on the first query, so building the app costs nothing.
  */
 const UNUSED_DATABASE_URL = 'postgresql://unused:unused@127.0.0.1:1/unused';
+
+/** Over https, so tests see the real `__Host-` cookies and `Secure` flag. */
+export const TEST_WEB_ORIGIN = 'https://zappyo.test';
+export const TEST_ADMIN_ORIGIN = 'https://admin.zappyo.test';
 
 /** A fixed key for tests only. */
 const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
@@ -36,6 +41,8 @@ export interface TestAppOptions {
   redis?: { client: RedisClient; keys: RedisKeys };
   /** Smaller rate limits for a test. */
   rateLimits?: RateLimitRules;
+  /** A manual clock (`createManualClock`) for tests that move time forward. */
+  clock?: Clock;
 }
 
 export interface TestApp {
@@ -51,12 +58,15 @@ export async function buildTestApp({
   database,
   redis,
   rateLimits,
+  clock,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'info',
     DATABASE_URL: UNUSED_DATABASE_URL,
     REDIS_URL: 'redis://127.0.0.1:1',
+    WEB_ORIGIN: TEST_WEB_ORIGIN,
+    ADMIN_ORIGIN: TEST_ADMIN_ORIGIN,
     ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
     ...environment,
   });
@@ -77,6 +87,7 @@ export async function buildTestApp({
     redis: redis?.client ?? ownRedis ?? createUnreachableRedis(),
     ...(redis === undefined ? {} : { redisKeys: redis.keys }),
     ...(rateLimits === undefined ? {} : { rateLimits }),
+    ...(clock === undefined ? {} : { clock }),
   });
   return {
     app,

@@ -180,7 +180,7 @@ Garage through one package. No game features yet. Everything later phases build 
     permission added to its roles, removed permission reported, soft-deleted email reusable, invite stored
     hashed and replaced on re-run, nothing changed once a password is set, factories.
 
-- [ ] **P1-BE-12 — Login, sessions and the session plugin**
+- [x] **P1-BE-12 — Login, sessions and the session plugin**
   - **Do:** `POST /v1/admin/auth/login`, `GET …/session`, `POST …/logout`, session list and revoke. Hashed
     token in Postgres, short Redis copy, `__Host-zappyo_admin` cookie (dev variant without prefix), idle and
     absolute timeouts, `adminSession` plugin that loads the admin and permission set.
@@ -190,6 +190,15 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Tests:** integration — correct and wrong password; same body for unknown email and wrong password;
     cookie flags; idle expiry and absolute expiry (fake clock); revoked session refused immediately; Redis
     down still authenticates from Postgres; raw token is not in the database.
+  - **Built (2026-12-05):** `modules/admin-auth/` (sessions repository and service with a 60-second Redis
+    copy, login with a dummy hash for unknown emails and re-hash on old parameters, routes),
+    `common/auth/` (cookie helper, CSRF token derivation, the route guard with `public`, `any-session`,
+    `authenticated` and permission values — the permission check itself is tested with P1-BE-16),
+    `common/time/clock.ts` (manual clock for tests), `@zappyo/validation` admin-auth schemas and the error
+    code `INVALID_CREDENTIALS`. New API variables `WEB_ORIGIN` and `ADMIN_ORIGIN` (https required in
+    production; http gives the dev cookie). `global-admin` now counts per session. Tests: all listed above,
+    plus pending lifetime (10 minutes), another admin's session (404), disabled admin refused, pending
+    session gets `TOTP_REQUIRED`, cookie without the prefix ignored, factory `createAdminSession()`.
 
 - [ ] **P1-BE-13 — CSRF protection**
   - **Do:** `Origin` check and `X-CSRF-Token` check on every state-changing request with a session. Token
@@ -224,7 +233,8 @@ Garage through one package. No game features yet. Everything later phases build 
 
 - [ ] **P1-BE-16 — Permission guard**
   - **Do:** Guard that reads `config.permission` on each route. `authenticated` marker for own-account
-    routes. Startup check that every `/v1/admin/` route declares a permission.
+    routes. Startup check that every `/v1/admin/` route declares a permission. (The guard itself was built
+    with P1-BE-12, because the session routes need it; this step adds the startup check and its tests.)
   - **Where:** `apps/api/src/common/auth/permission-guard.ts`.
   - **Depends on:** P1-BE-12.
   - **Done when:** the API refuses to start if an admin route has no permission.
@@ -353,6 +363,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-12 done: admin login, sessions, cookie, logout, my sessions, the route guard; `global-admin` per session. |
 | 2026-12-05 | P1-BE-11 done: admin account tables, permission and role seed, first Super Admin invite, factories. Decision BE-0008. New variables `WEB_ORIGIN`, `ADMIN_ORIGIN`, `SEED_ADMIN_EMAIL`. The permission list lives in `@zappyo/validation` instead of `prisma/seed/permissions.ts`, so the API and admin panel share it. |
 | 2026-12-05 | P1-BE-10 done: crypto helpers in `common/crypto/` and a lint rule that keeps crypto there. New required variable `ENCRYPTION_KEY`. |
 | 2026-12-05 | P1-BE-09 done: Redis client and key builder, cache helper, rate limiting with named buckets. Ready check now includes Redis. `REDIS_URL` is required by the API config. |

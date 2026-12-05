@@ -1,0 +1,54 @@
+/**
+ * Contracts of the admin sign-in routes `/v1/admin/auth/…` (kyp/backend/api-design.md, admin auth).
+ */
+import { z } from 'zod';
+
+import { EmailSchema } from '../common/email.js';
+import { IdSchema } from '../common/ids.js';
+import { PermissionKeySchema } from '../permissions/permissions.js';
+
+/** Passwords are limited to 128 characters (kyp/backend/auth-and-permissions.md section 2). */
+export const PASSWORD_MAX_LENGTH = 128;
+
+export const AdminLoginBodySchema = z.object({
+  email: EmailSchema,
+  password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
+});
+
+/** What the admin must do after a correct password: every admin needs two-factor. */
+export const AdminLoginNextStepSchema = z.enum(['ENROL_TOTP', 'VERIFY_TOTP']);
+
+export const AdminLoginResultSchema = z.object({ next: AdminLoginNextStepSchema });
+
+export const AdminSessionStateSchema = z.enum(['PENDING_ENROLMENT', 'PENDING_TOTP', 'ACTIVE']);
+
+/** `GET /v1/admin/auth/session`: who is signed in, what they may do and the CSRF token for changes. */
+export const AdminCurrentSessionSchema = z.object({
+  admin: z.object({ id: IdSchema, email: z.string(), displayName: z.string() }),
+  state: AdminSessionStateSchema,
+  roles: z.array(z.object({ key: z.string(), name: z.string() })),
+  permissions: z.array(PermissionKeySchema),
+  /** Send it back in the `X-CSRF-Token` header of every POST, PATCH, PUT and DELETE. */
+  csrfToken: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+
+/** One of my sessions, in `GET /v1/admin/auth/sessions`. */
+export const AdminSessionSummarySchema = z.object({
+  id: IdSchema,
+  state: AdminSessionStateSchema,
+  userAgent: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  isCurrent: z.boolean(),
+});
+
+export const AdminSessionParamsSchema = z.object({ sessionId: IdSchema });
+
+export type AdminLoginBody = z.infer<typeof AdminLoginBodySchema>;
+export type AdminLoginNextStep = z.infer<typeof AdminLoginNextStepSchema>;
+export type AdminLoginResult = z.infer<typeof AdminLoginResultSchema>;
+export type AdminSessionState = z.infer<typeof AdminSessionStateSchema>;
+export type AdminCurrentSession = z.infer<typeof AdminCurrentSessionSchema>;
+export type AdminSessionSummary = z.infer<typeof AdminSessionSummarySchema>;

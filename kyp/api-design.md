@@ -102,7 +102,7 @@ Rules:
 | Code | When |
 |---|---|
 | `400` | The request is malformed or fails validation (`VALIDATION_ERROR`). |
-| `401` | Not logged in, or the session expired (`UNAUTHENTICATED`). |
+| `401` | Not logged in, or the session expired (`UNAUTHENTICATED`); two-factor not done yet (`TOTP_REQUIRED`); wrong email or password at login (`INVALID_CREDENTIALS`). |
 | `403` | Logged in but not allowed (`FORBIDDEN`), or the CSRF check failed (`CSRF_FAILED`). |
 | `404` | Does not exist, or is not visible to this caller. |
 | `409` | Conflicts with the current state: duplicate slug, publishing an already-published game, an out-of-date edit. |

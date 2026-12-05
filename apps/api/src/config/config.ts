@@ -55,6 +55,16 @@ const previousEncryptionKeys = commaSeparatedList.transform((entries, context) =
   }),
 );
 
+/** `https://admin.zappyo.games` — scheme, host and optional port; no path. */
+const origin = z.string({ error: 'is required' }).refine((value) => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+  } catch {
+    return false;
+  }
+}, 'must be an origin such as https://admin.zappyo.games (no path, no trailing slash)');
+
 const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
@@ -70,6 +80,8 @@ const EnvironmentSchema = z.object({
   REDIS_URL: z
     .string({ error: 'is required' })
     .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
+  WEB_ORIGIN: origin,
+  ADMIN_ORIGIN: origin,
   ENCRYPTION_KEY: encryptionKeyHex,
   ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ENCRYPTION_KEYS_PREVIOUS: previousEncryptionKeys,
@@ -91,6 +103,13 @@ export interface Config {
   readonly docs: { readonly enabled: boolean };
   readonly database: { readonly url: string; readonly poolMax: number };
   readonly redis: { readonly url: string };
+  /** The two sites browsers use. State-changing requests must come from one of them (CSRF). */
+  readonly sites: { readonly webOrigin: string; readonly adminOrigin: string };
+  /**
+   * Session cookies: `Secure` with the `__Host-` prefix when the site is served over https; plain
+   * names over http, which only local development uses (kyp/backend/auth-and-permissions.md section 4).
+   */
+  readonly cookies: { readonly adminSecure: boolean; readonly webSecure: boolean };
   /** Keys for secrets stored in the database (kyp/backend/security.md section 5), as hex. */
   readonly encryption: {
     readonly current: { readonly version: number; readonly keyHex: string };
@@ -132,6 +151,14 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
   }
   const env = result.data;
   const isProduction = env.NODE_ENV === 'production';
+  const httpOrigins = (['WEB_ORIGIN', 'ADMIN_ORIGIN'] as const).filter((name) =>
+    env[name].startsWith('http:'),
+  );
+  if (isProduction && httpOrigins.length > 0) {
+    throw new ConfigError(
+      httpOrigins.map((variable) => ({ variable, message: 'must use https in production' })),
+    );
+  }
 
   return deepFreeze({
     environment: env.NODE_ENV,
@@ -141,6 +168,11 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     docs: { enabled: !isProduction },
     database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
     redis: { url: env.REDIS_URL },
+    sites: { webOrigin: env.WEB_ORIGIN, adminOrigin: env.ADMIN_ORIGIN },
+    cookies: {
+      adminSecure: env.ADMIN_ORIGIN.startsWith('https:'),
+      webSecure: env.WEB_ORIGIN.startsWith('https:'),
+    },
     encryption: {
       current: { version: env.ENCRYPTION_KEY_VERSION, keyHex: env.ENCRYPTION_KEY },
       previous: env.ENCRYPTION_KEYS_PREVIOUS,

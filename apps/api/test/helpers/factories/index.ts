@@ -5,3 +5,8 @@ export {
   type CreatedAdminUser,
 } from './admin-users.js';
 export { createRole, type CreateRoleOptions, type CreatedRole } from './roles.js';
+export {
+  createAdminSession,
+  type CreateAdminSessionOptions,
+  type CreatedAdminSession,
+} from './admin-sessions.js';

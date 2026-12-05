@@ -5,6 +5,7 @@ import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 
 import { buildTestApp } from '#test/helpers/build-test-app.js';
+import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
 import { RateLimitedError } from '../errors/index.js';
@@ -12,6 +13,8 @@ import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './buckets.js';
 import { createRateLimiter } from './rate-limiter.js';
 
 const redis = useTestRedis();
+// The admin guard looks the session cookie up in the database.
+const database = useTestDatabase();
 
 const SMALL_LIMITS: RateLimitRules = {
   ...DEFAULT_RATE_LIMITS,
@@ -90,6 +93,33 @@ describe('rate limits on routes', () => {
     expect(refused.statusCode).toBe(429);
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
     expect(ErrorBodySchema.parse(refused.json()).error.code).toBe('RATE_LIMITED');
+    await testApp.close();
+  });
+
+  it('counts global-admin per session when a session cookie is sent, and per IP otherwise', async () => {
+    const limits: RateLimitRules = {
+      ...SMALL_LIMITS,
+      'global-admin': { limit: 1, windowSeconds: 60, failClosed: false },
+    };
+    const testApp = await buildTestApp({ redis, database: database.client, rateLimits: limits });
+    testApp.app.get('/v1/admin/test/ping', { config: { permission: 'public' } }, () => ({
+      ok: true,
+    }));
+    const remoteAddress = '192.0.2.20';
+    const asSession = (token: string) =>
+      testApp.app.inject({
+        url: '/v1/admin/test/ping',
+        remoteAddress,
+        cookies: { '__Host-zappyo_admin': token },
+      });
+
+    const sessionA = [await asSession('a'.repeat(43)), await asSession('a'.repeat(43))];
+    const sessionB = await asSession('b'.repeat(43));
+    const noCookie = await testApp.app.inject({ url: '/v1/admin/test/ping', remoteAddress });
+
+    expect(sessionA.map((response) => response.statusCode)).toEqual([200, 429]);
+    expect(sessionB.statusCode).toBe(200);
+    expect(noCookie.statusCode).toBe(200);
     await testApp.close();
   });
 

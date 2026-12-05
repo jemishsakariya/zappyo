@@ -4,7 +4,9 @@ How people log in, how sessions work, and how the API decides who may do what. W
 ([decision 0007](../decisions/0007-self-built-session-auth.md)). Cross-cutting rules are in
 [../security.md](../security.md) and [../api-design.md](../api-design.md).
 
-> **Status:** planned. Built in Phase 1 (admins) and Phase 3 (players).
+> **Status:** being built in Phase 1 (admins); players in Phase 3. Built so far: admin login, sessions (Postgres
+> with a Redis copy), the session cookie, logout, my sessions, and the admin route guard
+> (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`).
 
 ## 1. Two kinds of account, fully separate
 
@@ -71,6 +73,8 @@ Set-Cookie: __Host-zappyo_admin=<token>; Path=/; Secure; HttpOnly; SameSite=Lax
   ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
 - We never set a cookie with a `Domain` attribute. The API reads only its own cookie names and ignores
   every other cookie.
+- The admin cookie value is the 43-character base64url token; anything else is ignored without a lookup.
+  The cookie's `Max-Age` is the time left until the session's `expires_at`.
 - In local development over plain `http://localhost`, the cookie name drops the `__Host-` prefix and the
   `Secure` flag. This is the only difference and is controlled by one config value.
 
@@ -81,7 +85,9 @@ For every `POST`, `PATCH`, `PUT`, `DELETE` that carries a session cookie:
 1. The `Origin` header must equal the site's own origin (from config). A missing or different origin is
    refused.
 2. The `X-CSRF-Token` header must match the token tied to the session. The client gets the token from
-   `GET …/auth/session`. Only its hash is stored.
+   `GET …/auth/session`. Only its hash is stored. The token is derived from the raw session token
+   (`sha256("zappyo-csrf:" + token)`), so the server can return it on every session read and every open tab
+   shares it; a page that cannot read the HTTP-only cookie cannot compute it.
 
 Requests with no session (login, registration, contact form, submissions) cannot carry a session token, so
 they rely on the `Origin` check, rate limiting and the bot check. (`SameSite=Lax` adds nothing against game
@@ -249,6 +255,12 @@ app.post('/v1/admin/games/:gameId/publish', {
   permission set (cached with the session) must contain the route's permission. Otherwise `403 FORBIDDEN`.
 - Routes any logged-in admin may use (own session, own password) set `config: { permission: 'authenticated' }`.
   This is a deliberate marker, not a missing value.
+- Two more markers: `'any-session'` for routes a session still waiting for two-factor may call (session
+  read, logout, the two-factor routes) and `'public'` for routes with no session at all (login, forgot and
+  reset password). Without a session the guard answers `401 UNAUTHENTICATED`; a session that has not passed
+  two-factor gets `401 TOTP_REQUIRED` on any other route; a missing permission is `403 FORBIDDEN`.
+- The guard lives in `common/auth/permission-guard.ts` and puts the checked session on
+  `request.adminSession`.
 - At startup the API walks every `/v1/admin/` route. If one has no `config.permission`, the process refuses
   to start. A test checks the same thing.
 - Checks happen in the API, always. Hiding a button in the admin panel is only for comfort.
