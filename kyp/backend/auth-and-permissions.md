@@ -299,12 +299,15 @@ permissions but cannot be deleted. Super Admin always has every permission, and 
 
 - **No gaining power through `admin-users.manage`:** an admin can give or take away only roles (and put
   into or take out of a role only permissions) that they hold themselves, and can manage (edit, disable,
-  enable, reset two-factor) only admins whose permissions they hold. Super Admins hold everything.
+  enable, reset two-factor, sign out everywhere, send a reset link) only admins whose permissions they
+  hold. Super Admins hold everything.
 - **The last Super Admin:** a change that would leave no active Super Admin who can sign in (active, not
   deleted, password set) is refused with `LAST_SUPER_ADMIN`. The check locks the Super Admin role row
   (`SELECT … FOR UPDATE`) so two requests cannot each remove a different one.
-- Nobody can disable their own account or reset their own two-factor (they turn it off, or set it up again,
-  on My account).
+- Nobody can disable their own account, reset their own two-factor, sign themselves out everywhere or send
+  themselves a reset link from the admin users screen: My account has their own tools for that.
+- A manager can send another admin the same 30-minute reset link "Forgot password" sends (only to an active
+  admin with a password), and end every session of that admin (a lost or shared device).
 - A role change, a disable or a two-factor reset ends every session of that admin after the change is
   saved. A change to a role's permissions keeps sessions open but drops their cached copies, so every
   holder's next request uses the new permissions.

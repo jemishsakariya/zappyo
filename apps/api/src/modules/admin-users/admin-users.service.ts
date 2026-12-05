@@ -1,11 +1,12 @@
 /**
- * Admin accounts: list, invite, change name, roles and status, reset two-factor
- * (kyp/backend/auth-and-permissions.md sections 9 and 10).
+ * Admin accounts: list, invite, change name, roles and status, reset two-factor, end every session, send
+ * a password reset link (kyp/backend/auth-and-permissions.md sections 9 and 10).
  *
  * Rules:
  * - An admin can manage only accounts whose permissions they hold, and give or take away only roles whose
  *   permissions they hold (`permissionsMissing`). Super Admins hold everything.
- * - Nobody can disable their own account or reset their own two-factor.
+ * - Nobody can disable their own account, reset their own two-factor, end all their own sessions from here
+ *   or send themselves a reset link: My account has their own tools for that.
  * - At least one Super Admin who can sign in always remains (`LAST_SUPER_ADMIN`).
  * - A role or status change, and a two-factor reset, end every session of that admin after the change is
  *   saved, so the next request uses the new rights.
@@ -42,7 +43,7 @@ import {
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
-import type { AdminSessionService } from '../admin-auth/index.js';
+import { RESET_LINK_LIFETIME_MS, type AdminSessionService } from '../admin-auth/index.js';
 import { permissionKeysOf, toAdminUser } from './admin-users.mapper.js';
 import type { AdminUserRow, AdminUsersRepository, Database } from './admin-users.repository.js';
 import { adminStatusOf, listChanges, permissionsMissing } from './admin-users.rules.js';
@@ -79,6 +80,18 @@ export interface AdminUsersService {
   ): Promise<AdminUser>;
   /** A new invite link for an admin who has not set a password yet; the old link stops working. */
   resendInvite(
+    actor: AdminSessionContext,
+    adminUserId: string,
+    context: RequestContext,
+  ): Promise<AdminUser>;
+  /** Ends every session of the admin, on every device (a lost laptop). */
+  endSessions(
+    actor: AdminSessionContext,
+    adminUserId: string,
+    context: RequestContext,
+  ): Promise<AdminUser>;
+  /** Emails a 30-minute link to set a new password; older unused links stop working. */
+  sendPasswordReset(
     actor: AdminSessionContext,
     adminUserId: string,
     context: RequestContext,
@@ -132,8 +145,9 @@ export function createAdminUsersService({
   ): Promise<SendEmailPayload> {
     const token = generateToken();
     const expiresAt = new Date(clock.now().getTime() + INVITE_LIFETIME_MS);
-    const invite = await repository.replaceInvite(transaction, {
+    const invite = await repository.replaceToken(transaction, {
       adminUserId: admin.id,
+      purpose: 'INVITE',
       tokenHash: sha256Hex(token),
       expiresAt,
     });
@@ -149,6 +163,39 @@ export function createAdminUsersService({
         expiresAt: expiresAt.toISOString(),
       },
     };
+  }
+
+  /** Like the "forgot password" link, but asked for by another admin. */
+  async function createPasswordReset(
+    transaction: Transaction,
+    admin: AdminUserRow,
+  ): Promise<SendEmailPayload> {
+    const token = generateToken();
+    const expiresAt = new Date(clock.now().getTime() + RESET_LINK_LIFETIME_MS);
+    const reset = await repository.replaceToken(transaction, {
+      adminUserId: admin.id,
+      purpose: 'PASSWORD_RESET',
+      tokenHash: sha256Hex(token),
+      expiresAt,
+    });
+    const resetUrl = new URL('/reset-password', adminOrigin);
+    resetUrl.searchParams.set('token', token);
+    return {
+      template: 'admin-password-reset',
+      to: admin.email,
+      dedupeKey: `admin-password-reset:${reset.id}`,
+      variables: {
+        displayName: admin.displayName,
+        resetUrl: resetUrl.toString(),
+        expiresAt: expiresAt.toISOString(),
+      },
+    };
+  }
+
+  function refuseSelf(actor: AdminSessionContext, adminUserId: string, message: string): void {
+    if (adminUserId === actor.adminUserId) {
+      throw new BusinessRuleError('BUSINESS_RULE_FAILED', message);
+    }
   }
 
   async function loadAdmin(client: Database, adminUserId: string): Promise<AdminUserRow> {
@@ -359,12 +406,7 @@ export function createAdminUsersService({
     },
 
     async resetTwoFactor(actor, adminUserId, context) {
-      if (adminUserId === actor.adminUserId) {
-        throw new BusinessRuleError(
-          'BUSINESS_RULE_FAILED',
-          'Use your own two-factor settings to move to a new device.',
-        );
-      }
+      refuseSelf(actor, adminUserId, 'Use your own two-factor settings to move to a new device.');
       const after = await runInTransaction(database, async (transaction) => {
         const before = await loadAdmin(transaction, adminUserId);
         await requireCanManage(transaction, actor, before);
@@ -412,6 +454,58 @@ export function createAdminUsersService({
       });
       // Here the admin asked for the email, so a queue failure is their answer (503).
       await emailOutbox.send(inviteEmail, { requestId: context.requestId });
+      return toAdminUser(admin);
+    },
+
+    async endSessions(actor, adminUserId, context) {
+      refuseSelf(actor, adminUserId, 'Use My account to end your own sessions.');
+      const admin = await runInTransaction(database, async (transaction) => {
+        const found = await loadAdmin(transaction, adminUserId);
+        await requireCanManage(transaction, actor, found);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'admin_users.sessions_ended',
+            entityType: 'admin_user',
+            entityId: adminUserId,
+            summary: `Signed ${found.displayName} out everywhere`,
+            context,
+          },
+          transaction,
+        );
+        return found;
+      });
+      await sessions.endAllOf(adminUserId);
+      return toAdminUser(admin);
+    },
+
+    async sendPasswordReset(actor, adminUserId, context) {
+      refuseSelf(actor, adminUserId, 'Use My account to change your own password.');
+      const { admin, resetEmail } = await runInTransaction(database, async (transaction) => {
+        const found = await loadAdmin(transaction, adminUserId);
+        await requireCanManage(transaction, actor, found);
+        if (adminStatusOf(found) !== 'ACTIVE') {
+          throw new BusinessRuleError(
+            'BUSINESS_RULE_FAILED',
+            'Only an active admin who has set a password can get a reset link. Send an invite instead.',
+          );
+        }
+        const email = await createPasswordReset(transaction, found);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'admin_users.password_reset_sent',
+            entityType: 'admin_user',
+            entityId: adminUserId,
+            summary: `Sent a password reset link to ${found.displayName}`,
+            context,
+          },
+          transaction,
+        );
+        return { admin: found, resetEmail: email };
+      });
+      // The admin asked for the email, so a queue failure is their answer (503).
+      await emailOutbox.send(resetEmail, { requestId: context.requestId });
       return toAdminUser(admin);
     },
   };

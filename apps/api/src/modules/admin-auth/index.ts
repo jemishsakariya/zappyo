@@ -107,3 +107,4 @@ export function createAdminAuthModule({
 
 export type { AdminSessionService } from './admin-sessions.service.js';
 export { DEFAULT_LOCKOUT_POLICY, type LockoutPolicy } from './lockout.js';
+export { RESET_LINK_LIFETIME_MS } from './password.service.js';

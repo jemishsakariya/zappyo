@@ -9,7 +9,8 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { sha256Hex } from '#src/common/crypto/index.js';
-import { ADMIN_COOKIE } from '#test/helpers/admin-requests.js';
+import { ServiceUnavailableError } from '#src/common/errors/index.js';
+import { ADMIN_COOKIE, ADMIN_ORIGIN_HEADER } from '#test/helpers/admin-requests.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import { createAdminSession, createAdminUser } from '#test/helpers/factories/index.js';
 import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.js';
@@ -485,6 +486,150 @@ describe('resending an invite', () => {
     expect(
       testApp.logLines.some((line) => line.level === 'error' && line.adminUserId === invited.id),
     ).toBe(true);
+    await testApp.close();
+  });
+});
+
+describe('signing an admin out everywhere', () => {
+  it('ends every session of the admin and is audit-logged', async () => {
+    const testApp = await adminApp();
+    const actor = await superAdmin();
+    const target = await createAdminUser(database.client, { roleKeys: ['game-manager'] });
+    await createAdminSession(database.client, target.id);
+    await createAdminSession(database.client, target.id);
+
+    const response = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/admin-users/${target.id}/end-sessions`,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(AdminBody.parse(response.json()).data.id).toBe(target.id);
+    expect(
+      await database.client.adminSession.count({
+        where: { adminUserId: target.id, revokedAt: null },
+      }),
+    ).toBe(0);
+    expect(
+      await database.client.adminSession.count({
+        where: { adminUserId: actor.adminUserId, revokedAt: null },
+      }),
+    ).toBe(1);
+    expect(
+      await database.client.auditLog.count({
+        where: { action: 'admin_users.sessions_ended', entityId: target.id },
+      }),
+    ).toBe(1);
+    await testApp.close();
+  });
+
+  it('refuses your own account and an admin with more permissions', async () => {
+    const testApp = await adminApp();
+    const actor = await loginAsAdmin(database.client, {
+      permissions: ['admin-users.manage', 'games.view'],
+    });
+    const own = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/admin-users/${actor.adminUserId}/end-sessions`,
+    );
+    expect(own.statusCode).toBe(422);
+    expect(errorCode(own)).toBe('BUSINESS_RULE_FAILED');
+
+    const stronger = await createAdminUser(database.client, { roleKeys: ['administrator'] });
+    const response = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/admin-users/${stronger.id}/end-sessions`,
+    );
+    expect(response.statusCode).toBe(403);
+    await testApp.close();
+  });
+});
+
+describe('sending a password reset link', () => {
+  it('emails a 30-minute link that sets a new password, and is audit-logged', async () => {
+    const testApp = await adminApp();
+    const actor = await superAdmin();
+    const target = await createAdminUser(database.client, { roleKeys: ['game-manager'] });
+
+    const response = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/admin-users/${target.id}/send-password-reset`,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(testApp.emails).toHaveLength(1);
+    const email = testApp.emails[0];
+    if (email?.template !== 'admin-password-reset') {
+      throw new Error('No reset email was queued.');
+    }
+    expect(email.to).toBe(target.email);
+    const token = new URL(email.variables.resetUrl).searchParams.get('token') ?? '';
+    const stored = await database.client.adminAuthToken.findFirstOrThrow({
+      where: { adminUserId: target.id, purpose: 'PASSWORD_RESET' },
+    });
+    expect(stored.tokenHash).toBe(sha256Hex(token));
+    const lifetimeMinutes = (stored.expiresAt.getTime() - stored.createdAt.getTime()) / 60_000;
+    expect(Math.round(lifetimeMinutes)).toBe(30);
+
+    const reset = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/admin/auth/password/reset',
+      headers: ADMIN_ORIGIN_HEADER,
+      payload: { token, password: 'a brand new long password 42' },
+    });
+    expect(reset.statusCode).toBe(204);
+    expect(
+      await database.client.auditLog.count({
+        where: { action: 'admin_users.password_reset_sent', entityId: target.id },
+      }),
+    ).toBe(1);
+    await testApp.close();
+  });
+
+  it('refuses your own account, an invited admin and a disabled one', async () => {
+    const testApp = await adminApp();
+    const actor = await superAdmin();
+    const invited = await createAdminUser(database.client, { password: null });
+    const disabled = await createAdminUser(database.client, { isActive: false });
+
+    for (const adminUserId of [actor.adminUserId, invited.id, disabled.id]) {
+      const response = await send(
+        testApp,
+        actor,
+        'POST',
+        `/v1/admin/admin-users/${adminUserId}/send-password-reset`,
+      );
+      expect(response.statusCode).toBe(422);
+      expect(errorCode(response)).toBe('BUSINESS_RULE_FAILED');
+    }
+    expect(testApp.emails).toHaveLength(0);
+    await testApp.close();
+  });
+
+  it('answers 503 when the email cannot be queued', async () => {
+    const testApp = await buildTestApp({
+      database: database.client,
+      redis,
+      emailOutbox: {
+        send: () =>
+          Promise.reject(new ServiceUnavailableError('SERVICE_UNAVAILABLE', 'Queue down.')),
+      },
+    });
+    const actor = await superAdmin();
+    const target = await createAdminUser(database.client);
+    const response = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/admin-users/${target.id}/send-password-reset`,
+    );
+    expect(response.statusCode).toBe(503);
     await testApp.close();
   });
 });

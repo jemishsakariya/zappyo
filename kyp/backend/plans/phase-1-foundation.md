@@ -478,6 +478,29 @@ Garage through one package. No game features yet. Everything later phases build 
     migrate diff`, as `migrate dev` cannot run without a terminal). The manager's `reset-totp` keeps its
     code and now means "turn it off for this admin".
 
+### Found while building the admin panel
+
+- [x] **P1-BE-25 — Sign an admin out everywhere, send a reset link (for P1-AD-17, 2026-12-05)**
+  - **Do:** Add the two account actions the admin users screen lists
+    ([screens.md](../../adminpanel/screens.md)) but the API did not have: `POST
+    /v1/admin/admin-users/{adminUserId}/end-sessions` and `POST
+    /v1/admin/admin-users/{adminUserId}/send-password-reset`.
+  - **Where:** `apps/api/src/modules/admin-users/`, `apps/api/src/common/audit/audit-log.ts`.
+  - **Depends on:** P1-BE-13, P1-BE-17, P1-BE-18.
+  - **Done when:** a manager can end every session of another admin, and email them the same 30-minute
+    link "Forgot password" sends.
+  - **Tests:** integration — end-sessions ends every session of that admin and not the actor's, and is
+    audit-logged; it refuses your own account (`422`) and an admin with more permissions (`403`); the reset
+    link is emailed to the admin, stored hashed with a 30-minute expiry and sets a new password; it is
+    refused for your own account, an invited admin and a disabled one (`422 BUSINESS_RULE_FAILED`), and a
+    queue failure is `503`.
+  - **Built (2026-12-05):** `endSessions` and `sendPasswordReset` in `admin-users.service.ts`, under
+    `admin-users.manage` and the same "only admins whose permissions you hold" rule. Both answer `200`
+    with the account. The repository's `replaceInvite` became `replaceToken(…, purpose)`, used for invites
+    and resets; `RESET_LINK_LIFETIME_MS` is exported from admin-auth. New audit actions
+    `admin_users.sessions_ended` and `admin_users.password_reset_sent`. The email is awaited, as for
+    "Resend invite": the admin asked for it, so a queue failure is their answer.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -520,6 +543,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-BE-25 added and done for P1-AD-17: `end-sessions` and `send-password-reset` on an admin account. The admin users screen listed both, the API did not have them. |
 | 2026-12-05 | P1-BE-24 done (owner change): admin two-factor is optional and off by default ([0019](../../decisions/0019-optional-admin-two-factor.md)). New `GET …/auth/totp` and `POST …/auth/totp/disable`; `PENDING_ENROLMENT` removed by a migration. |
 | 2026-12-05 | For P1-AD-09: `GET /v1/admin/auth/session` also returns `idleTimeoutSeconds` (from the session policy), so the admin panel can warn before the idle limit. Integration test updated. |
 | 2026-12-05 | For P1-AD-06: `POST /v1/admin/auth/totp/verify` answers `200` with `{ method, recoveryCodesLeft }` (`TotpVerifyResultSchema`) instead of `204`, so the sign-in screen can say how many recovery codes are left. Integration tests updated. |

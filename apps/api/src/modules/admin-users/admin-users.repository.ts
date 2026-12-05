@@ -10,6 +10,9 @@ import type { PageWindow } from '../../common/http/paginate.js';
 /** The plain client for reads outside a transaction, or the transaction of a change. */
 export type Database = DatabaseClient | Transaction;
 
+/** What an emailed link is for: the first password of an invited admin, or a new one. */
+export type AdminAuthTokenPurpose = 'INVITE' | 'PASSWORD_RESET';
+
 export interface AdminUserRow {
   id: string;
   email: string;
@@ -39,10 +42,18 @@ export interface AdminUsersRepository {
     transaction: Transaction,
     admin: { email: string; displayName: string; roleIds: readonly string[] },
   ): Promise<AdminUserRow>;
-  /** Remove the admin's unused invites and store a new one. Returns the new invite's id. */
-  replaceInvite(
+  /**
+   * Remove the admin's unused links of this purpose (invite or password reset) and store a new one.
+   * Returns the new link's id.
+   */
+  replaceToken(
     transaction: Transaction,
-    invite: { adminUserId: string; tokenHash: string; expiresAt: Date },
+    token: {
+      adminUserId: string;
+      purpose: AdminAuthTokenPurpose;
+      tokenHash: string;
+      expiresAt: Date;
+    },
   ): Promise<{ id: string }>;
   /**
    * Change the account if it still has the `updatedAt` the caller read. `false` when someone else
@@ -134,12 +145,12 @@ export function createAdminUsersRepository(database: DatabaseClient): AdminUsers
       });
     },
 
-    async replaceInvite(transaction, { adminUserId, tokenHash, expiresAt }) {
+    async replaceToken(transaction, { adminUserId, purpose, tokenHash, expiresAt }) {
       await transaction.adminAuthToken.deleteMany({
-        where: { adminUserId, purpose: 'INVITE', usedAt: null },
+        where: { adminUserId, purpose, usedAt: null },
       });
       return transaction.adminAuthToken.create({
-        data: { adminUserId, purpose: 'INVITE', tokenHash, expiresAt },
+        data: { adminUserId, purpose, tokenHash, expiresAt },
         select: { id: true },
       });
     },

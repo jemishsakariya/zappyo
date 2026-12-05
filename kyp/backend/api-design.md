@@ -72,6 +72,8 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | POST | `/v1/admin/admin-users/{adminUserId}/enable` | `admin-users.manage` | Enable the account. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/reset-totp` | `admin-users.manage` | Turn two-factor off for an admin who lost their phone and end their sessions; they sign in with the password and may turn it on again. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/resend-invite` | `admin-users.manage` | Email a new invite link; the old one stops working. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/end-sessions` | `admin-users.manage` | Sign the admin out on every device. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/send-password-reset` | `admin-users.manage` | Email the admin a 30-minute link to set a new password. | 1 |
 | GET | `/v1/admin/roles` | `admin-users.manage` | List roles with their permissions. | 1 |
 | POST | `/v1/admin/roles` | `admin-users.manage` | Create a custom role. | 1 |
 | PATCH | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Rename a role or change its permissions. | 1 |
@@ -83,6 +85,9 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
   invite" sends a new link. An email in use is `409 ALREADY_EXISTS`.
 - `resend-invite` works only for an active admin with status `INVITED` (else `422 BUSINESS_RULE_FAILED`);
   here a queue failure is `503 SERVICE_UNAVAILABLE`.
+- `send-password-reset` works only for an admin with status `ACTIVE` (else `422 BUSINESS_RULE_FAILED`);
+  a queue failure is `503 SERVICE_UNAVAILABLE`. `end-sessions` and `send-password-reset` answer `200`
+  with the account and refuse your own account (`422`): My account has those tools.
 - `PATCH` bodies of accounts and roles must send the `updatedAt` they loaded (`409 STALE_UPDATE`).
   `disable` and `enable` need no body.
 - `403 FORBIDDEN` (with `details.missingPermissions`) when the acting admin would give, take away or manage

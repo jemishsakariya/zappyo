@@ -122,6 +122,40 @@ export function registerAdminUsersRoutes(
     }),
   });
 
+  app.post('/v1/admin/admin-users/:adminUserId/end-sessions', {
+    config: { permission: 'admin-users.manage' },
+    schema: {
+      summary: 'Sign an admin out on every device',
+      tags: TAGS,
+      params: AdminUserParamsSchema,
+      response: { 200: dataOf(AdminUserSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.endSessions(
+        requireAdminSession(request),
+        request.params.adminUserId,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/admin-users/:adminUserId/send-password-reset', {
+    config: { permission: 'admin-users.manage' },
+    schema: {
+      summary: 'Email an admin a 30-minute link to set a new password',
+      tags: TAGS,
+      params: AdminUserParamsSchema,
+      response: { 200: dataOf(AdminUserSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.sendPasswordReset(
+        requireAdminSession(request),
+        request.params.adminUserId,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
   app.post('/v1/admin/admin-users/:adminUserId/reset-totp', {
     config: { permission: 'admin-users.manage' },
     schema: {

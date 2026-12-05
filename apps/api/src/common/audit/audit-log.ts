@@ -34,6 +34,8 @@ export const AUDIT_ACTIONS = [
   'admin_users.enabled',
   'admin_users.two_factor_reset',
   'admin_users.invite_resent',
+  'admin_users.sessions_ended',
+  'admin_users.password_reset_sent',
   'roles.created',
   'roles.updated',
   'roles.deleted',
