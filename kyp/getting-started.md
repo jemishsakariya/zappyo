@@ -110,16 +110,19 @@ production. Browser code always calls `/api/...`.
 - Copy it to `.env` and adjust if needed. `.env` is never committed.
 - Each app validates its variables when it starts. If one is missing or wrong, the app stops and tells you
   which one.
-- Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `SESSION_*`, `SMTP_*`, `WEB_*`, `ADMIN_*`, `API_*`,
-  `GAME_DOMAIN*`, and `GARAGE_*` (local Garage administration only).
+- Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `ENCRYPTION_*`, `SESSION_*`, `SMTP_*`, `WEB_*`,
+  `ADMIN_*`, `API_*`, `SEED_*`, `GAME_DOMAIN*`, and `GARAGE_*` (local Garage administration only).
 - Each step that adds a variable adds it to `.env.example` in the same commit.
 - Everything about file storage — endpoint, credentials, bucket names and public base URLs — is set here and
   nowhere else. The full list is in [backend/storage.md](./backend/storage.md).
 
 ## 7. The first admin account
 
-The seed script creates one Super Admin from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`. On first
-login you are asked to set up two-factor authentication with an authenticator app.
+`pnpm db:seed` creates one Super Admin from `SEED_ADMIN_EMAIL` in `.env` and prints a one-time link
+(`http://localhost:3001/reset-password?token=…`, valid 72 hours). No password is stored anywhere in code.
+Open the link to choose a password, then sign in; you are asked to set up two-factor authentication with an
+authenticator app. Running the seed again prints a fresh link until the password is set. (The page behind
+the link arrives with P1-BE-20 and P1-AD-10.)
 
 ## 8. Doing a piece of work
 

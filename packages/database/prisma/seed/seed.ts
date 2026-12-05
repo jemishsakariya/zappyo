@@ -1,5 +1,46 @@
 /**
  * `pnpm db:seed`: loads the data every environment needs (kyp/backend/database-design.md section 15).
- * Safe to run any number of times. Seeds are added by the steps that create their tables (P1-BE-11 onward).
+ * Safe to run any number of times.
  */
-process.stdout.write('Seed finished: nothing to seed yet.\n');
+import { createDatabaseClient } from '../../src/client.js';
+import { seedFirstAdmin, seedPermissionsAndRoles } from '../../src/seed/index.js';
+import { readSeedEnvironment } from './lib/env.js';
+
+const environment = readSeedEnvironment();
+const database = createDatabaseClient({ url: environment.databaseUrl, poolMax: 2 });
+const write = (line: string): void => {
+  process.stdout.write(`${line}\n`);
+};
+
+try {
+  const report = await seedPermissionsAndRoles(database);
+  write(
+    `Permissions and roles: ${String(report.permissionsCreated.length)} permissions and ` +
+      `${String(report.rolesCreated.length)} roles created; the rest were already there.`,
+  );
+  if (report.unknownPermissions.length > 0) {
+    write(
+      `Warning: permissions in the database but not in code: ${report.unknownPermissions.join(', ')}`,
+    );
+  }
+
+  if (environment.seedAdminEmail === undefined) {
+    write('First admin: skipped (SEED_ADMIN_EMAIL is not set).');
+  } else {
+    const result = await seedFirstAdmin(database, {
+      email: environment.seedAdminEmail,
+      adminOrigin: environment.adminOrigin,
+    });
+    if (result.status === 'already-active') {
+      write(`First admin: ${result.email} already has a password; nothing changed.`);
+    } else {
+      write(
+        `First admin: ${result.email}. Open this link once to set the password (valid 72 hours):`,
+      );
+      write(`  ${result.inviteUrl}`);
+    }
+  }
+  write('Seed finished.');
+} finally {
+  await database.$disconnect();
+}

@@ -190,6 +190,9 @@ importers:
       '@prisma/client':
         specifier: 'catalog:'
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
+      '@zappyo/validation':
+        specifier: workspace:*
+        version: link:../validation
       pg:
         specifier: 'catalog:'
         version: 8.23.1

@@ -7,8 +7,167 @@ generator client {
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
+  // Partial unique indexes (`WHERE deleted_at IS NULL`) in the schema (BE-0008).
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ── Accounts and access (kyp/backend/database-design.md section 3) ───────────────────────────────────
+
+enum AdminSessionState {
+  PENDING_ENROLMENT
+  PENDING_TOTP
+  ACTIVE
+
+  @@map("admin_session_state")
+}
+
+enum AdminAuthTokenPurpose {
+  INVITE
+  PASSWORD_RESET
+
+  @@map("admin_auth_token_purpose")
+}
+
+/// An admin account. Emails are stored lowercase (a check constraint enforces it), so the unique index is
+/// case-insensitive. `password_hash` is empty until the invited admin sets a password.
+model AdminUser {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  email               String
+  passwordHash        String?   @map("password_hash")
+  displayName         String    @map("display_name")
+  isActive            Boolean   @default(true) @map("is_active")
+  totpSecretEncrypted String?   @map("totp_secret_encrypted")
+  totpEnrolledAt      DateTime? @map("totp_enrolled_at") @db.Timestamptz(3)
+  failedLoginCount    Int       @default(0) @map("failed_login_count")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
+  mustChangePassword  Boolean   @default(false) @map("must_change_password")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  sessions      AdminSession[]
+  recoveryCodes AdminRecoveryCode[]
+  authTokens    AdminAuthToken[]
+  roles         AdminUserRole[]
+
+  @@unique([email], map: "admin_users_email_key", where: raw("deleted_at IS NULL"))
+  @@map("admin_users")
+}
+
+/// A login session. Only hashes of the session token and the CSRF token are stored (BE-0003).
+model AdminSession {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  adminUserId   String            @map("admin_user_id") @db.Uuid
+  tokenHash     String            @unique @map("token_hash")
+  state         AdminSessionState
+  csrfTokenHash String            @map("csrf_token_hash")
+  ipHash        String?           @map("ip_hash")
+  userAgent     String?           @map("user_agent")
+  lastSeenAt    DateTime          @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt     DateTime          @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime?         @map("revoked_at") @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, revokedAt])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+/// Single-use two-factor recovery codes, stored hashed.
+model AdminRecoveryCode {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  adminUserId String    @map("admin_user_id") @db.Uuid
+  codeHash    String    @map("code_hash")
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@map("admin_recovery_codes")
+}
+
+/// Invite and password-reset tokens, stored hashed, single-use.
+model AdminAuthToken {
+  id          String                @id @default(uuid(7)) @db.Uuid
+  adminUserId String                @map("admin_user_id") @db.Uuid
+  purpose     AdminAuthTokenPurpose
+  tokenHash   String                @unique @map("token_hash")
+  expiresAt   DateTime              @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime?             @map("used_at") @db.Timestamptz(3)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@map("admin_auth_tokens")
+}
+
+/// A bundle of permissions. System roles are seeded and cannot be deleted.
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique
+  name        String
+  description String   @default("")
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adminUsers  AdminUserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+/// The fixed permission list, seeded from @zappyo/validation. Not editable.
+model Permission {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique
+  description String
+  groupName   String   @map("group_name")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model AdminUserRole {
+  adminUserId String   @map("admin_user_id") @db.Uuid
+  roleId      String   @map("role_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  // A role that someone holds cannot be deleted.
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([adminUserId, roleId])
+  @@index([roleId])
+  @@map("admin_user_roles")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
 }

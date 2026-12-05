@@ -1,0 +1,168 @@
+import { createHash } from 'node:crypto';
+
+import { defaultPermissionsOf, PERMISSION_KEYS, SYSTEM_ROLES } from '@zappyo/validation';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+
+import { createDatabaseClient, type DatabaseClient } from '../client.js';
+import { isUniqueConstraintError } from '../errors.js';
+import { createIsolatedDatabase, type IsolatedDatabase } from '../testing/index.js';
+import { seedFirstAdmin, seedPermissionsAndRoles } from './index.js';
+
+let isolated: IsolatedDatabase;
+let database: DatabaseClient;
+
+beforeAll(async () => {
+  isolated = await createIsolatedDatabase(inject('databaseTemplateUrl'));
+  database = createDatabaseClient({ url: isolated.url, poolMax: 2 });
+});
+
+afterAll(async () => {
+  await database.$disconnect();
+  await isolated.drop();
+});
+
+async function snapshot(): Promise<unknown> {
+  return {
+    permissions: await database.permission.findMany({ orderBy: { key: 'asc' } }),
+    roles: await database.role.findMany({ orderBy: { key: 'asc' } }),
+    rolePermissions: await database.rolePermission.findMany({
+      orderBy: [{ roleId: 'asc' }, { permissionId: 'asc' }],
+      select: { roleId: true, permissionId: true },
+    }),
+  };
+}
+
+async function permissionsOfRole(roleKey: string): Promise<string[]> {
+  const rows = await database.rolePermission.findMany({
+    where: { role: { key: roleKey } },
+    select: { permission: { select: { key: true } } },
+  });
+  return rows.map((row) => row.permission.key).toSorted();
+}
+
+describe('seedPermissionsAndRoles', () => {
+  it('has seeded every permission in code and the eight roles with their default permissions', async () => {
+    const keys = (await database.permission.findMany({ select: { key: true } })).map(
+      (row) => row.key,
+    );
+
+    expect(keys.toSorted()).toEqual([...PERMISSION_KEYS].toSorted());
+    for (const role of SYSTEM_ROLES) {
+      expect(await permissionsOfRole(role.key)).toEqual([...defaultPermissionsOf(role)].toSorted());
+    }
+    const roles = await database.role.findMany({ where: { isSystem: true } });
+    expect(roles).toHaveLength(8);
+  });
+
+  it('gives the same rows when run again', async () => {
+    const before = await snapshot();
+
+    const report = await seedPermissionsAndRoles(database);
+
+    expect(report).toEqual({ permissionsCreated: [], rolesCreated: [], unknownPermissions: [] });
+    const after = await snapshot();
+    expect(after).toEqual(before);
+  });
+
+  it('keeps permissions the owner removed from a role, but adds a permission new in code to its roles', async () => {
+    // The owner takes `media.manage` away from Content Manager.
+    await database.rolePermission.deleteMany({
+      where: { role: { key: 'content-manager' }, permission: { key: 'media.manage' } },
+    });
+    // `contact.manage` is "new": it is not in the table yet.
+    await database.rolePermission.deleteMany({ where: { permission: { key: 'contact.manage' } } });
+    await database.permission.delete({ where: { key: 'contact.manage' } });
+
+    const report = await seedPermissionsAndRoles(database);
+
+    expect(report.permissionsCreated).toEqual(['contact.manage']);
+    const contentManager = await permissionsOfRole('content-manager');
+    expect(contentManager).toContain('contact.manage');
+    expect(contentManager).not.toContain('media.manage');
+    expect(await permissionsOfRole('super-admin')).toContain('contact.manage');
+    expect(await permissionsOfRole('administrator')).toContain('contact.manage');
+  });
+
+  it('reports a permission that is no longer in code instead of deleting it', async () => {
+    await database.permission.create({
+      data: { key: 'old.thing', description: 'Removed from code', groupName: 'Old' },
+    });
+
+    const report = await seedPermissionsAndRoles(database);
+
+    expect(report.unknownPermissions).toEqual(['old.thing']);
+    await database.permission.delete({ where: { key: 'old.thing' } });
+  });
+});
+
+describe('admin email uniqueness', () => {
+  it('refuses an email with capital letters (emails are stored lowercase)', async () => {
+    await expect(
+      database.adminUser.create({ data: { email: 'Someone@Example.com', displayName: 'Someone' } }),
+    ).rejects.toThrow(/admin_users_email_lowercase_check/);
+  });
+
+  it('refuses the same email twice, but allows it again after the first is soft-deleted', async () => {
+    const first = await database.adminUser.create({
+      data: { email: 'twice@example.com', displayName: 'First' },
+    });
+
+    const duplicate = await database.adminUser
+      .create({ data: { email: 'twice@example.com', displayName: 'Second' } })
+      .catch((error: unknown) => error);
+    expect(isUniqueConstraintError(duplicate)).toBe(true);
+
+    await database.adminUser.update({ where: { id: first.id }, data: { deletedAt: new Date() } });
+    await expect(
+      database.adminUser.create({ data: { email: 'twice@example.com', displayName: 'Again' } }),
+    ).resolves.toMatchObject({ email: 'twice@example.com' });
+  });
+});
+
+describe('seedFirstAdmin', () => {
+  const options = { email: ' First.Admin@Example.com ', adminOrigin: 'http://localhost:3001' };
+
+  it('creates a Super Admin without a password and returns a one-time invite link', async () => {
+    const result = await seedFirstAdmin(database, options);
+
+    expect(result.status).toBe('invited');
+    const inviteUrl = new URL(result.status === 'invited' ? result.inviteUrl : '');
+    expect(inviteUrl.origin + inviteUrl.pathname).toBe('http://localhost:3001/reset-password');
+    const token = inviteUrl.searchParams.get('token') ?? '';
+    const admin = await database.adminUser.findFirstOrThrow({
+      where: { email: 'first.admin@example.com' },
+      include: { roles: { include: { role: true } }, authTokens: true },
+    });
+    expect(admin.passwordHash).toBeNull();
+    expect(admin.roles.map((link) => link.role.key)).toEqual(['super-admin']);
+    expect(admin.authTokens).toHaveLength(1);
+    expect(admin.authTokens[0]?.tokenHash).toBe(createHash('sha256').update(token).digest('hex'));
+    expect(admin.authTokens[0]?.tokenHash).not.toContain(token);
+  });
+
+  it('replaces the open invite when run again, keeping one admin', async () => {
+    await seedFirstAdmin(database, options);
+
+    const admins = await database.adminUser.findMany({
+      where: { email: 'first.admin@example.com' },
+    });
+    const tokens = await database.adminAuthToken.findMany({
+      where: { adminUserId: admins[0]?.id ?? '' },
+    });
+    expect(admins).toHaveLength(1);
+    expect(tokens).toHaveLength(1);
+  });
+
+  it('changes nothing once the admin has set a password', async () => {
+    await database.adminUser.updateMany({
+      where: { email: 'first.admin@example.com' },
+      data: { passwordHash: '$argon2id$placeholder' },
+    });
+    const before = await database.adminAuthToken.findMany();
+
+    const result = await seedFirstAdmin(database, options);
+
+    expect(result).toEqual({ status: 'already-active', email: 'first.admin@example.com' });
+    expect(await database.adminAuthToken.findMany()).toEqual(before);
+  });
+});

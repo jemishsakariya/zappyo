@@ -5,6 +5,7 @@
   "description": "The Zappyo HTTP API (Fastify). See kyp/backend.",
   "type": "module",
   "imports": {
+    "#src/*": "./src/*",
     "#test/*": "./test/*"
   },
   "scripts": {

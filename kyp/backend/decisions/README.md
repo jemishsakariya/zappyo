@@ -19,6 +19,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0005](./BE-0005-atomic-active-build-pointer.md) | Publishing a version and rolling back are one atomic pointer change | Accepted |
 | [BE-0006](./BE-0006-analytics-buffer-and-daily-summaries.md) | Analytics events are buffered, then summarised into daily tables in PostgreSQL | Accepted |
 | [BE-0007](./BE-0007-proxy-served-game-files-and-preview-token.md) | The proxy serves game files from storage; previews need a signed token | Accepted |
+| [BE-0008](./BE-0008-lowercase-emails-and-prisma-partial-indexes.md) | Emails are stored lowercase; partial unique indexes are declared in the Prisma schema | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

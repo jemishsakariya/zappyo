@@ -14,6 +14,11 @@
       "@zappyo/source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
+    },
+    "./seed": {
+      "@zappyo/source": "./src/seed/index.ts",
+      "types": "./dist/seed/index.d.ts",
+      "default": "./dist/seed/index.js"
     }
   },
   "files": [
@@ -34,6 +39,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
+    "@zappyo/validation": "workspace:*",
     "pg": "catalog:"
   },
   "devDependencies": {

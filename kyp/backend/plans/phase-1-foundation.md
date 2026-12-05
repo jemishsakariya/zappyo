@@ -161,7 +161,7 @@ Garage through one package. No game features yet. Everything later phases build 
 
 ### Admin authentication
 
-- [ ] **P1-BE-11 — Account tables and seed**
+- [x] **P1-BE-11 — Account tables and seed**
   - **Do:** Migration for `admin_users`, `admin_sessions`, `admin_recovery_codes`, `admin_auth_tokens`,
     `roles`, `permissions`, `admin_user_roles`, `role_permissions`. Seed the permission list, the eight
     system roles and the first Super Admin (invite link printed, no password in code). Add the first test-data
@@ -171,6 +171,14 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Done when:** the seed is safe to run twice and the role table matches [../auth-and-permissions.md](../auth-and-permissions.md).
   - **Tests:** integration — seed twice gives the same rows; every permission in code exists in the table;
     email uniqueness is case-insensitive.
+  - **Built (2026-12-05):** migration `add_admin_accounts`; the permission list and roles in
+    `@zappyo/validation` (`permissions/permissions.ts`, used by the seed, the API guard and the admin panel);
+    seed functions in `packages/database/src/seed/` (exported as `@zappyo/database/seed`, also run on every
+    test template) with `prisma/seed/seed.ts` as the entry; invite link to `ADMIN_ORIGIN/reset-password`.
+    Emails are stored lowercase with a check constraint and a partial unique index (BE-0008). Factories
+    `createAdminUser()` and `createRole()`. Tests: the three above, plus owner edits kept on re-seed, new
+    permission added to its roles, removed permission reported, soft-deleted email reusable, invite stored
+    hashed and replaced on re-run, nothing changed once a password is set, factories.
 
 - [ ] **P1-BE-12 — Login, sessions and the session plugin**
   - **Do:** `POST /v1/admin/auth/login`, `GET …/session`, `POST …/logout`, session list and revoke. Hashed
@@ -345,6 +353,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-11 done: admin account tables, permission and role seed, first Super Admin invite, factories. Decision BE-0008. New variables `WEB_ORIGIN`, `ADMIN_ORIGIN`, `SEED_ADMIN_EMAIL`. The permission list lives in `@zappyo/validation` instead of `prisma/seed/permissions.ts`, so the API and admin panel share it. |
 | 2026-12-05 | P1-BE-10 done: crypto helpers in `common/crypto/` and a lint rule that keeps crypto there. New required variable `ENCRYPTION_KEY`. |
 | 2026-12-05 | P1-BE-09 done: Redis client and key builder, cache helper, rate limiting with named buckets. Ready check now includes Redis. `REDIS_URL` is required by the API config. |
 | 2026-12-05 | P1-BE-02, 06 and 07 done; P1-BE-08 in progress (database check). Prisma 7.10.1 with the `pg` adapter, `prisma.config.ts`, baseline migration with `pg_trgm`, per-file test databases copied from a template. |
