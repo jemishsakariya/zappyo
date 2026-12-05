@@ -1,0 +1,84 @@
+import { renderHook } from '@testing-library/react';
+import { useForm } from 'react-hook-form';
+import { describe, expect, it } from 'vitest';
+
+import {
+  applyServerErrors,
+  changesAsText,
+  fieldId,
+  fromLocalInputValue,
+  readableValue,
+  toLocalInputValue,
+} from './form-helpers';
+
+describe('applyServerErrors', () => {
+  function sampleForm() {
+    return renderHook(() => useForm({ defaultValues: { title: '', seo: { title: '' } } })).result
+      .current;
+  }
+
+  it('puts body field errors on their fields, nested ones too', () => {
+    const form = sampleForm();
+    const placed = applyServerErrors(form, [
+      { path: 'body.title', message: 'This title is taken.' },
+      { path: 'body.seo.title', message: 'Too long.' },
+    ]);
+    expect(placed).toBe(true);
+    expect(form.getFieldState('title').error?.message).toBe('This title is taken.');
+    expect(form.getFieldState('seo.title').error?.message).toBe('Too long.');
+  });
+
+  it('answers false when no issue belongs to the form, or the details are not issues', () => {
+    const form = sampleForm();
+    expect(applyServerErrors(form, [{ path: 'query.page', message: 'Bad.' }])).toBe(false);
+    expect(applyServerErrors(form, 'not a list')).toBe(false);
+    expect(applyServerErrors(form, undefined)).toBe(false);
+  });
+});
+
+describe('readableValue and changesAsText', () => {
+  it.each([
+    ['', '(empty)'],
+    [null, '(empty)'],
+    [true, 'Yes'],
+    [false, 'No'],
+    [12, '12'],
+    [['ios', 'android'], 'ios, android'],
+    [[], '(empty)'],
+    ['Car Racing', 'Car Racing'],
+  ])('shows %j as %j', (value, text) => {
+    expect(readableValue(value)).toBe(text);
+  });
+
+  it('writes one "Label: value" line per change', () => {
+    expect(
+      changesAsText([
+        { label: 'Title', value: 'Car Racing' },
+        { label: 'Featured', value: 'Yes' },
+      ]),
+    ).toBe('Title: Car Racing\nFeatured: Yes');
+  });
+});
+
+describe('the date-time input value', () => {
+  it('goes from the API time to the local input and back to the same minute', () => {
+    const iso = '2026-12-24T18:30:00.000Z';
+    const local = toLocalInputValue(iso);
+    expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    expect(fromLocalInputValue(local)).toBe(iso);
+  });
+
+  it('is empty for no time or a broken one, and null for an empty input', () => {
+    expect(toLocalInputValue(null)).toBe('');
+    expect(toLocalInputValue('not a date')).toBe('');
+    expect(fromLocalInputValue('')).toBeNull();
+    expect(fromLocalInputValue('nonsense')).toBeNull();
+  });
+});
+
+describe('fieldId', () => {
+  it('makes an id from a field name', () => {
+    expect(fieldId('title')).toBe('field-title');
+    expect(fieldId('seo.title')).toBe('field-seo-title');
+  });
+});

@@ -20,6 +20,7 @@
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@zappyo/ui": "workspace:*",
+    "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "lucide-react": "catalog:",
     "next": "catalog:",

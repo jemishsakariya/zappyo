@@ -7,11 +7,11 @@ export type FieldProps = {
   htmlFor: string;
   label: string;
   /** Help under the field. Hidden while there is an error. */
-  hint?: string;
+  hint?: string | undefined;
   /** The error message. The input should also get `aria-invalid` and `aria-describedby={errorId(htmlFor)}`. */
-  error?: string;
+  error?: string | undefined;
   children: ReactNode;
-  className?: string;
+  className?: string | undefined;
 };
 
 /** The id of the error message of the field whose input has this id. */

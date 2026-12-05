@@ -1,10 +1,11 @@
 import { ChevronDown } from 'lucide-react';
-import type { JSX, SelectHTMLAttributes } from 'react';
+import type { ComponentProps, JSX } from 'react';
 
 import { cn } from '../lib/cn.js';
 import { FIELD_CLASSES } from './field-styles.js';
 
-export type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
+/** Every `<select>` prop, `ref` included. */
+export type SelectProps = ComponentProps<'select'>;
 
 /**
  * A native `<select>` with the field look: it works with every keyboard, screen reader and phone picker.

@@ -17,6 +17,7 @@ import { toast } from '@/components/feedback/toast-store';
 import { ActiveTag, STATUS_LOOKS, StatusBadge, type StatusKind } from '@/components/status-badge';
 import { ApiError } from '@/services/api-error';
 
+import { FormDemo } from './form-demo';
 import { TableDemo } from './table-demo';
 
 /** A failure as the API client would give it, so the request id shows. */
@@ -178,6 +179,10 @@ export function GalleryDemos(): JSX.Element {
 
       <Section title="Data table">
         <TableDemo />
+      </Section>
+
+      <Section title="Form">
+        <FormDemo />
       </Section>
 
       <Section title="Skeletons">

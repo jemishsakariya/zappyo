@@ -99,11 +99,13 @@ Every create and edit form uses React Hook Form with the **same Zod schema the A
 
 Rules:
 
-1. `useForm` gets its resolver from the shared schema (`CreateCategorySchema`, `UpdateCategorySchema`).
-   Never write a second set of validation rules in the admin app.
-2. Use the shared field components from `components/form` (`TextField`, `SlugField`, `SelectField`,
-   `SwitchField`, `RichTextField`, `MediaField`, …). They handle the label, hint, error text and
-   accessibility wiring.
+1. `useAppForm(schema, defaultValues)` makes the form with its resolver from the shared schema
+   (`CreateCategorySchema`, `UpdateCategorySchema`), and `<AppForm form label onSave>` wraps the fields.
+   Never write a second set of validation rules in the admin app, and never call `useForm` directly.
+2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
+   `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `SwitchField`, `CheckboxField`,
+   `DateTimeField`, and later `RichTextField`, `MediaField`, …), grouped with `FormSection`. They handle
+   the label, "(required)", hint, error text and accessibility wiring.
 3. **Save feedback is always the same:**
 
    | Moment | What the user sees |
@@ -111,12 +113,16 @@ Rules:
    | Nothing changed | Save button disabled |
    | Changed, not saved | Save button enabled, "Unsaved changes" text in the action bar |
    | Saving | Button shows a spinner and "Saving…", fields stay editable but cannot be submitted twice |
-   | Saved | Toast "Saved", the form resets to the saved values |
+   | Saved | Toast "Saved" (or `savedMessage`, such as "Category saved"), the form resets to the saved values |
    | Validation error from the server | Field errors placed on the right fields from `error.details`, focus moves to the first one |
    | Other error | An error banner above the form with the message and the request id |
 
+   `Ctrl/Cmd + S` saves when there are changes. `AppForm` does all of this; a screen only passes `onSave`.
+
 4. **Unsaved-changes guard.** If the form is dirty and the user navigates away, closes the tab or switches
-   tab inside the game editor, ask before losing the changes. Use `useUnsavedGuard(form)`.
+   tab inside the game editor, ask before losing the changes. `AppForm` does this with
+   `useUnsavedGuard(isDirty)`: the browser asks on closing or reloading the tab, a confirm asks on a link
+   inside the panel and on Cancel. The browser's Back button cannot be held in the App Router.
 5. **Stale updates.** An edit form sends the `updatedAt` it loaded. If the API answers `409 STALE_UPDATE`,
    show the stale-update dialog: "Someone else saved this while you were editing." The user can
    **reload** (lose their changes) or **copy their changes** and reload. Never overwrite silently.

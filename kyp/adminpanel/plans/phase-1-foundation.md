@@ -463,7 +463,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     the URL and Back/Forward, the row menu by keyboard and focus return, the bulk bar, phone cards
     without sideways scroll, axe in both themes.
 
-- [ ] **P1-AD-16 — Form building blocks**
+- [x] **P1-AD-16 — Form building blocks**
   - **Do:** Build the form wrapper (React Hook Form + Zod resolver), field components (text, textarea, slug,
     select, multi-select, switch, checkbox, date-time, number, secret), form sections, the sticky action
     bar, `useUnsavedGuard`, server-error mapping to fields, and the stale-update dialog.
@@ -472,6 +472,32 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** a form can be built from a shared schema with consistent save feedback and guards.
   - **Tests:** component — field errors; Save disabled when clean; server validation errors land on fields;
     unsaved guard asks only when dirty; `409 STALE_UPDATE` opens the dialog; `Ctrl/Cmd + S` saves.
+  - **Built (2026-12-05):** `components/form/`: `useAppForm(schema, defaults)` (React Hook Form with
+    `zodResolver`, errors after a field is left) and `AppForm` (the save feedback table of
+    conventions.md section 3: Save off while clean, "Unsaved changes", "Saving…", the toast and a reset to
+    the saved values; `VALIDATION_ERROR` details placed on their fields with focus on the first, the
+    `body.` prefix taken off; any other failure in `FormErrorBanner` with the request id; `409
+    STALE_UPDATE` opens `StaleUpdateDialog`; `Ctrl/Cmd + S` saves only when there are changes; Cancel asks
+    first). Fields: `TextField`, `NumberField` (empty is `null`), `SecretField` (show/hide toggle),
+    `TextareaField` (character counter for a recommended length), `SlugField` (follows the title until
+    typed in, "Make from the title" goes back, live-page redirect warning), `SelectField`,
+    `MultiSelectField` (a checkbox group), `SwitchField`, `CheckboxField`, `DateTimeField` (local time in,
+    ISO time out, the admin's time zone shown). `FormSection` and the sticky `FormActionBar`.
+    `components/feedback/stale-update-dialog.tsx` cannot be dismissed: copy my changes and reload, or load
+    the latest version. `hooks/use-unsaved-guard.ts` asks on closing or reloading the tab and on links
+    inside the panel. **Plan change:** the guard takes `isDirty`, not the form, and uses the browser's own
+    `confirm` for links, because the App Router has no navigation event to hold a link. The browser's Back
+    button cannot be stopped in the App Router, so it is not guarded. `apps/admin` now depends on
+    `@zappyo/utilities` (`createSlug`). `Input`, `Textarea` and `Select` in `packages/ui` take a `ref`.
+    The gallery has a sample game form with a choice of pretend server answers. Tests: unit — server
+    errors on fields (nested, unknown paths ignored), readable values and the copied text, local and ISO
+    time round trip, the guard (asks only when dirty, links to other sites and new tabs left alone,
+    `beforeunload` until released); component — Save off when clean, a field error after leaving the
+    field tied by `aria-describedby`, save and reset, server field errors, the error banner with the
+    request id, the stale-update dialog (Escape does nothing, load latest, copy changes), `Ctrl/Cmd + S`
+    only when dirty, Cancel asks only when dirty, the slug, the switch, the counter; Playwright
+    (`tests/form.spec.ts`) — `Ctrl + S` saves, field and server errors, the banner, the stale-update
+    dialog, the guard on a sidebar link (refuse and accept), axe on the form and the dialog in both themes.
 
 ### First screens
 
@@ -586,6 +612,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-16 done: `AppForm`, `useAppForm`, the ten field components, the stale-update dialog and `useUnsavedGuard`; the guard takes `isDirty` and does not cover the Back button. |
 | 2026-12-05 | P1-AD-22 done (owner change): two-factor is optional and off by default, turned on and off on My account ([0019](../../decisions/0019-optional-admin-two-factor.md)). The forced setup page and the `(enrolment)` group are gone; P1-AD-19 now builds the rest of `/account` around the two-factor section. |
 | 2026-12-05 | P1-AD-15 done: `DataTable` on TanStack Table v9 and `useUrlTableState`; sample table on the gallery. |
 | 2026-12-05 | P1-AD-14 done: `StatusBadge` and `ActiveTag`; the `info`, `success` and `warning` tokens; admin account statuses added to the table. |

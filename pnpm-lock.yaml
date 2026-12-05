@@ -236,6 +236,9 @@ importers:
       '@zappyo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@zappyo/utilities':
+        specifier: workspace:*
+        version: link:../../packages/utilities
       '@zappyo/validation':
         specifier: workspace:*
         version: link:../../packages/validation

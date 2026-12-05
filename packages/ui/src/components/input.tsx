@@ -1,9 +1,10 @@
-import type { InputHTMLAttributes, JSX } from 'react';
+import type { ComponentProps, JSX } from 'react';
 
 import { cn } from '../lib/cn.js';
 import { FIELD_CLASSES } from './field-styles.js';
 
-export type InputProps = InputHTMLAttributes<HTMLInputElement>;
+/** Every `<input>` prop, `ref` included (React 19 passes it as a prop). */
+export type InputProps = ComponentProps<'input'>;
 
 /** A one-line text field, 44px high. Set `aria-invalid` to show the error border. */
 export function Input({ className, type, ...props }: InputProps): JSX.Element {

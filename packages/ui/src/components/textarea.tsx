@@ -1,9 +1,10 @@
-import type { JSX, TextareaHTMLAttributes } from 'react';
+import type { ComponentProps, JSX } from 'react';
 
 import { cn } from '../lib/cn.js';
 import { FIELD_CLASSES } from './field-styles.js';
 
-export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>;
+/** Every `<textarea>` prop, `ref` included. */
+export type TextareaProps = ComponentProps<'textarea'>;
 
 /** A multi-line text field. Set `aria-invalid` to show the error border. */
 export function Textarea({ className, rows, ...props }: TextareaProps): JSX.Element {

@@ -84,7 +84,7 @@ apps/admin/
 │   ├── layout/                     Shell, sidebar (state, saved choice, before-paint script), top bar,
 │   │                               breadcrumbs, page header, the sign-in card
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
-│   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard
+│   ├── form/                       AppForm and useAppForm, the fields, sections, action bar, error banner
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
 │   │                               states, confirm dialog, stale-update dialog
 │   ├── status-badge/               One badge that knows every status value
