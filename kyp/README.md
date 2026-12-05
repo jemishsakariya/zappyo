@@ -11,7 +11,8 @@ to build next. Code and `kyp` must always tell the same story.
 > the API skeleton, database package, Redis, cache, rate limits and crypto helpers (P1-BE-01 to 07, 09, 10);
 > admin accounts, sign-in with two-factor, lockout, the route guard, the audit log, and admin users and
 > roles (P1-BE-11 to 18); the worker skeleton (P1-BE-19); email, invites and password reset (P1-BE-20);
-> the health checks (P1-BE-08) and the storage package (P1-BE-22). Next: the settings engine (P1-BE-21).
+> the health checks (P1-BE-08), the storage package (P1-BE-22) and the settings engine with maintenance mode
+> (P1-BE-21). Next: the session cleanup job (P1-BE-23).
 
 ---
 

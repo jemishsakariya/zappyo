@@ -1,0 +1,52 @@
+/**
+ * The settings module: the settings engine, its public and admin routes, and maintenance mode
+ * (kyp/backend/api-design.md, settings).
+ */
+import type { DatabaseClient } from '@zappyo/database';
+import type { PublicUrls } from '@zappyo/storage';
+import type { Logger } from 'pino';
+
+import type { AuditLog } from '../../common/audit/index.js';
+import type { Cache } from '../../common/cache/cache.js';
+import type { SecretBox } from '../../common/crypto/index.js';
+import type { ZappyoApp } from '../../common/http/app-types.js';
+import type { Clock } from '../../common/time/clock.js';
+import { registerMaintenanceMode } from './settings.maintenance-mode.js';
+import { registerSettingsAdminRoutes } from './settings.admin-routes.js';
+import { settingsGroupDefinitions } from './settings.groups.js';
+import { createSettingsRepository } from './settings.repository.js';
+import { registerPublicSettingsRoutes } from './settings.routes.js';
+import { createSettingsService, type SettingsService } from './settings.service.js';
+
+export { settingsGroupDefinitions, type SettingsGroupDefinitions } from './settings.groups.js';
+export { createSettingsRepository } from './settings.repository.js';
+export {
+  createSettingsService,
+  PUBLIC_SETTINGS_CACHE,
+  type SettingsService,
+} from './settings.service.js';
+
+export interface SettingsModuleDependencies {
+  database: DatabaseClient;
+  secretBox: SecretBox;
+  audit: AuditLog;
+  cache: Cache;
+  publicUrls: Pick<PublicUrls, 'media'>;
+  logger: Logger;
+  clock: Clock;
+}
+
+export function settingsModule(
+  app: ZappyoApp,
+  dependencies: SettingsModuleDependencies,
+): SettingsService {
+  const service = createSettingsService({
+    ...dependencies,
+    repository: createSettingsRepository(),
+    groups: settingsGroupDefinitions(),
+  });
+  registerMaintenanceMode(app, { readSettings: () => service.publicSettings() });
+  registerPublicSettingsRoutes(app, { service });
+  registerSettingsAdminRoutes(app, { service });
+  return service;
+}

@@ -63,7 +63,7 @@ The client never queues commands while Redis is down: each command fails at once
 |---|---|---|---|
 | Admin session + permission set | `sess:admin:{tokenHash}` | 60 seconds | Logout, revocation, password change, role or permission change, account disabled |
 | Player session | `sess:player:{tokenHash}` | 5 minutes | Logout, revocation, password change, account deleted |
-| Public settings | `cache:settings:public` | 10 minutes | Any settings group is saved |
+| Public settings | `cache:settings:public` | 10 minutes | Any settings group is saved (built: P1-BE-21) |
 | Navigation menus | `cache:navigation` | 10 minutes | A menu or item changes |
 | Homepage sections with games | `cache:homepage` | 5 minutes | A section changes; a game in it is published, unpublished or edited; trending is recomputed |
 | Category tree with counts | `cache:categories` | 10 minutes | A category changes; a game is published, unpublished or re-categorised |

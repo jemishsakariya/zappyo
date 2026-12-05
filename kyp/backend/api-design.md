@@ -7,7 +7,8 @@ this file is the map and must list every route.
 > **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
 > `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `204` with the new cookie),
-> `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions). Every other row is planned. When you
+> `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
+> `settings` rows. Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -463,6 +464,22 @@ version is Phase 7.
 
 Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups. Other groups are
 added by the phase that needs them. Phase 7 completes the list.
+
+How the settings endpoints behave (built in P1-BE-21):
+
+- A group reads as `{ group, values, secrets, updatedAt }`. `secrets` holds `{ isSet }` for each of the
+  group's secret fields; a value is never returned. A group never saved reads as its defaults with
+  `updatedAt: null`.
+- `PUT` takes `{ values, secrets?, updatedAt }`. `values` is the whole group, checked with the group's strict
+  schema (`400 VALIDATION_ERROR`, details `values.<field>`). In `secrets` a string sets a secret, `null`
+  clears it and a missing name keeps it; an unknown name is `400`. An `updatedAt` that is not the stored one
+  is `409 STALE_UPDATE`. An unknown group is `400` (the path is validated against the group list).
+- `GET /v1/settings` answers `{ siteName, tagline, defaultTheme, branding: { logoUrl, iconUrl, faviconUrl },
+  maintenance: { isEnabled, message, retryAfterSeconds } }`, built field by field. Media URLs are built from
+  the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`.
+- **Maintenance mode:** while `maintenance.isEnabled` is on, every `/v1/*` route except `/v1/admin/*` and
+  `/v1/settings` answers `503 MAINTENANCE_MODE` with the maintenance message and `Retry-After`. Health checks
+  and the admin API keep working. If the settings cannot be read, requests go through.
 
 ## system
 

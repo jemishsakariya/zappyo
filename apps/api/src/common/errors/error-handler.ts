@@ -8,7 +8,7 @@ import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { ZodError } from 'zod';
 
-import { AppError, RateLimitedError } from './app-errors.js';
+import { AppError, RateLimitedError, ServiceUnavailableError } from './app-errors.js';
 
 export interface ErrorResponse {
   statusCode: number;
@@ -68,6 +68,12 @@ function isFastifyClientError(error: unknown): error is FastifyError {
 export function toErrorResponse(error: unknown, requestId: string): ErrorResponse {
   if (error instanceof RateLimitedError) {
     return respond(error.statusCode, error.code, error.message, requestId, {
+      headers: { 'retry-after': String(error.retryAfterSeconds) },
+    });
+  }
+  if (error instanceof ServiceUnavailableError && error.retryAfterSeconds !== undefined) {
+    return respond(error.statusCode, error.code, error.message, requestId, {
+      details: error.details,
       headers: { 'retry-after': String(error.retryAfterSeconds) },
     });
   }

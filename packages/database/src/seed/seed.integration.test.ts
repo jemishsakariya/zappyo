@@ -1,12 +1,18 @@
 import { createHash } from 'node:crypto';
 
-import { defaultPermissionsOf, PERMISSION_KEYS, SYSTEM_ROLES } from '@zappyo/validation';
+import {
+  defaultPermissionsOf,
+  PERMISSION_KEYS,
+  SETTINGS_DEFAULTS,
+  SETTINGS_GROUP_KEYS,
+  SYSTEM_ROLES,
+} from '@zappyo/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabaseClient, type DatabaseClient } from '../client.js';
 import { isUniqueConstraintError } from '../errors.js';
 import { createIsolatedDatabase, type IsolatedDatabase } from '../testing/index.js';
-import { seedFirstAdmin, seedPermissionsAndRoles } from './index.js';
+import { seedFirstAdmin, seedPermissionsAndRoles, seedSettings } from './index.js';
 
 let isolated: IsolatedDatabase;
 let database: DatabaseClient;
@@ -164,5 +170,28 @@ describe('seedFirstAdmin', () => {
 
     expect(result).toEqual({ status: 'already-active', email: 'first.admin@example.com' });
     expect(await database.adminAuthToken.findMany()).toEqual(before);
+  });
+});
+
+describe('seedSettings', () => {
+  it('creates every group with its defaults, then keeps what admins saved', async () => {
+    // The test template is already seeded; start from an empty table.
+    await database.siteSetting.deleteMany();
+    expect(await seedSettings(database)).toEqual({ groupsCreated: [...SETTINGS_GROUP_KEYS] });
+    const rows = await database.siteSetting.findMany();
+    expect(Object.fromEntries(rows.map((row) => [row.groupKey, row.value]))).toEqual(
+      SETTINGS_DEFAULTS,
+    );
+
+    await database.siteSetting.update({
+      where: { groupKey: 'general' },
+      data: { value: { ...SETTINGS_DEFAULTS.general, siteName: 'Changed by an admin' } },
+    });
+    await database.siteSetting.delete({ where: { groupKey: 'maintenance' } });
+    expect(await seedSettings(database)).toEqual({ groupsCreated: ['maintenance'] });
+    const general = await database.siteSetting.findUniqueOrThrow({
+      where: { groupKey: 'general' },
+    });
+    expect(general.value).toMatchObject({ siteName: 'Changed by an admin' });
   });
 });

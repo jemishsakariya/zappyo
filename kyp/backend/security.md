@@ -125,7 +125,9 @@ Encryption rules:
   API's lint config refuses `node:crypto` and `argon2` imports anywhere else in `src/`.
 - Secret values are **write-only** in the API: responses return `{ isSet: true }` or a masked hint, never the
   value.
-- The public settings endpoint is built from an allowlist of public keys, not by removing secret ones.
+- The public settings endpoint is built from an allowlist of public keys, not by removing secret ones
+  (built: `settings.service.ts`, `buildPublicSettings`). A group's secret fields are stored together as one
+  encrypted JSON object.
 
 ## 6. Response headers the API sets
 
@@ -176,7 +178,7 @@ actions is `AUDIT_ACTIONS`.
 | Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
 | Money and risk | Any ad provider, placement, unit, campaign or ad setting change; `ads.txt` change; emergency ad disable |
 | Submissions | Every review decision and conversion |
-| Settings | Every settings group save (secret values are recorded as "changed", never their content) |
+| Settings | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content) |
 | Sensitive reads | Signed download of a quarantined file |
 
 Each entry has: who, action, entity, a short summary, before/after details (with secrets and personal data

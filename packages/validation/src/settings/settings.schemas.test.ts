@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  BrandingSettingsSchema,
+  GeneralSettingsSchema,
+  MaintenanceSettingsSchema,
+  MediaKeySchema,
+  SETTINGS_DEFAULTS,
+  SETTINGS_GROUP_KEYS,
+  SETTINGS_GROUPS,
+} from './settings.schemas.js';
+
+describe('settings groups', () => {
+  it('has a schema and valid defaults for every group', () => {
+    expect(Object.keys(SETTINGS_GROUPS).sort()).toEqual([...SETTINGS_GROUP_KEYS].sort());
+    for (const group of SETTINGS_GROUP_KEYS) {
+      expect(SETTINGS_GROUPS[group].safeParse(SETTINGS_DEFAULTS[group]).success).toBe(true);
+    }
+  });
+
+  it('general: trims, requires a site name, refuses unknown fields and themes', () => {
+    expect(
+      GeneralSettingsSchema.parse({ siteName: '  Zappyo ', tagline: '', defaultTheme: 'light' }),
+    ).toEqual({ siteName: 'Zappyo', tagline: '', defaultTheme: 'light' });
+    expect(
+      GeneralSettingsSchema.safeParse({ siteName: ' ', tagline: '', defaultTheme: 'dark' }).success,
+    ).toBe(false);
+    expect(
+      GeneralSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.general, defaultTheme: 'pink' })
+        .success,
+    ).toBe(false);
+    expect(
+      GeneralSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.general, extra: 1 }).success,
+    ).toBe(false);
+  });
+
+  it('branding: holds media keys or nothing, never a URL or a path trick', () => {
+    const key = 'media/2026/12/0190f0f0-0000-7000-8000-000000000001/w640.webp';
+    expect(
+      BrandingSettingsSchema.parse({ logoKey: key, iconKey: null, faviconKey: null }).logoKey,
+    ).toBe(key);
+    for (const bad of [
+      'https://assets.zappyo.games/media/x.webp',
+      'games/abc/builds/x/index.html',
+      'media/../manifests/x.json',
+      'media//x.webp',
+    ]) {
+      expect(MediaKeySchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('maintenance: Retry-After between one minute and one day', () => {
+    const valid = { isEnabled: true, message: 'Back soon', retryAfterSeconds: 600 };
+    expect(MaintenanceSettingsSchema.safeParse(valid).success).toBe(true);
+    expect(MaintenanceSettingsSchema.safeParse({ ...valid, retryAfterSeconds: 5 }).success).toBe(
+      false,
+    );
+    expect(
+      MaintenanceSettingsSchema.safeParse({ ...valid, retryAfterSeconds: 2 * 86_400 }).success,
+    ).toBe(false);
+    expect(MaintenanceSettingsSchema.safeParse({ ...valid, isEnabled: 'yes' }).success).toBe(false);
+  });
+});

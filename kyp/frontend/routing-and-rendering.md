@@ -177,6 +177,8 @@ A draft, hidden, scheduled or archived game returns exactly the same 404 as a ga
 - Maintenance mode is a setting. When it is on, the proxy or the website answers every visitor page with a
   `503` status, a `Retry-After` header and a simple branded page.
 - `/internal/health` and the admin panel keep working.
+- The API side is built (P1-BE-21): `GET /v1/settings` returns `maintenance.isEnabled`, its message and
+  `retryAfterSeconds`, and every other visitor `/v1/*` route answers `503 MAINTENANCE_MODE` with `Retry-After`.
 - The `503` page is never cached by the CDN.
 
 ## 9. Trailing slashes, case and host

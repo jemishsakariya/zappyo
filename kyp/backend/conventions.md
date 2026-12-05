@@ -96,7 +96,7 @@ inside a route.
 | `PayloadTooLargeError` | 413 | `UPLOAD_TOO_LARGE` |
 | `BusinessRuleError` | 422 | `GAME_NOT_READY`, `CATEGORY_HAS_GAMES`, `LAST_SUPER_ADMIN`, `SYSTEM_ROLE`, `BUSINESS_RULE_FAILED` |
 | `RateLimitedError` | 429 | `RATE_LIMITED` |
-| `ServiceUnavailableError` | 503 | `STORAGE_UNAVAILABLE`, `MAINTENANCE_MODE` |
+| `ServiceUnavailableError` | 503 | `STORAGE_UNAVAILABLE`, `MAINTENANCE_MODE` (optional `retryAfterSeconds` → `Retry-After`) |
 
 The one central error handler in `common/errors/`:
 

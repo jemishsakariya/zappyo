@@ -363,7 +363,7 @@ Garage through one package. No game features yet. Everything later phases build 
     with the real API, worker and queue: seed link → reset `204`, reuse `400`, sign-in asks to enrol
     two-factor, forgot answers the same for a known and an unknown email and the worker logs the link.
 
-- [ ] **P1-BE-21 — Settings engine**
+- [x] **P1-BE-21 — Settings engine**
   - **Do:** `site_settings` table, one Zod schema per group, encrypted secret values, groups `general`,
     `branding`, `maintenance`. Endpoints: public settings (allowlist), admin read and save per group.
     Maintenance mode makes public routes answer `503 MAINTENANCE_MODE`.
@@ -373,6 +373,31 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Tests:** unit — each group schema. Integration — invalid value refused; secret is never returned;
     public endpoint exposes only allowlisted keys; save is audit-logged; maintenance mode blocks public
     routes but not admin routes.
+  - **Built (2026-12-05):** `site_settings` (migration `add_site_settings`; secrets of a group are one
+    encrypted JSON object). `packages/validation/src/settings/`: one strict schema per group, `SETTINGS_DEFAULTS`,
+    `SETTINGS_SECRET_FIELDS` (none in Phase 1), admin and public shapes. The seed (`seedSettings`) creates
+    missing groups and never overwrites; the test template database is seeded the same way.
+    `apps/api/src/modules/settings/`: a group registry read from `@zappyo/validation` (a new group = schema,
+    defaults, secret names there; nothing in the API), repository, service, `GET /v1/settings`
+    (`public, max-age=300`, cached in Redis for 10 minutes, dropped on every save), `GET/PUT
+    /v1/admin/settings[/{group}]` with `STALE_UPDATE` on an old `updatedAt`, audit action
+    `settings.updated` (before/after values; secrets only as the names that changed, in
+    `encryptedFieldsChanged`), and the maintenance-mode hook. Groups: `general` (site name, tagline, default
+    theme), `branding` (logo, icon and favicon media keys; one logo serves both themes), `maintenance`
+    (on/off, message, `Retry-After` seconds). Added beyond the plan: `ServiceUnavailableError` can carry
+    `retryAfterSeconds`; when the settings cannot be read the maintenance check lets requests through.
+    **Open item:** the default brand logo is not seeded into storage yet — the proxy never serves
+    `original.*` and the media table and variants come in Phase 2, so `branding` starts with `null` keys and
+    the website falls back to its built-in logo; P2 media work seeds it. Tests: unit — each group schema,
+    the maintenance path rule, `Retry-After` on a 503. Integration — list and read defaults, never-saved
+    group reads defaults and can be saved, valid save trims text, invalid values refused with field paths
+    (and nothing saved), media keys outside `media/` refused, unknown secret name refused, stale save
+    refused, save audit-logged with before/after, public endpoint shows only the allowlist with media URLs
+    built from keys, public cache dropped on save, maintenance on gives `503 MAINTENANCE_MODE` with
+    `Retry-After` for visitor routes while admin routes, `/v1/settings` and `/health/live` keep working,
+    turning it off reopens them; secrets (service, with a test group) stored encrypted, returned only as
+    `isSet`, kept/replaced/cleared, only names in the audit log, never in public settings. The route-guard
+    walk covers the three admin routes. Checked by hand against the running API.
 
 - [x] **P1-BE-22 — Storage package**
   - **Do:** Build `@zappyo/storage` with every function in [../storage.md](../storage.md) section 4, the key
@@ -459,6 +484,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-21 done: settings engine (`general`, `branding`, `maintenance`), public and admin settings endpoints, maintenance mode. Open item: seed the default brand logo once the Phase 2 media flow exists. |
 | 2026-12-05 | P1-BE-22 done (before P1-BE-21, whose public logo URLs need it) and P1-BE-08 ticked: storage package, storage ready check. |
 | 2026-12-05 | P1-BE-20 done: `send-email` job (Nodemailer, log transport in development), email outbox in the API, forgot/reset/change password, resend invite. Real Gmail delivery still waits for the owner's app password. |
 | 2026-12-05 | P1-BE-19 done: worker skeleton, job specs, scheduler, graceful shutdown, API job producer, cleanup job. |

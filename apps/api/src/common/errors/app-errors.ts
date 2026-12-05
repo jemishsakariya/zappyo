@@ -62,4 +62,15 @@ export class RateLimitedError extends AppError {
 
 export class ServiceUnavailableError extends AppError {
   readonly statusCode = 503;
+  /** Seconds until the client may try again; sent as the `Retry-After` header when set. */
+  readonly retryAfterSeconds: number | undefined;
+
+  constructor(
+    code: ErrorCode,
+    message: string,
+    options: { details?: unknown; retryAfterSeconds?: number } = {},
+  ) {
+    super(code, message, options.details);
+    this.retryAfterSeconds = options.retryAfterSeconds;
+  }
 }

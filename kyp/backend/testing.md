@@ -52,8 +52,8 @@ What we **do** replace:
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.
 - `buildTestApp()` creates the real Fastify app with test config. Requests use `app.inject()`, so no network
   port is needed.
-- The template database also holds the reference data every environment has (permissions and built-in
-  roles), seeded by the same code as `pnpm db:seed`.
+- The template database also holds the reference data every environment has (permissions, built-in roles
+  and the default settings groups), seeded by the same code as `pnpm db:seed`.
 - Factories live in `apps/api/test/helpers/factories/`. Built so far: `createAdminUser(database, { permissions,
   roleKeys, password, isActive })` (default password `TEST_ADMIN_PASSWORD`) and `createRole(database, {
   permissions })`. Test helpers import API code with the `#src/…` alias.

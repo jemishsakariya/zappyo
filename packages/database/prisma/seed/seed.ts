@@ -3,7 +3,7 @@
  * Safe to run any number of times.
  */
 import { createDatabaseClient } from '../../src/client.js';
-import { seedFirstAdmin, seedPermissionsAndRoles } from '../../src/seed/index.js';
+import { seedFirstAdmin, seedPermissionsAndRoles, seedSettings } from '../../src/seed/index.js';
 import { readSeedEnvironment } from './lib/env.js';
 
 const environment = readSeedEnvironment();
@@ -23,6 +23,13 @@ try {
       `Warning: permissions in the database but not in code: ${report.unknownPermissions.join(', ')}`,
     );
   }
+
+  const settings = await seedSettings(database);
+  write(
+    settings.groupsCreated.length === 0
+      ? 'Settings: every group already exists; nothing changed.'
+      : `Settings: defaults created for ${settings.groupsCreated.join(', ')}.`,
+  );
 
   if (environment.seedAdminEmail === undefined) {
     write('First admin: skipped (SEED_ADMIN_EMAIL is not set).');

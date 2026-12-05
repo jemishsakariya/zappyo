@@ -62,6 +62,7 @@ model AdminUser {
   authTokens    AdminAuthToken[]
   roles         AdminUserRole[]
   auditLogs     AuditLog[]
+  settingsSaved SiteSetting[]
 
   @@unique([email], map: "admin_users_email_key", where: raw("deleted_at IS NULL"))
   @@map("admin_users")
@@ -204,4 +205,21 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([adminUserId, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+/// One row per settings group (kyp/backend/database-design.md section 11). `value` is checked by the group's
+/// schema in @zappyo/validation before every write; secret fields are kept apart, encrypted.
+model SiteSetting {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  groupKey             String   @unique @map("group_key")
+  value                Json
+  /// The group's secret fields as one encrypted JSON object (`v{n}:…`), or empty when it has none.
+  secretValueEncrypted String?  @map("secret_value_encrypted")
+  updatedByAdminId     String?  @map("updated_by_admin_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedByAdmin AdminUser? @relation(fields: [updatedByAdminId], references: [id], onDelete: Restrict)
+
+  @@map("site_settings")
 }

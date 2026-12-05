@@ -36,6 +36,7 @@ export const AUDIT_ACTIONS = [
   'roles.created',
   'roles.updated',
   'roles.deleted',
+  'settings.updated',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

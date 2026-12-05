@@ -16,7 +16,7 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 
 import { createDatabaseClient } from '../client.js';
-import { seedPermissionsAndRoles } from '../seed/index.js';
+import { seedPermissionsAndRoles, seedSettings } from '../seed/index.js';
 
 const run = promisify(execFile);
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -52,7 +52,8 @@ async function onMaintenanceDatabase(url: string, sql: string): Promise<void> {
 
 /**
  * Drop and re-create the template database `<test database>_<suite>`, apply every migration to it and
- * seed the reference data every environment has (permissions and built-in roles). Returns the template's URL.
+ * seed the reference data every environment has (permissions, built-in roles and default settings). Returns
+ * the template's URL.
  */
 export async function prepareTemplateDatabase(
   testDatabaseUrl: string,
@@ -70,6 +71,7 @@ export async function prepareTemplateDatabase(
   const template = createDatabaseClient({ url: templateUrl, poolMax: 1 });
   try {
     await seedPermissionsAndRoles(template);
+    await seedSettings(template);
   } finally {
     await template.$disconnect();
   }

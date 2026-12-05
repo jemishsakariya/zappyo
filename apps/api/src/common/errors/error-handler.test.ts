@@ -61,6 +61,21 @@ describe('toErrorResponse', () => {
     expect(response.headers).toEqual({ 'retry-after': '42' });
   });
 
+  it('adds Retry-After to a service-unavailable error that has one', () => {
+    const withWait = toErrorResponse(
+      new ServiceUnavailableError('MAINTENANCE_MODE', 'Later.', { retryAfterSeconds: 600 }),
+      REQUEST_ID,
+    );
+    const withoutWait = toErrorResponse(
+      new ServiceUnavailableError('SERVICE_UNAVAILABLE', 'Later.'),
+      REQUEST_ID,
+    );
+
+    expect(withWait.statusCode).toBe(503);
+    expect(withWait.headers).toEqual({ 'retry-after': '600' });
+    expect(withoutWait.headers).toEqual({});
+  });
+
   it('turns a Zod failure into VALIDATION_ERROR with path and message details', () => {
     const result = z.object({ title: z.string() }).safeParse({ title: 3 });
     if (result.success) {

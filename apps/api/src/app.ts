@@ -18,6 +18,7 @@ import type { Logger } from 'pino';
 import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { adminSessionCookie } from './common/auth/session-cookie.js';
+import { createCache } from './common/cache/cache.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
 import { createIpHasher, secretBoxFromConfig } from './common/crypto/index.js';
@@ -41,6 +42,7 @@ import {
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { healthModule } from './modules/health/index.js';
+import { settingsModule } from './modules/settings/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
 export interface AppDependencies {
@@ -127,6 +129,8 @@ export async function buildApp({
   }
 
   const hashIp = createIpHasher(config.encryption.current.keyHex);
+  const secretBox = secretBoxFromConfig(config.encryption);
+  const cache = createCache({ redis, keys: redisKeys, logger });
   const audit = createAuditLog({ database, hashIp });
   const adminAuth = createAdminAuthModule({
     database,
@@ -135,7 +139,7 @@ export async function buildApp({
     logger,
     clock,
     cookie: adminCookie,
-    secretBox: secretBoxFromConfig(config.encryption),
+    secretBox,
     lockoutPolicy,
     audit,
     hashIp,
@@ -147,6 +151,16 @@ export async function buildApp({
   registerCsrfProtection(app, config.sites);
 
   healthModule(app, { database, redis, storage: fileStorage });
+  // Registers the maintenance-mode hook too, so it comes before the routes it closes.
+  settingsModule(app, {
+    database,
+    secretBox,
+    audit,
+    cache,
+    publicUrls: fileStorage.publicUrls,
+    logger,
+    clock,
+  });
   adminAuth.registerRoutes(app);
   adminUsersModule(app, {
     database,

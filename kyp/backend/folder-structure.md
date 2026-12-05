@@ -70,7 +70,7 @@ apps/api/
 │       ├── contact/
 │       ├── game-reports/
 │       ├── analytics/
-│       └── settings/
+│       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21)
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
