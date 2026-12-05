@@ -2,7 +2,7 @@
  * Request ids (kyp/backend/conventions.md section 7). Every request gets one; it is returned in the
  * `X-Request-Id` header, written in every log line and put in every error body.
  */
-import { randomUUID } from 'node:crypto';
+import { randomHex } from '../crypto/index.js';
 import type { IncomingMessage } from 'node:http';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
@@ -16,7 +16,7 @@ type RequestLike = Pick<IncomingMessage, 'headers'> & {
 };
 
 export function createRequestId(): string {
-  return `req_${randomUUID().replaceAll('-', '')}`;
+  return `req_${randomHex(16)}`;
 }
 
 /**

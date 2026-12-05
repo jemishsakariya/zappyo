@@ -22,6 +22,7 @@
     "@zappyo/database": "workspace:*",
     "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",
+    "argon2": "catalog:",
     "fastify": "catalog:",
     "fastify-type-provider-zod": "catalog:",
     "ioredis": "catalog:",

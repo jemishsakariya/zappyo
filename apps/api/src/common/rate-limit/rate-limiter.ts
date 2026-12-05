@@ -2,11 +2,10 @@
  * Fixed-window counters in Redis: the first request of a window creates the counter with an expiry; each
  * request adds one. Over the limit, the caller gets `RATE_LIMITED` with the seconds left in the window.
  */
-import { createHash } from 'node:crypto';
-
 import type { Logger } from 'pino';
 
 import type { RedisClient, RedisKeys } from '../cache/redis.js';
+import { sha256Hex } from '../crypto/index.js';
 import { RateLimitedError, ServiceUnavailableError } from '../errors/index.js';
 import type { RateLimitBucket, RateLimitRules } from './buckets.js';
 
@@ -28,7 +27,7 @@ export interface RateLimiterDependencies {
 
 /** Subjects are hashed: keys never hold raw IP addresses or emails. */
 function hashSubject(subject: string): string {
-  return createHash('sha256').update(subject).digest('hex').slice(0, 32);
+  return sha256Hex(subject).slice(0, 32);
 }
 
 export function createRateLimiter({

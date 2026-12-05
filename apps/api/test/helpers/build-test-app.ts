@@ -24,6 +24,9 @@ export type LogLine = z.infer<typeof LogLineSchema>;
  */
 const UNUSED_DATABASE_URL = 'postgresql://unused:unused@127.0.0.1:1/unused';
 
+/** A fixed key for tests only. */
+const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
+
 export interface TestAppOptions {
   /** Environment values on top of the test defaults. */
   environment?: Record<string, string>;
@@ -54,6 +57,7 @@ export async function buildTestApp({
     LOG_LEVEL: 'info',
     DATABASE_URL: UNUSED_DATABASE_URL,
     REDIS_URL: 'redis://127.0.0.1:1',
+    ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
     ...environment,
   });
   const logLines: LogLine[] = [];

@@ -27,6 +27,7 @@ catalog:
   '@fastify/swagger-ui': 6.1.5
   '@fastify/cookie': 11.1.5
   pino: 10.4.0
+  argon2: 0.45.2
   # Database
   prisma: 7.10.1
   '@prisma/client': 7.10.1
@@ -39,6 +40,7 @@ catalog:
 
 # Packages whose install scripts are allowed to run (pnpm 10 blocks them by default).
 onlyBuiltDependencies:
+  - argon2
   - esbuild
   - lefthook
   - prisma

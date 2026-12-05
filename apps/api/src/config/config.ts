@@ -35,6 +35,26 @@ function isAddressOrNetwork(entry: string): boolean {
   return Number.isInteger(bits) && bits >= 0 && bits <= (version === 4 ? 32 : 128);
 }
 
+/** 32 bytes written as 64 hex characters. Make one with `openssl rand -hex 32`. */
+const encryptionKeyHex = z
+  .string({ error: 'is required' })
+  .regex(/^[0-9a-f]{64}$/i, 'must be 64 hex characters (32 bytes): openssl rand -hex 32');
+
+/** "2:<64 hex>, 1:<64 hex>" → older keys kept only to decrypt during a rotation. */
+const previousEncryptionKeys = commaSeparatedList.transform((entries, context) =>
+  entries.flatMap((entry) => {
+    const match = /^(\d+):([0-9a-f]{64})$/i.exec(entry);
+    if (match?.[1] === undefined || match[2] === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'each entry must be <version>:<64 hex characters>',
+      });
+      return [];
+    }
+    return [{ version: Number(match[1]), keyHex: match[2] }];
+  }),
+);
+
 const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
@@ -50,6 +70,9 @@ const EnvironmentSchema = z.object({
   REDIS_URL: z
     .string({ error: 'is required' })
     .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
+  ENCRYPTION_KEY: encryptionKeyHex,
+  ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
+  ENCRYPTION_KEYS_PREVIOUS: previousEncryptionKeys,
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -68,6 +91,11 @@ export interface Config {
   readonly docs: { readonly enabled: boolean };
   readonly database: { readonly url: string; readonly poolMax: number };
   readonly redis: { readonly url: string };
+  /** Keys for secrets stored in the database (kyp/backend/security.md section 5), as hex. */
+  readonly encryption: {
+    readonly current: { readonly version: number; readonly keyHex: string };
+    readonly previous: ReadonlyArray<{ readonly version: number; readonly keyHex: string }>;
+  };
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -113,6 +141,10 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     docs: { enabled: !isProduction },
     database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
     redis: { url: env.REDIS_URL },
+    encryption: {
+      current: { version: env.ENCRYPTION_KEY_VERSION, keyHex: env.ENCRYPTION_KEY },
+      previous: env.ENCRYPTION_KEYS_PREVIOUS,
+    },
   });
 }
 

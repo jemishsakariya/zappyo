@@ -6,6 +6,7 @@ import { ConfigError, parseConfig } from './config.js';
 const REQUIRED = {
   DATABASE_URL: 'postgresql://user:password@localhost:5432/zappyo',
   REDIS_URL: 'redis://localhost:6379',
+  ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111',
 };
 
 describe('parseConfig', () => {
@@ -19,6 +20,10 @@ describe('parseConfig', () => {
       DATABASE_URL: 'postgresql://user:password@db:5432/zappyo',
       DATABASE_POOL_MAX: '20',
       REDIS_URL: 'rediss://cache:6380',
+      ENCRYPTION_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      ENCRYPTION_KEY_VERSION: '3',
+      ENCRYPTION_KEYS_PREVIOUS:
+        '2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     });
 
     expect(config).toEqual({
@@ -29,6 +34,18 @@ describe('parseConfig', () => {
       docs: { enabled: false },
       database: { url: 'postgresql://user:password@db:5432/zappyo', poolMax: 20 },
       redis: { url: 'rediss://cache:6380' },
+      encryption: {
+        current: {
+          version: 3,
+          keyHex: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        },
+        previous: [
+          {
+            version: 2,
+            keyHex: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          },
+        ],
+      },
     });
   });
 
@@ -39,6 +56,10 @@ describe('parseConfig', () => {
     expect(config.server.port).toBe(4000);
     expect(config.server.trustedProxies).toEqual([]);
     expect(config.docs.enabled).toBe(true);
+    expect(config.encryption).toEqual({
+      current: { version: 1, keyHex: REQUIRED.ENCRYPTION_KEY },
+      previous: [],
+    });
   });
 
   it('returns a frozen object', () => {
@@ -51,6 +72,15 @@ describe('parseConfig', () => {
   it('names a missing required variable', () => {
     expect(() => parseConfig({})).toThrow(/DATABASE_URL: is required/);
     expect(() => parseConfig({})).toThrow(/REDIS_URL: is required/);
+    expect(() => parseConfig({})).toThrow(/ENCRYPTION_KEY: is required/);
+  });
+
+  it.each([
+    ['ENCRYPTION_KEY', 'too-short'],
+    ['ENCRYPTION_KEYS_PREVIOUS', 'no-version-here'],
+    ['ENCRYPTION_KEY_VERSION', '0'],
+  ])('refuses a bad %s', (variable, value) => {
+    expect(() => parseConfig({ ...REQUIRED, [variable]: value })).toThrow(new RegExp(variable));
   });
 
   it('names a variable with the wrong type', () => {

@@ -142,7 +142,7 @@ Garage through one package. No game features yet. Everything later phases build 
     Tests: key builder, cache fallback and fail-open/closed with Redis down (unit); limit count, `429` with
     `Retry-After`, window reset, per-subject counting, cache hit/TTL/invalidate/wrong shape (integration).
 
-- [ ] **P1-BE-10 — Crypto helpers**
+- [x] **P1-BE-10 — Crypto helpers**
   - **Do:** argon2id hash and verify with re-hash on old parameters; random token generation; SHA-256 token
     hashing; AES-256-GCM `encryptSecret` / `decryptSecret` with key version; HMAC token signing helper.
   - **Where:** `apps/api/src/common/crypto/`.
@@ -150,6 +150,14 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Done when:** no other file imports a crypto library directly.
   - **Tests:** unit — hash verifies, wrong password fails, old-parameter hash triggers re-hash; encrypt then
     decrypt round-trips; tampered ciphertext fails; signed token rejects a changed payload and an expired time.
+  - **Built (2026-12-05):** `common/crypto/` — `password.ts` (argon2id, 19 MiB, t=2, p=1; `verifyPassword`
+    returns `{ valid, needsRehash }`), `tokens.ts` (`generateToken`, `randomHex`, `sha256Hex`, `safeEqual`),
+    `secret-box.ts` (`createSecretBox(current, previous)` with `encryptSecret`, `decryptSecret`,
+    `usesOldKey`), `signed-token.ts` (`createTokenSigner({ purpose, secret })`). Config reads
+    `ENCRYPTION_KEY`, `ENCRYPTION_KEY_VERSION` and `ENCRYPTION_KEYS_PREVIOUS`. The API's lint config refuses
+    `node:crypto` and `argon2` anywhere in `src/` outside `common/crypto/` (tests excepted); the request id
+    and rate-limit code now use the helpers. Tests: all listed above, plus wrong purpose, wrong secret,
+    malformed tokens, unknown key version, rotation, and config validation.
 
 ### Admin authentication
 
@@ -337,5 +345,6 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-10 done: crypto helpers in `common/crypto/` and a lint rule that keeps crypto there. New required variable `ENCRYPTION_KEY`. |
 | 2026-12-05 | P1-BE-09 done: Redis client and key builder, cache helper, rate limiting with named buckets. Ready check now includes Redis. `REDIS_URL` is required by the API config. |
 | 2026-12-05 | P1-BE-02, 06 and 07 done; P1-BE-08 in progress (database check). Prisma 7.10.1 with the `pg` adapter, `prisma.config.ts`, baseline migration with `pg_trgm`, per-file test databases copied from a template. |

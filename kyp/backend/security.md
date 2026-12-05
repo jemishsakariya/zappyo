@@ -115,9 +115,12 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 Encryption rules:
 
 - AES-256-GCM with a random nonce per value. Stored as `version:nonce:ciphertext:tag`.
-- The key (`ENCRYPTION_KEY`) is 32 random bytes from the environment. The `version` prefix allows key
-  rotation: new writes use the new key, old values are re-encrypted by a script.
-- One `encryptSecret()` / `decryptSecret()` pair in `common/crypto/`. Nothing else implements crypto.
+- The key (`ENCRYPTION_KEY`) is 32 random bytes from the environment, as 64 hex characters
+  (`openssl rand -hex 32`). The `version` prefix allows key rotation: raise `ENCRYPTION_KEY_VERSION` with the
+  new key, list the old one in `ENCRYPTION_KEYS_PREVIOUS` (`<version>:<hex>`), new writes use the new key,
+  old values are re-encrypted by a script (`usesOldKey()` finds them), then the old key is removed.
+- One `encryptSecret()` / `decryptSecret()` pair in `common/crypto/`. Nothing else implements crypto: the
+  API's lint config refuses `node:crypto` and `argon2` imports anywhere else in `src/`.
 - Secret values are **write-only** in the API: responses return `{ isSet: true }` or a masked hint, never the
   value.
 - The public settings endpoint is built from an allowlist of public keys, not by removing secret ones.

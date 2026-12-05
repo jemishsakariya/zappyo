@@ -1,0 +1,19 @@
+/**
+ * The only place in the API that uses cryptography (kyp/backend/security.md section 5). Everything else
+ * imports from here; lint refuses `node:crypto` and `argon2` anywhere else in `src/`.
+ */
+export {
+  hashPassword,
+  verifyPassword,
+  PASSWORD_HASH_PARAMETERS,
+  type PasswordCheck,
+  type PasswordHashParameters,
+} from './password.js';
+export {
+  createSecretBox,
+  SecretDecryptionError,
+  type EncryptionKey,
+  type SecretBox,
+} from './secret-box.js';
+export { createTokenSigner, type SignedTokenPayload, type TokenSigner } from './signed-token.js';
+export { generateToken, randomHex, safeEqual, sha256Hex } from './tokens.js';

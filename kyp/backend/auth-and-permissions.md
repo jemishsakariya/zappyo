@@ -25,7 +25,7 @@ are checked by different plugins that read different cookies and different table
 ## 2. Passwords
 
 - Hash: **argon2id**. Parameters are constants in one file (`common/crypto/password.ts`) and start from the
-  current OWASP recommendation. Each hash stores its own parameters, so they can be raised later; a login
+  current OWASP recommendation (argon2id, 19 MiB memory, 2 iterations, 1 lane). Each hash stores its own parameters, so they can be raised later; a login
   with an old hash re-hashes the password with the new parameters.
 - Rules: minimum 12 characters for admins, 8 for players; maximum 128; checked against a list of very common
   passwords. No forced character classes.
@@ -280,7 +280,10 @@ differences:
 | Submission status token | Developer, by email | 90 days | Reading that submission's status |
 
 All are signed (HMAC-SHA-256) with a dedicated secret per purpose, carry an expiry and the id they are for,
-and grant nothing else.
+and grant nothing else. Built with `createTokenSigner({ purpose, secret })` in `common/crypto/signed-token.ts`:
+the token is `base64url(payload).base64url(signature)`, the payload is `{ purpose, subject, expiresAt }`, and a
+token for another purpose, with a changed payload or past its expiry is refused. The payload can be read by
+anyone, so it never holds secrets. Each secret is at least 32 bytes.
 
 ## 13. What gets audit-logged
 
