@@ -92,6 +92,8 @@ new decision record.
 | Lighthouse CI | Measuring Core Web Vitals on key pages | [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) | Phase 3 |
 | Cloudflare Turnstile | Bot protection on public forms | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
 | Mailpit | Catching emails in development and CI only | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
+| Lefthook | Git hooks: format and lint staged files, check commit messages | [decisions/0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md) | Phase 1 |
+| tsx | Running TypeScript developer scripts (never used by apps at runtime) | [decisions/0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md) | Phase 1 |
 
 ## Version rules
 
@@ -105,8 +107,37 @@ new decision record.
 
 ## Versions actually installed
 
-Filled in during Phase 1, then kept up to date.
+Checked on 2026-12-05 at the start of Phase 1 (step P1-PL-01). JavaScript libraries are pinned once in the
+pnpm catalog (`pnpm-workspace.yaml`) or, for single-use tools, in the package that uses them. A version in
+the "Installed" column is in the lockfile now; "Chosen" means it is the version the step that first needs it
+will install.
 
-| Tool | Pinned version | Date checked |
-|---|---|---|
-| _nothing installed yet_ | | |
+| Tool | Pinned version | State | Notes |
+|---|---|---|---|
+| Node.js | 24 LTS (`.nvmrc`, `engines`); checked with 24.23.0 | Installed | |
+| pnpm | 10.34.9 (`packageManager`) | Installed | pnpm 12 exists; the docs ask for 10.x, kept until a decision says otherwise |
+| Turborepo | 2.11.13 | Installed | |
+| TypeScript | 6.0.3 | Installed | TypeScript 7.0 exists, but typescript-eslint 8.74 and eslint-config-next 16.5 accept only `<6.1`. Move when they support 7 |
+| ESLint / typescript-eslint | 10.16.0 / 8.74.0 | Installed | With `@eslint/js` 10.0.1, `globals` 17.15.0, `eslint-config-prettier` 10.1.9 |
+| Prettier | 3.10.2 | Installed | |
+| Vitest | 5.1.2 | Installed | `@vitest/coverage-v8` 5.1.2 |
+| tsx | 4.23.15 | Installed | |
+| Lefthook | 2.3.1 | Installed | |
+| Zod | 4.6.7 | Installed | |
+| pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | Used by the services smoke test now; by the database, queue and storage packages later |
+| PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |
+| Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
+| Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2 |
+| Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Chosen | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
+| Next.js / React | 16.5.0 / 19.3.1 | Chosen | |
+| Tailwind CSS | 4.3.5 | Chosen | |
+| Fastify | 5.12.8 | Chosen | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5, `@fastify/cookie` 11.1.5 |
+| BullMQ | 6.7.12 | Chosen | |
+| argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | Chosen | |
+| Nodemailer | 10.6.3 | Chosen | |
+| Pino | 10.4.0 | Chosen | |
+| TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Chosen | |
+| React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Chosen | |
+| lucide-react | 1.87.0 | Chosen | |
+| Testing Library (React) / jsdom | 16.3.3 / 31.0.1 | Chosen | |
+| Playwright | 1.65.2 | Chosen | |

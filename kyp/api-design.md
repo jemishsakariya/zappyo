@@ -45,6 +45,12 @@ Rules:
 - Plural nouns, kebab-case: `/v1/games`, `/v1/admin/game-builds`.
 - Nested only when the child cannot exist alone: `/v1/admin/games/{gameId}/builds`.
 - Public pages look things up by slug: `/v1/games/{slug}`, `/v1/categories/{slug}`. Admin uses ids.
+- **Slug rule:** lowercase words of `a–z` and `0–9` joined by single hyphens, at most 80 characters
+  (`^[a-z0-9]+(?:-[a-z0-9]+)*$`). `createSlug()` in `@zappyo/utilities` makes one from a title: accents are
+  removed (`Café` → `cafe`), `&` becomes `and`, apostrophes are dropped, and words are never cut in half.
+  A title with no Latin letters or digits (for example only Hindi or Japanese text) gives an empty slug, so
+  the admin must type one. The slug schema in `@zappyo/validation` uses the same pattern and length; a test
+  checks the two agree.
 - Actions that are not simple create/read/update/delete are a `POST` to a verb sub-path:
   `POST /v1/admin/games/{gameId}/publish`, `POST /v1/admin/games/{gameId}/builds/{buildId}/activate`.
 

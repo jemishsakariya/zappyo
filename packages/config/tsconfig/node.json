@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Zappyo Node app (API, worker, scripts)",
+  "extends": "./base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "sourceMap": true
+  }
+}

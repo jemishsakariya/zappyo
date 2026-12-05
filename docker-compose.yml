@@ -1,0 +1,66 @@
+# Local services for development and integration tests (kyp/getting-started.md).
+# Not used in production: production runs the same images with its own settings (kyp/deployment.md).
+#
+# Every port is bound to 127.0.0.1, so nothing here is reachable from other machines.
+# The credentials below are for this local setup only.
+
+name: zappyo
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: zappyo
+      POSTGRES_PASSWORD: zappyo-local
+      POSTGRES_DB: zappyo
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/docker.
+      - postgres-data:/var/lib/postgresql
+      # Creates the separate zappyo_test database on first start.
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '--username=zappyo', '--dbname=zappyo']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    # Valkey is the open-source fork of Redis and speaks the same protocol (kyp/tech-stack.md).
+    image: valkey/valkey:9.2-alpine
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    environment:
+      # Read from .env (copied from .env.example), so the bootstrap script and Garage share one token.
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?Copy .env.example to .env first}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?Copy .env.example to .env first}
+    ports:
+      - '127.0.0.1:3900:3900' # S3 API
+      - '127.0.0.1:3903:3903' # Admin API, used by the bootstrap script
+    volumes:
+      - ./infrastructure/garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      # The image has no shell; the garage binary itself checks the node is up.
+      test: ['CMD', '/garage', 'status']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:
+  garage-meta:
+  garage-data:

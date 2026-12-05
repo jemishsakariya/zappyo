@@ -1,0 +1,22 @@
+# Garage configuration for local development and CI only (kyp/backend/storage.md).
+# Secrets are not stored here: GARAGE_RPC_SECRET and GARAGE_ADMIN_TOKEN come from the environment
+# (see .env.example). Production uses its own configuration (kyp/deployment.md).
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+# One node on one machine, so every object has one copy.
+replication_factor = 1
+
+# IPv4 binds: many Docker installs have no IPv6 inside containers.
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+api_bind_addr = "0.0.0.0:3903"

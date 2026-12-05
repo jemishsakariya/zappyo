@@ -21,7 +21,7 @@ Update the status column whenever a phase changes state.
 
 | Phase | Name | Overview | Backend | Frontend | Admin panel | Status |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | [plan](./phase-1-foundation.md) | [plan](../backend/plans/phase-1-foundation.md) | [plan](../frontend/plans/phase-1-foundation.md) | [plan](../adminpanel/plans/phase-1-foundation.md) | Not started |
+| 1 | Foundation | [plan](./phase-1-foundation.md) | [plan](../backend/plans/phase-1-foundation.md) | [plan](../frontend/plans/phase-1-foundation.md) | [plan](../adminpanel/plans/phase-1-foundation.md) | In progress |
 | 2 | Universal Game Management | [plan](./phase-2-game-management.md) | [plan](../backend/plans/phase-2-game-management.md) | [plan](../frontend/plans/phase-2-game-management.md) | [plan](../adminpanel/plans/phase-2-game-management.md) | Not started |
 | 3 | Public Gaming Experience | [plan](./phase-3-public-experience.md) | [plan](../backend/plans/phase-3-public-experience.md) | [plan](../frontend/plans/phase-3-public-experience.md) | [plan](../adminpanel/plans/phase-3-public-experience.md) | Not started |
 | 4 | SEO and CMS | [plan](./phase-4-seo-cms.md) | [plan](../backend/plans/phase-4-seo-cms.md) | [plan](../frontend/plans/phase-4-seo-cms.md) | [plan](../adminpanel/plans/phase-4-seo-cms.md) | Not started |

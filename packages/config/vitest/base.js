@@ -1,0 +1,39 @@
+/**
+ * The shared Vitest settings. Each package spreads these into its own vitest.config.ts.
+ *
+ * - `@zappyo/source` makes tests read other packages' TypeScript source, so no build is needed first
+ *   (decision 0017).
+ * - Unit tests are `*.test.ts(x)`; integration tests are `*.integration.test.ts` and run only through
+ *   `test:integration` (kyp/testing.md section 2).
+ */
+export const SOURCE_CONDITION = '@zappyo/source';
+
+export const unitTestInclude = ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'];
+export const integrationTestInclude = [
+  'src/**/*.integration.test.{ts,tsx}',
+  'test/**/*.integration.test.{ts,tsx}',
+];
+
+/** Vitest options for unit tests: integration tests are left out. */
+export const baseUnitTestConfig = {
+  resolve: { conditions: [SOURCE_CONDITION] },
+  ssr: { resolve: { conditions: [SOURCE_CONDITION] } },
+  test: {
+    include: unitTestInclude,
+    exclude: ['**/node_modules/**', '**/dist/**', ...integrationTestInclude],
+    restoreMocks: true,
+  },
+};
+
+/** Vitest options for integration tests against real PostgreSQL, Redis and Garage. */
+export const baseIntegrationTestConfig = {
+  resolve: { conditions: [SOURCE_CONDITION] },
+  ssr: { resolve: { conditions: [SOURCE_CONDITION] } },
+  test: {
+    include: integrationTestInclude,
+    exclude: ['**/node_modules/**', '**/dist/**'],
+    restoreMocks: true,
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
+  },
+};

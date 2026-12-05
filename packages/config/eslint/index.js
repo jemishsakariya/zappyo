@@ -1,0 +1,109 @@
+/**
+ * The shared ESLint flat config for every Zappyo app and package.
+ *
+ * Each workspace calls `zappyoEslintConfig({ kind, tsconfigRootDir })` in its own eslint.config.js.
+ * The `kind` decides which import-boundary rules apply (kyp/folder-structure.md, "Who may import what").
+ */
+import js from '@eslint/js';
+import prettierConfig from 'eslint-config-prettier';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+import { buildRestrictedImports } from './restricted-imports.js';
+
+/**
+ * @typedef {'node-app' | 'browser-app' | 'package' | 'bottom-package' | 'storage-package' | 'database-package' | 'tooling'} WorkspaceKind
+ */
+
+/** Files allowed to read `process.env`: only the config module of each app (kyp/conventions.md section 7). */
+const CONFIG_FILES = [
+  '**/config/**/*.ts',
+  '**/lib/config.ts',
+  '**/lib/env.ts',
+  '**/*.config.{js,ts,mjs}',
+];
+
+/** Files where a default export is required by a framework or tool. */
+const DEFAULT_EXPORT_FILES = [
+  '**/*.config.{js,ts,mjs}',
+  '**/app/**/{page,layout,not-found,error,global-error,loading,template,default,robots,sitemap,icon,manifest}.{ts,tsx}',
+  '**/{proxy,middleware}.ts',
+];
+
+/**
+ * Build the ESLint config for one workspace.
+ * @param {{ kind: WorkspaceKind, tsconfigRootDir: string, ignores?: string[] }} options
+ * @returns {import('typescript-eslint').ConfigArray}
+ */
+export function zappyoEslintConfig({ kind, tsconfigRootDir, ignores = [] }) {
+  return tseslint.config(
+    { ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', '**/generated/**', ...ignores] },
+    js.configs.recommended,
+    ...tseslint.configs.recommendedTypeChecked,
+    {
+      languageOptions: {
+        parserOptions: { projectService: true, tsconfigRootDir },
+        globals: kind === 'browser-app' ? { ...globals.browser, ...globals.node } : globals.node,
+      },
+      rules: {
+        // Readability (kyp/conventions.md section 1–2).
+        'no-console': 'error',
+        'no-nested-ternary': 'error',
+        eqeqeq: ['error', 'always'],
+        'prefer-const': 'error',
+        '@typescript-eslint/no-explicit-any': 'error',
+        '@typescript-eslint/no-non-null-assertion': 'error',
+        '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+        '@typescript-eslint/consistent-type-imports': 'error',
+        '@typescript-eslint/explicit-module-boundary-types': 'error',
+        '@typescript-eslint/no-unused-vars': [
+          'error',
+          { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+        ],
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector: 'TSEnumDeclaration',
+            message:
+              'Use a string-literal union or an `as const` object instead of an enum (kyp/conventions.md section 2).',
+          },
+        ],
+        // Named exports only (kyp/conventions.md section 4).
+        'no-restricted-exports': [
+          'error',
+          {
+            restrictDefaultExports: {
+              direct: true,
+              named: true,
+              defaultFrom: true,
+              namedFrom: true,
+              namespaceFrom: true,
+            },
+          },
+        ],
+        // Import boundaries (kyp/folder-structure.md).
+        'no-restricted-imports': ['error', buildRestrictedImports(kind)],
+        // Configuration is read once, in the config module (kyp/conventions.md section 7).
+        'no-restricted-properties': [
+          'error',
+          {
+            object: 'process',
+            property: 'env',
+            message: 'Read configuration through the config module only.',
+          },
+        ],
+      },
+    },
+    { files: CONFIG_FILES, rules: { 'no-restricted-properties': 'off' } },
+    { files: DEFAULT_EXPORT_FILES, rules: { 'no-restricted-exports': 'off' } },
+    {
+      files: ['**/*.js', '**/*.mjs'],
+      ...tseslint.configs.disableTypeChecked,
+      rules: {
+        ...tseslint.configs.disableTypeChecked.rules,
+        '@typescript-eslint/explicit-module-boundary-types': 'off',
+      },
+    },
+    prettierConfig,
+  );
+}

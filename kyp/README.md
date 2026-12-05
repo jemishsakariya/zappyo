@@ -5,10 +5,10 @@
 `kyp` is the single place that explains what Zappyo is, how it is built, what was decided and why, and what
 to build next. Code and `kyp` must always tell the same story.
 
-> **Current state (update this line when it changes):** documentation only. No application code exists yet.
-> The `kyp` knowledge base and the plans for all 8 phases are written, and the owner has accepted every
-> decision. **Development has not started — it waits for the owner's word.** The first step will be
-> Phase 1 — Foundation ([plan](./plans/phase-1-foundation.md)).
+> **Current state (update this line when it changes):** **Phase 1 — Foundation is in progress**
+> ([plan](./plans/phase-1-foundation.md)), started 2026-12-05 at the owner's word. Done: the monorepo,
+> shared config, `packages/utilities`, commit hooks and the local Docker services (platform steps P1-PL-01
+> to P1-PL-06). Next: the backend, frontend and admin panel foundations. No app runs yet.
 
 ---
 
@@ -180,3 +180,4 @@ A record of what was decided and where it is written down.
 | 2026-12-05 | Legal review: the owner asked the team to decide. Decided: a professional review of the pages with legal weight before launch. | [security.md](./security.md) section 6 |
 | 2026-12-05 | Game builds, the Gmail details and hosting will come later; ad accounts will be set up later. | Open questions 3, 5, 6 and 7 above |
 | 2026-12-05 | The owner replaced the logo with a second version (white "Zappyo" with purple and yellow-to-orange outlines), and the theme colours follow it: **purple, yellow, orange**. | [reference/brand/](./reference/brand/README.md), [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md), [frontend/decisions/FE-0008](./frontend/decisions/FE-0008-brand-colours-from-the-logo.md) |
+| 2026-12-05 | Start Phase 1 development. | The "Current state" line at the top, [plans/phase-1-foundation.md](./plans/phase-1-foundation.md) |

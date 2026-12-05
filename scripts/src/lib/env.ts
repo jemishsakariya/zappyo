@@ -1,0 +1,69 @@
+/**
+ * The only place the developer scripts read environment variables (kyp/conventions.md section 7).
+ *
+ * Values come from the real environment first, then from the repository's `.env` file if it exists,
+ * so `pnpm storage:bootstrap` works right after `cp .env.example .env`.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+
+import { z } from 'zod';
+
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
+
+/** Read `.env` (if present) and the real environment; the real environment wins. */
+function readRawEnvironment(): Record<string, string | undefined> {
+  const envFile = path.join(REPOSITORY_ROOT, '.env');
+  const fromFile = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
+  return { ...fromFile, ...process.env };
+}
+
+const GarageEnvSchema = z.object({
+  GARAGE_ADMIN_URL: z.url(),
+  GARAGE_ADMIN_TOKEN: z.string().min(1),
+  STORAGE_ACCESS_KEY_ID: z
+    .string()
+    .regex(/^GK[0-9a-f]{24}$/, 'must be "GK" followed by 24 lowercase hex characters'),
+  STORAGE_SECRET_ACCESS_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'must be 64 lowercase hex characters'),
+  STORAGE_BUCKET_QUARANTINE: z.string().min(1).default('zappyo-quarantine'),
+  STORAGE_BUCKET_GAMES: z.string().min(1).default('zappyo-games'),
+  STORAGE_BUCKET_MEDIA: z.string().min(1).default('zappyo-media'),
+});
+
+export type GarageEnv = z.infer<typeof GarageEnvSchema>;
+
+const ServicesEnvSchema = GarageEnvSchema.extend({
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  STORAGE_ENDPOINT: z.url(),
+  STORAGE_REGION: z.string().min(1),
+});
+
+export type ServicesEnv = z.infer<typeof ServicesEnvSchema>;
+
+/** Turn a Zod failure into one readable message that names every wrong variable. */
+function parseOrExplain<T>(schema: z.ZodType<T>, raw: Record<string, string | undefined>): T {
+  const result = schema.safeParse(raw);
+  if (result.success) {
+    return result.data;
+  }
+  const problems = result.error.issues.map(
+    (issue) => `  ${issue.path.join('.')}: ${issue.message}`,
+  );
+  throw new Error(
+    `Some environment variables are missing or wrong (see .env.example):\n${problems.join('\n')}`,
+  );
+}
+
+/** Variables the Garage bootstrap needs. */
+export function readGarageEnv(raw = readRawEnvironment()): GarageEnv {
+  return parseOrExplain(GarageEnvSchema, raw);
+}
+
+/** Variables the local-services smoke test needs. */
+export function readServicesEnv(raw = readRawEnvironment()): ServicesEnv {
+  return parseOrExplain(ServicesEnvSchema, raw);
+}

@@ -95,6 +95,13 @@ Access keys follow least privilege:
 | Worker key | `apps/worker` | Read and delete in quarantine; read, write and delete in games and media |
 | Proxy key | Reverse proxy | Read-only on games and media |
 
+**Local development and CI** use one key for all three buckets, so `.env` needs only one
+`STORAGE_ACCESS_KEY_ID`. `pnpm storage:bootstrap` (code in `scripts/src/garage/`) prepares a fresh Garage
+through its admin API: it gives the node a storage role, creates the three buckets, imports the key from
+`.env` and lets it read, write and configure the buckets. It checks each step first, so it is safe to run
+again. `GARAGE_ADMIN_URL` and `GARAGE_ADMIN_TOKEN` are used only by this script and never by the apps.
+Production keys are created by hand with the rights in the table above (see [../deployment.md](../deployment.md)).
+
 ## 3. Key layout
 
 ```text

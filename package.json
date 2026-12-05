@@ -1,0 +1,39 @@
+{
+  "name": "zappyo",
+  "private": true,
+  "description": "Zappyo — a browser games platform. Read kyp/README.md before changing anything.",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24.0.0 <25",
+    "pnpm": ">=10.34.0 <11"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "turbo run test:integration",
+    "test:e2e": "pnpm --filter @zappyo/e2e test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "turbo run lint typecheck test",
+    "setup": "tsx scripts/setup.ts",
+    "storage:bootstrap": "tsx scripts/storage-bootstrap.ts",
+    "db:migrate": "pnpm --filter @zappyo/database db:migrate",
+    "db:deploy": "pnpm --filter @zappyo/database db:deploy",
+    "db:seed": "pnpm --filter @zappyo/database db:seed",
+    "db:studio": "pnpm --filter @zappyo/database db:studio",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "lefthook": "2.3.1",
+    "prettier": "catalog:",
+    "tsx": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  }
+}

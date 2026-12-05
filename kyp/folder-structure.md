@@ -30,7 +30,8 @@ zappyo/
 ├── infrastructure/          Everything needed to run the system
 │   ├── docker/              Dockerfiles, one per app
 │   ├── proxy/               Nginx reverse proxy config, including game-domain headers
-│   ├── garage/              Garage config and bucket setup scripts
+│   ├── garage/              Garage config for local development and CI (garage.toml)
+│   ├── postgres/init/       SQL run once by the local PostgreSQL container (creates zappyo_test)
 │   └── backup/              Database and storage backup scripts
 │
 ├── tests/
@@ -38,7 +39,8 @@ zappyo/
 │   ├── load/                Load-test scripts (added in Phase 8)
 │   └── fixtures/            Test game builds, sample ZIPs, malicious archives
 │
-├── scripts/                 One-off developer scripts (setup, seed, checks)
+├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
+│                            commit-message check. Entry files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines
 ├── docker-compose.yml       Local development services
@@ -47,6 +49,8 @@ zappyo/
 ├── turbo.json               Turborepo task pipeline
 ├── pnpm-workspace.yaml      Workspace and version catalog
 ├── package.json             Root scripts
+├── lefthook.yml             Git hooks: format and lint staged files, check commit messages
+├── prettier.config.js       Points to the shared Prettier config in packages/config
 ├── CLAUDE.md                Tells AI assistants to read kyp first
 └── README.md                Short project intro that points to kyp
 ```
@@ -101,8 +105,14 @@ Rules:
 5. **Only `packages/storage` imports `@aws-sdk/client-s3`.** Only `packages/database` imports Prisma.
 6. A package exposes its public surface through its `src/index.ts`. Other code imports from the package
    name, never from a deep path inside it.
+7. A package is compiled with `tsc` into `dist/`; tests, the type checker and scripts read its `src/`
+   through the `@zappyo/source` export condition
+   ([decision 0017](./decisions/0017-internal-packages-built-with-tsc-read-from-source-in-dev.md)). Copy
+   `packages/utilities` when creating a new package.
 
-These rules are enforced by ESLint (set up in Phase 1).
+Rules 1–6 are enforced by ESLint: the shared config in `packages/config/eslint` gives each workspace a kind
+(`node-app`, `browser-app`, `package`, `bottom-package`, `storage-package`, `database-package`, `tooling`),
+and `packages/config/eslint/boundaries.test.js` proves the rules work.
 
 ## Why there is no `shared-types` package
 

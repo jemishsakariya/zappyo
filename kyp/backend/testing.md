@@ -33,9 +33,11 @@ What we **do** replace:
 
 ## 2. Test infrastructure
 
-- `docker-compose.yml` has a `test` profile with PostgreSQL, Redis, Garage and ClamAV.
-- Before the suite: migrations are applied to a fresh test database (from the migration files, never
-  `db push`), and the three buckets are created.
+- Integration tests use the same `docker-compose.yml` services as development: PostgreSQL, Redis and Garage
+  (ClamAV joins in Phase 2). They use the separate `zappyo_test` database (`DATABASE_TEST_URL`), which the
+  PostgreSQL container creates on first start.
+- Before the suite: migrations are applied to the test database (from the migration files, never
+  `db push`), and the three buckets are created by the same idempotent bootstrap as `pnpm storage:bootstrap`.
 - Isolation: each test file gets its own database schema or runs inside a transaction that is rolled back;
   Redis uses a unique key prefix per file; storage uses a unique key prefix per test. Tests can run in
   parallel and in any order.

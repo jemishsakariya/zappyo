@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Nothing. This is the first phase |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -50,7 +50,7 @@ game features yet — this phase is the ground everything else stands on.
 
 ### Decisions before any code
 
-- [ ] **P1-PL-01 — Confirm open decisions**
+- [x] **P1-PL-01 — Confirm open decisions**
   - **Do:** The owner accepted every `Proposed` decision on 2026-12-04 and chose Nginx
     ([decision 0014](../decisions/0014-nginx-as-the-reverse-proxy.md)), so that part is settled. Still to
     do when Phase 1 starts: confirm no new `Proposed` record has appeared, check whether Prisma 8 is stable,
@@ -63,7 +63,7 @@ game features yet — this phase is the ground everything else stands on.
 
 ### Monorepo and tooling
 
-- [ ] **P1-PL-02 — Create the monorepo skeleton**
+- [x] **P1-PL-02 — Create the monorepo skeleton**
   - **Do:** Add the root `package.json` (scripts: `dev`, `build`, `lint`, `typecheck`, `format`, `test`,
     `test:integration`, `test:e2e`, `check`, `setup`, `db:*`), `pnpm-workspace.yaml` with a version catalog
     for shared libraries, `turbo.json` with the task pipeline, `.gitignore`, `.editorconfig`, `.nvmrc`
@@ -74,7 +74,7 @@ game features yet — this phase is the ground everything else stands on.
     without error.
   - **Tests:** CI job runs `pnpm install --frozen-lockfile` successfully.
 
-- [ ] **P1-PL-03 — Shared configuration package**
+- [x] **P1-PL-03 — Shared configuration package**
   - **Do:** Create `packages/config` with base `tsconfig` files (strict settings from
     [../conventions.md](../conventions.md)), a shared ESLint flat config including the import-boundary
     rules from [../folder-structure.md](../folder-structure.md), a Prettier config, and a shared Vitest
@@ -85,7 +85,7 @@ game features yet — this phase is the ground everything else stands on.
   - **Tests:** a lint fixture proves the boundary rules: an app importing from another app fails lint; a
     browser app importing `@zappyo/database` fails lint.
 
-- [ ] **P1-PL-04 — Utilities package (proves the toolchain)**
+- [x] **P1-PL-04 — Utilities package (proves the toolchain)**
   - **Do:** Create `packages/utilities` with the first real helpers needed in Phase 1 (slug creation, safe
     date formatting, a typed `assertNever`). Wire build, lint, type-check and unit tests through Turborepo.
   - **Where:** `packages/utilities`.
@@ -94,22 +94,27 @@ game features yet — this phase is the ground everything else stands on.
   - **Tests:** unit tests for each helper, including edge cases (empty input, non-Latin characters, very
     long strings for slugs).
 
-- [ ] **P1-PL-05 — Commit hooks**
+- [x] **P1-PL-05 — Commit hooks**
   - **Do:** Add a pre-commit hook that formats and lints staged files, and a commit-message check for the
     Conventional Commits format in [../conventions.md](../conventions.md).
   - **Where:** repository root.
   - **Depends on:** P1-PL-03.
   - **Done when:** a badly formatted file is fixed on commit and a commit message without a type is refused.
-  - **Tests:** manual check, recorded in the pull request.
+  - **Tests:** manual check, recorded in the pull request. Unit tests for the commit-message check
+    (`scripts/src/commit-message.test.ts`).
+  - **Result (2026-12-05):** a staged file `export const probe = {a:1,b:"two"}` was rewritten by the
+    pre-commit hook to `export const probe = { a: 1, b: 'two' };`, and the message `add probe` was refused
+    by the commit-msg hook; no commit was created.
 
 ### Local services
 
-- [ ] **P1-PL-06 — Docker Compose for development and `.env.example`**
+- [x] **P1-PL-06 — Docker Compose for development and `.env.example`**
   - **Do:** Write `docker-compose.yml` with PostgreSQL, Redis (or Valkey) and Garage, each with a health
     check and a named volume. Add a Garage bootstrap script that creates the three buckets
     (`zappyo-quarantine`, `zappyo-games`, `zappyo-media`) and an access key. Write `.env.example` with every
     variable Phase 1 needs, each with a comment.
-  - **Where:** `docker-compose.yml`, `infrastructure/garage/`, `.env.example`.
+  - **Where:** `docker-compose.yml`, `infrastructure/garage/` (config), `infrastructure/postgres/init/`,
+    `scripts/src/garage/` (bootstrap, run with `pnpm storage:bootstrap`), `.env.example`.
   - **Depends on:** P1-PL-02.
   - **Done when:** `docker compose up -d` brings all services to healthy, and the bootstrap script is safe
     to run twice.
@@ -202,3 +207,4 @@ game features yet — this phase is the ground everything else stands on.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: all proposed decisions accepted, Nginx chosen (0014). No step ticked; development has not started. |
+| 2026-12-05 | Development started. P1-PL-01 to P1-PL-06 done: no `Proposed` decisions remain; Prisma 8 is still a release candidate, so Prisma 7.10.1 is chosen; versions recorded in tech-stack.md. Monorepo skeleton, `packages/config` (tsconfig, ESLint with boundary rules and tests, Prettier, Vitest base), `packages/utilities` (slug, date, `assertNever`), Lefthook hooks, Docker Compose (PostgreSQL 18, Valkey 9.2, Garage v2.6.0) with an idempotent Garage bootstrap and a services smoke test. New decisions [0017](../decisions/0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) and [0018](../decisions/0018-lefthook-and-tsx-for-developer-tooling.md). Valkey and Garage bind to IPv4 because many Docker installs have no IPv6. App-specific variables are added to `.env.example` by the step that first reads them. |

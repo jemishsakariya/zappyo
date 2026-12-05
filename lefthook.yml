@@ -1,0 +1,16 @@
+# Git hooks (kyp/plans/phase-1-foundation.md, P1-PL-05). Installed by `pnpm install` (the "prepare" script).
+pre-commit:
+  piped: true
+  jobs:
+    - name: format staged files
+      glob: '*.{ts,tsx,js,mjs,json,css,yml,yaml}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: lint staged files
+      glob: '{apps,packages,scripts,tests}/**/*.{ts,tsx,js}'
+      run: pnpm exec eslint --no-warn-ignored --max-warnings=0 {staged_files}
+
+commit-msg:
+  jobs:
+    - name: conventional commit message
+      run: pnpm exec tsx scripts/check-commit-message.ts {1}

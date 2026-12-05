@@ -57,6 +57,8 @@ Numbers go up by one and are never reused.
 | [0014](./0014-nginx-as-the-reverse-proxy.md) | Use Nginx as the reverse proxy | Accepted |
 | [0015](./0015-sanitize-html-for-rich-text.md) | Use sanitize-html to clean rich text on the server | Accepted |
 | [0016](./0016-game-hosts-under-play-zappyo-games.md) | Serve games from subdomains of the main domain, under `play.zappyo.games` | Accepted |
+| [0017](./0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) | Internal packages are compiled with `tsc`; tools read their source through a custom condition | Accepted |
+| [0018](./0018-lefthook-and-tsx-for-developer-tooling.md) | Use Lefthook for git hooks and tsx to run TypeScript scripts | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

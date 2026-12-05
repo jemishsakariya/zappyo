@@ -35,7 +35,9 @@ export async function publishGame(gameId: string, adminId: string): Promise<Game
 
 ## 2. TypeScript
 
-- `strict` mode is on everywhere. Also on: `noUncheckedIndexedAccess`, `noImplicitOverride`, `exactOptionalPropertyTypes`.
+- `strict` mode is on everywhere. Also on: `noUncheckedIndexedAccess`, `noImplicitOverride`,
+  `exactOptionalPropertyTypes`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax`
+  (write `import type` for type-only imports). The settings live in `packages/config/tsconfig/base.json`.
 - **Never use `any`.** Use `unknown` and narrow it. If a library forces `any`, wrap it in one small typed function.
 - Do not use `as` casts to silence errors. Validate with Zod instead.
 - Do not use non-null `!`. Check the value.
@@ -84,7 +86,8 @@ Use the words in [glossary.md](./glossary.md). Do not invent a second word for t
   come from the database or settings, never from constants in code.
 - **Imports** are ordered: Node built-ins, external packages, `@zappyo/*` packages, then local files. Use the
   package name for other packages and the `@/` alias inside an app. No `../../../`.
-- **Named exports only.** The only default exports are the ones Next.js requires (pages, layouts).
+- **Named exports only.** The only default exports are the ones a framework or tool requires (Next.js pages
+  and layouts, `*.config.*` files).
 
 ## 5. Errors
 
@@ -144,6 +147,10 @@ Full rules are in [testing.md](./testing.md). In short:
 - Prettier formats everything; ESLint checks everything. Both run on commit and in CI. Do not argue with the
   formatter; do not disable a lint rule without a comment explaining why.
 - Prettier settings: 2 spaces, single quotes, semicolons, trailing commas, 100-character lines.
+- Prettier does not format Markdown (`.prettierignore`), so the hand-made tables in `kyp/` stay as written.
+- The pre-commit hook formats and lints staged files, and the commit-msg hook refuses a message that is not
+  `type(scope): summary` ([decision 0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md)).
+  ESLint runs with `--max-warnings=0`.
 
 ## 12. Git
 

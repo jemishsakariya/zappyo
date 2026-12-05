@@ -2,10 +2,12 @@
 
 How to run Zappyo on your own machine.
 
-> **Status — read this first:** the repository currently contains documentation only. The commands below
-> describe the setup that **Phase 1** will create ([plan](./plans/phase-1-foundation.md)). They do not work
-> yet. When Phase 1 builds the tooling, this file must be checked command by command and this notice
-> replaced with the date it was last verified.
+> **Status — read this first:** Phase 1 ([plan](./plans/phase-1-foundation.md)) is being built. Verified on
+> 2026-12-05: `pnpm install`, `cp .env.example .env`, `docker compose up -d --wait`, `pnpm storage:bootstrap`,
+> `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm check` and
+> `pnpm format`. Not working yet: `pnpm run setup`, `pnpm dev`, `pnpm test:e2e` and the `db:*` commands —
+> they arrive with the apps and the database in later Phase 1 steps. When Phase 1 is finished this notice is
+> replaced with the date every command was last verified (step P1-PL-11).
 
 ## 1. Before you write code
 
@@ -50,15 +52,19 @@ cp .env.example .env
 ```
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 ```
 
 ```bash
-pnpm setup
+pnpm run setup
 ```
 
-`pnpm setup` is a one-time script that will: create the Garage buckets and access key, run the database
-migrations, and load seed data (permissions, roles, a first Super Admin, sample categories).
+`pnpm run setup` is a one-time script that will: create the Garage buckets and access key, run the database
+migrations, and load seed data (permissions, roles, a first Super Admin, sample categories). It is safe to
+run again. Type `pnpm run setup`, not `pnpm setup`: `pnpm setup` is a built-in pnpm command that does
+something else.
+
+Until `pnpm run setup` exists (step P1-PL-09), prepare storage on its own with `pnpm storage:bootstrap`.
 
 ## 4. Daily commands
 
@@ -72,6 +78,7 @@ migrations, and load seed data (permissions, roles, a first Super Admin, sample 
 | `pnpm format` | Formats with Prettier |
 | `pnpm test` | Runs unit tests |
 | `pnpm test:integration` | Runs integration tests (needs Docker services running) |
+| `pnpm storage:bootstrap` | Creates the Garage storage role, buckets and access key from `.env`. Safe to run again |
 | `pnpm test:e2e` | Runs Playwright end-to-end tests |
 | `pnpm db:migrate` | Creates and applies a database migration in development |
 | `pnpm db:seed` | Loads seed data |
@@ -86,9 +93,10 @@ migrations, and load seed data (permissions, roles, a first Super Admin, sample 
 | Admin panel | `http://localhost:3001` |
 | API | `http://localhost:4000` |
 | API docs (Swagger UI) | `http://localhost:4000/docs` |
-| PostgreSQL | `localhost:5432` |
-| Redis | `localhost:6379` |
+| PostgreSQL | `localhost:5432` (databases `zappyo` and `zappyo_test`) |
+| Redis (Valkey) | `localhost:6379` |
 | Garage (S3 API) | `http://localhost:3900` |
+| Garage (admin API, local only) | `http://localhost:3903` |
 | Local game hosts | `http://{gameKey}.games.localhost:8080` — served by the local proxy so each game gets its own origin, like production |
 
 In development, each Next.js app forwards `/api/*` to the API, exactly as the reverse proxy does in
@@ -101,7 +109,8 @@ production. Browser code always calls `/api/...`.
 - Each app validates its variables when it starts. If one is missing or wrong, the app stops and tells you
   which one.
 - Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `SESSION_*`, `SMTP_*`, `WEB_*`, `ADMIN_*`, `API_*`,
-  `GAME_DOMAIN*`.
+  `GAME_DOMAIN*`, and `GARAGE_*` (local Garage administration only).
+- Each step that adds a variable adds it to `.env.example` in the same commit.
 - Everything about file storage — endpoint, credentials, bucket names and public base URLs — is set here and
   nowhere else. The full list is in [backend/storage.md](./backend/storage.md).
 
@@ -126,4 +135,7 @@ Add an entry here whenever you lose time on a setup problem, so the next person 
 
 | Problem | Fix |
 |---|---|
-| _None recorded yet_ | |
+| `pnpm setup` prints pnpm's own setup message | Use `pnpm run setup`. `pnpm setup` is a built-in pnpm command |
+| `docker compose up` says "Copy .env.example to .env first" | Run `cp .env.example .env`; Compose reads the Garage secrets from it |
+| Garage stops at start with "Address family not supported by protocol" | Your Docker has no IPv6. `infrastructure/garage/garage.toml` already binds IPv4 (`0.0.0.0`); check you did not change it |
+| The bootstrap says the key exists "with a different secret" | `.env` changed after Garage was first prepared. Put the old secret back, or run `docker compose down -v` (deletes all local data) and start again |
