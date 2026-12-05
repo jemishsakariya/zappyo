@@ -155,8 +155,13 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
 
 ## 8. Audit logging
 
-Written with `recordAuditLog()` inside the same transaction as the change, so a change without a log entry
-cannot exist.
+Written with `audit.record(entry, transaction)` (`apps/api/src/common/audit/`) inside the same transaction
+as the change, so a change without a log entry cannot exist. Authentication events are the one exception:
+most of them (a failed sign-in, a wrong code) change nothing, so they are written straight after the event
+without a transaction. Built so far: `auth.login.succeeded` (after two-factor), `auth.login.failed` (with
+the reason: `unknown-email`, `no-password-yet`, `disabled`, `locked`, `wrong-password`; the typed email is
+never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.recovery_codes.regenerated`,
+`auth.account.locked`, `auth.logout`, `auth.session.ended`. The list of actions is `AUDIT_ACTIONS`.
 
 | Always logged | Examples |
 |---|---|
@@ -173,6 +178,15 @@ cannot exist.
 Each entry has: who, action, entity, a short summary, before/after details (with secrets and personal data
 removed), request id, hashed IP, user agent, time. The application has no code path that updates or deletes
 audit rows.
+
+- **Secrets:** `removeSecrets()` replaces, at any depth, every value whose key names a secret (`password`,
+  `token`, `secret`, `totp`, `recoveryCode`, `otpauth`, `cookie`, `authorization`, `credential`, `apiKey`,
+  `privateKey`, or ending in `hash`) with `"[removed]"`. Personal data stays out of `summary` and `details`
+  by the caller's choice.
+- **IP addresses** are stored only as a keyed hash (`createIpHasher`, HMAC-SHA256 with a key derived from
+  `ENCRYPTION_KEY`), in the audit log and in `admin_sessions`. A plain SHA-256 of an IPv4 address can be
+  reversed by trying every address; the keyed hash cannot without the key. A key change only means old and
+  new hashes of the same address no longer match.
 
 ## 9. Safe error output
 

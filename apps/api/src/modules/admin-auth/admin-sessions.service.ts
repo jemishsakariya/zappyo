@@ -14,7 +14,7 @@ import type {
 } from '../../common/auth/admin-session.js';
 import { deriveCsrfToken, hashCsrfToken } from '../../common/auth/csrf-token.js';
 import type { RedisClient, RedisKeys } from '../../common/cache/redis.js';
-import { generateToken, sha256Hex } from '../../common/crypto/index.js';
+import { generateToken, sha256Hex, type IpHasher } from '../../common/crypto/index.js';
 import { UnauthenticatedError } from '../../common/errors/index.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminSessionsRepository, SessionWithAdmin } from './admin-sessions.repository.js';
@@ -93,6 +93,7 @@ export interface AdminSessionServiceDependencies {
   keys: RedisKeys;
   logger: Logger;
   clock: Clock;
+  hashIp: IpHasher;
   policy?: AdminSessionPolicy;
 }
 
@@ -143,6 +144,7 @@ export function createAdminSessionService({
   keys,
   logger,
   clock,
+  hashIp,
   policy = DEFAULT_ADMIN_SESSION_POLICY,
 }: AdminSessionServiceDependencies): AdminSessionService {
   const cacheKey = (tokenHash: string): string => keys.key('sess:admin', tokenHash);
@@ -206,7 +208,7 @@ export function createAdminSessionService({
         tokenHash: sha256Hex(token),
         csrfTokenHash: hashCsrfToken(deriveCsrfToken(token)),
         state,
-        ipHash: sha256Hex(ip),
+        ipHash: hashIp(ip),
         userAgent: userAgent === undefined ? null : userAgent.slice(0, 512),
         now,
         expiresAt,

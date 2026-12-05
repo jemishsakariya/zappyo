@@ -20,6 +20,7 @@ import {
   type SessionCookie,
 } from '../../common/auth/session-cookie.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
+import { requestContextOf } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminAuthService } from './admin-auth.service.js';
 
@@ -42,12 +43,10 @@ export function registerAdminAuthRoutes(
       response: { 200: dataOf(AdminLoginResultSchema) },
     },
     handler: async (request, reply) => {
-      const result = await service.login({
-        email: request.body.email,
-        password: request.body.password,
-        ip: request.ip,
-        userAgent: request.headers['user-agent'],
-      });
+      const result = await service.login(
+        { email: request.body.email, password: request.body.password },
+        requestContextOf(request),
+      );
       const maxAge = (result.expiresAt.getTime() - clock.now().getTime()) / 1000;
       setSessionCookie(reply, cookie, result.token, maxAge);
       reply.header('cache-control', 'no-store');
@@ -73,7 +72,7 @@ export function registerAdminAuthRoutes(
     config: { permission: 'any-session' },
     schema: { summary: 'End this session', tags: ['admin-auth'] },
     handler: async (request, reply) => {
-      await service.logout(requireAdminSession(request));
+      await service.logout(requireAdminSession(request), requestContextOf(request));
       clearSessionCookie(reply, cookie);
       return reply.code(204).send();
     },
@@ -101,7 +100,11 @@ export function registerAdminAuthRoutes(
       params: AdminSessionParamsSchema,
     },
     handler: async (request, reply) => {
-      await service.endSession(requireAdminSession(request), request.params.sessionId);
+      await service.endSession(
+        requireAdminSession(request),
+        request.params.sessionId,
+        requestContextOf(request),
+      );
       return reply.code(204).send();
     },
   });

@@ -8,6 +8,8 @@
  */
 import type { Logger } from 'pino';
 
+import type { AuditLog } from '../../common/audit/index.js';
+import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminAuthRepository } from './admin-auth.repository.js';
 
@@ -36,7 +38,7 @@ export function lockDurationMs(policy: LockoutPolicy, previousLocks: number): nu
 export interface Lockout {
   isLocked(lockedUntil: Date | null): boolean;
   /** Count one wrong password or code; locks the account when the limit is reached. */
-  recordFailure(adminUserId: string): Promise<void>;
+  recordFailure(adminUserId: string, context: RequestContext): Promise<void>;
 }
 
 export interface LockoutDependencies {
@@ -44,15 +46,22 @@ export interface LockoutDependencies {
   policy: LockoutPolicy;
   clock: Clock;
   logger: Logger;
+  audit: AuditLog;
 }
 
-export function createLockout({ repository, policy, clock, logger }: LockoutDependencies): Lockout {
+export function createLockout({
+  repository,
+  policy,
+  clock,
+  logger,
+  audit,
+}: LockoutDependencies): Lockout {
   return {
     isLocked(lockedUntil) {
       return lockedUntil !== null && lockedUntil.getTime() > clock.now().getTime();
     },
 
-    async recordFailure(adminUserId) {
+    async recordFailure(adminUserId, context) {
       const now = clock.now();
       const counted = await repository.addFailedAttempt(adminUserId, now);
       if (counted === null || counted.failedLoginCount < policy.maxFailures) {
@@ -68,6 +77,15 @@ export function createLockout({ repository, policy, clock, logger }: LockoutDepe
           { adminUserId, lockedUntil: lockedUntil.toISOString(), lockCount: counted.lockCount + 1 },
           'admin account locked after too many wrong attempts',
         );
+        await audit.record({
+          adminUserId,
+          action: 'auth.account.locked',
+          entityType: 'admin_user',
+          entityId: adminUserId,
+          summary: 'Account locked after too many wrong passwords or codes',
+          details: { lockedUntil, lockCount: counted.lockCount + 1 },
+          context,
+        });
       }
     },
   };

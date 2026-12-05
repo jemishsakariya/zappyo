@@ -171,7 +171,7 @@ account only, so a Redis flush or restart unlocks nobody (`apps/api/src/modules/
   Attempts during a lock do not count.
 - A full sign-in (two-factor passed) clears the count, the lock and `lock_count`. A right password alone
   does not, so the password cannot be used to keep guessing codes.
-- A lock is logged at `warn`; the audit entry comes with P1-BE-17.
+- A lock is logged at `warn` and audit-logged (`auth.account.locked`).
 - The numbers are `DEFAULT_LOCKOUT_POLICY`; `buildApp({ lockoutPolicy })` takes others (tests do).
 
 ## 9. Password reset and invites

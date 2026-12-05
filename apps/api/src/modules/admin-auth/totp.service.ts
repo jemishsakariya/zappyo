@@ -12,6 +12,7 @@
  */
 import type { RecoveryCodes, TotpEnrolment } from '@zappyo/validation';
 
+import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
   createRecoveryCodes,
@@ -23,6 +24,7 @@ import {
   type SecretBox,
 } from '../../common/crypto/index.js';
 import { ConflictError, UnauthenticatedError } from '../../common/errors/index.js';
+import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminAuthRepository, AdminTotpState } from './admin-auth.repository.js';
 import type { AdminSessionService, StartedSession } from './admin-sessions.service.js';
@@ -37,9 +39,21 @@ export interface ConfirmResult extends RecoveryCodes {
 
 export interface TotpService {
   enrol(session: AdminSessionContext): Promise<TotpEnrolment>;
-  confirm(session: AdminSessionContext, code: string): Promise<ConfirmResult>;
-  verify(session: AdminSessionContext, code: string): Promise<StartedSession>;
-  regenerateRecoveryCodes(session: AdminSessionContext, password: string): Promise<RecoveryCodes>;
+  confirm(
+    session: AdminSessionContext,
+    code: string,
+    context: RequestContext,
+  ): Promise<ConfirmResult>;
+  verify(
+    session: AdminSessionContext,
+    code: string,
+    context: RequestContext,
+  ): Promise<StartedSession>;
+  regenerateRecoveryCodes(
+    session: AdminSessionContext,
+    password: string,
+    context: RequestContext,
+  ): Promise<RecoveryCodes>;
 }
 
 export interface TotpServiceDependencies {
@@ -47,6 +61,7 @@ export interface TotpServiceDependencies {
   sessions: AdminSessionService;
   secretBox: SecretBox;
   lockout: Lockout;
+  audit: AuditLog;
   clock: Clock;
 }
 
@@ -55,6 +70,7 @@ export function createTotpService({
   sessions,
   secretBox,
   lockout,
+  audit,
   clock,
 }: TotpServiceDependencies): TotpService {
   /** An admin who still has to type their code may not set up a new secret. */
@@ -79,10 +95,39 @@ export function createTotpService({
     throw new UnauthenticatedError('INVALID_CREDENTIALS', WRONG_CODE_MESSAGE);
   }
 
-  /** Count a wrong code toward the lockout, then refuse. */
-  async function refuseCode(adminUserId: string): Promise<never> {
-    await lockout.recordFailure(adminUserId);
+  /** Record a wrong code and count it toward the lockout, then refuse. */
+  async function refuseCode(
+    session: AdminSessionContext,
+    method: 'totp' | 'recovery-code',
+    context: RequestContext,
+  ): Promise<never> {
+    await audit.record({
+      adminUserId: session.adminUserId,
+      action: 'auth.two_factor.failed',
+      entityType: 'admin_user',
+      entityId: session.adminUserId,
+      summary: 'Wrong two-factor code',
+      details: { method },
+      context,
+    });
+    await lockout.recordFailure(session.adminUserId, context);
     return wrongCode();
+  }
+
+  async function recordSignIn(
+    session: AdminSessionContext,
+    method: 'totp' | 'recovery-code' | 'enrolment',
+    context: RequestContext,
+  ): Promise<void> {
+    await audit.record({
+      adminUserId: session.adminUserId,
+      action: 'auth.login.succeeded',
+      entityType: 'admin_user',
+      entityId: session.adminUserId,
+      summary: 'Signed in',
+      details: { method },
+      context,
+    });
   }
 
   function newRecoveryCodes(): { codes: string[]; hashes: string[] } {
@@ -99,7 +144,7 @@ export function createTotpService({
       return { secret, otpauthUrl: totpUri(secret, state.email) };
     },
 
-    async confirm(session, code) {
+    async confirm(session, code, context) {
       refuseWhileVerifying(session);
       const state = await loadState(session);
       if (state.totpPendingSecretEncrypted === null) {
@@ -115,7 +160,7 @@ export function createTotpService({
         now,
       );
       if (step === null) {
-        return refuseCode(session.adminUserId);
+        return refuseCode(session, 'totp', context);
       }
       const { codes, hashes } = newRecoveryCodes();
       await repository.confirmTotpEnrolment(session.adminUserId, {
@@ -125,6 +170,16 @@ export function createTotpService({
         recoveryCodeHashes: hashes,
       });
 
+      await audit.record({
+        adminUserId: session.adminUserId,
+        action: 'auth.two_factor.enrolled',
+        entityType: 'admin_user',
+        entityId: session.adminUserId,
+        summary:
+          session.state === 'ACTIVE' ? 'Moved two-factor to a new device' : 'Set up two-factor',
+        context,
+      });
+
       if (session.state === 'ACTIVE') {
         // A new device: sessions elsewhere were opened with the old one.
         await sessions.endAllOf(session.adminUserId, session.sessionId);
@@ -132,10 +187,11 @@ export function createTotpService({
       }
       const activated = await sessions.activate(session.sessionId);
       await repository.recordLogin(session.adminUserId, now);
+      await recordSignIn(session, 'enrolment', context);
       return { recoveryCodes: codes, activated };
     },
 
-    async verify(session, code) {
+    async verify(session, code, context) {
       if (session.state !== 'PENDING_TOTP') {
         throw new ConflictError(
           'INVALID_STATE_TRANSITION',
@@ -165,26 +221,36 @@ export function createTotpService({
         const step = matchTotpCode(secretBox.decryptSecret(state.totpSecretEncrypted), code, now);
         isAccepted = step !== null && (await repository.claimTotpStep(session.adminUserId, step));
       }
+      const method = isRecoveryCode ? 'recovery-code' : 'totp';
       if (!isAccepted) {
-        return refuseCode(session.adminUserId);
+        return refuseCode(session, method, context);
       }
       const activated = await sessions.activate(session.sessionId);
       await repository.recordLogin(session.adminUserId, now);
+      await recordSignIn(session, method, context);
       return activated;
     },
 
-    async regenerateRecoveryCodes(session, password) {
+    async regenerateRecoveryCodes(session, password, context) {
       const state = await loadState(session);
       const check = await verifyPassword(state.passwordHash ?? '', password);
       const isLocked = lockout.isLocked(state.lockedUntil);
       if (!isLocked && !check.valid) {
-        await lockout.recordFailure(session.adminUserId);
+        await lockout.recordFailure(session.adminUserId, context);
       }
       if (isLocked || !check.valid) {
         throw new UnauthenticatedError('INVALID_CREDENTIALS', 'The password is not right.');
       }
       const { codes, hashes } = newRecoveryCodes();
       await repository.replaceRecoveryCodes(session.adminUserId, hashes);
+      await audit.record({
+        adminUserId: session.adminUserId,
+        action: 'auth.recovery_codes.regenerated',
+        entityType: 'admin_user',
+        entityId: session.adminUserId,
+        summary: 'Replaced the recovery codes',
+        context,
+      });
       return { recoveryCodes: codes };
     },
   };

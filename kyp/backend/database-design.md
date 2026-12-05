@@ -246,7 +246,7 @@ Details and formulas: [analytics.md](./analytics.md).
 | Table | Key columns | Constraints and indexes | Ph |
 |---|---|---|---|
 | `site_settings` | `group_key`, `value` (jsonb), `secret_value_encrypted`, `updated_by_admin_id` | Unique `group_key`. One row per settings group. | 1 |
-| `audit_logs` | `admin_user_id` (nullable for system), `action`, `entity_type`, `entity_id`, `summary`, `details` (jsonb: before/after), `ip_hash`, `user_agent`, `request_id` | Index `(created_at DESC)`; index `(entity_type, entity_id)`; index `(admin_user_id, created_at DESC)`. Rows are never updated or deleted by the application. | 1 |
+| `audit_logs` | `admin_user_id` (nullable for system), `action`, `entity_type`, `entity_id`, `summary`, `details` (jsonb: before/after), `ip_hash`, `user_agent`, `request_id` | Index `(created_at DESC)`; index `(entity_type, entity_id)`; index `(admin_user_id, created_at DESC)`. Rows are never updated or deleted by the application, so the table has `created_at` only (no `updated_at`). FK `admin_user_id` is `RESTRICT` (admins are only soft-deleted). | 1 |
 
 ## 12. Full-text search
 

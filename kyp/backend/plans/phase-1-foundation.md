@@ -271,7 +271,7 @@ Garage through one package. No game features yet. Everything later phases build 
     a test route with `games.view` (`401`, `403`, `200` directly and through the Super Admin role). Until
     P1-BE-18 no app route uses a permission key, so the walk's `403` part starts checking routes then.
 
-- [ ] **P1-BE-17 — Audit log base**
+- [x] **P1-BE-17 — Audit log base**
   - **Do:** `audit_logs` table and `recordAuditLog(tx, entry)` that writes inside the caller's transaction
     and strips secrets from details. Log the auth events listed in [../security.md](../security.md) section 8.
   - **Where:** `packages/database/prisma/`, `apps/api/src/common/audit/`, `modules/audit-logs/` (write side only).
@@ -279,6 +279,16 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Done when:** login, logout, failed login and two-factor events create entries.
   - **Tests:** integration — entry is written with the change and rolled back with it; `password`, `token`
     and `secret` keys never reach `details`.
+  - **Built (2026-12-05):** `audit_logs` table (migration `add_audit_logs`); `common/audit/` with
+    `createAuditLog({ database, hashIp })`, whose `record(entry, transaction?)` replaces the planned
+    `recordAuditLog(tx, entry)` (services without a transaction, like a failed sign-in, still need to
+    write), `removeSecrets()` and the `AUDIT_ACTIONS` list. The read side (`modules/audit-logs/`) comes with
+    its list endpoint. New: `common/http/request-context.ts` (ip, user agent, request id, passed from routes
+    to services) and a keyed IP hash (`common/crypto/ip-hash.ts`), now also used for `admin_sessions.ip_hash`.
+    Auth events are written right after the event, not in a transaction (documented in ../security.md §8).
+    Tests: integration — saved with the change and undone with it; secrets never stored; system entries
+    have no request fields; sign-in, wrong code, sign-out, failed sign-in (reason, no typed email or
+    password), lockout, enrolment and recovery-code events; unit — `removeSecrets`, IP hash.
 
 - [ ] **P1-BE-18 — Admin users and roles**
   - **Do:** The `admin-users` endpoints in [../api-design.md](../api-design.md): list, invite, edit, disable,
@@ -392,6 +402,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-17 done: audit log table and writer, secrets removed from details, auth events logged, keyed IP hash. |
 | 2026-12-05 | P1-BE-16 done: startup check for admin route permissions; generic route-walking test. |
 | 2026-12-05 | P1-BE-15 done: account lockout with doubling lock time, saved on the account; wrong codes count. |
 | 2026-12-05 | P1-BE-14 done: TOTP enrolment, confirm, verify, recovery codes; token rotation on activation; replay guard in PostgreSQL. |

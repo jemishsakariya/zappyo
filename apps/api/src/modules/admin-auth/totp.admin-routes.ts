@@ -14,6 +14,7 @@ import type { FastifyReply } from 'fastify';
 import { requireAdminSession } from '../../common/auth/permission-guard.js';
 import { setSessionCookie, type SessionCookie } from '../../common/auth/session-cookie.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
+import { requestContextOf } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { StartedSession } from './admin-sessions.service.js';
 import type { TotpService } from './totp.service.js';
@@ -60,7 +61,11 @@ export function registerTotpRoutes(
       response: { 200: dataOf(RecoveryCodesSchema) },
     },
     handler: async (request, reply) => {
-      const result = await service.confirm(requireAdminSession(request), request.body.code);
+      const result = await service.confirm(
+        requireAdminSession(request),
+        request.body.code,
+        requestContextOf(request),
+      );
       if (result.activated !== null) {
         sendNewToken(reply, result.activated);
       }
@@ -77,7 +82,12 @@ export function registerTotpRoutes(
       body: TotpVerifyBodySchema,
     },
     handler: async (request, reply) => {
-      sendNewToken(reply, await service.verify(requireAdminSession(request), request.body.code));
+      const activated = await service.verify(
+        requireAdminSession(request),
+        request.body.code,
+        requestContextOf(request),
+      );
+      sendNewToken(reply, activated);
       return reply.code(204).send();
     },
   });
@@ -96,6 +106,7 @@ export function registerTotpRoutes(
         data: await service.regenerateRecoveryCodes(
           requireAdminSession(request),
           request.body.password,
+          requestContextOf(request),
         ),
       };
     },

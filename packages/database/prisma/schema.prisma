@@ -61,6 +61,7 @@ model AdminUser {
   recoveryCodes AdminRecoveryCode[]
   authTokens    AdminAuthToken[]
   roles         AdminUserRole[]
+  auditLogs     AuditLog[]
 
   @@unique([email], map: "admin_users_email_key", where: raw("deleted_at IS NULL"))
   @@map("admin_users")
@@ -177,4 +178,30 @@ model RolePermission {
   @@id([roleId, permissionId])
   @@index([permissionId])
   @@map("role_permissions")
+}
+
+/// What admins (and the system) did (kyp/backend/security.md section 8). Rows are only ever inserted, so
+/// the table has no updated_at.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Empty for the system and for a failed sign-in with an unknown email.
+  adminUserId String?  @map("admin_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  summary     String
+  /// Before/after values, with secrets removed.
+  details     Json?
+  ipHash      String?  @map("ip_hash")
+  userAgent   String?  @map("user_agent")
+  requestId   String?  @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Admins are only soft-deleted, so their entries always keep their author.
+  adminUser AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@index([adminUserId, createdAt(sort: Desc)])
+  @@map("audit_logs")
 }

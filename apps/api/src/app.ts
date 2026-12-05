@@ -17,7 +17,8 @@ import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
-import { secretBoxFromConfig } from './common/crypto/index.js';
+import { createAuditLog } from './common/audit/index.js';
+import { createIpHasher, secretBoxFromConfig } from './common/crypto/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
@@ -90,6 +91,8 @@ export async function buildApp({
   );
   await registerOpenApi(app, { serveUi: config.docs.enabled });
 
+  const hashIp = createIpHasher(config.encryption.current.keyHex);
+  const audit = createAuditLog({ database, hashIp });
   const adminAuth = createAdminAuthModule({
     database,
     redis,
@@ -99,6 +102,8 @@ export async function buildApp({
     cookie: adminCookie,
     secretBox: secretBoxFromConfig(config.encryption),
     lockoutPolicy,
+    audit,
+    hashIp,
   });
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
   registerCsrfProtection(app, config.sites);

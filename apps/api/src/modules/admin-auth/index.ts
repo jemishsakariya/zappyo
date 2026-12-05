@@ -7,7 +7,8 @@ import type { Logger } from 'pino';
 
 import type { SessionCookie } from '../../common/auth/session-cookie.js';
 import type { RedisClient, RedisKeys } from '../../common/cache/redis.js';
-import type { SecretBox } from '../../common/crypto/index.js';
+import type { AuditLog } from '../../common/audit/index.js';
+import type { IpHasher, SecretBox } from '../../common/crypto/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerAdminAuthRoutes } from './admin-auth.admin-routes.js';
@@ -28,6 +29,8 @@ export interface AdminAuthModuleDependencies {
   cookie: SessionCookie;
   secretBox: SecretBox;
   lockoutPolicy: LockoutPolicy;
+  audit: AuditLog;
+  hashIp: IpHasher;
 }
 
 export interface AdminAuthModule {
@@ -44,6 +47,8 @@ export function createAdminAuthModule({
   cookie,
   secretBox,
   lockoutPolicy,
+  audit,
+  hashIp,
 }: AdminAuthModuleDependencies): AdminAuthModule {
   const sessionsRepository = createAdminSessionsRepository(database);
   const sessions = createAdminSessionService({
@@ -52,15 +57,17 @@ export function createAdminAuthModule({
     keys: redisKeys,
     logger,
     clock,
+    hashIp,
   });
   const repository = createAdminAuthRepository(database);
-  const lockout = createLockout({ repository, policy: lockoutPolicy, clock, logger });
-  const totp = createTotpService({ repository, sessions, secretBox, lockout, clock });
+  const lockout = createLockout({ repository, policy: lockoutPolicy, clock, logger, audit });
+  const totp = createTotpService({ repository, sessions, secretBox, lockout, audit, clock });
   const service = createAdminAuthService({
     repository,
     sessionsRepository,
     sessions,
     lockout,
+    audit,
     clock,
   });
   return {

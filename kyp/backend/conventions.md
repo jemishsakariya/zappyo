@@ -48,7 +48,7 @@ export async function publishGame(gameId: string, adminId: string): Promise<Game
     }
 
     const published = await gameRepository.markPublished(tx, gameId);
-    await recordAuditLog(tx, { adminId, action: 'games.publish', entityType: 'game', entityId: gameId });
+    await audit.record({ adminUserId: adminId, action: 'games.publish', entityType: 'game', entityId: gameId, summary: 'Published', context }, tx);
     return published;
   }).then(async (published) => {
     // Cache refresh happens after the transaction commits, never inside it.

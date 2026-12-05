@@ -20,12 +20,12 @@ apps/api/
 │   │
 │   ├── common/                    Code shared by all modules. No business rules here.
 │   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
-│   │   ├── http/                  Pagination helper, request ids, trusted proxies, response and security headers, the ZappyoApp type
+│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type
 │   │   ├── auth/                  Session plugins, permission guard, CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
 │   │   ├── cache/                 Redis client, cache helper, cache invalidator
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
-│   │   ├── audit/                 recordAuditLog() helper
+│   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
@@ -168,7 +168,8 @@ packages/database/
 │   │   ├── 20261205000000_baseline/  Enables pg_trgm
 │   │   ├── 20261205053505_add_admin_accounts/  Admin accounts, sessions, tokens, roles and permissions
 │   │   ├── 20261205055236_add_admin_totp_state/  Pending two-factor secret and last used code step
-│   │   └── 20261205055927_add_admin_lock_count/  Number of locks, so each new lock lasts longer
+│   │   ├── 20261205055927_add_admin_lock_count/  Number of locks, so each new lock lasts longer
+│   │   └── 20261205060607_add_audit_logs/  The audit log table
 │   └── seed/
 │       ├── seed.ts                Entry point: runs the seed functions from src/seed/ and prints the result
 │       ├── lib/env.ts             Reads DATABASE_URL, ADMIN_ORIGIN, SEED_ADMIN_EMAIL

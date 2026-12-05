@@ -8,11 +8,13 @@ import type {
   PaginationQuery,
 } from '@zappyo/validation';
 
+import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import { deriveCsrfToken } from '../../common/auth/csrf-token.js';
 import { generateToken, hashPassword, verifyPassword } from '../../common/crypto/index.js';
 import { NotFoundError, UnauthenticatedError } from '../../common/errors/index.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
+import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminAuthRepository } from './admin-auth.repository.js';
 import type { AdminSessionsRepository } from './admin-sessions.repository.js';
@@ -27,26 +29,29 @@ export interface LoginResult extends StartedSession {
 }
 
 export interface AdminAuthService {
-  login(input: {
-    email: string;
-    password: string;
-    ip: string;
-    userAgent: string | undefined;
-  }): Promise<LoginResult>;
+  login(input: { email: string; password: string }, context: RequestContext): Promise<LoginResult>;
   currentSession(session: AdminSessionContext, token: string): AdminCurrentSession;
-  logout(session: AdminSessionContext): Promise<void>;
+  logout(session: AdminSessionContext, context: RequestContext): Promise<void>;
   listSessions(
     session: AdminSessionContext,
     query: PaginationQuery,
   ): Promise<Page<AdminSessionSummary>>;
-  endSession(session: AdminSessionContext, sessionId: string): Promise<void>;
+  endSession(
+    session: AdminSessionContext,
+    sessionId: string,
+    context: RequestContext,
+  ): Promise<void>;
 }
+
+/** Why a sign-in failed. Recorded in the audit log only; the response is always the same. */
+type LoginFailure = 'unknown-email' | 'no-password-yet' | 'disabled' | 'locked' | 'wrong-password';
 
 export interface AdminAuthServiceDependencies {
   repository: AdminAuthRepository;
   sessionsRepository: AdminSessionsRepository;
   sessions: AdminSessionService;
   lockout: Lockout;
+  audit: AuditLog;
   clock: Clock;
 }
 
@@ -55,27 +60,53 @@ export function createAdminAuthService({
   sessionsRepository,
   sessions,
   lockout,
+  audit,
   clock,
 }: AdminAuthServiceDependencies): AdminAuthService {
   // Checked when the email is unknown, so a wrong email takes as long as a wrong password.
   let dummyHash: Promise<string> | undefined;
   const getDummyHash = (): Promise<string> => (dummyHash ??= hashPassword(generateToken()));
 
+  /** Record the failed sign-in, then refuse with the one answer for every reason. */
+  async function refuseLogin(
+    adminUserId: string | null,
+    reason: LoginFailure,
+    context: RequestContext,
+  ): Promise<never> {
+    // The typed email is not recorded: people sometimes type a password into the email field.
+    await audit.record({
+      adminUserId,
+      action: 'auth.login.failed',
+      entityType: 'admin_user',
+      entityId: adminUserId,
+      summary: 'Sign-in refused',
+      details: { reason },
+      context,
+    });
+    throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+  }
+
   return {
-    async login({ email, password, ip, userAgent }) {
+    async login({ email, password }, context) {
       const admin = await repository.findAdminForLogin(email);
       // The password is always checked, so unknown, locked and wrong all take about as long.
       const check = await verifyPassword(admin?.passwordHash ?? (await getDummyHash()), password);
-      if (admin === null || admin.passwordHash === null || !admin.isActive) {
-        throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+      if (admin === null) {
+        return refuseLogin(null, 'unknown-email', context);
+      }
+      if (admin.passwordHash === null) {
+        return refuseLogin(admin.id, 'no-password-yet', context);
+      }
+      if (!admin.isActive) {
+        return refuseLogin(admin.id, 'disabled', context);
       }
       if (lockout.isLocked(admin.lockedUntil)) {
         // Even the right password is refused, with the same answer as a wrong one.
-        throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+        return refuseLogin(admin.id, 'locked', context);
       }
       if (!check.valid) {
-        await lockout.recordFailure(admin.id);
-        throw new UnauthenticatedError('INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+        await lockout.recordFailure(admin.id, context);
+        return refuseLogin(admin.id, 'wrong-password', context);
       }
       if (check.needsRehash) {
         await repository.updatePasswordHash(admin.id, await hashPassword(password));
@@ -84,8 +115,8 @@ export function createAdminAuthService({
       const started = await sessions.start({
         adminUserId: admin.id,
         state: isEnrolled ? 'PENDING_TOTP' : 'PENDING_ENROLMENT',
-        ip,
-        userAgent,
+        ip: context.ip,
+        userAgent: context.userAgent,
       });
       return { ...started, next: isEnrolled ? 'VERIFY_TOTP' : 'ENROL_TOTP' };
     },
@@ -101,8 +132,16 @@ export function createAdminAuthService({
       };
     },
 
-    async logout(session) {
+    async logout(session, context) {
       await sessions.end(session.sessionId);
+      await audit.record({
+        adminUserId: session.adminUserId,
+        action: 'auth.logout',
+        entityType: 'admin_session',
+        entityId: session.sessionId,
+        summary: 'Signed out',
+        context,
+      });
     },
 
     async listSessions(session, query) {
@@ -128,12 +167,20 @@ export function createAdminAuthService({
       });
     },
 
-    async endSession(session, sessionId) {
+    async endSession(session, sessionId, context) {
       const own = await sessionsRepository.findOpenOfAdmin(sessionId, session.adminUserId);
       if (own === null) {
         throw new NotFoundError('NOT_FOUND', 'This session does not exist or has already ended.');
       }
       await sessions.end(sessionId);
+      await audit.record({
+        adminUserId: session.adminUserId,
+        action: 'auth.session.ended',
+        entityType: 'admin_session',
+        entityId: sessionId,
+        summary: 'Ended one of their other sessions',
+        context,
+      });
     },
   };
 }
