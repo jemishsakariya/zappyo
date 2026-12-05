@@ -59,6 +59,20 @@ export interface AdminSessionsRepository {
     window: PageWindow,
   ): Promise<{ items: OpenSessionRow[]; total: number }>;
   findOpenOfAdmin(sessionId: string, adminUserId: string): Promise<{ id: string } | null>;
+  /**
+   * Give an open session a new token and state (after two-factor). Returns the old token hash, or `null`
+   * when the session is no longer open.
+   */
+  rotate(
+    sessionId: string,
+    change: {
+      tokenHash: string;
+      csrfTokenHash: string;
+      state: AdminSessionState;
+      now: Date;
+      expiresAt: Date;
+    },
+  ): Promise<string | null>;
 }
 
 const WITH_ADMIN_AND_PERMISSIONS = {
@@ -161,6 +175,27 @@ export function createAdminSessionsRepository(database: DatabaseClient): AdminSe
         database.adminSession.count({ where }),
       ]);
       return { items, total };
+    },
+
+    async rotate(sessionId, change) {
+      const session = await database.adminSession.findFirst({
+        where: { id: sessionId, revokedAt: null },
+        select: { tokenHash: true },
+      });
+      if (session === null) {
+        return null;
+      }
+      const { count } = await database.adminSession.updateMany({
+        where: { id: sessionId, tokenHash: session.tokenHash, revokedAt: null },
+        data: {
+          tokenHash: change.tokenHash,
+          csrfTokenHash: change.csrfTokenHash,
+          state: change.state,
+          lastSeenAt: change.now,
+          expiresAt: change.expiresAt,
+        },
+      });
+      return count === 1 ? session.tokenHash : null;
     },
 
     async findOpenOfAdmin(sessionId, adminUserId) {

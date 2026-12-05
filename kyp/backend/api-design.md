@@ -5,7 +5,9 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 this file is the map and must list every route.
 
 > **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database and Redis checks; storage joins in P1-BE-22);
-> admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`. Every other row is planned. When you
+> admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
+> `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `204` with the new cookie),
+> `auth/recovery-codes/regenerate`. Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:

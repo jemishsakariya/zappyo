@@ -30,7 +30,7 @@ export const TEST_WEB_ORIGIN = 'https://zappyo.test';
 export const TEST_ADMIN_ORIGIN = 'https://admin.zappyo.test';
 
 /** A fixed key for tests only. */
-const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
+export const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
 
 export interface TestAppOptions {
   /** Environment values on top of the test defaults. */

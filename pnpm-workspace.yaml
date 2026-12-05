@@ -28,6 +28,7 @@ catalog:
   '@fastify/cookie': 11.1.5
   pino: 10.4.0
   argon2: 0.45.2
+  otpauth: 9.6.0
   # Database
   prisma: 7.10.1
   '@prisma/client': 7.10.1

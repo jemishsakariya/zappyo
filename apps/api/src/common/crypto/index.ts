@@ -11,9 +11,18 @@ export {
 } from './password.js';
 export {
   createSecretBox,
+  secretBoxFromConfig,
   SecretDecryptionError,
   type EncryptionKey,
   type SecretBox,
 } from './secret-box.js';
 export { createTokenSigner, type SignedTokenPayload, type TokenSigner } from './signed-token.js';
 export { generateToken, randomHex, safeEqual, sha256Hex } from './tokens.js';
+export {
+  createRecoveryCodes,
+  createTotpSecret,
+  generateTotpCode,
+  hashRecoveryCode,
+  matchTotpCode,
+  totpUri,
+} from './totp.js';

@@ -46,10 +46,12 @@ zappyo:{env}:{area}:{rest}
 | `cache` | `zappyo:prod:cache:homepage` | A cached query result |
 | `origin` | `zappyo:prod:origin:{gameKey}` | Game-origin gate and headers |
 | `analytics` | `zappyo:prod:analytics:buffer` | Event buffer list |
-| `totp` | `zappyo:prod:totp:last:{adminUserId}` | Last accepted time step |
 | `bull` | `zappyo:prod:bull:…` | BullMQ's own keys (prefix set in config) |
 
-`{env}` keeps development, test and production apart even on a shared Redis. Tests add one more segment after
+`{env}` keeps development, test and production apart even on a shared Redis.
+
+The last accepted two-factor step is **not** in Redis: it is `admin_users.totp_last_used_step`, claimed
+with a conditional update, so a Redis flush can never allow a code to be used twice. Tests add one more segment after
 `{env}` (`zappyo:test:{fileScope}:…`) so test files never share keys.
 
 The client never queues commands while Redis is down: each command fails at once, so the caller falls back

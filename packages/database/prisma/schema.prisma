@@ -35,20 +35,24 @@ enum AdminAuthTokenPurpose {
 /// An admin account. Emails are stored lowercase (a check constraint enforces it), so the unique index is
 /// case-insensitive. `password_hash` is empty until the invited admin sets a password.
 model AdminUser {
-  id                  String    @id @default(uuid(7)) @db.Uuid
-  email               String
-  passwordHash        String?   @map("password_hash")
-  displayName         String    @map("display_name")
-  isActive            Boolean   @default(true) @map("is_active")
-  totpSecretEncrypted String?   @map("totp_secret_encrypted")
-  totpEnrolledAt      DateTime? @map("totp_enrolled_at") @db.Timestamptz(3)
-  failedLoginCount    Int       @default(0) @map("failed_login_count")
-  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
-  lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
-  mustChangePassword  Boolean   @default(false) @map("must_change_password")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
+  id                         String    @id @default(uuid(7)) @db.Uuid
+  email                      String
+  passwordHash               String?   @map("password_hash")
+  displayName                String    @map("display_name")
+  isActive                   Boolean   @default(true) @map("is_active")
+  totpSecretEncrypted        String?   @map("totp_secret_encrypted")
+  totpEnrolledAt             DateTime? @map("totp_enrolled_at") @db.Timestamptz(3)
+  /// A new secret waiting for its first code (enrolment or re-enrolment); replaces the old one on confirm.
+  totpPendingSecretEncrypted String?   @map("totp_pending_secret_encrypted")
+  /// The last accepted 30-second step. A code of this step or an earlier one is refused (no replay).
+  totpLastUsedStep           Int?      @map("totp_last_used_step")
+  failedLoginCount           Int       @default(0) @map("failed_login_count")
+  lockedUntil                DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt                DateTime? @map("last_login_at") @db.Timestamptz(3)
+  mustChangePassword         Boolean   @default(false) @map("must_change_password")
+  createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt                  DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   sessions      AdminSession[]
   recoveryCodes AdminRecoveryCode[]

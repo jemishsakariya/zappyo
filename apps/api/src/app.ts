@@ -17,6 +17,7 @@ import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
+import { secretBoxFromConfig } from './common/crypto/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
@@ -89,6 +90,7 @@ export async function buildApp({
     logger,
     clock,
     cookie: adminCookie,
+    secretBox: secretBoxFromConfig(config.encryption),
   });
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
   registerCsrfProtection(app, config.sites);

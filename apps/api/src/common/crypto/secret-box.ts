@@ -26,6 +26,18 @@ export interface SecretBox {
   usesOldKey(stored: string): boolean;
 }
 
+/** Build the secret box from the API config (`config.encryption`, keys as hex). */
+export function secretBoxFromConfig(encryption: {
+  current: { version: number; keyHex: string };
+  previous: ReadonlyArray<{ version: number; keyHex: string }>;
+}): SecretBox {
+  const toKey = ({ version, keyHex }: { version: number; keyHex: string }): EncryptionKey => ({
+    version,
+    key: Buffer.from(keyHex, 'hex'),
+  });
+  return createSecretBox(toKey(encryption.current), encryption.previous.map(toKey));
+}
+
 export class SecretDecryptionError extends Error {
   constructor(reason: string) {
     super(`Cannot decrypt the stored secret: ${reason}.`);

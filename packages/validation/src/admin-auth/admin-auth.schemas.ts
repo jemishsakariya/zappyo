@@ -52,3 +52,34 @@ export type AdminLoginResult = z.infer<typeof AdminLoginResultSchema>;
 export type AdminSessionState = z.infer<typeof AdminSessionStateSchema>;
 export type AdminCurrentSession = z.infer<typeof AdminCurrentSessionSchema>;
 export type AdminSessionSummary = z.infer<typeof AdminSessionSummarySchema>;
+
+// ── Two-factor ────────────────────────────────────────────────────────────────────────────────────────
+
+/** `POST …/totp/enrol`: the new secret, to scan as a QR code (from `otpauthUrl`) or type in by hand. */
+export const TotpEnrolmentSchema = z.object({
+  secret: z.string(),
+  otpauthUrl: z.string(),
+});
+
+/** The six-digit code from the authenticator app. */
+export const TotpConfirmBodySchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the six-digit code from your app.'),
+});
+
+/** `POST …/totp/verify`: the six-digit code, or one of the recovery codes. */
+export const TotpVerifyBodySchema = z.object({
+  code: z.string().trim().min(6, 'Enter your code.').max(20),
+});
+
+/** Shown once: the admin must save them. */
+export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
+
+export const RegenerateRecoveryCodesBodySchema = z.object({
+  password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
+});
+
+export type TotpEnrolment = z.infer<typeof TotpEnrolmentSchema>;
+export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;

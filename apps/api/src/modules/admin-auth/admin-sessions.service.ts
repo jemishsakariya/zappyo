@@ -15,6 +15,7 @@ import type {
 import { deriveCsrfToken, hashCsrfToken } from '../../common/auth/csrf-token.js';
 import type { RedisClient, RedisKeys } from '../../common/cache/redis.js';
 import { generateToken, sha256Hex } from '../../common/crypto/index.js';
+import { UnauthenticatedError } from '../../common/errors/index.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { AdminSessionsRepository, SessionWithAdmin } from './admin-sessions.repository.js';
 
@@ -72,6 +73,11 @@ export interface AdminSessionService extends AdminSessionAuthenticator {
     ip: string;
     userAgent: string | undefined;
   }): Promise<StartedSession>;
+  /**
+   * Turn a session that passed two-factor into a full session with a new token (the old token stops
+   * working at once). Its 12-hour lifetime starts now.
+   */
+  activate(sessionId: string): Promise<StartedSession>;
   /** End one session at once (database and cache). */
   end(sessionId: string): Promise<void>;
   /** End every session of an admin at once, except `exceptSessionId`. */
@@ -232,6 +238,24 @@ export function createAdminSessionService({
         await writeCache(tokenHash, session, now);
       }
       return toContext(session);
+    },
+
+    async activate(sessionId) {
+      const now = clock.now();
+      const token = generateToken();
+      const expiresAt = new Date(now.getTime() + policy.absoluteLifetimeMs);
+      const oldTokenHash = await repository.rotate(sessionId, {
+        tokenHash: sha256Hex(token),
+        csrfTokenHash: hashCsrfToken(deriveCsrfToken(token)),
+        state: 'ACTIVE',
+        now,
+        expiresAt,
+      });
+      if (oldTokenHash === null) {
+        throw new UnauthenticatedError('UNAUTHENTICATED', 'Please sign in again.');
+      }
+      await forget([oldTokenHash]);
+      return { token, sessionId, expiresAt };
     },
 
     async end(sessionId) {

@@ -7,6 +7,7 @@ import type { Logger } from 'pino';
 
 import type { SessionCookie } from '../../common/auth/session-cookie.js';
 import type { RedisClient, RedisKeys } from '../../common/cache/redis.js';
+import type { SecretBox } from '../../common/crypto/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerAdminAuthRoutes } from './admin-auth.admin-routes.js';
@@ -14,6 +15,8 @@ import { createAdminAuthRepository } from './admin-auth.repository.js';
 import { createAdminAuthService } from './admin-auth.service.js';
 import { createAdminSessionsRepository } from './admin-sessions.repository.js';
 import { createAdminSessionService, type AdminSessionService } from './admin-sessions.service.js';
+import { registerTotpRoutes } from './totp.admin-routes.js';
+import { createTotpService } from './totp.service.js';
 
 export interface AdminAuthModuleDependencies {
   database: DatabaseClient;
@@ -22,6 +25,7 @@ export interface AdminAuthModuleDependencies {
   logger: Logger;
   clock: Clock;
   cookie: SessionCookie;
+  secretBox: SecretBox;
 }
 
 export interface AdminAuthModule {
@@ -36,6 +40,7 @@ export function createAdminAuthModule({
   logger,
   clock,
   cookie,
+  secretBox,
 }: AdminAuthModuleDependencies): AdminAuthModule {
   const sessionsRepository = createAdminSessionsRepository(database);
   const sessions = createAdminSessionService({
@@ -45,8 +50,10 @@ export function createAdminAuthModule({
     logger,
     clock,
   });
+  const repository = createAdminAuthRepository(database);
+  const totp = createTotpService({ repository, sessions, secretBox, clock });
   const service = createAdminAuthService({
-    repository: createAdminAuthRepository(database),
+    repository,
     sessionsRepository,
     sessions,
     clock,
@@ -55,6 +62,7 @@ export function createAdminAuthModule({
     sessions,
     registerRoutes: (app) => {
       registerAdminAuthRoutes(app, { service, cookie, clock });
+      registerTotpRoutes(app, { service: totp, cookie, clock });
     },
   };
 }

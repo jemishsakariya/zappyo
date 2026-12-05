@@ -84,7 +84,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
 - [x] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [ ] Token rotated after two-factor and after a password change.
-- [ ] Admin two-factor required; pending sessions can reach only two-factor routes.
+- [x] Admin two-factor required; pending sessions can reach only two-factor routes.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
 - [ ] Same response and timing for unknown email, wrong password and locked account.
 - [ ] Every admin route declares a permission; startup fails if one does not.

@@ -40,7 +40,7 @@ export function createRedisClient({ url, logger }: RedisClientOptions): RedisCli
 const ENVIRONMENT_SHORT_NAMES = { development: 'dev', test: 'test', production: 'prod' } as const;
 
 export type RedisArea =
-  'sess:admin' | 'sess:player' | 'rl' | 'lock' | 'idem' | 'cache' | 'origin' | 'analytics' | 'totp';
+  'sess:admin' | 'sess:player' | 'rl' | 'lock' | 'idem' | 'cache' | 'origin' | 'analytics';
 
 export interface RedisKeys {
   /** Build `zappyo:{env}[:{scope}]:{area}:{part}:{part}…`. Parts must be non-empty and contain no spaces. */

@@ -131,9 +131,19 @@ other admin route answers `401 TOTP_REQUIRED`.
 - Standard TOTP: 6 digits, 30-second step, SHA-1 (what authenticator apps support). A window of one step
   before and after is accepted.
 - The secret is created on the server and stored **encrypted** (AES-256-GCM with `ENCRYPTION_KEY`).
-- A code can be used only once: the last accepted time step is remembered per admin.
+  `POST …/totp/enrol` keeps the new secret in `totp_pending_secret_encrypted` and returns it with the
+  `otpauth://` link; the admin panel draws the QR code from that link. `POST …/totp/confirm` with a first
+  code makes it the real secret. Re-enrolling from a full session ends the admin's other sessions.
+- A code can be used only once: the last accepted time step is stored in `admin_users.totp_last_used_step`
+  and claimed with a conditional update (`… WHERE totp_last_used_step < step`), so two requests with the
+  same code cannot both pass, even after a Redis restart.
+- `POST …/totp/verify` answers `204` and sets the cookie with the new, full session token. A wrong code
+  is `401 INVALID_CREDENTIALS`.
+- The TOTP and recovery-code primitives are in `apps/api/src/common/crypto/totp.ts` (otpauth); the flows
+  are in `modules/admin-auth/totp.service.ts`.
 - Wrong codes count toward the same lockout as wrong passwords.
-- **Recovery codes:** 10 single-use codes, shown once at enrolment, stored hashed. Regenerating replaces all
+- **Recovery codes:** 10 single-use codes like `k7m2q-9xw4p`, shown once at enrolment, stored hashed (case,
+  spaces and the hyphen do not matter when typing one). Regenerating replaces all
   of them and needs the password again.
 - **Lost device:** an admin with `admin-users.manage` resets the user's two-factor. The user must enrol again
   at next login. The reset is audit-logged and ends the user's sessions.

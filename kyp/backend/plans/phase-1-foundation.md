@@ -217,7 +217,7 @@ Garage through one package. No game features yet. Everything later phases build 
     plus the website origin refused on admin routes, the admin origin refused on public routes, and the
     login route checked by origin only. Test helper `adminWriteHeaders(token)`.
 
-- [ ] **P1-BE-14 — Two-factor (TOTP)**
+- [x] **P1-BE-14 — Two-factor (TOTP)**
   - **Do:** Enrol, confirm, verify, recovery codes and regenerate. Pending session states that can reach
     only two-factor routes. Token rotation when the session becomes `ACTIVE`. Secret stored encrypted. Code
     replay blocked.
@@ -227,6 +227,15 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Tests:** unit — code check with the allowed window. Integration — enrol and confirm; verify with a
     valid code; the same code twice is refused; recovery code works once; pending session gets
     `401 TOTP_REQUIRED` elsewhere; token changes after verification.
+  - **Built (2026-12-05):** primitives in `common/crypto/totp.ts` (otpauth, kept with the other crypto and
+    behind the same lint rule) and the flows in `modules/admin-auth/totp.service.ts` and
+    `totp.admin-routes.ts`. Migration `add_admin_totp_state` adds `totp_pending_secret_encrypted` and
+    `totp_last_used_step`: replay protection lives in PostgreSQL (conditional update) instead of Redis, so it
+    survives a Redis flush and two requests at once. Enrol returns the secret and `otpauth://` link; the admin
+    panel draws the QR code. Re-enrolling from a full session ends other sessions. Tests: all listed above,
+    plus wrong first code, a `PENDING_TOTP` session cannot enrol a new secret, re-enrolment ends other
+    sessions, recovery code regeneration needs the password. Test helpers `loginAsAdmin()` and
+    `encryptForTest()`.
 
 - [ ] **P1-BE-15 — Brute-force protection**
   - **Do:** Per-IP limit and per-account lockout with growing lock time, shared by password and two-factor
@@ -369,6 +378,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-14 done: TOTP enrolment, confirm, verify, recovery codes; token rotation on activation; replay guard in PostgreSQL. |
 | 2026-12-05 | P1-BE-13 done: CSRF origin and token checks for every state-changing `/v1/` request. |
 | 2026-12-05 | P1-BE-12 done: admin login, sessions, cookie, logout, my sessions, the route guard; `global-admin` per session. |
 | 2026-12-05 | P1-BE-11 done: admin account tables, permission and role seed, first Super Admin invite, factories. Decision BE-0008. New variables `WEB_ORIGIN`, `ADMIN_ORIGIN`, `SEED_ADMIN_EMAIL`. The permission list lives in `@zappyo/validation` instead of `prisma/seed/permissions.ts`, so the API and admin panel share it. |

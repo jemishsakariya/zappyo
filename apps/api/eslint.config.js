@@ -10,7 +10,7 @@ export default [
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
-          paths: ['node:crypto', 'crypto', 'argon2'].map((name) => ({
+          paths: ['node:crypto', 'crypto', 'argon2', 'otpauth'].map((name) => ({
             name,
             message: 'Use the helpers in src/common/crypto instead.',
           })),
