@@ -80,6 +80,7 @@ describe('colour tokens match the design system', () => {
         '--accFill',
         '--accHi',
         '--bg',
+        '--danger',
         '--ink',
         '--line',
         '--mute',
@@ -112,6 +113,9 @@ describe('contrast passes WCAG AA', () => {
     ['--bg', '--ink', 'Solid button'],
     ['--onWarm', '--acc2', 'Play button'],
     ['--onWarm', '--acc3', 'TOP badge'],
+    ['--danger', '--bg', 'error message on the page'],
+    ['--danger', '--surf', 'error message on a surface'],
+    ['--danger', '--surf2', 'error border on a field'],
   ];
 
   for (const [themeName, theme] of [

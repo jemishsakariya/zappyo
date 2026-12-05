@@ -27,6 +27,11 @@
     "test:integration": {
       "dependsOn": ["^build", "generate"],
       "cache": false
+    },
+    "test:e2e": {
+      "dependsOn": ["^build", "generate"],
+      "cache": false,
+      "passThroughEnv": ["CI", "PLAYWRIGHT_CHROMIUM_PATH"]
     }
   }
 }

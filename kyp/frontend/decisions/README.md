@@ -21,6 +21,8 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0007](./FE-0007-real-page-urls-for-pagination.md) | Lists are paginated with real page URLs; infinite scroll is only an enhancement | Accepted |
 | [FE-0008](./FE-0008-brand-colours-from-the-logo.md) | The theme colours come from the Zappyo logo: purple, yellow, orange | Accepted |
 | [FE-0009](./FE-0009-alternative-accents-re-tuned-for-contrast.md) | The alternative accents are re-tuned so every text pair passes WCAG AA | Accepted |
+| [FE-0010](./FE-0010-danger-colour-for-errors.md) | A `--danger` token for errors | Accepted |
+| [FE-0011](./FE-0011-text-links-are-always-underlined.md) | Links inside text are always underlined | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

@@ -22,6 +22,8 @@ const EnvironmentSchema = z.object({
   REVALIDATE_SECRET: z.string().min(32, 'must be at least 32 characters'),
   /** Only production sets this to `true`; every other environment tells search engines `noindex`. */
   WEB_ALLOW_INDEXING: BooleanText,
+  /** Turns on the component gallery at /internal/gallery. Development and browser tests only. */
+  WEB_ENABLE_GALLERY: BooleanText,
 });
 
 export interface WebConfig {
@@ -30,6 +32,7 @@ export interface WebConfig {
   readonly apiInternalUrl: string;
   readonly revalidateSecret: string;
   readonly allowIndexing: boolean;
+  readonly galleryEnabled: boolean;
 }
 
 export class WebConfigError extends Error {
@@ -56,6 +59,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     apiInternalUrl: env.API_INTERNAL_URL.replace(/\/$/, ''),
     revalidateSecret: env.REVALIDATE_SECRET,
     allowIndexing: env.WEB_ALLOW_INDEXING,
+    galleryEnabled: env.WEB_ENABLE_GALLERY,
   };
 }
 

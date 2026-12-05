@@ -36,16 +36,19 @@
   }
 
   /*
-   * Plain text links (in paragraphs and CMS content) use the accent and underline on hover. A link with
-   * its own classes (a tile, a card, a nav item) is styled by those classes instead.
+   * Plain text links (in paragraphs and CMS content) use the accent and are always underlined, so they do
+   * not rely on colour alone (FE-0011); hover thickens the underline. A link with its own classes (a tile,
+   * a card, a nav item) is styled by those classes instead.
    */
   a:not([class]) {
     color: var(--acc);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 2px;
   }
   a:not([class]):hover {
     color: var(--accHi);
-    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
 
   /* Every focusable element shows the same ring when focused from the keyboard. */

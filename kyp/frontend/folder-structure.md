@@ -45,6 +45,7 @@ apps/web/
 │   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
 │   └── internal/                 Server-only endpoints called by our own systems
 │       ├── health/route.ts       Health check for Docker and the proxy
+│       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true)
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
@@ -133,11 +134,14 @@ packages/ui/
 │   │   ├── category-color.ts     swatch and tint from a hue
 │   │   ├── tokens.test.ts        Token values = the design system table; WCAG AA for every text pair
 │   │   └── contrast.test-helpers.ts  oklch → WCAG contrast (tests only, not built)
-│   ├── components/               Generic components: button, input, chip, tag-pill, badge, dialog,
-│   │                             toast, skeleton, empty-state, error-state, pagination, breadcrumb,
-│   │                             faq-item, key-cap, sort-switch, icon-button, …
-│   ├── icons/                    The allowed icon list
+│   ├── components/               Generic components, one per file with tests beside them: button,
+│   │                             icon-button, badge, chip, tag-pill, input, textarea, select, field,
+│   │                             skeleton, empty-state, error-state (state-block), toast, dialog,
+│   │                             breadcrumb, pagination (+ pagination-items), sort-switch, faq-item, key-cap
+│   ├── lib/                      cn (class merging with the type scale), link (LinkComponent), hue
+│   ├── icons/                    The allowed icon list (when the shell adds its icons)
 │   └── index.ts
+├── test/setup.ts                 Vitest setup (jsdom cleanup)
 └── package.json
 ```
 

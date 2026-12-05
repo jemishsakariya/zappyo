@@ -66,6 +66,8 @@ export default defineConfig({
     {
       command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
       url: `http://localhost:${PORT}/internal/health`,
+      // The component gallery answers only when this is on (never in production).
+      env: { WEB_ENABLE_GALLERY: 'true' },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

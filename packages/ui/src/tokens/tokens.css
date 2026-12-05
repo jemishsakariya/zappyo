@@ -20,6 +20,7 @@
   --acc2: oklch(0.7 0.19 47);
   --acc3: oklch(0.86 0.17 90);
   --onWarm: oklch(0.24 0.12 302);
+  --danger: oklch(0.7 0.18 25);
 }
 
 [data-theme='light'] {
@@ -36,6 +37,7 @@
   --acc2: oklch(0.7 0.19 47);
   --acc3: oklch(0.86 0.17 90);
   --onWarm: oklch(0.24 0.12 302);
+  --danger: oklch(0.52 0.19 27);
 }
 
 /*

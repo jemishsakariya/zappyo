@@ -17,8 +17,10 @@ describe('parseWebConfig', () => {
       apiInternalUrl: 'http://api:4000',
       revalidateSecret: 'x'.repeat(32),
       allowIndexing: false,
+      galleryEnabled: false,
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
+    expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
   });
 
   it.each([
@@ -27,6 +29,7 @@ describe('parseWebConfig', () => {
     ['WEB_ORIGIN', { WEB_ORIGIN: undefined }],
     ['REVALIDATE_SECRET', { REVALIDATE_SECRET: 'short' }],
     ['WEB_ALLOW_INDEXING', { WEB_ALLOW_INDEXING: 'yes' }],
+    ['WEB_ENABLE_GALLERY', { WEB_ENABLE_GALLERY: '1' }],
   ])('refuses a missing or malformed %s and names it', (name, change) => {
     const parse = () => parseWebConfig({ ...VALID, ...change });
     expect(parse).toThrow(WebConfigError);

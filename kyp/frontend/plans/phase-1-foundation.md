@@ -141,7 +141,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
     normally and 0s under reduced motion. Checked in the built CSS: the two `.woff2` files are in
     `.next/static/media` and the fallback faces carry `size-adjust`.
 
-- [ ] **P1-FE-05 — Base components and the component gallery**
+- [x] **P1-FE-05 — Base components and the component gallery**
   - **Do:** Add shadcn/ui to `packages/ui` and restyle with our tokens. Build the generic components from
     the design system: `Button` (solid, soft, accent, warm; all sizes), `IconButton`, `Input`, `Textarea`,
     `Select`, `Chip`, `TagPill`, `Badge` (NEW, HOT, TOP), `Skeleton`, `EmptyState`, `ErrorState`, `Toast`,
@@ -156,6 +156,30 @@ a typed API client, and proper not-found and error pages. No game features yet.
     given `href`s and mark the current one; `FaqItem` opens and closes with the keyboard; `Dialog` traps
     focus and closes on Esc; `Toast` is announced politely. Playwright — gallery screenshots in dark and
     light at desktop and phone widths; axe passes on the gallery.
+  - **Plan change (2026-12-05):** "not built in production" became "answers 404 unless
+    `WEB_ENABLE_GALLERY=true`": the browser tests run against a production build and must reach the page,
+    and Next.js has no simple way to leave one route out of a build. Production never sets the variable.
+  - **Built (2026-12-05):** in `packages/ui/src/components/`: `Button` (4 looks × 7 sizes, `asChild` for
+    links), `IconButton` (`aria-label` required by its type), `Badge`, `Chip`, `TagPill` (surface, page,
+    category), `Input`, `Textarea`, `Select` (native), `Field` (label, hint, error with ids), `Skeleton`,
+    `EmptyState` and `ErrorState` (one `StateBlock`), `Toast` (`ToastProvider` + `useToast`, own polite live
+    region, 4 s), `Dialog` (Radix), `Breadcrumb`, `Pagination` (+ the pure `paginationItems`), `SortSwitch`,
+    `FaqItem` (native `<details>`), `KeyCap`; `cn` in `src/lib/cn.ts`. Navigation pieces take a
+    `linkComponent` so the website passes `next/link`. Two design additions: the `--danger` token
+    ([FE-0010](../decisions/FE-0010-danger-colour-for-errors.md)) and always-underlined text links
+    ([FE-0011](../decisions/FE-0011-text-links-are-always-underlined.md), found by the axe test). The
+    gallery is `apps/web/app/internal/gallery/` (server page + one client island), `noindex`. New Turborepo
+    task `test:e2e` builds the packages first. Tests: component (Vitest, jsdom) — every Button look and size,
+    `asChild`, IconButton, each Badge, Chip dot, TagPill kinds, Field error/hint wiring, Textarea and Select
+    are native, Skeleton hidden and motion-safe, EmptyState, ErrorState is an alert and retries, KeyCap;
+    `Pagination` and `SortSwitch` real `href`s and the current item marked, Previous/Next `rel`, custom link
+    component and label; `Breadcrumb`; `Dialog` moves focus in, keeps it there through Tab and Shift+Tab,
+    closes on Esc and returns focus; `Toast` region `aria-live="polite"`, text appears and leaves after
+    4 s; `paginationItems` rules; `cn` with the type scale; token tests now include `--danger`; the gallery
+    answers 404 when the flag is off. Playwright (Desktop and Phone Chromium) — full-page gallery
+    screenshots in dark and light (baselines in `tests/__screenshots__`, checked by eye), axe with no
+    violations in both themes, `noindex`, and the FAQ item opening with Enter and closing with Space (jsdom
+    has no keyboard activation for `<summary>`, so that part of the component test runs here).
 
 ### Data layer
 
@@ -293,6 +317,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-05 done: base components and the gallery; FE-0010 (`--danger`) and FE-0011 (text links underlined). Plan change: the gallery is switched by `WEB_ENABLE_GALLERY` instead of left out of the build. |
 | 2026-12-05 | P1-FE-04 done: self-hosted fonts from npm with `next/font/local`, base rules, type-scale utilities. |
 | 2026-12-05 | P1-FE-03 done: tokens in `packages/ui`; decision FE-0009 re-tunes the alternative accents for contrast. |
 | 2026-12-05 | P1-FE-01 and P1-FE-02 done. Plan change: no navigation resource before backend Phase 4, so the shell uses one fixed default navigation until then (note under P1-FE-06). |

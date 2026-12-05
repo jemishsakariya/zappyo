@@ -90,7 +90,9 @@ See [decisions/FE-0006-url-state-instead-of-a-global-store.md](./decisions/FE-00
   plain function that decides, a component that draws.
 - No business rules inside JSX. Compute values above the `return`, with names.
 - Lists have stable `key`s (ids, never the array index).
-- Links to our own pages use `next/link` and a helper from `lib/routes.ts`.
+- Links to our own pages use `next/link` and a helper from `lib/routes.ts`. `@zappyo/ui` navigation pieces
+  (`Pagination`, `SortSwitch`, `Breadcrumb`, `Chip`, `TagPill`) do not know Next.js: pass
+  `linkComponent={Link}`. To give a link a button's look, use `<Button asChild><Link …/></Button>`.
 - External links have `rel="noopener noreferrer"`; links from user or developer content also have
   `rel="nofollow ugc"`.
 - Images use `next/image` with `sizes`, width and height.
@@ -120,7 +122,7 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
 ## 9. Environment variables
 
 - Read once in `lib/config.ts` and validated with Zod. The website's variables: `WEB_ORIGIN`,
-  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING` (see `.env.example`).
+  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING`, `WEB_ENABLE_GALLERY` (see `.env.example`).
 - Code outside `app/` and `features/` imports another feature only through its `index.ts`; ESLint refuses
   `@/features/<name>/…`.
 - Only variables that start with `NEXT_PUBLIC_` reach the browser. **Nothing secret may use that prefix.**

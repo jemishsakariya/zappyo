@@ -5,7 +5,8 @@ prototype ([prototype/free-online-games.dc.html](./prototype/free-online-games.d
 screen with only the tokens and components in this file, it will look like it belongs.
 
 > **Status:** being built in Phase 1. Built: the colour tokens, accents and the Tailwind mapping
-> (`packages/ui/src/tokens/`, P1-FE-03); fonts, base rules and the type-scale classes (P1-FE-04). When a value changes in code, change it here in the same commit:
+> (`packages/ui/src/tokens/`, P1-FE-03); fonts, base rules and the type-scale classes (P1-FE-04); the generic components of 7.3 and 8 in
+> `packages/ui/src/components/`, shown in every state at `/internal/gallery` (P1-FE-05). When a value changes in code, change it here in the same commit:
 > a unit test compares `tokens.css` with the table in 3.1.
 
 Screenshots of the prototype:
@@ -94,6 +95,7 @@ variable (through Tailwind), so they work in both themes without change.
 | `--acc2` | Brand orange, the warm call-to-action: the Play button, HOT badge | `oklch(0.70 0.19 47)` | same |
 | `--acc3` | Brand yellow, the highlight: TOP badge, "Game of the week" label | `oklch(0.86 0.17 90)` | same |
 | `--onWarm` | Text on `--acc2` and `--acc3` (the logo's deep purple) | `oklch(0.24 0.12 302)` | same |
+| `--danger` | Errors: a field's error border and message, a failed state's icon ([FE-0010](./decisions/FE-0010-danger-colour-for-errors.md)) | `oklch(0.7 0.18 25)` | `oklch(0.52 0.19 27)` |
 
 These values follow the logo ([FE-0008](./decisions/FE-0008-brand-colours-from-the-logo.md), 2026-12-05); every text pair passes WCAG AA
 in both themes, and the contrast table is in FE-0008. The prototype's original values are listed there too.
@@ -408,11 +410,12 @@ games). Names below are the component names to use in code.
 | `Chip` | Height 34, padding 0 14px, pill, `bg-surf`, border `--line`, 13px/600, gap 8px. Optional 10×10 dot (radius 3) in the category swatch. Hover: border `--ink`. A chip is a link. |
 | `TagPill` | Height 32, padding 0 12px, pill, 13px/600, text "# tag". On a surface: border `--line` only. On the page background: `bg-surf` + border. The category pill is the same shape with the category tint as background and weight 700. |
 | `SortSwitch` | A pill container (`bg-surf`, padding 4px, gap 4px) holding options of height 34, padding 0 14px, pill, 13px/600. Selected option: `bg-ink text-bg`. Options: Popular, Newest, Top rated. Each option is a link that changes the `sort` query parameter. |
-| `Pagination` | Centred row, gap 6px. Page buttons 40×40, radius 12, `bg-surf`, 600. Current page: `bg-ink text-bg`, 700, `aria-current="page"`. "Next →" and "← Previous": height 40, padding 0 16px. Every button is a real link to a real page URL. |
+| `Pagination` | `<nav aria-label="Pagination">` (a second one on the same page gets its own label). Centred row, gap 6px. Page buttons 40×40, radius 12, `bg-surf`, 600. Current page: `bg-ink text-bg`, 700, `aria-current="page"`. "Next →" and "← Previous": height 40, padding 0 16px. Every button is a real link to a real page URL. |
 | `KeyCap` | Min-width 96px, 12px mono, padding 5px 8px, radius 7, `bg-surf2`, bottom border 2px `--line`, centred. Followed by the action text, 14px `--mute`, gap 12px. |
 | `FaqItem` | A native `<details>`. Radius 14, `bg-surf2`, padding 14px 16px. Summary 15px/700 with a "+" in `--acc` on the right (it turns to "−" when open). Answer 14px/1.6 `--mute`, margin-top 10px. Items are 8px apart. |
 | `Input`, `Textarea`, `Select` | Height 44 (inputs), radius 12, `bg-surf2`, no border at rest, 15px text, placeholder `--mute`. Focus: the focus ring. Error: 1px border in the error colour and a 13px message below. Labels are 14px/600 above the field. |
 | `IconButton` | Round or square soft button, 40×40 (38 in the action bar). Always has an `aria-label`. |
+| `Field` | Wraps one control: label 14px/600 above, gap 6px; below it a 13px hint in `--mute`, or instead the error message in `--danger` ([FE-0010](./decisions/FE-0010-danger-colour-for-errors.md)). The control gets `aria-invalid` and `aria-describedby` pointing at the message. |
 
 ### 7.4 Game page
 
@@ -499,6 +502,8 @@ Rules:
 - **Touch:** targets are at least 44×44px on phones.
 - **The game iframe** has a `title` ("{game title} game"). A visible control lets keyboard users leave the
   game and exit fullscreen.
+- **Links in text:** a link inside running text is underlined at rest, not only on hover, so it does not
+  rely on colour ([FE-0011](./decisions/FE-0011-text-links-are-always-underlined.md)).
 - **Language:** `<html lang>` is set. Text can be zoomed to 200% without loss.
 
 ## 11. Icons and images

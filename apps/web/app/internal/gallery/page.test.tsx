@@ -1,0 +1,21 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { getConfig } from '@/lib/config';
+
+import GalleryPage from './page';
+
+vi.mock('@/lib/config', () => ({ getConfig: vi.fn() }));
+
+describe('GalleryPage', () => {
+  it('answers 404 when the gallery is turned off', () => {
+    vi.mocked(getConfig).mockReturnValue({
+      environment: 'production',
+      webOrigin: 'https://zappyo.games',
+      apiInternalUrl: 'http://api:4000',
+      revalidateSecret: 'x'.repeat(32),
+      allowIndexing: true,
+      galleryEnabled: false,
+    });
+    expect(() => GalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+  });
+});
