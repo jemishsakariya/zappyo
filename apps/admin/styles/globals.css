@@ -1,0 +1,58 @@
+/*
+ * Global CSS of the admin panel: Tailwind, the Zappyo tokens from packages/ui, and base rules only. The
+ * panel uses the same tokens as the website but a calmer, denser feel (kyp/adminpanel/ui-ux.md section 1).
+ */
+@import 'tailwindcss';
+@import '@zappyo/ui/tokens.css';
+@import '@zappyo/ui/theme.css';
+
+/* Classes used inside packages/ui components. */
+@source '../../../packages/ui/src';
+
+@layer base {
+  html {
+    scrollbar-color: var(--line) var(--bg);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* 14 px body text: the admin default (ui-ux.md section 3). */
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Plain text links use the accent and are always underlined, so they do not rely on colour alone. */
+  a:not([class]) {
+    color: var(--acc);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+  a:not([class]):hover {
+    color: var(--accHi);
+    text-decoration-thickness: 2px;
+  }
+
+  /* Every focusable element shows the same ring when focused from the keyboard, in both themes. */
+  :focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  /* People who ask for less motion get none (ui-ux.md section 13). */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

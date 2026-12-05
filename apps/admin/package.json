@@ -1,0 +1,45 @@
+{
+  "name": "@zappyo/admin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The admin panel: Next.js App Router, guarded on the server, data screens in the browser through the API.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/run-next.mjs dev --port 3001",
+    "build": "node scripts/run-next.mjs build",
+    "start": "node scripts/run-next.mjs start --port 3001",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "catalog:",
+    "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@zappyo/ui": "workspace:*",
+    "@zappyo/validation": "workspace:*",
+    "lucide-react": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "postcss": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

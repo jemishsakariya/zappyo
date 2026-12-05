@@ -3,7 +3,8 @@
 The inside of `apps/admin`. The top-level repository layout is in
 [../folder-structure.md](../folder-structure.md).
 
-> **Status:** target structure. Nothing exists yet. Folders are created in the phase that first needs them.
+> **Status:** target structure, being built in Phase 1 (`apps/admin` exists since P1-AD-01). Folders are
+> created in the phase that first needs them.
 > Update this file when a folder or a standard file changes.
 
 ## The app
@@ -14,6 +15,7 @@ apps/admin/
 │   ├── layout.tsx                  Root layout: fonts, theme, providers, noindex meta
 │   ├── global-error.tsx            Last-resort error screen
 │   ├── not-found.tsx               404 inside the panel
+│   ├── internal/health/route.ts    `GET /internal/health` for Docker and the proxy
 │   │
 │   ├── (auth)/                     Screens for people who are NOT signed in
 │   │   ├── layout.tsx              Centered card layout
@@ -69,7 +71,8 @@ apps/admin/
 │   ├── admin-users/
 │   ├── audit-logs/
 │   ├── settings/
-│   └── jobs/
+│   ├── jobs/
+│   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
 ├── components/                     Building blocks used by MANY features (admin only)
 │   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header
@@ -105,6 +108,9 @@ apps/admin/
 ├── styles/
 │   └── globals.css                 Tailwind entry; imports the shared tokens from packages/ui
 │
+├── instrumentation.ts              Reads lib/env.ts at server start, so a bad variable stops the app
+├── instrumentation-client.ts       Browser start-up: Zod in jitless mode (the CSP forbids eval)
+├── scripts/run-next.mjs            Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── proxy.ts                        Next.js request proxy (called "middleware" before Next.js 16):
 │                                   fast redirect to /login when the session cookie is missing
 ├── next.config.ts                  Security headers, /api rewrite for development

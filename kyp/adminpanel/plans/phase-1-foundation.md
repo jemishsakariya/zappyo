@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Root Phase 1 platform steps (monorepo, `packages/config`, `packages/ui`, `packages/validation`, Docker Compose). Backend Phase 1 (admin auth, sessions, two-factor, permissions, admin users and roles endpoints). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -34,7 +34,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ### App skeleton
 
-- [ ] **P1-AD-01 — Create the admin app**
+- [x] **P1-AD-01 — Create the admin app**
   - **Do:** Create the Next.js 16 app as `@zappyo/admin` on port 3001. Extend the shared TypeScript, ESLint
     and Tailwind config. Wire `packages/ui` tokens and fonts (self-hosted). Add `lib/env.ts` with validated
     environment variables. Add the development `/api` rewrite to the API on port 4000. Add root layout,
@@ -45,6 +45,20 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** `pnpm dev` serves the admin app on 3001 with the shared theme; a missing env variable
     stops the app with a clear message.
   - **Tests:** unit — env validation rejects a missing or malformed variable and names it.
+  - **Built (2026-12-05):** `apps/admin` (`@zappyo/admin`) with the same tooling as the website: shared
+    TypeScript, ESLint (`browser-app`, Next rules) and Vitest config, Tailwind v4 with `@zappyo/ui` tokens,
+    self-hosted fonts (`lib/fonts.ts`), and `scripts/run-next.mjs` (loads the root `.env`, telemetry off).
+    `lib/env.ts` checks `NODE_ENV`, `ADMIN_ORIGIN`, `API_INTERNAL_URL` and `ADMIN_API_REWRITE`;
+    `instrumentation.ts` reads it at start, so a bad variable stops the server with its name (checked by
+    hand: `ADMIN_ORIGIN` empty → "Invalid environment variables … ADMIN_ORIGIN: Invalid URL").
+    `/api/*` is forwarded to the API only when `ADMIN_API_REWRITE=true` (development and tests); production
+    leaves it off (security.md section 13). Root layout, `not-found`, `global-error`, a placeholder `/`
+    (moved behind the guard by P1-AD-08), `/internal/health`, and `features/theme` (the before-paint theme
+    script: saved choice, else the system setting). Zod runs jitless in the browser
+    (`instrumentation-client.ts`) for the CSP of P1-AD-02. Checked by hand: `pnpm dev` and `next start`
+    serve on 3001 with the shared theme and `/api/v1/settings` answers through the rewrite. Tests: unit —
+    env validation (valid, each variable missing or malformed and named, all named at once); theme storage;
+    the theme script (saved choice first, then the system setting, invalid values ignored).
 
 - [ ] **P1-AD-02 — Security headers and noindex**
   - **Do:** Send the headers from [../security.md](../security.md) on every response: content security
@@ -283,3 +297,4 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-01 done: the admin app skeleton. The `/api` rewrite is behind `ADMIN_API_REWRITE` so production builds never forward. |
