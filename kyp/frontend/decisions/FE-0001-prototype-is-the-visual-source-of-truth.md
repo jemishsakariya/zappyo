@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-04 |
+| **Amended** | 2026-12-05: colour values now come from the Zappyo logo ([FE-0008](./FE-0008-brand-colours-from-the-logo.md)). Everything else still comes from the prototype |
 | **Decided by** | Owner |
 | **Affects** | `apps/web`, `packages/ui`, [ui-ux-design-system.md](../ui-ux-design-system.md), [prototype-reference.md](../prototype-reference.md) |
 

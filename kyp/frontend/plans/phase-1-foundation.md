@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Platform steps of [the Phase 1 overview](../../plans/phase-1-foundation.md) (monorepo, tooling, Docker). Backend Phase 1 for the health, public settings and navigation resources. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -240,3 +240,4 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Theme colours now follow the logo (FE-0008): the token step writes the new values, including `--accFill`, and its contrast tests cover the pairs listed in FE-0008. |

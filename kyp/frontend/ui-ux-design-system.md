@@ -30,40 +30,46 @@ Screenshots of the prototype:
 | Item | Rule |
 |---|---|
 | Name | **Zappyo**. Never show "freeonlinegames" or "fog" — those are prototype placeholders. |
-| Logo mark | The owner's **icon** (a "Z" with motion lines and a gamepad, purple-to-magenta gradient), supplied 2026-12-05. Used where the full logo does not fit: collapsed sidebar, phone header, loading screen, favicons. It takes the place of the prototype's rotated square mark, at the same size (34px). |
-| Wordmark | Part of the owner's **full logo** (white letters with a dark outline; the last "o" is a play button). The header shows the full logo image instead of the prototype's text wordmark, sized to fill the same space as the prototype's mark and word. Never retype the word in a font to imitate it. Where only text is possible (plain-text emails, page titles), write "Zappyo". |
+| Logo mark | The owner's **icon**: a white "Z" with a dark purple and a yellow-to-orange outline and three yellow spark lines, on a rounded purple square. Used where the full logo does not fit: collapsed sidebar, phone header, loading screen, favicons and app icons. It takes the place of the prototype's rotated square mark. |
+| Wordmark | The owner's **full logo**: "Zappyo" in white letters with a dark purple outline and a yellow-to-orange outer outline; the last "o" is an orange play button with three yellow spark lines. The header shows this image instead of the prototype's mark and text wordmark, sized to fill the same space. Never retype the word in a font to imitate it. Where only text is possible (plain-text emails, page titles), write "Zappyo". |
 | Logo, favicon, site name | Configurable by admins in settings. Components read them from site settings, never from constants. |
 | Tone of text | Plain, short, friendly. "Play now", "See all", "No favorites yet". |
 
 ### Brand assets the owner supplies
 
-The brand name is **Zappyo** (confirmed 2026-12-04). The owner supplied the logo on 2026-12-05. The original
-files are kept unchanged in [../reference/brand/](../reference/brand/README.md).
+The brand name is **Zappyo** (confirmed 2026-12-04). The owner supplied the logo on 2026-12-05 and, the same
+day, replaced it with a second version. **Only the second version is used.** The original files are kept
+unchanged in [../reference/brand/](../reference/brand/README.md).
 
 | # | Asset | Status | Where it is used |
 |---|---|---|---|
-| 1 | **Full logo** (icon + the word "Zappyo") | **Received** 2026-12-05: `zappyo-logo-full.webp`, 2000×667, transparent background | Header in both themes, admin login, emails |
-| 2 | **Full logo** for **light** backgrounds | **Not needed.** The letters have a dark outline, so the same file reads well on the light theme (checked on both theme backgrounds) | — |
-| 3 | **Icon only** (no word) | **Received** 2026-12-05: `zappyo-logo-icon.webp`, 1254×1254, transparent background | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
-| 4 | **Social sharing image** (1200×630) | **Made by the team** in Phase 3 from the full logo on the brand background | Shown when a Zappyo link is shared; the default for pages without their own image |
+| 1 | **Full logo** (the word "Zappyo") | **Received** 2026-12-05: `zappyo-logo-full-v2.webp`, 1443×724, transparent background | Header in both themes, admin login, emails |
+| 2 | **Full logo** for **light** backgrounds | **Not needed.** The dark purple and yellow-to-orange outlines keep the same file readable on both theme backgrounds (checked) | — |
+| 3 | **Icon only** | **Received** 2026-12-05: `zappyo-logo-icon-v2.webp`, 724×724. Its background outside the rounded square is **light grey, not transparent**: the Phase 3 work copy cuts it away, unless the owner sends a transparent or SVG version | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
+| 4 | **Social sharing image** (1200×630) | **Made by the team** in Phase 3 from the full logo on the brand purple | Shown when a Zappyo link is shared; the default for pages without their own image |
 
 From asset 3 we generate the rest ourselves: `favicon.ico`, the SVG favicon, the 180×180 Apple touch icon and
-the 192 and 512 app icons. The owner does not need to make those. At 16 and 32 pixels the gamepad details
-blur; if the favicon looks muddy, the team tries a simplified version (the "Z" alone) and shows it to the
-owner.
+the 192 and 512 app icons. The owner does not need to make those. 724 pixels is enough for all of them. At
+16 and 32 pixels the spark lines may blur; the bold "Z" stays readable.
 
 Nice to have, not blocking (open question 9 in the root README): vector (SVG) versions of both logos, which
-stay sharp at every size and are smaller; a single-colour (all white) version for places that cannot show
-the gradient; and the name of the font used in the logo.
+stay sharp at every size; the icon with a transparent background; and the name of the font in the logo.
 
-**Colours measured from the logo:** blue-violet `#620BFC` (≈ `oklch(0.50 0.29 284)`) → purple `#8000F0`
-(≈ `oklch(0.52 0.28 297)`) → magenta `#F409FA` (≈ `oklch(0.68 0.31 327)`); dark outline and inner shape
-`#070241` (≈ `oklch(0.18 0.11 272)`). The prototype's purple accent (`--acc`, hue 300) is the same family,
-so the colour tokens below stay as they are. The gradient is used only inside the logo itself (principle 2:
-no gradients on chrome). Whether `--acc` should move closer to the logo's purple is checked by eye in
-P3-FE-18 and changed only with the owner's approval.
+### Brand colours
 
-All of these are uploaded through the admin settings screen once it exists — none is hardcoded. The seed
+The theme colours come from the logo: **purple, yellow and orange**
+([FE-0008](./decisions/FE-0008-brand-colours-from-the-logo.md)). Measured from the logo files:
+
+| Logo colour | Hex | oklch | Token it drives |
+|---|---|---|---|
+| Purple | `#6214B7` | `oklch(0.43 0.22 297)` | `--acc` and `--accFill` (light theme); the hue of every purple token |
+| Deep purple | `#2C024E` | `oklch(0.24 0.12 302)` | `--onWarm` |
+| Yellow | `#FCC403` | `oklch(0.86 0.17 90)` | `--acc3` |
+| Orange | `#FC6902` / `#F97A00` | `oklch(0.70 0.19 47)` | `--acc2` |
+
+The logo's gradients stay inside the logo; the interface uses flat colours (principle 2).
+
+All logo files are uploaded through the admin settings screen once it exists — none is hardcoded. The seed
 data loads the owner's files as the default logo and icon, so every fresh install shows the real brand.
 
 ## 3. Colour tokens
@@ -75,20 +81,26 @@ variable (through Tailwind), so they work in both themes without change.
 
 | Token | Role | Dark (default) | Light |
 |---|---|---|---|
-| `--bg` | Page background | `oklch(0.17 0.02 265)` | `oklch(0.965 0.012 255)` |
-| `--surf` | Surface: header, sidebar, cards, panels | `oklch(0.22 0.025 265)` | `oklch(0.995 0.003 255)` |
-| `--surf2` | Raised surface: inputs, nav hover/active, key caps, FAQ items | `oklch(0.27 0.025 265)` | `oklch(0.94 0.012 255)` |
-| `--line` | Borders and dividers | `oklch(0.31 0.025 265)` | `oklch(0.9 0.012 260)` |
-| `--ink` | Main text. Also the fill of "solid" buttons. | `oklch(0.96 0.008 255)` | `oklch(0.22 0.03 265)` |
-| `--mute` | Secondary text, meta, placeholders | `oklch(0.74 0.02 260)` | `oklch(0.5 0.02 265)` |
-| `--acc` | Brand accent: links, active marks, hearts, progress, primary fill | `oklch(0.66 0.2 300)` | `oklch(0.52 0.22 300)` |
-| `--accHi` | Accent on hover | `oklch(0.66 0.2 300)` (see note) | `oklch(0.45 0.22 300)` |
-| `--acc2` | Warm call-to-action: the Play button, HOT badge | `oklch(0.72 0.18 50)` | same |
-| `--acc3` | Highlight: TOP badge, "Game of the week" label, logo shadow | `oklch(0.87 0.16 92)` | same |
-| `--onWarm` | Text on `--acc2` and `--acc3` | `oklch(0.22 0.05 300)` | same |
+| `--bg` | Page background | `oklch(0.17 0.04 300)` | `oklch(0.97 0.012 300)` |
+| `--surf` | Surface: header, sidebar, cards, panels | `oklch(0.22 0.05 300)` | `oklch(0.995 0.003 300)` |
+| `--surf2` | Raised surface: inputs, nav hover/active, key caps, FAQ items | `oklch(0.27 0.055 300)` | `oklch(0.94 0.018 300)` |
+| `--line` | Borders and dividers | `oklch(0.31 0.05 300)` | `oklch(0.9 0.02 300)` |
+| `--ink` | Main text. Also the fill of "solid" buttons. | `oklch(0.97 0.008 300)` | `oklch(0.23 0.06 300)` |
+| `--mute` | Secondary text, meta, placeholders | `oklch(0.76 0.03 300)` | `oklch(0.5 0.04 300)` |
+| `--acc` | Brand purple as **text and small marks**: links, active marks, hearts, progress | `oklch(0.70 0.19 300)` | `oklch(0.43 0.22 297)` |
+| `--accHi` | Accent text on hover | `oklch(0.70 0.19 300)` (see note) | `oklch(0.36 0.2 298)` |
+| `--accFill` | Brand purple as a **background with white text**: Accent button, active like, solid Active tag | `oklch(0.54 0.22 297)` | `oklch(0.43 0.22 297)` |
+| `--acc2` | Brand orange, the warm call-to-action: the Play button, HOT badge | `oklch(0.70 0.19 47)` | same |
+| `--acc3` | Brand yellow, the highlight: TOP badge, "Game of the week" label | `oklch(0.86 0.17 90)` | same |
+| `--onWarm` | Text on `--acc2` and `--acc3` (the logo's deep purple) | `oklch(0.24 0.12 302)` | same |
 
-Note on `--accHi` in dark: the prototype's script sets it to `oklch(0.52 0.22 300)`, which is darker than
-the accent and harder to read on a dark page. The prototype's stylesheet sets it equal to `--acc`. We follow
+These values follow the logo ([FE-0008](./decisions/FE-0008-brand-colours-from-the-logo.md), 2026-12-05); every text pair passes WCAG AA
+in both themes, and the contrast table is in FE-0008. The prototype's original values are listed there too.
+Why two purple tokens: on the dark page, purple text must be light to be readable, but white text needs a
+darker purple under it. In the light theme both are the logo's own purple.
+
+Note on `--accHi` in dark: the prototype's script set it to a purple darker than the accent, which is
+harder to read on a dark page. The prototype's stylesheet sets it equal to `--acc`. We follow
 the stylesheet: in dark, hover is shown by the underline, not by a colour change.
 
 ### 3.2 Fixed colours
@@ -99,19 +111,21 @@ These do not change with the theme.
 |---|---|
 | NEW badge background | `oklch(0.86 0.17 135)` |
 | NEW badge text | `oklch(0.25 0.06 140)` |
-| Player stage background | `oklch(0.18 0.03 265)` |
-| Text on the player stage and on `--acc` fills | `#fff` |
-| Player idle overlay | `linear-gradient(180deg, rgba(15,18,35,.1), rgba(15,18,35,.75))` over the artwork at 45% opacity |
+| Player stage background | `oklch(0.18 0.04 300)` |
+| Text on the player stage and on `--accFill` | `#fff` |
+| Player idle overlay | `linear-gradient(180deg, rgba(18,11,30,.1), rgba(18,11,30,.75))` over the artwork at 45% opacity |
 | Progress track on the player | `rgba(255,255,255,.15)` |
 
 ### 3.3 Accent options
 
-The prototype offers five accents. Purple is the default and the Zappyo brand accent. The others exist so
-admins can later pick a brand colour in settings ("selected theme settings" in the spec).
+The prototype offers five accents. Purple is the default and the Zappyo brand accent, from the logo. The
+others exist so admins can later pick an accent in settings ("selected theme settings" in the spec).
+Choosing another accent changes only `--acc`, `--accHi` and `--accFill`; orange and yellow stay, because
+they are part of the logo. An option's `--accFill` must give white text at least 4.5:1 in both themes.
 
 | Accent | `--acc` (light) | `--accHi` (light) | `--acc` (dark) |
 |---|---|---|---|
-| Purple (default) | `oklch(0.52 0.22 300)` | `oklch(0.45 0.22 300)` | `oklch(0.66 0.2 300)` |
+| Purple (default, from the logo) | `oklch(0.43 0.22 297)` | `oklch(0.36 0.2 298)` | `oklch(0.70 0.19 300)` |
 | Coral | `oklch(0.64 0.19 30)` | `oklch(0.56 0.19 30)` | `oklch(0.64 0.19 30)` |
 | Blue | `oklch(0.58 0.18 255)` | `oklch(0.5 0.18 255)` | `oklch(0.58 0.18 255)` |
 | Violet | `oklch(0.58 0.2 295)` | `oklch(0.5 0.2 295)` | `oklch(0.58 0.2 295)` |
@@ -160,6 +174,7 @@ are the same short names, so there is one vocabulary.
 | `--mute` | `mute` | `text-mute` |
 | `--acc` | `acc` | `text-acc`, `bg-acc` |
 | `--accHi` | `acc-hi` | `hover:text-acc-hi` |
+| `--accFill` | `acc-fill` | `bg-acc-fill` |
 | `--acc2` | `acc2` | `bg-acc2` |
 | `--acc3` | `acc3` | `bg-acc3` |
 | `--onWarm` | `on-warm` | `text-on-warm` |
@@ -368,7 +383,7 @@ games). Names below are the component names to use in code.
 
 | Component | Spec |
 |---|---|
-| `Button` variants | **Solid** (`bg-ink text-bg`, 700) — Log in, Fullscreen, Submit your game. **Soft** (`bg-surf2 text-ink`, 600) — header and action-bar buttons. **Accent** (`bg-acc text-white`, 700) — empty-state action, active like. **Warm** (`bg-acc2 text-on-warm`, 800) — Play only. No border on any of them. |
+| `Button` variants | **Solid** (`bg-ink text-bg`, 700) — Log in, Fullscreen, Submit your game. **Soft** (`bg-surf2 text-ink`, 600) — header and action-bar buttons. **Accent** (`bg-acc-fill text-white`, 700) — empty-state action, active like. **Warm** (`bg-acc2 text-on-warm`, 800) — Play only. No border on any of them. |
 | `Button` sizes | 54px (the big Play: padding 0 34px, 18px, pill, `shadow-press`, hover lift 2px) · 44px (pill) · 42px (pill) · 40px (radius 12) · 38px (radius 10, action bar) · 34px (pill, chips and sort) · 32px (pill, small). |
 | `Chip` | Height 34, padding 0 14px, pill, `bg-surf`, border `--line`, 13px/600, gap 8px. Optional 10×10 dot (radius 3) in the category swatch. Hover: border `--ink`. A chip is a link. |
 | `TagPill` | Height 32, padding 0 12px, pill, 13px/600, text "# tag". On a surface: border `--line` only. On the page background: `bg-surf` + border. The category pill is the same shape with the category tint as background and weight 700. |
@@ -389,7 +404,7 @@ games). Names below are the component names to use in code.
 | Stage — loading | Centre column, gap 14px, width `min(320px, 70%)`: icon 72×72 radius 18, "Loading {name}… {n}%" white 700, progress bar 8px high, radius 8, track white 15%, fill `--acc`. When the game gives no progress, the bar is indeterminate and no number is shown. |
 | Stage — playing | The game iframe fills the stage. Nothing overlaps it. |
 | Stage — error, timeout, unsupported, rotate | Same centre column as loading: icon, a short title, one line of help, and a Retry button where it makes sense. See [game-player.md](./game-player.md). |
-| `PlayerActionBar` | Padding 12px 14px, gap 12px, wraps. Left: icon 40×40 radius 10, name 17px/800, "by {developer}" 12px `--mute`. Right, gap 6px, height 38, radius 10: Like (with count), Dislike, Favorite (heart), Share, Restart — all Soft; Fullscreen — Solid. Active like: `bg-acc`, white. Active dislike: `bg-ink text-bg`. Favorite on: heart filled in `--acc`. Share shows "Link copied" for a moment after use. |
+| `PlayerActionBar` | Padding 12px 14px, gap 12px, wraps. Left: icon 40×40 radius 10, name 17px/800, "by {developer}" 12px `--mute`. Right, gap 6px, height 38, radius 10: Like (with count), Dislike, Favorite (heart), Share, Restart — all Soft; Fullscreen — Solid. Active like: `bg-acc-fill`, white. Active dislike: `bg-ink text-bg`. Favorite on: heart filled in `--acc`. Share shows "Link copied" for a moment after use. |
 | `GameInfoPanel` | Radius 22, `bg-surf`, padding 28px, blocks 24px apart. Order: `h1` + meta row (rating, plays, updated, engine; 13px `--mute`, gap 16px) + description (16px/1.65, max-width 720px) → two columns "How to play" and "Controls" (`minmax(min(100%, 260px), 1fr)`, gap 24px) → category pill and tag pills → FAQ → footer row with a top border: "Developer · Released" on the left, "Report a problem" link on the right (13px). |
 | `RelatedPanel` | Radius 20, `bg-surf`, padding 16px, gap 10px. Heading 17px/800 "More like this", then six `RelatedRow`. |
 | `PopularStrip` | Section "Popular right now": the same tile grid as Trending, first tile `2×2`. |
