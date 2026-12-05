@@ -42,17 +42,19 @@ everything.
 ## 2. Domains
 
 The main domain is **`zappyo.games`** (confirmed by the owner on 2026-12-04). The game domain is **not chosen
-yet**: `zappyo-cdn.net` below is the example from the tech stack sheet and stands in until the owner picks
-one. It must be a different registered domain — not a subdomain of `zappyo.games` — or game isolation does
-not work. All domain names are configuration, never hardcoded.
+yet**. It is written below as `<GAME_DOMAIN>`, the name of the environment variable that holds it. The
+owner does not want the example name from the tech stack sheet used (2026-12-05), so no real name appears
+in these docs until the owner picks one. It must be a different registered domain — not `zappyo.games` and
+not a subdomain of it — or game isolation does not work. All domain names are configuration, never
+hardcoded.
 
 | Host | Serves | Notes |
 |---|---|---|
 | `zappyo.games` | Public website | `/api/*` on this host is routed to the API |
 | `admin.zappyo.games` | Admin panel | `/api/*` on this host is routed to the API. Never indexed |
 | `assets.zappyo.games` | Images and other trusted media | Read-only, cached hard |
-| `{gameKey}.zappyo-cdn.net` | One published game's files | A **different registered domain**. One subdomain per game |
-| `preview-{gameKey}.zappyo-cdn.net` | Private preview of a build | Needs a short-lived signed token. Never cached |
+| `{gameKey}.<GAME_DOMAIN>` | One published game's files | A **different registered domain**. One subdomain per game |
+| `preview-{gameKey}.<GAME_DOMAIN>` | Private preview of a build | Needs a short-lived signed token. Never cached |
 
 Why a separate registered domain for games: a game is untrusted code. On its own domain it cannot read our
 cookies, and on its own subdomain it cannot read another game's saved data
@@ -125,7 +127,7 @@ changes something.
 ```mermaid
 sequenceDiagram
     participant B as Browser (game page)
-    participant G as {gameKey}.zappyo-cdn.net
+    participant G as {gameKey}.GAME_DOMAIN
     B->>B: check browser support (WebGL, device, orientation)
     B->>G: create sandboxed iframe → /{buildId}/index.html
     G-->>B: game files (from Cloudflare cache, originally from Garage)
@@ -177,7 +179,7 @@ publish. A submission never becomes public on its own.
 ## 6. How game files are served
 
 - Processed builds live in the games bucket under `games/{gameKey}/builds/{buildId}/…`.
-- The reverse proxy maps the host `{gameKey}.zappyo-cdn.net` and the path `/{buildId}/…` to that storage
+- The reverse proxy maps the host `{gameKey}.<GAME_DOMAIN>` and the path `/{buildId}/…` to that storage
   location and adds the right headers: MIME type, `Content-Encoding` for pre-compressed Unity files, security
   headers, and long-lived immutable cache headers.
 - Cloudflare caches the result, so our server answers each file roughly once per cache region.

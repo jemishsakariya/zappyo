@@ -144,7 +144,7 @@ Things that still need the owner. Remove a line when it is answered and record t
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 1 | **The game domain.** The owner confirmed again that the main domain is `zappyo.games`, but has not yet named the second domain that game files are served from. It must be a separately registered domain (not `zappyo.games` and not a subdomain of it), because that separation is what stops a game from reaching the site's cookies ([decision 0005](./decisions/0005-game-isolation-subdomain-per-game.md)). The sheet's example is `zappyo-cdn.net`; until a name is chosen the docs keep using it as a stand-in. | Phase 8 to go live. Local development does not need it |
+| 1 | **The game domain.** The owner confirmed again that the main domain is `zappyo.games`, but has not yet named the second domain that game files are served from. It must be a separately registered domain (not `zappyo.games` and not a subdomain of it), because that separation is what stops a game from reaching the site's cookies ([decision 0005](./decisions/0005-game-isolation-subdomain-per-game.md)). The owner does **not** want the sheet's example name used (2026-12-05), so the docs write the game domain as the placeholder `<GAME_DOMAIN>` — the name of the environment variable that will hold it — until the owner names one. | Phase 8 to go live. Local development does not need it |
 | 2 | **Logo files.** The owner will send them. The list of what is needed is in [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) under "Brand assets the owner supplies". | Phase 3 |
 | 3 | **Game builds for testing:** Unity WebGL, Phaser, plain HTML5 Canvas, Godot, Construct. The owner will send them later. | Phase 2 |
 | 4 | **Embedding permission for the external game sites.** The owner gave candidate sites; each must be checked before use. The list is in [backend/game-pipeline.md](./backend/game-pipeline.md) section 12. | Phase 2 |
@@ -175,3 +175,4 @@ A record of what was decided and where it is written down.
 | 2026-12-04 | Do not start development yet. | The "Current state" line at the top |
 | 2026-12-04 | Drop "Online Games.io" from the external game sites. | [backend/game-pipeline.md](./backend/game-pipeline.md) section 12 |
 | 2026-12-04 | Gmail address and app password will be supplied later, as environment variables. | Open question 5 above |
+| 2026-12-05 | Do not use the tech stack sheet's example name as the game domain. The game domain stays open and is written as `<GAME_DOMAIN>`. | Open question 1 above, [architecture.md](./architecture.md) section 2, [decisions/0005](./decisions/0005-game-isolation-subdomain-per-game.md) |

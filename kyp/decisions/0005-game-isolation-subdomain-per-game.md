@@ -15,8 +15,9 @@ the same origin as the site or the admin panel.
 
 ## Decision
 
-1. Games are served from a **separate registered domain** used for nothing else (the sheet's example is
-   `zappyo-cdn.net`; the final name is the owner's choice).
+1. Games are served from a **separate registered domain** used for nothing else. The name is the owner's
+   choice and is not chosen yet; the owner does not want the sheet's example name used (2026-12-05). It is
+   read from the `GAME_DOMAIN` environment variable, never written into code.
 2. **Each game gets its own subdomain**: `{gameKey}.<game-domain>`.
 3. Unpublished builds are reachable only on a preview host, `preview-{gameKey}.<game-domain>`, with a
    short-lived signed token.

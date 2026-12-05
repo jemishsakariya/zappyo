@@ -41,7 +41,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Choice | What we do | Why |
 |---|---|---|
 | Game storage | Self-host Garage on our server, with Cloudflare caching in front | No per-download storage fees. We store only file paths in the database, never full URLs, so a later move to Amazon S3 is a config change plus one file copy |
-| Game isolation | Separate game domain with a subdomain per game, e.g. `{gameKey}.zappyo-cdn.net` | Each game gets its own browser storage and cannot reach login cookies or other games |
+| Game isolation | Separate game domain with a subdomain per game: `{gameKey}.<GAME_DOMAIN>`. The sheet gave an example name; the owner does not want it used, and the real name is not chosen yet | Each game gets its own browser storage and cannot reach login cookies or other games |
 | Hosting at launch | One VPS (DigitalOcean Bangalore or Hetzner) with Docker Compose and Cloudflare in front, plus enough disk or attached block storage for game files | Enough to launch. Move to a managed database and more servers once there is real traffic. Back up the Garage data, since the games live only there |
 
 ## Deliberately skipped at launch
