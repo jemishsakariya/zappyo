@@ -12,12 +12,16 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Logger } from 'pino';
 
+import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
 import { registerResponseHeaders } from './common/http/security-headers.js';
 import { createProxyTrust } from './common/http/trusted-proxies.js';
 import { registerOpenApi } from './common/openapi/openapi.js';
+import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './common/rate-limit/buckets.js';
+import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
+import { createRateLimiter } from './common/rate-limit/rate-limiter.js';
 import type { Config } from './config/config.js';
 import { healthModule } from './modules/health/index.js';
 
@@ -26,9 +30,21 @@ export interface AppDependencies {
   config: Config;
   logger: Logger;
   database: DatabaseClient;
+  redis: RedisClient;
+  /** Redis key builder. Defaults to `zappyo:{env}:…`; tests pass one with their own scope. */
+  redisKeys?: RedisKeys;
+  /** Rate-limit numbers. Defaults to kyp/backend/security.md section 2; tests pass smaller ones. */
+  rateLimits?: RateLimitRules;
 }
 
-export async function buildApp({ config, logger, database }: AppDependencies): Promise<ZappyoApp> {
+export async function buildApp({
+  config,
+  logger,
+  database,
+  redis,
+  redisKeys = createRedisKeys(config.environment),
+  rateLimits = DEFAULT_RATE_LIMITS,
+}: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
   const loggerInstance: FastifyBaseLogger = logger;
@@ -46,9 +62,10 @@ export async function buildApp({ config, logger, database }: AppDependencies): P
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
   registerResponseHeaders(app);
+  registerRateLimits(app, createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger }));
   await registerOpenApi(app, { serveUi: config.docs.enabled });
 
-  healthModule(app, { database });
+  healthModule(app, { database, redis });
 
   return app;
 }

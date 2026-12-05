@@ -122,12 +122,12 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Depends on:** P1-BE-06, P1-BE-09, P1-BE-22 (ready check grows as each dependency arrives).
   - **Done when:** `ready` is `503` with the failing dependency named when one is down.
   - **Tests:** integration — live is `200`; ready is `200` with all up and `503` when the database check fails.
-  - **Progress (2026-12-05):** live and ready exist; ready checks the database (tests pass). Redis and storage
-    checks are added with P1-BE-09 and P1-BE-22, then the step is ticked.
+  - **Progress (2026-12-05):** live and ready exist; ready checks the database and Redis (tests pass for each
+    one down). The storage check is added with P1-BE-22, then the step is ticked.
 
 ### Redis, limits, crypto
 
-- [ ] **P1-BE-09 — Redis client, cache helper, rate limiting**
+- [x] **P1-BE-09 — Redis client, cache helper, rate limiting**
   - **Do:** One Redis client with the key prefix rule. Cache helper with TTL and safe fallback. Rate-limit
     plugin with named buckets from [../security.md](../security.md) section 2; `429` with `Retry-After`.
   - **Where:** `apps/api/src/common/cache/`, `common/rate-limit/`.
@@ -135,6 +135,12 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Done when:** a route can opt into a bucket with one line of config.
   - **Tests:** unit — key builder. Integration — the limit triggers at the right count and resets; cache
     read falls back when Redis errors.
+  - **Built (2026-12-05):** `cache/redis.ts` (client that fails fast while Redis is down, key builder with an
+    optional per-test scope), `cache/cache.ts` (`getOrLoad` with a Zod schema and TTL, `invalidate`),
+    `rate-limit/` (fixed-window counters, subjects hashed with SHA-256, `config: { rateLimit: 'bucket' }` on a
+    route, global buckets by path). Fail-closed buckets answer `503 SERVICE_UNAVAILABLE` when Redis is down.
+    Tests: key builder, cache fallback and fail-open/closed with Redis down (unit); limit count, `429` with
+    `Retry-After`, window reset, per-subject counting, cache hit/TTL/invalidate/wrong shape (integration).
 
 - [ ] **P1-BE-10 — Crypto helpers**
   - **Do:** argon2id hash and verify with re-hash on old parameters; random token generation; SHA-256 token
@@ -331,4 +337,5 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-09 done: Redis client and key builder, cache helper, rate limiting with named buckets. Ready check now includes Redis. `REDIS_URL` is required by the API config. |
 | 2026-12-05 | P1-BE-02, 06 and 07 done; P1-BE-08 in progress (database check). Prisma 7.10.1 with the `pg` adapter, `prisma.config.ts`, baseline migration with `pg_trgm`, per-file test databases copied from a template. |

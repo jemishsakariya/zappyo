@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, parseConfig } from './config.js';
 
 /** The variables that have no default. */
-const REQUIRED = { DATABASE_URL: 'postgresql://user:password@localhost:5432/zappyo' };
+const REQUIRED = {
+  DATABASE_URL: 'postgresql://user:password@localhost:5432/zappyo',
+  REDIS_URL: 'redis://localhost:6379',
+};
 
 describe('parseConfig', () => {
   it('builds the config from valid values', () => {
@@ -15,6 +18,7 @@ describe('parseConfig', () => {
       API_TRUSTED_PROXIES: '10.0.0.0/8, 127.0.0.1',
       DATABASE_URL: 'postgresql://user:password@db:5432/zappyo',
       DATABASE_POOL_MAX: '20',
+      REDIS_URL: 'rediss://cache:6380',
     });
 
     expect(config).toEqual({
@@ -24,6 +28,7 @@ describe('parseConfig', () => {
       server: { host: '127.0.0.1', port: 4100, trustedProxies: ['10.0.0.0/8', '127.0.0.1'] },
       docs: { enabled: false },
       database: { url: 'postgresql://user:password@db:5432/zappyo', poolMax: 20 },
+      redis: { url: 'rediss://cache:6380' },
     });
   });
 
@@ -45,6 +50,7 @@ describe('parseConfig', () => {
 
   it('names a missing required variable', () => {
     expect(() => parseConfig({})).toThrow(/DATABASE_URL: is required/);
+    expect(() => parseConfig({})).toThrow(/REDIS_URL: is required/);
   });
 
   it('names a variable with the wrong type', () => {

@@ -47,6 +47,9 @@ const EnvironmentSchema = z.object({
     .string({ error: 'is required' })
     .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// connection URL'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  REDIS_URL: z
+    .string({ error: 'is required' })
+    .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -64,6 +67,7 @@ export interface Config {
   /** Swagger UI and the OpenAPI JSON. Never served in production (kyp/backend/security.md section 7). */
   readonly docs: { readonly enabled: boolean };
   readonly database: { readonly url: string; readonly poolMax: number };
+  readonly redis: { readonly url: string };
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -108,6 +112,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     server: { host: env.API_HOST, port: env.API_PORT, trustedProxies: env.API_TRUSTED_PROXIES },
     docs: { enabled: !isProduction },
     database: { url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX },
+    redis: { url: env.REDIS_URL },
   });
 }
 

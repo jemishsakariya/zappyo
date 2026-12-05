@@ -5,6 +5,7 @@
 import { createDatabaseClient } from '@zappyo/database';
 
 import { buildApp } from './app.js';
+import { createRedisClient } from './common/cache/redis.js';
 import { createLogger } from './common/logger/logger.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
 
@@ -29,7 +30,8 @@ const database = createDatabaseClient({
   url: config.database.url,
   poolMax: config.database.poolMax,
 });
-const app = await buildApp({ config, logger, database });
+const redis = createRedisClient({ url: config.redis.url, logger });
+const app = await buildApp({ config, logger, database, redis });
 
 let isShuttingDown = false;
 async function shutDown(signal: NodeJS.Signals): Promise<void> {
@@ -46,6 +48,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
 
   await app.close();
   await database.$disconnect();
+  redis.disconnect();
   logger.info('stopped');
   process.exit(0);
 }

@@ -8,9 +8,12 @@ import { createDatabaseClient, type DatabaseClient } from '@zappyo/database';
 import { z } from 'zod';
 
 import { buildApp } from '../../src/app.js';
+import type { RedisClient, RedisKeys } from '../../src/common/cache/redis.js';
 import type { ZappyoApp } from '../../src/common/http/app-types.js';
 import { createLogger } from '../../src/common/logger/logger.js';
+import type { RateLimitRules } from '../../src/common/rate-limit/buckets.js';
 import { parseConfig } from '../../src/config/config.js';
+import { createUnreachableRedis } from './test-redis.js';
 
 const LogLineSchema = z.record(z.string(), z.unknown());
 export type LogLine = z.infer<typeof LogLineSchema>;
@@ -26,24 +29,31 @@ export interface TestAppOptions {
   environment?: Record<string, string>;
   /** The file's test database (from `useTestDatabase()`). Left out in unit tests. */
   database?: DatabaseClient;
+  /** The file's Redis client and keys (from `useTestRedis()`). Left out in unit tests: Redis is "down". */
+  redis?: { client: RedisClient; keys: RedisKeys };
+  /** Smaller rate limits for a test. */
+  rateLimits?: RateLimitRules;
 }
 
 export interface TestApp {
   app: ZappyoApp;
   /** Every log line the app wrote, parsed. */
   logLines: LogLine[];
-  /** Close the app, and the database client too when the helper created it. */
+  /** Close the app, and the clients the helper created itself. */
   close(): Promise<void>;
 }
 
 export async function buildTestApp({
   environment = {},
   database,
+  redis,
+  rateLimits,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'info',
     DATABASE_URL: UNUSED_DATABASE_URL,
+    REDIS_URL: 'redis://127.0.0.1:1',
     ...environment,
   });
   const logLines: LogLine[] = [];
@@ -55,10 +65,14 @@ export async function buildTestApp({
   });
   const isOwnDatabase = database === undefined;
   const appDatabase = database ?? createDatabaseClient({ url: config.database.url });
+  const ownRedis = redis === undefined ? createUnreachableRedis() : undefined;
   const app = await buildApp({
     config,
     logger: createLogger({ level: config.log.level, destination }),
     database: appDatabase,
+    redis: redis?.client ?? ownRedis ?? createUnreachableRedis(),
+    ...(redis === undefined ? {} : { redisKeys: redis.keys }),
+    ...(rateLimits === undefined ? {} : { rateLimits }),
   });
   return {
     app,
@@ -68,6 +82,7 @@ export async function buildTestApp({
       if (isOwnDatabase) {
         await appDatabase.$disconnect();
       }
+      ownRedis?.disconnect();
     },
   };
 }

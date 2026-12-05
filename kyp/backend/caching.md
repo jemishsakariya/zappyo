@@ -3,7 +3,9 @@
 What the backend caches, how keys are named, how long things live, and how the website learns that data
 changed.
 
-> **Status:** planned. Redis helpers are built in Phase 1. The website refresh flow is built in Phase 3.
+> **Status:** Redis helpers built (P1-BE-09): `apps/api/src/common/cache/redis.ts` (client and key builder) and
+> `cache.ts` (`getOrLoad(name, { ttlSeconds, schema }, load)` and `invalidate(names)`). Nothing is cached yet;
+> section 4 lists what each later phase adds. The website refresh flow is built in Phase 3.
 
 ## 1. Three layers of cache
 
@@ -47,7 +49,11 @@ zappyo:{env}:{area}:{rest}
 | `totp` | `zappyo:prod:totp:last:{adminUserId}` | Last accepted time step |
 | `bull` | `zappyo:prod:bull:…` | BullMQ's own keys (prefix set in config) |
 
-`{env}` keeps development, test and production apart even on a shared Redis.
+`{env}` keeps development, test and production apart even on a shared Redis. Tests add one more segment after
+`{env}` (`zappyo:test:{fileScope}:…`) so test files never share keys.
+
+The client never queues commands while Redis is down: each command fails at once, so the caller falls back
+(rule 4). It keeps reconnecting in the background and logs at most one warning every 10 seconds.
 
 ## 4. What is cached in Redis
 

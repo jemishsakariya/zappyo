@@ -41,6 +41,14 @@ model and the project-wide rules. Read that first.
 Counters live in Redis. Values are defaults and are settings. A blocked request gets `429` with
 `Retry-After`.
 
+How it works (`apps/api/src/common/rate-limit/`): fixed-window counters (`INCR`, expiry set on the first
+request of a window). The subject (`ip:…`, `email:…`) is hashed with SHA-256 before it goes into the key, so
+Redis never holds raw IP addresses or emails. Every `/v1/admin/` route counts against `global-admin` and every
+other `/v1/` route against `global-public`; a route adds its own bucket with `config: { rateLimit: '<bucket>' }`.
+When Redis cannot be reached, `admin-login`, `player-login`, `register`, `password-reset`, `contact`,
+`game-report`, `submission-create` and `email-resend` refuse the request (`503 SERVICE_UNAVAILABLE`); the
+others let it through. Until sessions exist (P1-BE-12), `global-admin` is keyed by IP.
+
 | Bucket | Applies to | Limit | Key |
 |---|---|---|---|
 | `global-public` | Every public route | 300 / minute | IP |
