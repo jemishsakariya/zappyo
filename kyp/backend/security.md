@@ -78,14 +78,14 @@ verifier is one small module so the provider can be swapped. The secret key is a
 
 Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 
-- [ ] argon2id for passwords; hashes carry their parameters.
+- [x] argon2id for passwords; hashes carry their parameters.
 - [ ] Session, CSRF, reset, invite and recovery values stored hashed.
-- [ ] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
-- [ ] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
-- [ ] A request from a game-host `Origin` is refused even with a valid session cookie.
+- [x] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
+- [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
+- [x] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [ ] Token rotated after two-factor and after a password change.
 - [ ] Admin two-factor required; pending sessions can reach only two-factor routes.
-- [ ] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
+- [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
 - [ ] Same response and timing for unknown email, wrong password and locked account.
 - [ ] Every admin route declares a permission; startup fails if one does not.
 - [ ] Player routes filter every query by the session's player id.

@@ -13,6 +13,7 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Logger } from 'pino';
 
+import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
@@ -90,6 +91,7 @@ export async function buildApp({
     cookie: adminCookie,
   });
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
+  registerCsrfProtection(app, config.sites);
 
   healthModule(app, { database, redis });
   adminAuth.registerRoutes(app);

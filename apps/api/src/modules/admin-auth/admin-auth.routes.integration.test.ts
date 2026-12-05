@@ -13,6 +13,7 @@ const SessionListBody = listOf(AdminSessionSummarySchema);
 import { describe, expect, it } from 'vitest';
 
 import { hashPassword, PASSWORD_HASH_PARAMETERS, sha256Hex } from '#src/common/crypto/index.js';
+import { ADMIN_ORIGIN_HEADER, adminWriteHeaders } from '#test/helpers/admin-requests.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import {
   createAdminSession,
@@ -51,6 +52,7 @@ function login(testApp: TestApp, email: string, password: string) {
   return testApp.app.inject({
     method: 'POST',
     url: '/v1/admin/auth/login',
+    headers: ADMIN_ORIGIN_HEADER,
     payload: { email, password },
   });
 }
@@ -261,6 +263,7 @@ describe('ending sessions', () => {
     const response = await testApp.app.inject({
       method: 'POST',
       url: '/v1/admin/auth/logout',
+      headers: adminWriteHeaders(token),
       cookies: { [COOKIE]: token },
     });
 
@@ -286,6 +289,7 @@ describe('ending sessions', () => {
     const ended = await testApp.app.inject({
       method: 'DELETE',
       url: `/v1/admin/auth/sessions/${other.id}`,
+      headers: adminWriteHeaders(current.token),
       cookies: { [COOKIE]: current.token },
     });
 
@@ -311,6 +315,7 @@ describe('ending sessions', () => {
     const response = await testApp.app.inject({
       method: 'DELETE',
       url: `/v1/admin/auth/sessions/${theirs.id}`,
+      headers: adminWriteHeaders(mine.token),
       cookies: { [COOKIE]: mine.token },
     });
 

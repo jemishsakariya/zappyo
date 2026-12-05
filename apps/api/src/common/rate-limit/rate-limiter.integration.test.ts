@@ -4,7 +4,7 @@ import { ErrorBodySchema } from '@zappyo/validation';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 
-import { buildTestApp } from '#test/helpers/build-test-app.js';
+import { buildTestApp, TEST_WEB_ORIGIN } from '#test/helpers/build-test-app.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
@@ -84,10 +84,20 @@ describe('rate limits on routes', () => {
     const statuses: number[] = [];
     for (let request = 0; request < 3; request += 1) {
       statuses.push(
-        (await testApp.app.inject({ method: 'POST', url: '/v1/test/login' })).statusCode,
+        (
+          await testApp.app.inject({
+            method: 'POST',
+            url: '/v1/test/login',
+            headers: { origin: TEST_WEB_ORIGIN },
+          })
+        ).statusCode,
       );
     }
-    const refused = await testApp.app.inject({ method: 'POST', url: '/v1/test/login' });
+    const refused = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/test/login',
+      headers: { origin: TEST_WEB_ORIGIN },
+    });
 
     expect(statuses).toEqual([200, 200, 200]);
     expect(refused.statusCode).toBe(429);

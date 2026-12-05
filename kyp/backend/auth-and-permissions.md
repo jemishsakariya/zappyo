@@ -89,8 +89,15 @@ For every `POST`, `PATCH`, `PUT`, `DELETE` that carries a session cookie:
    (`sha256("zappyo-csrf:" + token)`), so the server can return it on every session read and every open tab
    shares it; a page that cannot read the HTTP-only cookie cannot compute it.
 
+Built in `apps/api/src/common/auth/csrf.ts` as one hook for every `POST`, `PATCH`, `PUT` and `DELETE` under
+`/v1/`, so a route cannot forget it. The expected origin is `ADMIN_ORIGIN` for `/v1/admin/…` and `WEB_ORIGIN`
+for every other route; the comparison is exact, so a game host, the other site or a missing header is
+refused. Server-side code of the website or admin panel that sends such a request to the API must set the
+`Origin` header itself (browsers set it automatically).
+
 Requests with no session (login, registration, contact form, submissions) cannot carry a session token, so
-they rely on the `Origin` check, rate limiting and the bot check. (`SameSite=Lax` adds nothing against game
+they rely on the `Origin` check, rate limiting and the bot check. Routes marked `public` check only the
+origin even when a session cookie is present. (`SameSite=Lax` adds nothing against game
 hosts, which are the same site.) Failures return
 `403 CSRF_FAILED`.
 

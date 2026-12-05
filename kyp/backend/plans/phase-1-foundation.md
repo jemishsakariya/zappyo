@@ -200,7 +200,7 @@ Garage through one package. No game features yet. Everything later phases build 
     plus pending lifetime (10 minutes), another admin's session (404), disabled admin refused, pending
     session gets `TOTP_REQUIRED`, cookie without the prefix ignored, factory `createAdminSession()`.
 
-- [ ] **P1-BE-13 — CSRF protection**
+- [x] **P1-BE-13 — CSRF protection**
   - **Do:** `Origin` check and `X-CSRF-Token` check on every state-changing request with a session. Token
     returned by the session endpoint, stored hashed.
   - **Where:** `apps/api/src/common/auth/csrf.ts`.
@@ -210,6 +210,12 @@ Garage through one package. No game features yet. Everything later phases build 
     `403 CSRF_FAILED`; a valid session cookie and token with a game-host `Origin`
     (`https://{gameKey}.<GAME_DOMAIN>`) gives `403 CSRF_FAILED`; a cookie with our cookie name but without
     the `__Host-` prefix is ignored; `GET` is unaffected.
+  - **Built (2026-12-05):** `common/auth/csrf.ts`, one `onRequest` hook after the admin guard. The origin
+    check applies to every state-changing `/v1/` request (admin origin for admin routes, website origin for
+    the rest); the token check to requests with an admin session on non-public routes. The CSRF token is
+    derived from the session token (`common/auth/csrf-token.ts`, from P1-BE-12). Tests: all listed above,
+    plus the website origin refused on admin routes, the admin origin refused on public routes, and the
+    login route checked by origin only. Test helper `adminWriteHeaders(token)`.
 
 - [ ] **P1-BE-14 — Two-factor (TOTP)**
   - **Do:** Enrol, confirm, verify, recovery codes and regenerate. Pending session states that can reach
@@ -363,6 +369,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-13 done: CSRF origin and token checks for every state-changing `/v1/` request. |
 | 2026-12-05 | P1-BE-12 done: admin login, sessions, cookie, logout, my sessions, the route guard; `global-admin` per session. |
 | 2026-12-05 | P1-BE-11 done: admin account tables, permission and role seed, first Super Admin invite, factories. Decision BE-0008. New variables `WEB_ORIGIN`, `ADMIN_ORIGIN`, `SEED_ADMIN_EMAIL`. The permission list lives in `@zappyo/validation` instead of `prisma/seed/permissions.ts`, so the API and admin panel share it. |
 | 2026-12-05 | P1-BE-10 done: crypto helpers in `common/crypto/` and a lint rule that keeps crypto there. New required variable `ENCRYPTION_KEY`. |
