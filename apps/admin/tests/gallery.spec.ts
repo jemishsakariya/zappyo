@@ -1,7 +1,8 @@
 /**
  * P1-AD-13: the feedback building blocks in a real browser, on the development-only gallery. Toasts show
  * and leave, an error toast keeps its request id; the confirm dialog traps focus, enforces typed
- * confirmation, shows a refusal and returns focus to its opener; axe finds nothing in either theme.
+ * confirmation, shows a refusal and returns focus to its opener; every status badge shows (P1-AD-14);
+ * axe finds nothing in either theme.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -78,6 +79,19 @@ test('the error state retries and shows the request id', async ({ page }) => {
   await expect(page.getByText('Request id: req-gallery-0001').first()).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Tried again 1 times.')).toBeVisible();
+});
+
+test('every status badge shows its label', async ({ page }) => {
+  for (const label of [
+    'In review',
+    'Needs review',
+    'Awaiting email check',
+    'Unpublished',
+    'Invited',
+  ]) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  }
+  await expect(page.getByText('Active', { exact: true }).first()).toBeVisible();
 });
 
 test('the gallery and an open confirm dialog pass axe in both themes', async ({ page }) => {

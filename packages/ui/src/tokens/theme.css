@@ -28,6 +28,9 @@
   --color-acc3: var(--acc3);
   --color-on-warm: var(--onWarm);
   --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-new-bg: var(--new-bg);
   --color-new-ink: var(--new-ink);
   --color-stage: var(--stage);

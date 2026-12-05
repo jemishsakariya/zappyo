@@ -81,6 +81,9 @@ describe('colour tokens match the design system', () => {
         '--accHi',
         '--bg',
         '--danger',
+        '--info',
+        '--success',
+        '--warning',
         '--ink',
         '--line',
         '--mute',
@@ -116,6 +119,16 @@ describe('contrast passes WCAG AA', () => {
     ['--danger', '--bg', 'error message on the page'],
     ['--danger', '--surf', 'error message on a surface'],
     ['--danger', '--surf2', 'error border on a field'],
+    ['--bg', '--danger', 'danger button and solid danger badge'],
+    ['--info', '--bg', 'info status on the page'],
+    ['--info', '--surf', 'info status on a surface'],
+    ['--info', '--surf2', 'info badge'],
+    ['--success', '--bg', 'success status on the page'],
+    ['--success', '--surf', 'success status on a surface'],
+    ['--success', '--surf2', 'success badge'],
+    ['--warning', '--bg', 'warning status on the page'],
+    ['--warning', '--surf', 'warning status on a surface'],
+    ['--warning', '--surf2', 'warning badge'],
   ];
 
   for (const [themeName, theme] of [

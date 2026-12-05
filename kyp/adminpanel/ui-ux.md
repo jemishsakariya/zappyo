@@ -161,8 +161,17 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Content | `SCHEDULED` | Scheduled | accent |
 | Content | `PUBLISHED` | Published | success |
 | Content | `UNPUBLISHED` | Unpublished | warning |
+| Admin user | `INVITED` | Invited | info |
+| Admin user | `ACTIVE` | Active | success |
+| Admin user | `DISABLED` | Disabled | muted |
 
 The build that is live also carries an extra **Active** tag (solid accent). It is a tag, not a status.
+
+Look: a 24 px pill on the raised surface (`bg-surf2`), 13 px/600 text in the tone's colour after a small
+dot in the same colour (a spinner instead for running work). `solid` fills the pill with the tone and uses
+the page colour for the text. `info`, `success` and `warning` are tokens like `danger`
+(design system table 3.1), each tested for AA on the page and both surfaces. A value the panel does not
+know shows as itself, neutral.
 
 ## 7. Empty, loading and error states
 

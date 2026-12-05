@@ -401,7 +401,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     — toasts, focus trapped in the confirm dialog and returned, typed confirmation, a refused action,
     retry, axe clean in both themes with the dialog open.
 
-- [ ] **P1-AD-14 — Status badge**
+- [x] **P1-AD-14 — Status badge**
   - **Do:** Build `StatusBadge` with the full mapping table from [../ui-ux.md](../ui-ux.md) for game, build,
     submission and content statuses.
   - **Where:** `components/status-badge/`
@@ -409,6 +409,17 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** every status value in [../../glossary.md](../../glossary.md) renders with a label and tone.
   - **Tests:** unit — the mapping covers every value exported by `@zappyo/validation`; an unknown value
     falls back to neutral with the raw value as text.
+  - **Built (2026-12-05):** `components/status-badge/status-map.ts` — one `Record` per status type from
+    `@zappyo/validation` (game, build, submission, content, and admin account, which P1-AD-17 needs; it
+    was added to the ui-ux.md table and the glossary), so TypeScript refuses a missing value;
+    `statusLook(kind, value)` with the neutral fallback; `status-badge.tsx` — `StatusBadge` (text plus a
+    tone dot, a spinner for running work, `solid` for a rejected build) and `ActiveTag`. The tones `info`,
+    `success` and `warning` became tokens in `packages/ui` (as FE-0010 planned), with values in the
+    design system table. The gallery shows every badge. Tests: unit — each kind covers exactly the values
+    `@zappyo/validation` exports, sentence-case labels, unknown values (also `toString`) fall back to
+    neutral; component — tone class, spinner, solid, `ActiveTag`; ui — the new tokens match the design
+    system and pass AA on `--bg`, `--surf` and `--surf2` in both themes, and `--bg` on `--danger`;
+    Playwright — the badges show on the gallery and axe passes in both themes.
 
 - [ ] **P1-AD-15 — DataTable and URL table state**
   - **Do:** Build the shared table on TanStack Table: column definitions, toolbar (search, filters, filter
@@ -516,6 +527,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-14 done: `StatusBadge` and `ActiveTag`; the `info`, `success` and `warning` tokens; admin account statuses added to the table. |
 | 2026-12-05 | P1-AD-13 done: toasts, `ConfirmDialog`, `LoadErrorState`, skeletons and the development-only gallery (`ADMIN_ENABLE_GALLERY`). FE-0014 adds the `danger` button. |
 | 2026-12-05 | P1-AD-12 done: the layout shell (sidebar, top bar, breadcrumbs, page header, theme toggle, user menu, skip link). `Menu` added to `packages/ui`. |
 | 2026-12-05 | P1-AD-11 done: `can`, `useCan`, `<Can>`, `requirePermission` (in `lib/permissions.server.ts`) and `/no-access`. |

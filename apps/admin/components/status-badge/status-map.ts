@@ -1,0 +1,86 @@
+import type {
+  AdminUserStatus,
+  BuildStatus,
+  ContentStatus,
+  GameStatus,
+  SubmissionStatus,
+} from '@zappyo/validation';
+
+/*
+ * Every status value the panel shows, with its label and tone (kyp/adminpanel/ui-ux.md section 6). The
+ * values come from `@zappyo/validation`; a `Record` over each type makes TypeScript refuse a missing one.
+ */
+
+export type StatusTone = 'neutral' | 'info' | 'accent' | 'success' | 'warning' | 'danger' | 'muted';
+
+export type StatusLook = {
+  /** Sentence case: "In review". */
+  label: string;
+  tone: StatusTone;
+  /** Work is running: a small spinner before the label. */
+  busy?: true;
+  /** Filled instead of tinted, for the strongest states (a rejected build). */
+  solid?: true;
+};
+
+export const GAME_STATUS_LOOKS: Record<GameStatus, StatusLook> = {
+  DRAFT: { label: 'Draft', tone: 'neutral' },
+  IN_REVIEW: { label: 'In review', tone: 'info' },
+  SCHEDULED: { label: 'Scheduled', tone: 'accent' },
+  PUBLISHED: { label: 'Published', tone: 'success' },
+  HIDDEN: { label: 'Hidden', tone: 'warning' },
+  ARCHIVED: { label: 'Archived', tone: 'muted' },
+};
+
+export const BUILD_STATUS_LOOKS: Record<BuildStatus, StatusLook> = {
+  UPLOADING: { label: 'Uploading', tone: 'info', busy: true },
+  QUEUED: { label: 'Queued', tone: 'neutral' },
+  SCANNING: { label: 'Scanning', tone: 'info', busy: true },
+  PROCESSING: { label: 'Processing', tone: 'info', busy: true },
+  READY: { label: 'Ready', tone: 'success' },
+  FAILED: { label: 'Failed', tone: 'danger' },
+  REJECTED: { label: 'Rejected', tone: 'danger', solid: true },
+};
+
+export const SUBMISSION_STATUS_LOOKS: Record<SubmissionStatus, StatusLook> = {
+  PENDING_EMAIL_VERIFICATION: { label: 'Awaiting email check', tone: 'neutral' },
+  SCANNING: { label: 'Scanning', tone: 'info', busy: true },
+  PENDING_REVIEW: { label: 'Needs review', tone: 'warning' },
+  CHANGES_REQUESTED: { label: 'Changes requested', tone: 'accent' },
+  APPROVED: { label: 'Approved', tone: 'success' },
+  REJECTED: { label: 'Rejected', tone: 'danger' },
+  CONVERTED_TO_DRAFT: { label: 'Converted to draft', tone: 'muted' },
+};
+
+export const CONTENT_STATUS_LOOKS: Record<ContentStatus, StatusLook> = {
+  DRAFT: { label: 'Draft', tone: 'neutral' },
+  SCHEDULED: { label: 'Scheduled', tone: 'accent' },
+  PUBLISHED: { label: 'Published', tone: 'success' },
+  UNPUBLISHED: { label: 'Unpublished', tone: 'warning' },
+};
+
+export const ADMIN_USER_STATUS_LOOKS: Record<AdminUserStatus, StatusLook> = {
+  INVITED: { label: 'Invited', tone: 'info' },
+  ACTIVE: { label: 'Active', tone: 'success' },
+  DISABLED: { label: 'Disabled', tone: 'muted' },
+};
+
+export const STATUS_LOOKS = {
+  game: GAME_STATUS_LOOKS,
+  build: BUILD_STATUS_LOOKS,
+  submission: SUBMISSION_STATUS_LOOKS,
+  content: CONTENT_STATUS_LOOKS,
+  adminUser: ADMIN_USER_STATUS_LOOKS,
+} as const;
+
+export type StatusKind = keyof typeof STATUS_LOOKS;
+
+/**
+ * The look of a status. A value the panel does not know yet (a newer API) shows as itself, neutral, so
+ * nothing breaks and nothing is hidden.
+ */
+export function statusLook(kind: StatusKind, value: string): StatusLook {
+  const looks: Readonly<Partial<Record<string, StatusLook>>> = STATUS_LOOKS[kind];
+  const known = Object.hasOwn(looks, value) ? looks[value] : undefined;
+  return known ?? { label: value, tone: 'neutral' };
+}

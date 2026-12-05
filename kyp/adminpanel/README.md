@@ -4,7 +4,7 @@ This folder is the `kyp` for the Zappyo admin panel. Read the root [kyp/README.m
 this file.
 
 > **Current state (update this line when it changes):** Phase 1 in progress. `apps/admin` exists: the app
-> skeleton, its security headers and the API client, the server-state cache, the sign-in screen, the two-factor challenge, the two-factor setup wizard, the route guards and sign-out, session expiry handling, forgot and reset password, the permission helper, the layout shell, and the feedback building blocks (P1-AD-01 to 13). Next step: P1-AD-14 in [Phase 1 — Foundation](./plans/phase-1-foundation.md).
+> skeleton, its security headers and the API client, the server-state cache, the sign-in screen, the two-factor challenge, the two-factor setup wizard, the route guards and sign-out, session expiry handling, forgot and reset password, the permission helper, the layout shell, the feedback building blocks, and the status badge (P1-AD-01 to 14). Next step: P1-AD-15 in [Phase 1 — Foundation](./plans/phase-1-foundation.md).
 
 ## What the admin panel is
 

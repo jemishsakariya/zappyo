@@ -41,4 +41,5 @@ the design system's table.
   [FE-0014](./FE-0014-danger-button-for-destructive-confirms.md) also `bg-danger` for the confirm button of
   a destructive action.
 - The admin panel's other tones (`info`, `success`, `warning`) are added the same way when the admin
-  status badge is built, each with its own contrast test.
+  status badge is built, each with its own contrast test. Done at P1-AD-14: the values are in the design
+  system's table 3.1, and each passes AA on `--bg`, `--surf` and `--surf2` in both themes.

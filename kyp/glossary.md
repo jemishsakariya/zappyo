@@ -63,6 +63,9 @@ Use these exact values. They are stored in the database and shown in the admin p
 
 **Content status** (CMS pages and blog posts): `DRAFT`, `SCHEDULED`, `PUBLISHED`, `UNPUBLISHED`.
 
+**Admin account status**: `INVITED` (has not set a password yet), `ACTIVE` (can sign in), `DISABLED`
+(cannot sign in).
+
 **Plan and step status** (used in `plans/`): `Not started`, `In progress`, `Blocked`, `Done`.
 
 ## Technical words

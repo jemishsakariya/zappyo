@@ -96,6 +96,9 @@ variable (through Tailwind), so they work in both themes without change.
 | `--acc3` | Brand yellow, the highlight: TOP badge, "Game of the week" label | `oklch(0.86 0.17 90)` | same |
 | `--onWarm` | Text on `--acc2` and `--acc3` (the logo's deep purple) | `oklch(0.24 0.12 302)` | same |
 | `--danger` | Errors: a field's error border and message, a failed state's icon ([FE-0010](./decisions/FE-0010-danger-colour-for-errors.md)) | `oklch(0.7 0.18 25)` | `oklch(0.52 0.19 27)` |
+| `--info` | Admin status tone "info": work in progress (In review, Uploading, Invited) | `oklch(0.74 0.13 240)` | `oklch(0.5 0.15 250)` |
+| `--success` | Admin status tone "success": done and live (Published, Ready, Active) | `oklch(0.76 0.15 150)` | `oklch(0.48 0.13 150)` |
+| `--warning` | Admin status tone "warning": needs attention (Hidden, Needs review) | `oklch(0.82 0.15 80)` | `oklch(0.51 0.13 65)` |
 
 These values follow the logo ([FE-0008](./decisions/FE-0008-brand-colours-from-the-logo.md), 2026-12-05); every text pair passes WCAG AA
 in both themes, and the contrast table is in FE-0008. The prototype's original values are listed there too.

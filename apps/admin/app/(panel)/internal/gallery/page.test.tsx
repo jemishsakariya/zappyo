@@ -29,6 +29,7 @@ describe('the building-blocks gallery', () => {
       'Confirm dialog',
       'Empty states',
       'Error state',
+      'Status badges',
       'Skeletons',
     ]) {
       expect(screen.getByRole('heading', { level: 2, name: section })).toBeDefined();

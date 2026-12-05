@@ -14,6 +14,7 @@ import {
   TableSkeleton,
 } from '@/components/feedback/skeletons';
 import { toast } from '@/components/feedback/toast-store';
+import { ActiveTag, STATUS_LOOKS, StatusBadge, type StatusKind } from '@/components/status-badge';
 import { ApiError } from '@/services/api-error';
 
 /** A failure as the API client would give it, so the request id shows. */
@@ -32,6 +33,14 @@ function Section({ title, children }: { title: string; children: ReactNode }): J
     </section>
   );
 }
+
+const STATUS_KINDS: Array<[StatusKind, string]> = [
+  ['game', 'Game'],
+  ['build', 'Build'],
+  ['submission', 'Submission'],
+  ['content', 'Content'],
+  ['adminUser', 'Admin user'],
+];
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -143,6 +152,26 @@ export function GalleryDemos(): JSX.Element {
           }}
         />
         <p className="text-body-sm text-mute">Tried again {retries} times.</p>
+      </Section>
+
+      <Section title="Status badges">
+        <dl className="flex flex-col gap-3">
+          {STATUS_KINDS.map(([kind, name]) => (
+            <div key={kind} className="flex flex-wrap items-center gap-2">
+              <dt className="w-28 text-body-sm text-mute">{name}</dt>
+              {Object.keys(STATUS_LOOKS[kind]).map((status) => (
+                <dd key={status}>
+                  <StatusBadge kind={kind} status={status} />
+                </dd>
+              ))}
+              {kind === 'build' ? (
+                <dd>
+                  <ActiveTag />
+                </dd>
+              ) : null}
+            </div>
+          ))}
+        </dl>
       </Section>
 
       <Section title="Skeletons">
