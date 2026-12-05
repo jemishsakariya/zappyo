@@ -63,7 +63,9 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
+      // First the packages the admin panel reads from their dist/ (decision 0017; cached by Turborepo), then
+      // the admin panel itself, built here because its /api forwarding address is fixed at build time.
+      command: `pnpm exec turbo run build --filter="@zappyo/admin^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
       cwd: '../../apps/admin',
       url: `${ADMIN_TEST_ORIGIN}/internal/health`,
       // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
