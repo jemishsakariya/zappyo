@@ -100,7 +100,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Do:** On "not found" for a content route, ask the API for a redirect for that path and answer with
     a permanent redirect when one exists. Also redirect upper-case paths and trailing slashes to the clean
     URL. Cache lookups with the `seo` tag.
-  - **Where:** `apps/web/features/seo/redirects.ts`, `apps/web/middleware.ts` or the not-found path.
+  - **Where:** `apps/web/features/seo/redirects.ts`, `apps/web/proxy.ts` (Next.js 16 name for middleware) or the not-found path.
   - **Depends on:** backend redirects resource.
   - **Done when:** an old game, category or page URL lands on the new one in a single hop.
   - **Tests:** Playwright — change a slug in the API, the old URL answers with a permanent redirect to the
@@ -181,7 +181,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 - [ ] **P4-FE-13 — Maintenance page**
   - **Do:** When maintenance mode is on in settings, answer visitor pages with `503`, `Retry-After` and a
     simple branded page that needs no data. Keep `/internal/health` working.
-  - **Where:** `apps/web/middleware.ts`, `apps/web/app/`.
+  - **Where:** `apps/web/proxy.ts`, `apps/web/app/`.
   - **Depends on:** backend settings.
   - **Done when:** turning the setting on and off switches the whole public site in one step.
   - **Tests:** Playwright — with the setting on, pages answer `503` with the header; health still `200`;
@@ -233,3 +233,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | `middleware.ts` renamed to `proxy.ts` in the steps (the Next.js 16 name; the file exists since P1-FE-10). |

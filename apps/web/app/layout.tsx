@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import type { JSX, ReactNode } from 'react';
 
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
+import { NONCE_HEADER } from '@/lib/security-headers';
 
 import '@/styles/globals.css';
 
@@ -21,6 +23,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // keeps `next build` from calling the API.
   await connection();
   const defaultTheme = await loadDefaultTheme();
+  // Set by proxy.ts for every page; Next.js puts the same nonce on its own scripts.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
 
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
   // is why React must not warn that `data-theme` changed before hydration.
@@ -32,7 +36,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       suppressHydrationWarning
     >
       <head>
-        <ThemeScript />
+        <ThemeScript nonce={nonce} />
       </head>
       <body>{children}</body>
     </html>

@@ -3,8 +3,8 @@
 What we test on the public website and its packages, with which tool, and when. The project-wide rules are
 in [../testing.md](../testing.md); this file adds the frontend detail.
 
-> **Status:** target strategy. No tests exist yet. Each plan step in [plans/](./plans/README.md) lists the
-> exact tests it must add.
+> **Status:** in use since Phase 1. Each plan step in [plans/](./plans/README.md) lists the exact tests it
+> must add.
 
 Tools: **Vitest** for unit and component tests, **Playwright** for browser tests. No other test runner.
 
@@ -187,7 +187,8 @@ From [security.md](./security.md), each as an automated test:
 - A script tag, an event attribute and a `javascript:` link in rich text do not survive rendering.
 - A game title containing `</script>` does not break JSON-LD.
 - A `next` redirect parameter with a full external URL is ignored.
-- The CSP header is present on HTML responses and contains `frame-ancestors 'none'`.
+- The CSP header is present on HTML responses and contains `frame-ancestors 'none'`; pages report no CSP
+  violation; another origin cannot frame the site (`tests/security-headers.spec.ts`).
 - No secret-looking value appears in the client bundle (a build check).
 
 ## 9. What every page must cover before its step is ticked

@@ -24,6 +24,8 @@ const EnvironmentSchema = z.object({
   WEB_ALLOW_INDEXING: BooleanText,
   /** Turns on the component gallery at /internal/gallery. Development and browser tests only. */
   WEB_ENABLE_GALLERY: BooleanText,
+  /** The same variable the API joins media keys to; its origin is allowed in the CSP `img-src`. */
+  STORAGE_MEDIA_PUBLIC_BASE_URL: z.url(),
 });
 
 export interface WebConfig {
@@ -33,6 +35,8 @@ export interface WebConfig {
   readonly revalidateSecret: string;
   readonly allowIndexing: boolean;
   readonly galleryEnabled: boolean;
+  /** Scheme, host and port of the media host, e.g. `https://media.zappyo.games`. */
+  readonly mediaOrigin: string;
 }
 
 export class WebConfigError extends Error {
@@ -60,6 +64,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     revalidateSecret: env.REVALIDATE_SECRET,
     allowIndexing: env.WEB_ALLOW_INDEXING,
     galleryEnabled: env.WEB_ENABLE_GALLERY,
+    mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
   };
 }
 

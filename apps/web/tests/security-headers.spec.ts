@@ -1,0 +1,117 @@
+/**
+ * P1-FE-10: every HTML response carries the security headers, the pages run under the Content Security
+ * Policy without a single violation, and another site cannot frame ours.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+const CSP_HEADER = 'content-security-policy-report-only';
+
+/** Records every CSP violation the page reports, and every console message about the policy. */
+async function watchForViolations(page: Page): Promise<() => Promise<string[]>> {
+  const consoleProblems: string[] = [];
+  page.on('console', (message) => {
+    if (/content security policy|permissions-policy/i.test(message.text())) {
+      consoleProblems.push(message.text());
+    }
+  });
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.defineProperty(window, '__cspViolations', { value: seen });
+    document.addEventListener('securitypolicyviolation', (event) => {
+      seen.push(`${event.violatedDirective} blocked ${event.blockedURI || 'inline'}`);
+    });
+  });
+  return async () => [
+    ...consoleProblems,
+    ...(await page.evaluate(() => {
+      const value: unknown = Reflect.get(window, '__cspViolations');
+      return Array.isArray(value) ? value.map(String) : [];
+    })),
+  ];
+}
+
+test('HTML responses carry the security headers with the expected directives', async ({
+  request,
+}) => {
+  for (const path of ['/', '/internal/gallery', '/a-page-that-does-not-exist']) {
+    const response = await request.get(path);
+    expect(response.headers()['content-type'], path).toContain('text/html');
+    const headers = response.headers();
+
+    const policy = headers[CSP_HEADER] ?? '';
+    expect(policy, path).toContain("default-src 'self'");
+    expect(policy, path).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/]{22}=='(;|$)/);
+    expect(policy, path).toContain("frame-ancestors 'none'");
+    expect(policy, path).toContain("frame-src 'none'");
+    expect(policy, path).toContain("object-src 'none'");
+    expect(policy, path).toContain("base-uri 'self'");
+    expect(policy, path).not.toContain('unsafe-eval');
+
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(headers['permissions-policy'], path).toContain('geolocation=()');
+    expect(headers['x-frame-options'], path).toBe('DENY');
+    expect(headers['origin-agent-cluster'], path).toBe('?1');
+  }
+});
+
+test('every response gets a new nonce, and the inline scripts carry it', async ({
+  page,
+  request,
+}) => {
+  const nonceOf = (policy: string | undefined): string | undefined =>
+    /'nonce-([^']+)'/.exec(policy ?? '')?.[1];
+  const first = nonceOf((await request.get('/')).headers()[CSP_HEADER]);
+  const second = nonceOf((await request.get('/')).headers()[CSP_HEADER]);
+  expect(first).toBeDefined();
+  expect(second).not.toBe(first);
+
+  const response = await page.goto('/');
+  const nonce = nonceOf(response?.headers()[CSP_HEADER]);
+  const inlineScriptNonces = await page.evaluate(() =>
+    [...document.querySelectorAll('script:not([src])')].map((script) =>
+      script instanceof HTMLScriptElement ? script.nonce : '',
+    ),
+  );
+  expect(inlineScriptNonces.length).toBeGreaterThan(0);
+  expect(new Set(inlineScriptNonces)).toEqual(new Set([nonce]));
+});
+
+test('the shell and the gallery run with no CSP violation, theme script included', async ({
+  page,
+}) => {
+  const violations = await watchForViolations(page);
+  // A saved theme makes the theme script do real work under the policy.
+  await page.addInitScript(() => {
+    localStorage.setItem('zappyo:theme:v1', 'light');
+  });
+
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.goto('/internal/gallery');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.waitForLoadState('load');
+
+  expect(await violations()).toEqual([]);
+});
+
+test('another site cannot frame ours', async ({ page, baseURL }) => {
+  const framer = 'http://framer.test/';
+  await page.route(framer, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><title>Framer</title><iframe src="${baseURL ?? ''}/"></iframe>`,
+    }),
+  );
+  const childNavigation = page.waitForEvent(
+    'framenavigated',
+    (frame) => frame !== page.mainFrame(),
+  );
+
+  await page.goto(framer);
+  // The browser replaces the refused frame with its own error page (chrome-error://… in Chromium).
+  const child = await childNavigation;
+  expect(child.url()).not.toContain(new URL(baseURL ?? 'http://localhost').host);
+  expect(await child.locator('html[data-theme]').count()).toBe(0);
+});

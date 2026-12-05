@@ -132,7 +132,9 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
 ## 9. Environment variables
 
 - Read once in `lib/config.ts` and validated with Zod. The website's variables: `WEB_ORIGIN`,
-  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING`, `WEB_ENABLE_GALLERY` (see `.env.example`).
+  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING`, `WEB_ENABLE_GALLERY`, and
+  `STORAGE_MEDIA_PUBLIC_BASE_URL` (shared with the API; its origin goes into the CSP `img-src`). See
+  `.env.example`.
 - Code outside `app/` and `features/` imports another feature only through its `index.ts`; ESLint refuses
   `@/features/<name>/…`.
 - Only variables that start with `NEXT_PUBLIC_` reach the browser. **Nothing secret may use that prefix.**

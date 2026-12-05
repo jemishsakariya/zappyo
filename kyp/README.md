@@ -13,8 +13,9 @@ to build next. Code and `kyp` must always tell the same story.
 > roles (P1-BE-11 to 18); the worker skeleton (P1-BE-19); email, invites and password reset (P1-BE-20);
 > the health checks (P1-BE-08), the storage package (P1-BE-22) and the settings engine with maintenance mode
 > (P1-BE-21), and the session cleanup job (P1-BE-23): every backend step is done. Website: the `apps/web`
-> skeleton, its test and lint tooling, and the design tokens (P1-FE-01 to 03). Next: fonts and global styles
-> (P1-FE-04).
+> skeleton, its test and lint tooling, the design tokens, fonts and global styles, the base components and
+> gallery, the API client and cache tags, route helpers, the theme switch, and the security headers with a
+> report-only CSP (P1-FE-01 to 10). Next: the layout shell (P1-FE-11).
 
 ---
 

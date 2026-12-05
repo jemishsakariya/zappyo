@@ -85,7 +85,8 @@ apps/web/
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             Every cache tag name, as functions, and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
-│   └── routes.ts                 Every URL of the site, as functions
+│   ├── routes.ts                 Every URL of the site, as functions
+│   └── security-headers.ts       The CSP builder, the nonce, and the headers that never change
 ├── styles/
 │   └── globals.css               Imports Tailwind and the tokens from packages/ui
 ├── public/                       Static files that never change (fallback icon, robots helpers)
@@ -94,7 +95,9 @@ apps/web/
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
-├── next.config.ts
+├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)
+├── proxy.ts                      Next.js request proxy ("middleware" before Next.js 16): CSP and nonce
+├── next.config.ts                Also sets the security headers that are the same on every response
 ├── vitest.config.ts              Unit and component tests (jsdom)
 ├── playwright.config.ts          Browser tests: five projects, starts the API and a production build
 ├── tsconfig.json

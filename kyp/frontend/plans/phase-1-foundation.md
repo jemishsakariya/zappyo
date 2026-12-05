@@ -298,7 +298,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
     already on `<html>` and the body already has that theme's background (instead of a first-frame
     screenshot, which cannot be timed reliably); with JavaScript off the page has the site default.
 
-- [ ] **P1-FE-10 — Security headers and Content Security Policy**
+- [x] **P1-FE-10 — Security headers and Content Security Policy**
   - **Do:** Add the headers from [../security.md](../security.md): CSP (report-only in this phase),
     `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Decide how the CSP for
     inline scripts (theme script, later JSON-LD) works with static caching — nonce or hash — and record it
@@ -309,6 +309,27 @@ a typed API client, and proper not-found and error pages. No game features yet.
     violation reported.
   - **Tests:** Playwright — headers present with the expected directives; no CSP violation in the console
     on the shell; framing the site from another origin is refused.
+  - **Built (2026-12-05):** `lib/security-headers.ts` builds the policy (`buildContentSecurityPolicy`),
+    makes the nonce (128 random bits) and lists the fixed headers. `proxy.ts` sends the policy as
+    `Content-Security-Policy-Report-Only` on every page request (not `/api/`, built files, images or
+    prefetches) and on the request headers, where Next.js picks the nonce up for its own scripts; the root
+    layout reads `x-nonce` for `ThemeScript`. `next.config.ts` sends `nosniff`, `Referrer-Policy`,
+    `Permissions-Policy`, `X-Frame-Options: DENY` (what refuses framing while `frame-ancestors` only
+    reports) and `Origin-Agent-Cluster` on every response. Nonce over hashes, `style-src-attr`, the
+    development relaxations and the Permissions-Policy list are recorded in [../security.md](../security.md)
+    section 3. Found by the tests: Zod probes for `eval` in the browser, so `instrumentation-client.ts`
+    turns on its `jitless` mode; `upgrade-insecure-requests` is ignored in a report-only policy, so it is
+    added only when the policy enforces. `lib/config.ts` was already server-only (P1-FE-02); the config now
+    also reads `STORAGE_MEDIA_PUBLIC_BASE_URL` for `img-src`. `frame-src` is `'none'` until P2-FE-04.
+    Tests: unit — the exact production policy; never `'unsafe-inline'`, `'unsafe-eval'` or
+    `'strict-dynamic'` for scripts in production; development relaxations; report-only leaves out
+    `upgrade-insecure-requests`; `frame-src` lists exactly the given origins; nonce format and uniqueness;
+    the fixed headers, and no game feature in the Permissions-Policy; config reads the media origin.
+    Playwright (Desktop and Phone Chromium) — home, gallery and a 404 carry every header and directive;
+    each response has a new nonce and every inline script carries it; home and gallery (theme script
+    applying a saved theme, theme toggle) report no CSP violation and no policy warning; a page on another
+    origin that frames the site gets the browser's error page. Checked by hand: `next dev` reports no
+    violation either; `/api` responses keep the API's own headers.
 
 - [ ] **P1-FE-11 — Layout shell: header, sidebar, footer**
   - **Do:** Build `SiteHeader` (sidebar toggle, logo from settings, search form placeholder that submits to
@@ -377,6 +398,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-FE-10 done: security headers and a report-only, nonce-based CSP sent from `proxy.ts`. The website now reads `STORAGE_MEDIA_PUBLIC_BASE_URL` for `img-src`; Zod runs without `eval` in the browser. |
 | 2026-12-05 | P1-FE-09 done: theme script, toggle and saved choice. |
 | 2026-12-05 | P1-FE-08 done: route helpers and the reserved slug list. |
 | 2026-12-05 | P1-FE-06 and P1-FE-07 done: API client, typed errors, settings service, cache tags and `/internal/revalidate`. Caching choice recorded in FE-0012 (per-request pages over the tagged data cache). |

@@ -74,8 +74,9 @@ panel can reuse the same player for build preview.
   - **Do:** Write the function that turns a playable game into a `FrameSpec`: URL
     (`https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>`), sandbox tokens, `allow` list from the
     game's permissions, title and referrer policy. Refuse to build when the game domain is missing or when
-    the result would be on the website's own site.
-  - **Where:** `packages/game-adapters/src/frame/`.
+    the result would be on the website's own site. Add the game domain (`https://*.<GAME_DOMAIN>`) to the
+    CSP `frame-src` in `apps/web/proxy.ts`, which is `'none'` until then (P1-FE-10).
+  - **Where:** `packages/game-adapters/src/frame/`, `apps/web/proxy.ts`.
   - **Depends on:** none.
   - **Done when:** the iframe attributes for any game come from one tested function.
   - **Tests:** unit — exact URL for a sample game; entry points in sub-folders; forbidden sandbox tokens
@@ -260,4 +261,5 @@ panel can reuse the same player for build preview.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P2-FE-04 also adds the game domain to the CSP `frame-src`, which P1-FE-10 left at `'none'`. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so the external part of P2-FE-15 is no longer blocked. |

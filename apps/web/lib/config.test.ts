@@ -7,6 +7,7 @@ const VALID = {
   WEB_ORIGIN: 'https://zappyo.games/',
   API_INTERNAL_URL: 'http://api:4000',
   REVALIDATE_SECRET: 'x'.repeat(32),
+  STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://media.zappyo.games/uploads/',
 };
 
 describe('parseWebConfig', () => {
@@ -18,6 +19,7 @@ describe('parseWebConfig', () => {
       revalidateSecret: 'x'.repeat(32),
       allowIndexing: false,
       galleryEnabled: false,
+      mediaOrigin: 'https://media.zappyo.games',
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
     expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
@@ -30,6 +32,7 @@ describe('parseWebConfig', () => {
     ['REVALIDATE_SECRET', { REVALIDATE_SECRET: 'short' }],
     ['WEB_ALLOW_INDEXING', { WEB_ALLOW_INDEXING: 'yes' }],
     ['WEB_ENABLE_GALLERY', { WEB_ENABLE_GALLERY: '1' }],
+    ['STORAGE_MEDIA_PUBLIC_BASE_URL', { STORAGE_MEDIA_PUBLIC_BASE_URL: undefined }],
   ])('refuses a missing or malformed %s and names it', (name, change) => {
     const parse = () => parseWebConfig({ ...VALID, ...change });
     expect(parse).toThrow(WebConfigError);

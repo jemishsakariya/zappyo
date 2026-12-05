@@ -57,38 +57,62 @@ HTML, never used to build a URL.
 
 ## 3. Content Security Policy for the site
 
-The website sends a strict CSP header on every HTML response. The final header is assembled in one place
-(the Next.js middleware or the proxy) and tested.
+The website sends a strict CSP header on every HTML response. The policy is built in one tested function,
+`buildContentSecurityPolicy` in `apps/web/lib/security-headers.ts`, and sent by `apps/web/proxy.ts` (the
+Next.js request proxy, called "middleware" before Next.js 16).
 
 | Directive | Policy |
 |---|---|
 | `default-src` | `'self'` |
-| `script-src` | `'self'` plus a per-request nonce. No `'unsafe-inline'`, no `'unsafe-eval'`. Provider hosts (ads, consent, analytics) are added **only** when that provider is enabled, from the adapter's own fixed list. |
-| `style-src` | `'self'` plus the nonce. |
-| `img-src` | `'self'`, the assets host, `data:` for tiny inline images, and enabled ad provider hosts. |
+| `script-src` | `'self'` plus a per-request nonce. No `'unsafe-inline'`, no `'strict-dynamic'`; `'unsafe-eval'` in development only (React rebuilds server error stacks with it). Provider hosts (ads, consent, analytics) are added **only** when that provider is enabled, from the adapter's own fixed list. |
+| `style-src` | `'self'` plus the nonce. In development `'self' 'unsafe-inline'` instead, because the Next.js dev tools inject `<style>` elements without a nonce. |
+| `style-src-attr` | `'unsafe-inline'`: React renders props such as a category hue as `style="…"`, an attribute cannot carry a nonce, and a style attribute cannot run code. `<style>` elements stay under `style-src`. |
+| `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
 | `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts. |
-| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. |
+| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. `'none'` until the game player exists (P2-FE-04 adds the game domain). |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |
 | `object-src` | `'none'` |
-| `upgrade-insecure-requests` | On |
+| `upgrade-insecure-requests` | On once the policy enforces. Browsers ignore it in a report-only policy, so it is left out until then. |
 
-Other headers the site sends: `X-Content-Type-Options: nosniff`, `Referrer-Policy:
-strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off features the site itself does not
-use, and HSTS (set at the proxy; see [../deployment.md](../deployment.md)).
+Other headers, the same on every response, set from `next.config.ts` (`STATIC_SECURITY_HEADERS`):
+
+| Header | Value | Why |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | |
+| `Permissions-Policy` | `browsing-topics=(), display-capture=(), geolocation=(), hid=(), idle-detection=(), midi=(), payment=(), serial=(), usb=()` | Turns off what neither the site nor any game may use. Features a game can be granted through its iframe `allow` list (fullscreen, gamepad, autoplay, motion sensors, camera, microphone, clipboard) are **not** listed: a feature the page's header restricts can never be delegated to the iframe ([game-player.md](./game-player.md) section 6). |
+| `X-Frame-Options` | `DENY` | `frame-ancestors` has no effect in a report-only policy, so this is what refuses framing until the policy enforces (and for old browsers after). |
+| `Origin-Agent-Cluster` | `?1` | Game hosts are the same site (section 2). |
+
+HSTS is set at the proxy; see [../deployment.md](../deployment.md).
+
+### Nonce, not hashes (decided in P1-FE-10)
+
+- `proxy.ts` makes a fresh 128-bit nonce for every page request, puts the policy on the request headers and
+  the response, and hands the nonce to the render in `x-nonce`. Next.js reads the nonce from the policy on
+  the request and puts it on its own inline and framework scripts by itself; the root layout reads
+  `x-nonce` for ours (the theme script, later JSON-LD).
+- Pages already render per request over a tagged data cache
+  ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)), so the nonce costs no
+  caching. A hash-based policy would need a hash for every inline script Next.js writes, which change with
+  each page and build; a nonce needs nothing.
+- The proxy skips `/api/`, `/_next/static`, `/_next/image`, `favicon.ico` and link prefetches.
+- Zod compiles schemas with `new Function` and probes for it once. The browser sets `z.config({ jitless:
+  true })` in `instrumentation-client.ts`, so nothing in the browser needs `eval`. The server keeps the
+  compiled mode.
 
 Rules:
 
-- The CSP starts in report-only mode in staging, then enforces. It must be enforcing before launch.
+- The CSP is **report-only** in Phase 1 (`CONTENT_SECURITY_POLICY_REPORT_ONLY` in `security-headers.ts`;
+  flipping it switches the header and adds `upgrade-insecure-requests`). It must be enforcing before launch.
+- Browser tests fail on any CSP violation or policy warning in the console, so report-only still catches
+  every problem.
 - Inline scripts we need (the theme script, JSON-LD) carry the nonce.
 - Adding a host to the CSP is a reviewed change inside a provider adapter, never an admin text field.
 - The list of allowed external game hosts comes from the API and is part of the `frame-src` builder.
-- A nonce makes HTML responses per-request. Pages already render per request over a tagged data cache
-  ([FE-0012](./decisions/FE-0012-dynamic-pages-over-a-tagged-data-cache.md)), so the nonce costs no
-  caching. P1-FE-10 wires it and confirms Next.js puts it on its own inline scripts; the fallback is a
-  hash-based CSP for the few fixed inline scripts.
 
 ## 4. Rich text and other content
 

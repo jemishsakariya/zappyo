@@ -1,0 +1,51 @@
+/**
+ * Runs before every page render: creates the request's CSP nonce and sends the Content Security Policy.
+ * Next.js reads the policy from the request headers and puts the nonce on its own scripts; the root layout
+ * reads `x-nonce` for ours (kyp/frontend/security.md section 3). The headers that never change are set in
+ * `next.config.ts`.
+ */
+import { type NextRequest, NextResponse } from 'next/server';
+
+import { getConfig } from '@/lib/config';
+import {
+  buildContentSecurityPolicy,
+  CONTENT_SECURITY_POLICY_HEADER,
+  CONTENT_SECURITY_POLICY_REPORT_ONLY,
+  createNonce,
+  NONCE_HEADER,
+} from '@/lib/security-headers';
+
+export function proxy(request: NextRequest): NextResponse {
+  const webConfig = getConfig();
+  const nonce = createNonce();
+  const policy = buildContentSecurityPolicy({
+    nonce,
+    development: webConfig.environment === 'development',
+    imageSources: [webConfig.mediaOrigin],
+    // No iframe exists until the game player (P2-FE-04 adds the game domain).
+    frameSources: [],
+    reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
+  });
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(NONCE_HEADER, nonce);
+  requestHeaders.set(CONTENT_SECURITY_POLICY_HEADER, policy);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);
+  return response;
+}
+
+export const config = {
+  matcher: [
+    {
+      // Pages only: not the API, built files, images or the favicon.
+      source: '/((?!api/|_next/static|_next/image|favicon.ico).*)',
+      // Link prefetches reuse the policy of the page that made them.
+      missing: [
+        { type: 'header', key: 'next-router-prefetch' },
+        { type: 'header', key: 'purpose', value: 'prefetch' },
+      ],
+    },
+  ],
+};

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildContentSecurityPolicy,
+  type ContentSecurityPolicyOptions,
+  createNonce,
+  STATIC_SECURITY_HEADERS,
+} from './security-headers';
+
+const OPTIONS: ContentSecurityPolicyOptions = {
+  nonce: 'abc123==',
+  development: false,
+  imageSources: ['https://media.zappyo.games'],
+  frameSources: [],
+  reportOnly: false,
+};
+
+/** The policy as a map from directive name to its sources. */
+function directives(policy: string): Map<string, string[]> {
+  return new Map(
+    policy.split('; ').map((directive) => {
+      const [name = '', ...sources] = directive.split(' ');
+      return [name, sources];
+    }),
+  );
+}
+
+describe('buildContentSecurityPolicy', () => {
+  it('builds the documented production policy', () => {
+    expect(buildContentSecurityPolicy(OPTIONS)).toBe(
+      [
+        "default-src 'self'",
+        "script-src 'self' 'nonce-abc123=='",
+        "style-src 'self' 'nonce-abc123=='",
+        "style-src-attr 'unsafe-inline'",
+        "img-src 'self' data: https://media.zappyo.games",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "frame-src 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+        'upgrade-insecure-requests',
+      ].join('; '),
+    );
+  });
+
+  it('leaves out upgrade-insecure-requests while the policy only reports', () => {
+    const policy = buildContentSecurityPolicy({ ...OPTIONS, reportOnly: true });
+    expect(policy).not.toContain('upgrade-insecure-requests');
+    expect(policy).toBe(
+      buildContentSecurityPolicy(OPTIONS).replace('; upgrade-insecure-requests', ''),
+    );
+  });
+
+  it('never allows inline or eval scripts in production', () => {
+    const scriptSources = directives(buildContentSecurityPolicy(OPTIONS)).get('script-src');
+    expect(scriptSources).not.toContain("'unsafe-inline'");
+    expect(scriptSources).not.toContain("'unsafe-eval'");
+    expect(scriptSources).not.toContain("'strict-dynamic'");
+  });
+
+  it("relaxes scripts with 'unsafe-eval' and styles with 'unsafe-inline' in development only", () => {
+    const policy = directives(buildContentSecurityPolicy({ ...OPTIONS, development: true }));
+    expect(policy.get('script-src')).toEqual(["'self'", "'nonce-abc123=='", "'unsafe-eval'"]);
+    expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+  });
+
+  it('frames only the given origins', () => {
+    const policy = directives(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        frameSources: ['https://*.play.zappyo.games', 'https://games.example.com'],
+      }),
+    );
+    expect(policy.get('frame-src')).toEqual([
+      'https://*.play.zappyo.games',
+      'https://games.example.com',
+    ]);
+    expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
+  });
+});
+
+describe('createNonce', () => {
+  it('returns 128 random bits in base64, different every time', () => {
+    const first = createNonce();
+    expect(first).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(createNonce()).not.toBe(first);
+  });
+});
+
+describe('STATIC_SECURITY_HEADERS', () => {
+  const byName = new Map(STATIC_SECURITY_HEADERS.map(({ key, value }) => [key, value]));
+
+  it('sends nosniff, the referrer policy, framing refusal and origin isolation', () => {
+    expect(byName.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(byName.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(byName.get('X-Frame-Options')).toBe('DENY');
+    expect(byName.get('Origin-Agent-Cluster')).toBe('?1');
+  });
+
+  it('turns off unused features but leaves those a game iframe may be granted', () => {
+    const permissions = byName.get('Permissions-Policy') ?? '';
+    expect(permissions).toContain('geolocation=()');
+    expect(permissions).toContain('payment=()');
+    expect(permissions).toContain('usb=()');
+    for (const gameFeature of ['fullscreen', 'gamepad', 'autoplay', 'camera', 'microphone']) {
+      expect(permissions).not.toContain(gameFeature);
+    }
+  });
+});
