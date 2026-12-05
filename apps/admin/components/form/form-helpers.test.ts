@@ -2,8 +2,11 @@ import { renderHook } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { describe, expect, it } from 'vitest';
 
+import { ApiError, isApiError } from '@/services/api-error';
+
 import {
   applyServerErrors,
+  conflictAsFieldError,
   changesAsText,
   fieldId,
   fromLocalInputValue,
@@ -80,5 +83,27 @@ describe('fieldId', () => {
   it('makes an id from a field name', () => {
     expect(fieldId('title')).toBe('field-title');
     expect(fieldId('seo.title')).toBe('field-seo-title');
+  });
+});
+
+describe('conflictAsFieldError', () => {
+  it('turns "already exists" into an error on the named field, keeping the request id', () => {
+    const taken = new ApiError({
+      status: 409,
+      code: 'ALREADY_EXISTS',
+      message: 'A role with this name already exists.',
+      requestId: 'req-3',
+    });
+    const converted = conflictAsFieldError(taken, 'name');
+    expect(isApiError(converted, 'VALIDATION_ERROR')).toBe(true);
+    expect(converted).toMatchObject({
+      requestId: 'req-3',
+      details: [{ path: 'body.name', message: 'A role with this name already exists.' }],
+    });
+  });
+
+  it('leaves any other error alone', () => {
+    const other = new Error('network');
+    expect(conflictAsFieldError(other, 'name')).toBe(other);
   });
 });

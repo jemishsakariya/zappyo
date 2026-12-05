@@ -30,9 +30,13 @@ const api = vi.hoisted(() => ({
   createAdminUser: vi.fn<(body: CreateAdminUserBody) => Promise<AdminUser>>(),
   updateAdminUser: vi.fn<(id: string, body: UpdateAdminUserBody) => Promise<AdminUser>>(),
   runAdminUserAction: vi.fn<(id: string, action: AdminUserAction) => Promise<AdminUser>>(),
-  listRoles: vi.fn<(params: PaginationQuery) => Promise<ListResult<Role>>>(),
 }));
 vi.mock('../api/admin-users.api', () => api);
+
+const { listRoles } = vi.hoisted(() => ({
+  listRoles: vi.fn<(params: PaginationQuery) => Promise<ListResult<Role>>>(),
+}));
+vi.mock('../roles/api/roles.api', () => ({ listRoles }));
 
 const GRACE = sampleAdmin();
 
@@ -45,7 +49,7 @@ beforeEach(() => {
   for (const mock of Object.values(api)) {
     mock.mockReset();
   }
-  api.listRoles.mockResolvedValue(pageOf([SUPER_ADMIN_ROLE, GAME_MANAGER_ROLE]));
+  listRoles.mockResolvedValue(pageOf([SUPER_ADMIN_ROLE, GAME_MANAGER_ROLE]));
 });
 
 describe('editing an admin', () => {

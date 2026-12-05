@@ -7,6 +7,7 @@ export {
   SwitchField,
   type FieldOption,
 } from './choice-fields';
+export { conflictAsFieldError } from './form-helpers';
 export { FormSection } from './form-section';
 export { DateTimeField, SlugField, TextareaField } from './long-fields';
 export { NumberField, SecretField, TextField } from './text-fields';

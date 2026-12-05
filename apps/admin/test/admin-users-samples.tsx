@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AdminUser, Role } from '@zappyo/validation';
+import type { AdminUser, PermissionKey, Role } from '@zappyo/validation';
 import type { ReactNode } from 'react';
 
 import { Toaster } from '@/components/feedback/toaster';
@@ -32,6 +32,21 @@ export const GAME_MANAGER_ROLE: Role = {
   id: '01900000-0000-7000-8000-0000000000a2',
   key: 'game-manager',
   name: 'Game manager',
+  description: 'Games and builds.',
+  permissions: ['dashboard.view', 'games.view', 'games.edit'],
+  adminCount: 2,
+};
+
+/** A custom role nobody holds. */
+export const READER_ROLE: Role = {
+  ...SUPER_ADMIN_ROLE,
+  id: '01900000-0000-7000-8000-0000000000a3',
+  key: 'dashboard-reader',
+  name: 'Dashboard reader',
+  description: 'Only the dashboard.',
+  isSystem: false,
+  permissions: ['dashboard.view'],
+  adminCount: 0,
 };
 
 /** An admin as the API answers it. */
@@ -60,12 +75,15 @@ export function pageOf<Item>(items: Item[]): ListResult<Item> {
 }
 
 /** Renders inside the providers of the panel: query cache (no retries), session and toasts. */
-export function renderInPanel(children: ReactNode): ReturnType<typeof userEvent.setup> {
+export function renderInPanel(
+  children: ReactNode,
+  { permissions = ['admin-users.manage'] }: { permissions?: readonly PermissionKey[] } = {},
+): ReturnType<typeof userEvent.setup> {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   render(
     <QueryClientProvider client={client}>
-      <SessionProvider session={sampleSession({ permissions: ['admin-users.manage'] })}>
+      <SessionProvider session={sampleSession({ permissions: [...permissions] })}>
         {children}
         <Toaster />
       </SessionProvider>

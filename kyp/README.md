@@ -20,7 +20,7 @@ to build next. Code and `kyp` must always tell the same story.
 > and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
 > challenge, the two-factor setup wizard (on My account: two-factor is optional, decision 0019), the route guards and sign-out, session expiry handling, and
 > forgot and reset password, the permission helper, the layout shell, the feedback building blocks, the
-> status badge, the DataTable, the form building blocks and the admin users screens (P1-AD-01 to 17), and optional two-factor (P1-AD-22, P1-BE-24). Next: roles (P1-AD-18).
+> status badge, the DataTable, the form building blocks, the admin users screens and roles (P1-AD-01 to 18), and optional two-factor (P1-AD-22, P1-BE-24). Next: My account (P1-AD-19).
 
 ---
 

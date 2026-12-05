@@ -1,11 +1,8 @@
 import {
   AdminUserSchema,
-  RoleSchema,
   type AdminUser,
   type CreateAdminUserBody,
   type ListAdminUsersQuery,
-  type PaginationQuery,
-  type Role,
   type UpdateAdminUserBody,
 } from '@zappyo/validation';
 
@@ -64,12 +61,4 @@ export function runAdminUserAction(
   action: AdminUserAction,
 ): Promise<AdminUser> {
   return apiClient.send('POST', pathOf(adminUserId, action), AdminUserSchema);
-}
-
-/** `GET /roles`: a page of roles (the role picker asks for the largest page). */
-export function listRoles(
-  params: PaginationQuery,
-  signal?: AbortSignal,
-): Promise<ListResult<Role>> {
-  return apiClient.list('/roles', RoleSchema, { query: params, ...signalOption(signal) });
 }

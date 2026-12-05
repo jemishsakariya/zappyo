@@ -71,7 +71,7 @@ apps/admin/
 │   ├── analytics/
 │   ├── contact/
 │   ├── game-reports/
-│   ├── admin-users/
+│   ├── admin-users/                Admin accounts; roles/ inside it has the same file set for roles
 │   ├── audit-logs/
 │   ├── settings/
 │   ├── jobs/

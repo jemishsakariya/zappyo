@@ -135,8 +135,8 @@ is used in. Managing the library itself needs `media.manage`.
 |---|---|---|---|---|
 | `/system/admin-users` | Admin users table: name, email, roles, two-factor state, last sign-in, active or disabled. | `admin-users.manage` | `DataTable` | 1 |
 | `/system/admin-users/new`, `/system/admin-users/[adminUserId]` | Invite or edit an admin: name, email (fixed after the invite), roles. Actions: send a new invite, send a password reset link, sign out everywhere, reset two-factor, disable, enable. None on your own account. | `admin-users.manage` | `AdminUserForm`, `AdminUserActions`, `ConfirmDialog` | 1 |
-| `/system/roles` | Roles list with user counts. Built-in roles are marked. | `admin-users.manage` | `DataTable` | 1 |
-| `/system/roles/new`, `/system/roles/[roleId]` | Role editor: name, description and a permission matrix grouped by area. | `admin-users.manage` | `RoleForm`, `PermissionMatrix` | 1 |
+| `/system/roles` | Roles list with permission and admin counts. Built-in roles are marked; custom roles can be deleted when nobody holds them. | `admin-users.manage` | `DataTable` | 1 |
+| `/system/roles/new`, `/system/roles/[roleId]` | Role editor: name, description and a permission matrix grouped by area. Permissions the editor does not hold are locked. The Super Admin role is shown, not edited. | `admin-users.manage` | `RoleForm`, `PermissionMatrix` | 1 |
 | `/system/audit-log` | Who did what and when. Filters: admin, action, resource type, date. Open an entry to see before and after values. Read-only. | `audit-logs.view` | `DataTable`, `AuditEntryDrawer` | 7 |
 | `/system/settings/[group]` | Global settings in groups: General and branding (name, logo, favicon), Contact and social, Theme, Email, Game uploads (size, extracted size, file-count limits, allowed game types), Game player defaults, Submissions (open or closed), Registration, Maintenance mode, Storage retention, Analytics, Consent. | `settings.manage` | `SettingsNav`, one form per group, `SecretField` | 7 |
 | `/system/feature-flags` | Switch features on and off. Each flag has a description of what it controls. | `settings.manage` | `FlagList`, `ConfirmDialog` | 7 |

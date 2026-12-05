@@ -7,11 +7,9 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import {
-  PAGE_SIZE_MAX,
   type AdminUser,
   type CreateAdminUserBody,
   type ListAdminUsersQuery,
-  type Role,
   type UpdateAdminUserBody,
 } from '@zappyo/validation';
 
@@ -21,7 +19,6 @@ import {
   createAdminUser,
   getAdminUser,
   listAdminUsers,
-  listRoles,
   runAdminUserAction,
   updateAdminUser,
   type AdminUserAction,
@@ -33,11 +30,6 @@ export const adminUserKeys = {
   lists: () => [...adminUserKeys.all, 'list'] as const,
   list: (params: ListAdminUsersQuery) => [...adminUserKeys.lists(), params] as const,
   detail: (adminUserId: string) => [...adminUserKeys.all, 'detail', adminUserId] as const,
-};
-
-export const roleKeys = {
-  all: ['roles'] as const,
-  options: () => [...roleKeys.all, 'options'] as const,
 };
 
 /** A page of admin accounts for the table; the old page stays while the next one loads. */
@@ -66,18 +58,6 @@ export function useFetchLatestAdminUser(): (adminUserId: string) => Promise<Admi
       queryFn: ({ signal }) => getAdminUser(adminUserId, signal),
       staleTime: 0,
     });
-}
-
-/**
- * Every role, for the role picker. There are only a handful (built-in ones and a few custom ones), so one
- * page of the largest size holds them all.
- */
-export function useRoleOptions(): UseQueryResult<Role[]> {
-  return useQuery({
-    queryKey: roleKeys.options(),
-    queryFn: async ({ signal }) =>
-      (await listRoles({ page: 1, pageSize: PAGE_SIZE_MAX }, signal)).data,
-  });
 }
 
 /** Puts a saved account in the cache and marks every list as old. */

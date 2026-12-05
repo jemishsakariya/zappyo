@@ -2,6 +2,8 @@ import { ValidationIssueSchema } from '@zappyo/validation';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
+import { ApiError, isApiError } from '@/services/api-error';
+
 /*
  * The plain logic behind the form building blocks (kyp/adminpanel/conventions.md section 3), kept out of
  * the components so it can be tested on its own.
@@ -109,4 +111,21 @@ export function fromLocalInputValue(local: string): string | null {
 /** The id of the input of a field, from its name (`seo.title` → `field-seo-title`). */
 export function fieldId(name: string): string {
   return `field-${name.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+/**
+ * The API answers a name or email that is already used with `409 ALREADY_EXISTS`. That belongs on one
+ * field, so it is passed on as a field error the form places there. Any other error is left as it is.
+ */
+export function conflictAsFieldError(error: unknown, field: string): unknown {
+  if (!isApiError(error, 'ALREADY_EXISTS')) {
+    return error;
+  }
+  return new ApiError({
+    status: error.status,
+    code: 'VALIDATION_ERROR',
+    message: error.message,
+    requestId: error.requestId,
+    details: [{ path: `body.${field}`, message: error.message }],
+  });
 }

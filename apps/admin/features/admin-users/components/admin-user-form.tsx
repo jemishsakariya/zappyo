@@ -8,16 +8,22 @@ import type { z } from 'zod';
 import { Skeleton } from '@zappyo/ui';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
-import { AppForm, FormSection, MultiSelectField, TextField, useAppForm } from '@/components/form';
+import {
+  AppForm,
+  conflictAsFieldError,
+  FormSection,
+  MultiSelectField,
+  TextField,
+  useAppForm,
+} from '@/components/form';
 import { routes } from '@/lib/routes';
-import { ApiError, isApiError } from '@/services/api-error';
 
 import {
   useCreateAdminUser,
   useFetchLatestAdminUser,
-  useRoleOptions,
   useUpdateAdminUser,
 } from '../api/admin-users.queries';
+import { useAllRoles } from '../roles/api/roles.queries';
 
 /** The fields of the form: the create body. Editing sends the name and roles of it (decision 0006). */
 type AdminUserValues = z.input<typeof CreateAdminUserBodySchema>;
@@ -34,26 +40,9 @@ function valuesOf(admin: AdminUser): AdminUserValues {
 
 const EMPTY: AdminUserValues = { displayName: '', email: '', roleIds: [] };
 
-/**
- * The API answers a taken email with `409 ALREADY_EXISTS`. It belongs on the email field, so it is passed
- * on as a field error the form places there.
- */
-function emailTakenAsFieldError(error: unknown): unknown {
-  if (!isApiError(error, 'ALREADY_EXISTS')) {
-    return error;
-  }
-  return new ApiError({
-    status: error.status,
-    code: 'VALIDATION_ERROR',
-    message: error.message,
-    requestId: error.requestId,
-    details: [{ path: 'body.email', message: error.message }],
-  });
-}
-
 /** The role checkboxes, once the roles are loaded. */
 function RoleField(): JSX.Element {
-  const roles = useRoleOptions();
+  const roles = useAllRoles();
   if (roles.isPending) {
     return (
       <div role="status" aria-label="Loading the roles" className="flex flex-col gap-2">
@@ -102,7 +91,7 @@ export function AdminUserForm(props: AdminUserFormProps): JSX.Element {
   async function save(values: z.output<typeof CreateAdminUserBodySchema>) {
     if (loaded === null || loadedUpdatedAt === null) {
       const created = await create.mutateAsync(values).catch((error: unknown) => {
-        throw emailTakenAsFieldError(error);
+        throw conflictAsFieldError(error, 'email');
       });
       router.push(routes.adminUser(created.id));
       return undefined;

@@ -539,7 +539,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     link, Disable and Enable; your own account; axe on both screens and a dialog in both themes; no access
     without the permission. `tests/data-table.spec.ts` checks the sticky header never covers a row.
 
-- [ ] **P1-AD-18 — Roles**
+- [x] **P1-AD-18 — Roles**
   - **Do:** Build the roles table and the role editor with the permission matrix grouped by area. Built-in
     roles are marked. Prevent granting a permission the editor lacks.
   - **Where:** `features/admin-users/` (roles sub-folder), `app/(panel)/system/roles/`
@@ -547,6 +547,31 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** a custom role can be created and assigned, and the sidebar of a user with that role changes.
   - **Tests:** component — matrix renders every permission from the shared list; unavailable permissions are
     disabled; end-to-end — custom role with one permission sees one sidebar item.
+  - **Built (2026-12-05):** `features/admin-users/roles/` with the standard file set: `roles.api.ts` and
+    `roles.queries.ts` (a page for the table; every role in one page of 100 for the picker and the editor,
+    since the API has no "one role" route and roles are few; any change reloads every role list),
+    `lib/permission-groups.ts` (the shared `PERMISSIONS` grouped by area in their order;
+    `lockedPermissions` — what the editor does not hold), `lib/role-rules.ts` (the Super Admin role is
+    locked; the delete question names how many admins hold the role), `PermissionMatrix` and
+    `PermissionMatrixField` (one fieldset per area with "n of m"; each permission shows its description and
+    key; locked permissions are greyed out with a note tied by `aria-describedby`; the saved list keeps the
+    shared order), `RolesScreen`, `RolesTable` and `roles.columns.tsx` (name, description, Built-in tag,
+    permission and admin counts; Delete in the row menu for custom roles only), `RoleForm` (one form on
+    `CreateRoleBodySchema`; edit sends the loaded `updatedAt`; a taken name lands on the name field),
+    `NewRoleScreen` and `EditRoleScreen` (loading, not found, load error; Delete role for custom roles;
+    the Super Admin role shows the full matrix without a form). `listRoles` and the role picker hook moved
+    here from the admin users files. `conflictAsFieldError` moved to `components/form` for both forms.
+    Pages `app/(panel)/system/roles/`, `new/`, `[roleId]/`. **Plan change:** the matrix is built from the
+    shared list in `packages/validation`, not from `GET /v1/admin/permissions`, so it needs no request.
+    Tests: unit — groups hold every permission once in order, locked permissions; component — the matrix
+    shows every permission by area with counts, ticks in shared order, locks with the note, read-only;
+    the table's states, Built-in tag, counts, Delete only for custom roles with a `ROLE_IN_USE` refusal
+    then success; the editor's states, saving with the loaded `updatedAt`, locked permissions, the Super
+    Admin role, delete and back to the list, no delete for built-in roles, the create form's checks and a
+    taken name; Playwright (`tests/roles.spec.ts`) — a role with only `dashboard.view` given to an admin
+    shows one sidebar item, adding `admin-users.manage` shows three after a reload, a held role cannot be
+    deleted; an unheld one can, a built-in one cannot; the Super Admin role is read-only; axe on the list
+    and the editor in both themes.
 
 - [ ] **P1-AD-19 — My account**
   - **Do:** Build `/account`: change name, change password, list own sessions and sign out the others, and
@@ -640,6 +665,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-18 done: the roles list, the role editor with the permission matrix (locked where the editor lacks the permission), and deleting custom roles. The matrix uses the shared list, not `GET /permissions`. |
 | 2026-12-05 | P1-AD-17 done: the admin users table, invite and edit form, and the account actions. Two API routes added as P1-BE-25. `DataTable` fix: the sticky header no longer covers the first row (`overflow-clip`). |
 | 2026-12-05 | P1-AD-16 done: `AppForm`, `useAppForm`, the ten field components, the stale-update dialog and `useUnsavedGuard`; the guard takes `isDirty` and does not cover the Back button. |
 | 2026-12-05 | P1-AD-22 done (owner change): two-factor is optional and off by default, turned on and off on My account ([0019](../../decisions/0019-optional-admin-two-factor.md)). The forced setup page and the `(enrolment)` group are gone; P1-AD-19 now builds the rest of `/account` around the two-factor section. |
