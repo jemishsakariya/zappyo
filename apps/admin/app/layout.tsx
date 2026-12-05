@@ -5,6 +5,7 @@ import type { JSX, ReactNode } from 'react';
 import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
 import { QueryProvider } from '@/components/providers/query-provider';
+import { SidebarScript } from '@/components/layout/sidebar-script';
 import { ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { NONCE_HEADER } from '@/lib/security-headers';
@@ -22,7 +23,7 @@ type RootLayoutProps = {
 };
 
 /**
- * The root of every admin screen: `<html>` with the font variables, the theme script and the providers.
+ * The root of every admin screen: `<html>` with the font variables, the theme and sidebar scripts and the providers.
  * Reading the request headers makes every screen render per request, so each gets its own nonce and
  * Next.js sends `Cache-Control: no-store` on every panel page (security.md section 4).
  */
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
     >
       <head>
         <ThemeScript nonce={nonce} />
+        <SidebarScript nonce={nonce} />
       </head>
       <body>
         <StyleNonce nonce={nonce} />

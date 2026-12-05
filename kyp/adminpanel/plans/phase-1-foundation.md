@@ -330,7 +330,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     no-access screen; Playwright — a restricted admin sees `/no-access` inside the panel, axe clean in
     both themes, the link goes to the dashboard.
 
-- [ ] **P1-AD-12 — Layout shell**
+- [x] **P1-AD-12 — Layout shell**
   - **Do:** Build the sidebar (groups and items from `lib/navigation.ts`, filtered by permission, collapsible,
     remembered), the top bar (toggle, breadcrumbs, theme toggle, user menu), the page header component and
     the skip link. Responsive behaviour as in [../ui-ux.md](../ui-ux.md). Dark and light themes.
@@ -339,6 +339,29 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** the shell works at desktop, tablet and phone widths in both themes, with the keyboard alone.
   - **Tests:** unit — navigation filtering removes forbidden items and empty groups; component — active item
     highlight, collapse state is remembered; end-to-end — accessibility scan of the shell passes.
+  - **Built (2026-12-05):** `lib/navigation.ts` — the sidebar definition (Dashboard; System: Admin users
+    and Roles for now, each later screen adds its item), `visibleNavigation` (drops forbidden items and
+    empty groups), `isActiveItem` and `activeItem` (the longest matching item, so a page under an item
+    marks it); `lib/routes.ts` — admin users and roles routes. `components/layout/`: `panel-shell.tsx`
+    (skip link, sidebar, sticky 56px top bar, `<main id="main" tabindex="-1">`), `panel-sidebar.tsx`
+    (248px open, 64px icons, overlay `Drawer` below 1024px), `sidebar-nav.tsx` (filtered by the
+    session's permissions, `aria-current`, labels kept for screen readers and as `title` in the icon
+    column via a container query), `sidebar-state.tsx` (mode from the width and the saved choice),
+    `sidebar-storage.ts` and `sidebar-script.tsx` (the choice is saved as `zappyo:admin-sidebar:v1` and
+    put on `<html data-sidebar>` before first paint, like the theme), `sidebar-toggle.tsx`,
+    `breadcrumbs.tsx` (the sidebar item, then what a page adds with `<PageBreadcrumbs>`) and
+    `page-header.tsx`. `features/theme` gained `ThemeToggle`; `features/auth` gained `UserMenu` (name,
+    email, roles, My account, Sign out) and the `useSignOut` hook it shares with `SignOutButton`.
+    `packages/ui` gained `Menu` (Radix dropdown menu). The panel's breakpoints `md` 768, `lg` 1024 and
+    `xl` 1280 are added to the admin Tailwind theme. The dashboard uses `PageHeader`. Tests: unit —
+    navigation filtering, active item; the sidebar script; component — permission filtering, active item
+    highlight, open/icons switch remembered and a saved choice over the width, the overlay closes after
+    a link, skip link and `<main>`, breadcrumbs, the user menu signs out; ui — `Menu` keyboard;
+    Playwright (`tests/shell.spec.ts`) — 1440, 1100, 800 and 360px widths, the saved choice with no
+    flash after reload, the overlay and Esc, the skip link and the user menu from the keyboard, the theme
+    toggle, no sideways scroll on a phone, axe clean in both themes (with the overlay and the user menu
+    open). The guards test signs out through the user menu. The setup wizard's axe test now waits for
+    the streamed `<title>` and for the theme colour fade, which made it fail now and then.
 
 ### Building blocks
 
@@ -466,6 +489,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-12 done: the layout shell (sidebar, top bar, breadcrumbs, page header, theme toggle, user menu, skip link). `Menu` added to `packages/ui`. |
 | 2026-12-05 | P1-AD-11 done: `can`, `useCan`, `<Can>`, `requirePermission` (in `lib/permissions.server.ts`) and `/no-access`. |
 | 2026-12-05 | P1-AD-10 done: forgot and reset password. The browser test follows the link from the queued email job. |
 | 2026-12-05 | P1-AD-09 done: the idle warning and the Sign in again dialog. The session answer now carries `idleTimeoutSeconds`. |

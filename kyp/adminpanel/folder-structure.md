@@ -54,7 +54,8 @@ apps/admin/
 │       └── no-access/page.tsx      Shown when the user lacks the permission for a route
 │
 ├── features/                       One folder per feature. This is where the real work lives.
-│   ├── auth/                       Sign-in screens, safe `next`, messages, the session (api/, components/, lib/)
+│   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu and
+│   │                               sign-out (api/, components/, hooks/, lib/)
 │   ├── dashboard/
 │   ├── games/
 │   ├── game-builds/
@@ -83,7 +84,8 @@ apps/admin/
 │   ├── providers/                  App-wide providers: the server-state cache (QueryProvider), the
 │   │                               signed-in admin (SessionProvider, useAdminSession)
 │   ├── permissions/                <Can permission="…">
-│   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header, the sign-in card
+│   ├── layout/                     Shell, sidebar (state, saved choice, before-paint script), top bar,
+│   │                               breadcrumbs, page header, the sign-in card
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard
 │   ├── feedback/                   Loading, empty and error states, no-access state, confirm dialog,

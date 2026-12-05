@@ -30,6 +30,14 @@ export { Field, errorId, hintId, type FieldProps } from './components/field.js';
 export { IconButton, type IconButtonProps } from './components/icon-button.js';
 export { Input, type InputProps } from './components/input.js';
 export { KeyCap, type KeyCapProps } from './components/key-cap.js';
+export {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  MenuTrigger,
+} from './components/menu.js';
 export { Pagination, type PaginationProps } from './components/pagination.js';
 export { paginationItems, type PaginationItem } from './components/pagination-items.js';
 export { Select, type SelectProps } from './components/select.js';

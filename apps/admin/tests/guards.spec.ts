@@ -102,7 +102,8 @@ test('sign-out ends the session and Back does not show panel data again', async 
   const welcome = page.getByRole('heading', { name: `Welcome, ${admin.displayName}` });
   await expect(welcome).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: /^Account menu for / }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/login');
   expect((await context.cookies()).filter((cookie) => cookie.name === 'zappyo_admin')).toEqual([]);
 
@@ -130,7 +131,8 @@ test('the /no-access screen keeps the panel around it and passes axe in both the
     await expect(
       page.getByRole('heading', { level: 1, name: 'You do not have access to this page' }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
   }

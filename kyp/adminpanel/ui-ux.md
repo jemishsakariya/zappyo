@@ -41,7 +41,9 @@ Every signed-in screen sits inside the same shell.
 
 ### Sidebar
 
-- Width 248 px open, 64 px collapsed (icons only, labels as tooltips). The choice is remembered per browser.
+- Width 248 px open, 64 px collapsed (icons only, labels as tooltips). The choice is remembered per browser
+  (`zappyo:admin-sidebar:v1`) and applied before first paint; without a choice the screen width decides
+  (section 14). Below 1024 px the sidebar is an overlay opened from the top bar menu button.
 - Items are grouped. Group titles are small uppercase labels. Groups and items come from `lib/navigation.ts`.
 - An item is shown only if the user has its permission. A group with no visible items is hidden.
 - The current item is highlighted with the surface-2 background and a bold label.
@@ -64,7 +66,7 @@ Every signed-in screen sits inside the same shell.
 - Height 56 px, sticky.
 - Left: sidebar toggle, then breadcrumbs (`Games / Car Racing / Builds`). The last crumb is plain text.
 - Right: system status chips when relevant (**Ads off**, **Test mode**, **Maintenance mode** — each is a
-  coloured chip that links to the setting), theme toggle, user menu (name, role, My account, Sign out).
+  coloured chip that links to the setting), theme toggle, user menu (name, email, roles, My account, Sign out).
 
 ### Page header
 
@@ -254,7 +256,10 @@ The admin panel is designed for desktop first, but must be usable on a tablet an
 | 1280 px and up | Sidebar open, full tables |
 | 1024–1279 px | Sidebar collapsed to icons by default |
 | 768–1023 px | Sidebar becomes an overlay opened from the top bar; low-priority table columns hide |
-| Under 768 px | Tables turn into stacked cards (title, status, key fields, action menu); forms are one column; the action bar stays sticky |
+| Under 768 px | The sidebar stays an overlay. Tables turn into stacked cards (title, status, key fields, action menu); forms are one column; the action bar stays sticky |
+
+These widths are the admin Tailwind breakpoints `md` (768), `lg` (1024) and `xl` (1280), set in
+`apps/admin/styles/globals.css`.
 
 Game upload and the game preview work on mobile but show a note that a desktop is recommended.
 

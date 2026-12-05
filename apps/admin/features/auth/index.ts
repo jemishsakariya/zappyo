@@ -7,4 +7,5 @@ export { SessionExpiry } from './components/session-expiry';
 export { SignOutButton } from './components/sign-out-button';
 export { TwoFactorChallengeForm } from './components/two-factor-challenge-form';
 export { TwoFactorSetupWizard } from './components/two-factor-setup-wizard';
+export { UserMenu } from './components/user-menu';
 export { safeNextPath } from './lib/safe-next-path';

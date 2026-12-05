@@ -114,6 +114,10 @@ test('the setup wizard has no accessibility violations in either theme', async (
       document.documentElement.dataset.theme = name;
     }, theme);
     await expect(page.locator('code')).not.toBeEmpty();
+    // Next.js streams the <title> of a page behind an async layout: wait for it before axe looks.
+    await expect(page).toHaveTitle(/Set up two-factor/);
+    // Colours fade to the new theme: let them finish, or axe measures a colour half-way.
+    await page.waitForFunction(() => document.getAnimations().length === 0);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
   }

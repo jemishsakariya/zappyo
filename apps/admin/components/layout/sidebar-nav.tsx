@@ -1,0 +1,58 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { JSX } from 'react';
+
+import { useAdminSession } from '@/components/providers/session-provider';
+import { NAVIGATION, isActiveItem, visibleNavigation } from '@/lib/navigation';
+
+type SidebarNavProps = {
+  /** Called after a link is followed: the overlay closes. */
+  readonly onNavigate?: (() => void) | undefined;
+};
+
+/**
+ * The sidebar's groups and items, filtered by the admin's permissions. In the 64px icon column only the
+ * icons show: the label stays for screen readers and appears as the tooltip (`title`), and the group
+ * titles are hidden. The narrow column is found with a container query on the sidebar, so the same
+ * markup serves the open sidebar, the icon column and the overlay.
+ */
+export function SidebarNav({ onNavigate }: SidebarNavProps): JSX.Element {
+  const pathname = usePathname();
+  const groups = visibleNavigation(NAVIGATION, useAdminSession().permissions);
+
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-4">
+      {groups.map((group) => (
+        <div key={group.title ?? 'top'} className="flex flex-col gap-0.5">
+          {group.title === null ? null : (
+            <p className="px-2.5 pb-1 label-mono-xs text-mute @max-[120px]/sidebar:sr-only">
+              {group.title}
+            </p>
+          )}
+          <ul className="flex flex-col gap-0.5">
+            {group.items.map((item) => {
+              const active = isActiveItem(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    title={item.label}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => onNavigate?.()}
+                    className="flex h-9 items-center gap-3 overflow-hidden rounded-md px-3 text-body-sm whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2 aria-[current=page]:font-bold"
+                  >
+                    <Icon aria-hidden="true" className="size-4 shrink-0 text-mute" />
+                    <span className="@max-[120px]/sidebar:sr-only">{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}

@@ -1,6 +1,6 @@
 /*
  * Every admin route as a function (kyp/adminpanel/conventions.md section 8). Components call
- * `routes.login()` and never write a path by hand. P1-AD-12 adds the panel sections.
+ * `routes.login()` and never write a path by hand. Each phase adds the routes of its screens.
  */
 
 /** Adds `?next=<path>` when there is a page to return to. */
@@ -19,4 +19,11 @@ export const routes = {
   resetPassword: (): string => '/reset-password',
   account: (): string => '/account',
   noAccess: (): string => '/no-access',
+  adminUsers: (): string => '/system/admin-users',
+  newAdminUser: (): string => '/system/admin-users/new',
+  adminUser: (adminUserId: string): string =>
+    `/system/admin-users/${encodeURIComponent(adminUserId)}`,
+  roles: (): string => '/system/roles',
+  newRole: (): string => '/system/roles/new',
+  role: (roleId: string): string => `/system/roles/${encodeURIComponent(roleId)}`,
 };

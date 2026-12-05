@@ -1,0 +1,82 @@
+import type { PermissionKey } from '@zappyo/validation';
+import { House, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+
+import { can } from './permissions';
+import { routes } from './routes';
+
+/*
+ * The sidebar (kyp/adminpanel/ui-ux.md section 2): groups of items, each with the permission that shows
+ * it. Only screens that exist are listed; each phase adds the items of the screens it builds, in the
+ * groups the UI/UX doc names (Catalogue, Submissions, Website, SEO, Advertising, Insights, Inbox, System).
+ */
+
+export type NavigationItem = {
+  readonly label: string;
+  readonly href: string;
+  readonly icon: LucideIcon;
+  /** Shown only to admins with this permission. */
+  readonly permission: PermissionKey;
+};
+
+export type NavigationGroup = {
+  /** `null` for the items at the top, which have no group title. */
+  readonly title: string | null;
+  readonly items: readonly NavigationItem[];
+};
+
+export const NAVIGATION: readonly NavigationGroup[] = [
+  {
+    title: null,
+    items: [
+      { label: 'Dashboard', href: routes.dashboard(), icon: House, permission: 'dashboard.view' },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      {
+        label: 'Admin users',
+        href: routes.adminUsers(),
+        icon: Users,
+        permission: 'admin-users.manage',
+      },
+      { label: 'Roles', href: routes.roles(), icon: ShieldCheck, permission: 'admin-users.manage' },
+    ],
+  },
+];
+
+/** The groups and items this admin may see: forbidden items go, and so does a group left empty. */
+export function visibleNavigation(
+  groups: readonly NavigationGroup[],
+  granted: readonly PermissionKey[],
+): NavigationGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => can(granted, item.permission)),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** True when the item is the current page or a page under it (`/system/roles/new` is under Roles). */
+export function isActiveItem(pathname: string, href: string): boolean {
+  if (href === '/') {
+    return pathname === '/';
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The item the page belongs to, for the breadcrumbs. */
+export function activeItem(
+  groups: readonly NavigationGroup[],
+  pathname: string,
+): NavigationItem | null {
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (isActiveItem(pathname, item.href)) {
+        return item;
+      }
+    }
+  }
+  return null;
+}

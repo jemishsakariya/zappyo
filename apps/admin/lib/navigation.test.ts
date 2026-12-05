@@ -1,0 +1,73 @@
+import { House, Tag, Users } from 'lucide-react';
+import { describe, expect, it } from 'vitest';
+
+import {
+  NAVIGATION,
+  activeItem,
+  isActiveItem,
+  visibleNavigation,
+  type NavigationGroup,
+} from './navigation';
+
+const GROUPS: NavigationGroup[] = [
+  {
+    title: null,
+    items: [{ label: 'Dashboard', href: '/', icon: House, permission: 'dashboard.view' }],
+  },
+  {
+    title: 'Catalogue',
+    items: [{ label: 'Tags', href: '/tags', icon: Tag, permission: 'tags.manage' }],
+  },
+  {
+    title: 'System',
+    items: [
+      {
+        label: 'Admin users',
+        href: '/system/admin-users',
+        icon: Users,
+        permission: 'admin-users.manage',
+      },
+      { label: 'Audit log', href: '/system/audit-log', icon: Users, permission: 'audit-logs.view' },
+    ],
+  },
+];
+
+describe('visibleNavigation', () => {
+  it('removes the items an admin may not see, and the groups left empty', () => {
+    const visible = visibleNavigation(GROUPS, ['dashboard.view', 'audit-logs.view']);
+    expect(visible.map((group) => group.title)).toEqual([null, 'System']);
+    expect(visible[1]?.items.map((item) => item.label)).toEqual(['Audit log']);
+  });
+
+  it('shows nothing to an admin with no permissions', () => {
+    expect(visibleNavigation(GROUPS, [])).toEqual([]);
+  });
+
+  it('gives the Phase 1 system items to admin-users.manage only', () => {
+    const labels = (permissions: Parameters<typeof visibleNavigation>[1]): string[] =>
+      visibleNavigation(NAVIGATION, permissions).flatMap((group) =>
+        group.items.map((item) => item.label),
+      );
+    expect(labels(['dashboard.view'])).toEqual(['Dashboard']);
+    expect(labels(['dashboard.view', 'admin-users.manage'])).toEqual([
+      'Dashboard',
+      'Admin users',
+      'Roles',
+    ]);
+  });
+});
+
+describe('isActiveItem and activeItem', () => {
+  it('matches the page and the pages under it, and the dashboard only at /', () => {
+    expect(isActiveItem('/system/admin-users', '/system/admin-users')).toBe(true);
+    expect(isActiveItem('/system/admin-users/new', '/system/admin-users')).toBe(true);
+    expect(isActiveItem('/system/admin-users-old', '/system/admin-users')).toBe(false);
+    expect(isActiveItem('/', '/')).toBe(true);
+    expect(isActiveItem('/tags', '/')).toBe(false);
+  });
+
+  it('finds the item a page belongs to', () => {
+    expect(activeItem(GROUPS, '/system/admin-users/abc')?.label).toBe('Admin users');
+    expect(activeItem(GROUPS, '/account')).toBeNull();
+  });
+});

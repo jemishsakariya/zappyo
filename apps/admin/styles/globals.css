@@ -9,6 +9,16 @@
 /* Classes used inside packages/ui components. */
 @source '../../../packages/ui/src';
 
+/*
+ * The panel's own screen widths (ui-ux.md section 13): `md` 768px, `lg` 1024px (the sidebar column
+ * appears), `xl` 1280px (the sidebar opens by default). The shared `tablet`, `desktop` and `wide` stay.
+ */
+@theme {
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+}
+
 @layer base {
   html {
     scrollbar-color: var(--line) var(--bg);

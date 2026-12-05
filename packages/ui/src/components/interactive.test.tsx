@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button.js';
 import { Dialog, DialogContent, DialogTrigger } from './dialog.js';
 import { FaqItem } from './faq-item.js';
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from './menu.js';
 import { TOAST_DURATION_MS, ToastProvider, useToast } from './toast.js';
 
 describe('FaqItem', () => {
@@ -116,5 +117,41 @@ describe('Toast', () => {
   it('refuses to work outside a provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<CopyButton />)).toThrow('useToast must be used inside a ToastProvider.');
+  });
+});
+
+describe('Menu', () => {
+  it('opens from its button, moves with the arrow keys, runs an item and returns focus', async () => {
+    const user = userEvent.setup();
+    const signOut = vi.fn();
+    render(
+      <Menu>
+        <MenuTrigger asChild>
+          <Button>Ada</Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuLabel>Ada · Super Admin</MenuLabel>
+          <MenuItem asChild>
+            <a href="/account">My account</a>
+          </MenuItem>
+          <MenuItem onSelect={signOut}>Sign out</MenuItem>
+        </MenuContent>
+      </Menu>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Ada' });
+    await user.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('Ada · Super Admin');
+    expect(screen.getByRole('menuitem', { name: 'My account' }).getAttribute('href')).toBe(
+      '/account',
+    );
+
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Sign out' }));
+    await user.keyboard('{Enter}');
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });
