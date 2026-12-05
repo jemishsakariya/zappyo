@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done |
 | **Area** | Admin panel |
 | **Depends on** | Root Phase 1 platform steps (monorepo, `packages/config`, `packages/ui`, `packages/validation`, Docker Compose). Backend Phase 1 (admin auth, sessions, two-factor, permissions, admin users and roles endpoints). |
 | **Last updated** | 2026-12-05 |
@@ -677,7 +677,8 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     in `apps/admin/tests/support/`, as [../testing.md](../testing.md) section 2 already says
     (`tests/e2e/` at the root is for journeys that cross to the public site, P1-PL-10). Firefox and WebKit
     are not installed in this environment, so the suite has not run on them yet: they run in CI on the main
-    branch from P1-PL-08, which also keeps the "pass in CI" box below open.
+    branch from P1-PL-08, which also keeps the "pass in CI" box below open. Update (P1-PL-11): they now
+    run there and pass, after the test fixes listed in the change log.
 
 ## Testing summary
 
@@ -691,8 +692,9 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 ## Definition of done
 
 - [x] All steps ticked (2026-12-05).
-- [ ] All tests listed above pass in CI. They pass locally (`pnpm check`; `pnpm --filter @zappyo/admin
-  test:e2e` on Desktop Chromium, 94 tests); CI, Firefox and WebKit arrive with P1-PL-08.
+- [x] All tests listed above pass in CI (2026-12-05): unit and component tests in the checks job; the
+  94 browser tests on Desktop Chromium for every change, and on Firefox and WebKit on `main` (P1-PL-08).
+  Running them on Firefox and WebKit first found test problems, fixed in P1-PL-11 (change log).
 - [x] Lint and type-check pass (`pnpm check`).
 - [x] kyp docs updated: [../folder-structure.md](../folder-structure.md), [../screens.md](../screens.md),
       [../security.md](../security.md) (final CSP values), [../README.md](../README.md) current-state line.
@@ -716,6 +718,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | Definition of done complete: the suite passes on Chromium, Firefox and WebKit in CI. Fixed in the tests for the other browsers (P1-PL-11): axe on Firefox goes through `tests/support/axe.ts`, which removes ARIA element reflection first because reading it crashes Playwright's Firefox 159; typing waits for hydration (`waitForHydration`); admin searches wait for their results (`searchAdminUsers`); the framing check and the sticky-header scroll no longer assume Chromium. **Phase 1 admin panel is done.** |
 | 2026-12-05 | P1-AD-21 done: the `signInAs` fixture, the Phase 1 role matrix (eight built-in roles, routes and API reads), axe on every Phase 1 screen in both themes, scenario 1 as one journey, and the headers check on every panel route. Every admin step is ticked; CI and Firefox/WebKit wait for P1-PL-08. |
 | 2026-12-05 | P1-AD-20 done: the welcome dashboard with the roles and a shortcut per allowed section (from the sidebar list). `/` opens for every signed-in admin in Phase 1; its numbers will need `dashboard.view`. |
 | 2026-12-05 | P1-AD-19 done: My account has the name, password, two-factor (now with new recovery codes) and signed-in sessions. Needed P1-BE-26 (`PATCH auth/profile`, `POST auth/sessions/end-others`). |

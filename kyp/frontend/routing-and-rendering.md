@@ -3,7 +3,9 @@
 Every public URL of Zappyo: how it is rendered, how it is cached, what data it needs, whether search engines
 may index it, and which phase builds it.
 
-> **Status:** target design. Nothing is built yet. Add a row here in the same commit that adds a route.
+> **Status:** being built. Built in Phase 1: the placeholder home `/`, the 404 and error pages, `/internal/health`,
+> `/internal/revalidate`, and `/internal/gallery` (development and tests only); the rest of the table is
+> planned for the phase shown. Add a row here in the same commit that adds a route.
 
 ## 1. Rendering modes
 

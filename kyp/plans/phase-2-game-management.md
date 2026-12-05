@@ -77,8 +77,11 @@ important phase: it delivers the core promise of the platform.
     `{gameKey}.games.localhost:8080` serves `games/{gameKey}/builds/{buildId}/…` from the games bucket, and
     `preview-{gameKey}.games.localhost:8080` does the same only after the API confirms the preview token.
     Apply the MIME type, `Content-Encoding`, cache and security headers from
-    [../deployment.md](../deployment.md) and [../security.md](../security.md).
-  - **Where:** `docker-compose.yml`, `infrastructure/proxy/`.
+    [../deployment.md](../deployment.md) and [../security.md](../security.md). Make `pnpm run setup`
+    (`scripts/src/setup/`) wait for ClamAV too, and add it to the worker's `/health/ready` and to
+    `pnpm docker:smoke` once the worker uses it, so CI (which starts services through the same Compose file
+    and setup) covers it.
+  - **Where:** `docker-compose.yml`, `infrastructure/proxy/`, `scripts/`.
   - **Depends on:** P2-PL-01; backend storage package from Phase 1.
   - **Done when:** a file placed by hand in the games bucket is served on its game host with the right
     headers, and a preview host answers `403` without a valid token.
@@ -164,3 +167,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: sanitize-html chosen (0015); candidate external game sites listed in the pipeline doc, not yet verified. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so scenario 15 is no longer blocked; games are served under `play.zappyo.games` (decision 0016). |
+| 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Scenarios go in `tests/e2e/scenarios/NN-<name>.spec.ts`, using `tests/e2e/fixtures/` (the admin panel's test-admin helpers through `@admin-tests/*`); `tests/e2e/playwright.config.ts` starts the API and the admin panel, so P2-PL-05 adds the website (and the local proxy) to it for the player scenarios. CI already runs every end-to-end project on every pull request, the coverage floors, the image smoke test and the secret scan; jobs get their services from `docker compose up` and `pnpm run setup`. P2-PL-03 now also extends setup, the worker readiness check and the smoke test for ClamAV. The P2-PL-01 review still runs at phase start. |

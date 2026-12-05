@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Nothing. This is the first phase |
 | **Last updated** | 2026-12-05 |
@@ -149,7 +149,7 @@ game features yet — this phase is the ground everything else stands on.
     `NODE_EXTRA_CA_CERTS` and the proxy variables through (`globalPassThroughEnv`). The CI build of the
     images comes with P1-PL-08.
 
-- [ ] **P1-PL-08 — CI pipeline**
+- [x] **P1-PL-08 — CI pipeline**
   - **Do:** A GitHub Actions workflow for pull requests: install, lint, type-check, unit tests, integration
     tests (with PostgreSQL, Redis and Garage as services), build, dependency audit and secret scan. Use
     Turborepo caching.
@@ -158,6 +158,23 @@ game features yet — this phase is the ground everything else stands on.
   - **Done when:** a pull request shows all checks, and a failing test blocks the merge.
   - **Tests:** open a test pull request with a deliberate lint error and confirm CI fails; fix it and
     confirm CI passes.
+  - **Built (2026-12-05):** `.github/workflows/ci.yml` runs on every pull request, every push to `main` and
+    on demand, with the shared steps `.github/actions/setup` (Node from `.nvmrc`, pnpm through Corepack,
+    the pnpm store cache, `pnpm install --frozen-lockfile`, `.env` from `.env.example`) and
+    `.github/actions/services` (`docker compose up -d --wait`, then `pnpm run setup`). Jobs, in parallel:
+    checks (`pnpm format:check`, then lint, type-check, unit tests and build through Turborepo with its
+    cache kept by `actions/cache`); integration (setup again, `pnpm test:integration`, `pnpm
+    test:coverage`); browser tests (admin panel and website on Chromium; the end-to-end scenarios on
+    every browser and phone; on `main` only, the admin panel on Firefox and WebKit); Docker images
+    (`pnpm docker:smoke`); and security (`pnpm audit --audit-level=high` and gitleaks over the whole
+    history). Choices in [decision 0020](../decisions/0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md).
+    The audit found a high advisory in `effect` (pinned by Prisma 7.10.1), fixed with an `overrides`
+    entry; gitleaks' three findings were test values, listed in `.gitleaksignore`. **Plan change:** the
+    lint test ran on a branch through "Run workflow" instead of a test pull request (opening one is the
+    owner's call): a deliberate `eqeqeq` error failed the checks job, and the fix passed it. Every job
+    passes on `main`. Making a red check block the merge is a repository setting only the owner can
+    turn on (Blocked items below). Running the admin panel on Firefox and WebKit found browser
+    differences in the tests (P1-PL-11), all fixed.
 
 - [x] **P1-PL-09 — One-command setup**
   - **Do:** Implement `pnpm setup`: wait for services, create buckets, run migrations, run the seed. Make it
@@ -177,7 +194,7 @@ game features yet — this phase is the ground everything else stands on.
     shared services step runs `pnpm run setup` for every job that needs the services, and the integration
     job runs it a second time.
 
-- [ ] **P1-PL-10 — End-to-end test setup and scenario 1**
+- [x] **P1-PL-10 — End-to-end test setup and scenario 1**
   - **Do:** Set up Playwright in `tests/e2e` with desktop and mobile projects, a helper that starts the
     system, and test-data helpers (create an admin with a known TOTP secret). Write scenario 1: an admin
     logs in with password and two-factor and reaches the dashboard shell; a wrong code is refused; a user
@@ -186,8 +203,18 @@ game features yet — this phase is the ground everything else stands on.
   - **Depends on:** backend auth steps, admin panel login steps.
   - **Done when:** the scenario passes locally and in CI on Chromium, Firefox and WebKit.
   - **Tests:** end-to-end scenario 1 from [../testing.md](../testing.md).
+  - **Built (2026-12-05):** the package `@zappyo/e2e` in `tests/e2e/` with Desktop Chromium, Firefox and
+    WebKit, Phone Chromium (Pixel 7) and Phone WebKit (iPhone 15). Its config starts the API and a
+    production build of the admin panel on the test ports (4101, 3101). Test admins come from the admin
+    panel's own helpers, re-exported in `tests/e2e/fixtures/` through the `@admin-tests/*` path, so there
+    is one way to make one. Scenario 1 (`scenarios/01-admin-logs-in.spec.ts`): password and two-factor
+    with a wrong password and a wrong code refused first; password only when two-factor is off; a
+    Content Manager sent to `/no-access` from Admin users, and the API answering `403 FORBIDDEN` to the
+    same session. 15 tests pass on all five projects, in CI and locally. The website joins the
+    config with the first scenario that needs it. The same step added `pnpm test:coverage` and the
+    coverage floors ([../testing.md](../testing.md) section 10).
 
-- [ ] **P1-PL-11 — Phase review and kyp update**
+- [x] **P1-PL-11 — Phase review and kyp update**
   - **Do:** Verify every command in [../getting-started.md](../getting-started.md) and replace its status
     notice with the verification date. Update the "Current state" line in [../README.md](../README.md), the
     roadmap in [README.md](./README.md), and [../folder-structure.md](../folder-structure.md) if reality
@@ -197,6 +224,22 @@ game features yet — this phase is the ground everything else stands on.
   - **Done when:** `kyp` matches the code, and Phase 2 plans carry a "reviewed" line in their change logs.
   - **Tests:** a second person (or a fresh session) follows `getting-started.md` on a clean machine
     without help.
+  - **Built (2026-12-05):** a fresh clone followed `getting-started.md` exactly and reached the admin
+    sign-in page, with the API, website and worker reporting ready; every command in the file was run,
+    and its notice now gives that date. The "Current state" lines, the roadmap, the area READMEs and the
+    status notices that still said "nothing built" were brought up to date, as was
+    [../folder-structure.md](../folder-structure.md). The four Phase 2 plans were reviewed against the
+    code and each has a "Reviewed" line; P2-PL-03 now also extends setup, the worker's ready check and
+    the image smoke test for ClamAV. The website shell was compared with the prototype side by side.
+    **Found and fixed:** the admin panel's own tests had never run on Firefox and WebKit, which
+    [../adminpanel/testing.md](../adminpanel/testing.md) asks for on `main`. A CI job now runs them, and
+    20 failures were fixed, all in the tests. Firefox: Playwright's Firefox 159 crashes the page when
+    axe reads `ariaLabelledByElements`, so `tests/support/axe.ts` removes those properties on Firefox
+    before each scan and axe reads the attributes; every rule still runs. WebKit: text typed before
+    React hydrated was lost, so the tests wait with `waitForHydration()`, and a search waits for its
+    results (`searchAdminUsers()`). Framing check: it now asserts what every browser shares (the panel's
+    assets never load in the frame), and proved it fails with the headers removed. Sticky header: it
+    now scrolls as far as the header is from the top. The suite passes on all three browsers, 282 tests, locally and in CI.
 
 ## Testing summary
 
@@ -209,12 +252,12 @@ game features yet — this phase is the ground everything else stands on.
 
 ## Exit criteria — Phase 1 is done when
 
-- [ ] All steps in this plan and the three area plans are ticked.
-- [ ] `pnpm dev` starts web, admin, API and worker from a clean clone after `pnpm setup`.
-- [ ] An admin can log in with password and two-factor; a route without the right permission is refused by the API.
-- [ ] The public site and the admin panel show their layout shells using the Zappyo design tokens, in dark and light themes.
-- [ ] CI runs lint, type-check, unit, integration and build on every pull request, and end-to-end scenario 1 passes.
-- [ ] `getting-started.md` is verified; the roadmap and "Current state" are updated.
+- [x] All steps in this plan and the three area plans are ticked.
+- [x] `pnpm dev` starts web, admin, API and worker from a clean clone after `pnpm run setup` (2026-12-05).
+- [x] An admin can log in with password and two-factor; a route without the right permission is refused by the API (scenario 1).
+- [x] The public site and the admin panel show their layout shells using the Zappyo design tokens, in dark and light themes.
+- [x] CI runs lint, type-check, unit, integration and build on every pull request, and end-to-end scenario 1 passes.
+- [x] `getting-started.md` is verified; the roadmap and "Current state" are updated.
 
 ## Docs to update when this plan is finished
 
@@ -226,6 +269,7 @@ game features yet — this phase is the ground everything else stands on.
 
 | Step | Waiting for | Since |
 |---|---|---|
+| P1-PL-08 (merge blocking only) | The owner turns on a branch rule for `main` that requires the CI checks (GitHub: Settings → Branches, or Rules). CI itself runs and reports; until then a red check warns but does not stop a merge. Not needed to start Phase 2. | 2026-12-05 |
 
 ## Change log
 
@@ -234,6 +278,9 @@ game features yet — this phase is the ground everything else stands on.
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: all proposed decisions accepted, Nginx chosen (0014). No step ticked; development has not started. |
 | 2026-12-05 | Development started. P1-PL-01 to P1-PL-06 done: no `Proposed` decisions remain; Prisma 8 is still a release candidate, so Prisma 7.10.1 is chosen; versions recorded in tech-stack.md. Monorepo skeleton, `packages/config` (tsconfig, ESLint with boundary rules and tests, Prettier, Vitest base), `packages/utilities` (slug, date, `assertNever`), Lefthook hooks, Docker Compose (PostgreSQL 18, Valkey 9.2, Garage v2.6.0) with an idempotent Garage bootstrap and a services smoke test. New decisions [0017](../decisions/0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) and [0018](../decisions/0018-lefthook-and-tsx-for-developer-tooling.md). Valkey and Garage bind to IPv4 because many Docker installs have no IPv6. App-specific variables are added to `.env.example` by the step that first reads them. |
+| 2026-12-05 | P1-PL-11 done, and **Phase 1 is done**. `getting-started.md` verified from a fresh clone; status lines, roadmap and notices updated; Phase 2 plans reviewed. The admin panel's tests now run on Firefox and WebKit on `main`; the 20 failures that showed were test problems (a Firefox crash in axe, typing before hydration in WebKit, a Chromium-only framing check, a scroll distance), all fixed. Merge blocking waits for the owner's branch rule. |
+| 2026-12-05 | P1-PL-10 done: `tests/e2e` (`@zappyo/e2e`) with five browser and phone projects, the system started by the config, the admin panel's test-admin helpers reused, and scenario 1; 15 tests pass in CI on every project. Coverage floors added (`pnpm test:coverage`). |
+| 2026-12-05 | P1-PL-08 done: GitHub Actions CI with checks, integration and coverage, browser tests, image smoke test, dependency audit and secret scan ([0020](../decisions/0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md)). Lint failure proved on a branch run. Merge blocking is the owner's setting (Blocked items). |
 | 2026-12-05 | P1-PL-09 done: `pnpm run setup` (wait for the services, Prisma client, storage, migrations, seed), safe to run again, used by CI. New root command `pnpm db:generate`. |
 | 2026-12-05 | P1-PL-07 done: multi-stage Dockerfiles for web, admin, API and worker (non-root, health checks), `.dockerignore`, the worker status server and `pnpm docker:smoke`. Admin HSTS moved from `next.config.ts` to `proxy.ts` so the image is the same in every environment. |
 | 2026-12-05 | Owner change: admin two-factor is optional and off by default, turned on from My account ([0019](../decisions/0019-optional-admin-two-factor.md)); backend P1-BE-24 and admin panel P1-AD-22. |

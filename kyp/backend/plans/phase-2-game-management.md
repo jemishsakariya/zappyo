@@ -322,7 +322,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 - [ ] All steps ticked.
 - [ ] All tests listed above pass in CI.
 - [ ] Lint and type-check pass.
-- [ ] ZIP safety, token and safe-fetch code meet the security coverage target.
+- [ ] ZIP safety, token and safe-fetch code meet the security coverage target: add their folders to the 95%
+  floors in `apps/worker/vitest.coverage.config.ts` and `apps/api/vitest.coverage.config.ts` (built in
+  P1-PL-08; `pnpm test:coverage`, run by CI).
 - [ ] The real-build table in [../game-pipeline.md](../game-pipeline.md) is filled for every engine we claim.
 - [ ] kyp docs updated (list below).
 
@@ -346,3 +348,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so P2-BE-22 is no longer blocked; the automatic header check still runs. |
+| 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The paths fit the code: new jobs are `defineJob` definitions registered in `apps/worker/src/jobs.ts`, in folders beside `maintenance/`; settings groups go in `packages/validation/src/settings/`. The coverage line in the definition of done now names the config files that enforce it. The P2-PL-01 review still runs at phase start. |

@@ -4,7 +4,8 @@ What we test, with which tool, and when. Area detail:
 [backend/testing.md](./backend/testing.md), [frontend/testing.md](./frontend/testing.md),
 [adminpanel/testing.md](./adminpanel/testing.md).
 
-> **Status:** target design. The test setup is created in Phase 1.
+> **Status:** in use since Phase 1 (finished 2026-12-05). Sections 6, 8 and 10 say what is built: the
+> end-to-end scenarios, CI and the coverage floors.
 
 ## 1. Principles
 
@@ -132,6 +133,14 @@ there is one way to make one. `pnpm test:e2e` runs every project; CI runs them o
 | Before a release | Everything, plus performance and security checks |
 
 A pull request cannot merge with a failing check.
+
+As built (P1-PL-08, `.github/workflows/ci.yml`): every pull request and push to `main` runs format, lint,
+type-check, unit tests and build; integration tests and the coverage floors; the admin panel's and the
+website's browser tests on Chromium; the end-to-end scenarios on every browser and phone project; the Docker
+image smoke test; and the dependency audit and secret scan. On `main` the admin panel's tests also run on
+Firefox and WebKit. The nightly run, and the website's own tests on the other browsers, come with P8-PL-11.
+Blocking a merge on a red check needs a branch rule on `main`, which only the owner can turn on
+([plans/phase-1-foundation.md](./plans/phase-1-foundation.md), Blocked items).
 
 ## 9. Writing a good test
 

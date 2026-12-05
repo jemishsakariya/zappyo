@@ -4,12 +4,13 @@
  * sessions" does the same without a new password. A new name shows in the account menu at once. Axe finds
  * nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { randomBytes } from 'node:crypto';
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi, type TestAdmin } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
+import { waitForHydration } from './support/hydration';
 
 /** A second browser for the same admin: its own cookies, signed in through the API. */
 async function secondBrowser(
@@ -68,6 +69,7 @@ test('changing the password signs out the other browser and keeps this one', asy
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
   const name = page.getByLabel('Name (required)');
+  await waitForHydration(name);
   await name.fill('Renamed After Password');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Name saved')).toBeVisible();

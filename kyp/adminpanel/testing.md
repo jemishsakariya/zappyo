@@ -3,8 +3,8 @@
 How we test `apps/admin`. Project-wide testing rules and tools are in [../testing.md](../testing.md). This
 file adds what is specific to the admin panel.
 
-> **Status:** target strategy. No tests exist yet. Every plan step in [plans/](./plans/README.md) lists the
-> tests it must add.
+> **Status:** in use since Phase 1: unit, component and browser tests (section 2), run in CI. Every plan
+> step in [plans/](./plans/README.md) lists the tests it must add.
 
 ## 1. Tools
 
@@ -65,7 +65,7 @@ They prove whole journeys with real services.
   `apps/admin/tests/*.spec.ts`, the same way the website keeps its own in `apps/web/tests/`. They run with
   `pnpm --filter @zappyo/admin test:e2e` against a production build of the admin panel on port 3101 and the
   real API (`apps/admin/playwright.config.ts`). Pull requests run Desktop Chromium; Firefox and WebKit run
-  on the main branch.
+  on the main branch (CI job "Browser tests (admin, Firefox and WebKit)").
 - **Test admins** come from `apps/admin/tests/support/admin-accounts.ts`: `createTestAdmin({ roles,
   twoFactor })` writes the admin row and an invite to PostgreSQL the way the seed does, then sets the
   password through the real API. Like a real new admin, it has two-factor off; with `twoFactor: true` it
@@ -79,6 +79,17 @@ They prove whole journeys with real services.
   `setTheme` and `axeViolations` for the accessibility scans. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
+- **Three rules keep the tests the same on every browser** (learned when Firefox and WebKit first ran,
+  P1-PL-11):
+  - Build axe scans with `AxeBuilder` from `tests/support/axe.ts`, never from `@axe-core/playwright`
+    directly. On Firefox it removes ARIA element reflection (`ariaLabelledByElements` and the like)
+    before the scan, because reading it crashes Playwright's Firefox 159; axe then reads the `aria-*`
+    attributes and runs every rule.
+  - Before typing on a page that was just loaded (not reached by a click inside the panel), call
+    `waitForHydration(field)` from `tests/support/hydration.ts`. Text typed before React hydrates stays
+    in the box but never reaches the form, which WebKit shows often.
+  - After a search, wait for its result before clicking a row (`searchAdminUsers()` in
+    `tests/support/admin-users-list.ts` does both for the admin users table).
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
   re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both.

@@ -2,7 +2,6 @@
  * P1-AD-06: the two-factor step against the real API. A correct code from the app reaches the page named in
  * `next`; a recovery code works once and the screen says how many are left; a wrong code shows the message.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -11,6 +10,8 @@ import {
   upcomingTotpCode,
   type TestAdmin,
 } from './support/admin-accounts';
+
+import { AxeBuilder } from './support/axe';
 
 /** Signs in with the password and waits for the two-factor step. */
 async function passPasswordStep(page: Page, admin: TestAdmin, next?: string): Promise<void> {

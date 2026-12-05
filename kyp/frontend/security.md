@@ -3,7 +3,9 @@
 Security rules for the public website and the frontend packages. The project-wide threat model and server
 protections are in [../security.md](../security.md); this file covers what the frontend itself must do.
 
-> **Status:** target design. The rules apply from the first line of code. The security review is in Phase 8.
+> **Status:** the rules apply from the first line of code. Built in Phase 1: the security headers and the
+> CSP builder with a per-request nonce (`apps/web/lib/security-headers.ts`, `proxy.ts`), report-only until
+> it enforces (section 3). The security review is in Phase 8.
 
 ## 1. What we protect against
 

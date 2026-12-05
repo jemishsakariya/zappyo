@@ -14,7 +14,7 @@ Update the status column whenever a plan changes state.
 
 | Phase | Plan | What the admin panel gains | Status |
 |---|---|---|---|
-| 1 | [Foundation](./phase-1-foundation.md) | The app, the layout shell, login with two-factor, guards, permission helper, API client, table/form/dialog building blocks, admin users and roles | In progress |
+| 1 | [Foundation](./phase-1-foundation.md) | The app, the layout shell, login with two-factor, guards, permission helper, API client, table/form/dialog building blocks, admin users and roles | Done |
 | 2 | [Universal Game Management](./phase-2-game-management.md) | Categories, tags, media library, games list and editor, upload, processing status, preview, build history, activate and rollback | Not started |
 | 3 | [Public Gaming Experience](./phase-3-public-experience.md) | Homepage sections, collections, featured and ordering controls that drive the public site | Not started |
 | 4 | [SEO and CMS](./phase-4-seo-cms.md) | SEO settings and tabs, redirects, robots, reports, CMS pages with revisions, blog, FAQs, navigation | Not started |

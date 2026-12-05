@@ -4,7 +4,10 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 
 > **Status:** this is the target structure. Folders are created in the phase that first needs them — never
 > create empty folders "for later". Update this file whenever a folder, app or package is added, renamed or
-> removed.
+> removed. Checked against the repository on 2026-12-05 (end of Phase 1): everything below exists except
+> `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers`, `infrastructure/proxy`,
+> `infrastructure/backup`, `tests/load`, `tests/fixtures` and `docker-compose.prod.yml`, which come with
+> the phases that need them.
 
 ## Top level
 
@@ -44,10 +47,12 @@ zappyo/
 │                            commit-message check, the Docker image smoke test. Entry files at the
 │                            top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
-├── .github/workflows/       CI/CD pipelines
+├── .github/workflows/       CI/CD pipelines (ci.yml); .github/actions/ holds the shared setup steps
 ├── docker-compose.yml       Local development services
 ├── docker-compose.prod.yml  Production stack
 ├── .env.example             Every environment variable, with a comment, no real secrets
+├── .dockerignore            What never enters a Docker build context (.git, .env files, build output)
+├── .gitleaks.toml           Secret-scan config; .gitleaksignore lists checked false positives
 ├── turbo.json               Turborepo task pipeline
 ├── pnpm-workspace.yaml      Workspace and version catalog
 ├── package.json             Root scripts

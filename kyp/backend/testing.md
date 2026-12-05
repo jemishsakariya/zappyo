@@ -4,8 +4,9 @@ How the backend is tested. It adds detail to [../testing.md](../testing.md). Too
 integration tests, **Playwright** for end-to-end tests (those live in `tests/e2e` and are described in the
 root doc).
 
-> **Status:** planned. The test setup is built in Phase 1. The commands below become real then; update this
-> file if a script name changes.
+> **Status:** built in Phase 1 and verified on 2026-12-05: the commands below are real, CI runs them
+> (`.github/workflows/ci.yml`), and the coverage floors of section 5 are enforced. Update this file if a
+> script name changes.
 
 ## 1. Two kinds of backend test
 

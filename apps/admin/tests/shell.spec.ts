@@ -4,10 +4,10 @@
  * the menu button survives a reload with no flash; the skip link and the menus work from the keyboard;
  * nothing scrolls sideways on a phone; and axe finds nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
 
 const SIDEBAR_OPEN_PX = 248;
 const SIDEBAR_RAIL_PX = 64;

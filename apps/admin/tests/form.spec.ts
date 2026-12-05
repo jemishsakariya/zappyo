@@ -4,10 +4,11 @@
  * stale-update dialog; the unsaved-changes guard asks before a link throws changes away; axe finds
  * nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
+import { waitForHydration } from './support/hydration';
 
 async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() =>
@@ -24,7 +25,7 @@ function sampleForm(page: Page) {
   return page.getByRole('form', { name: 'Sample game' });
 }
 
-/** Types a title, waits until the form has noticed (so the page is hydrated), then picks the answer. */
+/** Types a title, waits until the form has noticed, then picks the answer. */
 async function changeTitleAndPretend(page: Page, title: string, answer: string): Promise<void> {
   const form = sampleForm(page);
   await form.getByLabel('Title (required)').fill(title);
@@ -38,6 +39,7 @@ test.beforeEach(async ({ context, page }) => {
   await signInThroughApi(context, await createTestAdmin());
   await page.goto('/internal/gallery');
   await expect(sampleForm(page)).toBeVisible();
+  await waitForHydration(sampleForm(page).getByLabel('Title (required)'));
 });
 
 test('Ctrl + S saves, and Save stays off until something changes', async ({ page }) => {

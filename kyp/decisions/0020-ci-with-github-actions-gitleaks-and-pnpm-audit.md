@@ -16,8 +16,10 @@ Step P1-PL-08 asks for a pull-request pipeline with a dependency audit and a sec
 ## Decision
 
 1. **GitHub Actions** runs CI (`.github/workflows/ci.yml`) on every pull request and every push to `main`.
-   Five jobs run in parallel: checks (format, lint, type-check, unit tests, build), integration tests,
-   browser tests (admin and website, Chromium), Docker images (`pnpm docker:smoke`), and security.
+   The jobs run in parallel: checks (format, lint, type-check, unit tests, build), integration tests
+   (with the coverage floors), browser tests (admin panel and website on Chromium, the end-to-end
+   scenarios on every browser and phone, and on `main` the admin panel on Firefox and WebKit), Docker
+   images (`pnpm docker:smoke`), and security.
    Jobs that need PostgreSQL, Valkey and Garage start them from the same `docker-compose.yml` developers
    use, through the shared step `.github/actions/services`.
 2. **`pnpm audit --audit-level=high`** is the dependency audit. A high or critical advisory fails CI. When
@@ -50,8 +52,9 @@ Step P1-PL-08 asks for a pull-request pipeline with a dependency audit and a sec
 - A new advisory can turn CI red without a code change. Fix it the same day (update, or an override).
 - Merging is blocked by a red check only when `main` has a branch rule that requires the CI checks. That
   is a repository setting the owner turns on (Settings, Branches).
-- The browser tests run on Chromium for pull requests; Firefox and WebKit come with the root end-to-end
-  tests (P1-PL-10).
+- Pull requests run the browser tests on Chromium, plus the end-to-end scenarios on every browser and
+  phone. The admin panel's own tests run on Firefox and WebKit on `main`, so a browser difference can
+  show there after the merge; fix it the same day.
 
 ## When to revisit
 

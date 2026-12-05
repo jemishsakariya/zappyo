@@ -3,7 +3,6 @@
  * password from the emailed link, signs in and turns two-factor on; the account actions ask first and
  * report back; your own account offers no actions; axe finds nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { randomBytes } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
@@ -15,6 +14,9 @@ import {
   signInThroughApi,
   totpCode,
 } from './support/admin-accounts';
+
+import { searchAdminUsers } from './support/admin-users-list';
+import { AxeBuilder } from './support/axe';
 
 async function waitForTransitions(page: Page): Promise<void> {
   await page.waitForFunction(() =>
@@ -114,7 +116,7 @@ test('the account actions ask first and report back; disable and enable change t
   const target = await createTestAdmin({ roles: ['game-manager'] });
 
   await page.goto('/system/admin-users');
-  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(target.email);
+  await searchAdminUsers(page, target.email);
   const link = page.getByRole('link', { name: target.displayName });
   await expect(link).toBeVisible();
   await link.click();
@@ -149,7 +151,7 @@ test('your own account offers no actions, and both screens pass axe in both them
   const me = await createTestAdmin();
   await signInThroughApi(context, me);
   await page.goto('/system/admin-users');
-  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(me.email);
+  await searchAdminUsers(page, me.email);
   await expect(page.getByRole('link', { name: me.displayName })).toBeVisible();
   for (const theme of ['dark', 'light']) {
     await page.evaluate((value) => {

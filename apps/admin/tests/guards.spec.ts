@@ -3,7 +3,6 @@
  * a signed-out visit returns to the page after sign-in; a session still waiting for the two-factor code
  * only reaches that step; sign-out ends the session and the Back button cannot show panel data again.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -13,6 +12,8 @@ import {
   upcomingTotpCode,
   type TestAdmin,
 } from './support/admin-accounts';
+
+import { AxeBuilder } from './support/axe';
 
 async function signInWithForm(page: Page, admin: TestAdmin): Promise<void> {
   await page.getByLabel('Email').fill(admin.email);

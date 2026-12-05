@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — every step done; waiting for CI (P1-PL-08) and the phase review (P1-PL-11) |
+| **Status** | Done |
 | **Area** | Frontend |
 | **Depends on** | Platform steps of [the Phase 1 overview](../../plans/phase-1-foundation.md) (monorepo, tooling, Docker). Backend Phase 1 for the health and public settings resources. (The navigation resource, `GET /v1/navigation`, is backend Phase 4: see the note under P1-FE-06.) |
 | **Last updated** | 2026-12-05 |
@@ -427,10 +427,19 @@ a typed API client, and proper not-found and error pages. No game features yet.
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI. (They pass locally on Desktop and Phone Chromium; CI is P1-PL-08.)
+- [x] All tests listed above pass in CI (2026-12-05): unit and component tests in the checks job, the
+  Playwright flows on Desktop and Phone Chromium in the website job (P1-PL-08). The other browser and phone
+  projects run nightly and before release (section 4 of [../testing.md](../testing.md), P8-PL-11).
 - [x] Lint and type-check pass.
-- [ ] The shell looks like the prototype in dark and is correct in light.
-- [ ] kyp docs updated (see below).
+- [x] The shell looks like the prototype in dark and is correct in light. Checked side by side at 1440×900
+  on 2026-12-05 (P1-PL-11) against `prototype/screenshots/home.png`: same header order (menu, logo,
+  search, favorites), the 232px sidebar with the same five main links and active style, and the footer
+  columns. Expected differences: the owner's logo and the purple brand colours (FE-0008); a theme toggle
+  where the prototype has "Log in" (registration is off); no category list yet (no categories until
+  Phase 2); the search box sits a little further left because the logo is narrower. Light theme checked
+  the same way.
+- [x] kyp docs updated (see below), each with the step that changed it, and the status lines at the phase
+  review (P1-PL-11).
 
 ## Docs to update when this plan is finished
 
@@ -453,6 +462,7 @@ a typed API client, and proper not-found and error pages. No game features yet.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Definition of done complete: the tests pass in CI (P1-PL-08), the shell was compared with the prototype, the docs are current. **Phase 1 website is done.** |
 | 2026-12-05 | P1-FE-12 done: 404, error and global error pages, placeholder home, noindex outside production. Plan change: no route-level `loading.tsx` (FE-0013). All frontend steps are done; the definition of done waits for CI (P1-PL-08) and the phase review (P1-PL-11). |
 | 2026-12-05 | P1-FE-11 done: the site shell with the fixed default menus. Sidebar categories move to P3-FE-06; "Log in" waits for the registration setting (P3-FE-15). |
 | 2026-12-05 | P1-FE-10 fix: Radix dialog `<style>` elements carry the nonce (`StyleNonce`, `get-nonce`). |

@@ -14,7 +14,7 @@ The detailed frontend steps for each of the 8 phases.
 
 | Phase | Name | Plan | Main frontend result | Status |
 |---|---|---|---|---|
-| 1 | Foundation | [phase-1-foundation.md](./phase-1-foundation.md) | App skeleton, tokens, base components, shell, theme, API client | In progress (all steps done; CI and phase review left) |
+| 1 | Foundation | [phase-1-foundation.md](./phase-1-foundation.md) | App skeleton, tokens, base components, shell, theme, API client | Done |
 | 2 | Universal Game Management | [phase-2-game-management.md](./phase-2-game-management.md) | Player core, adapters, SDK v1, minimal game page with real builds | Not started |
 | 3 | Public Gaming Experience | [phase-3-public-experience.md](./phase-3-public-experience.md) | Home, lists, full game page, search, favorites, recently played, accounts | Not started |
 | 4 | SEO and CMS | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | Metadata, sitemaps, structured data, CMS pages, blog, FAQ, dynamic navigation | Not started |

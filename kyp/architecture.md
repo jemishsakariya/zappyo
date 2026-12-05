@@ -3,7 +3,9 @@
 How the parts of Zappyo fit together. Read [project-understanding.md](./project-understanding.md) first for
 *what* the system does; this file explains *how* it is arranged.
 
-> **Status:** target design. Nothing is built yet. Update this file when the real system differs.
+> **Status:** target design, partly built. Phase 1 (finished 2026-12-05) built the four apps, the shared
+> packages and the local Docker services; game hosting and its proxy arrive in Phase 2 and production hosting
+> in Phase 8. Update this file when the real system differs.
 
 ## 1. The big picture
 

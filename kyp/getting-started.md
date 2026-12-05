@@ -2,13 +2,9 @@
 
 How to run Zappyo on your own machine.
 
-> **Status — read this first:** Phase 1 ([plan](./plans/phase-1-foundation.md)) is being built. Verified on
-> 2026-12-05: `pnpm install`, `cp .env.example .env`, `docker compose up -d --wait`, `pnpm storage:bootstrap`,
-> `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm check`,
-> `pnpm format`, `pnpm db:deploy`, `pnpm db:seed` (nothing to seed yet), and `pnpm --filter @zappyo/api dev`
-> (API on port 4000, Swagger UI at `/docs`). Not working yet: `pnpm run setup`, `pnpm dev` for all apps and
-> `pnpm test:e2e` — they arrive with the other apps in later Phase 1 steps. When Phase 1 is finished this notice is
-> replaced with the date every command was last verified (step P1-PL-11).
+> **Last verified: 2026-12-05** (end of Phase 1, step P1-PL-11). Every command in this file was run that
+> day, and a fresh clone reached the admin sign-in page by following sections 3 to 7 exactly. Re-check a
+> command and change this date whenever you change it.
 
 ## 1. Before you write code
 
@@ -24,7 +20,7 @@ How to run Zappyo on your own machine.
 |---|---|---|
 | Node.js | 24 LTS | Runs every app |
 | pnpm | Latest 10.x (through Corepack) | Package manager for the monorepo |
-| Docker with Docker Compose | Recent | Runs PostgreSQL, Redis, Garage and ClamAV locally |
+| Docker with Docker Compose | Recent | Runs PostgreSQL, Valkey (Redis) and Garage locally; ClamAV and the local proxy join in Phase 2 (P2-PL-03) |
 | Git | Recent | Version control |
 
 Nothing else is installed globally. PostgreSQL, Redis and Garage run in Docker, so your machine stays clean
@@ -105,10 +101,11 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | Redis (Valkey) | `localhost:6379` |
 | Garage (S3 API) | `http://localhost:3900` |
 | Garage (admin API, local only) | `http://localhost:3903` |
-| Local game hosts | `http://{gameKey}.games.localhost:8080` — served by the local proxy so each game gets its own origin, like production |
+| Local game hosts | `http://{gameKey}.games.localhost:8080` — served by the local proxy so each game gets its own origin, like production. The proxy arrives with P2-PL-03; until then nothing answers on 8080 |
 
 In development, each Next.js app forwards `/api/*` to the API, exactly as the reverse proxy does in
-production. Browser code always calls `/api/...`.
+production (the admin panel only while `ADMIN_API_REWRITE=true`, as in `.env.example`). Browser code always
+calls `/api/...`.
 
 ## 6. Environment variables
 
@@ -116,8 +113,9 @@ production. Browser code always calls `/api/...`.
 - Copy it to `.env` and adjust if needed. `.env` is never committed.
 - Each app validates its variables when it starts. If one is missing or wrong, the app stops and tells you
   which one.
-- Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `ENCRYPTION_*`, `SESSION_*`, `SMTP_*`, `WEB_*`,
-  `ADMIN_*`, `API_*`, `SEED_*`, `GAME_DOMAIN*`, and `GARAGE_*` (local Garage administration only).
+- Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `ENCRYPTION_*`, `SMTP_*`, `EMAIL_*`, `WEB_*`,
+  `ADMIN_*`, `API_*`, `WORKER_*`, `LOG_*`, `REVALIDATE_*`, `SEED_*`, `GAME_DOMAIN*`, `GARAGE_*` (local Garage
+  administration only) and `DOCKER_BUILD_EXTRA_CA` (the image smoke test only).
 - Each step that adds a variable adds it to `.env.example` in the same commit.
 - Everything about file storage — endpoint, credentials, bucket names and public base URLs — is set here and
   nowhere else. The full list is in [backend/storage.md](./backend/storage.md).
@@ -127,8 +125,7 @@ production. Browser code always calls `/api/...`.
 `pnpm db:seed` creates one Super Admin from `SEED_ADMIN_EMAIL` in `.env` and prints a one-time link
 (`http://localhost:3001/reset-password?token=…`, valid 72 hours). No password is stored anywhere in code.
 Open the link to choose a password, then sign in with the email and password. Two-factor is off by default;
-turn it on under My account (decision 0019). Running the seed again prints a fresh link until the password is set. (The API behind
-the link is built; the admin panel page arrives with P1-AD-10.)
+turn it on under My account (decision 0019). Running the seed again prints a fresh link until the password is set.
 
 Emails: with `SMTP_HOST` empty (the default in development), the worker writes each email, with its link, to
 its log instead of sending it. Start the worker (`pnpm dev` starts it with the rest) to see invite and reset
@@ -154,4 +151,8 @@ Add an entry here whenever you lose time on a setup problem, so the next person 
 | `pnpm setup` prints pnpm's own setup message | Use `pnpm run setup`. `pnpm setup` is a built-in pnpm command |
 | `docker compose up` says "Copy .env.example to .env first" | Run `cp .env.example .env`; Compose reads the Garage secrets from it |
 | Garage stops at start with "Address family not supported by protocol" | Your Docker has no IPv6. `infrastructure/garage/garage.toml` already binds IPv4 (`0.0.0.0`); check you did not change it |
+| `pnpm docker:smoke` or a Docker build fails with a certificate error | Your network re-signs TLS. Set `DOCKER_BUILD_EXTRA_CA` in `.env` to its certificate file; it is used for downloads only |
+| `playwright install firefox webkit` fails to download | Your network blocks Playwright's download host. Run the Chromium projects (`-- --project="Desktop Chromium"`); CI runs every browser |
+| A browser test types into a field, but the form does not notice (mostly WebKit) | The page had not hydrated yet. Call `waitForHydration(field)` first ([adminpanel/testing.md](./adminpanel/testing.md) section 2) |
+| The phone gallery screenshots fail by about 2% | You run a Chromium that is not Playwright's own (`PLAYWRIGHT_CHROMIUM_PATH`). See [frontend/testing.md](./frontend/testing.md) |
 | The bootstrap says the key exists "with a different secret" | `.env` changed after Garage was first prepared. Put the old secret back, or run `docker compose down -v` (deletes all local data) and start again |

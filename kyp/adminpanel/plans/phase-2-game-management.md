@@ -268,7 +268,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Do:** Add the admin-driven scenarios from [../testing.md](../testing.md): 2, 3, 4, 5, 6, 7, 9, 10,
     11–12 (admin half), 13, 14, 15, 21, 22. Extend the role matrix with the Phase 2 routes. Accessibility
     scan of every new screen.
-  - **Where:** `tests/e2e/admin/`, `tests/fixtures/`
+  - **Where:** `tests/e2e/scenarios/` (one file per scenario), `tests/e2e/fixtures/`, `tests/fixtures/`;
+    the role matrix in `apps/admin/tests/role-matrix.spec.ts`
   - **Depends on:** all steps above; real test builds in `tests/fixtures/`.
   - **Done when:** the suite passes in CI with real Unity WebGL, Phaser and HTML5 Canvas builds and an
     authorised external URL.
@@ -312,3 +313,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0006 accepted; only the production game domain is still open. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: games are served under `play.zappyo.games` (decision 0016), so P2-AD-19 is no longer blocked and its test also covers a request from the previewed game to the admin API; embedding permission for the external sites is confirmed, so scenario 15 is no longer blocked. |
+| 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The scenarios' folder is `tests/e2e/scenarios/` (P1-PL-10), and the role matrix lives in `apps/admin/tests/`. Test admins have two-factor off unless a test asks for it (decision 0019). The P2-PL-01 review still runs at phase start. |

@@ -103,16 +103,21 @@ test('another site cannot frame the panel', async ({ page, baseURL }) => {
       body: `<!doctype html><title>Framer</title><iframe src="${baseURL ?? ''}/"></iframe>`,
     }),
   );
-  const childNavigation = page.waitForEvent(
-    'framenavigated',
-    (frame) => frame !== page.mainFrame(),
-  );
 
+  const panelRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith(baseURL ?? 'http://localhost')) {
+      panelRequests.push(new URL(request.url()).pathname);
+    }
+  });
+
+  // Browsers show a refused frame differently (Chromium an error page, WebKit an empty document, Firefox
+  // a page Playwright cannot enter), so the test checks what all of them share: the frame asks for the
+  // panel, and the panel never runs there, so none of its scripts or styles are fetched.
   await page.goto(framer);
-  // The browser replaces the refused frame with its own error page (chrome-error://… in Chromium).
-  const child = await childNavigation;
-  expect(child.url()).not.toContain(new URL(baseURL ?? 'http://localhost').host);
-  expect(await child.locator('html[data-theme]').count()).toBe(0);
+  await page.waitForLoadState('networkidle');
+  expect(panelRequests).toContain('/');
+  expect(panelRequests.filter((path) => path.startsWith('/_next/'))).toEqual([]);
 });
 
 test('robots.txt disallows everything and is also noindex', async ({ page }) => {

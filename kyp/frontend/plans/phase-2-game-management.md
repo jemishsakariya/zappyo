@@ -263,3 +263,4 @@ panel can reuse the same player for build preview.
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | P2-FE-04 also adds the game domain to the CSP `frame-src`, which P1-FE-10 left at `'none'`. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so the external part of P2-FE-15 is no longer blocked. |
+| 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Paths fit the code. Screenshot baselines are the ones Playwright's own Chromium draws in CI ([../testing.md](../testing.md)); `Permissions-Policy` no longer names `browsing-topics`, and features a game iframe may be granted must stay out of it. The P2-PL-01 review still runs at phase start. |

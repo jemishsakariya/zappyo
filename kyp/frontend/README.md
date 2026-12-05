@@ -4,12 +4,11 @@ This folder is the knowledge base for the **public website** of Zappyo: the site
 play games. Read [../README.md](../README.md) first. It holds the working rule
 (read → plan → code → test → update kyp) that applies to everything here.
 
-> **Current state (update when it changes):** Phase 1 in progress
-> ([plan](./plans/phase-1-foundation.md)). Done: the `apps/web` skeleton with config and health route
-> (P1-FE-01) and the test and lint tooling (P1-FE-02), the design tokens in `packages/ui` (P1-FE-03), the fonts and global styles (P1-FE-04), the base
-> components and the component gallery (P1-FE-05), the API client, settings service, cache tags and the
-> revalidation endpoint (P1-FE-06, P1-FE-07; caching choice in FE-0012). route helpers (P1-FE-08). the theme switch
-> (P1-FE-09). Next: security headers and the CSP (P1-FE-10).
+> **Current state (update when it changes):** Phase 1 is done (2026-12-05,
+> [plan](./plans/phase-1-foundation.md)): the `apps/web` skeleton and tooling, the design tokens, fonts and
+> base components in `packages/ui` with the gallery, the API client, settings service and cache tags, route
+> helpers, the theme switch, the security headers with a report-only CSP, the site shell and the 404, error
+> and placeholder home pages. Next: [Phase 2](./plans/phase-2-game-management.md).
 
 ## What "frontend" covers
 

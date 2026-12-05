@@ -156,7 +156,10 @@ the launch checklist is complete.
 
 - [ ] **P8-PL-11 — Full end-to-end run and quality gates on staging**
   - **Do:** Run all 23 scenarios on staging on every browser and mobile viewport. Turn the Lighthouse
-    report into a hard gate at the Core Web Vitals targets. Run the full accessibility check.
+    report into a hard gate at the Core Web Vitals targets. Run the full accessibility check. Add a
+    nightly CI run of every browser suite on every project, including the website's own tests on
+    Firefox, WebKit and Phone WebKit, which pull requests skip ([../testing.md](../testing.md) section 8;
+    those browsers need their own screenshot baselines).
   - **Where:** `tests/e2e/`, `.github/workflows/`.
   - **Depends on:** P8-PL-06 and the area hardening plans.
   - **Done when:** everything passes, or each failure is a known `Blocked` item with a written reason.
@@ -219,4 +222,5 @@ the launch checklist is complete.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: hosting is decided after the build; Gmail for email; policy text is written by the team. |
+| 2026-12-05 | P8-PL-11 also adds the nightly CI run and the website's own tests on the other browsers (found missing in the Phase 1 review, P1-PL-11). |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: games under `play.zappyo.games` (decision 0016) — certificate, protection tests and the Public Suffix List application added; the professional legal review is decided and booked in P8-PL-02. |

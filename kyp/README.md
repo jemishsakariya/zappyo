@@ -5,22 +5,17 @@
 `kyp` is the single place that explains what Zappyo is, how it is built, what was decided and why, and what
 to build next. Code and `kyp` must always tell the same story.
 
-> **Current state (update this line when it changes):** **Phase 1 — Foundation is in progress**
-> ([plan](./plans/phase-1-foundation.md)), started 2026-12-05 at the owner's word. Done: the monorepo,
-> shared config, `packages/utilities`, commit hooks and the local Docker services (P1-PL-01 to P1-PL-06);
-> the API skeleton, database package, Redis, cache, rate limits and crypto helpers (P1-BE-01 to 07, 09, 10);
-> admin accounts, sign-in with optional two-factor, lockout, the route guard, the audit log, and admin users and
-> roles (P1-BE-11 to 18); the worker skeleton (P1-BE-19); email, invites and password reset (P1-BE-20);
-> the health checks (P1-BE-08), the storage package (P1-BE-22) and the settings engine with maintenance mode
-> (P1-BE-21), and the session cleanup job (P1-BE-23): every backend step is done. Website: the `apps/web`
-> skeleton, its test and lint tooling, the design tokens, fonts and global styles, the base components and
-> gallery, the API client and cache tags, route helpers, the theme switch, and the security headers with a
-> report-only CSP, the site shell (header, sidebar, phone drawer, footer), and the 404, error and
-> placeholder home pages (P1-FE-01 to 12: every website step). Admin panel: the `apps/admin` skeleton
-> and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
-> challenge, the two-factor setup wizard (on My account: two-factor is optional, decision 0019), the route guards and sign-out, session expiry handling, and
-> forgot and reset password, the permission helper, the layout shell, the feedback building blocks, the
-> status badge, the DataTable, the form building blocks, the admin users screens, roles, My account, the welcome dashboard and the browser test suite with the role matrix (P1-AD-01 to 21), and optional two-factor (P1-AD-22, P1-BE-24): every admin step is done. Platform: the Dockerfiles for the four apps and the image smoke test (P1-PL-07), and `pnpm run setup` (P1-PL-09). In progress: CI (P1-PL-08). Next: the root end-to-end tests and the phase review (P1-PL-10, 11).
+> **Current state (update this line when it changes):** **Phase 1 — Foundation is done** (2026-12-05,
+> [plan](./plans/phase-1-foundation.md)). Built: the monorepo with shared config, commit hooks, the local
+> Docker services and `pnpm run setup`; the API (config, logging, errors, health checks, database, Redis,
+> cache, rate limits, admin sign-in with optional two-factor, permissions, audit log, admin users and roles,
+> settings and maintenance mode) and the worker (email, session cleanup) with the storage package; the
+> website foundation (tokens, fonts, base components, API client, theme, security headers, site shell, error
+> pages); the admin panel foundation (sign-in, guards, layout shell, building blocks, admin users, roles, My
+> account, dashboard); Dockerfiles for the four apps; CI (the admin panel's tests and the end-to-end
+> scenarios on every browser); and end-to-end scenario 1. Waiting for the owner: the Gmail details for real email, the final domain names, and a
+> branch rule so a red CI check blocks a merge. **Next: Phase 2 — Universal Game Management**, starting
+> with its review step P2-PL-01 ([plan](./plans/phase-2-game-management.md)).
 
 ---
 

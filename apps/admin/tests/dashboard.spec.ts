@@ -2,10 +2,10 @@
  * P1-AD-20: the welcome dashboard against the real API. It greets the admin, names their role, and offers
  * a shortcut for each section their permissions open. Axe finds nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
 
 function shortcuts(page: Page) {
   return page.getByRole('region', { name: 'Where to go' }).getByRole('link');

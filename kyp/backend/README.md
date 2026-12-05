@@ -3,8 +3,12 @@
 This folder explains the Zappyo backend: the API, the background worker, the database and file storage.
 Read [../README.md](../README.md) first. It holds the working rule: **read → plan → code → test → update kyp.**
 
-> **Current state (update when it changes):** documentation only. No backend code exists yet.
-> Next step: [plans/phase-1-foundation.md](./plans/phase-1-foundation.md).
+> **Current state (update when it changes):** Phase 1 is done (2026-12-05,
+> [plan](./plans/phase-1-foundation.md)): the API (`apps/api`) with config, logging, errors, health checks,
+> the database package, Redis, cache, rate limits, admin sign-in with optional two-factor, permissions, the
+> audit log, admin users and roles, settings and maintenance mode; the worker (`apps/worker`) with email and
+> the session cleanup; and the `@zappyo/storage` package. Real email waits for the owner's Gmail details.
+> Next: [Phase 2](./plans/phase-2-game-management.md).
 
 ## What the backend is
 

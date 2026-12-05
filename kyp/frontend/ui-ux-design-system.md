@@ -4,7 +4,7 @@ This is the consistency document for the public website. Every value here was re
 prototype ([prototype/free-online-games.dc.html](./prototype/free-online-games.dc.html)). If you build a new
 screen with only the tokens and components in this file, it will look like it belongs.
 
-> **Status:** being built in Phase 1. Built: the colour tokens, accents and the Tailwind mapping
+> **Status:** the Phase 1 parts are built: the colour tokens, accents and the Tailwind mapping
 > (`packages/ui/src/tokens/`, P1-FE-03); fonts, base rules and the type-scale classes (P1-FE-04); the generic components of 7.3 and 8 in
 > `packages/ui/src/components/`, shown in every state at `/internal/gallery` (P1-FE-05). When a value changes in code, change it here in the same commit:
 > a unit test compares `tokens.css` with the table in 3.1.

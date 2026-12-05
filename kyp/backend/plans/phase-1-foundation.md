@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done |
 | **Area** | Backend |
 | **Depends on** | Platform steps P1-PL-01 to P1-PL-06 in [../../plans/phase-1-foundation.md](../../plans/phase-1-foundation.md) (decisions confirmed, monorepo, shared config, Docker services, `.env.example`) |
 | **Last updated** | 2026-12-05 |
@@ -533,13 +533,14 @@ Garage through one package. No game features yet. Everything later phases build 
 ## Definition of done
 
 - [x] All steps ticked (2026-12-05).
-- [ ] All tests listed above pass in CI. They pass locally (`pnpm check`, `pnpm test:integration`); CI
-  arrives with P1-PL-08.
+- [x] All tests listed above pass in CI (2026-12-05): unit tests in the checks job, integration tests
+  and the coverage floors in the integration job (P1-PL-08).
 - [x] Lint and type-check pass (`pnpm check`).
 - [x] Security-critical code (auth, guard, crypto) meets the coverage target in [../testing.md](../testing.md):
   95% lines enforced by `pnpm --filter @zappyo/api test:coverage`, which CI runs (P1-PL-08). Measured
   2026-12-05: auth 97.0%, crypto 97.9%, admin sign-in 96.2%; the API as a whole 96.9%.
-- [ ] kyp docs updated (list below).
+- [x] kyp docs updated (list below), each with the step that changed it; the README's current state at the
+  phase review (P1-PL-11).
 
 ## Docs to update when this plan is finished
 
@@ -564,6 +565,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Definition of done complete: every test passes in CI (P1-PL-08). **Phase 1 backend is done.** Real email and the production cookie settings wait for the owner (Blocked items). |
 | 2026-12-05 | P1-BE-26 added and done for P1-AD-19: `PATCH auth/profile` (my name) and `POST auth/sessions/end-others`. My account listed both, the API did not have them. |
 | 2026-12-05 | P1-BE-25 added and done for P1-AD-17: `end-sessions` and `send-password-reset` on an admin account. The admin users screen listed both, the API did not have them. |
 | 2026-12-05 | P1-BE-24 done (owner change): admin two-factor is optional and off by default ([0019](../../decisions/0019-optional-admin-two-factor.md)). New `GET …/auth/totp` and `POST …/auth/totp/disable`; `PENDING_ENROLMENT` removed by a migration. |
