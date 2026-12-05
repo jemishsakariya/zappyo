@@ -1,7 +1,8 @@
 /**
  * P1-AD-15: the DataTable and its URL state in a real browser, on the gallery's sample games. Sorting,
  * paging, search and filters change the URL; Back returns to the earlier view; the row menu and the bulk
- * bar work from the keyboard; a phone gets stacked cards; axe passes in both themes.
+ * bar work from the keyboard; the sticky header never covers a row; a phone gets stacked cards; axe
+ * passes in both themes.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -91,6 +92,25 @@ test('selecting rows shows the bulk bar; a bulk delete asks first', async ({ pag
     page.getByRole('status').filter({ hasText: '2 games moved to Trash' }),
   ).toBeVisible();
   await expect(bar).toBeHidden();
+});
+
+test('the sticky header never covers the first row, at the top or scrolled', async ({ page }) => {
+  await page.goto('/internal/gallery');
+  const header = table(page).locator('thead');
+  const firstLink = table(page).locator('tbody tr').first().getByRole('link');
+  await expect(firstLink).toBeVisible();
+  // A trial click fails when another element (the header) would receive it.
+  await firstLink.click({ trial: true, timeout: 2000 });
+  const below = async (): Promise<boolean> => {
+    const [head, link] = await Promise.all([header.boundingBox(), firstLink.boundingBox()]);
+    return head !== null && link !== null && link.y >= head.y + head.height;
+  };
+  expect(await below()).toBe(true);
+
+  // Scrolled, the header sticks under the top bar instead of leaving with the table.
+  await table(page).locator('tbody tr').nth(10).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 200);
+  await expect.poll(async () => (await header.boundingBox())?.y ?? -1, { timeout: 2000 }).toBe(56);
 });
 
 test('a phone gets stacked cards and nothing scrolls sideways', async ({ page }) => {

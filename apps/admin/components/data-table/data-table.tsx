@@ -292,7 +292,7 @@ export function DataTable<Row extends RowData>({
     );
   } else {
     body = (
-      <div className="overflow-hidden rounded-lg border border-line">
+      <div className="overflow-clip rounded-lg border border-line">
         <table
           aria-label={label}
           aria-busy={query.isFetching}

@@ -501,7 +501,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 
 ### First screens
 
-- [ ] **P1-AD-17 — Admin users**
+- [x] **P1-AD-17 — Admin users**
   - **Do:** Build the admin users table and the create/edit form (name, email, roles). Actions with confirm:
     disable, enable, reset two-factor, sign out all sessions, send password reset. Show the safety rules
     (cannot disable self or the last Super Admin).
@@ -510,6 +510,34 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Done when:** a Super Admin can invite a new admin who can then sign in and enrol two-factor.
   - **Tests:** component — four states, gated actions, safety-rule messages; end-to-end — create an admin,
     sign in as them, enrol two-factor.
+  - **Built (2026-12-05):** `features/admin-users/`: `admin-users.api.ts` and `admin-users.queries.ts`
+    (list, one, create, update, the one-click actions, every role for the picker; a save puts the account
+    in the cache and marks the lists old), `lib/admin-user-actions.ts` (which actions an account offers,
+    with their questions and toasts: a new invite for an invited admin; a reset link and "Sign out
+    everywhere" for an active one; "Reset two-factor" only when it is on; Disable or Enable; nothing on
+    your own account), `AdminUsersScreen` with `AdminUsersTable` and `admin-users.columns.tsx` (name and
+    email, status, roles, two-factor, last sign-in; search and the status filter in the URL; Open and
+    Disable/Enable in the row menu; an invite button in the empty state), `AdminUserForm` (one form for invite and edit on `CreateAdminUserBodySchema`; the email
+    is read-only once invited; edit sends name, roles and the `updatedAt` it loaded, and "Load the latest
+    version" fetches it again; a taken email (`409 ALREADY_EXISTS`) lands on the email field),
+    `AdminUserActions` (each action behind `ConfirmDialog`; a refusal such as `LAST_SUPER_ADMIN` shows in
+    the dialog; your own account points to My account), `NewAdminUserScreen` and `EditAdminUserScreen` in
+    `admin-user-form-screen.tsx` (loading, not found, load error, the form). Test samples are in
+    `test/admin-users-samples.tsx`. The standard feature file set now lists the optional `lib/` folder
+    (pure helpers), which the auth feature already had. Pages `app/(panel)/system/admin-users/`, `new/` and
+    `[adminUserId]/`, each behind `requirePermission('admin-users.manage')`. **Plan changes:** "sign out
+    all sessions" and "send password reset" needed two API routes, added as backend P1-BE-25; "enrol
+    two-factor" is now "turn two-factor on from My account" (P1-AD-22). **Fixed on the way:** the
+    `DataTable` frame used `overflow-hidden`, which made it the sticky header's scroll box, so the header
+    sat over the first row; it now uses `overflow-clip`. Tests: unit — the actions each account offers;
+    component — the table's four states, search and filter from the URL, no Disable on your own row, a
+    refusal shown in the dialog and then success; the edit screen's loading, not found and error states,
+    saving with the loaded and then the saved `updatedAt`, the stale-update dialog, the actions with their
+    toast, the last-Super-Admin message, your own account; the invite form's checks, the invite and the
+    move to the new admin, a taken email on its field; Playwright (`tests/admin-users.spec.ts`) — invite,
+    set the password from the queued email, sign in, turn two-factor on, the Super Admin sees it; reset
+    link, Disable and Enable; your own account; axe on both screens and a dialog in both themes; no access
+    without the permission. `tests/data-table.spec.ts` checks the sticky header never covers a row.
 
 - [ ] **P1-AD-18 — Roles**
   - **Do:** Build the roles table and the role editor with the permission matrix grouped by area. Built-in
@@ -612,6 +640,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-17 done: the admin users table, invite and edit form, and the account actions. Two API routes added as P1-BE-25. `DataTable` fix: the sticky header no longer covers the first row (`overflow-clip`). |
 | 2026-12-05 | P1-AD-16 done: `AppForm`, `useAppForm`, the ten field components, the stale-update dialog and `useUnsavedGuard`; the guard takes `isDirty` and does not cover the Back button. |
 | 2026-12-05 | P1-AD-22 done (owner change): two-factor is optional and off by default, turned on and off on My account ([0019](../../decisions/0019-optional-admin-two-factor.md)). The forced setup page and the `(enrolment)` group are gone; P1-AD-19 now builds the rest of `/account` around the two-factor section. |
 | 2026-12-05 | P1-AD-15 done: `DataTable` on TanStack Table v9 and `useUrlTableState`; sample table on the gallery. |

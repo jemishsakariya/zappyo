@@ -134,7 +134,8 @@ apps/admin/
 ├── next.config.ts                  Security headers, /api rewrite for development
 ├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
-│                                   stand-in for next/navigation), empty-module.ts
+│                                   stand-in for next/navigation), empty-module.ts, and sample data
+│                                   for feature tests (admin-users-samples.tsx)
 ├── playwright.config.ts            Production build on port 3101 + the real API
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin
@@ -164,6 +165,7 @@ features/categories/
 │   ├── category-form-screen.tsx    The create/edit screen
 │   └── merge-categories-dialog.tsx Feature-specific dialogs
 ├── hooks/                          Feature-only hooks (optional)
+├── lib/                            Feature-only pure helpers, tested on their own (optional)
 ├── categories.constants.ts         Feature-only constants (optional)
 ├── index.ts                        The public surface: exports the screens only
 └── *.test.ts / *.test.tsx          Tests sit next to the file they test

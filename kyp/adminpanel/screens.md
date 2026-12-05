@@ -134,7 +134,7 @@ is used in. Managing the library itself needs `media.manage`.
 | Route | Purpose | Permission | Main components | Phase |
 |---|---|---|---|---|
 | `/system/admin-users` | Admin users table: name, email, roles, two-factor state, last sign-in, active or disabled. | `admin-users.manage` | `DataTable` | 1 |
-| `/system/admin-users/new`, `/system/admin-users/[adminUserId]` | Create or edit an admin: name, email, roles. Actions: disable, re-enable, reset two-factor, sign out all sessions, send password reset. | `admin-users.manage` | `AdminUserForm`, `ConfirmDialog` | 1 |
+| `/system/admin-users/new`, `/system/admin-users/[adminUserId]` | Invite or edit an admin: name, email (fixed after the invite), roles. Actions: send a new invite, send a password reset link, sign out everywhere, reset two-factor, disable, enable. None on your own account. | `admin-users.manage` | `AdminUserForm`, `AdminUserActions`, `ConfirmDialog` | 1 |
 | `/system/roles` | Roles list with user counts. Built-in roles are marked. | `admin-users.manage` | `DataTable` | 1 |
 | `/system/roles/new`, `/system/roles/[roleId]` | Role editor: name, description and a permission matrix grouped by area. | `admin-users.manage` | `RoleForm`, `PermissionMatrix` | 1 |
 | `/system/audit-log` | Who did what and when. Filters: admin, action, resource type, date. Open an entry to see before and after values. Read-only. | `audit-logs.view` | `DataTable`, `AuditEntryDrawer` | 7 |
