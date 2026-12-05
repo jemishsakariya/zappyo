@@ -18,6 +18,7 @@ import { apiClient } from '@/services/api-client';
 import { isApiError } from '@/services/api-error';
 
 import { signInErrorMessage, WRONG_CODE_MESSAGE } from '../lib/auth-messages';
+import { ONE_TIME_CODE_INPUT_CLASS, ONE_TIME_CODE_LENGTH, onlyDigits } from '../lib/one-time-code';
 
 type TwoFactorChallengeFormProps = {
   /** The checked page to return to after signing in (`safeNextPath`), or `null`. */
@@ -26,13 +27,7 @@ type TwoFactorChallengeFormProps = {
 
 type Mode = 'app' | 'recovery';
 
-const CODE_LENGTH = 6;
 const FIELD_ID = 'two-factor-code';
-
-/** Keeps the digits only, so a pasted `123 456` or `123-456` still works. */
-export function onlyDigits(value: string): string {
-  return value.replace(/\D/g, '').slice(0, CODE_LENGTH);
-}
 
 /**
  * `/login/two-factor`: the second sign-in step (kyp/adminpanel/roles-and-permissions.md section 9). The
@@ -105,7 +100,7 @@ export function TwoFactorChallengeForm({ next }: TwoFactorChallengeFormProps): J
     const digits = onlyDigits(event.target.value);
     event.target.value = digits;
     void codeField.onChange(event);
-    if (digits.length === CODE_LENGTH && !isSubmitting) {
+    if (digits.length === ONE_TIME_CODE_LENGTH && !isSubmitting) {
       void submit();
     }
   }
@@ -171,7 +166,7 @@ export function TwoFactorChallengeForm({ next }: TwoFactorChallengeFormProps): J
             inputMode="numeric"
             autoComplete="one-time-code"
             readOnly={isSubmitting}
-            className="h-12 text-center font-mono text-title-small tracking-[0.4em]"
+            className={ONE_TIME_CODE_INPUT_CLASS}
             aria-invalid={fieldError === undefined ? undefined : true}
             aria-describedby={fieldError === undefined ? undefined : errorId(FIELD_ID)}
             {...codeField}

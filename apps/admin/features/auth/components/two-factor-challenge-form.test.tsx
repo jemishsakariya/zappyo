@@ -6,11 +6,7 @@ import { ApiError } from '@/services/api-error';
 
 import TwoFactorPage from '@/app/(auth)/login/two-factor/page';
 
-import {
-  TwoFactorChallengeForm,
-  onlyDigits,
-  recoveryCodesLeftText,
-} from './two-factor-challenge-form';
+import { TwoFactorChallengeForm, recoveryCodesLeftText } from './two-factor-challenge-form';
 
 const { replace, send, refreshCsrfToken } = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -132,10 +128,6 @@ describe('TwoFactorChallengeForm', () => {
 });
 
 describe('helpers', () => {
-  it('keeps only the first six digits', () => {
-    expect(onlyDigits('12a 3-45678')).toBe('123456');
-  });
-
   it.each([
     [0, 'You have no recovery codes left.'],
     [1, 'You have 1 recovery code left.'],

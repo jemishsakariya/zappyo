@@ -179,19 +179,39 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     message, axe clean in both themes, and `/login/two-factor` joins the security-header checks. The
     fixture's `upcomingTotpCode()` uses the next 30-second step, which enrolment has not used.
 
-- [ ] **P1-AD-07 — Two-factor enrolment**
+- [x] **P1-AD-07 — Two-factor enrolment**
   - **Do:** Build `/two-factor/setup` as a three-step wizard: scan QR or copy the secret, confirm with a
     code, show recovery codes once with Copy, Download and the "I have saved these codes" tick box.
-  - **Where:** `app/(panel)/two-factor/setup/page.tsx`, `features/auth/`
+  - **Where:** `app/(enrolment)/two-factor/setup/page.tsx`, `features/auth/`
   - **Depends on:** P1-AD-06; backend enrolment endpoints.
   - **Done when:** a new admin cannot leave the wizard until enrolment is confirmed and the box is ticked.
   - **Tests:** component — Continue disabled until ticked; wrong confirmation code keeps the user on step 2.
+  - **Built (2026-12-05):** `features/auth/components/two-factor-setup-wizard.tsx` (step 1 calls
+    `POST …/totp/enrol` once per visit and shows the QR code and the key in groups of four with Copy; step 2
+    is the six-digit field that sends itself, with Back; step 3 shows the codes once with Copy and
+    Download and the "I have saved these codes" tick box, and Continue goes to the checked `next` or the
+    dashboard). The focus moves to each step's title. `totp-qr-code.tsx` draws the QR code in the browser
+    with qrcode as an SVG in a `data:` image (allowed by the CSP; no HTML injected; dark on white in both
+    themes). `recovery-codes-list.tsx` (Copy, Download as `zappyo-admin-recovery-codes.txt`) is exported
+    for "make new codes" on `/account`. `features/auth/lib/one-time-code.ts` holds the six-digit helpers
+    both two-factor screens share, and `components/layout/auth-card.tsx` the centred card. **Plan
+    change:** the page lives in its own route group `(enrolment)`, not `(panel)`: the panel layout sends
+    an admin without two-factor to this page, so inside it the redirect would loop. P1-AD-08 gives the
+    group its own session check (signed in; an admin who already has two-factor is sent on). Tests:
+    unit — digits only, key grouping, the download file; component — one enrolment per visit with the QR
+    image and grouped key, confirm at six digits with the codes and the focus on the title, wrong code
+    keeps step 2, Continue disabled until ticked, Copy with a toast, Download as a text file, Back, Try
+    again after a failed start, no session sends to sign-in, an outside `next` ignored; Playwright — a new
+    admin enrols (wrong code first), sees 10 codes, cannot continue until ticked, reaches `next`, and the
+    new secret works at the next sign-in; Download saves the codes; axe clean in both themes; the page
+    joins the security-header checks.
 
 - [ ] **P1-AD-08 — Route guards and session provider**
   - **Do:** Add the three guard layers: request proxy (cookie present), `(panel)` layout (real session from
     the API; redirect to login or to enrolment), `requirePermission()` for pages. Provide the session (name,
     roles, permissions, CSRF token) to client components. Add sign-out.
-  - **Where:** `apps/admin/proxy.ts`, `app/(panel)/layout.tsx`, `services/session.server.ts`,
+  - **Where:** `apps/admin/proxy.ts`, `app/(panel)/layout.tsx`, `app/(enrolment)/layout.tsx` (setup: signed
+    in, and an admin who already has two-factor is sent on), `services/session.server.ts`,
     `lib/permissions.ts`, `features/auth/`
   - **Depends on:** P1-AD-05 to P1-AD-07; backend session endpoint.
   - **Done when:** every panel URL is unreachable without a valid session; sign-out ends the session and
@@ -365,6 +385,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-07 done: the two-factor setup wizard. It lives in the `(enrolment)` route group so the panel guard cannot loop; qrcode installed. |
 | 2026-12-05 | P1-AD-06 done: the two-factor challenge. Verify now answers `200` with the recovery codes left. |
 | 2026-12-05 | P1-AD-05 done: the sign-in screen. No separate "account disabled" message: the API answers it like a wrong password. |
 | 2026-12-05 | P1-AD-04 done: TanStack Query with the admin defaults. |

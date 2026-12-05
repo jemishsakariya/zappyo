@@ -25,11 +25,15 @@ apps/admin/
 │   │   ├── forgot-password/page.tsx
 │   │   └── reset-password/page.tsx
 │   │
+│   ├── (enrolment)/                Two-factor setup: signed in, but outside the panel shell
+│   │   ├── layout.tsx              The same centred card; its own session check (the panel guard
+│   │   │                           sends un-enrolled admins here, so it cannot sit inside (panel))
+│   │   └── two-factor/setup/page.tsx
+│   │
 │   └── (panel)/                    Everything behind login
 │       ├── layout.tsx              Guard: loads the admin session on the server, redirects if missing,
 │       │                           then renders the shell (sidebar, top bar)
 │       ├── page.tsx                Dashboard
-│       ├── two-factor/setup/page.tsx
 │       ├── account/page.tsx
 │       ├── games/                  /games, /games/new, /games/[gameId]/<tab>, builds, preview
 │       ├── categories/
@@ -77,7 +81,7 @@ apps/admin/
 │
 ├── components/                     Building blocks used by MANY features (admin only)
 │   ├── providers/                  App-wide providers: the server-state cache (QueryProvider)
-│   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header
+│   ├── layout/                     Shell, sidebar, top bar, breadcrumbs, page header, the sign-in card
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       Form wrapper, fields, sections, action bar, unsaved-changes guard
 │   ├── feedback/                   Loading, empty and error states, confirm dialog, stale-update dialog

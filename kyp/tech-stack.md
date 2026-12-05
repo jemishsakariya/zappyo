@@ -135,7 +135,7 @@ will install.
 | Fonts (`@fontsource-variable/bricolage-grotesque`, `@fontsource-variable/jetbrains-mono`) | 5.3.0 / 5.3.0 | Installed | `apps/web/lib/fonts.ts` and `apps/admin/lib/fonts.ts` load the Latin variable files with `next/font/local`, so the build needs no font download and pages ask no third-party font host. SIL Open Font License |
 | Fastify | 5.12.8 | Installed | `fastify-type-provider-zod` 7.0.0, `@fastify/swagger` 9.9.5, `@fastify/swagger-ui` 6.1.5 installed; `@fastify/cookie` 11.1.5 chosen |
 | BullMQ | 6.7.12 | Installed | API (`common/queues/job-producer.ts`) and worker. Uses our ioredis as a peer; its optional `msgpackr-extract` speed-up is not built (not in `onlyBuiltDependencies`) |
-| argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | argon2 and otpauth Installed; qrcode Chosen | argon2 and otpauth are used only in `apps/api/src/common/crypto/`; qrcode draws the enrolment QR code in the admin panel |
+| argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | Installed | argon2 and otpauth are used only in `apps/api/src/common/crypto/`; qrcode (with `@types/qrcode` 1.5.6) draws the enrolment QR code in the admin panel, as an SVG |
 | Nodemailer | 10.6.3 | Installed | Worker only (`apps/worker/src/email/transport.ts`); ships its own types |
 | Pino | 10.4.0 | Installed | |
 | TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Query Installed; Table Chosen | `apps/admin` only. Both, React Hook Form, `@hookform/resolvers` and qrcode are pinned in the pnpm catalog under "Admin panel" |

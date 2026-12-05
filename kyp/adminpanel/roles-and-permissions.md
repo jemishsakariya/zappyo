@@ -101,7 +101,7 @@ Three layers, from fastest to strongest:
 | Layer | Where | What it does |
 |---|---|---|
 | 1. Request proxy | `proxy.ts` | If the admin session cookie is missing, redirects to `/login?next=<path>` before any page code runs. It does not trust the cookie; it only checks that one exists. |
-| 2. Guarded layout | `app/(panel)/layout.tsx` (server) | Loads the real session from the API with the cookie. No valid session → redirect to `/login`. Two-factor not enrolled → redirect to `/two-factor/setup`. |
+| 2. Guarded layout | `app/(panel)/layout.tsx` (server) | Loads the real session from the API with the cookie. No valid session → redirect to `/login`. Two-factor not enrolled → redirect to `/two-factor/setup`, which lives in its own `(enrolment)` group with its own check so the redirect cannot loop. |
 | 3. Page check | `requirePermission()` in each page (server) | Missing permission → redirect to `/no-access`. |
 
 And always behind them: **the API** returns `401` or `403` for every call, whatever the UI did.

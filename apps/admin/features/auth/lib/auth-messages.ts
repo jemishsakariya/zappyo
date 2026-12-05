@@ -18,12 +18,17 @@ export function tooManyAttemptsMessage(retryAfterSeconds: number | null): string
 
 /**
  * The message for a failed sign-in step. `wrongMessage` is what `INVALID_CREDENTIALS` means on this
- * step (a wrong password, or a wrong code). A disabled or locked account gets the same answer as a wrong
- * password on purpose: the API never says which accounts exist (backend auth-and-permissions.md).
+ * step (a wrong password, or a wrong code); `otherMessage` is for any other failure. A disabled or
+ * locked account gets the same answer as a wrong password on purpose: the API never says which accounts
+ * exist (backend auth-and-permissions.md).
  */
-export function signInErrorMessage(error: unknown, wrongMessage: string): string {
+export function signInErrorMessage(
+  error: unknown,
+  wrongMessage: string,
+  otherMessage: string = GENERIC_MESSAGE,
+): string {
   if (!isApiError(error)) {
-    return GENERIC_MESSAGE;
+    return otherMessage;
   }
   switch (error.code) {
     case 'INVALID_CREDENTIALS':
@@ -37,6 +42,6 @@ export function signInErrorMessage(error: unknown, wrongMessage: string): string
     case 'SERVICE_UNAVAILABLE':
       return 'The admin panel is not available right now. Please try again in a few minutes.';
     default:
-      return GENERIC_MESSAGE;
+      return otherMessage;
   }
 }

@@ -17,8 +17,8 @@ to build next. Code and `kyp` must always tell the same story.
 > gallery, the API client and cache tags, route helpers, the theme switch, and the security headers with a
 > report-only CSP, the site shell (header, sidebar, phone drawer, footer), and the 404, error and
 > placeholder home pages (P1-FE-01 to 12: every website step). Admin panel: the `apps/admin` skeleton
-> and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen and the two-factor
-> challenge (P1-AD-01 to 06). Next: two-factor enrolment (P1-AD-07).
+> and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
+> challenge and the two-factor setup wizard (P1-AD-01 to 07). Next: route guards and the session (P1-AD-08).
 
 ---
 
