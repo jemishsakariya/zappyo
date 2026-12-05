@@ -58,6 +58,15 @@ function parseOrExplain<T>(schema: z.ZodType<T>, raw: Record<string, string | un
   );
 }
 
+const SetupEnvSchema = z.object({ DATABASE_URL: z.url(), REDIS_URL: z.url() });
+
+export type SetupEnv = z.infer<typeof SetupEnvSchema>;
+
+/** Variables `pnpm run setup` reads itself (the steps it runs check their own). */
+export function readSetupEnv(raw = readRawEnvironment()): SetupEnv {
+  return parseOrExplain(SetupEnvSchema, raw);
+}
+
 /** Variables the Garage bootstrap needs. */
 export function readGarageEnv(raw = readRawEnvironment()): GarageEnv {
   return parseOrExplain(GarageEnvSchema, raw);

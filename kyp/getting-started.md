@@ -60,12 +60,13 @@ docker compose up -d --wait
 pnpm run setup
 ```
 
-`pnpm run setup` is a one-time script that will: create the Garage buckets and access key, run the database
-migrations, and load seed data (permissions, roles, a first Super Admin, sample categories). It is safe to
-run again. Type `pnpm run setup`, not `pnpm setup`: `pnpm setup` is a built-in pnpm command that does
-something else.
+`pnpm run setup` waits for PostgreSQL and Valkey, then generates the Prisma client, creates the Garage
+storage role, buckets and access key, applies the database migrations and loads the seed data (permissions,
+roles, settings and a first Super Admin; it prints the link to set that admin's password). It is safe to run
+again: each step only does what is missing. Type `pnpm run setup`, not `pnpm setup`: `pnpm setup` is a
+built-in pnpm command that does something else.
 
-Until `pnpm run setup` exists (step P1-PL-09), prepare storage on its own with `pnpm storage:bootstrap`.
+Then start everything with `pnpm dev` and open the sign-in link it printed (section 7).
 
 ## 4. Daily commands
 
@@ -83,6 +84,8 @@ Until `pnpm run setup` exists (step P1-PL-09), prepare storage on its own with `
 | `pnpm test:e2e` | Runs Playwright end-to-end tests |
 | `pnpm turbo run test:e2e --filter=@zappyo/web -- --project="Desktop Chromium" --project="Phone Chromium"` | Runs the website's Playwright tests after building the packages it uses (the website reads `@zappyo/ui` from its `dist/`, decision 0017). It starts the API and a production build of the website (port 3100) unless they already run. First time: `pnpm --filter @zappyo/web exec playwright install chromium` |
 | `pnpm docker:smoke` | Builds the four app images and checks each starts healthy against the Compose services (`--skip-build` reuses the last images) |
+| `pnpm run setup` | Prepares the services after `docker compose up -d --wait`: Prisma client, storage, migrations, seed. Safe to run again |
+| `pnpm db:generate` | Regenerates the Prisma client after a schema change (`pnpm db:migrate` also does it) |
 | `pnpm db:migrate` | Creates and applies a database migration in development |
 | `pnpm db:deploy` | Applies pending migrations without creating new ones (what production and CI run) |
 | `pnpm db:seed` | Loads seed data |

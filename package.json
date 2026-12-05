@@ -21,6 +21,7 @@
     "check": "turbo run lint typecheck test",
     "setup": "tsx scripts/setup.ts",
     "storage:bootstrap": "tsx scripts/storage-bootstrap.ts",
+    "db:generate": "pnpm --filter @zappyo/database generate",
     "db:migrate": "pnpm --filter @zappyo/database db:migrate",
     "db:deploy": "pnpm --filter @zappyo/database db:deploy",
     "db:seed": "pnpm --filter @zappyo/database db:seed",

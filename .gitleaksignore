@@ -1,0 +1,7 @@
+# Findings gitleaks reports that are not secrets (P1-PL-08, decision 0020). One fingerprint per line:
+# commit:file:rule:line. Add a line only after checking the value is a test fixture, never a real key.
+# The fixed encryption key and signing secret of the API tests (`'0123456789abcdef'.repeat(4)` and a
+# readable sentence), flagged by the generic rule in the commits that added them.
+2eecb2eb337bb1690619d19ebec1a07b5e201b4a:apps/api/test/helpers/build-test-app.ts:generic-api-key:33
+6aca188b5e3fd9b05adc226ef1aa80ddaaf9c117:apps/api/src/common/crypto/signed-token.test.ts:generic-api-key:5
+6aca188b5e3fd9b05adc226ef1aa80ddaaf9c117:apps/api/test/helpers/build-test-app.ts:generic-api-key:28
