@@ -10,7 +10,9 @@ import {
   AdminSessionSummarySchema,
   dataOf,
   listOf,
+  MyProfileSchema,
   PaginationQuerySchema,
+  UpdateMyProfileBodySchema,
 } from '@zappyo/validation';
 
 import { requireAdminSession } from '../../common/auth/permission-guard.js';
@@ -91,6 +93,32 @@ export function registerAdminAuthRoutes(
       reply.header('cache-control', 'no-store');
       return service.listSessions(requireAdminSession(request), request.query);
     },
+  });
+
+  app.post('/v1/admin/auth/sessions/end-others', {
+    config: { permission: 'authenticated' },
+    schema: { summary: 'End all my sessions except this one', tags: ['admin-auth'] },
+    handler: async (request, reply) => {
+      await service.endOtherSessions(requireAdminSession(request), requestContextOf(request));
+      return reply.code(204).send();
+    },
+  });
+
+  app.patch('/v1/admin/auth/profile', {
+    config: { permission: 'authenticated' },
+    schema: {
+      summary: 'Change my name',
+      tags: ['admin-auth'],
+      body: UpdateMyProfileBodySchema,
+      response: { 200: dataOf(MyProfileSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.updateProfile(
+        requireAdminSession(request),
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
   });
 
   app.delete('/v1/admin/auth/sessions/:sessionId', {

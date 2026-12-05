@@ -5,7 +5,7 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 this file is the map and must list every route.
 
 > **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
-> admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
+> admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
 > `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
 > `settings` rows. Every other row is planned. When you
@@ -46,6 +46,8 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | POST | `/v1/admin/auth/logout` | admin | End this session. | 1 |
 | GET | `/v1/admin/auth/sessions` | admin | List my active sessions. | 1 |
 | DELETE | `/v1/admin/auth/sessions/{sessionId}` | admin | End one of my sessions. | 1 |
+| POST | `/v1/admin/auth/sessions/end-others` | admin | End every session of mine except this one. `204`. | 1 |
+| PATCH | `/v1/admin/auth/profile` | admin | Change my name (`{ displayName }`, 1 to 100 characters). Every session of mine shows it at once. | 1 |
 | POST | `/v1/admin/auth/password/change` | admin | Change my password. Ends my other sessions. | 1 |
 | POST | `/v1/admin/auth/password/forgot` | public (rate limited) | Email a reset link. Always answers the same way. | 1 |
 | POST | `/v1/admin/auth/password/reset` | public (rate limited) | Set a new password with a reset token. | 1 |

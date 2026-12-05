@@ -343,6 +343,113 @@ describe('ending sessions', () => {
   });
 });
 
+describe('My account: other sessions and my name', () => {
+  it('ends every other session of mine at once and keeps this one', async () => {
+    const testApp = await appAt();
+    const me = await createAdminUser(database.client);
+    const someoneElse = await createAdminUser(database.client);
+    const now = testApp.clock.now();
+    const current = await createAdminSession(database.client, me.id, { now });
+    const phone = await createAdminSession(database.client, me.id, { now });
+    const laptop = await createAdminSession(database.client, me.id, { now });
+    const theirs = await createAdminSession(database.client, someoneElse.id, { now });
+    expect((await getSession(testApp, phone.token)).statusCode).toBe(200); // cached
+
+    const response = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/admin/auth/sessions/end-others',
+      headers: adminWriteHeaders(current.token),
+      cookies: { [COOKIE]: current.token },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect((await getSession(testApp, phone.token)).statusCode).toBe(401);
+    expect((await getSession(testApp, laptop.token)).statusCode).toBe(401);
+    expect((await getSession(testApp, current.token)).statusCode).toBe(200);
+    expect((await getSession(testApp, theirs.token)).statusCode).toBe(200);
+    const audit = await database.client.auditLog.findFirst({
+      where: { action: 'auth.session.others_ended', adminUserId: me.id },
+    });
+    expect(audit).not.toBeNull();
+    await testApp.close();
+  });
+
+  it('changes my name; my other sessions show it at once and the change is audited', async () => {
+    const testApp = await appAt();
+    const me = await createAdminUser(database.client, { displayName: 'Old Name' });
+    const now = testApp.clock.now();
+    const current = await createAdminSession(database.client, me.id, { now });
+    const other = await createAdminSession(database.client, me.id, { now });
+    expect(
+      CurrentSessionBody.parse((await getSession(testApp, other.token)).json()).data.admin
+        .displayName,
+    ).toBe('Old Name'); // cached with the old name
+
+    const response = await testApp.app.inject({
+      method: 'PATCH',
+      url: '/v1/admin/auth/profile',
+      headers: adminWriteHeaders(current.token),
+      cookies: { [COOKIE]: current.token },
+      payload: { displayName: '  New Name ' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ data: { displayName: 'New Name' } });
+    const stored = await database.client.adminUser.findUniqueOrThrow({ where: { id: me.id } });
+    expect(stored.displayName).toBe('New Name');
+    for (const token of [current.token, other.token]) {
+      const session = CurrentSessionBody.parse((await getSession(testApp, token)).json()).data;
+      expect(session.admin.displayName).toBe('New Name');
+    }
+    const audit = await database.client.auditLog.findFirst({
+      where: { action: 'auth.profile.updated', adminUserId: me.id },
+    });
+    expect(audit?.summary).toBe('Changed their name');
+    await testApp.close();
+  });
+
+  it('refuses an empty or too long name with 400 and changes nothing', async () => {
+    const testApp = await appAt();
+    const me = await createAdminUser(database.client, { displayName: 'Kept' });
+    const current = await createAdminSession(database.client, me.id, {
+      now: testApp.clock.now(),
+    });
+
+    for (const displayName of ['   ', 'x'.repeat(101)]) {
+      const response = await testApp.app.inject({
+        method: 'PATCH',
+        url: '/v1/admin/auth/profile',
+        headers: adminWriteHeaders(current.token),
+        cookies: { [COOKIE]: current.token },
+        payload: { displayName },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(ErrorBodySchema.parse(response.json()).error.code).toBe('VALIDATION_ERROR');
+    }
+    const stored = await database.client.adminUser.findUniqueOrThrow({ where: { id: me.id } });
+    expect(stored.displayName).toBe('Kept');
+    await testApp.close();
+  });
+
+  it('needs the CSRF token like every change', async () => {
+    const testApp = await appAt();
+    const me = await createAdminUser(database.client);
+    const current = await createAdminSession(database.client, me.id, {
+      now: testApp.clock.now(),
+    });
+
+    const response = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/admin/auth/sessions/end-others',
+      headers: ADMIN_ORIGIN_HEADER,
+      cookies: { [COOKIE]: current.token },
+    });
+
+    expect(response.statusCode).toBe(403);
+    await testApp.close();
+  });
+});
+
 describe('the admin route guard', () => {
   it('answers 401 TOTP_REQUIRED when a session waiting for two-factor calls a full-session route', async () => {
     const testApp = await appAt();

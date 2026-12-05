@@ -23,6 +23,8 @@ export const AUDIT_ACTIONS = [
   'auth.account.locked',
   'auth.logout',
   'auth.session.ended',
+  'auth.session.others_ended',
+  'auth.profile.updated',
   'auth.password.reset_requested',
   'auth.password.reset',
   'auth.password.changed',

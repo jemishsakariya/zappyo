@@ -76,6 +76,7 @@ export function createAdminAuthModule({
   const lockout = createLockout({ repository, policy: lockoutPolicy, clock, logger, audit });
   const totp = createTotpService({ repository, sessions, secretBox, lockout, audit, clock });
   const service = createAdminAuthService({
+    database,
     repository,
     sessionsRepository,
     sessions,

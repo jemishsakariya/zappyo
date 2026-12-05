@@ -57,7 +57,10 @@ Postgres is the record of truth; Redis only speeds up lookups
 
 Admin sessions end at once when: the admin logs out, the password changes, a manager resets two-factor, the
 account is disabled, or its roles change (permissions are re-read). Turning two-factor on (or moving it to a
-new phone) ends the admin's other sessions; the one that turned it on stays.
+new phone) ends the admin's other sessions; the one that turned it on stays. On My account an admin can end
+one of their other sessions (`DELETE …/auth/sessions/{sessionId}`) or all of them (`POST
+…/auth/sessions/end-others`), and a manager can end all of another admin's sessions. Changing one's own name
+(`PATCH …/auth/profile`) ends nothing: every open session reloads the admin on its next request.
 
 ## 4. Cookies
 

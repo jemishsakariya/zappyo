@@ -3,6 +3,7 @@
  */
 import { z } from 'zod';
 
+import { DisplayNameSchema } from '../common/display-name.js';
 import { EmailSchema } from '../common/email.js';
 import { IdSchema } from '../common/ids.js';
 import { AdminNewPasswordSchema } from '../common/passwords.js';
@@ -57,12 +58,20 @@ export const AdminSessionSummarySchema = z.object({
 
 export const AdminSessionParamsSchema = z.object({ sessionId: IdSchema });
 
+/** `PATCH …/auth/profile`: what an admin may change about themselves on My account. */
+export const UpdateMyProfileBodySchema = z.object({ displayName: DisplayNameSchema });
+
+/** The answer to `PATCH …/auth/profile`. */
+export const MyProfileSchema = z.object({ displayName: z.string() });
+
 export type AdminLoginBody = z.infer<typeof AdminLoginBodySchema>;
 export type AdminLoginNextStep = z.infer<typeof AdminLoginNextStepSchema>;
 export type AdminLoginResult = z.infer<typeof AdminLoginResultSchema>;
 export type AdminSessionState = z.infer<typeof AdminSessionStateSchema>;
 export type AdminCurrentSession = z.infer<typeof AdminCurrentSessionSchema>;
 export type AdminSessionSummary = z.infer<typeof AdminSessionSummarySchema>;
+export type UpdateMyProfileBody = z.infer<typeof UpdateMyProfileBodySchema>;
+export type MyProfile = z.infer<typeof MyProfileSchema>;
 
 // ── Two-factor ────────────────────────────────────────────────────────────────────────────────────────
 

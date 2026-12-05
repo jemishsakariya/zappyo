@@ -1,11 +1,14 @@
 /**
  * Signing in and out, and the admin's own sessions (kyp/backend/auth-and-permissions.md sections 2, 3 and 6).
  */
+import { runInTransaction, type DatabaseClient } from '@zappyo/database';
 import type {
   AdminCurrentSession,
   AdminLoginNextStep,
   AdminSessionSummary,
+  MyProfile,
   PaginationQuery,
+  UpdateMyProfileBody,
 } from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
@@ -41,12 +44,21 @@ export interface AdminAuthService {
     sessionId: string,
     context: RequestContext,
   ): Promise<void>;
+  /** End every session of mine except this one ("Sign out other sessions" on My account). */
+  endOtherSessions(session: AdminSessionContext, context: RequestContext): Promise<void>;
+  /** Change my own name. Every session of mine shows the new name on its next request. */
+  updateProfile(
+    session: AdminSessionContext,
+    body: UpdateMyProfileBody,
+    context: RequestContext,
+  ): Promise<MyProfile>;
 }
 
 /** Why a sign-in failed. Recorded in the audit log only; the response is always the same. */
 type LoginFailure = 'unknown-email' | 'no-password-yet' | 'disabled' | 'locked' | 'wrong-password';
 
 export interface AdminAuthServiceDependencies {
+  database: DatabaseClient;
   repository: AdminAuthRepository;
   sessionsRepository: AdminSessionsRepository;
   sessions: AdminSessionService;
@@ -56,6 +68,7 @@ export interface AdminAuthServiceDependencies {
 }
 
 export function createAdminAuthService({
+  database,
   repository,
   sessionsRepository,
   sessions,
@@ -201,6 +214,41 @@ export function createAdminAuthService({
         summary: 'Ended one of their other sessions',
         context,
       });
+    },
+
+    async endOtherSessions(session, context) {
+      await sessions.endAllOf(session.adminUserId, session.sessionId);
+      await audit.record({
+        adminUserId: session.adminUserId,
+        action: 'auth.session.others_ended',
+        entityType: 'admin_user',
+        entityId: session.adminUserId,
+        summary: 'Signed out their other sessions',
+        context,
+      });
+    },
+
+    async updateProfile(session, { displayName }, context) {
+      if (displayName !== session.displayName) {
+        await runInTransaction(database, async (transaction) => {
+          await repository.updateDisplayName(transaction, session.adminUserId, displayName);
+          await audit.record(
+            {
+              adminUserId: session.adminUserId,
+              action: 'auth.profile.updated',
+              entityType: 'admin_user',
+              entityId: session.adminUserId,
+              summary: 'Changed their name',
+              details: { before: { displayName: session.displayName }, after: { displayName } },
+              context,
+            },
+            transaction,
+          );
+        });
+        // The cached copies hold the old name.
+        await sessions.refreshAllOf([session.adminUserId]);
+      }
+      return { displayName };
     },
   };
 }

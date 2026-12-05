@@ -166,7 +166,7 @@ without a transaction. Built so far: `auth.login.succeeded` (after the password 
 on; `details.method` is `password`, `totp` or `recovery-code`), `auth.login.failed` (with
 the reason: `unknown-email`, `no-password-yet`, `disabled`, `locked`, `wrong-password`; the typed email is
 never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.two_factor.disabled`, `auth.recovery_codes.regenerated`,
-`auth.account.locked`, `auth.logout`, `auth.session.ended`, `auth.password.reset_requested`,
+`auth.account.locked`, `auth.logout`, `auth.session.ended`, `auth.session.others_ended`, `auth.profile.updated`, `auth.password.reset_requested`,
 `auth.password.reset`, `auth.password.changed`, `auth.password.change_failed`, `auth.invite.accepted`, and
 the account changes `admin_users.*` (including `admin_users.invite_resent`) and `roles.*`. The list of
 actions is `AUDIT_ACTIONS`.

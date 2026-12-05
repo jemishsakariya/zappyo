@@ -7,3 +7,4 @@ export * from './slug.js';
 export * from './statuses.js';
 export * from './email.js';
 export * from './passwords.js';
+export * from './display-name.js';

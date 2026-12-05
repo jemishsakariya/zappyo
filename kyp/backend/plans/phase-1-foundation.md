@@ -501,6 +501,26 @@ Garage through one package. No game features yet. Everything later phases build 
     `admin_users.sessions_ended` and `admin_users.password_reset_sent`. The email is awaited, as for
     "Resend invite": the admin asked for it, so a queue failure is their answer.
 
+- [x] **P1-BE-26 — My name and "sign out other sessions" (for P1-AD-19, 2026-12-05)**
+  - **Do:** Add the two My account actions the screen lists ([screens.md](../../adminpanel/screens.md))
+    but the API did not have: `PATCH /v1/admin/auth/profile` (change my name) and `POST
+    /v1/admin/auth/sessions/end-others` (end every session of mine except this one).
+  - **Where:** `apps/api/src/modules/admin-auth/`, `packages/validation/src/admin-auth/`,
+    `apps/api/src/common/audit/audit-log.ts`.
+  - **Depends on:** P1-BE-12, P1-BE-13, P1-BE-17.
+  - **Done when:** an admin can change their own name and sign out their other devices in one request.
+  - **Tests:** unit — the name is trimmed, empty and over 100 characters are refused; integration —
+    end-others ends every other session of mine (also cached ones) and keeps this one and other admins'
+    sessions, and is audit-logged; a name change is stored, every session of mine shows it at once and it is
+    audit-logged with before and after; an empty or too long name is `400` and changes nothing; a change
+    without the CSRF token is `403`.
+  - **Built (2026-12-05):** `endOtherSessions` and `updateProfile` in `admin-auth.service.ts` (the service
+    now takes `database` for the name change and its audit row in one transaction). The name change makes
+    every open session of the admin reload from the database, as a role change does, so the cached copies
+    do not keep the old name. `DisplayNameSchema` moved to `packages/validation/src/common/display-name.ts`
+    and is shared with the admin account schemas. New audit actions `auth.session.others_ended` and
+    `auth.profile.updated`. `end-others` answers `204`; `profile` answers `200` with `{ displayName }`.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -543,6 +563,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-BE-26 added and done for P1-AD-19: `PATCH auth/profile` (my name) and `POST auth/sessions/end-others`. My account listed both, the API did not have them. |
 | 2026-12-05 | P1-BE-25 added and done for P1-AD-17: `end-sessions` and `send-password-reset` on an admin account. The admin users screen listed both, the API did not have them. |
 | 2026-12-05 | P1-BE-24 done (owner change): admin two-factor is optional and off by default ([0019](../../decisions/0019-optional-admin-two-factor.md)). New `GET …/auth/totp` and `POST …/auth/totp/disable`; `PENDING_ENROLMENT` removed by a migration. |
 | 2026-12-05 | For P1-AD-09: `GET /v1/admin/auth/session` also returns `idleTimeoutSeconds` (from the session policy), so the admin panel can warn before the idle limit. Integration test updated. |

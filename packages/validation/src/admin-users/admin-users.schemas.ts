@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import { DisplayNameSchema } from '../common/display-name.js';
 import { EmailSchema } from '../common/email.js';
 import { IdSchema } from '../common/ids.js';
 import { PaginationQuerySchema } from '../common/pagination.js';
@@ -11,12 +12,6 @@ import { PermissionKeySchema } from '../permissions/permissions.js';
 
 /** The longest list of roles one admin may hold, and of roles in one request. */
 const MAX_ROLES_PER_ADMIN = 20;
-
-const DisplayNameSchema = z
-  .string()
-  .trim()
-  .min(1, 'Enter a name.')
-  .max(100, 'Use at most 100 characters.');
 
 /**
  * The `updatedAt` the form loaded. When the record changed since, the API answers `409 STALE_UPDATE`

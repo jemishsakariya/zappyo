@@ -2,7 +2,7 @@
  * Database queries for signing in and two-factor. The only file of the admin-auth service code that uses
  * Prisma (sessions have their own repository).
  */
-import { runInTransaction, type DatabaseClient } from '@zappyo/database';
+import { runInTransaction, type DatabaseClient, type Transaction } from '@zappyo/database';
 
 export interface AdminForLogin {
   id: string;
@@ -31,6 +31,12 @@ export interface FailedAttemptCount {
 export interface AdminAuthRepository {
   /** The account for a (lowercase) email, if it exists and is not deleted. */
   findAdminForLogin(email: string): Promise<AdminForLogin | null>;
+  /** Change the admin's own name (My account). */
+  updateDisplayName(
+    transaction: Transaction,
+    adminUserId: string,
+    displayName: string,
+  ): Promise<void>;
   updatePasswordHash(adminUserId: string, passwordHash: string): Promise<void>;
   findTotpState(adminUserId: string): Promise<AdminTotpState | null>;
   setPendingTotpSecret(adminUserId: string, secretEncrypted: string): Promise<void>;
@@ -173,6 +179,10 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
           data: codeHashes.map((codeHash) => ({ adminUserId, codeHash })),
         });
       });
+    },
+
+    async updateDisplayName(transaction, adminUserId, displayName) {
+      await transaction.adminUser.update({ where: { id: adminUserId }, data: { displayName } });
     },
 
     async recordLogin(adminUserId, now) {
