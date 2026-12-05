@@ -93,7 +93,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
   `admin-password-reset:{tokenId}`.
 - An SMTP answer in the 500s (no such mailbox, wrong login) fails the job at once, without retries. The
   error keeps only the SMTP code, because the server's text often repeats the address.
-- The email is plain text plus a simple HTML version in the Zappyo purple (`templates/layout.ts`). Every
+- The email is plain text plus a simple HTML version in the brand purple `#6214B7` and the light-theme colours (`templates/layout.ts`). Every
   value is escaped for HTML; times are written in UTC.
 
 Email templates (added by the phase that needs them): admin invite and admin password reset (built in
