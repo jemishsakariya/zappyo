@@ -1,0 +1,112 @@
+# The checks every pull request and every push to main must pass (P1-PL-08, kyp/testing.md section 8).
+# Jobs run in parallel; each starts from a clean runner. The local Docker services come from the same
+# docker-compose.yml developers use, so CI and a laptop test against the same PostgreSQL, Valkey and Garage.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+  # The Git hooks are for people; CI runs the same checks itself.
+  LEFTHOOK: 0
+
+jobs:
+  checks:
+    name: Format, lint, type-check, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-checks-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-checks-${{ runner.os }}-
+      - run: pnpm format:check
+      - run: pnpm turbo run lint typecheck test build
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - run: pnpm test:integration
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --tail 200
+
+  e2e:
+    name: Browser tests (${{ matrix.app }}, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: admin
+            projects: --project="Desktop Chromium"
+          - app: web
+            projects: --project="Desktop Chromium" --project="Phone Chromium"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - name: Install Chromium for Playwright
+        run: pnpm --filter "@zappyo/${{ matrix.app }}" exec playwright install --with-deps chromium
+      - run: pnpm turbo run test:e2e --filter "@zappyo/${{ matrix.app }}" -- ${{ matrix.projects }}
+        env:
+          CI: 'true'
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.app }}
+          path: apps/${{ matrix.app }}/playwright-report
+          retention-days: 7
+
+  images:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - name: Build the four images and check each starts healthy
+        run: pnpm docker:smoke
+
+  security:
+    name: Dependency audit and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The whole history: a secret removed in a later commit is still leaked.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Dependency audit (high and critical)
+        run: pnpm audit --audit-level=high
+      - name: Secret scan (gitleaks)
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --config /repo/.gitleaks.toml --redact --verbose --no-banner

@@ -1,0 +1,28 @@
+# Node.js from .nvmrc, pnpm through Corepack (the version in package.json), the pnpm store cache, and
+# `pnpm install --frozen-lockfile`. Then `.env` from `.env.example`, as in kyp/getting-started.md.
+name: Set up the workspace
+description: Node.js, pnpm, dependencies and the local .env
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version-file: .nvmrc
+    - name: Enable pnpm through Corepack
+      id: pnpm
+      shell: bash
+      run: |
+        corepack enable
+        echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - name: Cache the pnpm store
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.pnpm.outputs.store }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Create .env from .env.example
+      shell: bash
+      run: cp .env.example .env

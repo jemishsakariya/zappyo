@@ -1,0 +1,9 @@
+# Secret scanning in CI (kyp/security.md): gitleaks' built-in rules over the whole Git history.
+[extend]
+useDefault = true
+
+# `.env.example` holds the local development values (Garage keys, the RPC secret). They only work against
+# the Docker services on a developer's own machine and are public on purpose. Real values never enter Git.
+[[allowlists]]
+description = "Local development values in .env.example"
+paths = ['''^\.env\.example$''']

@@ -1,0 +1,15 @@
+# PostgreSQL, Valkey and Garage from docker-compose.yml, then the storage buckets and the migrations.
+name: Start the local services
+description: Docker Compose services, storage buckets and database migrations
+runs:
+  using: composite
+  steps:
+    - name: Start PostgreSQL, Valkey and Garage
+      shell: bash
+      run: docker compose up -d --wait
+    - name: Create the storage buckets and key
+      shell: bash
+      run: pnpm storage:bootstrap
+    - name: Apply the database migrations
+      shell: bash
+      run: pnpm db:deploy
