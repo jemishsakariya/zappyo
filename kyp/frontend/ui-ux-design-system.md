@@ -30,32 +30,41 @@ Screenshots of the prototype:
 | Item | Rule |
 |---|---|
 | Name | **Zappyo**. Never show "freeonlinegames" or "fog" — those are prototype placeholders. |
-| Logo mark | Prototype shape: a 34×34 rounded square (radius 10), filled `--acc`, rotated −8°, with a hard offset shadow `3px 3px 0 var(--acc3)` and white 800-weight text. The owner will supply the final Zappyo logo (see "Brand assets the owner supplies" below). Until it arrives, use the same shape with the letter "Z". |
-| Wordmark | Text, weight 800, size 21px, letter-spacing −0.03em. Part of the word may be coloured `--acc`, as in the prototype ("zapp" in `--ink`, "yo" in `--acc` is the working default). |
+| Logo mark | The owner's **icon** (a "Z" with motion lines and a gamepad, purple-to-magenta gradient), supplied 2026-12-05. Used where the full logo does not fit: collapsed sidebar, phone header, loading screen, favicons. It takes the place of the prototype's rotated square mark, at the same size (34px). |
+| Wordmark | Part of the owner's **full logo** (white letters with a dark outline; the last "o" is a play button). The header shows the full logo image instead of the prototype's text wordmark, sized to fill the same space as the prototype's mark and word. Never retype the word in a font to imitate it. Where only text is possible (plain-text emails, page titles), write "Zappyo". |
 | Logo, favicon, site name | Configurable by admins in settings. Components read them from site settings, never from constants. |
 | Tone of text | Plain, short, friendly. "Play now", "See all", "No favorites yet". |
 
 ### Brand assets the owner supplies
 
-The brand name is **Zappyo** (confirmed 2026-12-04). The owner will provide the logo. These are the files we
-need. Vector files (SVG) are best; if only PNG is available, send the sizes shown, with a transparent
-background.
+The brand name is **Zappyo** (confirmed 2026-12-04). The owner supplied the logo on 2026-12-05. The original
+files are kept unchanged in [../reference/brand/](../reference/brand/README.md).
 
-| # | Asset | Format and size | Where it is used |
+| # | Asset | Status | Where it is used |
 |---|---|---|---|
-| 1 | **Full logo** (icon + the word "Zappyo") for **dark** backgrounds | SVG, or PNG at least 800px wide | Header in the dark theme, admin login, emails |
-| 2 | **Full logo** for **light** backgrounds | SVG, or PNG at least 800px wide | Header in the light theme, documents |
-| 3 | **Icon only** (the square mark, no word) | SVG, or PNG 1024×1024 | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
-| 4 | **Social sharing image** | PNG or JPG, 1200×630 | Shown when a Zappyo link is shared; the default for pages without their own image |
+| 1 | **Full logo** (icon + the word "Zappyo") | **Received** 2026-12-05: `zappyo-logo-full.webp`, 2000×667, transparent background | Header in both themes, admin login, emails |
+| 2 | **Full logo** for **light** backgrounds | **Not needed.** The letters have a dark outline, so the same file reads well on the light theme (checked on both theme backgrounds) | — |
+| 3 | **Icon only** (no word) | **Received** 2026-12-05: `zappyo-logo-icon.webp`, 1254×1254, transparent background | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
+| 4 | **Social sharing image** (1200×630) | **Made by the team** in Phase 3 from the full logo on the brand background | Shown when a Zappyo link is shared; the default for pages without their own image |
 
 From asset 3 we generate the rest ourselves: `favicon.ico`, the SVG favicon, the 180×180 Apple touch icon and
-the 192 and 512 app icons. The owner does not need to make those.
+the 192 and 512 app icons. The owner does not need to make those. At 16 and 32 pixels the gamepad details
+blur; if the favicon looks muddy, the team tries a simplified version (the "Z" alone) and shows it to the
+owner.
 
-Optional, only if they exist: a single-colour (all white or all black) version of the logo; the exact brand
-colours as hex or oklch values, if they differ from the prototype's purple accent; and the name of the font
-used in the logo.
+Nice to have, not blocking (open question 9 in the root README): vector (SVG) versions of both logos, which
+stay sharp at every size and are smaller; a single-colour (all white) version for places that cannot show
+the gradient; and the name of the font used in the logo.
 
-All of these are uploaded through the admin settings screen once it exists — none is hardcoded.
+**Colours measured from the logo:** blue-violet `#620BFC` (≈ `oklch(0.50 0.29 284)`) → purple `#8000F0`
+(≈ `oklch(0.52 0.28 297)`) → magenta `#F409FA` (≈ `oklch(0.68 0.31 327)`); dark outline and inner shape
+`#070241` (≈ `oklch(0.18 0.11 272)`). The prototype's purple accent (`--acc`, hue 300) is the same family,
+so the colour tokens below stay as they are. The gradient is used only inside the logo itself (principle 2:
+no gradients on chrome). Whether `--acc` should move closer to the logo's purple is checked by eye in
+P3-FE-18 and changed only with the owner's approval.
+
+All of these are uploaded through the admin settings screen once it exists — none is hardcoded. The seed
+data loads the owner's files as the default logo and icon, so every fresh install shows the real brand.
 
 ## 3. Colour tokens
 

@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -83,7 +83,8 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
     - no third-party requests from any admin screen (assert on the network log);
     - `dangerouslySetInnerHTML` appears in exactly one file;
     - untrusted text renders as text on the submission, contact and report screens;
-    - preview: no admin cookie to the game domain, token required, messages from other origins ignored;
+    - preview: no admin cookie to the game domain, token required, messages from other origins ignored,
+      a request from the previewed game to the admin API refused;
     - secrets never appear in responses, the query cache, logs or the audit drawer;
     - upload: a signed URL cannot be used for another key or after expiry;
     - browser storage holds only UI preferences;
@@ -187,3 +188,4 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Recorded decision 0016: the preview review also checks that a previewed game's request to the admin API is refused. |

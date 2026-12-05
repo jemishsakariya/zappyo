@@ -21,12 +21,17 @@ protections are in [../security.md](../security.md); this file covers what the f
 
 This is the most important rule. Full design: [game-player.md](./game-player.md).
 
-- A game is **never** served from the website's origin or a subdomain of the website's domain. It runs on
-  the separate game domain, one subdomain per game.
+- A game is **never** served from the website's own origin. It runs on its own host under the game domain
+  (`{gameKey}.play.zappyo.games`), one host per game ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
 - The iframe always has a `sandbox` attribute. `allow-top-navigation`, `allow-modals`, `allow-downloads`
   and `allow-popups-to-escape-sandbox` are never given.
-- `allow-same-origin` is given only because the game's origin is a different registered domain. If the game
-  domain is not configured, the player refuses to load anything. It never falls back to a same-site URL.
+- `allow-same-origin` is given only because the game's origin is never the website's origin, so the game
+  cannot reach into the page or remove its own sandbox. If the game domain is not configured, the player
+  refuses to load anything. It never falls back to a URL on the website's own host.
+- Game hosts are the same *site* as the website, so `SameSite` does not stop a game from sending requests to
+  our hosts with the visitor's cookie attached. The API refuses them with the exact `Origin` check and the
+  CSRF token. The website never sets `document.domain`, never sets a cookie with a `Domain` attribute, and
+  sends `Origin-Agent-Cluster: ?1`.
 - The `allow` attribute lists only the features that game is permitted.
 - The website builds the game URL only from the game key, build id and entry point returned by the API.
   It never takes a game URL from the query string, from user input or from a message.

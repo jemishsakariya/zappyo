@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 3 done; platform steps P4-PL-01 and P4-PL-02 in [../../plans/phase-4-seo-cms.md](../../plans/phase-4-seo-cms.md) (plan review, shared rich-text safety test set) |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -198,7 +198,7 @@ menus. Content has drafts, previews, scheduling and revision history.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P4-BE-12 (publishing the pages, not building them) | Nothing blocks building or writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call | 2026-12-04 |
+| P4-BE-12 (publishing the pages, not building them) | Nothing blocks building or writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6) | 2026-12-04 |
 | P4-BE-02 (final canonical domain value) | Final domain names | 2026-12-04 |
 
 ## Change log
@@ -206,3 +206,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Recorded the owner's answer of 2026-12-05: the policy pages get a professional legal review before launch. |

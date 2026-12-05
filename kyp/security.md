@@ -46,7 +46,8 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 
 | Threat | Protection |
 |---|---|
-| Game script reads our cookies or calls our API as the visitor | Games are served from a **different registered domain**; our cookies are host-only and HTTP-only; the API never trusts requests from game origins |
+| Game script reads our cookies or calls our API as the visitor | Each game has its own origin under `play.zappyo.games`; our cookies are `__Host-` (host-only) and HTTP-only, so a game can neither read nor overwrite them; a request a game sends to our hosts is refused by the exact `Origin` check and the CSRF token ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)) |
+| Game abuses sharing the `zappyo.games` site: reads cookies that ad or consent scripts set for the whole domain, or floods the visitor with cookies for `zappyo.games` | Zappyo never sets a cookie with a `Domain` attribute and reads only its own cookie names; games are reviewed before publishing and can be disabled at once; apply for a Public Suffix List entry for `play.zappyo.games`. A known risk, listed in decision 0016 |
 | One game reads another game's saved data | One subdomain per game, so one origin per game |
 | Game navigates the whole page away (phishing) | Iframe `sandbox` without top-navigation permission; popups and downloads restricted |
 | Game uses camera, microphone, location, payments | Restrictive `Permissions-Policy` and iframe `allow` list; a capability is granted per game only when configured |
@@ -76,7 +77,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | Threat | Protection |
 |---|---|
 | Cross-site scripting (XSS) | React escaping by default; all rich text sanitised on save and on render; strict Content Security Policy; no inline scripts from CMS content |
-| Cross-site request forgery (CSRF) | SameSite cookies, `Origin` check and a CSRF token on every state-changing request |
+| Cross-site request forgery (CSRF) | Exact `Origin` check and a CSRF token on every state-changing request. `SameSite` cookies help against other sites but are **not** counted on, because game hosts are the same site |
 | SQL injection | Prisma parameterised queries only; no string-built SQL |
 | Brute-force login, credential stuffing | Rate limits per IP and per account, growing delays, lockout with notification |
 | Form spam (contact, submission, report) | Rate limits, bot protection (Cloudflare Turnstile or equivalent), email verification for submissions |
@@ -94,7 +95,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | Stolen admin session | HTTP-only, Secure, host-only cookie; session expiry and idle timeout; logout everywhere; new login alerts |
 | Admin does something they should not | Fine-grained permissions checked on the server for every route; the UI hiding a button is never the protection |
 | Nobody knows who did what | Audit log of every sensitive action with who, what, when, before and after |
-| Admin previews a malicious game | Preview runs on the game domain in a sandboxed iframe; the admin cookie cannot reach it |
+| Admin previews a malicious game | Preview runs on the game domain in a sandboxed iframe; the admin cookie is host-only, so the game never sees it, and any request the game sends to the admin site is refused by the `Origin` check and the CSRF token |
 | Malicious HTML in a submission or contact message | Shown as plain text or sanitised; never rendered raw |
 | Arbitrary script injected through CMS or ad settings | No free-form script fields; ads only through reviewed provider adapters with validated ids |
 | The admin panel is found by search engines or attackers | `noindex`; separate host; can be placed behind Cloudflare Access or an IP allowlist |
@@ -123,6 +124,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | `Permissions-Policy` | Restrictive | Restrictive | Restrictive; widened per game only when configured |
 | `X-Frame-Options` / `frame-ancestors` | Cannot be framed by others | Cannot be framed | May be framed only by our site (and admin preview) |
 | `X-Robots-Tag` | — | `noindex, nofollow` | `noindex` |
+| `Origin-Agent-Cluster: ?1` | Yes | Yes | — |
 | `Cross-Origin-Opener-Policy` / `Embedder-Policy` | Not set globally | Not set | Only for games that need cross-origin isolation, as a per-game option |
 
 Cross-origin isolation can break ads and embeds, so it is a per-game runtime option that is tested with ads,
@@ -150,8 +152,14 @@ never a global setting.
 - Child-directed content must not get personalised ads; games carry a content classification to support this.
 - `ads.txt` is managed from the admin panel.
 - The policy pages (Privacy, Terms, Cookies and the rest) are written by the team from standard practice,
-  at the owner's request. We are not lawyers: a professional legal review before going live is
-  **recommended**, and whether to get one is the owner's decision.
+  at the owner's request.
+- **A professional legal review is required before launch.** The owner asked the team to decide
+  (2026-12-05). A lawyer reviews the pages with legal weight — Privacy Policy, Cookie Policy, Terms of Use,
+  Developer Terms, Submission Guidelines, and Copyright and Takedown — and the rule for what may run before
+  consent in each region. Why: the site shows ads, needs consent in the EU and UK, will have children among
+  its players, and accepts games from other people. These are the places where a mistake is costly. The
+  other pages (About, FAQ, Disclaimer, Advertising Policy, Community Guidelines, Content Reporting Policy)
+  are published after the team's own review.
 - Copyright complaints have a defined path: the game report form, the takedown policy page and the
   emergency disable switch.
 

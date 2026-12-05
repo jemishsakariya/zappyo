@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phases 1–7 done (blocked ad items excepted) |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -60,8 +60,10 @@ the launch checklist is complete.
   - **Tests:** none (documentation step).
 
 - [ ] **P8-PL-02 — Collect the owner's inputs**
-  - **Do:** Get the final domains (site and game domain), the hosting provider and server size, the
-    Cloudflare account, the Gmail address and app password for email, off-server backup storage, and the owner's decision on a professional legal review of the policy pages.
+  - **Do:** Confirm the domains (`zappyo.games`; games under `play.zappyo.games`), and get the hosting
+    provider and server size, the Cloudflare account (with a certificate for `*.play.zappyo.games`), the
+    Gmail address and app password for email, and off-server backup storage. Book the professional legal
+    review of the policy pages (decided 2026-12-05; scope in [../security.md](../security.md) section 6).
   - **Where:** [../README.md](../README.md) open questions; [../deployment.md](../deployment.md).
   - **Depends on:** the owner.
   - **Done when:** every open question needed for launch is answered and recorded.
@@ -135,8 +137,8 @@ the launch checklist is complete.
     has a test. Run a dependency audit and a secret scan. Review the content security policy on each host
     type. Try the obvious attacks by hand: a game trying to navigate the top window, read cookies, post
     fake messages or reach a blocked network address; an admin route called with a player session; a draft
-    build URL guessed; hostile archives; hostile rich text. Decide whether to add the game domain to the
-    Public Suffix List.
+    build URL guessed; hostile archives; hostile rich text. Test every protection [decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md) requires
+    for game hosts that share the main site, and apply to add `play.zappyo.games` to the Public Suffix List.
   - **Where:** findings recorded in a section added to [../security.md](../security.md).
   - **Depends on:** the area hardening plans.
   - **Done when:** every row is marked verified or has a fix merged; no high-severity finding is open.
@@ -207,8 +209,8 @@ the launch checklist is complete.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-PL-02 and everything after it | Domains, hosting choice, Cloudflare account, backup storage from the owner | 2026-12-04 |
-| Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call. | 2026-12-04 |
+| P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided) | 2026-12-04 |
+| Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
 
 ## Change log
@@ -217,3 +219,4 @@ the launch checklist is complete.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: hosting is decided after the build; Gmail for email; policy text is written by the team. |
+| 2026-12-05 | Recorded the owner's answers of 2026-12-05: games under `play.zappyo.games` (decision 0016) — certificate, protection tests and the Public Suffix List application added; the professional legal review is decided and booked in P8-PL-02. |

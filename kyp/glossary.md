@@ -78,7 +78,7 @@ Use these exact values. They are stored in the database and shown in the admin p
 | **Bucket** | A top-level container in Garage. We use separate buckets for quarantine, games and media. |
 | **Storage key** | The path of a file inside a bucket, for example `games/g7k2m9xq/builds/018f…/index.html`. The database stores keys, never full URLs. |
 | **Quarantine** | The private bucket where uploads wait until they pass security checks. Nothing in it is ever served publicly. |
-| **Game domain** | The separate registered domain that only serves game files. Not chosen yet; written as `<GAME_DOMAIN>` in these docs and set through the `GAME_DOMAIN` environment variable. It shares no cookies with the main site. |
+| **Game domain** | The domain whose subdomains serve game files: `play.zappyo.games` in production ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)), `games.localhost:8080` locally. Set through the `GAME_DOMAIN` environment variable and written `<GAME_DOMAIN>` in these docs. Each game gets its own host on it. Our cookies are never sent to it. |
 | **Origin** | Scheme + host + port. Browsers keep storage and cookies separate per origin. Each game gets its own. |
 | **Session** | A login record on the server, referenced by an HTTP-only cookie. |
 | **TOTP** | The 6-digit code from an authenticator app. Required for admins. |

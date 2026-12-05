@@ -10,7 +10,7 @@
 ## Context
 
 Game files are untrusted, can be very large, and must be served from an isolated origin per game
-([decision 0005](../../decisions/0005-game-isolation-subdomain-per-game.md)). The spec says the application
+([decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md)). The spec says the application
 backend must not become a bottleneck when thousands of visitors load large game assets, draft builds must
 stay private, admins must preview untrusted games without exposing their admin session, and there must be an
 emergency way to disable a game.
@@ -73,6 +73,9 @@ games only.
   The plan step must test Chrome, Firefox and Safari. If it is unreliable, the fallback is to put the token
   in the URL path (`/{token}/{buildId}/…` on the preview host) so relative asset URLs carry it without a
   cookie, or to open previews in a separate tab. Record the outcome here and move the status to `Accepted`.
+  **Update 2026-12-05:** game hosts are now subdomains of the main domain
+  ([decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md)), so the preview host is the same site as the admin site and this
+  cookie is first-party, which browsers accept inside iframes. The three-browser test still runs.
 - Cross-origin isolation must also be tested with a real threaded build before it is offered.
 
 ## When to revisit

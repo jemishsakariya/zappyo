@@ -30,7 +30,7 @@ before the phase that depends on it starts.
 | [0002](../../decisions/0002-modular-monolith-in-a-monorepo.md) | Modular monolith in one monorepo |
 | [0003](../../decisions/0003-fastify-instead-of-nestjs.md) | Fastify 5 instead of NestJS |
 | [0004](../../decisions/0004-garage-storage-with-keys-only.md) | Garage storage, keys only in the database |
-| [0005](../../decisions/0005-game-isolation-subdomain-per-game.md) | A subdomain per game on a separate game domain |
+| [0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md) | A host per game under `play.zappyo.games` |
 | [0006](../../decisions/0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract |
 | [0007](../../decisions/0007-self-built-session-auth.md) | Self-built session authentication |
 | [0008](../../decisions/0008-same-origin-api-through-the-proxy.md) | Same-origin API through the proxy |

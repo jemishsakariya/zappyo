@@ -14,7 +14,7 @@ the game).
 
 1. **Every upload is untrusted executable content**, even after a clean malware scan.
 2. **We never run uploaded code on our servers.** We only store files and serve them to browsers on an
-   isolated domain ([decision 0005](../decisions/0005-game-isolation-subdomain-per-game.md)).
+   isolated domain ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
 3. **File bytes never pass through the API.** Browsers upload straight to storage with signed URLs. The
    worker moves files between buckets.
 4. **Builds are immutable.** Once a build is `READY`, its files never change. A fix is a new build.
@@ -298,7 +298,8 @@ Both map to the same stored files. The preview host only adds the token check.
 5. Draft builds are reachable **only** this way. The published host answers `404` for a build that was never
    activated for a published game.
 
-Admin cookies never reach the game domain, so a game being previewed cannot act as the admin. How the preview
+Admin cookies are host-only, so they never reach the game domain, and a request a previewed game sends to
+the admin site is refused by the `Origin` check and the CSRF token, so the game cannot act as the admin. How the preview
 cookie behaves inside an iframe in each browser is verified in Phase 2; if it is unreliable, the fallback is to
 carry the token in the URL path. Record the result in BE-0007.
 
@@ -380,23 +381,24 @@ flagged in the admin panel and an admin is notified. It is not unpublished autom
 
 ### Candidate external game sources from the owner
 
-The owner supplied these on 2026-12-04 as places to get iframe games from. **None has been checked yet.** Before
-any of them is used, Phase 2 must confirm two things for that source: its terms allow our site to embed its
-games, and its pages actually permit embedding (the `Embedding` check above). Some of these are business
-programmes that may need an account or a licence. Record the result in the last column.
+The owner supplied these on 2026-12-04 as places to get iframe games from, and on 2026-12-05 confirmed that
+**permission to embed their games has been given for all of them** (the owner checked). The owner keeps the
+proof (the email, licence or terms page) in case a game's rights are ever questioned. The technical
+`Embedding` check above still runs automatically for every game URL an admin adds: if a page's headers
+refuse framing, that game cannot be used.
 
-| Source | Link the owner gave | Verified for embedding? |
+| Source | Link the owner gave | Permission to embed |
 |---|---|---|
-| Gamezop — Sudoku Classic (one game page) | `https://www.gamezop.com/en/game/sudoku-classic/SJgx126Qc0H` | Not checked |
-| Gamezop Business — embeddable HTML5 games | `https://business.gamezop.com/html5-games/` | Not checked |
-| HTML5Games.com | `https://html5games.com/` | Not checked |
-| MadKidGames — embeddable HTML5 games | `https://www.madkidgames.com/html5-games/14` | Not checked |
-| MarketJS — iframe games | `https://www.marketjs.com/iframe-games/` | Not checked |
+| Gamezop — Sudoku Classic (one game page) | `https://www.gamezop.com/en/game/sudoku-classic/SJgx126Qc0H` | Confirmed by the owner, 2026-12-05 |
+| Gamezop Business — embeddable HTML5 games | `https://business.gamezop.com/html5-games/` | Confirmed by the owner, 2026-12-05 |
+| HTML5Games.com | `https://html5games.com/` | Confirmed by the owner, 2026-12-05 |
+| MadKidGames — embeddable HTML5 games | `https://www.madkidgames.com/html5-games/14` | Confirmed by the owner, 2026-12-05 |
+| MarketJS — iframe games | `https://www.marketjs.com/iframe-games/` | Confirmed by the owner, 2026-12-05 |
 
 "Online Games.io" was on the owner's first list without a link; the owner dropped it on 2026-12-04.
 
-A source goes onto the trusted external domains list only after its row says it is verified. If a source
-does not allow embedding, we do not use it — we never work around it.
+An admin may put these sources' domains on the trusted external domains list. If a page does not allow
+embedding, we do not use it — we never work around it.
 
 ## 13. Custom configuration (Method D)
 

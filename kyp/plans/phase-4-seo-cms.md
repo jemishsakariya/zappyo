@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 3 done |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -32,7 +32,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 - **In:** all SEO plumbing, all CMS content types, rich text editing and sanitising, starter policy page
   templates, end-to-end scenarios 18 and 20.
-- **Out:** a professional legal review of the policy pages (the team writes the text; a review is the owner's call); multi-language content (the structure stays ready
+- **Out:** the professional legal review of the policy pages (decided on 2026-12-05; done before launch, in Phase 8); multi-language content (the structure stays ready
   for it, but no second language is added); ads on blog pages (Phase 5).
 
 ## Order of work
@@ -123,7 +123,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 | Step | Waiting for | Since |
 |---|---|---|
-| Publishing the policy pages | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call. | 2026-12-04 |
+| Publishing the policy pages | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Search Console verification | The final domain | 2026-12-04 |
 
 ## Change log
@@ -132,3 +132,4 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: the team writes the policy pages; a professional legal review is the owner's call. |
+| 2026-12-05 | Recorded the owner's answer of 2026-12-05: the team decided a professional legal review of the pages with legal weight is required before launch. |

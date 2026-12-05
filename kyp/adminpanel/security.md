@@ -19,7 +19,7 @@ strangers. This file is about keeping those two facts apart.
 | Session theft | Script reads the cookie | HTTP-only `__Host-` cookie; strict CSP; no third-party scripts |
 | Cross-site request forgery | Another site makes the admin's browser send a request | CSRF token + Origin check on every state-changing request |
 | Script injection through content | A developer submits a game description containing a script | Submitted text is rendered as plain text; rich text is sanitised; no raw HTML fields |
-| A malicious game attacking the admin | An uploaded build tries to read admin data during preview | Preview runs on the separate game domain in a sandboxed frame; admin cookies never go there |
+| A malicious game attacking the admin | An uploaded build tries to read admin data during preview | Preview runs on its own host under the game domain in a sandboxed frame; admin cookies never go there, and requests the game sends to the admin site are refused by the `Origin` check and the CSRF token |
 | Clickjacking | The panel is framed by another site | `frame-ancestors 'none'` |
 | A lower-privilege admin doing too much | A reviewer publishes a game | Permission check on every API route; the UI only mirrors it |
 | Leaking that the panel exists or what it contains | Search engines index admin URLs | `noindex` everywhere; no public links to the panel |
@@ -124,9 +124,11 @@ Hard rules:
 Uploaded games are executable content from strangers. Malware scanning helps but is never trusted alone.
 
 - The preview loads the build from `https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/…` — a different
-  registered domain from the admin site. The browser treats it as a different site: **no admin cookie is
-  ever sent there**, and the game cannot read the admin page
-  ([decision 0005](../decisions/0005-game-isolation-subdomain-per-game.md),
+  origin from the admin site. The admin cookie is host-only, so **it is never sent there**, and the game
+  cannot read the admin page. The preview host is the same *site* as the admin site, so a request the game
+  sends to `admin.zappyo.games` would carry the admin cookie; the API refuses it with the exact `Origin`
+  check and the CSRF token, and a test covers this
+  ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md),
   [AD-0006](./decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md)).
 - Access to an unpublished build needs a **short-lived signed preview token** issued by the API to an admin
   with `games.preview`. The token is valid for one build only and expires quickly.

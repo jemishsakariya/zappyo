@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-04 |
+| **Amended** | 2026-12-05: wording updated for [decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md) (game hosts under `play.zappyo.games`). The decision itself is unchanged |
 | **Decided by** | Owner |
 | **Affects** | `packages/game-adapters`, `apps/web/features/player`, `apps/admin` (preview), [game-player.md](../game-player.md), [security.md](../security.md) |
 
@@ -11,8 +12,8 @@
 
 The spec says uploaded games are untrusted executable content, must be served from isolated origins, must
 run in sandboxed iframes, and must load "only when required, not while browsing the homepage or category
-listings". The tech stack sheet fixes the isolation model: a separate game domain with a subdomain per game
-(root decision [0005](../../decisions/0005-game-isolation-subdomain-per-game.md)). Game builds can be very
+listings". The isolation model is one host per game under the game domain
+(root decision [0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md)). Game builds can be very
 large (Unity WebGL), and the page's Core Web Vitals are measured separately from the game download.
 
 ## Decision
@@ -28,8 +29,8 @@ Rules that follow:
 2. The iframe URL is built only from data returned by the API. Never from user input.
 3. The sandbox never includes `allow-top-navigation`, `allow-modals`, `allow-downloads` or
    `allow-popups-to-escape-sandbox`.
-4. `allow-same-origin` is given so games can use their own storage. This is safe only because the game
-   domain is a different registered domain. If the game domain is not configured, the player refuses to
+4. `allow-same-origin` is given so games can use their own storage. This is safe only because the game's
+   origin is never the website's origin. If the game domain is not configured, the player refuses to
    load.
 5. Fullscreen is applied to the player container, not the iframe.
 6. One player core in `packages/game-adapters` serves both the public site and the admin preview.
@@ -47,7 +48,7 @@ Rules that follow:
 
 | Option | Good | Bad |
 |---|---|---|
-| Iframe on Play, separate game domain (chosen) | Strong isolation; fast pages; clear analytics | A click is needed before the game starts; needs wildcard DNS and TLS on the game domain |
+| Iframe on Play, a host per game on the game domain (chosen) | Strong isolation; fast pages; clear analytics | A click is needed before the game starts; needs wildcard DNS and TLS on the game domain |
 | Iframe loaded with the page (lazy attribute) | Game starts sooner | Downloads large builds for visitors who only read the page; hurts page speed; inflates play counts |
 | Game on a path of the main site | Simple hosting | The game could reach the site's cookies and storage. Not acceptable. |
 | Sandbox without `allow-same-origin` | Even stricter | Breaks storage for most engines (Unity caching, save games) |

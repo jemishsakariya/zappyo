@@ -41,11 +41,10 @@ everything.
 
 ## 2. Domains
 
-The main domain is **`zappyo.games`** (confirmed by the owner on 2026-12-04). The game domain is **not chosen
-yet**. It is written below as `<GAME_DOMAIN>`, the name of the environment variable that holds it. The
-owner does not want the example name from the tech stack sheet used (2026-12-05), so no real name appears
-in these docs until the owner picks one. It must be a different registered domain — not `zappyo.games` and
-not a subdomain of it — or game isolation does not work. All domain names are configuration, never
+The main domain is **`zappyo.games`** (confirmed by the owner on 2026-12-04). Games are served from
+subdomains of it, under **`play.zappyo.games`** (the owner chose a subdomain on 2026-12-05; the team chose
+the name — [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)). The code reads this from the `GAME_DOMAIN` environment
+variable, so the other docs write it as `<GAME_DOMAIN>`. All domain names are configuration, never
 hardcoded.
 
 | Host | Serves | Notes |
@@ -53,12 +52,14 @@ hardcoded.
 | `zappyo.games` | Public website | `/api/*` on this host is routed to the API |
 | `admin.zappyo.games` | Admin panel | `/api/*` on this host is routed to the API. Never indexed |
 | `assets.zappyo.games` | Images and other trusted media | Read-only, cached hard |
-| `{gameKey}.<GAME_DOMAIN>` | One published game's files | A **different registered domain**. One subdomain per game |
-| `preview-{gameKey}.<GAME_DOMAIN>` | Private preview of a build | Needs a short-lived signed token. Never cached |
+| `{gameKey}.play.zappyo.games` | One published game's files | One host, and so one origin, per game. Never the website's origin |
+| `preview-{gameKey}.play.zappyo.games` | Private preview of a build | Needs a short-lived signed token. Never cached |
 
-Why a separate registered domain for games: a game is untrusted code. On its own domain it cannot read our
-cookies, and on its own subdomain it cannot read another game's saved data
-([decision 0005](./decisions/0005-game-isolation-subdomain-per-game.md)).
+Why a host per game: a game is untrusted code. On its own origin it cannot read our pages, our cookies
+(host-only and HTTP-only) or another game's saved data. Because game hosts share the `zappyo.games`
+*site*, the browser may attach our cookies to requests a game sends to our hosts; the API refuses those with
+an exact `Origin` check and a CSRF token. The full list of protections, and the risks this brings, is
+in [decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md).
 
 ## 3. The apps
 
@@ -127,7 +128,7 @@ changes something.
 ```mermaid
 sequenceDiagram
     participant B as Browser (game page)
-    participant G as {gameKey}.GAME_DOMAIN
+    participant G as {gameKey}.play.zappyo.games
     B->>B: check browser support (WebGL, device, orientation)
     B->>G: create sandboxed iframe → /{buildId}/index.html
     G-->>B: game files (from Cloudflare cache, originally from Garage)

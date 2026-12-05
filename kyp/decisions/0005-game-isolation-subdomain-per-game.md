@@ -2,10 +2,14 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Superseded by [0016](./0016-game-hosts-under-play-zappyo-games.md) |
 | **Date** | 2026-12-04 |
 | **Decided by** | Owner (tech stack sheet) |
 | **Affects** | Proxy, Cloudflare, `packages/game-adapters`, game pipeline; [security.md](../security.md), [architecture.md](../architecture.md) |
+
+> **Superseded on 2026-12-05.** The owner decided that games use a subdomain of the main domain instead of a
+> separate domain. Points 2–4 below carry over unchanged into [decision 0016](./0016-game-hosts-under-play-zappyo-games.md), which also lists
+> the extra protections this needs. Kept for history; do not follow point 1.
 
 ## Context
 

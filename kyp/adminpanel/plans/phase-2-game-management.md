@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -222,7 +222,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-17; backend preview-token endpoint and preview serving; `packages/game-adapters`.
   - **Done when:** a `READY` build plays in the preview; a build that is not `READY` cannot be previewed.
   - **Tests:** component — messages from an unexpected origin are ignored; token refresh before expiry.
-    End-to-end — no admin cookie is sent to the game domain; a preview address without a token is refused.
+    End-to-end — no admin cookie is sent to the game domain; a preview address without a token is refused;
+    a `fetch` from the previewed game to the admin API, with the admin cookie attached, is refused with `403`.
 
 - [ ] **P2-AD-20 — Activate, roll back and delete builds**
   - **Do:** Activate with confirm (worded as publish-version or rollback depending on the build's age);
@@ -303,8 +304,6 @@ it — all without touching code. Categories, tags and the media library are man
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-AD-24 (engine scenarios 3–5, 13, 14) | Real Unity WebGL, Phaser and HTML5 Canvas builds from the owner | 2026-12-04 |
-| P2-AD-24 (scenario 15) | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12) | 2026-12-04 |
-| P2-AD-19 (production host only) | The game domain name from the owner. AD-0006 is accepted; local development uses `games.localhost`. | 2026-12-04 |
 
 ## Change log
 
@@ -312,3 +311,4 @@ it — all without touching code. Categories, tags and the media library are man
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0006 accepted; only the production game domain is still open. |
+| 2026-12-05 | Recorded the owner's answers of 2026-12-05: games are served under `play.zappyo.games` (decision 0016), so P2-AD-19 is no longer blocked and its test also covers a request from the previewed game to the admin API; embedding permission for the external sites is confirmed, so scenario 15 is no longer blocked. |

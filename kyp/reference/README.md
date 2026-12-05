@@ -9,6 +9,7 @@ its name and record the change in a decision.
 | [original-spec.md](./original-spec.md) | The full implementation prompt: 27 sections of requirements for the platform. |
 | [Zappyo_Tech_Stack.xlsx](./Zappyo_Tech_Stack.xlsx) | The owner's tech stack sheet (two tabs: "Tech Stack" and "Decisions"). |
 | [../frontend/prototype/](../frontend/prototype/README.md) | The owner's clickable UI prototype and screenshots of it. |
+| [brand/](./brand/README.md) | The owner's Zappyo logo files, supplied 2026-12-05. |
 
 ## How these relate to the rest of kyp
 

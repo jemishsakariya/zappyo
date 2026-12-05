@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -241,7 +241,8 @@ owner's prototype.
 
 - [ ] **P3-FE-18 — Visual and state review against the prototype**
   - **Do:** Compare built home, category and game pages with the three prototype screenshots, in dark.
-    Review light theme by eye. Confirm each data block has loading, empty and error states. Fix
+    Review light theme by eye. Check the owner's logo in the header in both themes, the generated favicons at
+    16 and 32 pixels, and `--acc` beside the logo colours. Confirm each data block has loading, empty and error states. Fix
     differences or record accepted ones in [../prototype-reference.md](../prototype-reference.md).
   - **Where:** all Phase 3 features; kyp docs.
   - **Depends on:** P3-FE-17.
@@ -281,10 +282,11 @@ owner's prototype.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P3-FE-18 (final brand visuals only) | Final Zappyo logo and brand assets from the owner (open question 2). All other work continues with the placeholder mark. | 2026-12-04 |
+| None | — | — |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so P3-FE-18 is no longer blocked and also checks the logo, favicons and accent colour. |

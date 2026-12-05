@@ -18,7 +18,7 @@ How builds are processed and served is backend work: see
 ## 1. Ground rules
 
 1. **A game is untrusted code.** Even after scanning. It never runs on the website's own origin.
-2. **Every game runs in a sandboxed iframe** on the separate game domain:
+2. **Every game runs in a sandboxed iframe** on its own host under the game domain:
    `https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>`.
    Each game has its own subdomain, so its browser storage is separate from every other game and from the
    website.
@@ -32,7 +32,7 @@ How builds are processed and served is backend work: see
 
 See [decisions/FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md](./decisions/FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md)
 and the root decision
-[0005](../decisions/0005-game-isolation-subdomain-per-game.md).
+[0016](../decisions/0016-game-hosts-under-play-zappyo-games.md).
 
 ## 2. What the player receives
 
@@ -166,7 +166,7 @@ Created by the player from the adapter's `FrameSpec`:
 | Token | Given? | Why |
 |---|---|---|
 | `allow-scripts` | Always | Games are JavaScript. |
-| `allow-same-origin` | Always | The game needs its own storage (`localStorage`, IndexedDB; Unity caches there). This is safe **only because** the game is on a different registered domain from the website. A game must never be served from the website's own origin. |
+| `allow-same-origin` | Always | The game needs its own storage (`localStorage`, IndexedDB; Unity caches there). This is safe **only because** the game's origin is never the website's origin (it runs on its own host under the game domain, [decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)). A game must never be served from the website's own origin. |
 | `allow-pointer-lock` | Always | Mouse-look in 3D games. |
 | `allow-orientation-lock` | When the game sets an orientation | Lets the game lock the screen orientation in fullscreen. |
 | `allow-popups` | Only if the game's permissions include it | Off by default. Opens a new tab, never replaces ours. |

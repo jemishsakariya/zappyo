@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 done |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -52,8 +52,8 @@ games. The site looks and behaves like the owner's prototype, built on real data
 
 - [ ] **P3-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 3 plans against the code from Phases 1–2 and correct them. Confirm the
-    `Proposed` decisions this phase depends on. Ask the owner for the final Zappyo logo; if it is not ready,
-    continue with a clearly marked placeholder.
+    `Proposed` decisions this phase depends on. The owner supplied the Zappyo logo on 2026-12-05
+    (`kyp/reference/brand/`); use it from the start, with no placeholder.
   - **Where:** `kyp/plans/`, the three area `plans/` folders.
   - **Depends on:** Phase 2.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
@@ -131,10 +131,11 @@ games. The site looks and behaves like the owner's prototype, built on real data
 
 | Step | Waiting for | Since |
 |---|---|---|
-| Final branding in P3-PL-01 | The Zappyo logo and brand assets from the owner (work continues with a placeholder) | 2026-12-04 |
+| None | — | — |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so branding is no longer blocked. |

@@ -72,6 +72,8 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [ ] argon2id for passwords; hashes carry their parameters.
 - [ ] Session, CSRF, reset, invite and recovery values stored hashed.
 - [ ] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
+- [ ] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
+- [ ] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [ ] Token rotated after two-factor and after a password change.
 - [ ] Admin two-factor required; pending sessions can reach only two-factor routes.
 - [ ] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
@@ -120,14 +122,16 @@ Encryption rules:
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Cache-Control` | `no-store` on admin, auth and error responses |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` on API responses (they are JSON, never pages) |
-| `Cross-Origin-Resource-Policy` | `same-site` |
+| `Cross-Origin-Resource-Policy` | `same-origin` (never `same-site`: game hosts are the same site) |
 | `Strict-Transport-Security` | Set at the proxy for every host |
 | `X-Request-Id` | The request id |
 
 CORS: **off.** Browsers reach the API same-origin through the proxy
 ([decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)). The API sends no
 `Access-Control-Allow-Origin` header and never trusts a request because of where it says it came from. Game
-origins can never call authenticated endpoints: they have no cookie, and the `Origin` check refuses them.
+origins can never call authenticated endpoints: the browser may attach the visitor's cookie, because game
+hosts are the same site, but the `Origin` check and the CSRF token refuse every such request
+([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
 
 Headers for game files are a different topic: see [game-pipeline.md](./game-pipeline.md).
 

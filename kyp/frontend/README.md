@@ -28,7 +28,7 @@ The API and worker have theirs: [../backend/README.md](../backend/README.md).
 2. **Content is rendered on the server.** Titles, descriptions, categories, navigation and blog text are in
    the HTML that the server sends. This is what makes SEO work. See
    [routing-and-rendering.md](./routing-and-rendering.md) and [seo.md](./seo.md).
-3. **A game is untrusted code.** It runs in a sandboxed iframe on a separate game domain and loads only
+3. **A game is untrusted code.** It runs in a sandboxed iframe on its own host under the game domain and loads only
    after the visitor presses Play. See [game-player.md](./game-player.md) and [security.md](./security.md).
 
 ## Reading order

@@ -33,7 +33,7 @@ waits for; do not build against made-up data.
 |---|---|---|
 | 1 | Health endpoint, public settings and navigation resources (may return seed data) | Confirm Proposed frontend decisions |
 | 2 | Playable game data for a published game; game files served on the game domain with correct headers | Real Unity, Phaser and HTML5 builds |
-| 3 | Public catalogue, search, homepage sections, votes, favorites and history sync, player auth | Final logo and brand assets |
+| 3 | Public catalogue, search, homepage sections, votes, favorites and history sync, player auth | — (the logo arrived on 2026-12-05) |
 | 4 | SEO fields, sitemap data, redirects, CMS pages, blog, FAQ, navigation; revalidation calls | — |
 | 5 | Public ad configuration; in-game ad frequency rules | AdSense and H5 Games Ads approval; consent tool choice |
 | 6 | Submission, upload session, contact and report endpoints | SMTP details (for verification emails) |

@@ -56,7 +56,7 @@ Submission Reviewer, Analytics Viewer. Roles are bundles of fine-grained permiss
 | Database | PostgreSQL through Prisma | [backend/database-design.md](./backend/database-design.md) |
 | Cache and queues | Redis (or Valkey) with BullMQ | [backend/caching.md](./backend/caching.md) |
 | File storage | Garage (S3-compatible), self-hosted | [backend/storage.md](./backend/storage.md) |
-| Game hosting | A separate game domain, one subdomain per game, behind Cloudflare | [architecture.md](./architecture.md) |
+| Game hosting | One host per game under `play.zappyo.games`, behind Cloudflare | [architecture.md](./architecture.md) |
 
 How they connect is in [architecture.md](./architecture.md).
 

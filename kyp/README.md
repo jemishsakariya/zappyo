@@ -141,17 +141,15 @@ How to meet them is written in [conventions.md](./conventions.md).
 ## 7. Open questions for the owner
 
 Things that still need the owner. Remove a line when it is answered and record the answer in the right doc.
+The numbers stay fixed so that plans can refer to them; gaps are questions already answered.
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 1 | **The game domain.** The owner confirmed again that the main domain is `zappyo.games`, but has not yet named the second domain that game files are served from. It must be a separately registered domain (not `zappyo.games` and not a subdomain of it), because that separation is what stops a game from reaching the site's cookies ([decision 0005](./decisions/0005-game-isolation-subdomain-per-game.md)). The owner does **not** want the sheet's example name used (2026-12-05), so the docs write the game domain as the placeholder `<GAME_DOMAIN>` — the name of the environment variable that will hold it — until the owner names one. | Phase 8 to go live. Local development does not need it |
-| 2 | **Logo files.** The owner will send them. The list of what is needed is in [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) under "Brand assets the owner supplies". | Phase 3 |
 | 3 | **Game builds for testing:** Unity WebGL, Phaser, plain HTML5 Canvas, Godot, Construct. The owner will send them later. | Phase 2 |
-| 4 | **Embedding permission for the external game sites.** The owner gave candidate sites; each must be checked before use. The list is in [backend/game-pipeline.md](./backend/game-pipeline.md) section 12. | Phase 2 |
 | 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
 | 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
 | 7 | **Hosting.** Not decided. The owner will choose after the platform is built. | Phase 8 |
-| 8 | **Professional legal review of the policy pages.** The team writes the pages; whether to have a lawyer check them before launch is the owner's call (recommended). | Before launch |
+| 9 | **Optional: vector (SVG) logo files** and the logo font's name. The WebP files received work; SVG stays sharp at every size. Not blocking. | Phase 3, nice to have |
 
 ## 8. Answers the owner has given
 
@@ -175,4 +173,9 @@ A record of what was decided and where it is written down.
 | 2026-12-04 | Do not start development yet. | The "Current state" line at the top |
 | 2026-12-04 | Drop "Online Games.io" from the external game sites. | [backend/game-pipeline.md](./backend/game-pipeline.md) section 12 |
 | 2026-12-04 | Gmail address and app password will be supplied later, as environment variables. | Open question 5 above |
-| 2026-12-05 | Do not use the tech stack sheet's example name as the game domain. The game domain stays open and is written as `<GAME_DOMAIN>`. | Open question 1 above, [architecture.md](./architecture.md) section 2, [decisions/0005](./decisions/0005-game-isolation-subdomain-per-game.md) |
+| 2026-12-05 | Do not use the tech stack sheet's example name as the game domain. The game domain stays open and is written as `<GAME_DOMAIN>`. | Replaced by the next row, [architecture.md](./architecture.md) section 2, [decisions/0005](./decisions/0005-game-isolation-subdomain-per-game.md) |
+| 2026-12-05 | Games use a subdomain of the main domain, not a second domain. The team chose `play.zappyo.games` (one host per game) and the protections this needs. The risks it brings are listed in the decision for the owner to confirm. | [decisions/0016](./decisions/0016-game-hosts-under-play-zappyo-games.md), [architecture.md](./architecture.md) section 2 |
+| 2026-12-05 | The logo is supplied: the full logo and the icon. | [reference/brand/](./reference/brand/README.md), [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) |
+| 2026-12-05 | Permission to embed is confirmed for all five external game sites (the owner checked). | [backend/game-pipeline.md](./backend/game-pipeline.md) section 12 |
+| 2026-12-05 | Legal review: the owner asked the team to decide. Decided: a professional review of the pages with legal weight before launch. | [security.md](./security.md) section 6 |
+| 2026-12-05 | Game builds, the Gmail details and hosting will come later; ad accounts will be set up later. | Open questions 3, 5, 6 and 7 above |

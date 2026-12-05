@@ -5,7 +5,7 @@ How Zappyo runs in production and how changes reach it.
 > **Status:** target design. Infrastructure files are created in Phase 1 (local development) and Phase 8
 > (production). The main domain is `zappyo.games`. The hosting provider and server size are **not decided**:
 > the owner will choose after the platform is built (2026-12-04), so nothing in this file may depend on one
-> provider. The game domain is also still open ([README.md](./README.md#7-open-questions-for-the-owner)).
+> provider. Games are served under `play.zappyo.games` ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
 
 ## 1. Launch setup
 
@@ -94,8 +94,8 @@ is covered by an automated test.
 
 | Setting | Value |
 |---|---|
-| DNS | All hosts proxied through Cloudflare, including the wildcard for game subdomains |
-| TLS | Full (strict), with an origin certificate on the server |
+| DNS | All hosts proxied through Cloudflare, including the wildcard `*.play.zappyo.games` for game and preview hosts |
+| TLS | Full (strict), with an origin certificate on the server. The edge certificate must cover `*.play.zappyo.games`, a wildcard one level deeper than Cloudflare's free certificate covers: it needs Cloudflare's paid Advanced Certificate Manager or an equivalent. Check the price when the hosting is chosen |
 | Game domain caching | Cache everything; long edge and browser lifetimes; build URLs are immutable |
 | Assets host caching | Cache everything, long lifetime |
 | Main site | Respect the cache headers the site sends; never cache `/api/*` or anything with a session cookie |
@@ -207,6 +207,8 @@ Completed in Phase 8.
 - [ ] All 23 end-to-end scenarios pass on staging.
 - [ ] Core Web Vitals targets met on key pages.
 - [ ] `robots.txt`, sitemap and Search Console verification in place; admin and game hosts are noindex.
-- [ ] Policy pages written by the team and published; the owner has decided whether to have them professionally reviewed (recommended).
+- [ ] Policy pages written by the team, reviewed by a lawyer (decided 2026-12-05; scope in
+  [security.md](./security.md#6-privacy-and-compliance-notes) section 6) and published.
+- [ ] Application sent to add `play.zappyo.games` to the Public Suffix List ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
 - [ ] Consent tool live; `ads.txt` published; ad providers in the correct mode.
 - [ ] Rollback rehearsed once.

@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -23,7 +23,7 @@ panel can reuse the same player for build preview.
 - [../testing.md](../testing.md)
 - [../../backend/game-pipeline.md](../../backend/game-pipeline.md)
 - Decision [FE-0004](../decisions/FE-0004-game-loads-on-play-in-a-sandboxed-iframe.md) and root decision
-  [0005](../../decisions/0005-game-isolation-subdomain-per-game.md)
+  [0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md)
 
 ## In scope / Out of scope
 
@@ -253,7 +253,6 @@ panel can reuse the same player for build preview.
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-FE-15 (Unity part) | A real Unity WebGL build from the owner (open question 3 in the root README) | 2026-12-04 |
-| P2-FE-15 (external part) | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12) (open question 4) | 2026-12-04 |
 | Godot, Construct, PlayCanvas, Three.js "verified" status | Real builds of each. They use the hosted HTML5 adapter but are not called verified until tested. | 2026-12-04 |
 
 ## Change log
@@ -261,3 +260,4 @@ panel can reuse the same player for build preview.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so the external part of P2-FE-15 is no longer blocked. |

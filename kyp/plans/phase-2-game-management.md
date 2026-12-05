@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -156,7 +156,6 @@ important phase: it delivers the core promise of the platform.
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-PL-02, P2-PL-06 | Real game builds from the owner (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct), or approval to use open-source samples | 2026-12-04 |
-| Scenario 15 in P2-PL-05 | A check that one of the owner's candidate sites permits embedding (see `kyp/backend/game-pipeline.md` section 12) | 2026-12-04 |
 
 ## Change log
 
@@ -164,3 +163,4 @@ important phase: it delivers the core promise of the platform.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: sanitize-html chosen (0015); candidate external game sites listed in the pipeline doc, not yet verified. |
+| 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so scenario 15 is no longer blocked; games are served under `play.zappyo.games` (decision 0016). |

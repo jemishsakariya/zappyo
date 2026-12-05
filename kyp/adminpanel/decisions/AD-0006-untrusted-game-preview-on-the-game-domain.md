@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-04 |
+| **Amended** | 2026-12-05: reasons updated for [decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md) (game hosts under `play.zappyo.games`). The decision itself is unchanged |
 | **Decided by** | Team; accepted by the owner on 2026-12-04 |
 | **Affects** | `apps/admin/features/game-builds`, `apps/admin/features/submissions`, `packages/game-adapters`, [../security.md](../security.md) |
 
@@ -13,8 +14,8 @@ Admins must preview a build before it is published, and reviewers must preview g
 strangers. These builds are untrusted executable content. The original spec requires that administrators can
 preview untrusted games **without exposing privileged admin sessions**, and that draft builds stay private.
 
-Project-wide, every game is already served from its own subdomain on a separate game domain
-([decision 0005](../../decisions/0005-game-isolation-subdomain-per-game.md)).
+Project-wide, every game is already served from its own host under the game domain
+([decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md)).
 
 ## Decision
 
@@ -39,8 +40,10 @@ https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/…
 
 ## Why
 
-1. **Different site, no cookies.** The game domain is a different registered domain. The browser never sends
-   the admin cookie there, and the game cannot read or script the admin page.
+1. **Different origin, no cookie to steal.** The preview host is a different origin from the admin site. The
+   admin cookie is host-only, so the browser never sends it there, and the game cannot read or script the
+   admin page. The preview host is the same *site* as the admin site, so requests the game sends to the
+   admin site are stopped by the `Origin` check and the CSRF token, not by the site boundary.
 2. **Private drafts.** A token is required, so an unpublished build cannot be opened by guessing its address.
 3. **Honest preview.** Same origin model, same player, same headers as production. Problems show up before
    publishing, not after.
@@ -67,5 +70,5 @@ https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/…
 
 ## When to revisit
 
-If the game-domain layout in decision 0005 changes, or if a stronger isolation tool becomes practical for
+If the game-domain layout in decision 0016 changes, or if a stronger isolation tool becomes practical for
 all target browsers.

@@ -45,7 +45,7 @@ Numbers go up by one and are never reused.
 | [0002](./0002-modular-monolith-in-a-monorepo.md) | Build a modular monolith inside one monorepo | Accepted |
 | [0003](./0003-fastify-instead-of-nestjs.md) | Use Fastify 5 instead of NestJS for the API | Accepted |
 | [0004](./0004-garage-storage-with-keys-only.md) | Store files in self-hosted Garage and keep only storage keys in the database | Accepted |
-| [0005](./0005-game-isolation-subdomain-per-game.md) | Serve every game from its own subdomain on a separate game domain | Accepted |
+| [0005](./0005-game-isolation-subdomain-per-game.md) | Serve every game from its own subdomain on a separate game domain | Superseded by 0016 |
 | [0006](./0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract; no separate shared-types package | Accepted |
 | [0007](./0007-self-built-session-auth.md) | Build session authentication ourselves | Accepted |
 | [0008](./0008-same-origin-api-through-the-proxy.md) | Browsers reach the API through the same origin as the page | Accepted |
@@ -56,6 +56,7 @@ Numbers go up by one and are never reused.
 | [0013](./0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids everywhere and a random, permanent game key for game subdomains | Accepted |
 | [0014](./0014-nginx-as-the-reverse-proxy.md) | Use Nginx as the reverse proxy | Accepted |
 | [0015](./0015-sanitize-html-for-rich-text.md) | Use sanitize-html to clean rich text on the server | Accepted |
+| [0016](./0016-game-hosts-under-play-zappyo-games.md) | Serve games from subdomains of the main domain, under `play.zappyo.games` | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

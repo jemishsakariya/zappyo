@@ -37,7 +37,7 @@ records.
 | `STORAGE_BUCKET_GAMES` | Bucket for processed game builds | `zappyo-games` |
 | `STORAGE_BUCKET_MEDIA` | Bucket for images and other media | `zappyo-media` |
 | `STORAGE_MEDIA_PUBLIC_BASE_URL` | Public base URL that media keys are joined to | `http://localhost:8080` |
-| `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally) | `games.localhost:8080` |
+| `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally). Production: `play.zappyo.games` | `games.localhost:8080` |
 | `GAME_DOMAIN_PROTOCOL` | `https` in production, `http` locally | `http` |
 
 All of them are listed in `.env.example`, validated at startup, and read only by the config module.

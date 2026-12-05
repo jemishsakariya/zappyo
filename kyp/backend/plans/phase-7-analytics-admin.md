@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 6 done; platform step P7-PL-01 in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md) (plan review) |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -195,10 +195,11 @@ log, manage every global setting and switch features on and off.
 | Step | Waiting for | Since |
 |---|---|---|
 | P7-BE-08 (advertising numbers only) | Provider approval and report fetching (P5-BE-11) | 2026-12-04 |
-| P7-BE-03 (final consent rule per region) | Legal review of what may run before consent | 2026-12-04 |
+| P7-BE-03 (final consent rule per region) | The professional legal review (decided 2026-12-05), which covers what may run before consent | 2026-12-04 |
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | Recorded the owner's answer of 2026-12-05: the legal review is decided and covers the consent rule per region. |

@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 (upload pipeline) and Phase 4 (CMS pages for terms and guidelines) done |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -126,7 +126,7 @@ contact form and game reports work the same managed way.
 | Step | Waiting for | Since |
 |---|---|---|
 | Real email delivery check | The owner's Gmail address and app password (Gmail is the chosen SMTP server) | 2026-12-04 |
-| Publishing the developer terms and submission guidelines | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. We are not lawyers, so a professional legal review before launch is still recommended and is the owner's call. | 2026-12-04 |
+| Publishing the developer terms and submission guidelines | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 
 ## Change log
 
@@ -134,3 +134,4 @@ contact form and game reports work the same managed way.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: Gmail is the SMTP server; policy text is written by the team. |
+| 2026-12-05 | Recorded the owner's answer of 2026-12-05: the developer terms and submission guidelines get a professional legal review before launch. |

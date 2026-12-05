@@ -65,7 +65,12 @@ Set-Cookie: __Host-zappyo_admin=<token>; Path=/; Secure; HttpOnly; SameSite=Lax
   host. The admin cookie exists only on the admin site, the player cookie only on the public site.
 - This works because browsers reach the API on the same origin as the page
   ([decision 0008](../decisions/0008-same-origin-api-through-the-proxy.md)).
-- No cookie of ours is ever valid on the game domain. Games cannot read or send them.
+- No cookie of ours is ever sent to the game domain, and games cannot read or overwrite them. Game hosts
+  are the same *site* as ours, though, so the browser **does** attach our cookies to requests a game sends
+  to our hosts. `SameSite` does not stop that; the CSRF rules below do
+  ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)).
+- We never set a cookie with a `Domain` attribute. The API reads only its own cookie names and ignores
+  every other cookie.
 - In local development over plain `http://localhost`, the cookie name drops the `__Host-` prefix and the
   `Secure` flag. This is the only difference and is controlled by one config value.
 
@@ -79,7 +84,8 @@ For every `POST`, `PATCH`, `PUT`, `DELETE` that carries a session cookie:
    `GET …/auth/session`. Only its hash is stored.
 
 Requests with no session (login, registration, contact form, submissions) cannot carry a session token, so
-they rely on the `Origin` check, `SameSite=Lax`, rate limiting and the bot check. Failures return
+they rely on the `Origin` check, rate limiting and the bot check. (`SameSite=Lax` adds nothing against game
+hosts, which are the same site.) Failures return
 `403 CSRF_FAILED`.
 
 ## 6. Admin login flow

@@ -27,7 +27,7 @@ the phase that depends on them starts (all of the ones above are needed in Phase
 
 | # | Decision |
 |---|---|
-| [0005](../../decisions/0005-game-isolation-subdomain-per-game.md) | Serve every game from its own subdomain on a separate game domain |
+| [0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md) | Serve every game from its own host under `play.zappyo.games` |
 | [0006](../../decisions/0006-zod-schemas-are-the-single-contract.md) | Zod schemas are the single contract |
 | [0008](../../decisions/0008-same-origin-api-through-the-proxy.md) | Browsers reach the API through the same origin as the page |
 | [0013](../../decisions/0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids and a random, permanent game key |

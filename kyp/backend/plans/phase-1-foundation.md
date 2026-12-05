@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Platform steps P1-PL-01 to P1-PL-06 in [../../plans/phase-1-foundation.md](../../plans/phase-1-foundation.md) (decisions confirmed, monorepo, shared config, Docker services, `.env.example`) |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-05 |
 
 ## Goal
 
@@ -156,7 +156,9 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Depends on:** P1-BE-12.
   - **Done when:** the check applies automatically; a route cannot forget it.
   - **Tests:** integration — missing token, wrong token, wrong origin and missing origin each give
-    `403 CSRF_FAILED`; `GET` is unaffected.
+    `403 CSRF_FAILED`; a valid session cookie and token with a game-host `Origin`
+    (`https://{gameKey}.<GAME_DOMAIN>`) gives `403 CSRF_FAILED`; a cookie with our cookie name but without
+    the `__Host-` prefix is ignored; `GET` is unaffected.
 
 - [ ] **P1-BE-14 — Two-factor (TOTP)**
   - **Do:** Enrol, confirm, verify, recovery codes and regenerate. Pending session states that can reach
@@ -307,3 +309,4 @@ Garage through one package. No game features yet. Everything later phases build 
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
+| 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
