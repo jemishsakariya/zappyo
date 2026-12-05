@@ -84,6 +84,8 @@ export interface AdminSessionService extends AdminSessionAuthenticator {
   endAllOf(adminUserId: string, exceptSessionId?: string): Promise<void>;
   /** Remove cached copies so the next request reloads roles and permissions from the database. */
   forget(tokenHashes: readonly string[]): Promise<void>;
+  /** Make every open session of these admins reload its roles and permissions on the next request. */
+  refreshAllOf(adminUserIds: readonly string[]): Promise<void>;
   readonly policy: AdminSessionPolicy;
 }
 
@@ -270,5 +272,9 @@ export function createAdminSessionService({
     },
 
     forget,
+
+    async refreshAllOf(adminUserIds) {
+      await forget(await repository.openTokenHashesOf(adminUserIds));
+    },
   };
 }

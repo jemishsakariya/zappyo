@@ -20,11 +20,17 @@ export const ERROR_CODES = [
   'STALE_UPDATE',
   'SLUG_TAKEN',
   'INVALID_STATE_TRANSITION',
+  /** A role that admins still hold cannot be deleted. */
+  'ROLE_IN_USE',
   // 413
   'PAYLOAD_TOO_LARGE',
   'UPLOAD_TOO_LARGE',
   // 422
   'BUSINESS_RULE_FAILED',
+  /** The change would leave no active Super Admin. */
+  'LAST_SUPER_ADMIN',
+  /** Built-in roles cannot be deleted, and the Super Admin role cannot be changed. */
+  'SYSTEM_ROLE',
   // 429
   'RATE_LIMITED',
   // 500

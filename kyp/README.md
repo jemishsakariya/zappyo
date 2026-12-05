@@ -8,8 +8,9 @@ to build next. Code and `kyp` must always tell the same story.
 > **Current state (update this line when it changes):** **Phase 1 — Foundation is in progress**
 > ([plan](./plans/phase-1-foundation.md)), started 2026-12-05 at the owner's word. Done: the monorepo,
 > shared config, `packages/utilities`, commit hooks and the local Docker services (P1-PL-01 to P1-PL-06);
-> the API skeleton, database package, Redis, cache, rate limits and crypto helpers (P1-BE-01 to 07, 09, 10).
-> The API runs with `/health/live` and `/health/ready`. Next: account tables and admin auth (P1-BE-11 on).
+> the API skeleton, database package, Redis, cache, rate limits and crypto helpers (P1-BE-01 to 07, 09, 10);
+> admin accounts, sign-in with two-factor, lockout, the route guard, the audit log, and admin users and
+> roles (P1-BE-11 to 18). Next: the worker, email, invites and password reset (P1-BE-19 on).
 
 ---
 

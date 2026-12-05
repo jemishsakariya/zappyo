@@ -35,6 +35,11 @@ import {
   DEFAULT_LOCKOUT_POLICY,
   type LockoutPolicy,
 } from './modules/admin-auth/index.js';
+import {
+  adminUsersModule,
+  createLogInviteSender,
+  type InviteSender,
+} from './modules/admin-users/index.js';
 import { healthModule } from './modules/health/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
@@ -51,6 +56,8 @@ export interface AppDependencies {
   clock?: Clock;
   /** Admin account lockout numbers. Defaults to kyp/backend/auth-and-permissions.md section 8. */
   lockoutPolicy?: LockoutPolicy;
+  /** Sends admin invite links. Defaults to the log (P1-BE-20 adds the email). Tests capture them. */
+  inviteSender?: InviteSender;
 }
 
 export async function buildApp({
@@ -62,6 +69,10 @@ export async function buildApp({
   rateLimits = DEFAULT_RATE_LIMITS,
   clock = systemClock,
   lockoutPolicy = DEFAULT_LOCKOUT_POLICY,
+  inviteSender = createLogInviteSender({
+    logger,
+    showLink: config.environment !== 'production',
+  }),
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -110,6 +121,14 @@ export async function buildApp({
 
   healthModule(app, { database, redis });
   adminAuth.registerRoutes(app);
+  adminUsersModule(app, {
+    database,
+    sessions: adminAuth.sessions,
+    audit,
+    inviteSender,
+    adminOrigin: config.sites.adminOrigin,
+    clock,
+  });
 
   return app;
 }

@@ -52,6 +52,8 @@ export interface AdminSessionsRepository {
   revoke(sessionId: string, now: Date): Promise<string | null>;
   /** End every open session of an admin, except `exceptSessionId`. Returns the ended token hashes. */
   revokeAllOfAdmin(adminUserId: string, now: Date, exceptSessionId?: string): Promise<string[]>;
+  /** Token hashes of the open sessions of these admins. */
+  openTokenHashesOf(adminUserIds: readonly string[]): Promise<string[]>;
   /** Open sessions of an admin that have not expired, newest first. */
   listOpen(
     adminUserId: string,
@@ -147,6 +149,17 @@ export function createAdminSessionsRepository(database: DatabaseClient): AdminSe
       };
       const sessions = await database.adminSession.findMany({ where, select: { tokenHash: true } });
       await database.adminSession.updateMany({ where, data: { revokedAt: now } });
+      return sessions.map((session) => session.tokenHash);
+    },
+
+    async openTokenHashesOf(adminUserIds) {
+      if (adminUserIds.length === 0) {
+        return [];
+      }
+      const sessions = await database.adminSession.findMany({
+        where: { adminUserId: { in: [...adminUserIds] }, revokedAt: null },
+        select: { tokenHash: true },
+      });
       return sessions.map((session) => session.tokenHash);
     },
 

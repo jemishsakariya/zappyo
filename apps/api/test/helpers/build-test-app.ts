@@ -14,6 +14,7 @@ import { createLogger } from '../../src/common/logger/logger.js';
 import type { RateLimitRules } from '../../src/common/rate-limit/buckets.js';
 import type { Clock } from '../../src/common/time/clock.js';
 import type { LockoutPolicy } from '../../src/modules/admin-auth/index.js';
+import type { InviteSender } from '../../src/modules/admin-users/index.js';
 import { parseConfig } from '../../src/config/config.js';
 import { createUnreachableRedis } from './test-redis.js';
 
@@ -46,6 +47,8 @@ export interface TestAppOptions {
   clock?: Clock;
   /** Other admin lockout numbers for a test. */
   lockoutPolicy?: LockoutPolicy;
+  /** Captures invite links instead of logging them. */
+  inviteSender?: InviteSender;
 }
 
 export interface TestApp {
@@ -63,6 +66,7 @@ export async function buildTestApp({
   rateLimits,
   clock,
   lockoutPolicy,
+  inviteSender,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
@@ -93,6 +97,7 @@ export async function buildTestApp({
     ...(rateLimits === undefined ? {} : { rateLimits }),
     ...(clock === undefined ? {} : { clock }),
     ...(lockoutPolicy === undefined ? {} : { lockoutPolicy }),
+    ...(inviteSender === undefined ? {} : { inviteSender }),
   });
   return {
     app,

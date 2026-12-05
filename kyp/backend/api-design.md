@@ -7,7 +7,7 @@ this file is the map and must list every route.
 > **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database and Redis checks; storage joins in P1-BE-22);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
 > `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `204` with the new cookie),
-> `auth/recovery-codes/regenerate`. Every other row is planned. When you
+> `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions). Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -63,6 +63,17 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | PATCH | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Rename a role or change its permissions. | 1 |
 | DELETE | `/v1/admin/roles/{roleId}` | `admin-users.manage` | Delete a custom role that nobody holds. | 1 |
 | GET | `/v1/admin/permissions` | `admin-users.manage` | The fixed permission list. | 1 |
+
+- `POST /v1/admin/admin-users` answers `201` with the new account (status `INVITED`); the invite link goes to
+  the invite sender (the log until P1-BE-20 adds the email). An email in use is `409 ALREADY_EXISTS`.
+- `PATCH` bodies of accounts and roles must send the `updatedAt` they loaded (`409 STALE_UPDATE`).
+  `disable` and `enable` need no body.
+- `403 FORBIDDEN` (with `details.missingPermissions`) when the acting admin would give, take away or manage
+  permissions they do not hold. `422 LAST_SUPER_ADMIN`, `422 SYSTEM_ROLE` (built-in role delete, any Super
+  Admin role change), `409 ROLE_IN_USE` (delete of a held role), `422 BUSINESS_RULE_FAILED` (disable your
+  own account or reset your own two-factor).
+- `GET /v1/admin/roles` is paginated like every list; `GET /v1/admin/permissions` returns the short fixed
+  list from code in one piece.
 
 ## audit-logs
 

@@ -268,7 +268,23 @@ Columns: **SA** Super Admin · **AD** Administrator · **GM** Game Manager · **
 | `audit-logs.view` | ✓ | ✓ | | | | | | |
 
 This mapping is a starting point. The owner can change the bundles; system roles stay editable in their
-permissions but cannot be deleted. Super Admin always has every permission.
+permissions but cannot be deleted. Super Admin always has every permission, and its role cannot be changed.
+
+### Managing accounts and roles (`apps/api/src/modules/admin-users/`)
+
+- **No gaining power through `admin-users.manage`:** an admin can give or take away only roles (and put
+  into or take out of a role only permissions) that they hold themselves, and can manage (edit, disable,
+  enable, reset two-factor) only admins whose permissions they hold. Super Admins hold everything.
+- **The last Super Admin:** a change that would leave no active Super Admin who can sign in (active, not
+  deleted, password set) is refused with `LAST_SUPER_ADMIN`. The check locks the Super Admin role row
+  (`SELECT … FOR UPDATE`) so two requests cannot each remove a different one.
+- Nobody can disable their own account or reset their own two-factor (they re-enrol themselves).
+- A role change, a disable or a two-factor reset ends every session of that admin after the change is
+  saved. A change to a role's permissions keeps sessions open but drops their cached copies, so every
+  holder's next request uses the new permissions.
+- An invite creates the account without a password and a 72-hour `INVITE` token; the link is
+  `ADMIN_ORIGIN/reset-password?token=…` (P1-BE-20 adds the page's API and the email).
+- Every change is audit-logged in its own transaction (`admin_users.*`, `roles.*`).
 
 ### How a route declares its permission
 

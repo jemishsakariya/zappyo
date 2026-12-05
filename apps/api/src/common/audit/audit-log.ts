@@ -22,6 +22,14 @@ export const AUDIT_ACTIONS = [
   'auth.account.locked',
   'auth.logout',
   'auth.session.ended',
+  'admin_users.invited',
+  'admin_users.updated',
+  'admin_users.disabled',
+  'admin_users.enabled',
+  'admin_users.two_factor_reset',
+  'roles.created',
+  'roles.updated',
+  'roles.deleted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

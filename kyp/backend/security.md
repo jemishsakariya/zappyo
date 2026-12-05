@@ -88,6 +88,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
 - [x] Same response and timing for unknown email, wrong password and locked account.
 - [x] Every admin route declares a permission; startup fails if one does not.
+- [x] An admin cannot grant, remove or manage permissions they do not hold; the last Super Admin is protected.
 - [ ] Player routes filter every query by the session's player id.
 
 ## 4. Upload authorisation

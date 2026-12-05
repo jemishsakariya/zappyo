@@ -92,9 +92,9 @@ inside a route.
 | `UnauthenticatedError` | 401 | `UNAUTHENTICATED`, `TOTP_REQUIRED`, `INVALID_CREDENTIALS` |
 | `ForbiddenError` | 403 | `FORBIDDEN`, `CSRF_FAILED` |
 | `NotFoundError` | 404 | `GAME_NOT_FOUND`, `CATEGORY_NOT_FOUND` |
-| `ConflictError` | 409 | `SLUG_TAKEN`, `STALE_UPDATE`, `INVALID_STATE_TRANSITION` |
+| `ConflictError` | 409 | `SLUG_TAKEN`, `STALE_UPDATE`, `INVALID_STATE_TRANSITION`, `ALREADY_EXISTS`, `ROLE_IN_USE` |
 | `PayloadTooLargeError` | 413 | `UPLOAD_TOO_LARGE` |
-| `BusinessRuleError` | 422 | `GAME_NOT_READY`, `CATEGORY_HAS_GAMES` |
+| `BusinessRuleError` | 422 | `GAME_NOT_READY`, `CATEGORY_HAS_GAMES`, `LAST_SUPER_ADMIN`, `SYSTEM_ROLE`, `BUSINESS_RULE_FAILED` |
 | `RateLimitedError` | 429 | `RATE_LIMITED` |
 | `ServiceUnavailableError` | 503 | `STORAGE_UNAVAILABLE`, `MAINTENANCE_MODE` |
 

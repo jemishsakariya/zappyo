@@ -290,7 +290,7 @@ Garage through one package. No game features yet. Everything later phases build 
     have no request fields; sign-in, wrong code, sign-out, failed sign-in (reason, no typed email or
     password), lockout, enrolment and recovery-code events; unit — `removeSecrets`, IP hash.
 
-- [ ] **P1-BE-18 — Admin users and roles**
+- [x] **P1-BE-18 — Admin users and roles**
   - **Do:** The `admin-users` endpoints in [../api-design.md](../api-design.md): list, invite, edit, disable,
     enable, reset two-factor, roles CRUD, permission list. Role or status changes end that admin's sessions.
     The last Super Admin is protected.
@@ -299,6 +299,16 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Done when:** an admin with `admin-users.manage` can run the full account lifecycle.
   - **Tests:** integration — each route's happy path and refusals; changing roles clears the cached session;
     disabling ends sessions; last Super Admin cannot be disabled or demoted; system roles cannot be deleted.
+  - **Built (2026-12-05):** `modules/admin-users/` (accounts and roles split into `admin-users.*` and
+    `roles.*` files; pure rules in `admin-users.rules.ts`). Added beyond the plan: an admin cannot give,
+    take away or manage permissions they do not hold (else `admin-users.manage` alone could reach Super
+    Admin); the Super Admin role cannot be changed; nobody disables themselves or resets their own
+    two-factor; a role permission change refreshes holders' cached sessions instead of ending them. New
+    error codes `LAST_SUPER_ADMIN`, `SYSTEM_ROLE`, `ROLE_IN_USE`. The invite link goes to an
+    `InviteSender` that logs it outside production until P1-BE-20 queues the email. Tests: all listed
+    above, plus stale edits, email taken, unknown role, escalation refused for invite, role create and
+    account management, self-disable and self-reset refused, two-factor reset clears codes and sessions,
+    audit entries; the generic route walk now checks the `403` of all 13 new routes.
 
 ### Worker, email, settings, storage
 
@@ -402,6 +412,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-18 done: admin users and roles endpoints with no-escalation and last-Super-Admin rules. |
 | 2026-12-05 | P1-BE-17 done: audit log table and writer, secrets removed from details, auth events logged, keyed IP hash. |
 | 2026-12-05 | P1-BE-16 done: startup check for admin route permissions; generic route-walking test. |
 | 2026-12-05 | P1-BE-15 done: account lockout with doubling lock time, saved on the account; wrong codes count. |
