@@ -44,7 +44,9 @@ What we **do** replace:
   (`CREATE DATABASE … TEMPLATE …`, a fraction of a second) and drops it afterwards. Redis: `useTestRedis()`
   (`apps/api/test/helpers/test-redis.ts`) gives the file a client and its own key scope and deletes the
   file's keys afterwards; `flush()` deletes them during a test, to check what survives a Redis restart. `buildTestApp()` without `redis` uses a client for an address nobody listens on,
-  so unit tests see "Redis down". Storage uses a unique key prefix per test. Tests can run in parallel and in any order.
+  so unit tests see "Redis down". The worker has the same `useTestDatabase()` (template `zappyo_test_worker`)
+  and `useTestQueues()` (`apps/worker/test/helpers/test-worker.ts`): a BullMQ prefix of the file's own, a
+  producer that adds jobs the way the API does, `waitForState()` and `captureLogger()`. Storage uses a unique key prefix per test. Tests can run in parallel and in any order.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.
 - `buildTestApp()` creates the real Fastify app with test config. Requests use `app.inject()`, so no network
   port is needed.

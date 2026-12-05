@@ -1,0 +1,111 @@
+/**
+ * Helpers for worker tests: a queue prefix of the file's own (so files never share queues), a producer
+ * that adds jobs the way the API does, a logger whose lines the test can read, and polling until a job
+ * reaches a state.
+ */
+import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+
+import {
+  JOB_RETENTION,
+  queuePrefixOf,
+  type JobEnvelope,
+  type JobSpec,
+  type QueueName,
+} from '@zappyo/validation';
+import { Queue, type Job } from 'bullmq';
+import type { Logger } from 'pino';
+import { afterAll, inject } from 'vitest';
+import type { z } from 'zod';
+
+import { createLogger } from '../../src/common/logger/logger.js';
+
+export interface CapturedLogger {
+  logger: Logger;
+  lines: Array<Record<string, unknown>>;
+}
+
+export function captureLogger(): CapturedLogger {
+  const lines: Array<Record<string, unknown>> = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      const parsed: unknown = JSON.parse(chunk.toString());
+      if (typeof parsed === 'object' && parsed !== null) {
+        lines.push(Object.fromEntries(Object.entries(parsed)));
+      }
+      done();
+    },
+  });
+  return { logger: createLogger({ level: 'info', destination }), lines };
+}
+
+export interface TestQueues {
+  readonly prefix: string;
+  readonly redisUrl: string;
+  queue(name: QueueName): Queue;
+  /** Add a job the way the API's producer does. */
+  add<Payload extends z.ZodType>(
+    spec: JobSpec<Payload>,
+    payload: z.infer<Payload>,
+    requestId?: string | null,
+  ): Promise<Job>;
+}
+
+export function useTestQueues(): TestQueues {
+  const prefix = queuePrefixOf('test', `w${randomUUID().replaceAll('-', '').slice(0, 12)}`);
+  const queues = new Map<QueueName, Queue>();
+
+  function queue(name: QueueName): Queue {
+    const existing = queues.get(name);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created = new Queue(name, { connection: { url: inject('redisUrl') }, prefix });
+    queues.set(name, created);
+    return created;
+  }
+
+  afterAll(async () => {
+    for (const created of queues.values()) {
+      await created.obliterate({ force: true });
+      await created.close();
+    }
+  });
+
+  return {
+    prefix,
+    get redisUrl() {
+      return inject('redisUrl');
+    },
+    queue,
+    async add(spec, payload, requestId = null) {
+      const data: JobEnvelope = { payload, requestId };
+      return queue(spec.queue).add(spec.name, data, {
+        attempts: spec.attempts,
+        backoff: { type: spec.backoff.type, delay: spec.backoff.delayMs },
+        ...(spec.jobId === undefined ? {} : { jobId: spec.jobId(payload) }),
+        ...JOB_RETENTION,
+      });
+    },
+  };
+}
+
+/** Wait until the job is in one of the states, or fail after `timeoutMs`. */
+export async function waitForState(
+  queue: Queue,
+  jobId: string,
+  states: readonly string[],
+  timeoutMs = 10_000,
+): Promise<Job> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const job = await queue.getJob(jobId);
+    if (job !== undefined && states.includes(await job.getState())) {
+      return job;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Job ${jobId} did not reach ${states.join(' or ')} in ${timeoutMs} ms.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}

@@ -312,7 +312,7 @@ Garage through one package. No game features yet. Everything later phases build 
 
 ### Worker, email, settings, storage
 
-- [ ] **P1-BE-19 — Worker skeleton and queue producers**
+- [x] **P1-BE-19 — Worker skeleton and queue producers**
   - **Do:** Create `@zappyo/worker` with the five queues, `defineJob()`, the scheduler for repeatable jobs,
     structured logging and graceful shutdown. Add typed producers in the API.
   - **Where:** `apps/worker/src/main.ts`, `common/`, `apps/api/src/common/queues/`, `packages/validation/src/jobs/`.
@@ -321,6 +321,16 @@ Garage through one package. No game features yet. Everything later phases build 
   - **Tests:** unit — `defineJob()` refuses a bad payload. Integration — job runs through a real queue; a
     thrown error is retried with backoff; a job past its attempts lands in the failed set; shutdown waits
     for a running job; registering the schedule twice creates one repeatable job.
+  - **Built (2026-12-05):** `@zappyo/worker` (config, logger, `defineJob`, runtime, scheduler, `main.ts`),
+    job specs in `packages/validation/src/jobs/`, producer `apps/api/src/common/queues/job-producer.ts`.
+    The sample job is a real one, `cleanup-expired-sessions` (daily 03:00 UTC). Change from the docs: job
+    ids use `.` instead of `:` (BullMQ refuses `:`). The API producer is not yet wired into `buildApp`:
+    P1-BE-20 is its first user. Tests: unit — bad payload refused without retry, logger bindings, timeout,
+    config; integration — a job added like the API adds it runs and its request id is logged, retry with
+    backoff, failed set and `error` log after the last attempt, no retry for a bad payload, shutdown waits
+    for a running job, one schedule after two registrations, the cleanup job (twice), and the producer
+    (payload and settings stored, stable id dedupes, bad payload refused, `503` when Redis is down).
+    Checked by hand: the worker starts, registers its schedule and stops cleanly on SIGTERM.
 
 - [ ] **P1-BE-20 — Email job, invites and password reset**
   - **Do:** `send-email` job with Nodemailer over SMTP and a `dedupeKey`. Templates: admin invite, admin
@@ -412,6 +422,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |
 | 2026-12-05 | Recorded decision 0016 (game hosts under `play.zappyo.games`): P1-BE-13 also tests a game-host `Origin` and a look-alike cookie. |
 | 2026-12-05 | Development started. P1-BE-01, 03, 04 and 05 done: Fastify app and graceful shutdown, Pino with redaction, trusted-proxy request ids, typed errors and the central handler, security headers, `paginate()`, `@zappyo/validation` common schemas, OpenAPI with Swagger UI outside production, `GET /health/live`. P1-BE-02 in progress (see its note). Tests that only need `app.inject()` are unit tests; integration tests are named `*.integration.test.ts`. |
+| 2026-12-05 | P1-BE-19 done: worker skeleton, job specs, scheduler, graceful shutdown, API job producer, cleanup job. |
 | 2026-12-05 | P1-BE-18 done: admin users and roles endpoints with no-escalation and last-Super-Admin rules. |
 | 2026-12-05 | P1-BE-17 done: audit log table and writer, secrets removed from details, auth events logged, keyed IP hash. |
 | 2026-12-05 | P1-BE-16 done: startup check for admin route permissions; generic route-walking test. |

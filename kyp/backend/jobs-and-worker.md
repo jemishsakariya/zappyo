@@ -3,7 +3,25 @@
 Everything slow runs in the worker, not in an API request. The worker is a separate process (`apps/worker`)
 that takes jobs from BullMQ queues stored in Redis.
 
-> **Status:** planned. The worker skeleton is built in Phase 1. Jobs are added by the phase that needs them.
+> **Status:** the worker skeleton is built (P1-BE-19): the five queues, `defineJob()`, the runtime, the
+> scheduler, graceful shutdown, the API's job producer and the first job, `cleanup-expired-sessions`. Other
+> jobs are added by the phase that needs them.
+
+## 0. How it is built
+
+| Piece | Where |
+|---|---|
+| Queue names, `JobSpec` per job (payload schema, attempts, backoff, timeout, stable id), stored job shape `{ payload, requestId }`, retention, `queuePrefixOf()` | `packages/validation/src/jobs/` (shared by API and worker) |
+| `defineJob(spec, handler)`: checks the payload (a bad one fails at once with `UnrecoverableError`, no retry), gives the handler a logger with `jobId`, `jobName`, `requestId`, `attempt`, logs start and end, enforces the timeout, passes an `AbortSignal` that fires at the timeout or shutdown | `apps/worker/src/common/define-job.ts` |
+| One BullMQ worker per queue; a job that used all attempts is logged at `error`; `close()` waits for running jobs up to `WORKER_SHUTDOWN_TIMEOUT_MS`, then aborts them | `apps/worker/src/common/runtime.ts` |
+| Repeatable jobs: `upsertJobScheduler` with the job name as id, so registering twice keeps one schedule | `apps/worker/src/common/scheduler.ts`, list in `apps/worker/src/jobs.ts` |
+| Typed producer: `createJobProducer({ redisUrl, prefix, logger }).enqueue(spec, payload, { requestId })` | `apps/api/src/common/queues/job-producer.ts` |
+
+- BullMQ keys live under `zappyo:{env}:bull:…` (`queuePrefixOf`), next to the API's own Redis keys.
+- **Job ids use `.`, not `:`.** BullMQ refuses `:` in custom ids, so the ids in the tables below are built
+  with `stableJobId(name, …parts)`, which joins with `.` and turns any `:` into `.`
+  (`process-build:{buildId}` is stored as `process-build.{buildId}`).
+- Concurrency per queue: `WORKER_CONCURRENCY_<QUEUE>` (for example `WORKER_CONCURRENCY_EMAIL`).
 
 ## 1. Why a worker
 
@@ -90,7 +108,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `publish-scheduled-content` | `{}` | repeatable | 3 / fixed 30 s | Publishes games, pages and posts whose `scheduled_publish_at` has passed. Uses the same service functions and rules as a manual publish. |
 | `revalidate-web-cache` | `{ tags }` | none (each call is kept) | 8 / exponential from 2 s | Calls the website's revalidate endpoint with the tags. See [caching.md](./caching.md). |
 | `cleanup-upload-sessions` | `{}` | repeatable | 3 | Aborts and deletes expired upload sessions and their files. Deletes quarantine files past retention. |
-| `cleanup-expired-sessions` | `{}` | repeatable | 3 | Deletes old expired sessions and used or expired tokens. |
+| `cleanup-expired-sessions` | `{}` | repeatable | 3 / exponential from 1 min | **Built.** Deletes admin sessions that ended or expired, and sign-in tokens that were used or expired, more than 30 days ago, in batches of 1,000 (at most 20 batches a run). |
 | `purge-inactive-builds` | `{}` | repeatable | 3 | Queues `delete-build-files` for inactive builds beyond the retention count. |
 | `purge-soft-deleted` | `{}` | repeatable | 3 | Hard-deletes rows in the bin past the retention period, with their files. |
 | `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
@@ -127,8 +145,9 @@ Rules for repeatable jobs:
 
 ## 6. How the API adds a job
 
-- The API never imports worker code. It uses typed producer functions in `apps/api/src/common/queues/`, for
-  example `enqueueProcessBuild(buildId, requestId)`.
+- The API never imports worker code. It uses the typed producer in `apps/api/src/common/queues/`:
+  `jobs.enqueue(PROCESS_BUILD, { buildId }, { requestId })`, with the job's `JobSpec` from
+  `@zappyo/validation`.
 - Producers validate the payload with the same schema the worker uses.
 - A job that depends on a database change is added **after** the transaction commits. Because every job
   checks state first, a job that arrives for a record that is not ready simply ends.

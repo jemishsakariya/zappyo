@@ -108,9 +108,11 @@ Rules:
 apps/worker/
 ├── src/
 │   ├── main.ts                    Starts all workers and the scheduler; handles graceful shutdown
-│   ├── config/                    Same pattern as the API config
+│   ├── jobs.ts                    The list of every job definition and every repeatable schedule
+│   ├── config/                    Same pattern as the API config (concurrency per queue, shutdown timeout)
 │   ├── common/
-│   │   ├── define-job.ts          The helper every job uses (validation, logging, retries)
+│   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)
+│   │   ├── runtime.ts             One BullMQ worker per queue; graceful close
 │   │   ├── logger/
 │   │   └── scheduler.ts           Registers repeatable jobs
 │   │
