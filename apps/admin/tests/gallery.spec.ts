@@ -4,10 +4,10 @@
  * confirmation, shows a refusal and returns focus to its opener; every status badge shows (P1-AD-14);
  * axe finds nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
 
 async function expectNoAxeViolations(page: Page, within?: string): Promise<void> {
   const builder = new AxeBuilder({ page });

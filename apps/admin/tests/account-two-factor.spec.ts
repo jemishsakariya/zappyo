@@ -3,7 +3,6 @@
  * a new admin; they turn it on with the wizard (scan, confirm, save the recovery codes once), after which
  * sign-in asks for the code. Turning it off needs the password, after which the password alone signs in.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -15,6 +14,7 @@ import {
   type TestAdmin,
 } from './support/admin-accounts';
 import { watchForViolations } from './support/csp-watch';
+import { AxeBuilder } from './support/axe';
 
 /** The key as the wizard shows it, without the spaces between the groups. */
 async function readSecret(page: Page): Promise<string> {

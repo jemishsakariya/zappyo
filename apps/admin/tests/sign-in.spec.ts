@@ -3,10 +3,10 @@
  * the right password opens the panel for an admin without it, and moves on to the code step for one with
  * it, carrying the page to return to; a wrong one shows the message.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, resetSignInLimits } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.getByLabel('Email').fill(email);

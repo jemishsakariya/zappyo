@@ -3,10 +3,10 @@
  * from the queued email, choose a new password, and sign in with it. A used link is refused, and the
  * answer to "forgot" is the same for an email nobody has.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import { createTestAdmin, latestEmailLink, resetSignInLimits } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
 
 const NEUTRAL_ANSWER =
   'If that email belongs to an admin account, a link to choose a new password is on its way. The link works for 30 minutes.';

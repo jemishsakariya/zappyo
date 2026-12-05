@@ -4,10 +4,10 @@
  * bar work from the keyboard; the sticky header never covers a row; a phone gets stacked cards; axe
  * passes in both themes.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { AxeBuilder } from './support/axe';
 
 const table = (page: Page) => page.getByRole('table', { name: 'Sample games' });
 
@@ -107,9 +107,11 @@ test('the sticky header never covers the first row, at the top or scrolled', asy
   };
   expect(await below()).toBe(true);
 
-  // Scrolled, the header sticks under the top bar instead of leaving with the table.
+  // Scrolled past the top bar, the header sticks under it instead of leaving with the table. The wheel
+  // goes as far as the header is from the top of the window, wherever this browser left the table.
   await table(page).locator('tbody tr').nth(10).scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 200);
+  const headerTop = (await header.boundingBox())?.y ?? 0;
+  await page.mouse.wheel(0, headerTop);
   await expect.poll(async () => (await header.boundingBox())?.y ?? -1, { timeout: 2000 }).toBe(56);
 });
 

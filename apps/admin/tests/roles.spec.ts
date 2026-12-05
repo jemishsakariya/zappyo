@@ -4,12 +4,14 @@
  * sidebar on their next page. The Super Admin role is shown, not edited; built-in roles cannot be deleted;
  * a held role cannot be deleted; axe finds nothing in either theme.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { randomBytes } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
+import { searchAdminUsers } from './support/admin-users-list';
+import { AxeBuilder } from './support/axe';
+import { waitForHydration } from './support/hydration';
 
 async function expectNoAxeViolations(page: Page, within?: string): Promise<void> {
   await page.waitForFunction(() =>
@@ -52,7 +54,7 @@ test('a custom role with one permission shows one sidebar item; more permissions
   // Give the role to an admin instead of Game manager.
   const target = await createTestAdmin({ roles: ['game-manager'] });
   await page.goto('/system/admin-users');
-  await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(target.email);
+  await searchAdminUsers(page, target.email);
   await page.getByRole('link', { name: target.displayName }).click();
   await page.getByRole('checkbox', { name: 'Game manager' }).uncheck();
   await page.getByRole('checkbox', { name: roleName }).check();
@@ -129,6 +131,7 @@ test('the roles list and the role editor pass axe in both themes', async ({ page
   }
   await page.goto('/system/roles/new');
   // Create stays off until something changes; with only a description the name error shows.
+  await waitForHydration(page.getByLabel('Description'));
   await page.getByLabel('Description').fill('Only the dashboard.');
   await page.getByRole('button', { name: 'Create role' }).click();
   await expect(page.getByText('Use at least 2 characters.')).toBeVisible();
