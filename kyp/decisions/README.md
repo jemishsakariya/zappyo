@@ -59,6 +59,7 @@ Numbers go up by one and are never reused.
 | [0016](./0016-game-hosts-under-play-zappyo-games.md) | Serve games from subdomains of the main domain, under `play.zappyo.games` | Accepted |
 | [0017](./0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) | Internal packages are compiled with `tsc`; tools read their source through a custom condition | Accepted |
 | [0018](./0018-lefthook-and-tsx-for-developer-tooling.md) | Use Lefthook for git hooks and tsx to run TypeScript scripts | Accepted |
+| [0019](./0019-optional-admin-two-factor.md) | Admin two-factor is optional and off by default | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

@@ -14,10 +14,14 @@ describe('isPublicPath', () => {
     expect(isPublicPath(path)).toBe(true);
   });
 
-  it.each(['/', '/account', '/two-factor/setup', '/system/admin-users', '/login-page', '/loginx'])(
-    'needs a session for %s',
-    (path) => {
-      expect(isPublicPath(path)).toBe(false);
-    },
-  );
+  it.each([
+    '/',
+    '/account',
+    '/account/two-factor',
+    '/system/admin-users',
+    '/login-page',
+    '/loginx',
+  ])('needs a session for %s', (path) => {
+    expect(isPublicPath(path)).toBe(false);
+  });
 });

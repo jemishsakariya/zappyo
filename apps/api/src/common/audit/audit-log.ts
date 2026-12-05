@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = [
   'auth.login.failed',
   'auth.two_factor.failed',
   'auth.two_factor.enrolled',
+  'auth.two_factor.disabled',
   'auth.recovery_codes.regenerated',
   'auth.account.locked',
   'auth.logout',

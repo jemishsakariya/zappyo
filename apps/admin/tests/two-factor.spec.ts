@@ -33,7 +33,7 @@ test.beforeEach(async () => {
 });
 
 test('a correct code from the app goes to the page named in next', async ({ page }) => {
-  const admin = await createTestAdmin();
+  const admin = await createTestAdmin({ twoFactor: true });
   await passPasswordStep(page, admin, '/account');
   // Typing the sixth digit sends the form; there is no button to press.
   await page.getByLabel('Six-digit code').pressSequentially(upcomingTotpCode(secretOf(admin)));
@@ -41,7 +41,7 @@ test('a correct code from the app goes to the page named in next', async ({ page
 });
 
 test('a recovery code signs in once and the screen says how many are left', async ({ page }) => {
-  const admin = await createTestAdmin();
+  const admin = await createTestAdmin({ twoFactor: true });
   const [recoveryCode] = admin.recoveryCodes;
   if (recoveryCode === undefined) {
     throw new Error('The test admin has no recovery codes.');
@@ -69,7 +69,7 @@ test('a recovery code signs in once and the screen says how many are left', asyn
 });
 
 test('a wrong code shows the message and keeps the admin on the step', async ({ page }) => {
-  const admin = await createTestAdmin();
+  const admin = await createTestAdmin({ twoFactor: true });
   await passPasswordStep(page, admin);
   const field = page.getByLabel('Six-digit code');
   await field.pressSequentially('000000');

@@ -48,7 +48,7 @@ From the spec. All 23 must pass before launch. Each is built in the phase shown.
 
 | # | Scenario | Phase |
 |---|---|---|
-| 1 | Admin logs in (password + two-factor) | 1 |
+| 1 | Admin logs in (password, then the code when two-factor is on) | 1 |
 | 2 | Admin creates a category | 2 |
 | 3 | Admin uploads a **real** Unity WebGL game ZIP | 2 |
 | 4 | The system processes the game successfully | 2 |

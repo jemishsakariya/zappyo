@@ -25,16 +25,12 @@ apps/admin/
 │   │   ├── forgot-password/page.tsx
 │   │   └── reset-password/page.tsx
 │   │
-│   ├── (enrolment)/                Two-factor setup: signed in, but outside the panel shell
-│   │   ├── layout.tsx              The same centred card; its own session check (the panel guard
-│   │   │                           sends un-enrolled admins here, so it cannot sit inside (panel))
-│   │   └── two-factor/setup/page.tsx
-│   │
 │   └── (panel)/                    Everything behind login
 │       ├── layout.tsx              Guard: loads the admin session on the server, redirects if missing,
 │       │                           then renders the shell (sidebar, top bar)
 │       ├── page.tsx                Dashboard
-│       ├── account/page.tsx
+│       ├── account/page.tsx        My account (two-factor so far; name, password, sessions in P1-AD-19)
+│       ├── account/two-factor/page.tsx  Turn two-factor on, or move it to a new phone
 │       ├── games/                  /games, /games/new, /games/[gameId]/<tab>, builds, preview
 │       ├── categories/
 │       ├── tags/

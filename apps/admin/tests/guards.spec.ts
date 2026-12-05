@@ -1,7 +1,7 @@
 /**
  * P1-AD-08: the guards and sign-out against the real API. No panel page opens without a full session;
- * a signed-out visit returns to the page after sign-in; an admin without two-factor only reaches the setup
- * wizard; sign-out ends the session and the Back button cannot show panel data again.
+ * a signed-out visit returns to the page after sign-in; a session still waiting for the two-factor code
+ * only reaches that step; sign-out ends the session and the Back button cannot show panel data again.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -25,7 +25,7 @@ test.beforeEach(async () => {
 });
 
 test('a signed-out visit goes to sign-in and comes back to the page after it', async ({ page }) => {
-  const admin = await createTestAdmin();
+  const admin = await createTestAdmin({ twoFactor: true });
   await page.goto('/system/admin-users?page=2');
   await expect(page).toHaveURL('/login?next=%2Fsystem%2Fadmin-users%3Fpage%3D2');
   await signInWithForm(page, admin);
@@ -54,40 +54,27 @@ test('a session cookie the API does not know is sent to sign-in', async ({
   await expect(page).toHaveURL('/login');
 });
 
-test('a session waiting for the two-factor code is sent back to that step', async ({ page }) => {
-  const admin = await createTestAdmin();
+test('a session waiting for the two-factor code only reaches that step', async ({ page }) => {
+  const admin = await createTestAdmin({ twoFactor: true });
   await page.goto('/login');
   await signInWithForm(page, admin);
   await expect(page).toHaveURL('/login/two-factor');
-  await page.goto('/');
-  await expect(page).toHaveURL('/login/two-factor');
-  await page.goto('/two-factor/setup');
-  await expect(page).toHaveURL('/login/two-factor');
-});
-
-test('an admin without two-factor only reaches the setup wizard', async ({ page }) => {
-  const admin = await createTestAdmin({ enrolTwoFactor: false });
-  await page.goto('/login');
-  await signInWithForm(page, admin);
-  await expect(page).toHaveURL('/two-factor/setup');
   // The panel pages that exist so far. (A URL with no page is the plain 404 screen, with no panel data.)
-  for (const path of ['/', '/?view=games']) {
+  for (const path of ['/', '/account', '/account/two-factor']) {
     await page.goto(path);
     await expect(page).toHaveURL(
-      path === '/' ? '/two-factor/setup' : `/two-factor/setup?next=${encodeURIComponent(path)}`,
+      path === '/' ? '/login/two-factor' : `/login/two-factor?next=${encodeURIComponent(path)}`,
     );
-    await expect(page.getByRole('heading', { name: 'Set up two-factor' })).toBeVisible();
   }
 });
 
-test('an admin who already has two-factor is sent on from the setup wizard', async ({
+test('the old setup address is gone: two-factor is set up from My account', async ({
   page,
   context,
 }) => {
-  const admin = await createTestAdmin();
-  await signInThroughApi(context, admin);
-  await page.goto('/two-factor/setup?next=%2Faccount');
-  await expect(page).toHaveURL('/account');
+  await signInThroughApi(context, await createTestAdmin());
+  const response = await page.goto('/two-factor/setup');
+  expect(response?.status()).toBe(404);
 });
 
 test('sign-out ends the session and Back does not show panel data again', async ({

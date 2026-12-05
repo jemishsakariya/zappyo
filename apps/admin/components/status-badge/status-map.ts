@@ -65,12 +65,19 @@ export const ADMIN_USER_STATUS_LOOKS: Record<AdminUserStatus, StatusLook> = {
   DISABLED: { label: 'Disabled', tone: 'muted' },
 };
 
+/** Whether an admin's two-factor sign-in is on (My account, the admin user screens). */
+export const TWO_FACTOR_LOOKS: Record<'ON' | 'OFF', StatusLook> = {
+  ON: { label: 'On', tone: 'success' },
+  OFF: { label: 'Off', tone: 'neutral' },
+};
+
 export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
   submission: SUBMISSION_STATUS_LOOKS,
   content: CONTENT_STATUS_LOOKS,
   adminUser: ADMIN_USER_STATUS_LOOKS,
+  twoFactor: TWO_FACTOR_LOOKS,
 } as const;
 
 export type StatusKind = keyof typeof STATUS_LOOKS;

@@ -84,7 +84,8 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
 - [x] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [x] Token rotated after two-factor and after a password change.
-- [x] Admin two-factor required; pending sessions can reach only two-factor routes.
+- [x] Admin two-factor optional and off by default (decision 0019); a session waiting for the code can reach
+  only the code check, the session read and logout.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
 - [x] Same response and timing for unknown email, wrong password and locked account.
 - [x] Every admin route declares a permission; startup fails if one does not.
@@ -161,9 +162,10 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
 Written with `audit.record(entry, transaction)` (`apps/api/src/common/audit/`) inside the same transaction
 as the change, so a change without a log entry cannot exist. Authentication events are the one exception:
 most of them (a failed sign-in, a wrong code) change nothing, so they are written straight after the event
-without a transaction. Built so far: `auth.login.succeeded` (after two-factor), `auth.login.failed` (with
+without a transaction. Built so far: `auth.login.succeeded` (after the password when two-factor is off, after the code when it is
+on; `details.method` is `password`, `totp` or `recovery-code`), `auth.login.failed` (with
 the reason: `unknown-email`, `no-password-yet`, `disabled`, `locked`, `wrong-password`; the typed email is
-never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.recovery_codes.regenerated`,
+never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.two_factor.disabled`, `auth.recovery_codes.regenerated`,
 `auth.account.locked`, `auth.logout`, `auth.session.ended`, `auth.password.reset_requested`,
 `auth.password.reset`, `auth.password.changed`, `auth.password.change_failed`, `auth.invite.accepted`, and
 the account changes `admin_users.*` (including `admin_users.invite_resent`) and `roles.*`. The list of
@@ -171,7 +173,7 @@ actions is `AUDIT_ACTIONS`.
 
 | Always logged | Examples |
 |---|---|
-| Authentication events | Login success and failure, logout, two-factor enrol and reset, password change and reset, lockouts |
+| Authentication events | Login success and failure, logout, two-factor turned on, turned off and reset, password change and reset, lockouts |
 | Admin account changes | Create, disable, enable, role and permission changes |
 | Game lifecycle | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore |
 | Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |

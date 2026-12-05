@@ -67,12 +67,13 @@ They prove whole journeys with real services.
   real API (`apps/admin/playwright.config.ts`). Pull requests run Desktop Chromium; Firefox and WebKit run
   on the main branch.
 - **Test admins** come from `apps/admin/tests/support/admin-accounts.ts`: `createTestAdmin({ roles,
-  enrolTwoFactor })` writes the admin row and an invite to PostgreSQL the way the seed does, then sets the
-  password and enrols two-factor through the real API, and returns the secret so the test can make codes
-  (`totpCode`). The admin tests start their own API on port 4101 with `ADMIN_ORIGIN=http://localhost:3101`,
+  twoFactor })` writes the admin row and an invite to PostgreSQL the way the seed does, then sets the
+  password through the real API. Like a real new admin, it has two-factor off; with `twoFactor: true` it
+  also turns two-factor on through the API and returns the secret and recovery codes, so the test can make
+  codes (`totpCode`). The admin tests start their own API on port 4101 with `ADMIN_ORIGIN=http://localhost:3101`,
   because the API accepts a change only from the exact admin origin. Every sign-in route shares one
   rate-limit bucket (10 per address in 10 minutes), so `resetSignInLimits()` clears those counters in Redis
-  before a test signs in. `signInThroughApi(context, admin)` signs an enrolled admin in through the API and
+  before a test signs in. `signInThroughApi(context, admin)` signs the admin in through the API (with a code when two-factor is on) and
   puts the session cookie in the browser, for tests that start on a panel page. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
@@ -144,7 +145,7 @@ For each role and each route in [screens.md](./screens.md):
 Extra cases:
 
 - A signed-out browser gets a redirect to `/login` for every panel route and `401` from every admin API route.
-- An admin without two-factor can reach only `/two-factor/setup`.
+- A session still waiting for the two-factor code can reach only `/login/two-factor`.
 - A custom role with a single permission sees only that screen.
 - The last Super Admin cannot be disabled; an admin cannot grant a permission they lack.
 
@@ -162,7 +163,7 @@ Extra cases:
 ## 6. Test data
 
 - Each end-to-end run starts from a clean database with a seed: one Super Admin, one admin per built-in role
-  (two-factor already enrolled with a known test secret), a few categories.
+  (two-factor on with a known test secret where a test needs it), a few categories.
 - Tests create what they need through the UI or the API. They do not depend on each other's leftovers.
 - Two-factor codes in tests are generated from the seeded secret, never bypassed with a "test mode" switch
   in production code.

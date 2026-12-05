@@ -236,7 +236,7 @@ worker. Scheduled jobs roll them up into daily summary tables per game and per s
 
 - Untrusted games are isolated by domain, by subdomain, by iframe sandbox, by permissions policy and by a
   per-game content security policy.
-- The admin panel is a separate app on its own host, with its own session cookie and required two-factor.
+- The admin panel is a separate app on its own host, with its own session cookie and optional two-factor (decision 0019).
 - Uploads land in a private quarantine bucket and are scanned and validated before anything is extracted to
   a servable location. Uploaded code is never executed on our servers.
 - Every API input is validated with Zod. Every admin route needs a named permission. Sensitive actions are

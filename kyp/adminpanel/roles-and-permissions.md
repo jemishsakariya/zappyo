@@ -101,7 +101,7 @@ Three layers, from fastest to strongest:
 | Layer | Where | What it does |
 |---|---|---|
 | 1. Request proxy | `proxy.ts` | If the admin session cookie is missing, redirects to `/login?next=<path>` before any page code runs (every path except the sign-in screens, `robots.txt` and the health check, `lib/public-paths.ts`). It does not trust the cookie; it only checks that one exists. |
-| 2. Guarded layout | `app/(panel)/layout.tsx` (server), `requireAdminSession()` in `services/session.server.ts` | Loads the real session from the API with the cookie. No valid session → redirect to `/login`. Waiting for the two-factor code → `/login/two-factor`. Two-factor not enrolled → redirect to `/two-factor/setup`, which lives in its own `(enrolment)` group with its own check so the redirect cannot loop. |
+| 2. Guarded layout | `app/(panel)/layout.tsx` (server), `requireAdminSession()` in `services/session.server.ts` | Loads the real session from the API with the cookie. No valid session → redirect to `/login`. Waiting for the two-factor code (two-factor is on) → `/login/two-factor`. With two-factor off the password alone gives a full session. |
 | 3. Page check | `requirePermission()` in each page (server) | Missing permission → redirect to `/no-access`. |
 
 And always behind them: **the API** returns `401` or `403` for every call, whatever the UI did.
@@ -128,42 +128,55 @@ And always behind them: **the API** returns `401` or `403` for every call, whate
   1. the API client stops sending further requests;
   2. a **Sign in again** dialog opens **on top of the current page**, so unsaved form input is not lost.
      It cannot be dismissed, and the email is the signed-out admin's (the same admin signs in again);
-  3. after a successful sign-in (password and two-factor code), every loaded list is fetched again and the
-     failed change can be saved again by the user. If two-factor was reset meanwhile, the admin goes to
-     `/two-factor/setup` and comes back to the page afterwards.
+  3. after a successful sign-in (the password, then the two-factor code if it is on), every loaded list is
+     fetched again and the failed change can be saved again by the user.
 - If the user reloads instead, they go to `/login?next=<path>` and return to the same page afterwards.
 - **Sign out** ends the session on the server, clears the query cache and goes to `/login`.
 - Sensitive actions may ask for the password or a fresh two-factor code again even inside a valid session
-  (changing own password, resetting another admin's two-factor, emergency switches). The API tells the UI
+  (changing own password, turning own two-factor off, resetting another admin's two-factor, emergency
+  switches). The API tells the UI
   when this is needed; the UI shows a small re-authentication dialog.
 
 ## 8. Two-factor flows
 
-Two-factor with an authenticator app (TOTP) is required for every admin.
+Two-factor with an authenticator app (TOTP) is **optional and off** for every new admin
+([decision 0019](../decisions/0019-optional-admin-two-factor.md)). Normally an admin signs in with email and
+password only. Each admin turns it on, and off, on **My account**.
 
-### First sign-in (enrolment)
+### Turning it on (My account)
 
-1. The admin signs in with email and password.
-2. They are sent to `/two-factor/setup` and cannot open anything else until they finish.
-3. The screen shows a QR code and the same secret as text, for apps that cannot scan.
-4. They type the 6-digit code from the app to confirm.
-5. The screen shows **recovery codes once**, with Copy and Download buttons and a tick box "I have saved
-   these codes". Continue is disabled until the box is ticked.
-6. They land on the dashboard.
+1. On `/account`, the **Two-factor sign-in** section shows **Off** and a **Turn on two-factor** button.
+2. `/account/two-factor` (inside the panel) shows a QR code and the same secret as text, for apps that
+   cannot scan, with Cancel back to My account.
+3. They type the 6-digit code from the app to confirm. Two-factor is on from here, and their other
+   sessions are signed out.
+4. The screen shows **recovery codes once**, with Copy and Download buttons and a tick box "I have saved
+   these codes". Done is disabled until the box is ticked.
+5. They return to My account, which shows **On**, since when, and how many recovery codes are left.
 
-### Normal sign-in
+The same wizard moves two-factor to a new phone (**Set up on a new phone**).
 
-1. Email and password on `/login`.
-2. `/login/two-factor` asks for the 6-digit code. The input accepts paste and submits itself when six digits
-   are entered.
+### Turning it off (My account)
+
+**Turn off two-factor** opens a dialog that asks for the password again. After it, the recovery codes stop
+working and sign-in needs only the email and password. A wrong password shows "That password is not
+correct." and counts toward the lockout.
+
+### Sign-in
+
+1. Email and password on `/login`. With two-factor off, the admin goes straight to the page they asked for
+   (or the dashboard).
+2. With two-factor on, `/login/two-factor` asks for the 6-digit code. The input accepts paste and submits
+   itself when six digits are entered.
 3. A link "Use a recovery code" switches the field. A used recovery code cannot be used again; after one is
    used the screen says how many are left (the verify answer carries `recoveryCodesLeft`) before going on.
 
 ### Lost device
 
-- The admin signs in with a recovery code, then re-enrols on `/account`.
+- The admin signs in with a recovery code, then sets two-factor up again (or turns it off) on `/account`.
 - With no recovery codes left, a user with `admin-users.manage` resets their two-factor from the admin user
-  screen. The next sign-in goes through enrolment again. This reset is recorded in the audit log.
+  screen. That turns it off: the admin signs in with the password and may turn it on again. This reset is
+  recorded in the audit log.
 
 ### Messages
 

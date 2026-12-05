@@ -1,16 +1,23 @@
 /**
  * Two-factor sign-in with TOTP and recovery codes (kyp/backend/auth-and-permissions.md sections 6 and 7).
+ * Two-factor is optional and off for a new admin (decision 0019); the admin turns it on and off from a full
+ * session (My account).
  *
  * - Enrol creates a new secret and keeps it as "pending" until a first code confirms it.
- * - Confirm turns the pending secret into the real one, returns ten recovery codes once and, for a session
- *   waiting for enrolment, makes the session full with a new token. Re-enrolling from a full session ends
- *   the admin's other sessions.
+ * - Confirm turns the pending secret into the real one and returns ten recovery codes once. It ends the
+ *   admin's other sessions: they were opened without this device.
+ * - Disable needs the password again and forgets the secret and the recovery codes.
  * - Verify accepts a six-digit code (each 30-second step only once) or an unused recovery code, then makes
  *   the session full with a new token.
  * - Wrong codes and wrong passwords count toward the account lockout (lockout.ts); while the account is
  *   locked every code is refused with the same answer as a wrong one.
  */
-import type { RecoveryCodes, TotpEnrolment, TotpVerifyResult } from '@zappyo/validation';
+import type {
+  RecoveryCodes,
+  TotpEnrolment,
+  TotpVerifyResult,
+  TwoFactorStatus,
+} from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
@@ -32,11 +39,6 @@ import type { Lockout } from './lockout.js';
 
 const WRONG_CODE_MESSAGE = 'The code is not right.';
 
-export interface ConfirmResult extends RecoveryCodes {
-  /** The new full session, when the confirming session was waiting for enrolment. */
-  activated: StartedSession | null;
-}
-
 /** A passed two-factor step: the full session, and what the sign-in screen tells the admin. */
 export interface VerifyResult {
   activated: StartedSession;
@@ -45,12 +47,14 @@ export interface VerifyResult {
 }
 
 export interface TotpService {
+  status(session: AdminSessionContext): Promise<TwoFactorStatus>;
   enrol(session: AdminSessionContext): Promise<TotpEnrolment>;
   confirm(
     session: AdminSessionContext,
     code: string,
     context: RequestContext,
-  ): Promise<ConfirmResult>;
+  ): Promise<RecoveryCodes>;
+  disable(session: AdminSessionContext, password: string, context: RequestContext): Promise<void>;
   verify(
     session: AdminSessionContext,
     code: string,
@@ -80,16 +84,6 @@ export function createTotpService({
   audit,
   clock,
 }: TotpServiceDependencies): TotpService {
-  /** An admin who still has to type their code may not set up a new secret. */
-  function refuseWhileVerifying(session: AdminSessionContext): void {
-    if (session.state === 'PENDING_TOTP') {
-      throw new UnauthenticatedError(
-        'TOTP_REQUIRED',
-        'Please finish signing in with your two-factor code.',
-      );
-    }
-  }
-
   async function loadState(session: AdminSessionContext): Promise<AdminTotpState> {
     const state = await repository.findTotpState(session.adminUserId);
     if (state === null) {
@@ -123,7 +117,7 @@ export function createTotpService({
 
   async function recordSignIn(
     session: AdminSessionContext,
-    method: 'totp' | 'recovery-code' | 'enrolment',
+    method: 'totp' | 'recovery-code',
     context: RequestContext,
   ): Promise<void> {
     await audit.record({
@@ -142,9 +136,37 @@ export function createTotpService({
     return { codes, hashes: codes.map(hashRecoveryCode) };
   }
 
+  /** Check the password again before a sensitive change. A wrong one counts toward the lockout. */
+  async function requirePassword(
+    session: AdminSessionContext,
+    state: AdminTotpState,
+    password: string,
+    context: RequestContext,
+  ): Promise<void> {
+    const check = await verifyPassword(state.passwordHash ?? '', password);
+    const isLocked = lockout.isLocked(state.lockedUntil);
+    if (!isLocked && !check.valid) {
+      await lockout.recordFailure(session.adminUserId, context);
+    }
+    if (isLocked || !check.valid) {
+      throw new UnauthenticatedError('INVALID_CREDENTIALS', 'The password is not right.');
+    }
+  }
+
   return {
+    async status(session) {
+      const state = await loadState(session);
+      const isEnabled = state.totpSecretEncrypted !== null;
+      return {
+        isEnabled,
+        enabledAt: state.totpEnrolledAt?.toISOString() ?? null,
+        recoveryCodesLeft: isEnabled
+          ? await repository.countUnusedRecoveryCodes(session.adminUserId)
+          : 0,
+      };
+    },
+
     async enrol(session) {
-      refuseWhileVerifying(session);
       const state = await loadState(session);
       const secret = createTotpSecret();
       await repository.setPendingTotpSecret(session.adminUserId, secretBox.encryptSecret(secret));
@@ -152,7 +174,6 @@ export function createTotpService({
     },
 
     async confirm(session, code, context) {
-      refuseWhileVerifying(session);
       const state = await loadState(session);
       if (state.totpPendingSecretEncrypted === null) {
         throw new ConflictError('INVALID_STATE_TRANSITION', 'Start the two-factor setup first.');
@@ -183,19 +204,31 @@ export function createTotpService({
         entityType: 'admin_user',
         entityId: session.adminUserId,
         summary:
-          session.state === 'ACTIVE' ? 'Moved two-factor to a new device' : 'Set up two-factor',
+          state.totpSecretEncrypted === null
+            ? 'Turned on two-factor'
+            : 'Moved two-factor to a new device',
         context,
       });
+      // Sessions elsewhere were opened without this device (or with the old one).
+      await sessions.endAllOf(session.adminUserId, session.sessionId);
+      return { recoveryCodes: codes };
+    },
 
-      if (session.state === 'ACTIVE') {
-        // A new device: sessions elsewhere were opened with the old one.
-        await sessions.endAllOf(session.adminUserId, session.sessionId);
-        return { recoveryCodes: codes, activated: null };
+    async disable(session, password, context) {
+      const state = await loadState(session);
+      await requirePassword(session, state, password, context);
+      if (state.totpSecretEncrypted === null && state.totpPendingSecretEncrypted === null) {
+        return;
       }
-      const activated = await sessions.activate(session.sessionId);
-      await repository.recordLogin(session.adminUserId, now);
-      await recordSignIn(session, 'enrolment', context);
-      return { recoveryCodes: codes, activated };
+      await repository.clearTwoFactor(session.adminUserId);
+      await audit.record({
+        adminUserId: session.adminUserId,
+        action: 'auth.two_factor.disabled',
+        entityType: 'admin_user',
+        entityId: session.adminUserId,
+        summary: 'Turned off two-factor',
+        context,
+      });
     },
 
     async verify(session, code, context) {
@@ -244,13 +277,9 @@ export function createTotpService({
 
     async regenerateRecoveryCodes(session, password, context) {
       const state = await loadState(session);
-      const check = await verifyPassword(state.passwordHash ?? '', password);
-      const isLocked = lockout.isLocked(state.lockedUntil);
-      if (!isLocked && !check.valid) {
-        await lockout.recordFailure(session.adminUserId, context);
-      }
-      if (isLocked || !check.valid) {
-        throw new UnauthenticatedError('INVALID_CREDENTIALS', 'The password is not right.');
+      await requirePassword(session, state, password, context);
+      if (state.totpSecretEncrypted === null) {
+        throw new ConflictError('INVALID_STATE_TRANSITION', 'Two-factor is off for this account.');
       }
       const { codes, hashes } = newRecoveryCodes();
       await repository.replaceRecoveryCodes(session.adminUserId, hashes);

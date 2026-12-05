@@ -184,7 +184,9 @@ packages/database/
 │   │   ├── 20261205053505_add_admin_accounts/  Admin accounts, sessions, tokens, roles and permissions
 │   │   ├── 20261205055236_add_admin_totp_state/  Pending two-factor secret and last used code step
 │   │   ├── 20261205055927_add_admin_lock_count/  Number of locks, so each new lock lasts longer
-│   │   └── 20261205060607_add_audit_logs/  The audit log table
+│   │   ├── 20261205060607_add_audit_logs/  The audit log table
+│   │   ├── 20261205065401_add_site_settings/  Site settings groups
+│   │   └── 20261205120000_remove_pending_enrolment_state/  Two-factor optional (0019): no enrolment state
 │   └── seed/
 │       ├── seed.ts                Entry point: runs the seed functions from src/seed/ and prints the result
 │       ├── lib/env.ts             Reads DATABASE_URL, ADMIN_ORIGIN, SEED_ADMIN_EMAIL

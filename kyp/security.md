@@ -91,7 +91,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 
 | Threat | Protection |
 |---|---|
-| Stolen admin password | Required TOTP two-factor; argon2id hashing |
+| Stolen admin password | argon2id hashing, rate limit and lockout; optional TOTP two-factor that each admin turns on from My account ([0019](./decisions/0019-optional-admin-two-factor.md)). An account without it relies on its password: an accepted risk, and Super Admins are advised to turn it on |
 | Stolen admin session | HTTP-only, Secure, host-only cookie; session expiry and idle timeout; logout everywhere; new login alerts |
 | Admin does something they should not | Fine-grained permissions checked on the server for every route; the UI hiding a button is never the protection |
 | Nobody knows who did what | Audit log of every sensitive action with who, what, when, before and after |
@@ -136,7 +136,8 @@ never a global setting.
 - Session id in an HTTP-only, Secure, SameSite=Lax, host-only cookie. The server stores the session; the
   cookie holds only a random id.
 - Separate cookies, tables and sites for admins and players.
-- TOTP for admins, with recovery codes.
+- Optional TOTP for admins, with recovery codes: off by default, turned on and off on My account
+  ([0019](./decisions/0019-optional-admin-two-factor.md)).
 - Details: [backend/auth-and-permissions.md](./backend/auth-and-permissions.md).
 
 ### Data

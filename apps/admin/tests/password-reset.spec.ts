@@ -6,12 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-import {
-  createTestAdmin,
-  latestEmailLink,
-  resetSignInLimits,
-  upcomingTotpCode,
-} from './support/admin-accounts';
+import { createTestAdmin, latestEmailLink, resetSignInLimits } from './support/admin-accounts';
 
 const NEUTRAL_ANSWER =
   'If that email belongs to an admin account, a link to choose a new password is on its way. The link works for 30 minutes.';
@@ -53,9 +48,6 @@ test('an admin resets the password from the emailed link and signs in with it', 
   await page.getByLabel('Email').fill(admin.email);
   await page.getByLabel('Password').fill(newPassword);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page
-    .getByLabel('Six-digit code')
-    .pressSequentially(upcomingTotpCode(admin.totpSecret ?? ''));
   await expect(page.getByRole('heading', { name: `Welcome, ${admin.displayName}` })).toBeVisible();
 });
 

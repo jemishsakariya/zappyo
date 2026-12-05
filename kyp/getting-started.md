@@ -121,8 +121,8 @@ production. Browser code always calls `/api/...`.
 
 `pnpm db:seed` creates one Super Admin from `SEED_ADMIN_EMAIL` in `.env` and prints a one-time link
 (`http://localhost:3001/reset-password?token=…`, valid 72 hours). No password is stored anywhere in code.
-Open the link to choose a password, then sign in; you are asked to set up two-factor authentication with an
-authenticator app. Running the seed again prints a fresh link until the password is set. (The API behind
+Open the link to choose a password, then sign in with the email and password. Two-factor is off by default;
+turn it on under My account (decision 0019). Running the seed again prints a fresh link until the password is set. (The API behind
 the link is built; the admin panel page arrives with P1-AD-10.)
 
 Emails: with `SMTP_HOST` empty (the default in development), the worker writes each email, with its link, to

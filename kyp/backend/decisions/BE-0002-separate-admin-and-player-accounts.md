@@ -12,7 +12,7 @@
 Two very different kinds of people log in:
 
 - **Admins** run the platform. An admin account can publish executable game content to every visitor, change
-  ad settings and read private data. It must have two-factor and short sessions.
+  ad settings and read private data. It must have two-factor (optional per admin since decision 0019) and short sessions.
 - **Players** are optional, self-registered, and only keep favorites, history and progress.
 
 The original spec lists one `users` table with roles. With one table, a bug in a role check, a registration

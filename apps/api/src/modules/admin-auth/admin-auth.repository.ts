@@ -17,6 +17,8 @@ export interface AdminTotpState {
   passwordHash: string | null;
   totpSecretEncrypted: string | null;
   totpPendingSecretEncrypted: string | null;
+  /** When two-factor was last set up; `null` while it is off. */
+  totpEnrolledAt: Date | null;
   lockedUntil: Date | null;
 }
 
@@ -45,6 +47,8 @@ export interface AdminAuthRepository {
       recoveryCodeHashes: readonly string[];
     },
   ): Promise<void>;
+  /** Turn two-factor off: forget the secret, a pending secret and every recovery code, in one transaction. */
+  clearTwoFactor(adminUserId: string): Promise<void>;
   /** Accept a code's step only if it is later than the last accepted one. Safe against two requests at once. */
   claimTotpStep(adminUserId: string, step: number): Promise<boolean>;
   /** Mark an unused recovery code as used. `false` when there is no such unused code. */
@@ -93,6 +97,7 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
           passwordHash: true,
           totpSecretEncrypted: true,
           totpPendingSecretEncrypted: true,
+          totpEnrolledAt: true,
           lockedUntil: true,
         },
       });
@@ -120,6 +125,21 @@ export function createAdminAuthRepository(database: DatabaseClient): AdminAuthRe
         await transaction.adminRecoveryCode.createMany({
           data: recoveryCodeHashes.map((codeHash) => ({ adminUserId, codeHash })),
         });
+      });
+    },
+
+    async clearTwoFactor(adminUserId) {
+      await runInTransaction(database, async (transaction) => {
+        await transaction.adminUser.update({
+          where: { id: adminUserId },
+          data: {
+            totpSecretEncrypted: null,
+            totpPendingSecretEncrypted: null,
+            totpEnrolledAt: null,
+            totpLastUsedStep: null,
+          },
+        });
+        await transaction.adminRecoveryCode.deleteMany({ where: { adminUserId } });
       });
     },
 

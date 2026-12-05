@@ -1,6 +1,7 @@
 /**
- * P1-AD-05: the sign-in screen against the real API. The right password moves on to the two-factor step
- * (or to two-factor setup for a new admin), carrying the page to return to; a wrong one shows the message.
+ * P1-AD-05 and P1-AD-22: the sign-in screen against the real API. Two-factor is optional (decision 0019):
+ * the right password opens the panel for an admin without it, and moves on to the code step for one with
+ * it, carrying the page to return to; a wrong one shows the message.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -20,17 +21,29 @@ test.beforeEach(async () => {
 test('the right password moves to the two-factor step and keeps the page to return to', async ({
   page,
 }) => {
-  const admin = await createTestAdmin();
+  const admin = await createTestAdmin({ twoFactor: true });
   await page.goto('/login?next=%2Fsystem%2Fadmin-users');
   await signIn(page, admin.email, admin.password);
   await expect(page).toHaveURL('/login/two-factor?next=%2Fsystem%2Fadmin-users');
 });
 
-test('an admin without two-factor goes to the setup wizard', async ({ page }) => {
-  const admin = await createTestAdmin({ enrolTwoFactor: false });
+test('an admin without two-factor signs in with the password alone and lands on the page asked for', async ({
+  page,
+}) => {
+  const admin = await createTestAdmin();
+  await page.goto('/login?next=%2Fsystem%2Fadmin-users');
+  await signIn(page, admin.email, admin.password);
+  await expect(page).toHaveURL('/system/admin-users');
+});
+
+test('an admin without two-factor and no page to return to lands on the dashboard', async ({
+  page,
+}) => {
+  const admin = await createTestAdmin();
   await page.goto('/login');
   await signIn(page, admin.email, admin.password);
-  await expect(page).toHaveURL('/two-factor/setup');
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: `Welcome, ${admin.displayName}` })).toBeVisible();
 });
 
 test('a wrong password shows the message and stays on the sign-in screen', async ({ page }) => {

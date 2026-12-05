@@ -1,22 +1,20 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Toaster } from '@/components/feedback/toaster';
 import { ApiError } from '@/services/api-error';
-
-import TwoFactorSetupPage from '@/app/(enrolment)/two-factor/setup/page';
+import { createQueryClient } from '@/services/query-client';
 
 import { TwoFactorSetupWizard } from './two-factor-setup-wizard';
 
-const { replace, startTotpEnrolment, confirmTotpEnrolment, refreshCsrfToken } = vi.hoisted(() => ({
+const { replace, startTotpEnrolment, confirmTotpEnrolment } = vi.hoisted(() => ({
   replace: vi.fn(),
   startTotpEnrolment: vi.fn(),
   confirmTotpEnrolment: vi.fn(),
-  refreshCsrfToken: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
-vi.mock('@/services/api-client', () => ({ apiClient: { refreshCsrfToken } }));
 vi.mock('../api/auth.api', () => ({ startTotpEnrolment, confirmTotpEnrolment }));
 
 const ENROLMENT = {
@@ -29,8 +27,12 @@ function apiError(status: number, code: ApiError['code']): ApiError {
   return new ApiError({ status, code, message: 'internal words', requestId: 'r' });
 }
 
-function renderWizard(next: string | null = null): ReturnType<typeof userEvent.setup> {
-  render(<TwoFactorSetupWizard next={next} />);
+function renderWizard(): ReturnType<typeof userEvent.setup> {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <TwoFactorSetupWizard />
+    </QueryClientProvider>,
+  );
   return userEvent.setup();
 }
 
@@ -45,7 +47,6 @@ beforeEach(() => {
   replace.mockReset();
   startTotpEnrolment.mockReset().mockResolvedValue(ENROLMENT);
   confirmTotpEnrolment.mockReset().mockResolvedValue({ recoveryCodes: CODES });
-  refreshCsrfToken.mockReset().mockResolvedValue(undefined);
 });
 
 describe('TwoFactorSetupWizard', () => {
@@ -64,8 +65,10 @@ describe('TwoFactorSetupWizard', () => {
     const user = renderWizard();
     await reachRecoveryCodes(user);
     expect(confirmTotpEnrolment).toHaveBeenCalledWith({ code: '123456' });
-    expect(refreshCsrfToken).toHaveBeenCalled();
     expect(screen.getByText('Step 3 of 3')).toBeDefined();
+    expect(
+      screen.getByText(/Two-factor is on\. Your other sessions were signed out\./),
+    ).toBeDefined();
     const list = screen.getByRole('list', { name: 'Recovery codes' });
     expect(list.textContent).toBe(CODES.join(''));
     expect(document.activeElement).toBe(
@@ -87,18 +90,26 @@ describe('TwoFactorSetupWizard', () => {
     expect(screen.queryByRole('list', { name: 'Recovery codes' })).toBeNull();
   });
 
-  it('keeps Continue disabled until "I have saved these codes" is ticked', async () => {
-    const user = renderWizard('/games');
+  it('keeps Done disabled until "I have saved these codes" is ticked, then goes back to My account', async () => {
+    render(<Toaster />);
+    const user = renderWizard();
     await reachRecoveryCodes(user);
-    const continueButton = screen.getByRole('button', { name: 'Continue' });
-    expect(continueButton).toHaveProperty('disabled', true);
-    await user.click(continueButton);
+    const doneButton = screen.getByRole('button', { name: 'Done' });
+    expect(doneButton).toHaveProperty('disabled', true);
+    await user.click(doneButton);
     expect(replace).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('checkbox', { name: 'I have saved these codes' }));
-    expect(continueButton).toHaveProperty('disabled', false);
-    await user.click(continueButton);
-    expect(replace).toHaveBeenCalledWith('/games');
+    expect(doneButton).toHaveProperty('disabled', false);
+    await user.click(doneButton);
+    expect(replace).toHaveBeenCalledWith('/account');
+    expect(await screen.findByText('Two-factor is on.')).toBeDefined();
+  });
+
+  it('offers Cancel back to My account on the first step', async () => {
+    renderWizard();
+    await screen.findByText('JBSW Y3DP EHPK 3PXP');
+    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/account');
   });
 
   it('copies the recovery codes and confirms it with a toast', async () => {
@@ -149,32 +160,5 @@ describe('TwoFactorSetupWizard', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('JBSW Y3DP EHPK 3PXP')).toBeDefined();
-  });
-
-  it('sends the admin back to sign in when there is no session', async () => {
-    startTotpEnrolment.mockRejectedValue(apiError(401, 'UNAUTHENTICATED'));
-    renderWizard('/games');
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Your sign-in has expired. Please sign in again.',
-    );
-    expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe(
-      '/login?next=%2Fgames',
-    );
-  });
-});
-
-describe('the /two-factor/setup page', () => {
-  it('ignores a next parameter that points to another site', async () => {
-    render(
-      await TwoFactorSetupPage({
-        searchParams: Promise.resolve({ next: 'https://evil.example' }),
-      }),
-    );
-    const user = userEvent.setup();
-    expect(screen.getByRole('heading', { level: 1, name: 'Set up two-factor' })).toBeDefined();
-    await reachRecoveryCodes(user);
-    await user.click(screen.getByRole('checkbox', { name: 'I have saved these codes' }));
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(replace).toHaveBeenCalledWith('/');
   });
 });

@@ -77,8 +77,8 @@ export async function requestedPath(): Promise<string> {
 }
 
 /**
- * Where an admin in this session state belongs, or `null` when a full session may open the panel. Every
- * admin needs two-factor: a session still waiting for it goes to the matching step.
+ * Where an admin in this session state belongs, or `null` when a full session may open the panel. A session
+ * still waiting for the two-factor code (two-factor is on for this admin) goes to the code step.
  */
 export function signInStepFor(session: AdminCurrentSession | null, next: string): string | null {
   if (session === null) {
@@ -87,8 +87,6 @@ export function signInStepFor(session: AdminCurrentSession | null, next: string)
   switch (session.state) {
     case 'PENDING_TOTP':
       return routes.loginTwoFactor(next);
-    case 'PENDING_ENROLMENT':
-      return routes.twoFactorSetup(next);
     case 'ACTIVE':
       return null;
   }

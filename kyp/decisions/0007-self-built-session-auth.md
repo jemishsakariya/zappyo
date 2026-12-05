@@ -19,7 +19,8 @@ We build authentication ourselves:
 
 - Passwords hashed with **argon2id**.
 - **Server-side sessions**; the browser holds only a random session id in an HTTP-only, Secure cookie.
-- **TOTP two-factor** for admins (required, with recovery codes).
+- **TOTP two-factor** for admins, with recovery codes. *Changed by [0019](./0019-optional-admin-two-factor.md):*
+  optional and off by default; each admin turns it on from My account (it was required).
 - Admins and players have separate accounts, sessions and cookies.
 - No third-party login service for admins.
 

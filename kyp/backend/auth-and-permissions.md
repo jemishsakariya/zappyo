@@ -5,7 +5,7 @@ How people log in, how sessions work, and how the API decides who may do what. W
 [../security.md](../security.md) and [../api-design.md](../api-design.md).
 
 > **Status:** being built in Phase 1 (admins); players in Phase 3. Built so far: admin login, sessions (Postgres
-> with a Redis copy), the session cookie, logout, my sessions, two-factor and recovery codes, account
+> with a Redis copy), the session cookie, logout, my sessions, optional two-factor (on, off, status) and recovery codes, account
 > lockout, and the admin route guard with its startup check
 > (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`).
 
@@ -17,7 +17,7 @@ How people log in, how sessions work, and how the API decides who may do what. W
 | Session table | `admin_sessions` | `player_sessions` |
 | Cookie | `__Host-zappyo_admin` on the admin site | `__Host-zappyo_session` on the public site |
 | Routes | `/v1/admin/…` | `/v1/auth/…`, `/v1/me/…` |
-| Two-factor | Required (TOTP) | None |
+| Two-factor | Optional, off by default; each admin turns it on (TOTP, [0019](../decisions/0019-optional-admin-two-factor.md)) | None |
 | How created | Invited by an admin with `admin-users.manage` | Self-registration, when the `registration` setting is on |
 | Session plugin | `adminSession` | `playerSession` |
 
@@ -43,7 +43,7 @@ are checked by different plugins that read different cookies and different table
 | Create | Generate a 256-bit random token. Store its SHA-256 hash in the session table. Send the raw token in the cookie. |
 | Check | Hash the cookie value, look the session up (Redis first, then Postgres), check it is not expired or revoked and the account is active. |
 | Touch | Update `last_seen_at` at most once per minute. |
-| Rotate | A new token is issued when the session changes level (after two-factor succeeds) and after a password change. |
+| Rotate | A new token is issued when the session changes level (after the two-factor code succeeds) and after a password change. A password-only sign-in starts a new full session with its own new token. |
 | End | Logout or revocation sets `revoked_at` and deletes the Redis entry. |
 
 Postgres is the record of truth; Redis only speeds up lookups
@@ -55,8 +55,9 @@ Postgres is the record of truth; Redis only speeds up lookups
 | Absolute lifetime | 12 hours | 90 days |
 | Pending two-factor session lifetime | 10 minutes | — |
 
-Admin sessions end at once when: the admin logs out, the password changes, two-factor is reset, the account
-is disabled, or its roles change (permissions are re-read).
+Admin sessions end at once when: the admin logs out, the password changes, a manager resets two-factor, the
+account is disabled, or its roles change (permissions are re-read). Turning two-factor on (or moving it to a
+new phone) ends the admin's other sessions; the one that turned it on stays.
 
 ## 4. Cookies
 
@@ -112,29 +113,34 @@ sequenceDiagram
     A->>A: rate limit, lockout check, argon2id verify
     alt wrong credentials
         A-->>B: 401 INVALID_CREDENTIALS (same message for any failure)
-    else two-factor not enrolled yet
-        A-->>B: 200 { next: "ENROL_TOTP" } + session in PENDING_ENROLMENT
-        B->>A: POST /totp/enrol → secret and QR data
-        B->>A: POST /totp/confirm (first code)
-        A-->>B: 200 recovery codes (shown once) + session becomes ACTIVE, token rotated
-    else two-factor enrolled
+    else two-factor off (the default)
+        A-->>B: 200 { next: "SIGNED_IN" } + an ACTIVE session
+    else two-factor on
         A-->>B: 200 { next: "VERIFY_TOTP" } + session in PENDING_TOTP
         B->>A: POST /totp/verify (code or recovery code)
         A-->>B: 200 { method, recoveryCodesLeft } + session becomes ACTIVE, token rotated
     end
 ```
 
-A `PENDING_TOTP` or `PENDING_ENROLMENT` session can call only the two-factor endpoints and logout. Every
-other admin route answers `401 TOTP_REQUIRED`.
+Two-factor is optional and off for every new admin ([0019](../decisions/0019-optional-admin-two-factor.md)).
+A `PENDING_TOTP` session can call only the session read, logout and `POST …/totp/verify`. Every other
+admin route answers `401 TOTP_REQUIRED`. A password-only sign-in clears the failure count like any full
+sign-in and is audit-logged as `auth.login.succeeded` with `method: password`.
 
 ## 7. TOTP two-factor
 
 - Standard TOTP: 6 digits, 30-second step, SHA-1 (what authenticator apps support). A window of one step
   before and after is accepted.
-- The secret is created on the server and stored **encrypted** (AES-256-GCM with `ENCRYPTION_KEY`).
-  `POST …/totp/enrol` keeps the new secret in `totp_pending_secret_encrypted` and returns it with the
-  `otpauth://` link; the admin panel draws the QR code from that link. `POST …/totp/confirm` with a first
-  code makes it the real secret. Re-enrolling from a full session ends the admin's other sessions.
+- **Turning it on** (My account, a full session only): `POST …/totp/enrol` creates the secret on the
+  server, keeps it **encrypted** (AES-256-GCM with `ENCRYPTION_KEY`) in `totp_pending_secret_encrypted` and
+  returns it with the `otpauth://` link; the admin panel draws the QR code from that link.
+  `POST …/totp/confirm` with a first code makes it the real secret, sets `totp_enrolled_at`, returns ten
+  recovery codes once and ends the admin's other sessions. The same two calls move two-factor to a new
+  phone.
+- **Turning it off:** `POST …/totp/disable` with the password again (a wrong one counts toward the
+  lockout) deletes the secret, a pending secret and every recovery code, and is audit-logged
+  (`auth.two_factor.disabled`).
+- **Status:** `GET …/totp` answers `{ isEnabled, enabledAt, recoveryCodesLeft }` for My account.
 - A code can be used only once: the last accepted time step is stored in `admin_users.totp_last_used_step`
   and claimed with a conditional update (`… WHERE totp_last_used_step < step`), so two requests with the
   same code cannot both pass, even after a Redis restart.
@@ -146,9 +152,12 @@ other admin route answers `401 TOTP_REQUIRED`.
 - Wrong codes count toward the same lockout as wrong passwords.
 - **Recovery codes:** 10 single-use codes like `k7m2q-9xw4p`, shown once at enrolment, stored hashed (case,
   spaces and the hyphen do not matter when typing one). Regenerating replaces all
-  of them and needs the password again.
-- **Lost device:** an admin with `admin-users.manage` resets the user's two-factor. The user must enrol again
-  at next login. The reset is audit-logged and ends the user's sessions.
+  of them and needs the password again; it is refused (`409 INVALID_STATE_TRANSITION`) while two-factor is
+  off.
+- **Lost device:** the admin signs in with a recovery code and sets two-factor up again on My account. With
+  no codes left, an admin with `admin-users.manage` resets the user's two-factor, which turns it off: the
+  user signs in with the password and may turn it on again. The reset is audit-logged and ends the user's
+  sessions.
 - The last active Super Admin cannot be disabled, deleted or stripped of the role.
 
 ## 8. Brute-force protection
@@ -170,8 +179,9 @@ account only, so a Redis flush or restart unlocks nobody (`apps/api/src/modules/
   The next lock lasts `15 minutes × 2^lock_count`, at most 24 hours.
 - During a lock every login and code is refused with the same answer as a wrong one, even when right.
   Attempts during a lock do not count.
-- A full sign-in (two-factor passed) clears the count, the lock and `lock_count`. A right password alone
-  does not, so the password cannot be used to keep guessing codes.
+- A full sign-in (the password when two-factor is off, the code when it is on) clears the count, the lock
+  and `lock_count`. When two-factor is on, a right password alone does not, so the password cannot be used
+  to keep guessing codes.
 - A lock is logged at `warn` and audit-logged (`auth.account.locked`).
 - The numbers are `DEFAULT_LOCKOUT_POLICY`; `buildApp({ lockoutPolicy })` takes others (tests do).
 
@@ -183,9 +193,10 @@ account only, so a Redis flush or restart unlocks nobody (`apps/api/src/modules/
 3. The reset endpoint checks the hash, expiry and "not used", sets the new password, marks the token used,
    and ends all sessions of that account.
 4. Admin invites work the same way with purpose `INVITE` and a 72-hour expiry. The invited admin sets a
-   password, then must enrol two-factor.
+   password and signs in with it; two-factor is off until they turn it on.
 
-Tokens are single-use and stored hashed. A reset never bypasses two-factor for admins.
+Tokens are single-use and stored hashed. A reset never bypasses two-factor for an admin who has it on: the
+next sign-in still asks for the code.
 
 How it is built (`apps/api/src/modules/admin-auth/password.*`):
 
@@ -292,7 +303,8 @@ permissions but cannot be deleted. Super Admin always has every permission, and 
 - **The last Super Admin:** a change that would leave no active Super Admin who can sign in (active, not
   deleted, password set) is refused with `LAST_SUPER_ADMIN`. The check locks the Super Admin role row
   (`SELECT … FOR UPDATE`) so two requests cannot each remove a different one.
-- Nobody can disable their own account or reset their own two-factor (they re-enrol themselves).
+- Nobody can disable their own account or reset their own two-factor (they turn it off, or set it up again,
+  on My account).
 - A role change, a disable or a two-factor reset ends every session of that admin after the change is
   saved. A change to a role's permissions keeps sessions open but drops their cached copies, so every
   holder's next request uses the new permissions.
@@ -314,8 +326,8 @@ app.post('/v1/admin/games/:gameId/publish', {
   permission set (cached with the session) must contain the route's permission. Otherwise `403 FORBIDDEN`.
 - Routes any logged-in admin may use (own session, own password) set `config: { permission: 'authenticated' }`.
   This is a deliberate marker, not a missing value.
-- Two more markers: `'any-session'` for routes a session still waiting for two-factor may call (session
-  read, logout, the two-factor routes) and `'public'` for routes with no session at all (login, forgot and
+- Two more markers: `'any-session'` for routes a session still waiting for the two-factor code may call
+  (session read, logout, `POST …/totp/verify`) and `'public'` for routes with no session at all (login, forgot and
   reset password). Without a session the guard answers `401 UNAUTHENTICATED`; a session that has not passed
   two-factor gets `401 TOTP_REQUIRED` on any other route; a missing permission is `403 FORBIDDEN`.
 - The guard lives in `common/auth/permission-guard.ts` and puts the checked session on
@@ -362,5 +374,5 @@ anyone, so it never holds secrets. Each secret is at least 32 bytes.
 
 ## 13. What gets audit-logged
 
-Login success and failure, logout, two-factor enrolment and reset, password change and reset, session
+Login success and failure, logout, two-factor turned on, off and reset, password change and reset, session
 revocation, admin creation, disabling, role and permission changes. See [security.md](./security.md).

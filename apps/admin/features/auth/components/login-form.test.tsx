@@ -8,12 +8,13 @@ import LoginPage from '@/app/(auth)/login/page';
 
 import { LoginForm } from './login-form';
 
-const { push, send, refreshCsrfToken } = vi.hoisted(() => ({
+const { push, replace, send, refreshCsrfToken } = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   send: vi.fn(),
   refreshCsrfToken: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock('@/services/api-client', () => ({ apiClient: { send, refreshCsrfToken } }));
 
 function apiError(status: number, code: ApiError['code'], retryAfterSeconds?: number): ApiError {
@@ -35,6 +36,7 @@ async function signIn(email = 'ada@zappyo.games', password = 'correct horse'): P
 
 beforeEach(() => {
   push.mockReset();
+  replace.mockReset();
   send.mockReset();
   refreshCsrfToken.mockResolvedValue(undefined);
 });
@@ -51,11 +53,20 @@ describe('LoginForm', () => {
     expect(push).toHaveBeenCalledWith('/login/two-factor?next=%2Fsystem%2Fadmin-users');
   });
 
-  it('goes to two-factor setup when the admin has not enrolled yet', async () => {
-    send.mockResolvedValue({ next: 'ENROL_TOTP' });
+  it('opens the page to return to at once when two-factor is off', async () => {
+    send.mockResolvedValue({ next: 'SIGNED_IN' });
+    render(<LoginForm next="/system/admin-users" />);
+    await signIn();
+    expect(refreshCsrfToken).toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith('/system/admin-users');
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('opens the dashboard when two-factor is off and there is no page to return to', async () => {
+    send.mockResolvedValue({ next: 'SIGNED_IN' });
     render(<LoginForm next={null} />);
     await signIn();
-    expect(push).toHaveBeenCalledWith('/two-factor/setup');
+    expect(replace).toHaveBeenCalledWith('/');
   });
 
   it.each([

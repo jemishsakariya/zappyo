@@ -219,6 +219,8 @@ Garage through one package. No game features yet. Everything later phases build 
     login route checked by origin only. Test helper `adminWriteHeaders(token)`.
 
 - [x] **P1-BE-14 — Two-factor (TOTP)**
+  - **Changed by P1-BE-24 (2026-12-05):** two-factor is optional and off by default (decision 0019); enrol
+    and confirm need a full session, and confirm no longer activates a session.
   - **Do:** Enrol, confirm, verify, recovery codes and regenerate. Pending session states that can reach
     only two-factor routes. Token rotation when the session becomes `ACTIVE`. Secret stored encrypted. Code
     replay blocked.
@@ -448,6 +450,34 @@ Garage through one package. No game features yet. Everything later phases build 
     still-valid and recently used rows are kept; the first run reports 2 sessions and 2 tokens, the second
     run 0 and 0. Unit — every schedule has a job, and the cleanup runs once a day.
 
+### Owner change
+
+- [x] **P1-BE-24 — Optional two-factor (owner change, 2026-12-05)**
+  - **Do:** Make admin two-factor optional and off by default ([decision 0019](../../decisions/0019-optional-admin-two-factor.md)):
+    a right password gives a full session when two-factor is off; add `GET /v1/admin/auth/totp` (status)
+    and `POST /v1/admin/auth/totp/disable` (with the password); enrol and confirm only from a full session;
+    remove the `PENDING_ENROLMENT` session state.
+  - **Where:** `apps/api/src/modules/admin-auth/`, `packages/validation/src/admin-auth/`,
+    `packages/database/prisma/` (migration `20261205120000_remove_pending_enrolment_state`).
+  - **Depends on:** P1-BE-12, P1-BE-14, P1-BE-15, P1-BE-17.
+  - **Done when:** an admin without two-factor signs in with the password alone; turning it on makes the
+    next sign-in ask for the code; turning it off (password checked) removes the secret and the codes.
+  - **Tests:** integration — login answers `SIGNED_IN` with an `ACTIVE` session and records the sign-in;
+    an admin with two-factor still gets `VERIFY_TOTP`; turning it on from a full session returns ten
+    recovery codes, keeps this session and ends the others, the status shows it on, and the next sign-in is
+    `PENDING_TOTP`; a wrong first code leaves it off; turning it off refuses a wrong password, then deletes
+    secret and codes, is audit-logged, and the next sign-in is `ACTIVE`; a session waiting for the code
+    cannot turn it off or enrol (`401 TOTP_REQUIRED`); new recovery codes are refused while it is off; the
+    audit trail of password sign-in, on, new codes and off; an invited admin signs in after choosing a
+    password; lockout and pending-lifetime tests use an admin with two-factor on.
+  - **Built (2026-12-05):** `next` is `VERIFY_TOTP` or `SIGNED_IN` (`AdminLoginNextStepSchema`); session
+    states are `PENDING_TOTP` and `ACTIVE`; `TwoFactorStatusSchema` and `DisableTwoFactorBodySchema` are new.
+    A password-only sign-in calls `recordLogin` and writes `auth.login.succeeded` with `method: password`.
+    Confirm writes "Turned on two-factor" or "Moved two-factor to a new device". The migration deletes
+    sessions still waiting for enrolment, then recreates the enum without that value (SQL from `prisma
+    migrate diff`, as `migrate dev` cannot run without a terminal). The manager's `reset-totp` keeps its
+    code and now means "turn it off for this admin".
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -490,6 +520,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-05 | P1-BE-24 done (owner change): admin two-factor is optional and off by default ([0019](../../decisions/0019-optional-admin-two-factor.md)). New `GET …/auth/totp` and `POST …/auth/totp/disable`; `PENDING_ENROLMENT` removed by a migration. |
 | 2026-12-05 | For P1-AD-09: `GET /v1/admin/auth/session` also returns `idleTimeoutSeconds` (from the session policy), so the admin panel can warn before the idle limit. Integration test updated. |
 | 2026-12-05 | For P1-AD-06: `POST /v1/admin/auth/totp/verify` answers `200` with `{ method, recoveryCodesLeft }` (`TotpVerifyResultSchema`) instead of `204`, so the sign-in screen can say how many recovery codes are left. Integration tests updated. |
 | 2026-12-04 | P1-BE-22: added the owner's storage architecture note (env-only configuration, keys only in the database, URLs built at read time) and the tests that prove it. |

@@ -111,14 +111,33 @@ export function createAdminAuthService({
       if (check.needsRehash) {
         await repository.updatePasswordHash(admin.id, await hashPassword(password));
       }
-      const isEnrolled = admin.totpEnrolledAt !== null;
+      // Two-factor is optional (decision 0019): only an admin who turned it on types a code next.
+      if (admin.totpEnrolledAt !== null) {
+        const pending = await sessions.start({
+          adminUserId: admin.id,
+          state: 'PENDING_TOTP',
+          ip: context.ip,
+          userAgent: context.userAgent,
+        });
+        return { ...pending, next: 'VERIFY_TOTP' };
+      }
       const started = await sessions.start({
         adminUserId: admin.id,
-        state: isEnrolled ? 'PENDING_TOTP' : 'PENDING_ENROLMENT',
+        state: 'ACTIVE',
         ip: context.ip,
         userAgent: context.userAgent,
       });
-      return { ...started, next: isEnrolled ? 'VERIFY_TOTP' : 'ENROL_TOTP' };
+      await repository.recordLogin(admin.id, clock.now());
+      await audit.record({
+        adminUserId: admin.id,
+        action: 'auth.login.succeeded',
+        entityType: 'admin_user',
+        entityId: admin.id,
+        summary: 'Signed in',
+        details: { method: 'password' },
+        context,
+      });
+      return { ...started, next: 'SIGNED_IN' };
     },
 
     currentSession(session, token) {

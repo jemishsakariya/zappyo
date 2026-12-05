@@ -164,6 +164,8 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Admin user | `INVITED` | Invited | info |
 | Admin user | `ACTIVE` | Active | success |
 | Admin user | `DISABLED` | Disabled | muted |
+| Two-factor | `ON` | On | success |
+| Two-factor | `OFF` | Off | neutral |
 
 The build that is live also carries an extra **Active** tag (solid accent). It is a tag, not a status.
 

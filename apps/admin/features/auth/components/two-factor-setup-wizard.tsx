@@ -6,6 +6,7 @@ import {
   type TotpConfirmBody,
   type TotpEnrolment,
 } from '@zappyo/validation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Copy } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -16,10 +17,9 @@ import { Button, Field, Input, errorId } from '@zappyo/ui';
 
 import { toast } from '@/components/feedback/toast-store';
 import { routes } from '@/lib/routes';
-import { apiClient } from '@/services/api-client';
-import { isApiError } from '@/services/api-error';
 
 import { confirmTotpEnrolment, startTotpEnrolment } from '../api/auth.api';
+import { authKeys } from '../api/auth.queries';
 import { signInErrorMessage, WRONG_CODE_MESSAGE } from '../lib/auth-messages';
 import {
   ONE_TIME_CODE_INPUT_CLASS,
@@ -31,11 +31,6 @@ import {
 import { RecoveryCodesList } from './recovery-codes-list';
 import { TotpQrCode } from './totp-qr-code';
 
-type TwoFactorSetupWizardProps = {
-  /** The checked page to go to when setup is done (`safeNextPath`), or `null` for the dashboard. */
-  next: string | null;
-};
-
 type Step = 'scan' | 'confirm' | 'codes';
 
 const STEP_TITLES: Record<Step, string> = {
@@ -46,19 +41,22 @@ const STEP_TITLES: Record<Step, string> = {
 const STEP_NUMBERS: Record<Step, number> = { scan: 1, confirm: 2, codes: 3 };
 const CODE_FIELD_ID = 'two-factor-setup-code';
 const SETUP_FAILED_MESSAGE = 'We could not start two-factor setup. Please try again.';
+const CONFIRM_FAILED_MESSAGE = 'We could not turn on two-factor. Please try again.';
 const ALERT_CLASS = 'rounded-md bg-surf2 px-4 py-3 text-body-sm text-danger';
 
 /**
- * `/two-factor/setup`: first-time two-factor enrolment in three steps (kyp/adminpanel/roles-and-permissions.md
- * section 8). 1. Scan the QR code or type the key. 2. Confirm with a code from the app. 3. Save the recovery
- * codes, shown only now; Continue stays disabled until "I have saved these codes" is ticked.
+ * `/account/two-factor`: turning two-factor on, or moving it to a new phone, in three steps
+ * (kyp/adminpanel/roles-and-permissions.md section 8). Two-factor is optional (decision 0019).
+ * 1. Scan the QR code or type the key. 2. Confirm with a code from the app: two-factor is on from here.
+ * 3. Save the recovery codes, shown only now; Done stays disabled until "I have saved these codes" is
+ * ticked, then the admin goes back to My account.
  */
-export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.Element {
+export function TwoFactorSetupWizard(): JSX.Element {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>('scan');
   const [enrolment, setEnrolment] = useState<TotpEnrolment | null>(null);
   const [loadFailure, setLoadFailure] = useState<string | null>(null);
-  const [expired, setExpired] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const started = useRef(false);
@@ -70,10 +68,7 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
     try {
       setEnrolment(await startTotpEnrolment());
     } catch (error) {
-      if (isApiError(error, 'UNAUTHENTICATED')) {
-        setExpired(true);
-        return;
-      }
+      // A 401 also opens "Sign in again" (P1-AD-07); Try again then works.
       setLoadFailure(signInErrorMessage(error, SETUP_FAILED_MESSAGE, SETUP_FAILED_MESSAGE));
     }
   }
@@ -102,19 +97,6 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
     } catch {
       toast.error(null, 'Could not copy. Select the key and copy it by hand.');
     }
-  }
-
-  if (expired) {
-    return (
-      <div className="flex flex-col gap-4">
-        <p role="alert" className={ALERT_CLASS}>
-          Your sign-in has expired. Please sign in again.
-        </p>
-        <Button asChild variant="accent">
-          <Link href={routes.login(next)}>Back to sign in</Link>
-        </Button>
-      </div>
-    );
   }
 
   return (
@@ -171,15 +153,21 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
               </div>
             </>
           )}
-          <Button
-            variant="accent"
-            disabled={enrolment === null}
-            onClick={() => {
-              setStep('confirm');
-            }}
-          >
-            Next
-          </Button>
+          <div className="flex gap-2">
+            <Button asChild variant="soft">
+              <Link href={routes.account()}>Cancel</Link>
+            </Button>
+            <Button
+              variant="accent"
+              disabled={enrolment === null}
+              className="flex-1"
+              onClick={() => {
+                setStep('confirm');
+              }}
+            >
+              Next
+            </Button>
+          </div>
         </>
       )}
 
@@ -191,9 +179,7 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
           onConfirmed={(codes) => {
             setRecoveryCodes(codes);
             setStep('codes');
-          }}
-          onExpired={() => {
-            setExpired(true);
+            void queryClient.invalidateQueries({ queryKey: authKeys.twoFactor() });
           }}
         />
       )}
@@ -201,8 +187,9 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
       {step === 'codes' && (
         <>
           <p className="text-body-sm text-mute">
-            If you lose your phone, each of these codes signs you in once. They are shown only now:
-            copy or download them and keep them somewhere safe.
+            Two-factor is on. Your other sessions were signed out. If you lose your phone, each of
+            these codes signs you in once. They are shown only now: copy or download them and keep
+            them somewhere safe.
           </p>
           <RecoveryCodesList codes={recoveryCodes} />
           <label className="flex items-center gap-2 text-body-sm">
@@ -220,10 +207,11 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
             variant="accent"
             disabled={!saved}
             onClick={() => {
-              router.replace(next ?? routes.dashboard());
+              toast.success('Two-factor is on.');
+              router.replace(routes.account());
             }}
           >
-            Continue
+            Done
           </Button>
         </>
       )}
@@ -234,11 +222,10 @@ export function TwoFactorSetupWizard({ next }: TwoFactorSetupWizardProps): JSX.E
 type ConfirmStepProps = {
   onBack: () => void;
   onConfirmed: (recoveryCodes: string[]) => void;
-  onExpired: () => void;
 };
 
 /** Step 2: the first code from the app. It sends itself at six digits, like the sign-in step. */
-function ConfirmStep({ onBack, onConfirmed, onExpired }: ConfirmStepProps): JSX.Element {
+function ConfirmStep({ onBack, onConfirmed }: ConfirmStepProps): JSX.Element {
   const [failure, setFailure] = useState<string | null>(null);
   const {
     register,
@@ -255,15 +242,9 @@ function ConfirmStep({ onBack, onConfirmed, onExpired }: ConfirmStepProps): JSX.
     setFailure(null);
     try {
       const result = await confirmTotpEnrolment(values);
-      // The session is now full and has a new token, so a new CSRF token.
-      await apiClient.refreshCsrfToken();
       onConfirmed(result.recoveryCodes);
     } catch (error) {
-      if (isApiError(error, 'UNAUTHENTICATED')) {
-        onExpired();
-        return;
-      }
-      setFailure(signInErrorMessage(error, WRONG_CODE_MESSAGE));
+      setFailure(signInErrorMessage(error, WRONG_CODE_MESSAGE, CONFIRM_FAILED_MESSAGE));
       setValue('code', '');
       setFocus('code');
     }

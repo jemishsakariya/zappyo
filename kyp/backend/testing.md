@@ -130,7 +130,7 @@ For **each job**:
 
 | Module | Must be covered |
 |---|---|
-| `admin-auth` | Login, lockout timing, two-factor enrol/verify/replay, recovery code single use, session expiry and revocation, password reset single use, token rotation |
+| `admin-auth` | Login, lockout timing, two-factor on/off, verify and replay, recovery code single use, session expiry and revocation, password reset single use, token rotation |
 | `admin-users` | Role changes end sessions; last Super Admin cannot be removed; permission guard on every route (one generic test walks all admin routes) |
 | `uploads` | Limits enforced before signing; only the owner can sign or complete; size and checksum mismatch refused; expiry and cleanup |
 | `game-builds` / pipeline | Every fixture in section 3 ends in the expected status and error code; resume after a simulated crash at each stage; cancel; correct `Content-Type`, `Content-Encoding` and `Cache-Control` on stored Unity files; preview token valid, expired, wrong build, wrong host |

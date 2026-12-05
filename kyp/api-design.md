@@ -140,7 +140,8 @@ Never return `200` with an error inside the body.
 - Login creates a server-side session and sets an **HTTP-only, Secure, SameSite=Lax** cookie.
 - Admin and player sessions are completely separate: different cookie names, different tables, different
   sites. A player session can never open an admin route.
-- Admin login needs a password and a TOTP code once two-factor is enrolled.
+- Admin login needs a password, and a TOTP code too once the admin has turned two-factor on (it is optional
+  and off by default, decision [0019](./decisions/0019-optional-admin-two-factor.md)).
 - Details: [backend/auth-and-permissions.md](./backend/auth-and-permissions.md).
 
 ## 9. CSRF

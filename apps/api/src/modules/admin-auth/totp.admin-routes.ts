@@ -3,12 +3,14 @@
  */
 import {
   dataOf,
+  DisableTwoFactorBodySchema,
   RecoveryCodesSchema,
   RegenerateRecoveryCodesBodySchema,
   TotpConfirmBodySchema,
   TotpEnrolmentSchema,
   TotpVerifyBodySchema,
   TotpVerifyResultSchema,
+  TwoFactorStatusSchema,
 } from '@zappyo/validation';
 import type { FastifyReply } from 'fastify';
 
@@ -40,8 +42,18 @@ export function registerTotpRoutes(
     );
   };
 
+  app.get('/v1/admin/auth/totp', {
+    config: { permission: 'authenticated' },
+    schema: {
+      summary: 'Whether two-factor is on for me, since when, and how many recovery codes are left',
+      tags: ['admin-auth'],
+      response: { 200: dataOf(TwoFactorStatusSchema) },
+    },
+    handler: async (request) => ({ data: await service.status(requireAdminSession(request)) }),
+  });
+
   app.post('/v1/admin/auth/totp/enrol', {
-    config: { permission: 'any-session' },
+    config: { permission: 'authenticated' },
     schema: {
       summary: 'Create a two-factor secret; returns it with the otpauth link for the QR code',
       tags: ['admin-auth'],
@@ -54,24 +66,40 @@ export function registerTotpRoutes(
   });
 
   app.post('/v1/admin/auth/totp/confirm', {
-    config: { permission: 'any-session', rateLimit: 'admin-login' },
+    config: { permission: 'authenticated', rateLimit: 'admin-login' },
     schema: {
-      summary: 'Confirm the new secret with a first code; returns the recovery codes once',
+      summary:
+        'Confirm the new secret with a first code: two-factor is on, my other sessions end; returns the recovery codes once',
       tags: ['admin-auth'],
       body: TotpConfirmBodySchema,
       response: { 200: dataOf(RecoveryCodesSchema) },
     },
     handler: async (request, reply) => {
-      const result = await service.confirm(
+      reply.header('cache-control', 'no-store');
+      return {
+        data: await service.confirm(
+          requireAdminSession(request),
+          request.body.code,
+          requestContextOf(request),
+        ),
+      };
+    },
+  });
+
+  app.post('/v1/admin/auth/totp/disable', {
+    config: { permission: 'authenticated', rateLimit: 'admin-login' },
+    schema: {
+      summary: 'Turn two-factor off (needs the password again); the recovery codes are deleted',
+      tags: ['admin-auth'],
+      body: DisableTwoFactorBodySchema,
+    },
+    handler: async (request, reply) => {
+      await service.disable(
         requireAdminSession(request),
-        request.body.code,
+        request.body.password,
         requestContextOf(request),
       );
-      if (result.activated !== null) {
-        sendNewToken(reply, result.activated);
-      }
-      reply.header('cache-control', 'no-store');
-      return { data: { recoveryCodes: result.recoveryCodes } };
+      return reply.code(204).send();
     },
   });
 

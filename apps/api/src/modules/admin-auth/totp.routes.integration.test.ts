@@ -4,6 +4,7 @@ import {
   ErrorBodySchema,
   RecoveryCodesSchema,
   TotpEnrolmentSchema,
+  TwoFactorStatusSchema,
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
@@ -32,6 +33,7 @@ const LIMITS = {
 const SessionBody = dataOf(AdminCurrentSessionSchema);
 const EnrolmentBody = dataOf(TotpEnrolmentSchema);
 const CodesBody = dataOf(RecoveryCodesSchema);
+const StatusBody = dataOf(TwoFactorStatusSchema);
 
 type Clocked = TestApp & { clock: ReturnType<typeof createManualClock> };
 
@@ -70,6 +72,10 @@ function post(testApp: TestApp, url: string, token: string, payload?: object) {
   });
 }
 
+function getStatus(testApp: TestApp, token: string) {
+  return testApp.app.inject({ url: '/v1/admin/auth/totp', cookies: { [ADMIN_COOKIE]: token } });
+}
+
 async function sessionState(testApp: TestApp, token: string): Promise<string | number> {
   const response = await testApp.app.inject({
     url: '/v1/admin/auth/session',
@@ -85,15 +91,33 @@ async function enrolledAdmin(secret: string): Promise<{ id: string; email: strin
   return createAdminUser(database.client, { totpSecretEncrypted: encryptForTest(secret) });
 }
 
-describe('two-factor enrolment', () => {
-  it('enrols, confirms with a first code, returns ten recovery codes and makes the session full with a new token', async () => {
+/** Two-factor on for an existing admin, with one recovery code. */
+async function turnOnTwoFactor(adminUserId: string, secret: string): Promise<void> {
+  await database.client.adminUser.update({
+    where: { id: adminUserId },
+    data: { totpSecretEncrypted: encryptForTest(secret), totpEnrolledAt: new Date() },
+  });
+  await database.client.adminRecoveryCode.create({
+    data: { adminUserId, codeHash: hashRecoveryCode('aaaaa-aaaaa') },
+  });
+}
+
+describe('turning two-factor on', () => {
+  it('is off for a new admin; confirming a first code turns it on, returns ten recovery codes and ends the other sessions', async () => {
     const testApp = await appAt();
     const admin = await createAdminUser(database.client);
-    const pendingToken = await signIn(testApp, admin.email);
+    const token = await signIn(testApp, admin.email);
+    const otherToken = await signIn(testApp, admin.email);
+    expect(await sessionState(testApp, token)).toBe('ACTIVE');
+    expect(StatusBody.parse((await getStatus(testApp, token)).json()).data).toEqual({
+      isEnabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+    });
 
-    const enrol = await post(testApp, '/v1/admin/auth/totp/enrol', pendingToken);
+    const enrol = await post(testApp, '/v1/admin/auth/totp/enrol', token);
     const { secret, otpauthUrl } = EnrolmentBody.parse(enrol.json()).data;
-    const confirm = await post(testApp, '/v1/admin/auth/totp/confirm', pendingToken, {
+    const confirm = await post(testApp, '/v1/admin/auth/totp/confirm', token, {
       code: generateTotpCode(secret, testApp.clock.now()),
     });
 
@@ -102,26 +126,30 @@ describe('two-factor enrolment', () => {
     expect(confirm.statusCode).toBe(200);
     const { recoveryCodes } = CodesBody.parse(confirm.json()).data;
     expect(recoveryCodes).toHaveLength(10);
-    const fullToken = tokenFrom(confirm);
-    expect(fullToken).not.toBe(pendingToken);
-    expect(await sessionState(testApp, pendingToken)).toBe(401);
-    expect(await sessionState(testApp, fullToken)).toBe('ACTIVE');
+    // This session stays as it is; the one opened without the code ends.
+    expect(tokenFrom(confirm)).toBe('');
+    expect(await sessionState(testApp, token)).toBe('ACTIVE');
+    expect(await sessionState(testApp, otherToken)).toBe(401);
+    expect(StatusBody.parse((await getStatus(testApp, token)).json()).data).toEqual({
+      isEnabled: true,
+      enabledAt: testApp.clock.now().toISOString(),
+      recoveryCodesLeft: 10,
+    });
 
     const row = await database.client.adminUser.findUniqueOrThrow({
       where: { id: admin.id },
       include: { recoveryCodes: true },
     });
-    expect(row.totpEnrolledAt).not.toBeNull();
     expect(row.totpPendingSecretEncrypted).toBeNull();
     expect(row.totpSecretEncrypted).not.toContain(secret);
-    expect(row.lastLoginAt).not.toBeNull();
     expect(row.recoveryCodes.map((code) => code.codeHash).toSorted()).toEqual(
       recoveryCodes.map(hashRecoveryCode).toSorted(),
     );
+    expect(await sessionState(testApp, await signIn(testApp, admin.email))).toBe('PENDING_TOTP');
     await testApp.close();
   });
 
-  it('refuses a wrong first code and keeps the session waiting', async () => {
+  it('refuses a wrong first code and leaves two-factor off', async () => {
     const testApp = await appAt();
     const admin = await createAdminUser(database.client);
     const token = await signIn(testApp, admin.email);
@@ -135,7 +163,8 @@ describe('two-factor enrolment', () => {
 
     expect(response.statusCode).toBe(401);
     expect(ErrorBodySchema.parse(response.json()).error.code).toBe('INVALID_CREDENTIALS');
-    expect(await sessionState(testApp, token)).toBe('PENDING_ENROLMENT');
+    expect(StatusBody.parse((await getStatus(testApp, token)).json()).data.isEnabled).toBe(false);
+    expect(await sessionState(testApp, await signIn(testApp, admin.email))).toBe('ACTIVE');
     await testApp.close();
   });
 
@@ -266,9 +295,7 @@ describe('recovery code regeneration', () => {
   it('needs the password, then replaces every recovery code', async () => {
     const testApp = await appAt();
     const signedIn = await loginAsAdmin(database.client, { now: testApp.clock.now() });
-    await database.client.adminRecoveryCode.create({
-      data: { adminUserId: signedIn.adminUserId, codeHash: hashRecoveryCode('aaaaa-aaaaa') },
-    });
+    await turnOnTwoFactor(signedIn.adminUserId, createTotpSecret());
 
     const wrong = await post(testApp, '/v1/admin/auth/recovery-codes/regenerate', signedIn.token, {
       password: 'nope',
@@ -286,6 +313,78 @@ describe('recovery code regeneration', () => {
     expect(stored.map((code) => code.codeHash).toSorted()).toEqual(
       recoveryCodes.map(hashRecoveryCode).toSorted(),
     );
+    await testApp.close();
+  });
+
+  it('is refused while two-factor is off', async () => {
+    const testApp = await appAt();
+    const signedIn = await loginAsAdmin(database.client, { now: testApp.clock.now() });
+
+    const response = await post(
+      testApp,
+      '/v1/admin/auth/recovery-codes/regenerate',
+      signedIn.token,
+      {
+        password: TEST_ADMIN_PASSWORD,
+      },
+    );
+
+    expect(response.statusCode).toBe(409);
+    expect(ErrorBodySchema.parse(response.json()).error.code).toBe('INVALID_STATE_TRANSITION');
+    await testApp.close();
+  });
+});
+
+describe('turning two-factor off', () => {
+  it('needs the password, then forgets the secret and the recovery codes; the next sign-in needs no code', async () => {
+    const testApp = await appAt();
+    const signedIn = await loginAsAdmin(database.client, { now: testApp.clock.now() });
+    await turnOnTwoFactor(signedIn.adminUserId, createTotpSecret());
+    expect(await sessionState(testApp, await signIn(testApp, signedIn.email))).toBe('PENDING_TOTP');
+
+    const wrong = await post(testApp, '/v1/admin/auth/totp/disable', signedIn.token, {
+      password: 'not-the-password-123',
+    });
+    expect(wrong.statusCode).toBe(401);
+    expect(ErrorBodySchema.parse(wrong.json()).error.code).toBe('INVALID_CREDENTIALS');
+    expect(StatusBody.parse((await getStatus(testApp, signedIn.token)).json()).data.isEnabled).toBe(
+      true,
+    );
+
+    const right = await post(testApp, '/v1/admin/auth/totp/disable', signedIn.token, {
+      password: TEST_ADMIN_PASSWORD,
+    });
+
+    expect(right.statusCode).toBe(204);
+    expect(StatusBody.parse((await getStatus(testApp, signedIn.token)).json()).data).toEqual({
+      isEnabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+    });
+    const row = await database.client.adminUser.findUniqueOrThrow({
+      where: { id: signedIn.adminUserId },
+      include: { recoveryCodes: true },
+    });
+    expect(row).toMatchObject({ totpSecretEncrypted: null, totpLastUsedStep: null });
+    expect(row.recoveryCodes).toEqual([]);
+    expect(
+      await database.client.auditLog.count({ where: { action: 'auth.two_factor.disabled' } }),
+    ).toBe(1);
+    expect(await sessionState(testApp, await signIn(testApp, signedIn.email))).toBe('ACTIVE');
+    await testApp.close();
+  });
+
+  it('is refused to a session that still has to type its code', async () => {
+    const testApp = await appAt();
+    const admin = await enrolledAdmin(createTotpSecret());
+    const token = await signIn(testApp, admin.email);
+
+    const response = await post(testApp, '/v1/admin/auth/totp/disable', token, {
+      password: TEST_ADMIN_PASSWORD,
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(ErrorBodySchema.parse(response.json()).error.code).toBe('TOTP_REQUIRED');
     await testApp.close();
   });
 });

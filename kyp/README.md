@@ -9,7 +9,7 @@ to build next. Code and `kyp` must always tell the same story.
 > ([plan](./plans/phase-1-foundation.md)), started 2026-12-05 at the owner's word. Done: the monorepo,
 > shared config, `packages/utilities`, commit hooks and the local Docker services (P1-PL-01 to P1-PL-06);
 > the API skeleton, database package, Redis, cache, rate limits and crypto helpers (P1-BE-01 to 07, 09, 10);
-> admin accounts, sign-in with two-factor, lockout, the route guard, the audit log, and admin users and
+> admin accounts, sign-in with optional two-factor, lockout, the route guard, the audit log, and admin users and
 > roles (P1-BE-11 to 18); the worker skeleton (P1-BE-19); email, invites and password reset (P1-BE-20);
 > the health checks (P1-BE-08), the storage package (P1-BE-22) and the settings engine with maintenance mode
 > (P1-BE-21), and the session cleanup job (P1-BE-23): every backend step is done. Website: the `apps/web`
@@ -18,9 +18,9 @@ to build next. Code and `kyp` must always tell the same story.
 > report-only CSP, the site shell (header, sidebar, phone drawer, footer), and the 404, error and
 > placeholder home pages (P1-FE-01 to 12: every website step). Admin panel: the `apps/admin` skeleton
 > and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
-> challenge, the two-factor setup wizard, the route guards and sign-out, session expiry handling, and
+> challenge, the two-factor setup wizard (on My account: two-factor is optional, decision 0019), the route guards and sign-out, session expiry handling, and
 > forgot and reset password, the permission helper, the layout shell, the feedback building blocks, the
-> status badge, and the DataTable (P1-AD-01 to 15). Next: the form building blocks (P1-AD-16).
+> status badge, and the DataTable (P1-AD-01 to 15), and optional two-factor (P1-AD-22, P1-BE-24). Next: the form building blocks (P1-AD-16).
 
 ---
 

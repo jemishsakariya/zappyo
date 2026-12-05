@@ -42,7 +42,7 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
 
 - [ ] **P8-AD-02 — Session and two-factor hardening check**
   - **Do:** Verify in the production-like stack: idle timeout and maximum lifetime, sign-out everywhere after
-    password change, two-factor required for every admin, recovery codes single-use, rate-limit messages,
+    password change, two-factor optional per admin and enforced at sign-in once on (decision 0019), recovery codes single-use, rate-limit messages,
     re-authentication for sensitive actions.
   - **Where:** `tests/e2e/admin/auth/`
   - **Depends on:** P8-AD-01

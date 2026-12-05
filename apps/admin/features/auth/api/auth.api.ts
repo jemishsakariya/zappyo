@@ -3,13 +3,16 @@ import {
   ForgotPasswordResultSchema,
   RecoveryCodesSchema,
   TotpEnrolmentSchema,
+  TwoFactorStatusSchema,
   type AdminSessionSummary,
+  type DisableTwoFactorBody,
   type ForgotPasswordBody,
   type PaginationQuery,
   type RecoveryCodes,
   type ResetPasswordBody,
   type TotpConfirmBody,
   type TotpEnrolment,
+  type TwoFactorStatus,
 } from '@zappyo/validation';
 
 import { apiClient, type ListResult } from '@/services/api-client';
@@ -35,12 +38,25 @@ export function endMySession(sessionId: string): Promise<void> {
   return apiClient.sendWithoutData('DELETE', `/auth/sessions/${encodeURIComponent(sessionId)}`);
 }
 
+/** `GET /auth/totp`: whether two-factor is on for me, and how many recovery codes are left. */
+export function getTwoFactorStatus(signal?: AbortSignal): Promise<TwoFactorStatus> {
+  return apiClient.get('/auth/totp', TwoFactorStatusSchema, signal === undefined ? {} : { signal });
+}
+
+/** `POST /auth/totp/disable`: turns two-factor off. Needs the password again. */
+export function disableTwoFactor(body: DisableTwoFactorBody): Promise<void> {
+  return apiClient.sendWithoutData('POST', '/auth/totp/disable', { body });
+}
+
 /** `POST /auth/totp/enrol`: a new secret to scan. Each call replaces the one not yet confirmed. */
 export function startTotpEnrolment(): Promise<TotpEnrolment> {
   return apiClient.send('POST', '/auth/totp/enrol', TotpEnrolmentSchema);
 }
 
-/** `POST /auth/totp/confirm`: the first code from the app. Returns the recovery codes, shown once. */
+/**
+ * `POST /auth/totp/confirm`: the first code from the app. Two-factor is then on and my other sessions end.
+ * Returns the recovery codes, shown once.
+ */
 export function confirmTotpEnrolment(body: TotpConfirmBody): Promise<RecoveryCodes> {
   return apiClient.send('POST', '/auth/totp/confirm', RecoveryCodesSchema, { body });
 }

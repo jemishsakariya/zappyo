@@ -9,11 +9,13 @@ import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { watchForViolations } from './support/csp-watch';
 
 /**
- * Screens checked, signed in: a panel page, the sign-in screens and an unknown URL (the 404 screen). The
- * setup wizard is checked in two-factor-setup.spec.ts, as it needs an admin without two-factor.
+ * Screens checked, signed in: panel pages (My account and the two-factor setup wizard among them), the
+ * sign-in screens and an unknown URL (the 404 screen).
  */
 const SCREENS = [
   '/',
+  '/account',
+  '/account/two-factor',
   '/login',
   '/login/two-factor',
   '/forgot-password',

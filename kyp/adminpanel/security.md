@@ -15,7 +15,7 @@ strangers. This file is about keeping those two facts apart.
 
 | Threat | Example | Main protection |
 |---|---|---|
-| Stolen or guessed admin login | Password reuse, phishing | Strong password hashing and required two-factor (server); rate-limited login |
+| Stolen or guessed admin login | Password reuse, phishing | Strong password hashing, lockout and optional two-factor that each admin can turn on (server, decision 0019); rate-limited login |
 | Session theft | Script reads the cookie | HTTP-only `__Host-` cookie; strict CSP; no third-party scripts |
 | Cross-site request forgery | Another site makes the admin's browser send a request | CSRF token + Origin check on every state-changing request |
 | Script injection through content | A developer submits a game description containing a script | Submitted text is rendered as plain text; rich text is sanitised; no raw HTML fields |
@@ -100,7 +100,7 @@ placement looks, the admin opens the public site.
 - Signing out ends the session on the server, clears the in-memory query cache and the CSRF token, and
   loads `/login` as a new page. A panel page restored from the browser's back-forward cache reloads itself,
   so Back after sign-out meets the guards and shows sign-in, never panel data.
-- Changing a password or resetting two-factor signs out the account's other sessions.
+- Changing a password, turning two-factor on, or a manager resetting it signs out the account's other sessions.
 - Admins can see and end their own sessions on `/account`.
 
 ## 6. CSRF
@@ -196,7 +196,7 @@ Actions that must always appear in the audit log:
 
 | Area | Actions |
 |---|---|
-| Access | Sign-in, failed sign-in, sign-out, password change, two-factor enrol and reset, session ended by an admin |
+| Access | Sign-in, failed sign-in, sign-out, password change, two-factor turned on, off and reset, session ended by an admin |
 | Admin users | Create, disable, enable, role changes, role permission changes |
 | Games | Create, publish, schedule, hide, archive, delete, restore, delete forever |
 | Builds | Upload, activate (publish or rollback), delete, preview token issued |

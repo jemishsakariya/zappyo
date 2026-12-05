@@ -126,6 +126,8 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 ### Authentication
 
 - [x] **P1-AD-05 — Login screen**
+  - **Changed by P1-AD-22 (2026-12-05):** two-factor is optional and off by default (decision 0019). A right
+    password opens the page asked for when two-factor is off; `/two-factor/setup` is gone.
   - **Do:** Build `/login` with email and password, using the shared login schema. Handle wrong credentials,
     rate limit and disabled account with the messages in
     [../roles-and-permissions.md](../roles-and-permissions.md). Honour the `next` parameter, accepting only
@@ -180,6 +182,8 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     fixture's `upcomingTotpCode()` uses the next 30-second step, which enrolment has not used.
 
 - [x] **P1-AD-07 — Two-factor enrolment**
+  - **Changed by P1-AD-22 (2026-12-05):** two-factor is optional and off by default (decision 0019). The
+    wizard now lives at `/account/two-factor` inside the panel; the `(enrolment)` group is removed.
   - **Do:** Build `/two-factor/setup` as a three-step wizard: scan QR or copy the secret, confirm with a
     code, show recovery codes once with Copy, Download and the "I have saved these codes" tick box.
   - **Where:** `app/(enrolment)/two-factor/setup/page.tsx`, `features/auth/`
@@ -207,6 +211,8 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     joins the security-header checks.
 
 - [x] **P1-AD-08 — Route guards and session provider**
+  - **Changed by P1-AD-22 (2026-12-05):** two-factor is optional and off by default (decision 0019). There
+    is no `PENDING_ENROLMENT` state to redirect any more.
   - **Do:** Add the three guard layers: request proxy (cookie present), `(panel)` layout (real session from
     the API; redirect to login or to enrolment), `requirePermission()` for pages. Provide the session (name,
     roles, permissions, CSRF token) to client components. Add sign-out.
@@ -249,6 +255,8 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     installed in this environment; CI runs them (P1-PL-08).
 
 - [x] **P1-AD-09 — Session expiry handling**
+  - **Changed by P1-AD-22 (2026-12-05):** two-factor is optional and off by default (decision 0019). Sign in
+    again closes after the password alone when two-factor is off; it never sends to a setup page.
   - **Do:** Add the idle warning dialog with "Stay signed in", and the **Sign in again** dialog that opens on
     `401` on top of the current page so unsaved input survives.
   - **Where:** `features/auth/components/`, `services/api-client.ts`
@@ -487,8 +495,9 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     disabled; end-to-end — custom role with one permission sees one sidebar item.
 
 - [ ] **P1-AD-19 — My account**
-  - **Do:** Build `/account`: change name, change password, re-enrol two-factor, list own sessions and sign
-    out the others.
+  - **Do:** Build `/account`: change name, change password, list own sessions and sign out the others, and
+    make new recovery codes. The two-factor section (on, off, set up on a new phone) is already built by
+    P1-AD-22; add the rest around it.
   - **Where:** `features/auth/` (account), `app/(panel)/account/`
   - **Depends on:** P1-AD-16; backend account endpoints.
   - **Done when:** changing the password signs out the other sessions.
@@ -502,6 +511,33 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
   - **Depends on:** P1-AD-12
   - **Done when:** each role sees only shortcuts it can use.
   - **Tests:** component — shortcuts follow permissions.
+
+- [x] **P1-AD-22 — Optional two-factor on My account (owner change, 2026-12-05)**
+  - **Do:** Make two-factor optional and off by default ([decision 0019](../../decisions/0019-optional-admin-two-factor.md)):
+    sign-in with email and password alone; turn two-factor on, move it to a new phone, or turn it off (with
+    the password) from My account. Remove the forced setup page.
+  - **Where:** `features/auth/` (`two-factor-settings.tsx`, `turn-off-two-factor-dialog.tsx`, the wizard,
+    the login form, Sign in again), `app/(panel)/account/`, `services/session.server.ts`, `lib/routes.ts`.
+  - **Depends on:** P1-BE-24; P1-AD-07, P1-AD-13, P1-AD-14.
+  - **Done when:** a new admin signs in with the password alone; once they turn two-factor on, sign-in asks
+    for the code; once they turn it off, it does not.
+  - **Tests:** component — the section shows Off with "Turn on two-factor", On with since-when and the
+    recovery codes left, the empty-codes message and a retry on a load error; the turn-off dialog refuses an
+    empty password without sending, keeps a wrong one open with "That password is not correct.", turns it
+    off with the right one, and Cancel changes nothing; the wizard's Done goes back to My account with a
+    toast; the login form opens `next` (or the dashboard) after `SIGNED_IN`; Sign in again closes after the
+    password alone. Playwright — turn on from My account (wrong code refused, codes once, Done after the
+    tick box), then the next sign-in asks for the code; download the codes; turn off with the password, then
+    the password alone signs in; a password-only sign-in lands on `next` or the dashboard; a session waiting
+    for the code reaches only `/login/two-factor`; `/two-factor/setup` is a 404; axe on My account, the
+    dialog and the wizard in both themes; both pages join the security-header checks.
+  - **Built (2026-12-05):** as above. `TwoFactorSettings` reads `GET /auth/totp` with
+    `useTwoFactorStatus` and shows On/Off with the new `twoFactor` look of `StatusBadge`;
+    `TurnOffTwoFactorDialog` uses `useDisableTwoFactor`, which refreshes the status. The wizard has no
+    `next` any more: Cancel and Done go to `/account`, Done shows "Two-factor is on.", and it no longer
+    handles an ended session itself (Sign in again does). `routes.twoFactorSetup` became
+    `routes.accountTwoFactor`. `/account` has only this section until P1-AD-19. Test admins
+    (`createTestAdmin`) now start with two-factor off, like real ones; `twoFactor: true` turns it on.
 
 ### End-to-end
 
@@ -550,6 +586,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-22 done (owner change): two-factor is optional and off by default, turned on and off on My account ([0019](../../decisions/0019-optional-admin-two-factor.md)). The forced setup page and the `(enrolment)` group are gone; P1-AD-19 now builds the rest of `/account` around the two-factor section. |
 | 2026-12-05 | P1-AD-15 done: `DataTable` on TanStack Table v9 and `useUrlTableState`; sample table on the gallery. |
 | 2026-12-05 | P1-AD-14 done: `StatusBadge` and `ActiveTag`; the `info`, `success` and `warning` tokens; admin account statuses added to the table. |
 | 2026-12-05 | P1-AD-13 done: toasts, `ConfirmDialog`, `LoadErrorState`, skeletons and the development-only gallery (`ADMIN_ENABLE_GALLERY`). FE-0014 adds the `danger` button. |

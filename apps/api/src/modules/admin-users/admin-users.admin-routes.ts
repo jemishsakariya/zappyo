@@ -125,7 +125,7 @@ export function registerAdminUsersRoutes(
   app.post('/v1/admin/admin-users/:adminUserId/reset-totp', {
     config: { permission: 'admin-users.manage' },
     schema: {
-      summary: 'Clear two-factor so the admin must enrol again; ends their sessions',
+      summary: 'Turn two-factor off for an admin who lost their phone; ends their sessions',
       tags: TAGS,
       params: AdminUserParamsSchema,
       response: { 200: dataOf(AdminUserSchema) },

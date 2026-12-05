@@ -52,9 +52,6 @@ describe('signInStepFor', () => {
     expect(signInStepFor({ ...SESSION, state: 'PENDING_TOTP' }, '/games')).toBe(
       '/login/two-factor?next=%2Fgames',
     );
-    expect(signInStepFor({ ...SESSION, state: 'PENDING_ENROLMENT' }, '/')).toBe(
-      '/two-factor/setup',
-    );
     expect(signInStepFor(SESSION, '/games')).toBeNull();
   });
 });

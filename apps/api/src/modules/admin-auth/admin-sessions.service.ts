@@ -4,7 +4,7 @@
  * the session token and of the CSRF token are stored, in both places.
  */
 import type { AdminSessionState, PermissionKey } from '@zappyo/validation';
-import { PermissionKeySchema } from '@zappyo/validation';
+import { AdminSessionStateSchema, PermissionKeySchema } from '@zappyo/validation';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 
@@ -50,7 +50,7 @@ const CachedSessionSchema = z.object({
   adminUserId: z.string(),
   email: z.string(),
   displayName: z.string(),
-  state: z.enum(['PENDING_ENROLMENT', 'PENDING_TOTP', 'ACTIVE']),
+  state: AdminSessionStateSchema,
   roles: z.array(z.object({ key: z.string(), name: z.string() })),
   permissions: z.array(PermissionKeySchema),
   csrfTokenHash: z.string(),

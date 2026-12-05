@@ -18,7 +18,6 @@ datasource db {
 // ── Accounts and access (kyp/backend/database-design.md section 3) ───────────────────────────────────
 
 enum AdminSessionState {
-  PENDING_ENROLMENT
   PENDING_TOTP
   ACTIVE
 

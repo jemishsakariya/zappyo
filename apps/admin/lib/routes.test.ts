@@ -10,6 +10,6 @@ describe('routes', () => {
       '/login?next=%2Fsystem%2Fadmin-users%3Fpage%3D2',
     );
     expect(routes.loginTwoFactor('/account')).toBe('/login/two-factor?next=%2Faccount');
-    expect(routes.twoFactorSetup(null)).toBe('/two-factor/setup');
+    expect(routes.accountTwoFactor()).toBe('/account/two-factor');
   });
 });

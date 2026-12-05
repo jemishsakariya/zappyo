@@ -16,12 +16,16 @@ export const AdminLoginBodySchema = z.object({
   password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
 });
 
-/** What the admin must do after a correct password: every admin needs two-factor. */
-export const AdminLoginNextStepSchema = z.enum(['ENROL_TOTP', 'VERIFY_TOTP']);
+/**
+ * What happens after a correct password. Two-factor is optional (decision 0019): an admin who turned it on
+ * must type a code next (`VERIFY_TOTP`); for anyone else the session is already full (`SIGNED_IN`).
+ */
+export const AdminLoginNextStepSchema = z.enum(['VERIFY_TOTP', 'SIGNED_IN']);
 
 export const AdminLoginResultSchema = z.object({ next: AdminLoginNextStepSchema });
 
-export const AdminSessionStateSchema = z.enum(['PENDING_ENROLMENT', 'PENDING_TOTP', 'ACTIVE']);
+/** `PENDING_TOTP`: the password was right and the two-factor code is still to come. `ACTIVE`: a full session. */
+export const AdminSessionStateSchema = z.enum(['PENDING_TOTP', 'ACTIVE']);
 
 /** `GET /v1/admin/auth/session`: who is signed in, what they may do and the CSRF token for changes. */
 export const AdminCurrentSessionSchema = z.object({
@@ -93,6 +97,20 @@ export const TotpVerifyResultSchema = z.object({
   recoveryCodesLeft: z.number().int().min(0),
 });
 
+/** `GET …/totp`: whether two-factor is on for the signed-in admin (shown on My account). */
+export const TwoFactorStatusSchema = z.object({
+  isEnabled: z.boolean(),
+  /** When two-factor was last set up; `null` while it is off. */
+  enabledAt: z.iso.datetime().nullable(),
+  /** Unused recovery codes; `0` while two-factor is off. */
+  recoveryCodesLeft: z.number().int().min(0),
+});
+
+/** `POST …/totp/disable`: turning two-factor off needs the password again. */
+export const DisableTwoFactorBodySchema = z.object({
+  password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
+});
+
 /** Shown once: the admin must save them. */
 export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 
@@ -105,6 +123,8 @@ export type TotpVerifyBody = z.infer<typeof TotpVerifyBodySchema>;
 export type TotpEnrolment = z.infer<typeof TotpEnrolmentSchema>;
 export type TotpVerifyResult = z.infer<typeof TotpVerifyResultSchema>;
 export type RecoveryCodes = z.infer<typeof RecoveryCodesSchema>;
+export type TwoFactorStatus = z.infer<typeof TwoFactorStatusSchema>;
+export type DisableTwoFactorBody = z.infer<typeof DisableTwoFactorBodySchema>;
 
 // ── Passwords ─────────────────────────────────────────────────────────────────────────────────────────
 

@@ -5,8 +5,6 @@ import { useState, type JSX } from 'react';
 
 import { Dialog, DialogContent } from '@zappyo/ui';
 
-import { loadPage } from '@/lib/browser-navigation';
-import { routes } from '@/lib/routes';
 import { apiClient } from '@/services/api-client';
 
 import { LoginForm } from './login-form';
@@ -22,15 +20,10 @@ type SignInAgainDialogProps = {
 
 type Step = 'password' | 'code';
 
-/** Where the admin is now, to come back to after a detour through two-factor setup. */
-function currentPath(): string {
-  return `${window.location.pathname}${window.location.search}`;
-}
-
 /**
  * **Sign in again** (kyp/adminpanel/roles-and-permissions.md section 7): opens on top of the current page
  * when the session has ended, so whatever the admin was typing stays where it is. It cannot be dismissed;
- * the admin signs in (password, then the two-factor code) or reloads. After it, requests go out again and
+ * the admin signs in (the password, then the code if two-factor is on) or reloads. After it, requests go out again and
  * every loaded list is fetched again; the failed change can then simply be saved again.
  */
 export function SignInAgainDialog({
@@ -69,8 +62,7 @@ export function SignInAgainDialog({
               if (next === 'VERIFY_TOTP') {
                 setStep('code');
               } else {
-                // Two-factor was reset meanwhile: setup is a page of its own.
-                loadPage(routes.twoFactorSetup(currentPath()));
+                finish();
               }
             }}
           />

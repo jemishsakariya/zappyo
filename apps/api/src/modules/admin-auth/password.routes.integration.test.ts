@@ -271,7 +271,7 @@ describe('POST /v1/admin/auth/password/reset', () => {
     await testApp.close();
   });
 
-  it('lets an invited admin set a password, after which they must enrol two-factor', async () => {
+  it('lets an invited admin set a password and sign in with it (two-factor is off for a new admin)', async () => {
     const testApp = await appWith();
     const actor = await loginAsAdmin(database.client, { roleKeys: [SUPER_ADMIN_ROLE_KEY] });
     const roleId = (
@@ -289,15 +289,14 @@ describe('POST /v1/admin/auth/password/reset', () => {
 
     expect((await reset(testApp, token)).statusCode).toBe(204);
     const signIn = await login(testApp, 'invited@example.com', NEW_PASSWORD);
-    expect(LoginBody.parse(signIn.json()).data.next).toBe('ENROL_TOTP');
-    const pendingToken = signIn.cookies.find((cookie) => cookie.name === ADMIN_COOKIE)?.value ?? '';
-    const blocked = await testApp.app.inject({
+    expect(LoginBody.parse(signIn.json()).data.next).toBe('SIGNED_IN');
+    const fullToken = signIn.cookies.find((cookie) => cookie.name === ADMIN_COOKIE)?.value ?? '';
+    const session = await testApp.app.inject({
       method: 'GET',
-      url: '/v1/admin/admin-users',
-      cookies: { [ADMIN_COOKIE]: pendingToken },
+      url: '/v1/admin/auth/session',
+      cookies: { [ADMIN_COOKIE]: fullToken },
     });
-    expect(blocked.statusCode).toBe(401);
-    expect(errorOf(blocked).code).toBe('TOTP_REQUIRED');
+    expect(session.json()).toMatchObject({ data: { state: 'ACTIVE' } });
 
     expect(errorOf(await reset(testApp, token)).code).toBe('INVALID_TOKEN');
     expect(

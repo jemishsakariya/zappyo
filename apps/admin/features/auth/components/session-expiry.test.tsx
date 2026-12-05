@@ -36,9 +36,7 @@ const api = vi.hoisted(() => {
     },
   };
 });
-const { loadPage } = vi.hoisted(() => ({ loadPage: vi.fn() }));
 vi.mock('@/services/api-client', () => ({ apiClient: api.client }));
-vi.mock('@/lib/browser-navigation', () => ({ loadPage }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 const SESSION_ENDED = new ApiError({
@@ -86,7 +84,6 @@ beforeEach(() => {
     }
   }
   api.client.refreshCsrfToken.mockResolvedValue(undefined);
-  loadPage.mockReset();
 });
 
 afterEach(() => {
@@ -149,16 +146,21 @@ describe('Sign in again', () => {
     expect(await screen.findByLabelText('Password')).toBeDefined();
   });
 
-  it('sends the admin to two-factor setup when two-factor was reset meanwhile', async () => {
-    window.history.pushState(null, '', '/games?page=2');
+  it('closes after the password alone when two-factor is off, keeping the form', async () => {
     const user = userEvent.setup();
     renderPanel();
+    await user.type(screen.getByLabelText('Game title'), 'Block Drop');
     sessionEnds();
-    api.client.send.mockResolvedValueOnce({ next: 'ENROL_TOTP' });
+    api.client.send.mockResolvedValueOnce({ next: 'SIGNED_IN' });
     await user.type(screen.getByLabelText('Password'), 'correct horse');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(loadPage).toHaveBeenCalledWith('/two-factor/setup?next=%2Fgames%3Fpage%3D2');
-    window.history.pushState(null, '', '/');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Sign in again' })).toBeNull();
+    });
+    expect(screen.queryByLabelText('Six-digit code')).toBeNull();
+    expect(api.client.resumeSession).toHaveBeenCalled();
+    expect(screen.getByLabelText<HTMLInputElement>('Game title').value).toBe('Block Drop');
   });
 });
 

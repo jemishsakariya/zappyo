@@ -10,7 +10,7 @@
 ## Goal
 
 At the end of Phase 1 the repository is a working monorepo: all four apps start with one command, the
-database exists with its first tables, an admin can log in with a password and two-factor, permissions are
+database exists with its first tables, an admin can log in with a password (and two-factor once they turn it on), permissions are
 enforced, both sites show their layout shell in the Zappyo design, and CI checks every pull request. No
 game features yet — this phase is the ground everything else stands on.
 
@@ -208,3 +208,4 @@ game features yet — this phase is the ground everything else stands on.
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: all proposed decisions accepted, Nginx chosen (0014). No step ticked; development has not started. |
 | 2026-12-05 | Development started. P1-PL-01 to P1-PL-06 done: no `Proposed` decisions remain; Prisma 8 is still a release candidate, so Prisma 7.10.1 is chosen; versions recorded in tech-stack.md. Monorepo skeleton, `packages/config` (tsconfig, ESLint with boundary rules and tests, Prettier, Vitest base), `packages/utilities` (slug, date, `assertNever`), Lefthook hooks, Docker Compose (PostgreSQL 18, Valkey 9.2, Garage v2.6.0) with an idempotent Garage bootstrap and a services smoke test. New decisions [0017](../decisions/0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) and [0018](../decisions/0018-lefthook-and-tsx-for-developer-tooling.md). Valkey and Garage bind to IPv4 because many Docker installs have no IPv6. App-specific variables are added to `.env.example` by the step that first reads them. |
+| 2026-12-05 | Owner change: admin two-factor is optional and off by default, turned on from My account ([0019](../decisions/0019-optional-admin-two-factor.md)); backend P1-BE-24 and admin panel P1-AD-22. |

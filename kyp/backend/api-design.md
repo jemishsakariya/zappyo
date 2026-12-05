@@ -6,7 +6,7 @@ this file is the map and must list every route.
 
 > **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`,
-> `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
+> `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
 > `settings` rows. Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
@@ -35,10 +35,12 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/admin/auth/login` | public (rate limited) | Check email and password. Starts a session that still needs two-factor. | 1 |
+| POST | `/v1/admin/auth/login` | public (rate limited) | Check email and password. Answers `{ next }`: `SIGNED_IN` (a full session; two-factor is off) or `VERIFY_TOTP` (the session waits for the code). | 1 |
 | POST | `/v1/admin/auth/totp/verify` | pending session | Check the 6-digit code or a recovery code. Makes the session full. Answers `{ method: TOTP \| RECOVERY_CODE, recoveryCodesLeft }`. | 1 |
-| POST | `/v1/admin/auth/totp/enrol` | pending or full session | Create a TOTP secret and return the QR data. | 1 |
-| POST | `/v1/admin/auth/totp/confirm` | pending or full session | Confirm enrolment with a first code. Returns recovery codes once. | 1 |
+| GET | `/v1/admin/auth/totp` | full session | Whether two-factor is on for me: `{ isEnabled, enabledAt, recoveryCodesLeft }`. | 1 |
+| POST | `/v1/admin/auth/totp/enrol` | full session | Create a TOTP secret (kept as pending) and return the QR data. Turning on or moving to a new phone. | 1 |
+| POST | `/v1/admin/auth/totp/confirm` | full session | Confirm the pending secret with a first code: two-factor is on and my other sessions end. Returns recovery codes once. | 1 |
+| POST | `/v1/admin/auth/totp/disable` | full session (rate limited) | Turn two-factor off; needs the password again. Deletes the secret and the recovery codes. `204`. | 1 |
 | POST | `/v1/admin/auth/recovery-codes/regenerate` | admin (password re-check) | Replace all recovery codes. | 1 |
 | GET | `/v1/admin/auth/session` | admin | Current admin, roles, permissions, the CSRF token, `expiresAt` (absolute end) and `idleTimeoutSeconds`. | 1 |
 | POST | `/v1/admin/auth/logout` | admin | End this session. | 1 |
@@ -68,7 +70,7 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 | PATCH | `/v1/admin/admin-users/{adminUserId}` | `admin-users.manage` | Change name, roles, active flag. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/disable` | `admin-users.manage` | Disable the account and end its sessions. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/enable` | `admin-users.manage` | Enable the account. | 1 |
-| POST | `/v1/admin/admin-users/{adminUserId}/reset-totp` | `admin-users.manage` | Clear two-factor so the admin must enrol again. | 1 |
+| POST | `/v1/admin/admin-users/{adminUserId}/reset-totp` | `admin-users.manage` | Turn two-factor off for an admin who lost their phone and end their sessions; they sign in with the password and may turn it on again. | 1 |
 | POST | `/v1/admin/admin-users/{adminUserId}/resend-invite` | `admin-users.manage` | Email a new invite link; the old one stops working. | 1 |
 | GET | `/v1/admin/roles` | `admin-users.manage` | List roles with their permissions. | 1 |
 | POST | `/v1/admin/roles` | `admin-users.manage` | Create a custom role. | 1 |

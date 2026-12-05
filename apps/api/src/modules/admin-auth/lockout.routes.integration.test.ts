@@ -95,7 +95,7 @@ describe('admin account lockout', () => {
     testApp.clock.advance(1_000);
     const unlocked = await login(testApp, admin.email, TEST_ADMIN_PASSWORD);
     expect(unlocked.statusCode).toBe(200);
-    expect(LoginBody.parse(unlocked.json()).data.next).toBe('ENROL_TOTP');
+    expect(LoginBody.parse(unlocked.json()).data.next).toBe('SIGNED_IN');
     await testApp.close();
   });
 

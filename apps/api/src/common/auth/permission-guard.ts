@@ -5,9 +5,9 @@
  * | Value | Who may call |
  * |---|---|
  * | `'public'` | Anyone (sign-in, forgot and reset password). Rate limits protect these. |
- * | `'any-session'` | Any signed-in admin, also one who has not passed two-factor yet (session read, logout, two-factor routes). |
- * | `'authenticated'` | A signed-in admin who passed two-factor (own sessions, own password). |
- * | a permission key | A signed-in admin who passed two-factor and holds that permission. |
+ * | `'any-session'` | Any signed-in admin, also one who still has to type the two-factor code (session read, logout, the code check). |
+ * | `'authenticated'` | A full session: signed in, and past the code if two-factor is on (own sessions, password, two-factor settings). |
+ * | a permission key | A full session that holds that permission. |
  *
  * The guard runs before the handler. It also puts the session on `request.adminSession` for handlers.
  *

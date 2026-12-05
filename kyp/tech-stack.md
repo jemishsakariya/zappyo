@@ -25,7 +25,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Game and media storage | Garage (self-hosted on our server) | S3-compatible. All access goes through one module using `@aws-sdk/client-s3` and env variables, so we can move to Amazon S3 later | Files stay on our own server with no storage bill. Actively maintained |
 | CDN / firewall | Cloudflare | | Sits in front of every domain. Caches game files so our server is not serving every download, and handles bot and DDoS protection |
 | Local storage for development | Garage in Docker | | The same storage we run in production, on the developer's machine |
-| Authentication | Sessions we build ourselves: argon2id passwords, HTTP-only cookies, TOTP two-factor for admins | | Matches the spec's security requirements. No SaaS login service for admins |
+| Authentication | Sessions we build ourselves: argon2id passwords, HTTP-only cookies, optional TOTP two-factor for admins (decision 0019) | | Matches the spec's security requirements. No SaaS login service for admins |
 | Malware scanning | ClamAV in the worker + our own ZIP checks | | Checks paths, ZIP bombs, symlinks and suspicious scripts |
 | Image processing | sharp | | Thumbnails in WebP and AVIF |
 | Rich text editor | TipTap + DOMPurify or sanitize-html | | For blog posts, website pages and game descriptions |

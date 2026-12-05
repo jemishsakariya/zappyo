@@ -19,7 +19,7 @@ We need one clear rule so that sixty screens are not built sixty different ways.
 ## Decision
 
 1. **Access control runs on the server.** The `(panel)` layout is a server component. It loads the admin
-   session from the API and redirects when there is no session, when two-factor is not enrolled, or (in each
+   session from the API and redirects when there is no session, when the session still waits for the two-factor code, or (in each
    page) when the permission is missing. A request proxy file does a fast first redirect when the cookie is
    absent.
 2. **Data screens run in the browser.** Tables, forms and dashboards are client components that load their

@@ -37,7 +37,8 @@ export function registerAdminAuthRoutes(
   app.post('/v1/admin/auth/login', {
     config: { permission: 'public', rateLimit: 'admin-login' },
     schema: {
-      summary: 'Check email and password; starts a session that still needs two-factor',
+      summary:
+        'Check email and password; starts a full session, or one that waits for the code when two-factor is on',
       tags: ['admin-auth'],
       body: AdminLoginBodySchema,
       response: { 200: dataOf(AdminLoginResultSchema) },

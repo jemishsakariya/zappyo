@@ -145,7 +145,7 @@ describe('authentication audit events', () => {
     await testApp.close();
   });
 
-  it('records two-factor set-up, the first sign-in and new recovery codes', async () => {
+  it('records a password-only sign-in, turning two-factor on, new recovery codes and turning it off', async () => {
     const testApp = await auditApp();
     const admin = await createAdminUser(database.client);
 
@@ -156,17 +156,29 @@ describe('authentication audit events', () => {
       code: generateTotpCode(secret, testApp.clock.now()),
     });
     expect(confirmed.statusCode).toBe(200);
-    const fullToken = tokenFrom(confirmed);
-    const regenerated = await post(testApp, '/v1/admin/auth/recovery-codes/regenerate', fullToken, {
+    const regenerated = await post(testApp, '/v1/admin/auth/recovery-codes/regenerate', token, {
       password: TEST_ADMIN_PASSWORD,
     });
     expect(regenerated.statusCode).toBe(200);
+    const disabled = await post(testApp, '/v1/admin/auth/totp/disable', token, {
+      password: TEST_ADMIN_PASSWORD,
+    });
+    expect(disabled.statusCode).toBe(204);
 
     expect(await actionsOf(admin.id)).toEqual([
-      'auth.two_factor.enrolled',
       'auth.login.succeeded',
+      'auth.two_factor.enrolled',
       'auth.recovery_codes.regenerated',
+      'auth.two_factor.disabled',
     ]);
+    const signIn = await database.client.auditLog.findFirstOrThrow({
+      where: { adminUserId: admin.id, action: 'auth.login.succeeded' },
+    });
+    expect(signIn.details).toEqual({ method: 'password' });
+    const enrolled = await database.client.auditLog.findFirstOrThrow({
+      where: { adminUserId: admin.id, action: 'auth.two_factor.enrolled' },
+    });
+    expect(enrolled.summary).toBe('Turned on two-factor');
     const stored = JSON.stringify(await database.client.auditLog.findMany());
     expect(stored).not.toContain(secret);
     await testApp.close();

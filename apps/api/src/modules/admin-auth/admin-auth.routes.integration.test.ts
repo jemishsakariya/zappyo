@@ -66,14 +66,14 @@ function cookieToken(response: { cookies: Array<{ name: string; value: string }>
 }
 
 describe('POST /v1/admin/auth/login', () => {
-  it('accepts the right password, sets a __Host- cookie and asks for two-factor enrolment', async () => {
+  it('accepts the right password, sets a __Host- cookie and signs in an admin without two-factor at once', async () => {
     const testApp = await appAt();
     const admin = await createAdminUser(database.client, { email: 'Login.Right@Example.com' });
 
     const response = await login(testApp, 'login.right@example.com', TEST_ADMIN_PASSWORD);
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ data: { next: 'ENROL_TOTP' } });
+    expect(response.json()).toEqual({ data: { next: 'SIGNED_IN' } });
     const setCookie = String(response.headers['set-cookie']);
     expect(setCookie).toMatch(/^__Host-zappyo_admin=[\w-]{43};/);
     expect(setCookie).toContain('Path=/');
@@ -84,8 +84,10 @@ describe('POST /v1/admin/auth/login', () => {
     const session = await getSession(testApp, cookieToken(response));
     expect(CurrentSessionBody.parse(session.json()).data).toMatchObject({
       admin: { id: admin.id, email: 'login.right@example.com' },
-      state: 'PENDING_ENROLMENT',
+      state: 'ACTIVE',
     });
+    const row = await database.client.adminUser.findUniqueOrThrow({ where: { id: admin.id } });
+    expect(row.lastLoginAt).not.toBeNull();
     await testApp.close();
   });
 
@@ -245,7 +247,7 @@ describe('session lifetime', () => {
 
   it('ends a session waiting for two-factor after 10 minutes', async () => {
     const testApp = await appAt();
-    const admin = await createAdminUser(database.client);
+    const admin = await createAdminUser(database.client, { totpSecretEncrypted: 'v:n:c:t' });
     const token = cookieToken(await login(testApp, admin.email, TEST_ADMIN_PASSWORD));
 
     testApp.clock.advance(10 * MINUTE);
@@ -344,7 +346,7 @@ describe('ending sessions', () => {
 describe('the admin route guard', () => {
   it('answers 401 TOTP_REQUIRED when a session waiting for two-factor calls a full-session route', async () => {
     const testApp = await appAt();
-    const admin = await createAdminUser(database.client);
+    const admin = await createAdminUser(database.client, { totpSecretEncrypted: 'v:n:c:t' });
     const token = cookieToken(await login(testApp, admin.email, TEST_ADMIN_PASSWORD));
 
     const response = await testApp.app.inject({

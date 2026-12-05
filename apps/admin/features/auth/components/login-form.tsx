@@ -50,15 +50,18 @@ export function LoginForm({ next, fixedEmail, onSignedIn }: LoginFormProps): JSX
       const result = await apiClient.send('POST', '/auth/login', AdminLoginResultSchema, {
         body: values,
       });
-      // The new session has its own CSRF token for the two-factor step.
+      // The new session has its own CSRF token.
       await apiClient.refreshCsrfToken();
       if (onSignedIn !== undefined) {
         onSignedIn(result.next);
         return;
       }
-      router.push(
-        result.next === 'VERIFY_TOTP' ? routes.loginTwoFactor(next) : routes.twoFactorSetup(next),
-      );
+      // Two-factor is optional (decision 0019): only an admin who turned it on types a code next.
+      if (result.next === 'VERIFY_TOTP') {
+        router.push(routes.loginTwoFactor(next));
+      } else {
+        router.replace(next ?? routes.dashboard());
+      }
     } catch (error) {
       setFailure(signInErrorMessage(error, WRONG_CREDENTIALS_MESSAGE));
     }

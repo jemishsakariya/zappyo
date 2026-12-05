@@ -27,7 +27,7 @@ export type TestAdmin = {
   email: string;
   password: string;
   displayName: string;
-  /** Base32 secret of the authenticator app; `null` while two-factor is not set up. */
+  /** Base32 secret of the authenticator app; `null` while two-factor is off. */
   totpSecret: string | null;
   recoveryCodes: string[];
 };
@@ -35,8 +35,11 @@ export type TestAdmin = {
 export type TestAdminOptions = {
   /** Role keys, for example `super-admin`. */
   roles?: readonly string[];
-  /** Set up two-factor too (the default). `false` leaves the admin to the enrolment wizard. */
-  enrolTwoFactor?: boolean;
+  /**
+   * Turn two-factor on too. Off by default, like a real new admin (decision 0019): the admin then signs
+   * in with the password alone.
+   */
+  twoFactor?: boolean;
 };
 
 /** The six-digit code the authenticator app shows now for this secret. */
@@ -143,7 +146,7 @@ function readString(value: unknown, path: readonly string[]): string {
   return current;
 }
 
-/** Creates a new admin with a password, the given roles and (by default) two-factor set up. */
+/** Creates a new admin with a password and the given roles; with `twoFactor: true`, two-factor on too. */
 export async function createTestAdmin(options: TestAdminOptions = {}): Promise<TestAdmin> {
   const roles = options.roles ?? ['super-admin'];
   const label = randomBytes(4).toString('hex');
@@ -200,7 +203,7 @@ export async function createTestAdmin(options: TestAdminOptions = {}): Promise<T
     totpSecret: null,
     recoveryCodes: [],
   };
-  if (options.enrolTwoFactor === false) {
+  if (options.twoFactor !== true) {
     return admin;
   }
   await api.call('POST', '/auth/login', { email, password });
@@ -221,19 +224,18 @@ export async function createTestAdmin(options: TestAdminOptions = {}): Promise<T
 }
 
 /**
- * Signs the admin in through the real API (password, then the next step's two-factor code) and puts the
- * session cookie in the browser, so a test can start on a panel page. Uses the code of the next 30-second
- * step, so call it once per admin per minute.
+ * Signs the admin in through the real API (the password, then the code of the next 30-second step when
+ * two-factor is on) and puts the session cookie in the browser, so a test can start on a panel page. With
+ * two-factor on, call it once per admin per minute.
  */
 export async function signInThroughApi(context: BrowserContext, admin: TestAdmin): Promise<void> {
-  if (admin.totpSecret === null) {
-    throw new Error('The test admin has no two-factor yet.');
-  }
   await resetSignInLimits();
   const api = new ApiSession();
   await api.call('POST', '/auth/login', { email: admin.email, password: admin.password });
-  await api.refreshCsrf();
-  await api.call('POST', '/auth/totp/verify', { code: upcomingTotpCode(admin.totpSecret) });
+  if (admin.totpSecret !== null) {
+    await api.refreshCsrf();
+    await api.call('POST', '/auth/totp/verify', { code: upcomingTotpCode(admin.totpSecret) });
+  }
   const [name = '', value = ''] = api.sessionCookie().split('=');
   await context.addCookies([
     { name, value, url: ADMIN_TEST_ORIGIN, httpOnly: true, sameSite: 'Lax' },

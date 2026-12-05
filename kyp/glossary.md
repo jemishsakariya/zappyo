@@ -84,7 +84,7 @@ Use these exact values. They are stored in the database and shown in the admin p
 | **Game domain** | The domain whose subdomains serve game files: `play.zappyo.games` in production ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)), `games.localhost:8080` locally. Set through the `GAME_DOMAIN` environment variable and written `<GAME_DOMAIN>` in these docs. Each game gets its own host on it. Our cookies are never sent to it. |
 | **Origin** | Scheme + host + port. Browsers keep storage and cookies separate per origin. Each game gets its own. |
 | **Session** | A login record on the server, referenced by an HTTP-only cookie. |
-| **TOTP** | The 6-digit code from an authenticator app. Required for admins. |
+| **TOTP** | The 6-digit code from an authenticator app. Optional for admins: off by default, turned on from My account. |
 | **Permission** | One allowed action, written `resource.action`, for example `games.publish`. Roles are bundles of permissions. |
 | **SSR / SSG / ISR** | Next.js rendering modes: on each request / at build time / regenerated in the background after a set time or on demand. |
 | **Contract** | The Zod schema that defines an API request or response. Shared by the API, the website and the admin panel. |
