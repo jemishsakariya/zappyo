@@ -38,6 +38,9 @@ const EnvironmentSchema = z.object({
   REDIS_URL: z
     .string({ error: 'is required' })
     .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
+  /** The status server (`/health/live`, `/health/ready`). The loopback address keeps it private. */
+  WORKER_STATUS_PORT: z.coerce.number().int().min(1).max(65_535).default(4002),
+  WORKER_STATUS_HOST: z.string().min(1).default('127.0.0.1'),
   /** How long a shutdown waits for running jobs before it stops them. */
   WORKER_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(0).default(60_000),
   SMTP_HOST: optional(z.string().min(1)),
@@ -58,6 +61,7 @@ export interface Config {
   readonly database: { readonly url: string; readonly poolMax: number };
   readonly redis: { readonly url: string };
   readonly shutdownTimeoutMs: number;
+  readonly status: { readonly port: number; readonly host: string };
   readonly concurrency: Readonly<Record<QueueName, number>>;
   readonly email: {
     readonly from: string;
@@ -116,6 +120,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     database: Object.freeze({ url: env.DATABASE_URL, poolMax: env.DATABASE_POOL_MAX }),
     redis: Object.freeze({ url: env.REDIS_URL }),
     shutdownTimeoutMs: env.WORKER_SHUTDOWN_TIMEOUT_MS,
+    status: Object.freeze({ port: env.WORKER_STATUS_PORT, host: env.WORKER_STATUS_HOST }),
     concurrency: Object.freeze({ ...DEFAULT_CONCURRENCY, ...perQueue }),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,

@@ -5,10 +5,12 @@
  */
 import { createDatabaseClient } from '@zappyo/database';
 import { queuePrefixOf } from '@zappyo/validation';
+import { Redis } from 'ioredis';
 
 import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
 import { registerSchedules } from './common/scheduler.js';
+import { createStatusServer } from './common/status-server.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
 import { createLogTransport, createSmtpTransport } from './email/transport.js';
 import { JOBS, SCHEDULES } from './jobs.js';
@@ -49,6 +51,13 @@ const runtime = createWorkerRuntime({
   shutdownTimeoutMs: config.shutdownTimeoutMs,
 });
 
+// Its own connection, so a busy queue connection never delays the health answer.
+const statusRedis = new Redis(config.redis.url, { lazyConnect: true, maxRetriesPerRequest: 1 });
+const statusServer = createStatusServer([
+  { name: 'database', check: () => database.$queryRaw`SELECT 1` },
+  { name: 'redis', check: () => statusRedis.ping() },
+]);
+
 let isShuttingDown = false;
 async function shutDown(signal: NodeJS.Signals): Promise<void> {
   if (isShuttingDown) {
@@ -56,7 +65,9 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   }
   isShuttingDown = true;
   logger.info({ signal }, 'shutting down');
+  await statusServer.close();
   await runtime.close();
+  statusRedis.disconnect();
   await database.$disconnect();
   process.exit(0);
 }
@@ -67,6 +78,8 @@ process.once('SIGINT', (signal) => void shutDown(signal));
 try {
   await registerSchedules({ redisUrl: config.redis.url, prefix, schedules: SCHEDULES, logger });
   await runtime.start();
+  await statusServer.listen(config.status.port, config.status.host);
+  logger.info({ port: config.status.port }, 'status server listening');
 } catch (error) {
   logger.fatal({ err: error }, 'could not start the worker');
   process.exit(1);

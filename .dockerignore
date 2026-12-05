@@ -1,0 +1,17 @@
+# Only the source goes into the build context: everything below is rebuilt inside the image or must never
+# be in it (infrastructure/docker/README.md).
+.git
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/*.tsbuildinfo
+**/coverage
+**/test-results
+**/playwright-report
+**/blob-report
+packages/database/src/generated
+.env
+.env.*
+!.env.example
+*.log

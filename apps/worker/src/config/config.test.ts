@@ -13,6 +13,17 @@ describe('worker config', () => {
     expect(config.concurrency).toEqual(DEFAULT_CONCURRENCY);
     expect(config.shutdownTimeoutMs).toBe(60_000);
     expect(config.environment).toBe('development');
+    expect(config.status).toEqual({ port: 4002, host: '127.0.0.1' });
+  });
+
+  it('takes the status server port and host', () => {
+    const config = parseConfig({
+      ...REQUIRED,
+      WORKER_STATUS_PORT: '9000',
+      WORKER_STATUS_HOST: '0.0.0.0',
+    });
+    expect(config.status).toEqual({ port: 9000, host: '0.0.0.0' });
+    expect(() => parseConfig({ ...REQUIRED, WORKER_STATUS_PORT: '0' })).toThrow(ConfigError);
   });
 
   it('takes a concurrency per queue', () => {

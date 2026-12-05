@@ -28,7 +28,7 @@ zappyo/
 │   └── config/              Shared TypeScript, ESLint, Prettier and Tailwind configuration
 │
 ├── infrastructure/          Everything needed to run the system
-│   ├── docker/              Dockerfiles, one per app
+│   ├── docker/              Dockerfiles, one per app (web, admin, api, worker); .dockerignore is at the root
 │   ├── proxy/               Nginx reverse proxy config, including game-domain headers
 │   ├── garage/              Garage config for local development and CI (garage.toml)
 │   ├── postgres/init/       SQL run once by the local PostgreSQL container (creates zappyo_test)
@@ -40,7 +40,8 @@ zappyo/
 │   └── fixtures/            Test game builds, sample ZIPs, malicious archives
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
-│                            commit-message check. Entry files at the top, tested logic in src/
+│                            commit-message check, the Docker image smoke test. Entry files at the
+│                            top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines
 ├── docker-compose.yml       Local development services

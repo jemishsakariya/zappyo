@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+# The website (Next.js) image (kyp/deployment.md section 3). Build from the repository root:
+#   docker build -f infrastructure/docker/web.Dockerfile -t zappyo-web .
+# It runs Next.js's standalone server. Configuration comes only from environment variables at run time;
+# nothing environment-specific is built in (no NEXT_PUBLIC_ variables are used).
+
+ARG NODE_IMAGE=node:24-alpine
+
+FROM ${NODE_IMAGE} AS base
+ENV PNPM_HOME=/pnpm \
+    PATH=/pnpm:$PATH \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    TURBO_TELEMETRY_DISABLED=1 \
+    NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /repo
+
+# Install with the lockfile and build the app and the internal packages it uses. Install scripts are off
+# (the Git hooks need a Git clone); only the packages that must build something run theirs. Behind a network that
+# re-signs TLS, pass its certificate as a build secret (`--secret id=extra_ca,src=ca.crt`): it is used for
+# the downloads only and is not stored in the image.
+FROM base AS build
+COPY . .
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
+ && pnpm install --frozen-lockfile --ignore-scripts --filter "@zappyo/web..." \
+ && pnpm rebuild argon2 prisma @prisma/engines \
+ && pnpm exec turbo run build --filter "@zappyo/web" \
+ && mkdir -p apps/web/public
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+WORKDIR /app
+# The standalone server keeps the repository's layout: apps/web/server.js and the traced node_modules.
+COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
+COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=node:node /repo/apps/web/public ./apps/web/public
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/internal/health" || exit 1
+CMD ["node", "apps/web/server.js"]

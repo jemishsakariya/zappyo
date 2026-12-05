@@ -60,6 +60,29 @@ Every environment uses the same Docker images. Only environment variables differ
 
 Images are multi-stage builds, run as a non-root user, and contain only what the app needs to run.
 
+**As built (P1-PL-07, 2026-12-05).** Every image starts from `node:24-alpine` and is built from the
+repository root (`docker build -f infrastructure/docker/<app>.Dockerfile .`):
+
+| Image | Runtime contents | Port | Health check |
+|---|---|---|---|
+| `web` | Next.js standalone server, `.next/static`, `public` | 3000 | `/internal/health` |
+| `admin` | Next.js standalone server, `.next/static`, `public` | 3001 | `/internal/health` |
+| `api` | `dist/` and production dependencies (`pnpm deploy --prod`) | 4000 | `/health/live` (Docker); `/health/ready` for traffic |
+| `worker` | `dist/` and production dependencies | 4002 (status only) | `/health/live` (Docker); `/health/ready` |
+
+- Each runs as `node` (uid 1000). Nothing environment-specific is built in: the same image runs locally,
+  on staging and in production. Next.js fixes `headers()` and `rewrites()` at build time, so anything that
+  depends on the environment (the admin panel's `Strict-Transport-Security`) is set per request in
+  `proxy.ts` instead.
+- `pnpm docker:smoke` builds the four images and starts them against the Compose services with the local
+  `.env` (with `NODE_ENV=development`, because production settings need HTTPS origins and a mail server).
+  It checks each one becomes healthy, answers its readiness path and does not run as root.
+- Behind a network that re-signs TLS, set `DOCKER_BUILD_EXTRA_CA` to its certificate for the smoke script,
+  or pass `--secret id=extra_ca,src=<file>` to `docker build`. The certificate is used for downloads only
+  and is not stored in the image.
+- Known follow-up (Phase 8): the API and worker images carry the Prisma CLI and its peers (about 390 MB of
+  `node_modules`), because `@prisma/client` pulls them in. Trim them before launch.
+
 ## 4. The reverse proxy
 
 The proxy does five jobs:
@@ -144,7 +167,10 @@ the admin panel.
 | `/health/live` | "The process is running." Used to restart a stuck container |
 | `/health/ready` | "I can reach PostgreSQL, Redis and storage." Used before sending traffic |
 
-The worker reports the same through a small status server and through queue metrics.
+The worker reports the same through a small status server (`apps/worker/src/common/status-server.ts`, on
+`WORKER_STATUS_PORT`, default 4002; it binds to `127.0.0.1` unless `WORKER_STATUS_HOST` says otherwise, and
+the image sets `0.0.0.0`) and, later, through queue metrics. Its `/health/ready` checks PostgreSQL and Redis.
+The web and admin containers answer `GET /internal/health` (the process is up).
 
 ## 10. Logging and monitoring
 

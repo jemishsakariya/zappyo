@@ -67,3 +67,22 @@ export function readGarageEnv(raw = readRawEnvironment()): GarageEnv {
 export function readServicesEnv(raw = readRawEnvironment()): ServicesEnv {
   return parseOrExplain(ServicesEnvSchema, raw);
 }
+
+/**
+ * Everything the image smoke test passes on to the containers (the local `.env` and the real
+ * environment), plus `DOCKER_BUILD_EXTRA_CA`: a certificate file for networks that re-sign TLS, handed to
+ * `docker build` as a secret.
+ */
+export function readDockerSmokeEnv(raw = readRawEnvironment()): {
+  values: Record<string, string>;
+  extraCaFile: string | null;
+} {
+  const values = Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  const extraCaFile = raw.DOCKER_BUILD_EXTRA_CA;
+  return {
+    values,
+    extraCaFile: extraCaFile === undefined || extraCaFile === '' ? null : extraCaFile,
+  };
+}

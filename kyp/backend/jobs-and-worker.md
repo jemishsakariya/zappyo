@@ -19,6 +19,10 @@ that takes jobs from BullMQ queues stored in Redis.
 | Email outbox: `emailOutbox.send(payload, { requestId })` queues `send-email`; tests pass one that keeps the emails in memory (`testApp.emails`) | `apps/api/src/common/email/` |
 | `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
 
+- **Status server.** `/health/live` and `/health/ready` (PostgreSQL `SELECT 1`, Redis `PING`, each
+  with a 2-second limit; 503 when one fails) on `WORKER_STATUS_PORT` (default 4002) and
+  `WORKER_STATUS_HOST` (default `127.0.0.1`; the Docker image uses `0.0.0.0`), for the container health
+  check. It starts after the queues and closes on shutdown (`apps/worker/src/common/status-server.ts`).
 - BullMQ keys live under `zappyo:{env}:bull:…` (`queuePrefixOf`), next to the API's own Redis keys.
 - **Job ids use `.`, not `:`.** BullMQ refuses `:` in custom ids, so the ids in the tables below are built
   with `stableJobId(name, …parts)`, which joins with `.` and turns any `:` into `.`

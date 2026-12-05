@@ -85,12 +85,19 @@ const DISABLED_FEATURES = [
   'usb',
 ] as const;
 
-/** Headers that are the same on every response, set from `next.config.ts`. */
-export function staticSecurityHeaders({
-  secureOrigin,
-}: {
-  secureOrigin: boolean;
-}): { key: string; value: string }[] {
+export const STRICT_TRANSPORT_SECURITY_HEADER = 'Strict-Transport-Security';
+
+/**
+ * HSTS for the panel's origin, or `null` over plain HTTP, where browsers ignore it. Set per request in
+ * `proxy.ts` from `ADMIN_ORIGIN`, so one Docker image serves every environment: `next.config.ts` headers
+ * are fixed when the image is built.
+ */
+export function strictTransportSecurityFor(origin: string): string | null {
+  return isSecureOrigin(origin) ? 'max-age=31536000; includeSubDomains' : null;
+}
+
+/** Headers that are the same on every response and in every environment, set from `next.config.ts`. */
+export function staticSecurityHeaders(): { key: string; value: string }[] {
   return [
     { key: 'X-Robots-Tag', value: ROBOTS_HEADER_VALUE },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -102,10 +109,6 @@ export function staticSecurityHeaders({
     // For browsers that do not know `frame-ancestors`.
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'Origin-Agent-Cluster', value: '?1' },
-    // Browsers ignore HSTS over plain HTTP, so it is sent only when the panel is served over HTTPS.
-    ...(secureOrigin
-      ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
-      : []),
   ];
 }
 

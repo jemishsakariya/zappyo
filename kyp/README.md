@@ -20,7 +20,7 @@ to build next. Code and `kyp` must always tell the same story.
 > and its enforced CSP and noindex headers, the typed API client, the server-state cache, the sign-in screen, the two-factor
 > challenge, the two-factor setup wizard (on My account: two-factor is optional, decision 0019), the route guards and sign-out, session expiry handling, and
 > forgot and reset password, the permission helper, the layout shell, the feedback building blocks, the
-> status badge, the DataTable, the form building blocks, the admin users screens, roles, My account, the welcome dashboard and the browser test suite with the role matrix (P1-AD-01 to 21), and optional two-factor (P1-AD-22, P1-BE-24): every admin step is done. Next: the platform finish (P1-PL-07 to 11).
+> status badge, the DataTable, the form building blocks, the admin users screens, roles, My account, the welcome dashboard and the browser test suite with the role matrix (P1-AD-01 to 21), and optional two-factor (P1-AD-22, P1-BE-24): every admin step is done. Platform: the Dockerfiles for the four apps and the image smoke test (P1-PL-07). Next: CI, one-command setup, the root end-to-end tests and the phase review (P1-PL-08 to 11).
 
 ---
 

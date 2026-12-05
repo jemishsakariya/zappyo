@@ -5,6 +5,7 @@ import {
   createNonce,
   isSecureOrigin,
   staticSecurityHeaders,
+  strictTransportSecurityFor,
 } from './security-headers';
 
 /** The policy as a map from directive name to its sources. */
@@ -70,9 +71,7 @@ describe('createNonce', () => {
 
 describe('staticSecurityHeaders', () => {
   it('sends noindex, nosniff, the referrer policy and framing refusal', () => {
-    const byName = new Map(
-      staticSecurityHeaders({ secureOrigin: false }).map(({ key, value }) => [key, value]),
-    );
+    const byName = new Map(staticSecurityHeaders().map(({ key, value }) => [key, value]));
     expect(byName.get('X-Robots-Tag')).toBe('noindex, nofollow, noarchive');
     expect(byName.get('X-Content-Type-Options')).toBe('nosniff');
     expect(byName.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
@@ -80,10 +79,14 @@ describe('staticSecurityHeaders', () => {
     expect(byName.get('Permissions-Policy')).toContain('geolocation=()');
     expect(byName.has('Strict-Transport-Security')).toBe(false);
   });
+});
 
-  it('adds HSTS on an HTTPS origin', () => {
-    const names = staticSecurityHeaders({ secureOrigin: true }).map(({ key }) => key);
-    expect(names).toContain('Strict-Transport-Security');
+describe('strictTransportSecurityFor', () => {
+  it('gives HSTS for an HTTPS origin only', () => {
+    expect(strictTransportSecurityFor('https://admin.zappyo.games')).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
+    expect(strictTransportSecurityFor('http://localhost:3001')).toBeNull();
   });
 });
 

@@ -6,7 +6,8 @@
  *    here, only noticed; the panel layout checks the real session with the API.
  * 2. The request's CSP nonce and Content Security Policy (kyp/adminpanel/security.md section 4). Next.js
  *    reads the policy from the request headers and puts the nonce on its own scripts; the root layout
- *    reads `x-nonce` for ours. The headers that never change are set in `next.config.ts`.
+ *    reads `x-nonce` for ours. HSTS too, as it depends on `ADMIN_ORIGIN`. The headers that never change
+ *    are set in `next.config.ts`.
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -20,6 +21,8 @@ import {
   createNonce,
   isSecureOrigin,
   NONCE_HEADER,
+  STRICT_TRANSPORT_SECURITY_HEADER,
+  strictTransportSecurityFor,
 } from '@/lib/security-headers';
 import { adminSessionCookieName } from '@/lib/session-cookie';
 
@@ -48,6 +51,10 @@ export function proxy(request: NextRequest): NextResponse {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);
+  const hsts = strictTransportSecurityFor(env.adminOrigin);
+  if (hsts !== null) {
+    response.headers.set(STRICT_TRANSPORT_SECURITY_HEADER, hsts);
+  }
   return response;
 }
 

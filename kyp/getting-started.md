@@ -82,6 +82,7 @@ Until `pnpm run setup` exists (step P1-PL-09), prepare storage on its own with `
 | `pnpm storage:bootstrap` | Creates the Garage storage role, buckets and access key from `.env`. Safe to run again |
 | `pnpm test:e2e` | Runs Playwright end-to-end tests |
 | `pnpm turbo run test:e2e --filter=@zappyo/web -- --project="Desktop Chromium" --project="Phone Chromium"` | Runs the website's Playwright tests after building the packages it uses (the website reads `@zappyo/ui` from its `dist/`, decision 0017). It starts the API and a production build of the website (port 3100) unless they already run. First time: `pnpm --filter @zappyo/web exec playwright install chromium` |
+| `pnpm docker:smoke` | Builds the four app images and checks each starts healthy against the Compose services (`--skip-build` reuses the last images) |
 | `pnpm db:migrate` | Creates and applies a database migration in development |
 | `pnpm db:deploy` | Applies pending migrations without creating new ones (what production and CI run) |
 | `pnpm db:seed` | Loads seed data |

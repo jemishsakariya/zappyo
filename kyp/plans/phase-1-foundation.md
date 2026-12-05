@@ -123,7 +123,7 @@ game features yet — this phase is the ground everything else stands on.
 
 ### Build, CI and setup
 
-- [ ] **P1-PL-07 — Dockerfiles for the four apps**
+- [x] **P1-PL-07 — Dockerfiles for the four apps**
   - **Do:** Multi-stage Dockerfiles for web, admin, API and worker: install with the lockfile, build, copy
     only runtime output, run as a non-root user, include a health check.
   - **Where:** `infrastructure/docker/`.
@@ -131,6 +131,23 @@ game features yet — this phase is the ground everything else stands on.
   - **Done when:** each image builds and its container starts and answers its health check.
   - **Tests:** CI builds all four images; a smoke script starts them against the Compose services and calls
     `/health/ready`.
+  - **Built (2026-12-05):** `infrastructure/docker/{web,admin,api,worker}.Dockerfile` on `node:24-alpine`:
+    a build stage installs only the app and the packages it uses (`--frozen-lockfile`, install scripts off
+    because the Git hooks need a Git clone; argon2 and Prisma rebuilt), builds with Turborepo, and a runtime
+    stage copies only the output and runs as `node` (uid 1000) with a Docker `HEALTHCHECK`. API and worker
+    use `pnpm deploy --prod`; web and admin use Next.js standalone output (`output: 'standalone'`). A
+    `.dockerignore` keeps `.git`, `.env` files, `node_modules` and build output out of the context. Behind a
+    network that re-signs TLS, the certificate is passed as a build secret (`--secret id=extra_ca,…`), used
+    for downloads only. `pnpm docker:smoke` (`scripts/docker-smoke.ts`, logic tested in
+    `scripts/src/docker/`) builds the four images, starts them on the Compose network with the local `.env`,
+    waits for Docker's health status, calls each readiness path from inside the container and checks the
+    user is not root. **Plan changes:** the worker got a small status server (`/health/live`,
+    `/health/ready` on `WORKER_STATUS_PORT`, default 4002, bound to `127.0.0.1` outside Docker) so Docker
+    can check it; web and admin answer at `/internal/health`, which is what their images check. Next.js
+    headers are fixed at build time, so the admin panel's `Strict-Transport-Security` moved to `proxy.ts`
+    (per request, from `ADMIN_ORIGIN`) and one image serves every environment. Turborepo passes
+    `NODE_EXTRA_CA_CERTS` and the proxy variables through (`globalPassThroughEnv`). The CI build of the
+    images comes with P1-PL-08.
 
 - [ ] **P1-PL-08 — CI pipeline**
   - **Do:** A GitHub Actions workflow for pull requests: install, lint, type-check, unit tests, integration
@@ -208,4 +225,5 @@ game features yet — this phase is the ground everything else stands on.
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: all proposed decisions accepted, Nginx chosen (0014). No step ticked; development has not started. |
 | 2026-12-05 | Development started. P1-PL-01 to P1-PL-06 done: no `Proposed` decisions remain; Prisma 8 is still a release candidate, so Prisma 7.10.1 is chosen; versions recorded in tech-stack.md. Monorepo skeleton, `packages/config` (tsconfig, ESLint with boundary rules and tests, Prettier, Vitest base), `packages/utilities` (slug, date, `assertNever`), Lefthook hooks, Docker Compose (PostgreSQL 18, Valkey 9.2, Garage v2.6.0) with an idempotent Garage bootstrap and a services smoke test. New decisions [0017](../decisions/0017-internal-packages-built-with-tsc-read-from-source-in-dev.md) and [0018](../decisions/0018-lefthook-and-tsx-for-developer-tooling.md). Valkey and Garage bind to IPv4 because many Docker installs have no IPv6. App-specific variables are added to `.env.example` by the step that first reads them. |
+| 2026-12-05 | P1-PL-07 done: multi-stage Dockerfiles for web, admin, API and worker (non-root, health checks), `.dockerignore`, the worker status server and `pnpm docker:smoke`. Admin HSTS moved from `next.config.ts` to `proxy.ts` so the image is the same in every environment. |
 | 2026-12-05 | Owner change: admin two-factor is optional and off by default, turned on from My account ([0019](../decisions/0019-optional-admin-two-factor.md)); backend P1-BE-24 and admin panel P1-AD-22. |

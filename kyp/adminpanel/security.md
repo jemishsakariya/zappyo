@@ -82,7 +82,9 @@ Other headers on every response (`next.config.ts`): `X-Robots-Tag: noindex, nofo
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
 that turns off browsing-topics, display-capture, geolocation, hid, idle-detection, midi, payment, serial and
 usb (features a previewed game may be granted are left alone, as on the website), `X-Frame-Options: DENY`,
-`Origin-Agent-Cluster: ?1`, and `Strict-Transport-Security` when `ADMIN_ORIGIN` is `https://`. Every panel
+`Origin-Agent-Cluster: ?1`. `Strict-Transport-Security` is set by `proxy.ts` on every response when
+`ADMIN_ORIGIN` is `https://`: `next.config.ts` headers are fixed at build time, and the Docker image must be
+the same in every environment (P1-PL-07). Every panel
 page renders per request (the root layout reads the nonce), so Next.js sends `Cache-Control: private,
 no-cache, no-store, max-age=0, must-revalidate` on all of them.
 

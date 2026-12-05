@@ -1,7 +1,7 @@
 {
   "name": "zappyo",
   "private": true,
-  "description": "Zappyo — a browser games platform. Read kyp/README.md before changing anything.",
+  "description": "Zappyo \u2014 a browser games platform. Read kyp/README.md before changing anything.",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {
@@ -25,7 +25,8 @@
     "db:deploy": "pnpm --filter @zappyo/database db:deploy",
     "db:seed": "pnpm --filter @zappyo/database db:seed",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "docker:smoke": "tsx scripts/docker-smoke.ts"
   },
   "devDependencies": {
     "@zappyo/config": "workspace:*",
