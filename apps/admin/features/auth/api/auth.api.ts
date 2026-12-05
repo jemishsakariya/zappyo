@@ -1,10 +1,13 @@
 import {
   AdminSessionSummarySchema,
+  ForgotPasswordResultSchema,
   RecoveryCodesSchema,
   TotpEnrolmentSchema,
   type AdminSessionSummary,
+  type ForgotPasswordBody,
   type PaginationQuery,
   type RecoveryCodes,
+  type ResetPasswordBody,
   type TotpConfirmBody,
   type TotpEnrolment,
 } from '@zappyo/validation';
@@ -40,4 +43,14 @@ export function startTotpEnrolment(): Promise<TotpEnrolment> {
 /** `POST /auth/totp/confirm`: the first code from the app. Returns the recovery codes, shown once. */
 export function confirmTotpEnrolment(body: TotpConfirmBody): Promise<RecoveryCodes> {
   return apiClient.send('POST', '/auth/totp/confirm', RecoveryCodesSchema, { body });
+}
+
+/** `POST /auth/password/forgot`: emails a reset link if the account exists. Answers the same either way. */
+export async function requestPasswordReset(body: ForgotPasswordBody): Promise<void> {
+  await apiClient.send('POST', '/auth/password/forgot', ForgotPasswordResultSchema, { body });
+}
+
+/** `POST /auth/password/reset`: the token from a reset or invite link, and the new password. */
+export function resetPassword(body: ResetPasswordBody): Promise<void> {
+  return apiClient.sendWithoutData('POST', '/auth/password/reset', { body });
 }

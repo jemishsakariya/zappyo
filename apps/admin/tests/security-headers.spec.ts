@@ -12,7 +12,14 @@ import { watchForViolations } from './support/csp-watch';
  * Screens checked, signed in: a panel page, the sign-in screens and an unknown URL (the 404 screen). The
  * setup wizard is checked in two-factor-setup.spec.ts, as it needs an admin without two-factor.
  */
-const SCREENS = ['/', '/login', '/login/two-factor', '/a-page-that-does-not-exist'];
+const SCREENS = [
+  '/',
+  '/login',
+  '/login/two-factor',
+  '/forgot-password',
+  '/reset-password',
+  '/a-page-that-does-not-exist',
+];
 
 test.beforeEach(async ({ context }) => {
   await signInThroughApi(context, await createTestAdmin());

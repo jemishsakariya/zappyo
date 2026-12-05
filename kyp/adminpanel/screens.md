@@ -8,7 +8,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 - **Phase** is the phase that builds the screen. Plans are in [plans/](./plans/README.md).
 - Endpoints behind each screen are listed in [../backend/api-design.md](../backend/api-design.md).
 
-> **Status:** target list, being built. Built so far: `/login` (P1-AD-05), `/login/two-factor` (P1-AD-06), `/two-factor/setup` (P1-AD-07).
+> **Status:** target list, being built. Built so far: `/login` (P1-AD-05), `/login/two-factor` (P1-AD-06), `/two-factor/setup` (P1-AD-07), `/forgot-password` and `/reset-password` (P1-AD-10).
 
 ## Signed-out screens
 

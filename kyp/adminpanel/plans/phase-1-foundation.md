@@ -281,7 +281,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     shared dialog without its Close button (`packages/ui`). The Playwright suite still passes with the
     dialogs mounted.
 
-- [ ] **P1-AD-10 — Forgot and reset password**
+- [x] **P1-AD-10 — Forgot and reset password**
   - **Do:** Build `/forgot-password` (always the same neutral answer) and `/reset-password` (new password
     with the shared password rules; expired or used link message).
   - **Where:** `app/(auth)/forgot-password/`, `app/(auth)/reset-password/`, `features/auth/`
@@ -289,6 +289,21 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
     development uses a local mail catcher.
   - **Done when:** the full reset loop works in development.
   - **Tests:** component — neutral answer for known and unknown emails; password rule errors; expired link message.
+  - **Built (2026-12-05):** `app/(auth)/forgot-password/page.tsx` with `ForgotPasswordForm` (the shared
+    `ForgotPasswordBodySchema`; one fixed neutral answer, the screen's own words, for every email) and
+    `app/(auth)/reset-password/page.tsx` with `ResetPasswordForm` (the shared `AdminNewPasswordSchema`
+    plus "Type it again"; `400 INVALID_TOKEN` or a link without a token shows "This link has expired or
+    was already used. Ask for a new one." with a link to `/forgot-password`; success says to sign in, as
+    the API sets no session). The same page takes invite links. Calls in `features/auth/api/auth.api.ts`.
+    Development has no mail server: the worker logs the email, and the tests read the link from the
+    queued `send-email` job (`latestEmailLink()` in the test fixture; `resetSignInLimits()` now also clears
+    the `password-reset` counters). Tests: component — the same answer for a known and an unknown email,
+    the email checked before sending, the rate-limit message, saving with the token, the length and
+    common-password rules, the two passwords must match, the expired-link message, a link without a
+    token; Playwright — the full loop (forgot from the sign-in screen, the link from the queued email, a
+    new password, the link refused a second time, sign-in with the new password and two-factor), the
+    same answer for an unknown email, axe clean in both themes, and both screens join the
+    security-header checks.
 
 ### Permissions and layout
 
@@ -438,6 +453,7 @@ blocks for tables, forms, dialogs and the four states exist, so every later scre
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0007 (TanStack Query) accepted, so P1-AD-04 is no longer blocked; Gmail is the SMTP server. |
+| 2026-12-05 | P1-AD-10 done: forgot and reset password. The browser test follows the link from the queued email job. |
 | 2026-12-05 | P1-AD-09 done: the idle warning and the Sign in again dialog. The session answer now carries `idleTimeoutSeconds`. |
 | 2026-12-05 | P1-AD-08 done: the guards, the session provider and sign-out. `requirePermission()` moves to P1-AD-11 with its `/no-access` screen. |
 | 2026-12-05 | P1-AD-07 done: the two-factor setup wizard. It lives in the `(enrolment)` route group so the panel guard cannot loop; qrcode installed. |

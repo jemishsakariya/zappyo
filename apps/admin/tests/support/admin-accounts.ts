@@ -68,8 +68,9 @@ export async function freshTotpCode(secret: string, lastUsed: string | null): Pr
 }
 
 /**
- * Lets the next sign-ins through. The sign-in routes allow ten tries per address in ten minutes; every
- * test signs in from the same address, so the counters are cleared before each one.
+ * Lets the next sign-ins through. The sign-in routes allow ten tries per address in ten minutes, and
+ * reset links are limited per address and per email; every test comes from the same address, so the
+ * counters are cleared before each one.
  */
 export async function resetSignInLimits(): Promise<void> {
   const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
@@ -77,10 +78,11 @@ export async function resetSignInLimits(): Promise<void> {
   try {
     let cursor = '0';
     do {
-      const [next, keys] = await redis.scan(cursor, 'MATCH', '*:rl:admin-login:*', 'COUNT', 200);
+      const [next, keys] = await redis.scan(cursor, 'MATCH', '*:rl:*', 'COUNT', 200);
       cursor = next;
-      if (keys.length > 0) {
-        await redis.del(...keys);
+      const signInKeys = keys.filter((key) => /:rl:(admin-login|password-reset):/.test(key));
+      if (signInKeys.length > 0) {
+        await redis.del(...signInKeys);
       }
     } while (cursor !== '0');
   } finally {
@@ -236,4 +238,60 @@ export async function signInThroughApi(context: BrowserContext, admin: TestAdmin
   await context.addCookies([
     { name, value, url: ADMIN_TEST_ORIGIN, httpOnly: true, sameSite: 'Lax' },
   ]);
+}
+
+/**
+ * The link in the newest email of this template to this address, read from the queued `send-email` job
+ * (development and tests have no mail server; the worker would only log it). `variable` names the link
+ * in the template's variables, for example `resetUrl`.
+ */
+export async function latestEmailLink(
+  template: string,
+  to: string,
+  variable: string,
+): Promise<string> {
+  const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
+  await redis.connect();
+  try {
+    let newest: { at: number; link: string } | null = null;
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(
+        cursor,
+        'MATCH',
+        `zappyo:*:bull:email:send-email.${template}.*`,
+        'COUNT',
+        200,
+      );
+      cursor = next;
+      for (const key of keys) {
+        const [data, timestamp] = await redis.hmget(key, 'data', 'timestamp');
+        if (typeof data !== 'string') {
+          continue;
+        }
+        const envelope: unknown = JSON.parse(data);
+        const payload = readObject(envelope, 'payload');
+        const link = readObject(payload, 'variables')[variable];
+        const at = Number(timestamp ?? 0);
+        if (payload.to === to && typeof link === 'string' && (newest === null || at > newest.at)) {
+          newest = { at, link };
+        }
+      }
+    } while (cursor !== '0');
+    if (newest === null) {
+      throw new Error(`No ${template} email to ${to} is queued.`);
+    }
+    return newest.link;
+  } finally {
+    redis.disconnect();
+  }
+}
+
+function readObject(value: unknown, key: string): Record<string, unknown> {
+  const inner: unknown =
+    typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+  if (typeof inner !== 'object' || inner === null) {
+    throw new Error(`Expected an object at ${key}`);
+  }
+  return Object.fromEntries(Object.entries(inner));
 }

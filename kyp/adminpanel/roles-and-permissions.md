@@ -172,5 +172,7 @@ Two-factor with an authenticator app (TOTP) is required for every admin.
 | Wrong password or unknown email | "Email or password is incorrect." The same text for both, on purpose. |
 | Wrong code | "That code is not correct. Check the time on your phone and try again." |
 | Too many tries (`429`) | "Too many attempts. Try again in N minutes." |
+| Reset or invite link expired or already used | "This link has expired or was already used. Ask for a new one." with a link to `/forgot-password`. |
+| Asked for a reset link | "If that email belongs to an admin account, a link to choose a new password is on its way. The link works for 30 minutes." The same text for every email. |
 | Password step expired on the two-factor screen | "Your sign-in has expired. Please sign in again." with a link back to sign-in. |
 | Account disabled or locked | "Email or password is incorrect." The API gives a disabled or locked account the same answer as a wrong password, on purpose, so the screen cannot tell them apart (backend auth-and-permissions.md sections 6 and 8). A Super Admin sees the reason in the audit log. |
