@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 3 done; platform steps P4-PL-01 and P4-PL-02 in [../../plans/phase-4-seo-cms.md](../../plans/phase-4-seo-cms.md) (plan review, shared rich-text safety test set) |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-06 |
 
 ## Goal
 
@@ -67,6 +67,9 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Tests:** unit — loop and chain detection (A→B→A, A→B→C collapses to A→C). Integration — slug change
     creates the redirect in the same transaction; changing the slug back removes the loop; resolve returns
     target and status code; a redirect whose source is a live page is refused; misses are cached.
+  - **Plan change (P2-BE-03):** the category hooks go in `merge` and `remove` of
+    `apps/api/src/modules/categories/categories.service.ts`, inside their transaction. A delete with a target
+    category redirects to that target too, like a merge.
 
 - [ ] **P4-BE-04 — Sitemap and robots data**
   - **Do:** `GET /v1/seo/sitemap` (types and counts for a sitemap index) and `GET /v1/seo/sitemap/{type}`
@@ -207,3 +210,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the policy pages get a professional legal review before launch. |
+| 2026-12-06 | P2-BE-03 built the categories module: P4-BE-03 adds its redirects in the service's `merge` and `remove`, and a delete with a target redirects too. |

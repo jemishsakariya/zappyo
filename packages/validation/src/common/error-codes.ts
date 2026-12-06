@@ -37,6 +37,12 @@ export const ERROR_CODES = [
   'GAME_NOT_READY',
   /** A category still holds games; delete it with a target category for them. */
   'CATEGORY_HAS_GAMES',
+  /** A category with child categories cannot be merged or deleted; move or delete the children first. */
+  'CATEGORY_HAS_CHILDREN',
+  /** The change would put a category deeper than three levels. */
+  'CATEGORY_TOO_DEEP',
+  /** The change would put a category under itself or one of its own children. */
+  'CATEGORY_CYCLE',
   // 429
   'RATE_LIMITED',
   // 500

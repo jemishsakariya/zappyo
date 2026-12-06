@@ -87,7 +87,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Catalogue
 
-- [ ] **P2-BE-03 — Categories module**
+- [x] **P2-BE-03 — Categories module** — Built (2026-12-06)
   - **Do:** Admin CRUD, tree with a maximum depth of 3 and no cycles, reorder, visibility and featured
     flags, merge into another category, delete refused while games use it unless a target is given.
     Maintain `games_count`.
@@ -100,6 +100,17 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     and `depth` (`AdminCategoryTreeSchema`), so a create beyond `CATEGORY_MAX_COUNT` (500) is refused. The
     delete target is the query parameter `targetCategoryId`. `AdminCategorySchema` also has `allGamesCount`
     (games of any status), which decides whether a delete needs a target.
+  - **Built (2026-12-06):** `categories.rules.ts` (tree order, depth and cycle checks, complete sibling
+    list; 7 unit tests), repository, mapper, service, admin routes and `index.ts`, registered in `app.ts`.
+    Every tree change takes one transaction-level advisory lock, so two moves at once cannot build a loop.
+    New `422` codes `CATEGORY_HAS_CHILDREN` (merge or delete of a category with subcategories),
+    `CATEGORY_TOO_DEEP` and `CATEGORY_CYCLE`. Merge and delete-with-target move every game link (each game
+    keeps the target once), move primary categories to the target and recount the target's
+    `games_count` (published games not in the bin); the source is soft-deleted, which frees its slug. The
+    icon and banner must be images in the media library. 18 integration tests cover the list above plus
+    slug `409`, stale `409`, moves, `404` and the `403` of all seven routes. Still open, by plan: the
+    description is stored as sent until the sanitiser exists (P2-BE-08), and merge and delete add their
+    redirect once redirects exist (P4-BE-03).
 
 - [ ] **P2-BE-04 — Tags module**
   - **Do:** Admin CRUD, search, merge, delete. Maintain `games_count`.
@@ -157,6 +168,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** no service writes an HTML column without calling it.
   - **Tests:** unit — a list of attack strings (script tags, event attributes, `javascript:` and `data:`
     URLs, iframes, style) comes out harmless; allowed formatting survives.
+  - **Plan change (P2-BE-03):** the categories service already writes `categories.description_html`; call
+    the sanitiser in its `create` and `update`, with an integration test that a script tag is removed.
 
 - [ ] **P2-BE-09 — Games module: create, edit, list, delete**
   - **Do:** Draft creation with a generated permanent `gameKey` and slug; edit with `updatedAt` stale check;
@@ -428,3 +441,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-01 built: the ten catalogue and game tables with their check constraints. `search_vector` stays with P3-BE-01; `developer_id` and `submission_id` move to P6-BE-01. P2-BE-02 must keep its enums equal to the database enums. |
 | 2026-12-06 | P2-BE-02 built: the Phase 2 contracts and job specs, with strict request bodies and an enum parity test against Prisma. New route `POST …/games/{gameId}/enable`. Notes added to P2-BE-03, P2-BE-05, P2-BE-09, P2-BE-12, P2-BE-21 and P2-BE-22. |
 | 2026-12-06 | CI caught what the local check missed after P2-BE-01: the storage guard against URL columns needed `Game.externalUrl` on its list of external links, and Turbo had replayed a cached pass because the schema was not an input of that test. Both fixed. |
+| 2026-12-06 | P2-BE-03 built: the categories module. New `422` codes `CATEGORY_HAS_CHILDREN`, `CATEGORY_TOO_DEEP` and `CATEGORY_CYCLE`. Notes added to P2-BE-08 (sanitise the category description) and P4-BE-03 (category redirects). |

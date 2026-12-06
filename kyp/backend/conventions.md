@@ -94,7 +94,7 @@ inside a route.
 | `NotFoundError` | 404 | `GAME_NOT_FOUND`, `CATEGORY_NOT_FOUND` |
 | `ConflictError` | 409 | `SLUG_TAKEN`, `STALE_UPDATE`, `INVALID_STATE_TRANSITION`, `ALREADY_EXISTS`, `ROLE_IN_USE` |
 | `PayloadTooLargeError` | 413 | `UPLOAD_TOO_LARGE` |
-| `BusinessRuleError` | 422 | `GAME_NOT_READY`, `CATEGORY_HAS_GAMES`, `LAST_SUPER_ADMIN`, `SYSTEM_ROLE`, `BUSINESS_RULE_FAILED` |
+| `BusinessRuleError` | 422 | `GAME_NOT_READY`, `CATEGORY_HAS_GAMES`, `CATEGORY_HAS_CHILDREN`, `CATEGORY_TOO_DEEP`, `CATEGORY_CYCLE`, `LAST_SUPER_ADMIN`, `SYSTEM_ROLE`, `BUSINESS_RULE_FAILED` |
 | `RateLimitedError` | 429 | `RATE_LIMITED` |
 | `ServiceUnavailableError` | 503 | `STORAGE_UNAVAILABLE`, `MAINTENANCE_MODE` (optional `retryAfterSeconds` → `Retry-After`) |
 

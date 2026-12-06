@@ -8,7 +8,7 @@ this file is the map and must list every route.
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
 > `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
-> `settings` rows. Every other row is planned. When you
+> `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03). Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -179,10 +179,10 @@ Admin:
 | GET | `/v1/admin/categories` | `categories.manage` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. | 2 |
 | GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. | 2 |
-| PATCH | `/v1/admin/categories/{categoryId}` | `categories.manage` | Edit, move under another parent, toggle visibility or featured. | 2 |
+| PATCH | `/v1/admin/categories/{categoryId}` | `categories.manage` | Edit, move under another parent (`CATEGORY_TOO_DEEP` beyond three levels, `CATEGORY_CYCLE` under its own subcategory), toggle visibility or featured. | 2 |
 | PUT | `/v1/admin/categories/order` | `categories.manage` | Save order within a parent. | 2 |
-| POST | `/v1/admin/categories/{categoryId}/merge` | `categories.manage` | Merge into another category; adds a redirect. | 2 |
-| DELETE | `/v1/admin/categories/{categoryId}` | `categories.manage` | Delete. Refused with `CATEGORY_HAS_GAMES` unless a target is given (`?targetCategoryId=`). | 2 |
+| POST | `/v1/admin/categories/{categoryId}/merge` | `categories.manage` | Merge into another category: its games move there and it is deleted (`CATEGORY_HAS_CHILDREN` while it has subcategories). The redirect is added from P4-BE-03. | 2 |
+| DELETE | `/v1/admin/categories/{categoryId}` | `categories.manage` | Delete. Refused with `CATEGORY_HAS_GAMES` unless a target is given (`?targetCategoryId=`), and with `CATEGORY_HAS_CHILDREN` while it has subcategories. | 2 |
 
 ## tags
 

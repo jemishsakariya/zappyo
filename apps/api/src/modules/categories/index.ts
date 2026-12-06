@@ -1,0 +1,29 @@
+/** The categories module: the category tree of the catalogue (kyp/backend/api-design.md, categories). */
+import type { DatabaseClient } from '@zappyo/database';
+
+import type { AuditLog } from '../../common/audit/index.js';
+import type { ZappyoApp } from '../../common/http/app-types.js';
+import type { Clock } from '../../common/time/clock.js';
+import { registerCategoriesRoutes } from './categories.admin-routes.js';
+import { createCategoriesRepository } from './categories.repository.js';
+import { createCategoriesService } from './categories.service.js';
+
+export interface CategoriesModuleDependencies {
+  database: DatabaseClient;
+  audit: AuditLog;
+  clock: Clock;
+}
+
+export function categoriesModule(
+  app: ZappyoApp,
+  { database, audit, clock }: CategoriesModuleDependencies,
+): void {
+  registerCategoriesRoutes(app, {
+    service: createCategoriesService({
+      database,
+      repository: createCategoriesRepository(),
+      audit,
+      clock,
+    }),
+  });
+}
