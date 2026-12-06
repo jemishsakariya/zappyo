@@ -10,8 +10,10 @@ import {
   CompletedUploadSchema,
   dataOf,
   ErrorBodySchema,
+  SETTINGS_DEFAULTS,
   SignedUploadUrlsSchema,
   SUPER_ADMIN_ROLE_KEY,
+  UploadLimitsSchema,
   UploadSessionDetailSchema,
   UploadSessionSchema,
   type UploadSession,
@@ -702,6 +704,59 @@ describe('who may upload', () => {
       sizeBytes: 10,
     });
     expect(response.statusCode).toBe(403);
+    await testApp.close();
+  });
+});
+
+describe('upload limits', () => {
+  const DEFAULTS = SETTINGS_DEFAULTS.uploads;
+  const LimitsBody = dataOf(UploadLimitsSchema);
+
+  it('shows the limits to an admin who may upload media or builds, without settings.manage', async () => {
+    const { testApp } = await setUp();
+    for (const permission of ['media.manage', 'builds.upload'] as const) {
+      const uploader = await loginAsAdmin(database.client, { permissions: [permission] });
+      const response = await send(testApp, uploader, 'GET', '/v1/admin/upload-limits');
+      expect(response.statusCode).toBe(200);
+      // Only the five limits: not the forbidden file types or the compression ratio.
+      expect(response.json()).toEqual({
+        data: {
+          maxArchiveBytes: DEFAULTS.maxArchiveBytes,
+          maxExtractedBytes: DEFAULTS.maxExtractedBytes,
+          maxFileCount: DEFAULTS.maxFileCount,
+          maxSingleFileBytes: DEFAULTS.maxSingleFileBytes,
+          maxMediaBytes: DEFAULTS.maxMediaBytes,
+        },
+      });
+    }
+    await testApp.close();
+  });
+
+  it('follows a changed setting at once', async () => {
+    const { testApp } = await setUp();
+    const uploader = await loginAsAdmin(database.client, { permissions: ['media.manage'] });
+    await database.client.siteSetting.upsert({
+      where: { groupKey: 'uploads' },
+      create: { groupKey: 'uploads', value: { maxMediaBytes: 2 * MIB } },
+      update: { value: { maxMediaBytes: 2 * MIB } },
+    });
+    try {
+      const response = await send(testApp, uploader, 'GET', '/v1/admin/upload-limits');
+      expect(LimitsBody.parse(response.json()).data.maxMediaBytes).toBe(2 * MIB);
+    } finally {
+      await database.client.siteSetting.delete({ where: { groupKey: 'uploads' } });
+    }
+    await testApp.close();
+  });
+
+  it('is refused without an upload permission, and without a session', async () => {
+    const { testApp } = await setUp();
+    const editor = await loginAsAdmin(database.client, { permissions: ['games.edit'] });
+    const refused = await send(testApp, editor, 'GET', '/v1/admin/upload-limits');
+    expect(refused.statusCode).toBe(403);
+    expect(errorCode(refused)).toBe('FORBIDDEN');
+    const anonymous = await testApp.app.inject({ method: 'GET', url: '/v1/admin/upload-limits' });
+    expect(anonymous.statusCode).toBe(401);
     await testApp.close();
   });
 });

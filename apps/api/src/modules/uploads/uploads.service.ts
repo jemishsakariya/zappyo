@@ -42,6 +42,7 @@ import {
   type SignedUploadUrl,
   type SignUploadPartsBody,
   type UploadSession,
+  type UploadLimits,
   type UploadSessionDetail,
   type UploadsSettings,
 } from '@zappyo/validation';
@@ -86,6 +87,8 @@ export interface UploadsService {
     context: RequestContext,
   ): Promise<CompletedUpload>;
   abort(actor: AdminSessionContext, uploadSessionId: string): Promise<void>;
+  /** The limits an uploader sees before choosing a file; needs `builds.upload` or `media.manage`. */
+  limits(actor: AdminSessionContext): Promise<UploadLimits>;
 }
 
 export interface UploadsServiceDependencies {
@@ -714,6 +717,24 @@ export function createUploadsService({
         );
       }
       await discard(session);
+    },
+
+    async limits(actor) {
+      const mayUpload = (['GAME_BUILD', 'MEDIA'] as const).some((purpose) => {
+        const permission = permissionForPurpose(purpose);
+        return permission !== null && actor.permissions.includes(permission);
+      });
+      if (!mayUpload) {
+        throw new ForbiddenError('FORBIDDEN', 'You do not have permission to do this.');
+      }
+      const settings = await readLimits();
+      return {
+        maxArchiveBytes: settings.maxArchiveBytes,
+        maxExtractedBytes: settings.maxExtractedBytes,
+        maxFileCount: settings.maxFileCount,
+        maxSingleFileBytes: settings.maxSingleFileBytes,
+        maxMediaBytes: settings.maxMediaBytes,
+      };
     },
   };
 }

@@ -5,6 +5,7 @@ import {
   CompleteUploadSessionBodySchema,
   CreateUploadSessionBodySchema,
   SignUploadPartsBodySchema,
+  UploadLimitsSchema,
 } from './uploads.schemas.js';
 
 const GAME_ID = '0190f0f0-0000-7000-8000-00000000000a';
@@ -117,5 +118,23 @@ describe('upload session contracts', () => {
 
   it('completes a folder upload with an empty body', () => {
     expect(CompleteUploadSessionBodySchema.safeParse({}).success).toBe(true);
+  });
+
+  it('gives the five upload limits and nothing else of the settings group', () => {
+    const limits = {
+      maxArchiveBytes: 500,
+      maxExtractedBytes: 900,
+      maxFileCount: 3,
+      maxSingleFileBytes: 400,
+      maxMediaBytes: 50,
+    };
+    expect(
+      UploadLimitsSchema.parse({
+        ...limits,
+        forbiddenFileExtensions: ['.php'],
+        maxCompressionRatio: 9,
+      }),
+    ).toEqual(limits);
+    expect(UploadLimitsSchema.safeParse({ ...limits, maxMediaBytes: 0 }).success).toBe(false);
   });
 });

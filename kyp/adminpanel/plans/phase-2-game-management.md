@@ -74,6 +74,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** an image uploads straight to storage and comes back as a media item with a URL.
   - **Tests:** component — wrong type or too-large file refused before upload with the limit shown; progress
     and failure states; alt text required where the field says so.
+  - **Plan change (P2-BE-28):** the limits come from `GET /v1/admin/upload-limits` (`maxMediaBytes` here;
+    the archive and folder limits for P2-AD-16), readable with `media.manage` or `builds.upload`. The
+    `uploads` settings group itself needs `settings.manage`.
 
 - [ ] **P2-AD-03 — Media library and media picker**
   - **Do:** Build `/media` (grid, search, type filter, details drawer with alt text and "used in", delete
@@ -463,3 +466,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-FE-14: note added to P2-AD-19 (the shared player takes the preview URL as `previewSource`; hosting, token refresh and the debug log). |
 | 2026-12-06 | P2-AD-24 also builds the frontend's real-build verification (P2-FE-15) on the same harness. |
 | 2026-12-06 | P2-AD-01 built: `SortableList` and `SortableTree` (AD-0008). The tree takes any number of levels, because categories nest three deep. Notes added to P2-AD-05 (the move is a `PATCH` of the parent, then the order), P2-AD-09, P2-AD-13 and P2-AD-15 (which use `SortableList`). |
+| 2026-12-06 | P2-BE-28: note added to P2-AD-02 (the upload limits come from `GET /v1/admin/upload-limits`). |

@@ -1,7 +1,7 @@
 /**
- * Upload session routes, `/v1/admin/upload-sessions…` (kyp/backend/api-design.md, uploads). HTTP only: the
- * rules are in the service. The permission depends on the upload's purpose (`builds.upload` or
- * `media.manage`), so the routes ask for a full session and the service checks the permission.
+ * Upload session routes, `/v1/admin/upload-sessions…`, and the upload limits (kyp/backend/api-design.md,
+ * uploads). HTTP only: the rules are in the service. The permission depends on the upload's purpose
+ * (`builds.upload` or `media.manage`), so the routes ask for a full session and the service checks it.
  */
 import {
   CompletedUploadSchema,
@@ -12,6 +12,7 @@ import {
   SignUploadPartsBodySchema,
   UploadSessionDetailSchema,
   UploadSessionParamsSchema,
+  UploadLimitsSchema,
   UploadSessionSchema,
 } from '@zappyo/validation';
 
@@ -26,6 +27,19 @@ export function registerUploadsRoutes(
   app: ZappyoApp,
   { service }: { service: UploadsService },
 ): void {
+  app.get('/v1/admin/upload-limits', {
+    config: { permission: 'authenticated' },
+    schema: {
+      summary:
+        'The upload limits, shown before a file is chosen (needs builds.upload or media.manage)',
+      tags: TAGS,
+      response: { 200: dataOf(UploadLimitsSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.limits(requireAdminSession(request)),
+    }),
+  });
+
   app.post('/v1/admin/upload-sessions', {
     config: { permission: 'authenticated' },
     schema: {

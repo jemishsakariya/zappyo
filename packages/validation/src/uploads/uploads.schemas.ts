@@ -158,6 +158,18 @@ export const CompleteUploadSessionBodySchema = z.union([
   z.strictObject({}),
 ]);
 
+/**
+ * `GET /v1/admin/upload-limits`: the limits an uploader sees before choosing a file (P2-BE-28), from the
+ * `uploads` settings group. Readable with `builds.upload` or `media.manage`.
+ */
+export const UploadLimitsSchema = z.object({
+  maxArchiveBytes: z.number().int().min(1),
+  maxExtractedBytes: z.number().int().min(1),
+  maxFileCount: z.number().int().min(1),
+  maxSingleFileBytes: z.number().int().min(1),
+  maxMediaBytes: z.number().int().min(1),
+});
+
 /** `202` from `…/complete`: what was created and queued. */
 export const CompletedUploadSchema = z.object({
   uploadSessionId: IdSchema,
@@ -179,3 +191,4 @@ export type SignUploadPartsBody = z.infer<typeof SignUploadPartsBodySchema>;
 export type SignedUploadUrl = z.infer<typeof SignedUploadUrlSchema>;
 export type CompleteUploadSessionBody = z.infer<typeof CompleteUploadSessionBodySchema>;
 export type CompletedUpload = z.infer<typeof CompletedUploadSchema>;
+export type UploadLimits = z.infer<typeof UploadLimitsSchema>;

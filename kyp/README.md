@@ -49,7 +49,8 @@ to build next. Code and `kyp` must always tell the same story.
 > turning cross-origin isolation on or off rewrites the stored headers of every build (P2-BE-23). An admin can
 > publish, hide, archive, delete or re-categorise up to 100 games at once and see which succeeded and why
 > each other one did not, and can set the manual order of games (P2-BE-24). The admin dashboard has real
-> numbers: games per status, builds in progress and failed, and the newest builds (P2-BE-25). The backend
+> numbers: games per status, builds in progress and failed, and the newest builds (P2-BE-25). An admin who
+> may upload can read the upload limits, so the panel shows them before a file is chosen (P2-BE-28). The backend
 > steps of Phase 2 are done except the check with real game builds (P2-BE-26), which waits for the owner's
 > builds. The website steps have started: the game and the site now share one definition of every message
 > they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01). The

@@ -1054,6 +1054,32 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
       derived fields, the filters, the images, the category, the cache header); all 18 fail a test (the
       ready-image filter only after the not-ready icon test was added).
 
+- [x] **P2-BE-28 — Upload limits for uploaders** — Built (2026-12-06)
+  - **Do:** `GET /v1/admin/upload-limits` answers the upload limits from the `uploads` settings group:
+    `maxArchiveBytes`, `maxExtractedBytes`, `maxFileCount`, `maxSingleFileBytes`, `maxMediaBytes`. It needs
+    `builds.upload` or `media.manage` (the route asks for a full session and the service checks; `403`
+    otherwise). Nothing else of the group (forbidden file types, compression ratio, session lifetime) is
+    given.
+  - **Where:** `apps/api/src/modules/uploads/uploads.admin-routes.ts`, `uploads.service.ts`;
+    `packages/validation/src/uploads/uploads.schemas.ts` (`UploadLimitsSchema`).
+  - **Depends on:** P2-BE-05.
+  - **Done when:** an admin who may upload sees the limits before choosing a file, without
+    `settings.manage`.
+  - **Tests:** validation — the schema and its JSON Schema. Integration — `media.manage` alone and
+    `builds.upload` alone get the defaults; a changed setting shows at once; neither permission gives `403`,
+    no session `401`; the answer has only the five fields.
+  - **Why now:** [../../adminpanel/ui-ux.md](../../adminpanel/ui-ux.md) section 11 shows the limits before a
+    file is chosen (P2-AD-02, P2-AD-16), but the `uploads` group is readable only with `settings.manage`.
+  - **Built (2026-12-06):** `UploadLimitsSchema` in the uploads contracts; `limits(actor)` in the uploads
+    service (either upload permission, otherwise `403 FORBIDDEN`); the route in `uploads.admin-routes.ts`.
+  - **Tests (built):** validation (`uploads.schemas.test.ts`) — the five limits kept and the rest of the
+    group dropped, zero refused; the JSON Schema test picks the schema up. Integration
+    (`uploads.routes.integration.test.ts`, 3 new, 19 in the file) — `media.manage` alone and
+    `builds.upload` alone get exactly the five defaults; a changed `maxMediaBytes` shows at once;
+    `games.edit` gets `403`, no session `401`. Mutation check: 4 changes, 3 caught; the fourth (an extra
+    field in the service's answer) cannot reach the browser, because the route's response schema strips
+    any field it does not list.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -1126,3 +1152,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-24 built: `POST /v1/admin/games/bulk` (permission per action checked before any game; each game through the one-game service call in its own transaction; a result per game with code, message and details) with the new `setPrimaryCategory`, and `PUT /v1/admin/games/order` (listed games first, every other game after; one save at a time; `updatedAt` kept; `games.reordered`). The bulk result schema now carries `details`. api-design, security, testing and admin screens updated; notes added to the admin plan (P2-AD-09) and the Phase 3 plan (P3-BE-02, P3-BE-07). |
 | 2026-12-06 | P2-BE-25 built: `GET /v1/admin/dashboard` in the new analytics module (games per status, builds in progress and failed, and the five newest builds for admins with `games.view`, for P2-AD-23), leaving out the bin and deleted builds. The contract moved to `analytics/dashboard.schemas.ts`. The admin route guard now sends `Cache-Control: no-store` on every admin answer, as caching.md requires. api-design, caching and folder-structure updated; note added to the admin plan (P2-AD-23). |
 | 2026-12-06 | P2-BE-27 added and built at P2-FE-13: `GET /v1/games/{slug}`, the minimal public game resource with the player's `play` object, moved forward from Phase 3 ([BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow this resource) and P3-BE-07 (the website's cached copy). |
+| 2026-12-06 | P2-BE-28 added and built for P2-AD-02: `GET /v1/admin/upload-limits` gives uploaders the five upload limits without `settings.manage`. |
