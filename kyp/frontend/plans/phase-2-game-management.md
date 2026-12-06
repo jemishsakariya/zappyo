@@ -189,7 +189,7 @@ panel can reuse the same player for build preview.
     port), and its browser test now checks that `frame-src` allows exactly one source, the game hosts (run
     in Chromium: 4 of 4 passed). The API's header and game-key tests pass unchanged.
 
-- [ ] **P2-FE-05 — Host messaging**
+- [x] **P2-FE-05 — Host messaging** — Built (2026-12-06)
   - **Do:** Write the host side: the incoming-message validator (origin, source, envelope, session id,
     payload schema, capability, rate limit), the handshake (`sdk_hello` → `host_init`), request/response
     matching by `requestId`, and sending with an exact target origin.
@@ -204,6 +204,35 @@ panel can reuse the same player for build preview.
     throws. The host adds what it alone knows: origin, source window, the session id's value, the
     capability (`requiredCapability`) and the rate limit. Send with `createMessage`, so every outgoing
     message passes the game's own check.
+  - **Built (2026-12-06):** `packages/game-adapters/src/messaging/`. `createHostMessenger(options)` is one
+    messenger per frame load: it listens on the page's window and checks every message in this order:
+    origin (exactly the game's origin), source (the frame's own window, read on every message), shape
+    (`parseMessage`), session id (except `sdk_hello`), rate limit, a request id that is already open, at
+    most `MAX_OPEN_REQUESTS` (8) open requests, capability. A dropped message goes to `onDrop` with its
+    reason and nothing else happens; a message that passes goes to `onMessage`. A request the game has no
+    capability for is answered at once with `REFUSED_ANSWERS` (`ad_result` `unavailable`, `progress_saved`
+    `ok: false`, `progress_loaded` `null`), so the SDK is never left waiting; the rate limit comes first, so
+    a game cannot draw unlimited refusals. `sdk_hello` is answered with `host_init` (the session id, the
+    game's capabilities and the protocol version) and is also passed to `onMessage`. `answer(type,
+    requestId, payload)` answers an open request of that type once; `send` sends `host_pause`,
+    `host_resume` and `host_mute`; both build with `createMessage` and post only to the game's exact
+    origin, which must be an `http(s)` origin (never `*`). `dispose` stops listening, and nothing is sent
+    after it. `createSessionId` makes a random 22-character id. `rate-limiter.ts` holds
+    `MESSAGE_RATE_LIMITS` (per type: 3 hellos, 5 `game_ready`, 3 `fatal_error`, 6 of each request and 30 of
+    each lifecycle message per minute, 20 progress messages per second) and the sliding-window counter; a
+    type with no limit, such as one the host sends, is never allowed.
+  - **Tests (built):** 50 unit tests in `src/messaging/`: one test per check that drops the message (and
+    nothing reaches the player), the rate limit counted before the capability, a full handshake (answer
+    to the exact origin, an empty capability list, a repeated hello), `ad_request`, `progress_save` and
+    `progress_load` without their capability answered with the refusal, request answers (once, only with
+    the right type, not after `dispose`, not without a frame), duplicate and too many open requests,
+    `send` never using `*`, bad origins (`*`, `null`, a path, a bare host, another scheme) and session ids
+    refused, a mocked future capability on a message that is not a request, the sliding window, and the
+    P2-FE-06 test that the two capability lists are equal. `src/messaging/` has a 100% line and branch
+    floor. Mutation check: 33 of 33 changes caught; the first run found two redundant pieces (clearing the
+    open requests on `dispose`, an own-property check in the rate limiter), which were removed. The
+    `requestId !== undefined` test before a request is kept only for the type checker: `parseMessage`
+    already refuses a request without one.
 
 ### Adapters
 
@@ -221,7 +250,12 @@ panel can reuse the same player for build preview.
     (which may import no other package) and `SDK_CAPABILITIES` in `@zappyo/validation`. Add a unit test in
     `@zappyo/game-adapters` that the two lists are equal, and add the `game-adapters → validation` arrow to
     the dependency graph in [../../folder-structure.md](../../folder-structure.md). (P2-FE-03 added the
-    arrow and the dependency; the test is still due here.)
+    arrow and the dependency; P2-FE-05 added the test, in `host-messenger.test.ts`.)
+  - **Plan change (P2-FE-05):** create one `createHostMessenger` per frame load (a new one, with a new
+    session id and rate limit counter, on every `load-start`) and `dispose` it with the frame. The adapter
+    sees every message that passed, `sdk_hello` included, through `onMessage`; `game_ready` there means
+    ready with the SDK. The adapter answers the game's requests with `answer` (P2-FE-10 decides who shows
+    the ad and stores the progress).
 
 - [ ] **P2-FE-07 — Unity WebGL adapter**
   - **Do:** Write the `unity-webgl` adapter: WebGL 2 and WebAssembly checks, a phone warning for very large
@@ -294,6 +328,11 @@ panel can reuse the same player for build preview.
     - The machine ends a play session on restart, on error and on `dispose`. Section 12 also ends one when
       the page is hidden: decide here whether that disposes the player or needs a new input (and a diagram
       change).
+  - **Plan change (P2-FE-05):** the host messenger lives as long as one frame: create it with the iframe
+    (`gameWindow` reads the iframe's `contentWindow`) and `dispose` it when the iframe is replaced or
+    removed. Send `host_pause` and `host_resume` with `reason: 'visibility'` when the page is hidden and
+    shown, and answer every open request with `answer`: until ads and saved progress exist, with
+    `REFUSED_ANSWERS`.
 
 ### Game SDK
 
@@ -327,6 +366,11 @@ panel can reuse the same player for build preview.
     `zod/mini` ([FE-0015](../decisions/FE-0015-sdk-messages-on-zod-mini.md)), so "no dependencies" means
     none for the game to install. Report the minified and gzipped size of the script in this step and set
     its size limit from it.
+  - **Plan change (P2-FE-05):** the host drops a message without answering when it fails a check, is over
+    the rate limit (`MESSAGE_RATE_LIMITS`) or repeats an open request id, and accepts at most 8 open
+    requests. So every request the SDK sends needs its own time limit, after which it resolves with the
+    same answer as a refusal (`unavailable`, `ok: false`, `null`). The session id arrives in `host_init`'s
+    envelope; `sdk_hello` is the only message sent without one.
 
 - [ ] **P2-FE-12 — SDK examples, fixtures and developer guide**
   - **Do:** Write a small real game for each of: vanilla JavaScript / HTML5 Canvas, and Phaser, each in a
@@ -373,6 +417,8 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-04):** keep `buildSandbox` and `buildAllow` for the preview frame's attributes;
     only `src` comes from the backend. The admin panel's CSP `frame-src` is still `'none'`: the admin step
     that shows the preview adds the preview hosts on the preview route only (adminpanel/security.md).
+  - **Plan change (P2-FE-05):** the debug log's dropped messages come from the host messenger's `onDrop`,
+    with the reason code (`HostDropReason`). Its `gameOrigin` is the preview host's origin.
 
 ### Verification with real builds
 
@@ -440,3 +486,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-02 built: `@zappyo/game-adapters` with the player state machine. Notes added to P2-FE-03 (narrow the reason code) and P2-FE-10 (how to run the machine, the iframe exists while loading, no-adapter and page-hidden cases). |
 | 2026-12-06 | P2-FE-03 built: the pre-load checks and `detectEnvironment`. Offline is an `unsupported` reason, not an `error` (game-player.md section 7 changed to match the state diagram). `game-adapters` imports types from `validation`. Notes added to P2-FE-06 (the arrow exists), P2-FE-07 (the shared checks cover WebGL 2 and WebAssembly) and P2-FE-10 (how to run the checks; the offline screen). |
 | 2026-12-06 | P2-FE-04 built: the frame builder; the game key rule and the permission features moved to `validation`; the website reads `GAME_DOMAIN` and frames only game hosts. Notes added to P2-FE-08 (same sandbox; add external hosts to `frame-src`), P2-FE-10 (create the iframe from `buildFrameSpec`), P2-FE-13 (pass the hosting values as a prop) and P2-FE-14 (same attributes; the admin CSP). |
+| 2026-12-06 | P2-FE-05 built: the host messenger (the eight checks, plus duplicate and too many open requests), the handshake, request answers, refusals for a missing capability and the rate limits. The capability-list test of P2-FE-06 is done here. Notes added to P2-FE-06 (one messenger per frame load), P2-FE-10 (lifetime, visibility pause, answering requests), P2-FE-11 (a time limit on every request) and P2-FE-14 (the debug log reads `onDrop`). |

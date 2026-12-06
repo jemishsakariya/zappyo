@@ -402,6 +402,27 @@ A message is dropped unless **all** are true:
 
 Dropped messages never throw and never change the player state.
 
+The host side is `createHostMessenger` in `packages/game-adapters/src/messaging/` (built in P2-FE-05), one
+per frame load. Details the code fixes:
+
+- The order is 1, 2, then `parseMessage` (3, 4, 6), then 5, then 8, then 7. The rate limit comes before
+  the capability, so a game cannot draw unlimited refusals.
+- Between 8 and 7, a request is dropped when its `requestId` is already open (`duplicate-request`) or when
+  8 requests are open (`too-many-requests`, `MAX_OPEN_REQUESTS`).
+- A request the game has no capability for is dropped **and** answered at once with a refusal
+  (`REFUSED_ANSWERS`): `ad_result` `unavailable` and not rewarded, `progress_saved` `ok: false`,
+  `progress_loaded` `null`. Other drops get no answer, so the SDK needs its own time limit on every request.
+- Rate limits per type (`MESSAGE_RATE_LIMITS`, a sliding window, a new counter per frame load): per minute
+  3 `sdk_hello`, 5 `game_ready`, 3 `fatal_error`, 6 each of `ad_request`, `progress_save` and
+  `progress_load`, 30 each of `game_started`, `game_paused`, `game_resumed` and `game_over`; 20
+  `loading_progress` per second.
+- Every drop is reported with a reason code (`HostDropReason`: the `parseMessage` codes and
+  `wrong-origin`, `wrong-source`, `wrong-session`, `rate-limited`, `missing-capability`,
+  `duplicate-request`, `too-many-requests`) for the admin preview's debug log.
+- The host posts only with the game's exact origin as the target, never `*`; the messenger refuses to
+  start with anything that is not an exact `http(s)` origin. An answer is sent once, only to an open
+  request of the same type.
+
 ### What the host never sends
 
 Cookies, session ids of logged-in players, CSRF tokens, user ids, names, emails, API URLs, admin

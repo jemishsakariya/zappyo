@@ -58,7 +58,10 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-FE-02). Before anything loads, the player can say why a game cannot run here: wrong device, no
 > keyboard, no WebGL or WebAssembly, offline, or a phone held the wrong way (P2-FE-03). Every game frame
 > gets its address, sandbox and browser permissions from one tested function that refuses anything unsafe,
-> and the website may frame only game hosts (P2-FE-04).
+> and the website may frame only game hosts (P2-FE-04). The player listens only to its own game frame:
+> each message must come from the game's exact address, belong to the current play, stay within a rate
+> limit and use only features the game has, and a request for a missing feature gets a polite "no"
+> (P2-FE-05).
 
 ---
 

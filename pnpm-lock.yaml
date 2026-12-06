@@ -689,6 +689,9 @@ importers:
 
   packages/game-adapters:
     dependencies:
+      '@zappyo/game-sdk':
+        specifier: workspace:*
+        version: link:../game-sdk
       '@zappyo/validation':
         specifier: workspace:*
         version: link:../validation

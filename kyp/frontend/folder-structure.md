@@ -187,7 +187,8 @@ packages/game-adapters/
 ```
 
 Used by `apps/web` (public play) and `apps/admin` (build preview). It imports message **types** from
-`packages/game-sdk` so both sides share one definition.
+`packages/game-sdk` (and, since P2-FE-05, its `parseMessage` and `createMessage`) so both sides share one
+definition.
 
 ## 4. `packages/game-sdk` — the optional SDK for game developers
 

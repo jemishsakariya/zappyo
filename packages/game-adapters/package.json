@@ -31,6 +31,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@zappyo/game-sdk": "workspace:*",
     "@zappyo/validation": "workspace:*"
   }
 }
