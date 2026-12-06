@@ -44,6 +44,7 @@ import { adminUsersModule } from './modules/admin-users/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import { healthModule } from './modules/health/index.js';
 import { settingsModule } from './modules/settings/index.js';
+import { tagsModule } from './modules/tags/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
 export interface AppDependencies {
@@ -173,6 +174,7 @@ export async function buildApp({
     clock,
   });
   categoriesModule(app, { database, audit, clock });
+  tagsModule(app, { database, audit, clock });
 
   return app;
 }

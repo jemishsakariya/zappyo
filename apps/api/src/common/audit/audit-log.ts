@@ -47,6 +47,10 @@ export const AUDIT_ACTIONS = [
   'categories.reordered',
   'categories.merged',
   'categories.deleted',
+  'tags.created',
+  'tags.updated',
+  'tags.merged',
+  'tags.deleted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

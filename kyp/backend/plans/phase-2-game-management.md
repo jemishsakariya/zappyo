@@ -112,12 +112,19 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     description is stored as sent until the sanitiser exists (P2-BE-08), and merge and delete add their
     redirect once redirects exist (P4-BE-03).
 
-- [ ] **P2-BE-04 — Tags module**
+- [x] **P2-BE-04 — Tags module** — Built (2026-12-06)
   - **Do:** Admin CRUD, search, merge, delete. Maintain `games_count`.
   - **Where:** `apps/api/src/modules/tags/`.
   - **Depends on:** P2-BE-01, P2-BE-02.
   - **Done when:** all admin tag routes work with `tags.manage`.
   - **Tests:** integration — CRUD; merge keeps each game tagged once; slug conflict `409`.
+  - **Built (2026-12-06):** repository, mapper, service, admin routes and `index.ts`, registered in
+    `app.ts`. The list searches name and slug and sorts by `name`, `gamesCount` or `createdAt`. Merge moves
+    every game link to the target (a game with both keeps the target once), soft-deletes the source and
+    recounts the target. Delete takes the tag off every game and needs no target, because a game never
+    needs a tag. 8 integration tests: the list above, plus search and sort, stale `409`, a merge into
+    itself or a missing tag (`400`), the second delete (`404`) and the `403` of all five routes. The merge
+    redirect waits for P4-BE-03.
 
 ### Uploads and media
 
@@ -442,3 +449,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-02 built: the Phase 2 contracts and job specs, with strict request bodies and an enum parity test against Prisma. New route `POST …/games/{gameId}/enable`. Notes added to P2-BE-03, P2-BE-05, P2-BE-09, P2-BE-12, P2-BE-21 and P2-BE-22. |
 | 2026-12-06 | CI caught what the local check missed after P2-BE-01: the storage guard against URL columns needed `Game.externalUrl` on its list of external links, and Turbo had replayed a cached pass because the schema was not an input of that test. Both fixed. |
 | 2026-12-06 | P2-BE-03 built: the categories module. New `422` codes `CATEGORY_HAS_CHILDREN`, `CATEGORY_TOO_DEEP` and `CATEGORY_CYCLE`. Notes added to P2-BE-08 (sanitise the category description) and P4-BE-03 (category redirects). |
+| 2026-12-06 | P2-BE-04 built: the tags module. Deleting a tag takes it off every game without asking for a target. |

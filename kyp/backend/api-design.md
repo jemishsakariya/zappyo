@@ -8,7 +8,7 @@ this file is the map and must list every route.
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
 > `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
-> `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03). Every other row is planned. When you
+> `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03) and every admin `tags` row (P2-BE-04). Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -190,11 +190,11 @@ Admin:
 |---|---|---|---|---|
 | GET | `/v1/tags` | public | Visible tags with counts. | 3 |
 | GET | `/v1/tags/{slug}` | public | One tag. | 3 |
-| GET | `/v1/admin/tags` | `tags.manage` | List and search tags. | 2 |
+| GET | `/v1/admin/tags` | `tags.manage` | List and search tags (`q` matches name or slug; `sort` by `name`, `gamesCount` or `createdAt`). | 2 |
 | POST | `/v1/admin/tags` | `tags.manage` | Create. | 2 |
 | PATCH | `/v1/admin/tags/{tagId}` | `tags.manage` | Edit. | 2 |
-| POST | `/v1/admin/tags/{tagId}/merge` | `tags.manage` | Merge into another tag; adds a redirect. | 2 |
-| DELETE | `/v1/admin/tags/{tagId}` | `tags.manage` | Delete. | 2 |
+| POST | `/v1/admin/tags/{tagId}/merge` | `tags.manage` | Merge into another tag: each game keeps the target once and this tag is deleted. The redirect is added from P4-BE-03. | 2 |
+| DELETE | `/v1/admin/tags/{tagId}` | `tags.manage` | Delete; the tag is taken off every game. | 2 |
 
 ## media
 

@@ -69,7 +69,8 @@ menus. Content has drafts, previews, scheduling and revision history.
     target and status code; a redirect whose source is a live page is refused; misses are cached.
   - **Plan change (P2-BE-03):** the category hooks go in `merge` and `remove` of
     `apps/api/src/modules/categories/categories.service.ts`, inside their transaction. A delete with a target
-    category redirects to that target too, like a merge.
+    category redirects to that target too, like a merge. The tag hook goes in `merge` of
+    `apps/api/src/modules/tags/tags.service.ts` (P2-BE-04).
 
 - [ ] **P4-BE-04 — Sitemap and robots data**
   - **Do:** `GET /v1/seo/sitemap` (types and counts for a sitemap index) and `GET /v1/seo/sitemap/{type}`
