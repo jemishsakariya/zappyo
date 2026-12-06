@@ -14,6 +14,7 @@ import { registerSchedules } from './common/scheduler.js';
 import { createStatusServer } from './common/status-server.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
 import { createLogTransport, createSmtpTransport } from './email/transport.js';
+import { createClamavClient } from './security-scanning/clamav-client.js';
 import { JOBS, SCHEDULES } from './jobs.js';
 
 function readConfigOrExit(): Config {
@@ -35,6 +36,7 @@ const database = createDatabaseClient({
   poolMax: config.database.poolMax,
 });
 const storage = createStorage(config.storage);
+const clamav = createClamavClient(config.clamav);
 const prefix = queuePrefixOf(config.environment);
 const runtime = createWorkerRuntime({
   redisUrl: config.redis.url,
@@ -60,6 +62,8 @@ const statusServer = createStatusServer([
   { name: 'database', check: () => database.$queryRaw`SELECT 1` },
   { name: 'redis', check: () => statusRedis.ping() },
   { name: 'storage', check: () => storage.checkStorageHealth() },
+  // Builds are never processed without a malware scan, so a worker without ClamAV is not ready.
+  { name: 'clamav', check: () => clamav.ping() },
 ]);
 
 let isShuttingDown = false;

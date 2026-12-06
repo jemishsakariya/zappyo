@@ -23,7 +23,7 @@ that takes jobs from BullMQ queues stored in Redis.
 | `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
 
 - **Status server.** `/health/live` and `/health/ready` (PostgreSQL `SELECT 1`, Redis `PING`, the storage
-  buckets, each with a 2-second limit; 503 when one fails) on `WORKER_STATUS_PORT` (default 4002) and
+  buckets, ClamAV `PING`, each with a 2-second limit; 503 when one fails) on `WORKER_STATUS_PORT` (default 4002) and
   `WORKER_STATUS_HOST` (default `127.0.0.1`; the Docker image uses `0.0.0.0`), for the container health
   check. It starts after the queues and closes on shutdown (`apps/worker/src/common/status-server.ts`).
 - BullMQ keys live under `zappyo:{env}:bull:…` (`queuePrefixOf`), next to the API's own Redis keys.

@@ -17,6 +17,7 @@ REDIS_URL=redis://localhost:6379
 STORAGE_ENDPOINT=http://localhost:3900
 API_INTERNAL_URL=http://localhost:4000
 SMTP_HOST=
+CLAMAV_HOST=localhost
 `;
 
 describe('variableNamesOf', () => {
@@ -30,6 +31,7 @@ describe('variableNamesOf', () => {
       'STORAGE_ENDPOINT',
       'API_INTERNAL_URL',
       'SMTP_HOST',
+      'CLAMAV_HOST',
     ]);
   });
 });
@@ -44,6 +46,7 @@ describe('containerEnvironment', () => {
     STORAGE_ENDPOINT: 'http://localhost:3900',
     API_INTERNAL_URL: 'http://localhost:4000',
     SMTP_HOST: '',
+    CLAMAV_HOST: 'localhost',
     PATH: '/usr/bin',
     HTTPS_PROXY: 'http://127.0.0.1:1234',
     DOCKER_BUILD_EXTRA_CA: '/tmp/ca.crt',
@@ -57,6 +60,15 @@ describe('containerEnvironment', () => {
     expect(env.API_INTERNAL_URL).toBe('http://zappyo-smoke-api:4000');
     expect(env.API_PORT).toBe('4000');
     expect(env.SMTP_HOST).toBe('');
+    expect(env.CLAMAV_HOST).toBe('clamav');
+  });
+
+  it('keeps a ClamAV host that is not this machine', () => {
+    const env = containerEnvironment(
+      { ...values, CLAMAV_HOST: 'scanner.internal' },
+      variableNamesOf(EXAMPLE),
+    );
+    expect(env.CLAMAV_HOST).toBe('scanner.internal');
   });
 
   it('passes only the app variables: no machine paths, proxies or test database', () => {

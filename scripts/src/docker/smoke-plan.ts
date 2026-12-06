@@ -39,9 +39,13 @@ function onService(value: string | undefined, host: string): string | undefined 
   return url.toString().replace(/\/$/, value.endsWith('/') ? '/' : '');
 }
 
+function isLocalHost(host: string | undefined): boolean {
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
 /**
  * The environment of one app container: the `.env` values the apps read, with the database, Redis,
- * storage and API addresses moved from `localhost` to the Compose service names. Process variables of
+ * storage, ClamAV and API addresses moved from `localhost` to the Compose service names. Process variables of
  * this machine (PATH, HOME, proxies) are left out: only names `.env.example` uses are passed. `NODE_ENV`
  * comes from `.env` too (development locally): production settings need HTTPS origins and a mail server.
  */
@@ -59,6 +63,7 @@ export function containerEnvironment(
     REDIS_URL: onService(picked.REDIS_URL, 'redis'),
     STORAGE_ENDPOINT: onService(picked.STORAGE_ENDPOINT, 'garage'),
     API_INTERNAL_URL: `http://${containerNameOf('api')}:4000`,
+    CLAMAV_HOST: isLocalHost(picked.CLAMAV_HOST) ? 'clamav' : picked.CLAMAV_HOST,
   };
   return Object.fromEntries(
     Object.entries({ ...picked, ...moved }).filter(

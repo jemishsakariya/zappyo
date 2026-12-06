@@ -2,7 +2,7 @@
  * Runs once before the worker integration tests: rebuilds the test database from the migrations and hands
  * its URL to the test files (`inject('databaseTemplateUrl')`), which copy it into private databases.
  * Also hands over the Redis URL (`inject('redisUrl')`), each test file using its own key scope, and the
- * local Garage settings (`inject('storageEnv')`).
+ * local Garage settings (`inject('storageEnv')`) and the ClamAV address (`inject('clamav')`).
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -17,6 +17,8 @@ declare module 'vitest' {
     redisUrl: string;
     /** The `STORAGE_*` and `GAME_DOMAIN*` values of the local Garage. */
     storageEnv: Record<string, string>;
+    /** The local ClamAV daemon (`CLAMAV_HOST`, `CLAMAV_PORT`). */
+    clamav: { host: string; port: number };
   }
 }
 
@@ -41,5 +43,9 @@ export async function setup({ provide }: TestProject): Promise<void> {
     }
   }
   provide('storageEnv', storageEnv);
+  provide('clamav', {
+    host: process.env.CLAMAV_HOST ?? 'localhost',
+    port: Number(process.env.CLAMAV_PORT ?? '3310'),
+  });
   provide('databaseTemplateUrl', await prepareTemplateDatabase(url, 'worker'));
 }

@@ -56,7 +56,7 @@ Every environment uses the same Docker images. Only environment variables differ
 | `postgres` | Official PostgreSQL 17 or 18 | Data on a named volume |
 | `redis` | Official Redis or Valkey | Persistence on, for queues |
 | `garage` | Official Garage | Data on block storage |
-| `clamav` | Official ClamAV | Virus definitions update automatically |
+| `clamav` | Official ClamAV | Virus definitions update automatically. Its size limits (`CLAMD_CONF_StreamMaxLength`, `MaxScanSize`, `MaxFileSize`, `MaxFiles`, and `AlertExceedsMax yes`) are set above the upload limits, as in `docker-compose.yml` |
 
 Images are multi-stage builds, run as a non-root user, and contain only what the app needs to run.
 
@@ -176,7 +176,8 @@ the admin panel.
 
 The worker reports the same through a small status server (`apps/worker/src/common/status-server.ts`, on
 `WORKER_STATUS_PORT`, default 4002; it binds to `127.0.0.1` unless `WORKER_STATUS_HOST` says otherwise, and
-the image sets `0.0.0.0`) and, later, through queue metrics. Its `/health/ready` checks PostgreSQL and Redis.
+the image sets `0.0.0.0`) and, later, through queue metrics. Its `/health/ready` checks PostgreSQL, Redis,
+storage and ClamAV (`PING`): builds are never processed without a malware scan.
 The web and admin containers answer `GET /internal/health` (the process is up).
 
 ## 10. Logging and monitoring

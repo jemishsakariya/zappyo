@@ -67,6 +67,14 @@ services:
     image: clamav/clamav:1.5
     environment:
       CLAMAV_NO_FRESHCLAMD: 'true'
+      # Limits above the upload settings' defaults (1 GB archive, 2 GB extracted, 500 MB per file,
+      # 20,000 files), so a build is scanned in full. AlertExceedsMax makes clamd report a file over a
+      # limit instead of quietly calling it clean; the worker treats that report as "not scanned".
+      CLAMD_CONF_StreamMaxLength: 2000M
+      CLAMD_CONF_MaxScanSize: 4000M
+      CLAMD_CONF_MaxFileSize: 2000M
+      CLAMD_CONF_MaxFiles: '25000'
+      CLAMD_CONF_AlertExceedsMax: 'yes'
     ports:
       - '127.0.0.1:3310:3310'
     healthcheck:

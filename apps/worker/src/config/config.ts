@@ -51,6 +51,9 @@ const EnvironmentSchema = z.object({
   SMTP_USER: optional(z.string().min(1)),
   SMTP_PASSWORD: optional(z.string().min(1)),
   EMAIL_FROM: optional(z.string().min(3)),
+  /** The ClamAV daemon. Required: builds are never processed without a malware scan. */
+  CLAMAV_HOST: z.string({ error: 'is required' }).min(1, 'is required'),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
 });
 
@@ -66,6 +69,8 @@ export interface Config {
   readonly concurrency: Readonly<Record<QueueName, number>>;
   /** Where files live (kyp/backend/storage.md), from `STORAGE_*`. */
   readonly storage: StorageConfig;
+  /** The ClamAV daemon (kyp/backend/game-pipeline.md section 6). */
+  readonly clamav: { readonly host: string; readonly port: number };
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -130,6 +135,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     status: Object.freeze({ port: env.WORKER_STATUS_PORT, host: env.WORKER_STATUS_HOST }),
     concurrency: Object.freeze({ ...DEFAULT_CONCURRENCY, ...perQueue }),
     storage: storage.config,
+    clamav: Object.freeze({ host: env.CLAMAV_HOST, port: env.CLAMAV_PORT }),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

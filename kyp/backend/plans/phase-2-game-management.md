@@ -348,7 +348,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     500-entry cap, advisory versus blocking, pre-compressed scripts, the allowlist), 2 of program detection,
     18 of the heuristics (a matching and an honest sample for every rule).
 
-- [ ] **P2-BE-13 — ClamAV client**
+- [x] **P2-BE-13 — ClamAV client** — Built (2026-12-06)
   - **Do:** Stream files to the ClamAV daemon; distinguish clean, infected and scanner unavailable. Never
     treat "unavailable" as clean.
   - **Where:** `apps/worker/src/security-scanning/clamav-client.ts`.
@@ -362,6 +362,15 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     size limits in `docker-compose.yml` (`CLAMD_CONF_StreamMaxLength`, `MaxScanSize`, `MaxFileSize`, which
     default to about 100 MB) so the archive and file limits of game-pipeline.md section 6 are scanned in
     full; a file over a limit must never pass as clean.
+  - **Built (2026-12-06):** `createClamavClient({ host, port, timeoutMs })` with `ping`, `scanStream` and
+    `scanFile`: `CLEAN`, `INFECTED` with the signature, or a thrown `ScannerUnavailableError` (retry) or
+    `ScanLimitError` (do not retry). The worker needs `CLAMAV_HOST` (`CLAMAV_PORT` defaults to 3310),
+    `/health/ready` pings ClamAV, and the smoke test points `CLAMAV_HOST` at the `clamav` service. In
+    Compose clamd allows 2000 MB streams and files, 4000 MB per scan and 25,000 files, with
+    `AlertExceedsMax yes` (clamd cannot read single files of 2 GB or more). Tests: 5 integration tests
+    with the real daemon (PING, EICAR alone and inside a ZIP, clean files in many chunks, no daemon) and
+    8 unit tests with a fake daemon (the `INSTREAM` framing, a limit answer before the stream ends, a
+    hang-up, silence, a wrong PING answer, and every answer `verdictOf` reads).
 
 - [ ] **P2-BE-14 — Entry point detection**
   - **Do:** The rules in [../game-pipeline.md](../game-pipeline.md) section 7, including admin override.
@@ -425,6 +434,11 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `forbiddenFileExtensions`, `hasKnownContentType` (P2-BE-16) and the game's network allowlist, then
     ClamAV on the extracted files (P2-BE-13); the job saves `scan_result` (malware part, these lists,
     `skippedFiles` from extraction) whether the build passes or is `REJECTED`.
+  - **Plan change (P2-BE-13):** give the job a ClamAV client in its services. `MALWARE_SCAN` scans the
+    downloaded archive with `scanFile`; `FILE_CHECK` scans each extracted file. `INFECTED` →
+    `REJECTED` / `MALWARE_DETECTED` with the signature and path in `scan_result.malware`;
+    `ScannerUnavailableError` → retry, and `FAILED` / `SCAN_UNAVAILABLE` when the retries are used;
+    `ScanLimitError` → `FAILED` / `SCAN_UNAVAILABLE` at once, with a message naming the size limit.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -605,3 +619,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-10 built: the archive check in the worker with yauzl (decision BE-0009) and the build path rules in `@zappyo/validation`, shared with folder uploads. Section 6 of game-pipeline.md now states the details the code settled (ratio from 1 MB, UTF-8 names, store and deflate only, file and folder clashes, empty archives). Notes added to P2-BE-06, P2-BE-11 and P2-BE-17. |
 | 2026-12-06 | P2-BE-11 built: `extractArchive` streams each file through a byte and CRC-32 counter into the job's folder, strips a single nested root, skips OS leftovers and stops lying archives at their declared size. Notes added to P2-BE-12 and P2-BE-17. |
 | 2026-12-06 | P2-BE-12 built: `checkFiles` (forbidden types from a new `uploads` setting, executables by their first bytes, unknown types, script heuristics with only crypto-miners blocking). Notes added to P2-BE-16 (`hasKnownContentType`) and P2-BE-17 (wiring and saving the scan result); the admin settings screen lists the new field. |
+| 2026-12-06 | P2-BE-13 built: the ClamAV client (clean, infected, or not scanned; never "unavailable means clean"), `CLAMAV_HOST` required by the worker, ClamAV in the worker's readiness and the smoke test, clamd limits above the upload limits with `AlertExceedsMax`. Note added to P2-BE-17. |

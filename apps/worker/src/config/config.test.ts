@@ -13,6 +13,7 @@ const REQUIRED = {
   STORAGE_MEDIA_PUBLIC_BASE_URL: 'http://localhost:8080',
   GAME_DOMAIN: 'games.localhost:8080',
   GAME_DOMAIN_PROTOCOL: 'http',
+  CLAMAV_HOST: 'localhost',
 };
 
 describe('worker config', () => {
@@ -22,6 +23,18 @@ describe('worker config', () => {
     expect(config.shutdownTimeoutMs).toBe(60_000);
     expect(config.environment).toBe('development');
     expect(config.status).toEqual({ port: 4002, host: '127.0.0.1' });
+  });
+
+  it('needs the ClamAV host; the port defaults to 3310', () => {
+    expect(parseConfig(REQUIRED).clamav).toEqual({ host: 'localhost', port: 3310 });
+    expect(parseConfig({ ...REQUIRED, CLAMAV_HOST: 'clamav', CLAMAV_PORT: '3311' }).clamav).toEqual(
+      {
+        host: 'clamav',
+        port: 3311,
+      },
+    );
+    const { CLAMAV_HOST: _host, ...withoutHost } = REQUIRED;
+    expect(() => parseConfig(withoutHost)).toThrow(/CLAMAV_HOST: is required/);
   });
 
   it('takes the status server port and host', () => {

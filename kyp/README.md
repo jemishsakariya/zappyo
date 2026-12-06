@@ -26,9 +26,10 @@ to build next. Code and `kyp` must always tell the same story.
 > categories, tags, media and runtime configuration (P2-BE-09). In the worker, the archive check refuses
 > unsafe ZIPs before anything is extracted, with build path rules shared with the API (P2-BE-10), and safe
 > extraction counts real bytes so a lying archive stops at its declared size (P2-BE-11); extracted files are
-> checked for forbidden types, disguised programs and suspicious scripts (P2-BE-12). Next are the other
-> pipeline building blocks (P2-BE-13 to P2-BE-16) and folder uploads (P2-BE-06), then the rest of the
-> backend, website and admin steps.
+> checked for forbidden types, disguised programs and suspicious scripts (P2-BE-12), and the worker scans
+> files with ClamAV, never treating "no answer" as clean (P2-BE-13). Next are the other pipeline building
+> blocks (P2-BE-14 to P2-BE-16) and folder uploads (P2-BE-06), then the rest of the backend, website and
+> admin steps.
 
 ---
 
