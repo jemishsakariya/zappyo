@@ -1,4 +1,5 @@
 export * from './adapters/adapter-names.js';
+export * from './adapters/custom.adapter.js';
 export * from './adapters/external-iframe.adapter.js';
 export * from './adapters/hosted-html5.adapter.js';
 export * from './adapters/unity-webgl.adapter.js';

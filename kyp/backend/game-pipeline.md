@@ -623,7 +623,7 @@ Advanced settings live in `game_runtime_configs` and are edited with
 | Setting | Notes |
 |---|---|
 | Custom entry point | Stored on the build. Must exist in the build. |
-| Runtime parameters | Key/value pairs added to the entry URL's query string |
+| Runtime parameters | Key/value pairs added to the entry URL's query string, for every hosted game, by the player's frame builder (`buildGameUrl`, P2-FE-09) |
 | Aspect ratio, orientation | Used by the game player |
 | Fullscreen allowed | Controls the iframe permission |
 | Browser capabilities | From an allowlist: gamepad, autoplay, pointer lock, clipboard write, microphone, camera, accelerometer, gyroscope |

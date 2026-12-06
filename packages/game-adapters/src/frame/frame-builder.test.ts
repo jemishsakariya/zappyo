@@ -23,6 +23,7 @@ const GAME: FrameGame = {
   gameKey: 'g7k2m9xq4',
   buildId: BUILD_ID,
   entryPoint: 'index.html',
+  runtimeParameters: {},
   orientation: 'ANY',
   isFullscreenAllowed: true,
   permissions: [],
@@ -85,6 +86,31 @@ describe('buildFrameSpec', () => {
 });
 
 describe('buildGameUrl', () => {
+  it('adds the runtime parameters as the query string, encoding each name and value', () => {
+    const url = buildGameUrl(
+      {
+        ...GAME,
+        runtimeParameters: { level: '3', 'mode.x': 'a b&c=d#e', lang: 'é', empty: '' },
+      },
+      PRODUCTION,
+    );
+    expect(url.search).toBe('?level=3&mode.x=a+b%26c%3Dd%23e&lang=%C3%A9&empty=');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      level: '3',
+      'mode.x': 'a b&c=d#e',
+      lang: 'é',
+      empty: '',
+    });
+    expect(url.hash).toBe('');
+    expect(url.pathname).toBe(`/${BUILD_ID}/index.html`);
+  });
+
+  it('has no query string without runtime parameters', () => {
+    expect(buildGameUrl(GAME, PRODUCTION).href).toBe(
+      `https://g7k2m9xq4.play.zappyo.games/${BUILD_ID}/index.html`,
+    );
+  });
+
   it('keeps an entry point in sub-folders, encoding each part', () => {
     const url = (entryPoint: string) => buildGameUrl({ ...GAME, entryPoint }, PRODUCTION).pathname;
     expect(url('game/web/index.html')).toBe(`/${BUILD_ID}/game/web/index.html`);

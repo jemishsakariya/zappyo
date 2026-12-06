@@ -147,9 +147,8 @@ interface GameAdapter {
 
 - `PlayableGame` is the frame's fields (`FrameGame`), the checks' fields (`GameRequirements`), the
   integration method, the SDK capabilities, the loading timeout and the memory hint (`minMemoryMb`, added by
-  P2-FE-07). It is a union on the integration method (P2-FE-08): a `HostedPlayableGame` has a build id and
-  an entry point, an `ExternalPlayableGame` has `externalUrl` instead. The custom adapter adds the runtime
-  parameters.
+  P2-FE-07). It is a union on the integration method (P2-FE-08): a `HostedPlayableGame` has a build id, an
+  entry point and the runtime parameters (P2-FE-09), an `ExternalPlayableGame` has `externalUrl` instead.
 - `AttachContext` gives the game, the frame element, the `FrameSpec` it was built from and the page's
   window. Messages are expected from the origin of the spec's `src`, so the same rule covers the game
   domain, an external site and the preview host.
@@ -166,7 +165,7 @@ interface GameAdapter {
 | `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK (its `sdk_hello` arrived before the iframe `load` event); otherwise the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
 | `unity-webgl` | Hosted Unity WebGL builds | Same as above (without the SDK, Unity's page is ready at `load` and Unity then shows its own loading bar) | Unity-specific checks (WebGL 2, WebAssembly) are in the shared checks; the adapter adds a warning on phones when the memory hint is at least 100 MB (`LARGE_UNITY_BUILD_MB`). Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
 | `external-iframe` | Games at a trusted external HTTPS URL | The iframe `load` event, or `game_ready` if the site's game uses the SDK | Uses `externalUrl` instead of the game domain (`buildExternalFrameSpec`: `https` on the default port, no user name or password), with exactly the sandbox and `allow` list of a hosted game. The URL's domain must be on the trusted list (checked by the backend when saved and every day), and the website's `frame-src` allows only the trusted domains ([FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)). We never try to get around a site that forbids embedding. A blocked frame cannot be seen from our page (browsers fire `load` on it too): the daily check hides the game, and a frame that never loads ends in the timeout state. |
-| `custom` | Games with a custom runtime configuration | Depends on configuration | Reads extra options from the game's runtime config: entry path, query parameters, special sandbox or allow tokens approved by an admin. |
+| `custom` | Games with the custom integration method or the custom game type (Method D) | Same as `hosted-html5` | Loads like a hosted build and is asked first. Its options come from the runtime config, which the frame builder reads for **every** hosted game: the entry point, the runtime parameters (the URL's query string, each name and value encoded) and the sandbox tokens and features on the fixed allowlists, so no configuration can add a forbidden token. |
 
 ### The registry
 
@@ -186,7 +185,7 @@ Created by the player from the adapter's `FrameSpec`:
 
 | Attribute | Value |
 |---|---|
-| `src` | The game URL on the game domain (or `externalUrl`) |
+| `src` | The game URL on the game domain, with the runtime parameters as its query string (or `externalUrl`) |
 | `title` | "{game title} game" |
 | `sandbox` | See the table below |
 | `allow` | See section 6 |

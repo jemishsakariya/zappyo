@@ -46,10 +46,20 @@ describe('resolveAdapter', () => {
     );
   });
 
+  it('loads a custom game with the custom adapter, by method or by game type', () => {
+    expect(resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'CUSTOM' })?.name).toBe('custom');
+    expect(resolveAdapter({ ...SAMPLE_GAME, engine: 'CUSTOM' })?.name).toBe('custom');
+    expect(
+      resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'CUSTOM', engine: 'UNITY_WEBGL' })?.name,
+    ).toBe('custom');
+  });
+
   it('reports no adapter as null for a game nothing registered can load', () => {
-    // Custom games get their adapter in P2-FE-09.
-    expect(resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'CUSTOM' })).toBeNull();
     expect(resolveAdapter(SAMPLE_GAME, [])).toBeNull();
+    // An uploaded build marked with the external engine: only the external adapter claims it.
+    expect(resolveAdapter({ ...SAMPLE_GAME, engine: 'EXTERNAL_IFRAME' })?.name).toBe(
+      'external-iframe',
+    );
   });
 
   it('uses the first adapter in the list that can handle the game', () => {
@@ -63,6 +73,7 @@ describe('resolveAdapter', () => {
 
   it('asks the special adapters before the general one', () => {
     expect(GAME_ADAPTERS.map((adapter) => adapter.name)).toEqual([
+      'custom',
       'external-iframe',
       'unity-webgl',
       'hosted-html5',

@@ -27,6 +27,8 @@ export interface FrameGame {
   readonly permissions: readonly GamePermission[];
   readonly sandboxFlags: readonly GameSandboxFlag[];
   readonly isCrossOriginIsolated: boolean;
+  /** Added to the entry URL's query string (the runtime configuration's runtime parameters). */
+  readonly runtimeParameters: Readonly<Record<string, string>>;
 }
 
 /** Where games are hosted, from the website's configuration. */
@@ -40,7 +42,10 @@ export interface FrameHosting {
 }
 
 /** The fields of an external game (Method C) the frame depends on: its URL instead of a build. */
-export interface ExternalFrameGame extends Omit<FrameGame, 'gameKey' | 'buildId' | 'entryPoint'> {
+export interface ExternalFrameGame extends Omit<
+  FrameGame,
+  'gameKey' | 'buildId' | 'entryPoint' | 'runtimeParameters'
+> {
   /** The game's page on a trusted external site, checked by the API when it was saved. */
   readonly externalUrl: string;
 }
@@ -110,7 +115,10 @@ function entryPathOf(entryPoint: string): string {
   return segments.map((segment) => encodeURIComponent(segment)).join('/');
 }
 
-/** The game's URL: `{protocol}://{gameKey}.{GAME_DOMAIN}/{buildId}/{entryPoint}`. */
+/**
+ * The game's URL: `{protocol}://{gameKey}.{GAME_DOMAIN}/{buildId}/{entryPoint}`, with the runtime
+ * parameters as its query string, each name and value encoded.
+ */
 export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
   const gameDomain = hosting.gameDomain?.trim() ?? '';
   if (gameDomain === '') {
@@ -128,6 +136,9 @@ export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
   const url = new URL(
     `${hosting.protocol}://${game.gameKey}.${gameDomain}/${game.buildId}/${entryPathOf(game.entryPoint)}`,
   );
+  for (const [name, value] of Object.entries(game.runtimeParameters)) {
+    url.searchParams.append(name, value);
+  }
   refuseSiteHost(url, hosting);
   return url;
 }
@@ -216,10 +227,7 @@ export function buildAllow(
   return features.join('; ');
 }
 
-function frameSpec(
-  src: URL,
-  game: Omit<FrameGame, 'gameKey' | 'buildId' | 'entryPoint'>,
-): FrameSpec {
+function frameSpec(src: URL, game: ExternalFrameGame | FrameGame): FrameSpec {
   return {
     src: src.href,
     title: `${game.title} game`,

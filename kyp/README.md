@@ -66,6 +66,8 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-FE-06). Unity games have their own way to load, which refuses browsers without WebGL 2 or
 > WebAssembly and warns phone players before a large game (P2-FE-07). Games on trusted outside sites load
 > in the same sandbox, and the website now lets its pages frame exactly the sites admins trust (P2-FE-08).
+> Games with a custom setup load with exactly the options an admin chose, and never with an unsafe one
+> (P2-FE-09).
 
 ---
 

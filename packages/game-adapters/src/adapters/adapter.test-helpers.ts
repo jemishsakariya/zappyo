@@ -10,6 +10,7 @@ export const SAMPLE_GAME: HostedPlayableGame = {
   gameKey: 'g7k2m9xq4',
   buildId: '0f8b6a52-3c1d-4e7f-9a2b-5c6d7e8f9a0b',
   entryPoint: 'index.html',
+  runtimeParameters: {},
   orientation: 'ANY',
   isFullscreenAllowed: true,
   permissions: [],

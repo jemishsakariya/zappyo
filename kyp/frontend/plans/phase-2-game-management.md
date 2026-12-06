@@ -372,7 +372,7 @@ panel can reuse the same player for build preview.
     `security-headers.spec.ts` and `shell.spec.ts` in Chromium, 14 of 14 (the first run found the website's
     data cache holding a settings answer without the field, which is why it now defaults to none).
 
-- [ ] **P2-FE-09 — Custom adapter**
+- [x] **P2-FE-09 — Custom adapter** — Built (2026-12-06)
   - **Do:** Write the `custom` adapter: reads the runtime config (entry path, query parameters, extra
     approved sandbox or allow tokens from a fixed allow-list). It can never add a forbidden token.
   - **Where:** `packages/game-adapters/src/adapters/custom.adapter.ts`.
@@ -385,6 +385,23 @@ panel can reuse the same player for build preview.
     the registry test that expects no adapter for custom games. Give it a `warnings` function (P2-FE-07).
   - **Plan change (P2-FE-08):** a custom game is a `HostedPlayableGame` (it has a build): build its frame
     from `buildHostedFrame` or `buildFrameSpec` and add the query parameters to the `src`.
+  - **Built (2026-12-06):** every game has a runtime configuration (the Game configuration tab, game-pipeline.md
+    section 13), so its options belong to the shared frame builder, not to this adapter alone:
+    `FrameGame` and `HostedPlayableGame` gained `runtimeParameters`, and `buildGameUrl` appends them to the
+    entry URL's query string (`URLSearchParams`, so each name and value is encoded) for every hosted game;
+    an external game's address is used as saved. The entry point, the sandbox tokens and the browser
+    features already came from the runtime configuration through `buildSandbox` and `buildAllow`, which
+    keep only the allowlisted values. `customAdapter` (`src/adapters/custom.adapter.ts`) handles what
+    `adapterNameFor` sends to `custom` (the `CUSTOM` method, or the `CUSTOM` game type on an upload), runs
+    the shared checks, gives no warnings, builds with `buildHostedFrame` and attaches with `attachFrame`.
+    `GAME_ADAPTERS` is now custom, external, Unity, hosted HTML5.
+  - **Tests (built):** `custom.adapter.test.ts` (5 tests: custom by method or game type and nothing else;
+    the shared checks, no warnings; a custom game loads with exactly its entry point, parameters, sandbox
+    tokens and features; forged forbidden or unknown tokens and features never reach the attributes; the
+    shared attach); `frame-builder.test.ts` (2 more: the parameters as an encoded query string, no query
+    string without them); the registry picks the custom adapter by method or game type, also for a Unity
+    build with the custom method, and asks it first. 100% of lines and branches; mutation check 8 of 8.
+
 
 ### Player UI
 
@@ -511,7 +528,8 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-06):** the public game resource must give every field of `PlayableGame`
     (`packages/game-adapters/src/types.ts`); map the API's names onto it in the `games` service. Since
     P2-FE-07 that includes the memory hint (`minMemoryMb`). Since P2-FE-08 it is a union on
-    `integrationMethod`: an external game gives `externalUrl` and no build id or entry point.
+    `integrationMethod`: an external game gives `externalUrl` and no build id or entry point. Since
+    P2-FE-09 a hosted game also gives its `runtimeParameters` (an empty object when it has none).
 
 ### Admin preview support
 
@@ -531,6 +549,9 @@ panel can reuse the same player for build preview.
     that shows the preview adds the preview hosts on the preview route only (adminpanel/security.md).
   - **Plan change (P2-FE-05):** the debug log's dropped messages come from the host messenger's `onDrop`,
     with the reason code (`HostDropReason`). Its `gameOrigin` is the preview host's origin.
+  - **Plan change (P2-FE-09):** the public URL carries the runtime parameters as its query string
+    (`buildGameUrl`). Add them to the preview source the backend gives too, the same way, or a game that
+    needs them behaves differently in the preview.
 
 ### Verification with real builds
 
@@ -606,3 +627,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-06 built: the adapter types, the engine-to-adapter data map, the registry and the hosted HTML5 adapter (ready on `game_ready` when the SDK said hello before `load`, otherwise on `load`). Notes added to P2-FE-07, P2-FE-08 and P2-FE-09 (register before the hosted adapter; the fields to add to `PlayableGame`), P2-FE-10 (how the player uses an adapter) and P2-FE-13 (the public resource gives `PlayableGame`). |
 | 2026-12-06 | P2-FE-07 built: the Unity WebGL adapter, registered before the hosted HTML5 adapter. The adapter interface gained `warnings` (reason codes that never stop the game); Unity warns on a phone from a 100 MB memory hint, which `PlayableGame` now carries. Notes added to P2-FE-08 and P2-FE-09 (give the adapter a `warnings` function), P2-FE-10 (show warnings on the idle screen) and P2-FE-13 (the memory hint in the public resource). |
 | 2026-12-06 | P2-FE-08 built: the external iframe adapter, `PlayableGame` as a union of hosted and external games, and the external frame builder (same sandbox and `allow` list). The website's `frame-src` now allows the trusted external domains, read from `GET /v1/settings` every five minutes ([FE-0016](../decisions/FE-0016-external-frame-hosts-from-public-settings.md)). Notes added to P2-FE-09 (a custom game is hosted), P2-FE-10 (the union and the new error codes), P2-FE-13 (the public resource is the union) and P2-FE-15 (save a trusted domain before the external game test); a note for P2-AD-14 in the admin plan. |
+| 2026-12-06 | P2-FE-09 built: the custom adapter, asked first. The runtime parameters are in `HostedPlayableGame` and go into the entry URL's query string for every hosted game, since every game has a runtime configuration. Notes added to P2-FE-13 (the public resource gives the runtime parameters) and P2-FE-14 (add them to the preview source). |

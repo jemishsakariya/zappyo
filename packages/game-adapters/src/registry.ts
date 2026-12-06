@@ -2,6 +2,7 @@
  * Which adapter loads a game (kyp/frontend/game-player.md section 4, "The registry"). Which adapter a game
  * needs is data (`adapter-names.ts`), never `if` statements in the player.
  */
+import { customAdapter } from './adapters/custom.adapter.js';
 import { externalIframeAdapter } from './adapters/external-iframe.adapter.js';
 import { hostedHtml5Adapter } from './adapters/hosted-html5.adapter.js';
 import { unityWebglAdapter } from './adapters/unity-webgl.adapter.js';
@@ -12,6 +13,7 @@ import type { GameAdapter, PlayableGame } from './types.js';
  * special ones come before the general ones.
  */
 export const GAME_ADAPTERS: readonly GameAdapter[] = [
+  customAdapter,
   externalIframeAdapter,
   unityWebglAdapter,
   hostedHtml5Adapter,

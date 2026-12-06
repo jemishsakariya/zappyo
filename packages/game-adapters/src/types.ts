@@ -16,7 +16,8 @@ import type {
 } from './messaging/host-messenger.js';
 
 /** What every playable game has (game-player.md section 2). */
-interface PlayableGameBase extends Omit<FrameGame, 'buildId' | 'entryPoint'>, GameRequirements {
+interface PlayableGameBase
+  extends Omit<FrameGame, 'buildId' | 'entryPoint' | 'runtimeParameters'>, GameRequirements {
   /** The SDK features this game may use. */
   readonly capabilities: readonly SdkCapability[];
   readonly loadingTimeoutSeconds: number;
@@ -26,7 +27,7 @@ interface PlayableGameBase extends Omit<FrameGame, 'buildId' | 'entryPoint'>, Ga
 
 /** A game whose build we host on the game domain. */
 export interface HostedPlayableGame
-  extends PlayableGameBase, Pick<FrameGame, 'buildId' | 'entryPoint'> {
+  extends PlayableGameBase, Pick<FrameGame, 'buildId' | 'entryPoint' | 'runtimeParameters'> {
   readonly integrationMethod: Exclude<IntegrationMethod, 'EXTERNAL_URL'>;
 }
 
