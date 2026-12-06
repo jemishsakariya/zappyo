@@ -88,7 +88,10 @@ repository root (`docker build -f infrastructure/docker/<app>.Dockerfile .`):
 The proxy does five jobs:
 
 1. **Routes by host:** main site → `web`; admin host → `admin`; `/api/*` on either → `api`; assets host and
-   game hosts → Garage.
+   game hosts → Garage. An upload host passes signed multipart uploads from browsers to Garage's S3 API
+   ([AD-0005](./adminpanel/decisions/AD-0005-uploads-go-from-browser-to-storage.md); its address is
+   `STORAGE_PUBLIC_ENDPOINT`). Its name is chosen with the production proxy (P8-PL-04); the quarantine
+   bucket's CORS rule allows only the admin and main site origins.
 2. **Serves game files correctly** — this is the part Unity WebGL depends on:
 
    | File | `Content-Type` | `Content-Encoding` |

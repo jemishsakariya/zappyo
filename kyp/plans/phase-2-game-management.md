@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-06 |
 
 ## Goal
 
@@ -51,7 +51,7 @@ important phase: it delivers the core promise of the platform.
 
 ## Steps
 
-- [ ] **P2-PL-01 — Review this phase's plans**
+- [x] **P2-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 2 plans against the code Phase 1 produced. Correct file paths, names and
     assumptions. Confirm the `Proposed` decisions this phase depends on. Rich text is cleaned with
     sanitize-html ([decision 0015](../decisions/0015-sanitize-html-for-rich-text.md)); game descriptions need
@@ -60,12 +60,25 @@ important phase: it delivers the core promise of the platform.
   - **Depends on:** Phase 1.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
+  - **Built (2026-12-06):** the four plans were read against the code. All decisions this phase uses are
+    `Accepted`. Corrected: the settings group path, the game URL scheme and port, the existing lint rule,
+    the fixtures we make ourselves (so only Unity, Godot and Construct wait for the owner). Added what was
+    missing: storage CORS and a storage address browsers can reach for uploads (P2-PL-03, P2-BE-05,
+    P8-PL-04), media on the local proxy (P2-PL-03), a decision for the ZIP library (P2-BE-10). Changed:
+    the preview token travels in the URL path instead of a cookie, because the preview host is a different
+    site from the admin panel locally and, after the Public Suffix List entry, in production
+    ([BE-0007](../backend/decisions/BE-0007-proxy-served-game-files-and-preview-token.md) updated).
 
 - [ ] **P2-PL-02 — Test fixtures: real builds and bad archives**
   - **Do:** Collect the fixtures listed in [../testing.md](../testing.md#5-test-fixtures): a real Unity
     WebGL build (compressed and uncompressed), a Phaser game, a plain HTML5 Canvas game, a game using the
     Zappyo SDK, and the bad archives (traversal paths, ZIP bomb, symlink, no entry point, nested root,
     corrupt, EICAR). Add a script that builds or downloads the large ones, and a licence note for each.
+    The bad archives and a minimal HTML5 build are made by a script in this step, so the pipeline steps
+    can test against them. The EICAR file is written by that script at test time, never committed (virus
+    scanners on developer machines would quarantine it). The real Phaser and HTML5 Canvas games are the
+    SDK examples of P2-FE-12, made by us; they join the fixtures when that step is built. Unity WebGL,
+    Godot and Construct builds wait for the owner (Blocked items).
   - **Where:** `tests/fixtures/`, `scripts/`.
   - **Depends on:** P2-PL-01.
   - **Done when:** every fixture is available to tests locally and in CI.
@@ -75,16 +88,21 @@ important phase: it delivers the core promise of the platform.
 - [ ] **P2-PL-03 — ClamAV and local game hosts**
   - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
     `{gameKey}.games.localhost:8080` serves `games/{gameKey}/builds/{buildId}/…` from the games bucket, and
-    `preview-{gameKey}.games.localhost:8080` does the same only after the API confirms the preview token.
-    Apply the MIME type, `Content-Encoding`, cache and security headers from
-    [../deployment.md](../deployment.md) and [../security.md](../security.md). Make `pnpm run setup`
+    `preview-{gameKey}.games.localhost:8080` does the same only after the API confirms the preview token,
+    which travels in the URL path (`/{token}/{buildId}/…`, see P2-BE-19). The same proxy serves the media
+    bucket on `localhost:8080/media/…` (`STORAGE_MEDIA_PUBLIC_BASE_URL`). Apply the MIME type,
+    `Content-Encoding`, cache and security headers from
+    [../deployment.md](../deployment.md) and [../security.md](../security.md). Give the quarantine bucket a
+    CORS rule for `ADMIN_ORIGIN` and `WEB_ORIGIN` (`PUT`, with `ETag` exposed, so the browser can finish a
+    multipart upload) in `pnpm storage:bootstrap`. Make `pnpm run setup`
     (`scripts/src/setup/`) wait for ClamAV too, and add it to the worker's `/health/ready` and to
     `pnpm docker:smoke` once the worker uses it, so CI (which starts services through the same Compose file
     and setup) covers it.
   - **Where:** `docker-compose.yml`, `infrastructure/proxy/`, `scripts/`.
   - **Depends on:** P2-PL-01; backend storage package from Phase 1.
   - **Done when:** a file placed by hand in the games bucket is served on its game host with the right
-    headers, and a preview host answers `403` without a valid token.
+    headers, a media file is served on the assets path, and a preview host answers `403` without a valid
+    token.
   - **Tests:** integration tests for host-to-key mapping, a missing file (`404`), a preview request with no
     token, an expired token and a valid token.
 
@@ -158,7 +176,7 @@ important phase: it delivers the core promise of the platform.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-PL-02, P2-PL-06 | Real game builds from the owner (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct), or approval to use open-source samples | 2026-12-04 |
+| P2-PL-02 (Unity, Godot, Construct only), P2-PL-06 (those engines) | Real Unity WebGL, Godot and Construct builds from the owner, or approval to use open-source samples of them. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows. | 2026-12-04 |
 
 ## Change log
 
@@ -168,3 +186,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: sanitize-html chosen (0015); candidate external game sites listed in the pipeline doc, not yet verified. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so scenario 15 is no longer blocked; games are served under `play.zappyo.games` (decision 0016). |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Scenarios go in `tests/e2e/scenarios/NN-<name>.spec.ts`, using `tests/e2e/fixtures/` (the admin panel's test-admin helpers through `@admin-tests/*`); `tests/e2e/playwright.config.ts` starts the API and the admin panel, so P2-PL-05 adds the website (and the local proxy) to it for the player scenarios. CI already runs every end-to-end project on every pull request, the coverage floors, the image smoke test and the secret scan; jobs get their services from `docker compose up` and `pnpm run setup`. P2-PL-03 now also extends setup, the worker readiness check and the smoke test for ClamAV. The P2-PL-01 review still runs at phase start. |
+| 2026-12-06 | **Reviewed at phase start (P2-PL-01).** Every decision this phase uses is `Accepted` (0014, 0015, 0016, BE-0004, BE-0005, BE-0007, AD-0005, AD-0006, FE-0004). Changes: previews carry their token in the URL path instead of a cookie (BE-0007 updated: locally, and in production once the Public Suffix List entry lands, the preview host is a different site from the admin panel, so a cookie inside the admin's iframe would be blocked); P2-PL-03 also serves media and sets the quarantine bucket's CORS; P2-PL-02 makes the bad archives and a minimal build itself, writes EICAR at test time, and takes the Phaser and HTML5 games from P2-FE-12, so only Unity, Godot and Construct wait for the owner. Browser uploads need a storage address browsers can reach (`STORAGE_PUBLIC_ENDPOINT`, P2-BE-05) and an upload host in production (P8-PL-04). |

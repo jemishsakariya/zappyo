@@ -14,8 +14,9 @@ to build next. Code and `kyp` must always tell the same story.
 > pages); the admin panel foundation (sign-in, guards, layout shell, building blocks, admin users, roles, My
 > account, dashboard); Dockerfiles for the four apps; CI (the admin panel's tests and the end-to-end
 > scenarios on every browser); and end-to-end scenario 1. Waiting for the owner: the Gmail details for real email, the final domain names, and a
-> branch rule so a red CI check blocks a merge. **Next: Phase 2 — Universal Game Management**, starting
-> with its review step P2-PL-01 ([plan](./plans/phase-2-game-management.md)).
+> branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is in progress**
+> (started 2026-12-06, [plan](./plans/phase-2-game-management.md)): the plans are reviewed (P2-PL-01); next
+> are the test fixtures, ClamAV and the local game hosts (P2-PL-02, P2-PL-03).
 
 ---
 

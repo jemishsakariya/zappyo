@@ -92,7 +92,9 @@ Real and deliberately bad inputs, kept in `tests/fixtures/`:
 | A corrupt ZIP | Invalid archive error |
 
 Real game builds must come from the owner or be made by us from an open-source sample, with their licence
-noted next to the fixture. Fixtures stay small; large builds are downloaded by a script, not committed.
+noted next to the fixture. Fixtures stay small; large builds are downloaded by a script, not committed. The
+EICAR file is written at test time by the fixture script, never committed, so virus scanners on developer
+machines do not quarantine the repository.
 
 ## 6. Browsers and devices
 

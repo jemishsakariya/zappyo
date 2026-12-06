@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-06 |
 
 ## Goal
 
@@ -72,10 +72,11 @@ panel can reuse the same player for build preview.
 
 - [ ] **P2-FE-04 — Frame builder**
   - **Do:** Write the function that turns a playable game into a `FrameSpec`: URL
-    (`https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>`), sandbox tokens, `allow` list from the
+    (`{GAME_DOMAIN_PROTOCOL}://{gameKey}.{GAME_DOMAIN}/{buildId}/<entryPoint>`; `https` and
+    `play.zappyo.games` in production, `http` and `games.localhost:8080` locally), sandbox tokens, `allow` list from the
     game's permissions, title and referrer policy. Refuse to build when the game domain is missing or when
-    the result would be on the website's own site. Add the game domain (`https://*.<GAME_DOMAIN>`) to the
-    CSP `frame-src` in `apps/web/proxy.ts`, which is `'none'` until then (P1-FE-10).
+    the result would be on the website's own origin. Add the game domain (`{protocol}://*.{GAME_DOMAIN}`)
+    to the CSP `frame-src` in `apps/web/proxy.ts`, which is `'none'` until then (P1-FE-10).
   - **Where:** `packages/game-adapters/src/frame/`, `apps/web/proxy.ts`.
   - **Depends on:** none.
   - **Done when:** the iframe attributes for any game come from one tested function.
@@ -196,7 +197,7 @@ panel can reuse the same player for build preview.
 
 - [ ] **P2-FE-14 — Preview mode for the admin panel**
   - **Do:** Let the player accept a ready-made preview frame source issued by the backend (a short-lived
-    URL on the preview host) instead of building the public URL, and expose a debug event log. Export
+    URL on the preview host, with the token in its path) instead of building the public URL, and expose a debug event log. Export
     everything the admin panel needs from the package index.
   - **Where:** `packages/game-adapters/src/player/`, `packages/game-adapters/src/index.ts`.
   - **Depends on:** P2-FE-10; backend preview URL design.
@@ -264,3 +265,4 @@ panel can reuse the same player for build preview.
 | 2026-12-05 | P2-FE-04 also adds the game domain to the CSP `frame-src`, which P1-FE-10 left at `'none'`. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so the external part of P2-FE-15 is no longer blocked. |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Paths fit the code. Screenshot baselines are the ones Playwright's own Chromium draws in CI ([../testing.md](../testing.md)); `Permissions-Policy` no longer names `browsing-topics`, and features a game iframe may be granted must stay out of it. The P2-PL-01 review still runs at phase start. |
+| 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-FE-04 builds the game URL from `GAME_DOMAIN_PROTOCOL` and `GAME_DOMAIN` (locally `http://{gameKey}.games.localhost:8080`), not a fixed `https://`. The preview source from the API carries its token in the path (P2-BE-19). The Phaser and HTML5 Canvas examples of P2-FE-12 are the real builds for those engines. |

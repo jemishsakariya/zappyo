@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-06 |
 
 ## Goal
 
@@ -66,8 +66,9 @@ it — all without touching code. Categories, tags and the media library are man
 
 - [ ] **P2-AD-04 — Rich-text editor and viewer**
   - **Do:** Build `RichTextField` on TipTap with the fixed toolbar (headings, bold, italic, lists, link,
-    image from the media library, table as an option) and the single sanitised viewer. No raw HTML mode. Add
-    the ESLint rule that forbids `dangerouslySetInnerHTML` elsewhere. Load TipTap lazily.
+    image from the media library, table as an option) and the single sanitised viewer. No raw HTML mode. The
+    ESLint rule that forbids `dangerouslySetInnerHTML` already exists (`packages/config/eslint/react.js`):
+    add the viewer file to its allowed list and nothing else. Load TipTap lazily.
   - **Where:** `components/rich-text/`
   - **Depends on:** P2-AD-03
   - **Done when:** content written in the editor round-trips through the API and renders in the viewer.
@@ -187,7 +188,8 @@ it — all without touching code. Categories, tags and the media library are man
     limits shown first, progress with speed and time left, Pause, Resume, Cancel, leave-page guard, automatic
     resume after a dropped connection.
   - **Where:** `components/upload/game-build-upload.tsx`, `features/game-builds/`
-  - **Depends on:** backend upload-session and multipart endpoints; storage CORS configured (platform step).
+  - **Depends on:** backend upload-session and multipart endpoints; storage CORS configured (P2-PL-03).
+    The upload screens add `STORAGE_PUBLIC_ENDPOINT` to the CSP `connect-src`.
   - **Done when:** a large ZIP uploads straight to storage, can be paused and resumed, and creates a build.
   - **Tests:** component — non-ZIP and too-large files refused before upload; cancel calls the API; guard on
     leaving. End-to-end — upload a real test build with a simulated connection drop and resume.
@@ -214,8 +216,8 @@ it — all without touching code. Categories, tags and the media library are man
     Delete.
 
 - [ ] **P2-AD-19 — Private preview**
-  - **Do:** Build the preview screen: fetch a preview token, render the sandboxed frame on the preview
-    address through the shared game player, device switcher, fullscreen, reload, token refresh, player event
+  - **Do:** Build the preview screen: fetch a preview URL (the token is in its path, P2-BE-19), render the
+    sandboxed frame on the preview address through the shared game player, device switcher, fullscreen, reload, token refresh, player event
     panel, "Private preview" banner. Allow the frame source in the CSP for this route only.
   - **Where:** `features/game-builds/components/game-preview-frame.tsx`,
     `app/(panel)/games/[gameId]/builds/[buildId]/preview/`
@@ -304,7 +306,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-AD-24 (engine scenarios 3–5, 13, 14) | Real Unity WebGL, Phaser and HTML5 Canvas builds from the owner | 2026-12-04 |
+| P2-AD-24 (Unity scenarios 3–5) | A real Unity WebGL build from the owner. Scenarios 13 and 14 use the Phaser and HTML5 Canvas games we make (P2-FE-12). | 2026-12-04 |
 
 ## Change log
 
@@ -314,3 +316,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: AD-0006 accepted; only the production game domain is still open. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: games are served under `play.zappyo.games` (decision 0016), so P2-AD-19 is no longer blocked and its test also covers a request from the previewed game to the admin API; embedding permission for the external sites is confirmed, so scenario 15 is no longer blocked. |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The scenarios' folder is `tests/e2e/scenarios/` (P1-PL-10), and the role matrix lives in `apps/admin/tests/`. Test admins have two-factor off unless a test asks for it (decision 0019). The P2-PL-01 review still runs at phase start. |
+| 2026-12-06 | Reviewed at phase start (P2-PL-01). The `dangerouslySetInnerHTML` lint rule already exists (`packages/config/eslint/react.js`): P2-AD-04 adds the viewer to its allowed files. The storage CORS rule is set in P2-PL-03; upload screens add `STORAGE_PUBLIC_ENDPOINT` to `connect-src`, and the preview route adds the preview hosts to `frame-src`, as `lib/security-headers.ts` already notes. The preview URL comes from the API with its token in the path (P2-BE-19). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so only the Unity scenarios wait for the owner. |

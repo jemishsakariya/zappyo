@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-06 |
 
 ## Goal
 
@@ -78,8 +78,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 - [ ] **P2-BE-05 — Upload sessions (ZIP and single file)**
   - **Do:** Create, status, sign parts, complete, abort. Limits read from the `uploads` settings group (add
-    the group). Session bound to its owner and target. Size and checksum verified on complete.
-  - **Where:** `apps/api/src/modules/uploads/`, `packages/validation/src/settings/uploads.ts`.
+    the group). Session bound to its owner and target. Size and checksum verified on complete. Signed URLs
+    are made for the address browsers reach storage at, a new variable `STORAGE_PUBLIC_ENDPOINT` (locally
+    `http://localhost:3900`; the API itself may use an internal `STORAGE_ENDPOINT`, as in Docker). Parts are
+    at most 64 MB, under Cloudflare's request size limit.
+  - **Where:** `apps/api/src/modules/uploads/`, `packages/validation/src/settings/settings.schemas.ts` (the
+    `uploads` group), `packages/storage/src/` (signing with the public endpoint).
   - **Depends on:** P1-BE-22, P1-BE-21, P2-BE-02.
   - **Done when:** a browser client can upload a large file in parts straight to quarantine and resume it.
   - **Tests:** integration against Garage — full multipart round trip; resume lists uploaded parts; declared
@@ -133,6 +137,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 - [ ] **P2-BE-10 — Archive safety checks**
   - **Do:** Read the ZIP directory without extracting and apply every "before extracting" rule in
     [../game-pipeline.md](../game-pipeline.md) section 6. Export the path-normalising function for reuse.
+    No ZIP library is in [../../tech-stack.md](../../tech-stack.md) yet: choose one that reads the central
+    directory and streams entries (for example yauzl) and record it in a decision.
   - **Where:** `apps/worker/src/game-processing/zip-safety/`.
   - **Depends on:** P2-PL-02 (fixtures).
   - **Done when:** each rule returns a specific error code.
@@ -223,14 +229,16 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 - [ ] **P2-BE-19 — Game-origin check and private preview**
   - **Do:** `GET /internal/game-origin-check` (gate plus per-game headers from Redis),
-    `POST …/preview-token`, `GET /internal/preview-check` with the token and the host-scoped preview cookie.
-    Shared-secret check on `/internal/*`. Test the preview cookie inside an iframe in Chrome, Firefox and
-    Safari and record the outcome in BE-0007; switch to the fallback if needed.
+    `POST …/preview-token` (returns the preview URL), `GET /internal/preview-check`. The token travels in
+    the URL path, `preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…`, so the game's relative asset
+    URLs carry it without a cookie (BE-0007, updated 2026-12-06). Preview responses send
+    `Referrer-Policy: no-referrer` so the token does not leak to other hosts. Shared-secret check on
+    `/internal/*`. Prove in Chromium, Firefox and WebKit that a preview plays inside the admin's iframe.
   - **Where:** `apps/api/src/modules/game-builds/preview.*`, `origin-check.*`; proxy config with P2-PL-03.
   - **Depends on:** P2-BE-17, P2-PL-03, P1-BE-10.
   - **Done when:** a `READY` draft build opens only with a valid token, and never on the published host.
   - **Tests:** unit — CSP builder from a network allowlist; token sign and verify. Integration — valid token
-    passes; expired, wrong build, wrong host and tampered tokens fail; a draft build on the published host is
+    passes; expired, wrong build, wrong host, wrong path position and tampered tokens fail; a draft build on the published host is
     `404`; a disabled game's HTML is refused; headers include isolation only when the option is on; requests
     without the internal secret are refused.
 
@@ -340,7 +348,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-BE-26 | Real builds from the owner: Unity WebGL (each compression mode), Phaser, HTML5 Canvas, Godot, Construct. Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
+| P2-BE-26 (Unity, Godot, Construct) | Real builds from the owner: Unity WebGL (each compression mode), Godot, Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
 
 ## Change log
 
@@ -349,3 +357,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so P2-BE-22 is no longer blocked; the automatic header check still runs. |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The paths fit the code: new jobs are `defineJob` definitions registered in `apps/worker/src/jobs.ts`, in folders beside `maintenance/`; settings groups go in `packages/validation/src/settings/`. The coverage line in the definition of done now names the config files that enforce it. The P2-PL-01 review still runs at phase start. |
+| 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-BE-05: the `uploads` settings group goes in `settings.schemas.ts` (one file holds every group); signed URLs use the new `STORAGE_PUBLIC_ENDPOINT`; parts stay under Cloudflare's request size limit. P2-BE-10 records the ZIP library in a decision (none is in tech-stack.md). P2-BE-19 carries the preview token in the URL path (BE-0007 updated). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so P2-BE-26 waits for the owner only for Unity, Godot and Construct. |

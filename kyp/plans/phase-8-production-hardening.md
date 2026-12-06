@@ -82,7 +82,9 @@ the launch checklist is complete.
 - [ ] **P8-PL-04 — Production Compose stack and proxy**
   - **Do:** Write `docker-compose.prod.yml` with resource limits, restart policies, health checks,
     read-only file systems where possible and private networking for the data stores. Write the production
-    proxy config for all host types with TLS, the game header table and the security headers.
+    proxy config for all host types with TLS, the game header table and the security headers, including
+    the upload host for browser uploads to storage (`STORAGE_PUBLIC_ENDPOINT`, added in P2-PL-01) and the
+    quarantine bucket's CORS rule for the production origins.
   - **Where:** `docker-compose.prod.yml`, `infrastructure/proxy/`.
   - **Depends on:** P8-PL-03.
   - **Done when:** the stack runs on staging and every host type answers correctly.
@@ -222,5 +224,6 @@ the launch checklist is complete.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: hosting is decided after the build; Gmail for email; policy text is written by the team. |
-| 2026-12-05 | P8-PL-11 also adds the nightly CI run and the website's own tests on the other browsers (found missing in the Phase 1 review, P1-PL-11). |
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: games under `play.zappyo.games` (decision 0016) — certificate, protection tests and the Public Suffix List application added; the professional legal review is decided and booked in P8-PL-02. |
+| 2026-12-05 | P8-PL-11 also adds the nightly CI run and the website's own tests on the other browsers (found missing in the Phase 1 review, P1-PL-11). |
+| 2026-12-06 | P8-PL-04 also sets up the upload host for browser uploads (found in the Phase 2 review, P2-PL-01). |

@@ -30,6 +30,7 @@ records.
 | Variable | What it holds | Example (local development) |
 |---|---|---|
 | `STORAGE_ENDPOINT` | Address of the S3-compatible API | `http://localhost:3900` |
+| `STORAGE_PUBLIC_ENDPOINT` | Address browsers use for signed upload URLs; differs from `STORAGE_ENDPOINT` when the API reaches storage on an internal address (Docker, production). Added by P2-BE-05; production uses the upload host of [../deployment.md](../deployment.md) section 4 | `http://localhost:3900` |
 | `STORAGE_REGION` | Region name the provider expects | `garage` |
 | `STORAGE_ACCESS_KEY_ID` | Access key id. Each app (API, worker, proxy) gets its own key | — |
 | `STORAGE_SECRET_ACCESS_KEY` | Secret for that key. Never committed, never logged | — |

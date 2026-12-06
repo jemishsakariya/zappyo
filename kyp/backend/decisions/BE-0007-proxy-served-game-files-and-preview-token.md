@@ -32,9 +32,10 @@ games only.
    briefly. Other file types skip this call.
 4. **Previews use a separate host and a signed token.** Draft builds are served only on
    `preview-{gameKey}.<GAME_DOMAIN>`. For every request there, the proxy calls `GET /internal/preview-check`.
-   The first request carries a short-lived signed token (issued to an admin with `games.preview`); the check
-   then sets a short-lived cookie scoped to that preview host so the game's own asset requests pass. Preview
-   responses are `no-store` and bypass the CDN cache.
+   The short-lived signed token (issued to an admin with `games.preview`) is the first segment of the
+   path, `/{token}/{buildId}/<path>`, so the game's own relative asset requests carry it without a cookie
+   (changed 2026-12-06, see Consequences). Preview responses are `no-store`, send
+   `Referrer-Policy: no-referrer`, and bypass the CDN cache.
 5. **Admin and player cookies never exist on the game domain.**
 
 ## Why
@@ -76,6 +77,13 @@ games only.
   **Update 2026-12-05:** game hosts are now subdomains of the main domain
   ([decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md)), so the preview host is the same site as the admin site and this
   cookie is first-party, which browsers accept inside iframes. The three-browser test still runs.
+  **Update 2026-12-06 (P2-PL-01): the token goes in the path, not in a cookie.** Two facts made the cookie
+  unreliable: in local development and tests the admin panel (`localhost`) and the preview hosts
+  (`preview-{gameKey}.games.localhost`) are different sites, and in production they become different sites
+  again once `play.zappyo.games` is on the Public Suffix List (decision 0016, P8-PL-09). In both cases the
+  cookie is third-party inside the admin's iframe, which Safari and Firefox block. The path token works the
+  same everywhere. A game can read its own URL and so its token, but the token only opens the preview of
+  that one build, which the game already is; it expires in minutes and names one admin.
 - Cross-origin isolation must also be tested with a real threaded build before it is offered.
 
 ## When to revisit
