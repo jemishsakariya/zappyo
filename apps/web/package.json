@@ -22,6 +22,7 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "catalog:",
     "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@zappyo/game-adapters": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "lucide-react": "catalog:",
@@ -44,7 +45,6 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@zappyo/config": "workspace:*",
-    "@zappyo/game-adapters": "workspace:*",
     "@zappyo/game-sdk": "workspace:*",
     "esbuild": "catalog:",
     "eslint": "catalog:",

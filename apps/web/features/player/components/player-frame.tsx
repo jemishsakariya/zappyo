@@ -1,0 +1,41 @@
+'use client';
+
+import {
+  GamePlayerStage,
+  useGamePlayer,
+  type FrameHosting,
+  type PlayableGame,
+} from '@zappyo/game-adapters';
+import type { JSX } from 'react';
+
+import { PlayerActionBar } from './player-action-bar';
+
+export type PlayerFrameProps = {
+  game: PlayableGame;
+  /** Where hosted games live, from the server's configuration. */
+  hosting: FrameHosting;
+};
+
+/**
+ * The game page's player (kyp/frontend/ui-ux-design-system.md, `PlayerFrame`): the stage on top, the action
+ * bar below, both driven by one player. The game's frame exists only after Play (game-player.md section 1).
+ * Problems that stop the game show on the stage's error screen; the website has no error reporting yet
+ * (decision 0011), so they are not sent anywhere.
+ */
+export function PlayerFrame({ game, hosting }: PlayerFrameProps): JSX.Element {
+  const player = useGamePlayer({ game, hosting });
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-surf">
+      <GamePlayerStage player={player} />
+      <PlayerActionBar
+        title={game.title}
+        iconUrl={game.iconUrl}
+        canRestart={player.canRestart}
+        onRestart={player.restart}
+        canFullscreen={player.canFullscreen}
+        isFullscreen={player.fullscreen.mode !== 'off'}
+        onToggleFullscreen={player.fullscreen.toggle}
+      />
+    </div>
+  );
+}

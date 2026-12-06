@@ -102,12 +102,12 @@ release and nightly.
 | 1 | The shell renders: header, sidebar, footer; sidebar collapses and remembers; drawer on a phone (`tests/shell.spec.ts`) | 1 |
 | 2 | Theme switch changes the theme, survives a reload, and causes no flash | 1 |
 | 3 | 404 page for an unknown URL with a real 404 status | 1 |
-| 4 | A real HTML5 game: Play → loading → playing; Restart; Fullscreen and exit | 2 |
+| 4 | A real HTML5 game: Play → loading → playing; Restart; Fullscreen and exit (Play, playing and Restart on the game page: `tests/game-page.spec.ts`, P2-FE-13; the real upload and serving, and Fullscreen, in P2-FE-15) | 2 |
 | 5 | A real Phaser game and a real Unity WebGL game reach `playing` | 2 |
 | 6 | An SDK game reports progress and `game_ready`; the progress bar moves | 2 |
 | 7 | A game that never becomes ready shows the timeout state; Retry works | 2 |
 | 8 | A desktop-only game on a phone shows the unsupported state and creates no iframe | 2 |
-| 9 | No iframe exists and no request goes to the game domain before Play | 2 |
+| 9 | No iframe exists and no request goes to the game domain before Play (`tests/game-page.spec.ts`) | 2 |
 | 10 | Home shows the configured sections in the configured order | 3 |
 | 11 | Category page: games listed, sort changes the URL and order, pagination links work, page beyond the end is 404 | 3 |
 | 12 | Search: a query finds a game; an unknown query shows the empty state | 3 |

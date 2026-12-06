@@ -182,6 +182,13 @@ owner's prototype.
   - **Tests:** component — each block renders from data and hides when empty. Playwright — content is
     present with JavaScript disabled; related and popular lists link to games; a script tag in a
     description does not run; screenshot vs the prototype layout.
+  - **Plan change (P2-FE-13):** the minimal page exists (`app/(catalog)/games/[slug]/page.tsx`,
+    `services/games.service.ts`, `LazyPlayerFrame`). It is `noindex, follow` and its breadcrumb shows the
+    category as plain text; this step makes the page indexed (with its canonical URL), links the category
+    once its page exists, and moves the cache lifetime back to `CACHE_LIFETIME_SECONDS.item` when P3-BE-07
+    refreshes `game:{slug}` ([FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)).
+    Keep the page's tests in `tests/game-page.spec.ts` and `page.test.tsx` passing, changing the `noindex`
+    checks.
 
 - [ ] **P3-FE-13 — Action bar: votes, favorite and share**
   - **Do:** Complete `PlayerActionBar`: like with count, dislike, favorite, Share (Web Share API with a
@@ -192,6 +199,10 @@ owner's prototype.
   - **Done when:** every button in the prototype's action bar works for real.
   - **Tests:** component — active states and `aria-pressed`; rollback on API error; rate-limit message.
     Playwright — like, switch to dislike, remove; share copies the page URL; the vote survives reload.
+  - **Plan change (P2-FE-13):** `PlayerActionBar` already exists in `apps/web/features/player/components/`
+    with the icon, name, Restart and Fullscreen (and their tests). Add the other buttons there, or move it
+    to `features/game` if votes and favorites make it belong there, and update
+    [../folder-structure.md](../folder-structure.md).
 
 - [ ] **P3-FE-14 — Ad slot placeholders**
   - **Do:** Build the first version of `AdSlot`: label, reserved size per device from a static seed of the
@@ -294,3 +305,4 @@ owner's prototype.
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so P3-FE-18 is no longer blocked and also checks the logo, favicons and accent colour. |
 | 2026-12-05 | P3-FE-06 also adds the sidebar's category group, left out of P1-FE-11 until categories exist. |
 | 2026-12-05 | The owner replaced the logo with a second version and the theme colours now follow it (FE-0008); P3-FE-18 checks them. |
+| 2026-12-06 | Notes from P2-FE-13 on P3-FE-12 (the minimal page exists: make it indexed, link the category, the cache lifetime) and P3-FE-13 (`PlayerActionBar` already exists in `features/player`). |

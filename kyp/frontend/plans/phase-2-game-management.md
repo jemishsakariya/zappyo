@@ -609,7 +609,7 @@ panel can reuse the same player for build preview.
 
 ### Website
 
-- [ ] **P2-FE-13 — Minimal game page**
+- [x] **P2-FE-13 — Minimal game page** — Built (2026-12-06)
   - **Do:** Add the `games` service (get a game by slug with its playable data). Build
     `/games/{slug}` with only: breadcrumb, `PlayerFrame` with the player, a minimal action bar (icon, name,
     Restart, Fullscreen), title and short description. Draft, hidden or unknown slugs return 404. Load the
@@ -642,6 +642,42 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-12):** `apps/web` has `@zappyo/game-adapters` as a development dependency only
     (for the player harness test); make it a dependency when the page imports it. The page's Playwright
     tests can follow `tests/player/sdk-examples.spec.ts`.
+  - **Built (2026-12-06):**
+    - The backend resource came first, as the new step P2-BE-27 (`GET /v1/games/{slug}`,
+      [BE-0011](../../backend/decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)).
+    - `services/games.service.ts`: `getGame(slug)` gives `null` for a value that is not a slug (without
+      asking the API) and for a `404`; other errors reach the error page. Cached under `game:{slug}` for 60
+      seconds until P3-BE-07 sends refreshes.
+    - `features/game`: `toPlayableGame` (the resource's `play` with the title and images).
+      `features/player`: `PlayerFrame` (one `useGamePlayer` drives `GamePlayerStage` and the action bar),
+      `PlayerActionBar` (icon, name, Restart only while playing, Fullscreen only when allowed, with its
+      pressed state) and `LazyPlayerFrame` (`next/dynamic`, rendered on the server).
+    - `app/(catalog)/games/[slug]/page.tsx`: breadcrumb (Home, the primary category as plain text until
+      its page exists, the game), the player with `key={gameKey}`, the title as the only `h1` and the short
+      description; `notFound()` for `null`; metadata title and description, `noindex, follow`.
+    - [FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md): the one-minute
+      cache, no indexing, and the player as its own file. Measured: the page adds 1.9 KiB and the player
+      file 11.8 KiB (gzipped) to what the home page loads, 13.7 KiB against the 40 kB budget.
+    - `onProblem` is not sent anywhere: the website has no error reporting yet (decision 0011); the
+      stage shows the error screen. `onReportProblem` waits for the report dialog (Phase 6).
+    - `@zappyo/game-adapters` is now a dependency of `apps/web`.
+  - **Tests (built):**
+    - Unit and component (11): `games.service.test.ts` (4: the server cache, `404` as `null`, no call for
+      a value that is not a slug, other errors thrown), `playable-game.test.ts` (2), `player-action-bar.test.tsx`
+      (5), `player-frame.test.tsx` (1: the bar calls the player's Restart and Fullscreen), `page.test.tsx`
+      (2: metadata, `noindex` even where indexing is on, nothing for a missing game).
+    - Playwright `tests/game-page.spec.ts` (3, on desktop and phone Chromium): unknown slug and a value that
+      is not a slug answer `404`; a draft answers `404`, then published and refreshed it shows the
+      breadcrumb, title, description, Play, a disabled Restart, its title and `noindex`, and no iframe; Play
+      creates the frame at `http://{gameKey}.{GAME_DOMAIN}/{buildId}/index.html` (answered by the test with
+      the Canvas SDK example), the game reaches its ready screen, Restart loads it again, no page error. The
+      game is made with SQL (`tests/support/game-state.ts`) until the admin screens exist.
+    - Mutation check: 13 hand-made changes (the slug check, `404` handling, the tag, the lifetime, Restart's
+      disabled state, Fullscreen shown and its label, both action bar wires, the icon, `notFound()`, the
+      page's `noindex`, the category in the breadcrumb); all 13 fail a test (the `noindex` one only after
+      the page metadata test was added, since every test environment is `noindex` anyway).
+    - Full website Playwright run on desktop and phone Chromium: 84 passed; the two phone gallery
+      screenshots differ by 2% of pixels on this machine with or without this change (they pass in CI).
 
 ### Admin preview support
 
@@ -667,6 +703,10 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-10):** the debug log can use `GamePlayer`'s `onEvent` (every event with its
     snapshot), `onMessage` and `onDrop`, which exist already. The preview source replaces the frame spec
     that `createPlayerController` builds once (`view.frameSpec`).
+  - **Plan change (P2-FE-13):** the website's `PlayerFrame` (`apps/web/features/player/`) shows how one
+    `useGamePlayer` drives both `GamePlayerStage` and an action bar. The admin panel builds its own frame the
+    same way (its components may not import the website's), or uses `GamePlayer` with the debug log beside
+    it.
 
 ### Verification with real builds
 
@@ -696,6 +736,10 @@ panel can reuse the same player for build preview.
     the real controller; this step adds the upload, the processing, the game host and the real page. The
     Unity bridge (`examples/unity/`) is checked in the owner's Unity build here, and the result recorded in
     [../game-player.md](../game-player.md) section 14.
+  - **Plan change (P2-FE-13):** `apps/web/tests/game-page.spec.ts` already opens the real page and plays the
+    Canvas SDK example in it, and `apps/web/tests/support/game-state.ts` makes a published game with SQL.
+    Here the game comes from a real upload, its processing and the game host instead of the SQL rows and the
+    test's own `page.route` answers. Fullscreen on the real page is not tested yet.
 
 | Level | What is covered | Tool |
 |---|---|---|
@@ -751,3 +795,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-10 built: the GamePlayer core as a controller without React, the `useGamePlayer` hook, the stage and fullscreen ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md)). A hidden page pauses the game; open requests are refused with the messenger's new `refuseOpenRequests()`; `PlayableGame` gained the aspect ratio and images. Notes added to P2-FE-13 (how the page uses the hook; the key; the new fields) and P2-FE-14 (the debug callbacks; the frame spec); a note for P7-FE-03 (sending a running session when the tab closes). |
 | 2026-12-06 | P2-FE-11 built: `createGameSdk` (handshake, no-op mode, requests with time limits, host events) and the one-file script `zappyo-sdk.js`, bundled with esbuild and shipped inside each game build ([FE-0018](../decisions/FE-0018-sdk-script-ships-inside-each-build.md)); size limit 12 KiB gzipped (10,807 bytes measured). `fatalError` added to the public API. The worker suggests `LIFECYCLE` for builds that load the SDK. Notes added to P2-FE-12 (copy the script; `window.ZappyoGameSDK`) and P2-FE-15 (check the suggestion). |
 | 2026-12-06 | P2-FE-12 built: the Star Catcher examples (Canvas and Phaser 4, each with and without the SDK), the Unity WebGL bridge, the developer guide `packages/game-sdk/README.md`, the `example-*.zip` fixtures and a browser test that plays each example in the real player controller ([FE-0019](../decisions/FE-0019-example-games-and-their-browser-check.md)). Phaser 4.2.1 added as a development dependency of `packages/game-sdk`. Notes added to P2-FE-13 (`apps/web` dependency; the test pattern) and P2-FE-15 (the fixtures; checking the Unity bridge). |
+| 2026-12-06 | P2-FE-13 built: the minimal game page `/games/{slug}` with the player (`PlayerFrame`, `PlayerActionBar`, loaded as its own file), `getGame` cached for a minute under `game:{slug}`, `noindex` until Phase 3 ([FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)). Its public resource came first as backend step P2-BE-27. Notes added to P2-FE-14 and P2-FE-15. |

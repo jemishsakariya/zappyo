@@ -52,8 +52,9 @@ apps/web/
 ├── features/                     One folder per feature. Most code lives here.
 │   ├── home/                     Homepage sections and the section renderer
 │   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination
-│   ├── game/                     Game page: info panel, action bar, related, report dialog
-│   ├── player/                   The GamePlayer client island (uses packages/game-adapters)
+│   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
+│   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
+│   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
 │   ├── search/                   Search box and search results
 │   ├── favorites/                Favorites store, heart button, favorites page
 │   ├── recently-played/          Recently played store, continue-playing strip
@@ -82,6 +83,7 @@ apps/web/
 │   ├── api-base-url.server.ts    `#api-base-url` for server code: the private API address (config)
 │   ├── api-base-url.ts           `#api-base-url` for client code: `/api` (package.json `imports` picks)
 │   ├── settings.service.ts
+│   ├── games.service.ts          `getGame(slug)`: `GET /v1/games/{slug}` under `game:{slug}`
 │   ├── games.service.ts
 │   ├── categories.service.ts
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
@@ -99,9 +101,11 @@ apps/web/
 ├── public/                       Static files that never change (fallback icon, robots helpers)
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
+│   ├── game-page.spec.ts         The game page on the real website and API (P2-FE-13)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
-│   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`)
+│   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
+│                                 game-state.ts creates and publishes a game
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server

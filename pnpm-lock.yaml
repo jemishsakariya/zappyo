@@ -445,6 +445,9 @@ importers:
       '@fontsource-variable/jetbrains-mono':
         specifier: 'catalog:'
         version: 5.3.0
+      '@zappyo/game-adapters':
+        specifier: workspace:*
+        version: link:../../packages/game-adapters
       '@zappyo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -506,9 +509,6 @@ importers:
       '@zappyo/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@zappyo/game-adapters':
-        specifier: workspace:*
-        version: link:../../packages/game-adapters
       '@zappyo/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk

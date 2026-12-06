@@ -81,7 +81,7 @@ pages), so a missed refresh heals itself.
 |---|---|---|---|---|---|
 | `/` | Static + refresh. "Continue playing" is an island. | `home`, `games`, `categories`, `settings`, `navigation` | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
 | `/games` | Static + refresh per page and sort | `games` | Paginated published games | Yes (page 1 and following pages; sort variants canonical to the default) | 3 |
-| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}`, `games`, `ads` | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex | 2 (minimal), 3 (full) |
+| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}`, `games`, `ads` | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (the Phase 2 minimal page is not indexed, and keeps the game for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
 | `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `categories` | Category, its tags, paginated games, FAQs | Yes, when the category is indexable | 3 |
 | `/tag/{slug}` | Static + refresh per page and sort | `tag:{slug}`, `games` | Tag, paginated games | Only when the tag is marked indexable | 3 |
 | `/collection/{slug}` | Static + refresh | `collection:{slug}`, `games` | Collection, its games in order | Yes | 3 |

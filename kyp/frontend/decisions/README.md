@@ -31,6 +31,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0017](./FE-0017-player-controller-hook-and-stage.md) | The GamePlayer is a controller without React, a hook and a stage; a hidden page pauses the game | Accepted |
 | [FE-0018](./FE-0018-sdk-script-ships-inside-each-build.md) | The SDK script is one file built with esbuild (`zappyo-sdk.js`) and ships inside each game build | Accepted |
 | [FE-0019](./FE-0019-example-games-and-their-browser-check.md) | The SDK examples are plain-script games built by copying, with Phaser 4, and run in the real player in a browser test | Accepted |
+| [FE-0020](./FE-0020-minimal-game-page-cache-index-and-player-loading.md) | The minimal game page: a one-minute cache until the API sends refreshes, no indexing, and the player in its own file | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

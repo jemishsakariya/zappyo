@@ -77,7 +77,9 @@ to build next. Code and `kyp` must always tell the same story.
 > A developer guide and four small example games (plain HTML5 Canvas and Phaser, each with and without the
 > SDK), plus a bridge for Unity games, show how to use it; each example is played in the real player in an
 > automatic browser test (P2-FE-12). The API now gives a published game to the public site, with what the
-> player needs to play it (P2-BE-27). The player is not on a page yet: the game page comes next (P2-FE-13).
+> player needs to play it (P2-BE-27). A published game now has its own page on the website, `/games/{slug}`:
+> its name, short description and the player, with Restart and Fullscreen below it; it is hidden from
+> search engines until the full page comes in Phase 3, and a change shows within a minute (P2-FE-13).
 
 ---
 

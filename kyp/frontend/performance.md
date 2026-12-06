@@ -79,7 +79,7 @@ Vitals. We track it on its own as "game load duration".
 | First-load JavaScript shared by all pages (framework + shell islands) | 110 kB or less |
 | Extra JavaScript for a list page or the home page | 30 kB or less |
 | Extra JavaScript for the game page **before** Play | 40 kB or less |
-| The player core, loaded on Play | Loaded on demand, not counted above |
+| The player core, loaded on Play | Loaded on demand, not counted above. As built (P2-FE-13): its own file, loaded with the game page and rendered on the server; the game page needs 13.7 KiB more than the home page with it, so it is counted in the 40 kB ([FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) |
 | Ad and consent scripts | Third-party; loaded after the page is interactive and only with consent |
 
 Budgets are checked in CI from Phase 8 (a build that goes over fails). Before that, the bundle report is
