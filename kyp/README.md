@@ -23,9 +23,10 @@ to build next. Code and `kyp` must always tell the same story.
 > P2-BE-04), game ZIP uploads go straight to quarantine and become queued builds (P2-BE-05), and the
 > media library turns uploaded images into WebP and AVIF variants in the worker (P2-BE-07); rich text is
 > sanitised on save (P2-BE-08), and the games module creates, edits, copies and bins games with their
-> categories, tags, media and runtime configuration (P2-BE-09). Next are the pipeline building blocks in
-> the worker (P2-BE-10 to P2-BE-16; folder uploads, P2-BE-06, follow the shared path rules of P2-BE-10),
-> then the rest of the backend, website and admin steps.
+> categories, tags, media and runtime configuration (P2-BE-09). In the worker, the archive check refuses
+> unsafe ZIPs before anything is extracted, with build path rules shared with the API (P2-BE-10). Next are
+> the other pipeline building blocks (P2-BE-11 to P2-BE-16) and folder uploads (P2-BE-06), then the rest of
+> the backend, website and admin steps.
 
 ---
 

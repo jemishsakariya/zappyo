@@ -40,7 +40,7 @@ export const CalendarDateSchema = z.iso.date();
 /**
  * A file's path inside a build, as the admin or the browser gives it: `/`-separated, relative, without
  * `.` or `..` segments, backslashes, control characters or empty segments. The full safety rules (length per
- * segment, depth, case-insensitive duplicates) are the shared path function of P2-BE-10.
+ * segment, depth, case-insensitive duplicates) are `normaliseBuildPath` in `game-builds/build-paths.ts`.
  */
 export const RelativeFilePathSchema = z
   .string()

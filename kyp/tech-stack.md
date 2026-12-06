@@ -26,7 +26,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | CDN / firewall | Cloudflare | | Sits in front of every domain. Caches game files so our server is not serving every download, and handles bot and DDoS protection |
 | Local storage for development | Garage in Docker | | The same storage we run in production, on the developer's machine |
 | Authentication | Sessions we build ourselves: argon2id passwords, HTTP-only cookies, optional TOTP two-factor for admins (decision 0019) | | Matches the spec's security requirements. No SaaS login service for admins |
-| Malware scanning | ClamAV in the worker + our own ZIP checks | | Checks paths, ZIP bombs, symlinks and suspicious scripts |
+| Malware scanning | ClamAV in the worker + our own ZIP checks | ZIP checks read archives with yauzl 3.4 (P2-BE-10) | Checks paths, ZIP bombs, symlinks and suspicious scripts |
 | Image processing | sharp | 0.35 (installed in the worker, P2-BE-07) | Thumbnails in WebP and AVIF |
 | Rich text editor | TipTap + DOMPurify or sanitize-html | sanitize-html 2.18 on the server (P2-BE-08) | For blog posts, website pages and game descriptions |
 | Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | | For game lists, drag-and-drop sorting and the dashboard |
@@ -96,6 +96,7 @@ new decision record.
 | tsx | Running TypeScript developer scripts (never used by apps at runtime) | [decisions/0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md) | Phase 1 |
 | gitleaks | Secret scan of the Git history in CI | [decisions/0020](./decisions/0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md) | Phase 1 |
 | `pnpm audit` | Dependency audit in CI (high and critical fail the build) | [decisions/0020](./decisions/0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md) | Phase 1 |
+| yauzl | Reading game ZIP archives in the worker: the central directory first, then one entry at a time | [backend/decisions/BE-0009](./backend/decisions/BE-0009-yauzl-for-reading-game-archives.md) | Phase 2 |
 
 ## Version rules
 

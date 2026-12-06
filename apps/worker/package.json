@@ -27,12 +27,15 @@
     "nodemailer": "catalog:",
     "pino": "catalog:",
     "sharp": "catalog:",
+    "yauzl": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/yauzl": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zappyo/config": "workspace:*",
+    "@zappyo/test-fixtures": "workspace:*",
     "eslint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

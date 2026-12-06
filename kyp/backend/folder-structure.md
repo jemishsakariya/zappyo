@@ -122,7 +122,7 @@ apps/worker/
 │   ├── game-processing/
 │   │   ├── process-build.job.ts            The staged build-processing job
 │   │   ├── stages/                         One file per stage (download, scan, validate, extract, detect, store, finalize)
-│   │   ├── zip-safety/                     ZIP checks (path traversal, zip bomb, symlinks, limits)
+│   │   ├── zip-safety/                     ZIP checks before extracting (archive-check.ts; path rules from @zappyo/validation)
 │   │   ├── engine-detection/               One detector per engine + a registry
 │   │   ├── content-headers/                MIME map, Content-Encoding detection, per-game header builder
 │   │   ├── apply-build-headers.job.ts
@@ -213,7 +213,7 @@ packages/validation/
 │   │   ├── games.schemas.ts       AdminGameSchema, CreateGameBodySchema, UpdateGameBodySchema, ListGamesQuerySchema, …
 │   │   ├── runtime-config.schemas.ts  Runtime config with its allowlists
 │   │   └── games.schemas.test.ts
-│   ├── game-builds/               Build shapes, build error codes, the proxy's internal check headers
+│   ├── game-builds/               Build shapes, build error codes, the proxy's internal check headers, build path rules (build-paths.ts)
 │   ├── …                          One folder per API module, same names as apps/api/src/modules
 │   ├── permissions/               PERMISSIONS, SYSTEM_ROLES, PermissionKey: the one permission list
 │   ├── jobs/                      Job payload schemas, one file per queue

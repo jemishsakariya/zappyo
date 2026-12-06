@@ -170,6 +170,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-05):** remove the `422` refusal of `FOLDER` in `uploads.service.ts` `create`, and
     give folder sessions their own `signParts`, `get` (`uploadedFiles`) and `complete` branches; the
     completed upload creates the build the same way as a ZIP (`createQueuedBuild`).
+  - **Plan change (P2-BE-10):** the shared path function is `normaliseBuildPath` in `@zappyo/validation`
+    (`game-builds/build-paths.ts`); compare manifest paths with `buildPathKey`, so `a.js` and `A.js` are one
+    path, as in a ZIP. `RelativeFilePathSchema` stays the first, simpler filter.
 
 - [x] **P2-BE-07 — Media library and image processing** — Built (2026-12-06)
   - **Do:** Media endpoints; upload purpose `MEDIA`; `process-image` job (verify real image, strip metadata,
@@ -274,7 +277,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Pipeline building blocks (worker)
 
-- [ ] **P2-BE-10 — Archive safety checks**
+- [x] **P2-BE-10 — Archive safety checks** — Built (2026-12-06)
   - **Do:** Read the ZIP directory without extracting and apply every "before extracting" rule in
     [../game-pipeline.md](../game-pipeline.md) section 6. Export the path-normalising function for reuse.
     No ZIP library is in [../../tech-stack.md](../../tech-stack.md) yet: choose one that reads the central
@@ -285,6 +288,19 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** unit — one test per rule using the `evil-*` and `broken-*` fixtures: traversal, absolute
     path, backslash path, symlink, zip bomb ratio, too many files, duplicate paths, encrypted, truncated,
     not a ZIP; a good archive passes.
+  - **Built (2026-12-06):** yauzl 3.4 reads the archive
+    ([../decisions/BE-0009-yauzl-for-reading-game-archives.md](../decisions/BE-0009-yauzl-for-reading-game-archives.md)).
+    `checkArchive(path, limits)` in `zip-safety/archive-check.ts` returns `{ ok: true, fileCount,
+    declaredBytes }` or `{ ok: false, code, message }` with a readable message naming the entry. The path
+    rules are shared with the API: `normaliseBuildPath`, `buildPathKey`, `parentFoldersOf`, `isOsLeftover`
+    and `isArchiveFile` in `packages/validation/src/game-builds/build-paths.ts` (no Node.js APIs);
+    `decodeEntryName` and `resolveInside` stay in the worker (`zip-safety/archive-paths.ts`). Additions to
+    section 6, now written there: the ratio rule applies from 1 MB, names must be UTF-8, only "store" and
+    "deflate" are read, a name used as both a file and a folder is refused, a repeated folder entry is
+    allowed, and an archive with no files (OS leftovers aside) is `INVALID_ARCHIVE`. Tests: 45 unit tests of
+    `checkArchive` over every `evil-*` and `broken-*` fixture the check owns plus made-up archives (sizes,
+    ratios, multi-disk, compression method, non-UTF-8 names), 6 of the worker path helpers, and 31 in
+    `@zappyo/validation` for the path rules.
 
 - [ ] **P2-BE-11 — Safe extraction**
   - **Do:** Stream each entry into the job's temp folder, counting real bytes and stopping at the limits.
@@ -294,6 +310,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** nothing can be written outside the temp folder and limits hold even when the ZIP lies.
   - **Tests:** unit — `evil-lying-sizes.zip` stops at the limit; nested root is stripped; `__MACOSX` is
     skipped and logged; every extracted path is inside the temp folder.
+  - **Plan change (P2-BE-10):** run `checkArchive` first, then open the archive with yauzl the same way
+    (`decodeStrings: false`) and build each target with `decodeEntryName`, `normaliseBuildPath` and
+    `resolveInside`; skip what `isOsLeftover` names. The directory check does not compare sizes
+    (`validateEntrySizes: false`), so counting real bytes here is the only size guard against a lying entry.
 
 - [ ] **P2-BE-12 — File checks and script heuristics**
   - **Do:** Forbidden extensions, executable magic bytes, unknown-type listing, advisory script heuristics
@@ -370,6 +390,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-05):** completing an upload saves the build `QUEUED` even when its
     `process-build` job could not be added (Redis down). Add a sweep to a maintenance job that queues
     again every `QUEUED` build older than a few minutes, with a test.
+  - **Plan change (P2-BE-10):** an `ARCHIVE_CHECK` refusal is `FAILED` when its code is `INVALID_ARCHIVE`
+    and `REJECTED` otherwise, matching the fixture catalogue; save `checkArchive`'s message as the build's
+    `error_message`. The limits come from the `uploads` settings group.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -547,3 +570,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-08 built: the rich-text sanitiser on sanitize-html, used by the categories service. Note added to P2-BE-09 (sanitise the five game HTML fields) and to Phase 4 P4-BE-02 (the trusted link hosts). |
 | 2026-12-06 | P2-BE-09 built: the games module (table, create, edit, bin, duplicate, media roles, runtime config) with seven `games.*` audit actions. Notes added to P2-BE-21 (recount and lock on publish), P2-BE-22 (a copy's external URL is unchecked), P2-BE-24 (bulk delete and set category reuse the service) and Phase 4 P4-BE-03 (the game slug hook). |
 | 2026-12-06 | CI caught a slow unit test after P2-BE-07: the pixel-bomb case encoded a real 100-megapixel PNG and passed 5 s on the CI runner. The test now patches a small PNG's header to claim the size, and `processImage` refuses an image above 40 megapixels from its header with its own message before decoding (the decoder keeps `limitInputPixels`); the image tests get 20 s for AVIF encoding. |
+| 2026-12-06 | P2-BE-10 built: the archive check in the worker with yauzl (decision BE-0009) and the build path rules in `@zappyo/validation`, shared with folder uploads. Section 6 of game-pipeline.md now states the details the code settled (ratio from 1 MB, UTF-8 names, store and deflate only, file and folder clashes, empty archives). Notes added to P2-BE-06, P2-BE-11 and P2-BE-17. |

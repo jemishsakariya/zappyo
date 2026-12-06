@@ -127,18 +127,26 @@ All limits are settings. Defaults are in brackets. Every check has a unit test w
 
 **Before extracting (`ARCHIVE_CHECK`)**
 
-| Check | Rule |
-|---|---|
-| Valid archive | Must be a readable ZIP. Encrypted, multi-disk and password-protected archives are refused. |
-| Entry count | At most the file-count limit (20,000). |
-| Declared total size | Sum of uncompressed sizes at most the extracted-size limit (2 GB). |
-| Declared single file size | At most the single-file limit (500 MB). |
-| Compression ratio | Whole-archive ratio and per-entry ratio at most 100:1. Higher is treated as a ZIP bomb. |
-| Path traversal | Refuse absolute paths, drive letters, `..` segments, backslashes used as separators, and any path that leaves the target folder after normalising. |
-| Path sanity | No control characters or NUL. Segment at most 255 bytes, full path at most 1,024, depth at most 20. |
-| Duplicate paths | Two entries that normalise to the same path (also case-insensitively) are refused. |
-| Symlinks and special files | Symbolic links, hard links, devices and sockets are refused. We read the Unix mode bits of each entry. |
-| Nested archives | Never extracted. A build whose only content is another archive is refused. |
+`checkArchive` in `apps/worker/src/game-processing/zip-safety/` reads only the central directory, with yauzl
+([decision BE-0009](./decisions/BE-0009-yauzl-for-reading-game-archives.md)). The first rule that fails ends
+the check with its error code and a message that names the entry. The path rules are one shared function,
+`normaliseBuildPath` in `@zappyo/validation` (`game-builds/build-paths.ts`), which the API also uses for
+folder uploads and extraction uses to build every target path.
+
+| Check | Rule | Error code |
+|---|---|---|
+| Valid archive | Must be a readable ZIP. Encrypted, multi-disk and password-protected archives are refused. Only the "store" and "deflate" compression methods are read. An archive with no files (OS leftovers aside) is refused. | `INVALID_ARCHIVE` |
+| Entry count | At most the file-count limit (20,000), folders included. Read from the end record, before any entry. | `TOO_MANY_FILES` |
+| Declared total size | Sum of uncompressed sizes at most the extracted-size limit (2 GB). | `ARCHIVE_TOO_LARGE` |
+| Declared single file size | At most the single-file limit (500 MB). | `ARCHIVE_TOO_LARGE` |
+| Compression ratio | Whole-archive ratio and per-entry ratio at most 100:1. Higher is treated as a ZIP bomb. Applies from 1 MB uncompressed: below that a high ratio cannot hurt, and small text files reach it honestly. | `ZIP_BOMB_SUSPECTED` |
+| Path traversal | Refuse absolute paths, drive letters, `..` segments, backslashes used as separators, and any path that leaves the target folder after normalising. `.` and empty segments are dropped. | `UNSAFE_PATH` |
+| Path sanity | Names must be UTF-8. No control characters (NUL, C0, DEL, C1). Segment at most 255 bytes, full path at most 1,024, depth at most 20 levels counting the file name. | `UNSAFE_PATH` |
+| Duplicate paths | Two files that normalise to the same path (also case-insensitively and in either Unicode form) are refused, and so is a name used as both a file and a folder. A folder entry listed twice is harmless and allowed. | `UNSAFE_PATH` |
+| Symlinks and special files | Symbolic links, devices, pipes and sockets are refused. We read the Unix mode bits of each entry. ZIP has no hard-link entry type, so a hard link can only arrive as an ordinary file. | `UNSAFE_PATH` |
+| Nested archives | Never extracted. A build whose only content (OS leftovers aside) is archives (`.zip`, `.rar`, `.7z`, `.tar`, `.gz` and the like) is refused. | `UNSAFE_FILE_TYPE` |
+
+An `INVALID_ARCHIVE` build ends `FAILED`; every other code here ends it `REJECTED`.
 
 **While extracting (`EXTRACT`)**
 

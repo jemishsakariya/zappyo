@@ -48,6 +48,9 @@ catalog:
   '@aws-sdk/lib-storage': 3.1185.0
   # Image processing (worker)
   sharp: 0.35.6
+  # Game archives (worker)
+  yauzl: 3.4.0
+  '@types/yauzl': 3.4.0
   # Frontend (website, admin panel, packages/ui)
   next: 16.5.0
   react: 19.3.1
