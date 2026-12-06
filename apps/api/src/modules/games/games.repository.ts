@@ -39,7 +39,14 @@ async function findDetail(database: Database, gameId: string, withDeleted: boole
     where: { id: gameId, ...(withDeleted ? {} : { deletedAt: null }) },
     include: {
       activeBuild: {
-        select: { id: true, versionNumber: true, entryPoint: true, activatedAt: true },
+        select: {
+          id: true,
+          versionNumber: true,
+          entryPoint: true,
+          activatedAt: true,
+          status: true,
+          filesDeletedAt: true,
+        },
       },
       categories: { select: { category: { select: REF_SELECT } } },
       tags: { select: { tag: { select: REF_SELECT } } },
@@ -145,6 +152,13 @@ export interface GameFields {
   contentUpdatedAt: Date | null;
 }
 
+/** The publication columns a status change writes. */
+export interface PublicationChange {
+  status: GameStatus;
+  publishedAt: Date | null;
+  scheduledPublishAt: Date | null;
+}
+
 export type GameChange = { [Field in keyof GameFields]?: GameFields[Field] | undefined };
 
 export interface GameListFilter {
@@ -221,6 +235,20 @@ export interface GamesRepository {
     categoryIds: readonly string[],
     tagIds: readonly string[],
   ): Promise<void>;
+  setPublication(
+    transaction: Transaction,
+    gameId: string,
+    change: PublicationChange,
+    now: Date,
+  ): Promise<void>;
+  setDisabled(
+    transaction: Transaction,
+    gameId: string,
+    isDisabled: boolean,
+    now: Date,
+  ): Promise<void>;
+  /** Scheduled games whose publish time has come, oldest first. Games in the bin are left out. */
+  findDueScheduled(database: Database, now: Date, limit: number): Promise<string[]>;
   softDelete(transaction: Transaction, gameId: string, now: Date): Promise<void>;
   restore(transaction: Transaction, gameId: string, now: Date): Promise<void>;
   mediaAssets(
@@ -388,6 +416,30 @@ export function createGamesRepository(): GamesRepository {
           )
           WHERE t.id = ANY(${[...tagIds]}::uuid[])`;
       }
+    },
+
+    async setPublication(transaction, gameId, change, now) {
+      await transaction.game.update({
+        where: { id: gameId },
+        data: { ...change, updatedAt: now },
+      });
+    },
+
+    async setDisabled(transaction, gameId, isDisabled, now) {
+      await transaction.game.update({
+        where: { id: gameId },
+        data: { isDisabled, updatedAt: now },
+      });
+    },
+
+    async findDueScheduled(database, now, limit) {
+      const rows = await database.game.findMany({
+        where: { status: 'SCHEDULED', scheduledPublishAt: { lte: now }, deletedAt: null },
+        orderBy: [{ scheduledPublishAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
     },
 
     async softDelete(transaction, gameId, now) {

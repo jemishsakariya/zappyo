@@ -8,8 +8,9 @@ import { z } from 'zod';
 import {
   captureEmails,
   captureLogger,
-  unusedStorage,
   unusedClamav,
+  unusedInternalApi,
+  unusedStorage,
 } from '#test/helpers/test-worker.js';
 
 import { defineJob, JobTimeoutError, type JobServices } from './define-job.js';
@@ -37,6 +38,7 @@ function services(): JobServices & { lines: Array<Record<string, unknown>> } {
     storage: unusedStorage(),
     clamav: unusedClamav(),
     tempDir: tmpdir(),
+    internalApi: unusedInternalApi(),
     now: () => new Date(),
     lines,
   };

@@ -162,7 +162,10 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
 - `/health/*` and `/internal/*` are reachable only on the private network. The proxy does not forward them
   from the internet, and the API also checks a shared secret header on `/internal/*`: `X-Internal-Secret`
   must equal `API_INTERNAL_SECRET` (at least 32 characters, required at startup), compared in constant time
-  before anything else is read. Without it the answer is `403` (P2-BE-19).
+  before anything else is read (`isInternalCaller`, `common/http/internal-caller.ts`). Without it the
+  answer is `403` (P2-BE-19). The proxy and the worker (`POST /internal/publish-scheduled`, P2-BE-21,
+  [BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)) send it; all three
+  services refuse to start without it.
 - Preview tokens are signed with a key derived from `ENCRYPTION_KEY` for that use only (`deriveSecret` in
   `common/crypto/`, label `zappyo-build-preview-token`). Rotating `ENCRYPTION_KEY` ends every open preview,
   which is harmless because they last 15 minutes. A token names one game key, one build and one admin. It is
@@ -185,8 +188,10 @@ the catalogue changes `categories.*` (created, updated, reordered, merged, delet
 updated, merged, deleted), `game_builds.*` (uploaded when an upload becomes a build, updated, retried, cancelled, activated with
 from → to), `media.*` (uploaded,
 updated, deleted) and `games.*` (created, updated, deleted, restored, duplicated, media_updated,
-runtime_config_updated). The list of
-actions is `AUDIT_ACTIONS`.
+runtime_config_updated, and the publication changes submitted_for_review, published, scheduled,
+schedule_cancelled, unpublished, archived, with the status before and after; disabled and enabled, with the
+admin's reason). The scheduled publish writes `games.published` or `games.schedule_cancelled` with no admin
+(the system). The list of actions is `AUDIT_ACTIONS`.
 
 | Always logged | Examples |
 |---|---|

@@ -112,8 +112,11 @@ The proxy does five jobs:
    send; this is what makes the emergency disable switch immediate.
 5. **Blocks internal paths:** any request from the internet to `/internal/*` on any host is refused. Those
    paths are for calls between our own containers only. The API also refuses them without
-   `X-Internal-Secret`. `API_INTERNAL_SECRET` is set on both the API and the proxy, with the same value: a
-   random string of at least 32 characters (`openssl rand -hex 32`), different in every environment.
+   `X-Internal-Secret`. `API_INTERNAL_SECRET` is set on the API, the proxy and the worker, with the same
+   value: a random string of at least 32 characters (`openssl rand -hex 32`), different in every
+   environment. Change it on all three together. The worker also needs `API_INTERNAL_URL`, the API's
+   address on the private network, for the scheduled publish
+   ([BE-0010](./backend/decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
 
 The proxy is Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)). The header table above
 is covered by an automated test (`infrastructure/proxy/test/game-headers.integration.test.ts`, P2-PL-04,
@@ -135,6 +138,7 @@ production configuration from it.
 | Preview hosts | Bypass cache |
 | Compression | Left on for HTML, CSS and JS; **off for the game domain's pre-compressed files** |
 | Firewall | Bot protection on; rate limiting on forms and login; Turnstile for public forms |
+| Emergency purge | The worker's `disable-game-origin` job purges a disabled game's HTML from the edge. It needs a Cloudflare API token limited to cache purge on the game zone; the call is added with the Cloudflare setup (until then the job logs that there is nothing to purge, and HTML expires after 60 seconds) |
 
 ## 6. Configuration and secrets
 

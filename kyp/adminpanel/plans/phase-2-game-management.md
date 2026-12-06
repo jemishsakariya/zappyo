@@ -276,6 +276,18 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-BE-02):** the backend has an emergency **Disable** and an **Enable** action
     (`POST …/disable`, `POST …/enable`, `games.publish`), each with a required reason. Offer both here, with a
     confirm dialog, and show a disabled game's state in the header.
+  - **Plan change (P2-BE-21):** the endpoints are built.
+    - **Cancel schedule** is `POST …/cancel-schedule` (`SCHEDULED` → `DRAFT`). **Schedule** on a scheduled
+      game moves its time; it is refused for a published game ("Hide it first").
+    - Offer only the actions of the status table in `kyp/backend/game-pipeline.md` section 11. **Send for
+      review** needs `games.edit`; the others need `games.publish`. An archived game offers Publish and
+      Schedule.
+    - `GET …/publish-check` answers `{ isReady, missing }` with the requirement keys; the `422` of publish
+      and schedule has the same object in `error.details`. The orientation line is green once the Game
+      configuration has been saved.
+    - A disabled game cannot be published or scheduled: `409` with "This game is disabled. Enable it before
+      publishing it." `isReady` does not include the disable switch; read `isDisabled` from the game.
+    - Every action answers the whole game (`AdminGame`); replace the cached game with it.
 
 - [ ] **P2-AD-22 — Duplicate, trash and restore**
   - **Do:** Duplicate (new draft without builds). Soft delete with Undo toast. `/games/trash` with Restore and

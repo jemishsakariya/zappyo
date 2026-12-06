@@ -71,7 +71,7 @@ The client never queues commands while Redis is down: each command fails at once
 | Public ad config | `cache:ads:config:{pageType}:{device}` | 5 minutes | Any ad provider, placement, unit, campaign or ad setting changes |
 | SEO settings and robots rules | `cache:seo` | 10 minutes | SEO settings or redirects change |
 | Redirect lookup | `cache:redirect:{pathHash}` | 10 minutes (misses too) | Any redirect changes (the whole group is cleared) |
-| Game-origin gate and headers | `origin:{gameKey}` | 5 minutes | Game disabled or enabled, runtime config saved, game published or unpublished |
+| Game-origin gate and headers | `cache:game-origin:{gameKey}` | 10 seconds (the proxy keeps the answer 5 seconds more) | Built (P2-BE-19, P2-BE-21): after every status change, disable or enable, delete or restore, saved runtime configuration, and build activation |
 | Search suggestions | `cache:search:suggest:{queryHash}` | 2 minutes | Expires only |
 | Idempotency results | `idem:{scope}:{key}` | 24 hours | Expires only |
 

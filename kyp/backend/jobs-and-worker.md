@@ -19,6 +19,7 @@ that takes jobs from BullMQ queues stored in Redis.
 | Typed producer: `createJobProducer({ redisUrl, prefix, logger }).enqueue(spec, payload, { requestId })`. `buildApp` creates one (Redis is reached on the first add) and closes it with the app | `apps/api/src/common/queues/job-producer.ts` |
 | Email outbox: `emailOutbox.send(payload, { requestId })` queues `send-email`; tests pass one that keeps the emails in memory (`testApp.emails`) | `apps/api/src/common/email/` |
 | Storage: the worker reads the same `STORAGE_*` variables as the API (checked by `@zappyo/storage`) and gives every job `storage` | `apps/worker/src/config/`, `apps/worker/src/common/define-job.ts` |
+| The API's internal routes: the worker reads `API_INTERNAL_URL` and `API_INTERNAL_SECRET` (both required) and gives every job `internalApi`, whose calls send the secret, refuse redirects and stop at 60 seconds or when the job is stopped ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)) | `apps/worker/src/common/internal-api.ts` |
 | `process-image`: `image-variants.ts` checks the real format with sharp (PNG, JPEG, WebP, AVIF, GIF; SVG and everything else refused), at most 40 megapixels, turns the image upright, drops metadata and makes WebP and AVIF at the fixed widths, never wider than the original (an animated GIF gets animated WebP only). The job stores them with `Cache-Control: public, max-age=31536000, immutable` and sets `READY` (a GIF that moves keeps kind `GIF`) or `FAILED`. `delete-media-files` deletes the asset's prefix and row, unless something uses it again | `apps/worker/src/media-processing/` |
 | `process-build`: runs the build stages of [game-pipeline.md](./game-pipeline.md) section 5 in the build's work folder under `WORKER_TEMP_DIR`, saving stage, progress and log; resumes at the saved stage; checks for shutdown and cancel between stages and file batches. Its services include the ClamAV client (`clamav`) and `tempDir` | `apps/worker/src/game-processing/` |
 | `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
@@ -82,7 +83,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 | `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | Deletes the build's prefix and manifest. Sets `files_deleted_at`. Refuses if the build is active. |
 | `check-external-url` | `{ gameId, date }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | Validates an external game URL. Updates the game's external check fields. |
 | `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file; for a safe game ZIP it also prepares a private preview build. Nothing is published. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
-| `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | After an emergency disable: purges the game's cached HTML from the CDN. |
+| `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | **Built** (P2-BE-21). After an emergency disable: purges the game's cached HTML from the CDN. No CDN is in front of the game hosts yet, so it checks that the game is still disabled and logs that there is nothing to purge; the purge call comes with the CDN. |
 
 ### Queue `media-processing`
 
@@ -127,7 +128,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 
 | Job | Payload | Job id | Attempts / backoff | What it does and updates |
 |---|---|---|---|---|
-| `publish-scheduled-content` | `{}` | repeatable | 3 / fixed 30 s | Publishes games, pages and posts whose `scheduled_publish_at` has passed. Uses the same service functions and rules as a manual publish. |
+| `publish-scheduled-content` | `{}` | repeatable | 3 / exponential from 1 min | **Built for games** (P2-BE-21). Asks the API (`POST /internal/publish-scheduled`) to publish the games, and from Phase 4 pages and posts, whose `scheduled_publish_at` has passed. The API uses the same service functions and rules as a manual publish ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)); a game no longer ready goes back to `DRAFT`. Logs only when something changed. |
 | `revalidate-web-cache` | `{ tags }` | none (each call is kept) | 8 / exponential from 2 s | Calls the website's revalidate endpoint with the tags. See [caching.md](./caching.md). |
 | `cleanup-upload-sessions` | `{}` | repeatable | 3 | Aborts and deletes expired upload sessions and their files. Deletes quarantine files past retention. |
 | `cleanup-expired-sessions` | `{}` | repeatable | 3 / exponential from 1 min | **Built.** Deletes admin sessions that ended or expired, and sign-in tokens that were used or expired, more than 30 days ago, in batches of 1,000 (at most 20 batches a run). |
@@ -167,6 +168,9 @@ Rules for repeatable jobs:
 
 ## 6. How the API adds a job
 
+- The worker never imports API code either. A job that must apply the API's own rules, such as the
+  scheduled publish, asks the API through an internal route instead
+  ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
 - The API never imports worker code. It uses the typed producer in `apps/api/src/common/queues/`:
   `jobs.enqueue(PROCESS_BUILD, { buildId }, { requestId })`, with the job's `JobSpec` from
   `@zappyo/validation`.

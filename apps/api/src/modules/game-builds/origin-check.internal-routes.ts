@@ -8,11 +8,11 @@
  * it. Any other answer, or none, makes the proxy fail closed with `503`.
  */
 import { GAME_CHECK_RESPONSE_HEADERS } from '@zappyo/validation';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply } from 'fastify';
 
-import { safeEqual } from '../../common/crypto/index.js';
 import { ForbiddenError } from '../../common/errors/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
+import { isInternalCaller } from '../../common/http/internal-caller.js';
 import type { CheckResult, OriginCheckService } from './origin-check.service.js';
 
 const REFUSED_MESSAGE = 'This file may not be served.';
@@ -26,11 +26,6 @@ export function registerOriginCheckRoutes(
   app: ZappyoApp,
   { service, internalSecret }: OriginCheckRouteDependencies,
 ): void {
-  function isFromProxy(request: FastifyRequest): boolean {
-    const secret = request.headers['x-internal-secret'];
-    return typeof secret === 'string' && safeEqual(secret, internalSecret);
-  }
-
   function answer(reply: FastifyReply, result: CheckResult): FastifyReply {
     if (!result.allowed) {
       throw new ForbiddenError('FORBIDDEN', REFUSED_MESSAGE);
@@ -50,7 +45,7 @@ export function registerOriginCheckRoutes(
   app.get('/internal/game-origin-check', {
     schema: { hide: true },
     handler: async (request, reply) => {
-      if (!isFromProxy(request)) {
+      if (!isInternalCaller(request, internalSecret)) {
         throw new ForbiddenError('FORBIDDEN', REFUSED_MESSAGE);
       }
       return answer(reply, await service.checkGameOrigin(request.headers));
@@ -60,7 +55,7 @@ export function registerOriginCheckRoutes(
   app.get('/internal/preview-check', {
     schema: { hide: true },
     handler: async (request, reply) => {
-      if (!isFromProxy(request)) {
+      if (!isInternalCaller(request, internalSecret)) {
         throw new ForbiddenError('FORBIDDEN', REFUSED_MESSAGE);
       }
       return answer(reply, await service.checkPreview(request.headers));

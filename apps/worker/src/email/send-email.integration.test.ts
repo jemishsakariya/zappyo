@@ -8,10 +8,11 @@ import { useTestDatabase } from '#test/helpers/test-database.js';
 import {
   captureEmails,
   captureLogger,
+  unusedClamav,
+  unusedInternalApi,
   unusedStorage,
   useTestQueues,
   waitForState,
-  unusedClamav,
 } from '#test/helpers/test-worker.js';
 
 import { sendEmailJob } from './send-email.job.js';
@@ -44,6 +45,7 @@ describe('send-email', () => {
         storage: unusedStorage(),
         clamav: unusedClamav(),
         tempDir: tmpdir(),
+        internalApi: unusedInternalApi(),
         now: () => new Date(),
       },
       jobs: [sendEmailJob],
@@ -98,6 +100,7 @@ describe('send-email', () => {
         storage: unusedStorage(),
         clamav: unusedClamav(),
         tempDir: tmpdir(),
+        internalApi: unusedInternalApi(),
         now: () => new Date(),
       },
       new AbortController().signal,

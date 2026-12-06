@@ -57,6 +57,15 @@ const EnvironmentSchema = z.object({
   /** The ClamAV daemon. Required: builds are never processed without a malware scan. */
   CLAMAV_HOST: z.string({ error: 'is required' }).min(1, 'is required'),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
+  /** How the worker reaches the API's `/internal/*` routes (decision BE-0010). */
+  API_INTERNAL_URL: z
+    .string({ error: 'is required' })
+    .regex(
+      /^https?:\/\/[^/]+\/?$/,
+      'must be an http:// or https:// origin, for example http://localhost:4000',
+    ),
+  /** Sent with every internal call. The same value as the API's. */
+  API_INTERNAL_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
   /** Where builds are downloaded and extracted while they are processed. A private, local folder. */
   WORKER_TEMP_DIR: optional(z.string().min(1)),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
@@ -78,6 +87,8 @@ export interface Config {
   readonly clamav: { readonly host: string; readonly port: number };
   /** The folder for build work folders (`WORKER_TEMP_DIR`, else `zappyo-worker` in the system temp). */
   readonly tempDir: string;
+  /** The API's `/internal/*` routes (`API_INTERNAL_URL`, `API_INTERNAL_SECRET`). */
+  readonly internalApi: { readonly url: string; readonly secret: string };
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -144,6 +155,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     storage: storage.config,
     clamav: Object.freeze({ host: env.CLAMAV_HOST, port: env.CLAMAV_PORT }),
     tempDir: env.WORKER_TEMP_DIR ?? join(tmpdir(), 'zappyo-worker'),
+    internalApi: Object.freeze({ url: env.API_INTERNAL_URL, secret: env.API_INTERNAL_SECRET }),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

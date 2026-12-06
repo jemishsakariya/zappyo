@@ -649,7 +649,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     12 of 13 mutations were caught, removing the row lock included. The survivor (`<` vs `<=` between two
     version numbers) cannot happen, because versions in a game are unique.
 
-- [ ] **P2-BE-21 — Publication workflow**
+- [x] **P2-BE-21 — Publication workflow** — Built (2026-12-06)
   - **Do:** Status transition table; publish rules (required metadata, licence confirmation, valid active
     build or valid external URL) with `publish-check`; submit for review, publish, schedule, unpublish,
     archive, emergency disable (`disable-game-origin` job); `publish-scheduled-content` repeatable job using
@@ -675,6 +675,56 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     the games module needs the cache as a dependency). This includes delete and restore, which are
     already built. Test that a disabled game's page is refused straight after `disable`, not 10 seconds
     later. A `PUT …/runtime-config` should do the same, so header changes show at once.
+  - **Built (2026-12-06):**
+    - `games.publish-rules.ts` (pure): the status table `nextStatus`, `changesPublishedState`, and
+      `findMissingPublishRequirements` over a `PublishFacts` object, in checklist order. The orientation
+      counts as set once the runtime configuration has been saved (its default is `ANY`). An archived game can
+      be published or scheduled again; scheduling a scheduled game moves its time.
+    - Service (`games.service.ts`): `publishCheck`, `changeStatus` (submit for review, publish, cancel
+      schedule, unpublish, archive), `schedule` (`400` for a time not in the future), `setDisabled`, and
+      `publishScheduled`. Each change locks the game row, checks the table (`409 INVALID_STATE_TRANSITION`
+      with a message per action), and for publish and schedule the disable switch (`409`) and the
+      requirements (`422 GAME_NOT_READY`, `details` `{ isReady: false, missing }`). One `applyStatus` writes
+      the status, keeps the first `publishedAt`, clears `scheduledPublishAt` outside `SCHEDULED`, recounts
+      the catalogue when entering or leaving `PUBLISHED`, and writes the audit entry.
+    - Routes: `GET …/publish-check`, `POST …/submit-for-review` (`games.edit`), `publish`, `schedule`,
+      `cancel-schedule` (a new route, for the admin's **Cancel schedule**), `unpublish`, `archive`,
+      `disable`, `enable` (`games.publish`). Every action answers the whole game.
+    - The game-origin cache entry is cleared after the commit of every status change, disable, enable,
+      delete, restore and runtime-configuration save. The games module now gets `cache`, `jobs`, `logger`
+      and `internalSecret`.
+    - Disable queues `disable-game-origin` (`replaceFinished`); if Redis refuses the job, the disable still
+      succeeds and a warning is logged. The worker job checks the game is still disabled and logs that no
+      CDN is configured; the purge call comes with the CDN (deployment.md section 5).
+    - Scheduled publish ([BE-0010](../decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)):
+      the worker's `publish-scheduled-content` job (every minute) calls `POST /internal/publish-scheduled`
+      with `API_INTERNAL_SECRET` through `common/internal-api.ts`; the API publishes each due game (50 a
+      run) under its row lock with the publish button's functions, as the system, or sends it back to
+      `DRAFT` with a `games.schedule_cancelled` entry when it is no longer ready or is disabled. The worker
+      now needs `API_INTERNAL_URL` and `API_INTERNAL_SECRET`. The secret check is shared as
+      `isInternalCaller` (`common/http/internal-caller.ts`).
+    - Eight audit actions: `games.submitted_for_review`, `published`, `scheduled`, `schedule_cancelled`,
+      `unpublished`, `archived`, `disabled`, `enabled`.
+  - **Tests (built):**
+    - Unit: `games.publish-rules.test.ts` (58): every allowed move of the table and every refused one,
+      each missing requirement by name, external games (`VALID` URL only, a build does not stand in), HTML
+      without visible text. Worker: `internal-api.test.ts` (secret and path sent, `403` and a wrong shape
+      fail, timeout and stop), `publish-scheduled-content.test.ts`, config (both new variables required).
+    - Integration (`publication.routes.integration.test.ts`, 20): the publish check for a new draft and a
+      ready game, a processing icon and a deleted build's files; publish with counts, audit and the cached
+      origin answer flipping at once; `422` with the list and nothing written; two publishes at once,
+      one `409` (3 rounds); publish, hide, publish keeps the first time; archive and publish again; review
+      with `games.edit` and `403` for the rest; schedule in the past `400`, not ready `422`, published
+      `409`, move and cancel; the scheduled run with a manual clock (not before the time, then published,
+      a broken and a disabled game back to `DRAFT` with their audit entries, a second run does nothing);
+      two overlapping runs publish once; the internal route needs the secret and is not in OpenAPI;
+      disable refuses the page at once, queues the job, blocks publish until enable, `409` twice; a reason is
+      required and a failing queue still disables; delete, restore and a runtime-configuration change clear
+      the cached answer. Worker integration: `disable-game-origin` for a disabled, enabled and missing game.
+    - 25 deliberate mutations of the rules, service, routes and repository: 22 caught. The three that
+      survive are second layers kept on purpose: the "due" filter of `findDueScheduled` and the recheck
+      under the lock in `publishIfDue` each cover for the other, and `scheduledPublishAt` is only ever
+      given a time by `schedule`.
 
 - [ ] **P2-BE-22 — External URL method**
   - **Do:** Safe-fetch helper (HTTPS, trusted host list setting, private-address and redirect checks,
@@ -694,6 +744,11 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     it cannot be published until its own check has run.
   - **Plan change (P2-BE-19):** an external game has no active build, so the game-origin check never
     serves anything for it. That is correct, because its pages are on the other site. Nothing to change.
+  - **Plan change (P2-BE-21):** the publish rule for a game with `integrationMethod` `EXTERNAL_URL` is
+    `externalUrl` set and `externalCheckStatus = 'VALID'` (`games.publish-rules.ts`). So `PUT
+    …/external-source` must clear `externalCheckStatus`, `externalCheckReason` and `externalCheckedAt`
+    whenever the URL changes, or an old `VALID` would cover a new address. Test that a changed URL makes
+    `publish-check` report `activeBuild` until the new check passes.
 
 ### Housekeeping and admin support
 
@@ -719,6 +774,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-20):** take the game row lock (`repository.lockGame`) before checking that a build
     is not active and setting `files_deleted_at`. An activation holds the same lock, so a build cannot be
     activated while it is being deleted, and the reverse. Test both orders.
+  - **Plan change (P2-BE-21):** a game's publish requirements need its active build `READY` with its files,
+    so deleting files of the active build stays impossible; nothing else changes here. The games module's
+    `remove` (move to the bin) does not take the row lock yet; take it there too (`lockAndLoad` in
+    `games.service.ts`), so a publish and a delete of the same game cannot interleave their recounts.
   - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
     the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
     run twice.
@@ -732,6 +791,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** integration — mixed result set; no partial write for a single game; permission per action.
   - **Plan change (P2-BE-09):** `DELETE` runs the service's `remove` per game (it recounts the catalogue);
     `SET_CATEGORY` adds the category and makes it primary through the same rules as `PATCH`.
+  - **Plan change (P2-BE-21):** `PUBLISH`, `UNPUBLISH` and `ARCHIVE` run `changeStatus` per game, each in its
+    own transaction, so a game's `422 GAME_NOT_READY` (with its `missing` list) or `409` is that game's
+    result and does not stop the others.
 
 - [ ] **P2-BE-25 — Minimal dashboard counts**
   - **Do:** `GET /v1/admin/dashboard` returning game counts by status, builds in progress and failed builds.
@@ -816,3 +878,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-18 built: the build routes (list, get, `PATCH`, retry, cancel), the job producer's `replaceFinished` option, three `game_builds.*` audit actions. api-design.md, security.md and jobs-and-worker.md updated; note added to P2-BE-20 (activation sets the game's engine). |
 | 2026-12-06 | P2-BE-19 built: `/internal/game-origin-check` and `/internal/preview-check` behind `API_INTERNAL_SECRET`, `POST …/preview-token`, the per-game header builder and the derived-key preview tokens. Three-browser proof through the real proxy (e2e scenario 5, browser side). Notes added to P2-BE-20, P2-BE-21, P2-BE-22 and P2-BE-23 (invalidate `game-origin:{gameKey}`; set `files_deleted_at` when deletion starts). |
 | 2026-12-06 | P2-BE-20 built: `POST …/activate` under a game row lock, with `game_builds.activated` audit entries, the game's engine following, the game-origin cache invalidated, and the game's `updatedAt` kept. Note added to P2-BE-23 (lock the game row before deleting a build). |
+| 2026-12-06 | P2-BE-21 built: the publication workflow (status table and publish requirements in `games.publish-rules.ts`, publish check, review, publish, schedule, a new `cancel-schedule` route, hide, archive, disable and enable), eight `games.*` audit actions, and the game-origin cache cleared after every change that affects it (also delete, restore and runtime config). The scheduled publish runs in the API, started every minute by the worker through `POST /internal/publish-scheduled` (decision BE-0010); the worker now needs `API_INTERNAL_URL` and `API_INTERNAL_SECRET`. `disable-game-origin` is built without a CDN to purge yet. Notes added to P2-BE-22 (a changed URL clears its check), P2-BE-23 (lock the game row in `remove`) and P2-BE-24 (bulk actions run `changeStatus` per game). |

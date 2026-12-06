@@ -7,6 +7,7 @@ import {
   captureEmails,
   captureLogger,
   unusedClamav,
+  unusedInternalApi,
   unusedStorage,
 } from '#test/helpers/test-worker.js';
 
@@ -37,6 +38,7 @@ async function run(): Promise<{ sessions: unknown; tokens: unknown }> {
       storage: unusedStorage(),
       clamav: unusedClamav(),
       tempDir: tmpdir(),
+      internalApi: unusedInternalApi(),
       now: () => NOW,
     },
     new AbortController().signal,

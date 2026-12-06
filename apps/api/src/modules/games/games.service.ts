@@ -16,11 +16,25 @@
  * - Media roles take `READY` assets of a fitting kind (`games.rules.ts`). Runtime configuration is
  *   replaced whole, with its own `updatedAt` (`null` while the game uses the defaults).
  * - Every change is audit-logged in its own transaction.
+ * - Publication (P2-BE-21) follows the status table and publish requirements of `games.publish-rules.ts`,
+ *   under a lock on the game row, so two publishes at once cannot both pass. Publishing and scheduling
+ *   need every requirement (`422 GAME_NOT_READY` with the missing keys) and an enabled game. The scheduled
+ *   run (`publishScheduled`, started by the worker) uses the same check: a game that is no longer ready
+ *   goes back to `DRAFT`, with an audit entry that says why.
+ * - Every change to the status, `isDisabled`, `deletedAt` or the runtime configuration clears the game's
+ *   cached game-origin answer after the commit, so its pages follow at once.
  */
-import { isUniqueConstraintError, runInTransaction, type DatabaseClient } from '@zappyo/database';
+import {
+  isUniqueConstraintError,
+  runInTransaction,
+  type DatabaseClient,
+  type Transaction,
+} from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
+import type { Logger } from 'pino';
 import { createSlug } from '@zappyo/utilities';
 import {
+  DISABLE_GAME_ORIGIN,
   GAME_SORT_FIELDS,
   MULTI_ASSET_GAME_MEDIA_ROLES,
   parseSort,
@@ -30,12 +44,16 @@ import {
   type GameMediaItem,
   type ListGamesQuery,
   type PutGameMediaBody,
+  type GameStatus,
+  type PublishCheck,
   type PutRuntimeConfigBody,
   type RuntimeConfig,
+  type ScheduledPublishResult,
+  type ScheduleGameBody,
   type UpdateGameBody,
 } from '@zappyo/validation';
 
-import type { AuditLog } from '../../common/audit/index.js';
+import type { AuditAction, AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
   BusinessRuleError,
@@ -43,10 +61,13 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../common/errors/index.js';
+import type { Cache } from '../../common/cache/cache.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
+import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
+import { gameOriginCacheName } from '../game-builds/index.js';
 import { toAdminGame, toAdminGameListItem, toRuntimeConfig } from './games.mapper.js';
 import type {
   Database,
@@ -55,6 +76,13 @@ import type {
   GameRow,
   GamesRepository,
 } from './games.repository.js';
+import {
+  changesPublishedState,
+  findMissingPublishRequirements,
+  nextStatus,
+  type PublicationAction,
+  type PublishFacts,
+} from './games.publish-rules.js';
 import {
   copySlugCandidates,
   copyTitleOf,
@@ -91,6 +119,31 @@ export interface GamesService {
     context: RequestContext,
   ): Promise<GameMediaItem[]>;
   getRuntimeConfig(gameId: string): Promise<RuntimeConfig>;
+  /** What the game still needs before it can be published. */
+  publishCheck(gameId: string): Promise<PublishCheck>;
+  /** Submit for review, publish, cancel a schedule, unpublish (hide) or archive. */
+  changeStatus(
+    actor: AdminSessionContext,
+    gameId: string,
+    action: Exclude<PublicationAction, 'schedule'>,
+    context: RequestContext,
+  ): Promise<AdminGame>;
+  schedule(
+    actor: AdminSessionContext,
+    gameId: string,
+    body: ScheduleGameBody,
+    context: RequestContext,
+  ): Promise<AdminGame>;
+  /** The emergency switch: `true` stops serving the game at once, `false` undoes it. */
+  setDisabled(
+    actor: AdminSessionContext,
+    gameId: string,
+    isDisabled: boolean,
+    reason: string,
+    context: RequestContext,
+  ): Promise<AdminGame>;
+  /** Publishes the scheduled games whose time has come; run every minute by the worker. */
+  publishScheduled(context: RequestContext): Promise<ScheduledPublishResult>;
   putRuntimeConfig(
     actor: AdminSessionContext,
     gameId: string,
@@ -106,6 +159,9 @@ export interface GamesServiceDependencies {
   sanitizeHtml: SanitizeHtml;
   audit: AuditLog;
   clock: Clock;
+  cache: Pick<Cache, 'invalidate'>;
+  jobs: Pick<JobProducer, 'enqueue'>;
+  logger: Logger;
 }
 
 const NOT_FOUND_MESSAGE = 'This game does not exist.';
@@ -114,6 +170,80 @@ const SLUG_TAKEN_MESSAGE = 'Another game already uses this slug.';
 /** Tries for a free game key; a clash is already one in 10¹⁴. */
 const GAME_KEY_ATTEMPTS = 5;
 const COPY_SLUG_ATTEMPTS = 20;
+/** Scheduled games published per run; the rest wait for the next minute. */
+const SCHEDULED_BATCH = 50;
+const DISABLED_MESSAGE = 'This game is disabled. Enable it before publishing it.';
+const NOT_READY_MESSAGE = 'This game is not ready to publish.';
+
+/** Why each action is refused when the status table does not allow it. */
+const REFUSED_MESSAGES: { readonly [Action in PublicationAction]: string } = {
+  submitForReview: 'Only a draft can be sent for review.',
+  publish: 'This game is already published.',
+  schedule: 'A published game cannot be scheduled. Hide it first.',
+  cancelSchedule: 'This game is not scheduled.',
+  unpublish: 'Only a published game can be hidden.',
+  archive: 'This game is already archived.',
+};
+
+const AUDIT_ACTION_OF: { readonly [Action in PublicationAction]: AuditAction } = {
+  submitForReview: 'games.submitted_for_review',
+  publish: 'games.published',
+  schedule: 'games.scheduled',
+  cancelSchedule: 'games.schedule_cancelled',
+  unpublish: 'games.unpublished',
+  archive: 'games.archived',
+};
+
+function summaryOf(action: PublicationAction, title: string): string {
+  switch (action) {
+    case 'submitForReview':
+      return `Sent game ${title} for review`;
+    case 'publish':
+      return `Published game ${title}`;
+    case 'schedule':
+      return `Scheduled game ${title}`;
+    case 'cancelSchedule':
+      return `Cancelled the scheduled publish of game ${title}`;
+    case 'unpublish':
+      return `Hid game ${title}`;
+    case 'archive':
+      return `Archived game ${title}`;
+  }
+}
+
+/** The publication state the audit log keeps before and after a status change. */
+function publicationOf(row: GameRow): { status: GameStatus; scheduledPublishAt: string | null } {
+  return { status: row.status, scheduledPublishAt: row.scheduledPublishAt?.toISOString() ?? null };
+}
+
+/** What the publish requirements look at, read from a loaded game. */
+function publishFactsOf(row: GameRow, hasRuntimeConfig: boolean): PublishFacts {
+  return {
+    title: row.title,
+    slug: row.slug,
+    shortDescription: row.shortDescription,
+    longDescriptionHtml: row.longDescriptionHtml,
+    primaryCategoryId: row.primaryCategoryId,
+    categoryIds: row.categories.map((link) => link.category.id),
+    licenseInfo: row.licenseInfo,
+    isLicenseConfirmed: row.isLicenseConfirmed,
+    readyMediaRoles: row.media
+      .filter((item) => item.mediaAsset.status === 'READY')
+      .map((item) => item.role),
+    integrationMethod: row.integrationMethod,
+    activeBuild:
+      row.activeBuild === null
+        ? null
+        : {
+            isReady: row.activeBuild.status === 'READY',
+            hasFiles: row.activeBuild.filesDeletedAt === null,
+          },
+    externalUrl: row.externalUrl,
+    externalCheckStatus: row.externalCheckStatus,
+    supportedDevices: row.supportedDevices,
+    hasRuntimeConfig,
+  };
+}
 
 /** The `PATCH` fields that are page content: changing one moves `contentUpdatedAt`. */
 const CONTENT_FIELDS = [
@@ -186,6 +316,9 @@ export function createGamesService({
   sanitizeHtml,
   audit,
   clock,
+  cache,
+  jobs,
+  logger,
 }: GamesServiceDependencies): GamesService {
   async function loadGame(
     client: Database,
@@ -253,6 +386,179 @@ export function createGamesService({
 
   function present(row: GameRow): AdminGame {
     return toAdminGame(row, publicUrls);
+  }
+
+  /** Call after the commit: the game's pages follow its new state at once (game-pipeline.md section 10). */
+  async function refreshGameOrigin(gameKey: string): Promise<void> {
+    await cache.invalidate([gameOriginCacheName(gameKey)]);
+  }
+
+  async function missingRequirementsOf(client: Database, game: GameRow) {
+    const hasRuntimeConfig = (await repository.findRuntimeConfig(client, game.id)) !== null;
+    return findMissingPublishRequirements(publishFactsOf(game, hasRuntimeConfig));
+  }
+
+  /** Locks the game row for the rest of the transaction and loads it. */
+  async function lockAndLoad(transaction: Transaction, gameId: string): Promise<GameRow> {
+    if (!(await repository.lock(transaction, gameId))) {
+      throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+    }
+    return loadGame(transaction, gameId);
+  }
+
+  /**
+   * Writes a new status, keeps the catalogue counts right and records the change. `publishedAt` keeps the
+   * first publish time, so a hidden game published again is not shown as new.
+   */
+  async function applyStatus(
+    transaction: Transaction,
+    game: GameRow,
+    move: {
+      to: GameStatus;
+      action: PublicationAction;
+      publishAt: Date | null;
+      adminUserId: string | null;
+      summary: string;
+      extraDetails?: Record<string, unknown>;
+    },
+    context: RequestContext,
+  ): Promise<GameRow> {
+    const now = clock.now();
+    await repository.setPublication(
+      transaction,
+      game.id,
+      {
+        status: move.to,
+        publishedAt: move.to === 'PUBLISHED' ? (game.publishedAt ?? now) : game.publishedAt,
+        scheduledPublishAt: move.to === 'SCHEDULED' ? move.publishAt : null,
+      },
+      now,
+    );
+    if (changesPublishedState(game.status, move.to)) {
+      await repository.recountCatalogue(
+        transaction,
+        game.categories.map((link) => link.category.id),
+        game.tags.map((link) => link.tag.id),
+      );
+    }
+    const after = await loadGame(transaction, game.id);
+    await audit.record(
+      {
+        adminUserId: move.adminUserId,
+        action: AUDIT_ACTION_OF[move.action],
+        entityType: 'game',
+        entityId: game.id,
+        summary: move.summary,
+        details: {
+          before: publicationOf(game),
+          after: publicationOf(after),
+          ...move.extraDetails,
+        },
+        context,
+      },
+      transaction,
+    );
+    return after;
+  }
+
+  /** One admin status change, under the game row lock. */
+  async function transition(
+    actor: AdminSessionContext,
+    gameId: string,
+    action: PublicationAction,
+    publishAt: Date | null,
+    context: RequestContext,
+  ): Promise<AdminGame> {
+    const after = await runInTransaction(database, async (transaction) => {
+      const game = await lockAndLoad(transaction, gameId);
+      const to = nextStatus(action, game.status);
+      if (to === null) {
+        throw new ConflictError('INVALID_STATE_TRANSITION', REFUSED_MESSAGES[action]);
+      }
+      if (to === 'PUBLISHED' || to === 'SCHEDULED') {
+        if (game.isDisabled) {
+          throw new ConflictError('INVALID_STATE_TRANSITION', DISABLED_MESSAGE);
+        }
+        const missing = await missingRequirementsOf(transaction, game);
+        if (missing.length > 0) {
+          throw new BusinessRuleError('GAME_NOT_READY', NOT_READY_MESSAGE, {
+            isReady: false,
+            missing,
+          });
+        }
+      }
+      return applyStatus(
+        transaction,
+        game,
+        {
+          to,
+          action,
+          publishAt,
+          adminUserId: actor.adminUserId,
+          summary: summaryOf(action, game.title),
+        },
+        context,
+      );
+    });
+    await refreshGameOrigin(after.gameKey);
+    return present(after);
+  }
+
+  /**
+   * Publishes one due scheduled game with the same checks as the publish button, or sends it back to
+   * `DRAFT` when it is no longer ready. `null`: someone changed it first, nothing to do.
+   */
+  async function publishIfDue(
+    gameId: string,
+    now: Date,
+    context: RequestContext,
+  ): Promise<{ gameKey: string; published: boolean } | null> {
+    return runInTransaction(database, async (transaction) => {
+      if (!(await repository.lock(transaction, gameId))) {
+        return null;
+      }
+      const game = await loadGame(transaction, gameId);
+      if (
+        game.status !== 'SCHEDULED' ||
+        game.scheduledPublishAt === null ||
+        game.scheduledPublishAt > now
+      ) {
+        return null;
+      }
+      const missing = await missingRequirementsOf(transaction, game);
+      if (missing.length === 0 && !game.isDisabled) {
+        await applyStatus(
+          transaction,
+          game,
+          {
+            to: 'PUBLISHED',
+            action: 'publish',
+            publishAt: null,
+            adminUserId: null,
+            summary: `Published game ${game.title} as scheduled`,
+            extraDetails: { scheduled: true },
+          },
+          context,
+        );
+        return { gameKey: game.gameKey, published: true };
+      }
+      await applyStatus(
+        transaction,
+        game,
+        {
+          to: 'DRAFT',
+          action: 'cancelSchedule',
+          publishAt: null,
+          adminUserId: null,
+          summary: `The scheduled publish of game ${game.title} was skipped: ${
+            game.isDisabled ? 'it is disabled' : 'it is not ready'
+          }`,
+          extraDetails: { scheduled: true, isDisabled: game.isDisabled, missing },
+        },
+        context,
+      );
+      return { gameKey: game.gameKey, published: false };
+    });
   }
 
   return {
@@ -419,7 +725,7 @@ export function createGamesService({
     },
 
     async remove(actor, gameId, context) {
-      await runInTransaction(database, async (transaction) => {
+      const gameKey = await runInTransaction(database, async (transaction) => {
         const game = await loadGame(transaction, gameId);
         await repository.softDelete(transaction, gameId, clock.now());
         if (game.status === 'PUBLISHED') {
@@ -441,11 +747,13 @@ export function createGamesService({
           },
           transaction,
         );
+        return game.gameKey;
       });
+      await refreshGameOrigin(gameKey);
     },
 
     async restore(actor, gameId, context) {
-      return runInTransaction(database, async (transaction) => {
+      const restored = await runInTransaction(database, async (transaction) => {
         const game = await loadGame(transaction, gameId, { withDeleted: true });
         if (game.deletedAt === null) {
           throw new ConflictError('INVALID_STATE_TRANSITION', 'This game is not in the bin.');
@@ -476,8 +784,10 @@ export function createGamesService({
           },
           transaction,
         );
-        return present(await loadGame(transaction, gameId));
+        return loadGame(transaction, gameId);
       });
+      await refreshGameOrigin(restored.gameKey);
+      return present(restored);
     },
 
     async duplicate(actor, gameId, context) {
@@ -634,10 +944,8 @@ export function createGamesService({
     },
 
     async putRuntimeConfig(actor, gameId, { updatedAt, ...values }, context) {
-      return runInTransaction(database, async (transaction) => {
-        if (!(await repository.lock(transaction, gameId))) {
-          throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
-        }
+      const { gameKey, config } = await runInTransaction(database, async (transaction) => {
+        const { gameKey: key } = await lockAndLoad(transaction, gameId);
         const current = await repository.findRuntimeConfig(transaction, gameId);
         const loadedAt = current === null ? null : current.updatedAt.toISOString();
         if (updatedAt !== loadedAt) {
@@ -672,8 +980,84 @@ export function createGamesService({
           },
           transaction,
         );
-        return after;
+        return { gameKey: key, config: after };
       });
+      // The game's headers come from this configuration.
+      await refreshGameOrigin(gameKey);
+      return config;
+    },
+
+    async publishCheck(gameId) {
+      const game = await loadGame(database, gameId);
+      const missing = await missingRequirementsOf(database, game);
+      return { isReady: missing.length === 0, missing };
+    },
+
+    async changeStatus(actor, gameId, action, context) {
+      return transition(actor, gameId, action, null, context);
+    },
+
+    async schedule(actor, gameId, { publishAt }, context) {
+      const time = new Date(publishAt);
+      if (time.getTime() <= clock.now().getTime()) {
+        throw new ValidationError('VALIDATION_ERROR', 'Choose a time in the future.', {
+          publishAt,
+        });
+      }
+      return transition(actor, gameId, 'schedule', time, context);
+    },
+
+    async setDisabled(actor, gameId, isDisabled, reason, context) {
+      const after = await runInTransaction(database, async (transaction) => {
+        const game = await lockAndLoad(transaction, gameId);
+        if (game.isDisabled === isDisabled) {
+          throw new ConflictError(
+            'INVALID_STATE_TRANSITION',
+            isDisabled ? 'This game is already disabled.' : 'This game is not disabled.',
+          );
+        }
+        await repository.setDisabled(transaction, gameId, isDisabled, clock.now());
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: isDisabled ? 'games.disabled' : 'games.enabled',
+            entityType: 'game',
+            entityId: gameId,
+            summary: `${isDisabled ? 'Disabled' : 'Enabled'} game ${game.title}`,
+            details: { reason, before: { isDisabled: !isDisabled }, after: { isDisabled } },
+            context,
+          },
+          transaction,
+        );
+        return loadGame(transaction, gameId);
+      });
+      await refreshGameOrigin(after.gameKey);
+      if (isDisabled) {
+        // The game is already refused everywhere; the job only clears copies a CDN may still hold.
+        try {
+          await jobs.enqueue(
+            DISABLE_GAME_ORIGIN,
+            { gameId },
+            { requestId: context.requestId, replaceFinished: true },
+          );
+        } catch (error) {
+          logger.warn({ err: error, gameId }, 'disable-game-origin could not be queued');
+        }
+      }
+      return present(after);
+    },
+
+    async publishScheduled(context) {
+      const now = clock.now();
+      const result: ScheduledPublishResult = { published: [], skipped: [] };
+      for (const gameId of await repository.findDueScheduled(database, now, SCHEDULED_BATCH)) {
+        const outcome = await publishIfDue(gameId, now, context);
+        if (outcome !== null) {
+          await refreshGameOrigin(outcome.gameKey);
+          (outcome.published ? result.published : result.skipped).push(gameId);
+        }
+      }
+      return result;
     },
   };
 }

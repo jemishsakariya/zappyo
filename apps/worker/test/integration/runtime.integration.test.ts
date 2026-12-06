@@ -12,13 +12,14 @@ import { registerSchedules } from '#src/common/scheduler.js';
 import { DEFAULT_CONCURRENCY } from '#src/config/config.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import {
+  type CapturedLogger,
   captureEmails,
   captureLogger,
-  type CapturedLogger,
+  unusedClamav,
+  unusedInternalApi,
   unusedStorage,
   useTestQueues,
   waitForState,
-  unusedClamav,
 } from '#test/helpers/test-worker.js';
 
 const database = useTestDatabase();
@@ -54,6 +55,7 @@ function runtimeWith(
       storage: unusedStorage(),
       clamav: unusedClamav(),
       tempDir: tmpdir(),
+      internalApi: unusedInternalApi(),
       now: () => new Date(),
     },
     jobs,

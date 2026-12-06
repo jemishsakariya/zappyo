@@ -21,6 +21,7 @@ import type { z } from 'zod';
 
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { EmailTransport, OutgoingEmail } from '../../src/email/transport.js';
+import type { InternalApi } from '../../src/common/internal-api.js';
 import {
   createClamavClient,
   type ClamavClient,
@@ -48,6 +49,13 @@ export function unusedStorage(): Storage {
 /** A ClamAV client for an address nobody listens on, for jobs that never scan. */
 export function unusedClamav(): ClamavClient {
   return createClamavClient({ host: '127.0.0.1', port: 1, timeoutMs: 1_000 });
+}
+
+/** An API client for jobs that never call the API: any call fails, as an unreachable API would. */
+export function unusedInternalApi(): InternalApi {
+  return {
+    publishScheduled: () => Promise.reject(new Error('This test does not call the API.')),
+  };
 }
 
 /** A storage client for the local Garage (`inject('storageEnv')`), closed after the file's tests. */

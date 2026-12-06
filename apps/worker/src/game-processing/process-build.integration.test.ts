@@ -36,6 +36,7 @@ import {
   captureEmails,
   captureLogger,
   unusedClamav,
+  unusedInternalApi,
   useTestStorage,
 } from '#test/helpers/test-worker.js';
 
@@ -76,6 +77,7 @@ function contextOf(options: RunOptions): JobContext {
     storage: options.storage ?? storage,
     clamav: options.clamav ?? clamav,
     tempDir,
+    internalApi: unusedInternalApi(),
     now: () => new Date(),
   };
 }
@@ -628,6 +630,7 @@ describe('process-build', { timeout: 120_000 }, () => {
         storage,
         clamav,
         tempDir,
+        internalApi: unusedInternalApi(),
         now: () => new Date(),
       },
       new AbortController().signal,

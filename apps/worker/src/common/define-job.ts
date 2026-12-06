@@ -14,7 +14,9 @@ import type { Logger } from 'pino';
 import type { z } from 'zod';
 
 import type { EmailTransport } from '../email/transport.js';
+
 import type { ClamavClient } from '../security-scanning/clamav-client.js';
+import type { InternalApi } from './internal-api.js';
 
 /** What the worker gives every job. */
 export interface JobServices {
@@ -27,6 +29,8 @@ export interface JobServices {
   clamav: ClamavClient;
   /** A private local folder for work files, such as builds being processed. */
   tempDir: string;
+  /** The API's `/internal/*` routes (decision BE-0010). */
+  internalApi: InternalApi;
   now: () => Date;
 }
 

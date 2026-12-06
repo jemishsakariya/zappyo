@@ -196,6 +196,12 @@ Failure cases:
 |---|---|
 | Something required is missing (`422`) | The checklist refreshes and highlights the missing lines. |
 | Another admin published or changed it first (`409`) | "This game was changed by someone else. The page has been refreshed." |
+| The game is disabled (`409`, "This game is disabled. Enable it before publishing it.") | The message, and the **Enable** action. |
+
+Which actions the API allows from each status is the table in
+[../backend/game-pipeline.md](../backend/game-pipeline.md) section 11, "Status changes". A scheduled game
+whose time comes while something required is missing, or while it is disabled, goes back to `DRAFT`; the
+audit log says why.
 
 ## Step 8 — Upload a new version
 
@@ -244,7 +250,7 @@ Rolling back is the same action as activating, on an older build.
 | Action | Needs | Result | Confirm text |
 |---|---|---|---|
 | **Hide** | `games.publish` | Status `HIDDEN`. The game leaves the public site at once and can be published again. | "Hide 'Car Racing'? It will disappear from the website right away." |
-| **Archive** | `games.publish` | Status `ARCHIVED`. Retired, kept for history. | "Archive 'Car Racing'? It will be removed from the website." |
+| **Archive** | `games.publish` | Status `ARCHIVED`. Retired, kept for history. It can be published again later. | "Archive 'Car Racing'? It will be removed from the website." |
 | **Delete** | `games.delete` | Soft delete. The game moves to Trash and can be restored. | "Move 'Car Racing' to Trash?" Toast offers **Undo**. |
 | **Delete forever** (from Trash) | `games.delete` | Removes the game and its builds. | Requires typing the game title. "This cannot be undone." |
 | **Duplicate** | `games.create` | A new `DRAFT` copy of the details, without builds. | No confirm needed. |

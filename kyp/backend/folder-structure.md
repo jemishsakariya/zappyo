@@ -94,7 +94,7 @@ modules/games/
 | File | Job | May call |
 |---|---|---|
 | `*.routes.ts` / `*.admin-routes.ts` | HTTP only: path, method, schemas, permission, status code | The module's service |
-| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first; hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19) | The module's service |
+| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first with `isInternalCaller` (`common/http/internal-caller.ts`); hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19; `games.internal-routes.ts`, P2-BE-21) | The module's service |
 | `*.service.ts` | Business rules and state changes | Its own repository, other modules' **services**, `common/` helpers, `@zappyo/storage`, queue producers |
 | `*.repository.ts` | Queries | Prisma only |
 | `*.mapper.ts` | Shape conversion | Nothing |
@@ -119,6 +119,7 @@ apps/worker/
 │   │   ├── runtime.ts             One BullMQ worker per queue; graceful close
 │   │   ├── logger/
 │   │   ├── uploads-settings.ts    The `uploads` settings group, stored values over the defaults
+│   │   ├── internal-api.ts        Calls to the API's /internal/* routes, with the shared secret (BE-0010)
 │   │   └── scheduler.ts           Registers repeatable jobs
 │   │
 │   ├── game-processing/
@@ -130,6 +131,7 @@ apps/worker/
 │   │   ├── engine-detection/               detectors/ (one file per engine), registry.ts, detect-engine.ts, unsupported-build.ts
 │   │   ├── content-headers/                content-types.ts (MIME map), precompressed.ts (Content-Encoding), game-file-headers.ts
 │   │   ├── apply-build-headers.job.ts
+│   │   ├── disable-game-origin.job.ts      After an emergency disable: purges the game's HTML from the CDN
 │   │   ├── delete-build-files.job.ts
 │   │   └── check-external-url.job.ts
 │   │
@@ -153,7 +155,7 @@ apps/worker/
 │   │   └── compute-trending.job.ts
 │   │
 │   └── maintenance/
-│       ├── publish-scheduled-content.job.ts
+│       ├── publish-scheduled-content.job.ts   Asks the API to publish what is due (BE-0010)
 │       ├── revalidate-web-cache.job.ts
 │       ├── cleanup-upload-sessions.job.ts
 │       ├── cleanup-expired-sessions.job.ts

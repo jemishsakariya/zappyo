@@ -347,9 +347,9 @@ The API allows the page only when all of these hold:
 - The host is exactly `{gameKey}.<GAME_DOMAIN>`.
 
 The decision is cached in Redis for 10 seconds per game (`game-origin:{gameKey}`), and the proxy caches the
-answer for 5 seconds more. Activation invalidates the Redis entry at once (P2-BE-20). Until publishing and
-disabling do the same (planned in P2-BE-21), those changes take up to 15 seconds to reach a game's
-pages.
+answer for 5 seconds more. Every change that can alter the answer clears the Redis entry right after its
+commit: activation (P2-BE-20); every status change, disable and enable, delete and restore, and a saved
+runtime configuration (P2-BE-21). Only the proxy's own 5 seconds remain.
 
 | Header | Value |
 |---|---|
@@ -475,9 +475,39 @@ then in the admin doc.
 | `licenseInfo`, `licenseConfirmed` | Licensing information is filled in and the distribution-rights confirmation is ticked |
 | `icon`, `thumbnail` | Icon and thumbnail are uploaded |
 | `activeBuild` | A `READY` build is the active build — or, for an external game, `externalUrl` has passed validation |
-| `supportedDevices`, `orientation` | Supported devices and orientation are set |
+| `supportedDevices`, `orientation` | Supported devices and orientation are set. The orientation has a default (`ANY`), so "set" means the Game configuration (runtime configuration) has been saved at least once |
 
-A game that is `is_disabled` cannot be published until it is re-enabled.
+Each requirement is checked in `games.publish-rules.ts` (`findMissingPublishRequirements`): text fields must
+hold more than spaces, the long description must show text once its HTML tags are gone, the icon and
+thumbnail must be `READY` media, and the active build must be `READY` with its files.
+
+A game that is `is_disabled` cannot be published or scheduled until it is re-enabled
+(`409 INVALID_STATE_TRANSITION`).
+
+### Status changes
+
+The table is `nextStatus` in `games.publish-rules.ts`; anything else is `409 INVALID_STATE_TRANSITION`.
+Every change runs under a lock on the game row, so two publishes at once cannot both pass.
+
+| Action | From | To |
+|---|---|---|
+| Send for review | `DRAFT` | `IN_REVIEW` |
+| Publish | `DRAFT`, `IN_REVIEW`, `SCHEDULED`, `HIDDEN`, `ARCHIVED` | `PUBLISHED` |
+| Schedule | `DRAFT`, `IN_REVIEW`, `SCHEDULED` (moves the time), `HIDDEN`, `ARCHIVED` | `SCHEDULED` |
+| Cancel schedule | `SCHEDULED` | `DRAFT` |
+| Hide (unpublish) | `PUBLISHED` | `HIDDEN` |
+| Archive | every status but `ARCHIVED` | `ARCHIVED` |
+
+- Publish and schedule check the publish requirements (`422 GAME_NOT_READY`) and the disable switch. An
+  archived game can be published again: archiving retires a game without losing it.
+- `published_at` keeps the first publish time, so a game hidden and published again is not shown as new.
+  Leaving `SCHEDULED` clears `scheduled_publish_at`.
+- Entering or leaving `PUBLISHED` recounts the published games of the game's categories and tags.
+- **Scheduled publish.** Every minute the worker's `publish-scheduled-content` job asks the API
+  (`POST /internal/publish-scheduled`, [BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
+  The API publishes each due game with the same functions and checks as the publish button, as the system
+  (no admin in the audit entry). A game that is no longer ready, or is disabled, goes back to `DRAFT` with a
+  `games.schedule_cancelled` audit entry that lists what is missing.
 
 ### Removing builds
 
@@ -492,8 +522,14 @@ A game that is `is_disabled` cannot be published until it is re-enabled.
 `POST /v1/admin/games/{gameId}/disable` sets `is_disabled`. From that moment:
 
 1. The website stops showing and embedding the game (cache tags refreshed, `/play` answers `404`).
-2. `game-origin-check` refuses the game's HTML documents.
-3. A job purges the game's cached HTML from the CDN.
+2. `game-origin-check` refuses the game's HTML documents at once: the API clears the cached answer after
+   the commit.
+3. The `disable-game-origin` job purges the game's cached HTML from the CDN. No CDN is in front of the game
+   hosts yet, so the job only checks that the game is still disabled and logs that there is nothing to purge;
+   the purge call comes with the CDN ([../deployment.md](../deployment.md)).
+
+The switch does not change the status, and the reason is kept in the audit entry. `POST …/enable` undoes it,
+also with a reason. Disabling an already disabled game, or enabling one that is not, is `409`.
 
 ## 12. External game URL (Method C)
 

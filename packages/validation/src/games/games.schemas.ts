@@ -306,6 +306,18 @@ export const DisableGameBodySchema = z.strictObject({
 });
 export const EnableGameBodySchema = DisableGameBodySchema;
 
+/**
+ * `POST /internal/publish-scheduled`: the worker's `publish-scheduled-content` job asks the API to publish
+ * the games whose time has come (decision BE-0010). Not public API.
+ */
+export const INTERNAL_PUBLISH_SCHEDULED_PATH = '/internal/publish-scheduled';
+export const ScheduledPublishResultSchema = z.object({
+  /** Games now published. */
+  published: z.array(IdSchema),
+  /** Games no longer ready, or disabled: back to `DRAFT`. */
+  skipped: z.array(IdSchema),
+});
+
 export const BULK_GAME_ACTIONS = [
   'PUBLISH',
   'UNPUBLISH',
@@ -369,6 +381,7 @@ export type PublishRequirementKey = z.infer<typeof PublishRequirementKeySchema>;
 export type PublishCheck = z.infer<typeof PublishCheckSchema>;
 export type ScheduleGameBody = z.infer<typeof ScheduleGameBodySchema>;
 export type DisableGameBody = z.infer<typeof DisableGameBodySchema>;
+export type ScheduledPublishResult = z.infer<typeof ScheduledPublishResultSchema>;
 export type BulkGameAction = (typeof BULK_GAME_ACTIONS)[number];
 export type BulkGamesBody = z.infer<typeof BulkGamesBodySchema>;
 export type BulkGameResult = z.infer<typeof BulkGameResultSchema>;

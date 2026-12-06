@@ -38,8 +38,10 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-BE-18). A ready build can be previewed privately in the admin panel's frame through a 15-minute link,
 > and the proxy serves a game's pages only when the API allows it, with that game's own security headers
 > (P2-BE-19). An admin can make any ready build the live one, or roll back to an older one, in one step that
-> two admins cannot interleave (P2-BE-20). Next is the publication workflow (P2-BE-21), then the rest of the
-> backend, website and admin steps.
+> two admins cannot interleave (P2-BE-20). A game can be sent for review, published, scheduled, hidden,
+> archived, or switched off in an emergency; it is published only when every requirement on the checklist is
+> met, by the button or at its scheduled time, and its pages follow each change at once (P2-BE-21). Next is
+> the external URL method (P2-BE-22), then the rest of the backend, website and admin steps.
 
 ---
 

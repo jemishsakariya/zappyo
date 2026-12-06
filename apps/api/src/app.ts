@@ -190,6 +190,10 @@ export async function buildApp({
     sanitizeHtml,
     audit,
     clock,
+    cache,
+    jobs: jobProducer,
+    logger,
+    internalSecret: config.internal.secret,
   });
   uploadsModule(app, {
     database,

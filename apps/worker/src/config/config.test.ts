@@ -17,6 +17,8 @@ const REQUIRED = {
   GAME_DOMAIN: 'games.localhost:8080',
   GAME_DOMAIN_PROTOCOL: 'http',
   CLAMAV_HOST: 'localhost',
+  API_INTERNAL_URL: 'http://localhost:4000',
+  API_INTERNAL_SECRET: 'worker-config-internal-secret-0123456789',
 };
 
 describe('worker config', () => {
@@ -38,6 +40,24 @@ describe('worker config', () => {
     );
     const { CLAMAV_HOST: _host, ...withoutHost } = REQUIRED;
     expect(() => parseConfig(withoutHost)).toThrow(/CLAMAV_HOST: is required/);
+  });
+
+  it('needs the API address and the internal secret', () => {
+    expect(parseConfig(REQUIRED).internalApi).toEqual({
+      url: 'http://localhost:4000',
+      secret: 'worker-config-internal-secret-0123456789',
+    });
+    const { API_INTERNAL_URL: _url, API_INTERNAL_SECRET: _secret, ...without } = REQUIRED;
+    expect(() => parseConfig(without)).toThrow(/API_INTERNAL_URL: is required/);
+    expect(() => parseConfig(without)).toThrow(/API_INTERNAL_SECRET: is required/);
+    expect(() => parseConfig({ ...REQUIRED, API_INTERNAL_SECRET: 'short' })).toThrow(
+      /API_INTERNAL_SECRET: must be at least 32 characters/,
+    );
+    for (const url of ['localhost:4000', 'ftp://localhost', 'http://localhost:4000/api']) {
+      expect(() => parseConfig({ ...REQUIRED, API_INTERNAL_URL: url }), url).toThrow(
+        /API_INTERNAL_URL: must be an http/,
+      );
+    }
   });
 
   it('puts build work folders in the system temp folder unless WORKER_TEMP_DIR is set', () => {

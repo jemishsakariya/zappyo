@@ -1,20 +1,25 @@
 /**
  * Admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games): the table, create, the edit
- * form, the bin, duplicate, media roles and runtime configuration. HTTP only: the rules are in the
- * service. Publication, builds, the external URL, bulk actions and manual order are added by later steps.
+ * form, the bin, duplicate, media roles, runtime configuration and publication. HTTP only: the rules are
+ * in the service. Builds are the game-builds module; the external URL, bulk actions and manual order are
+ * added by later steps.
  */
 import {
   AdminGameListItemSchema,
   AdminGameSchema,
   CreateGameBodySchema,
   dataOf,
+  DisableGameBodySchema,
+  EnableGameBodySchema,
   GameMediaListSchema,
   GameParamsSchema,
   listOf,
   ListGamesQuerySchema,
   PutGameMediaBodySchema,
+  PublishCheckSchema,
   PutRuntimeConfigBodySchema,
   RuntimeConfigSchema,
+  ScheduleGameBodySchema,
   UpdateGameBodySchema,
 } from '@zappyo/validation';
 
@@ -25,6 +30,40 @@ import type { GamesService } from './games.service.js';
 
 const TAGS = ['games'];
 const GameBody = dataOf(AdminGameSchema);
+
+/** The status changes that take no body: path, permission, summary and service action. */
+const STATUS_ROUTES = [
+  {
+    path: 'submit-for-review',
+    permission: 'games.edit',
+    summary: 'Send a draft for review (DRAFT → IN_REVIEW)',
+    action: 'submitForReview',
+  },
+  {
+    path: 'publish',
+    permission: 'games.publish',
+    summary: 'Publish now (422 GAME_NOT_READY lists what is missing)',
+    action: 'publish',
+  },
+  {
+    path: 'cancel-schedule',
+    permission: 'games.publish',
+    summary: 'Cancel a scheduled publish (SCHEDULED → DRAFT)',
+    action: 'cancelSchedule',
+  },
+  {
+    path: 'unpublish',
+    permission: 'games.publish',
+    summary: 'Hide a published game (PUBLISHED → HIDDEN)',
+    action: 'unpublish',
+  },
+  {
+    path: 'archive',
+    permission: 'games.publish',
+    summary: 'Archive a game',
+    action: 'archive',
+  },
+] as const;
 
 export function registerGamesRoutes(app: ZappyoApp, { service }: { service: GamesService }): void {
   app.get('/v1/admin/games', {
@@ -178,6 +217,96 @@ export function registerGamesRoutes(app: ZappyoApp, { service }: { service: Game
         requireAdminSession(request),
         request.params.gameId,
         request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.get('/v1/admin/games/:gameId/publish-check', {
+    config: { permission: 'games.view' },
+    schema: {
+      summary: 'What is still missing before publish',
+      tags: TAGS,
+      params: GameParamsSchema,
+      response: { 200: dataOf(PublishCheckSchema) },
+    },
+    handler: async (request) => ({ data: await service.publishCheck(request.params.gameId) }),
+  });
+
+  for (const route of STATUS_ROUTES) {
+    app.post(`/v1/admin/games/:gameId/${route.path}`, {
+      config: { permission: route.permission },
+      schema: {
+        summary: route.summary,
+        tags: TAGS,
+        params: GameParamsSchema,
+        response: { 200: GameBody },
+      },
+      handler: async (request) => ({
+        data: await service.changeStatus(
+          requireAdminSession(request),
+          request.params.gameId,
+          route.action,
+          requestContextOf(request),
+        ),
+      }),
+    });
+  }
+
+  app.post('/v1/admin/games/:gameId/schedule', {
+    config: { permission: 'games.publish' },
+    schema: {
+      summary: 'Publish at a set time in the future',
+      tags: TAGS,
+      params: GameParamsSchema,
+      body: ScheduleGameBodySchema,
+      response: { 200: GameBody },
+    },
+    handler: async (request) => ({
+      data: await service.schedule(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/games/:gameId/disable', {
+    config: { permission: 'games.publish' },
+    schema: {
+      summary: 'Emergency switch: stop serving the game at once',
+      tags: TAGS,
+      params: GameParamsSchema,
+      body: DisableGameBodySchema,
+      response: { 200: GameBody },
+    },
+    handler: async (request) => ({
+      data: await service.setDisabled(
+        requireAdminSession(request),
+        request.params.gameId,
+        true,
+        request.body.reason,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/games/:gameId/enable', {
+    config: { permission: 'games.publish' },
+    schema: {
+      summary: 'Undo an emergency disable',
+      tags: TAGS,
+      params: GameParamsSchema,
+      body: EnableGameBodySchema,
+      response: { 200: GameBody },
+    },
+    handler: async (request) => ({
+      data: await service.setDisabled(
+        requireAdminSession(request),
+        request.params.gameId,
+        false,
+        request.body.reason,
         requestContextOf(request),
       ),
     }),

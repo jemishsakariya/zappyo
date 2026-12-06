@@ -15,8 +15,9 @@ import { useTestDatabase } from '#test/helpers/test-database.js';
 import {
   captureEmails,
   captureLogger,
-  useTestStorage,
   unusedClamav,
+  unusedInternalApi,
+  useTestStorage,
 } from '#test/helpers/test-worker.js';
 
 import { deleteMediaFilesJob } from './delete-media-files.job.js';
@@ -40,6 +41,7 @@ async function run(job: JobDefinition, mediaAssetId: string): Promise<void> {
       storage,
       clamav: unusedClamav(),
       tempDir: tmpdir(),
+      internalApi: unusedInternalApi(),
       now: () => new Date(),
     },
     new AbortController().signal,

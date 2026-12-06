@@ -10,6 +10,7 @@ import { Redis } from 'ioredis';
 
 import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
+import { createInternalApi } from './common/internal-api.js';
 import { registerSchedules } from './common/scheduler.js';
 import { createStatusServer } from './common/status-server.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
@@ -51,6 +52,10 @@ const runtime = createWorkerRuntime({
     storage,
     clamav,
     tempDir: config.tempDir,
+    internalApi: createInternalApi({
+      baseUrl: config.internalApi.url,
+      secret: config.internalApi.secret,
+    }),
     now: () => new Date(),
   },
   jobs: JOBS,

@@ -140,10 +140,11 @@ Admin:
 | POST | `/v1/admin/games` | `games.create` | Create a draft game with a new permanent `gameKey` and a slug from the title (`409 SLUG_TAKEN` if used). `201`. | 2 |
 | GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form, also for a game in the bin. | 2 |
 | PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change the Basic and Content fields, categories (the primary one must be among them) and tags. Sends `updatedAt` to detect stale edits. HTML is sanitised; content fields move `contentUpdatedAt`. | 2 |
-| GET | `/v1/admin/games/{gameId}/publish-check` | `games.view` | What is still missing before publish. | 2 |
+| GET | `/v1/admin/games/{gameId}/publish-check` | `games.view` | What is still missing before publish: `{ isReady, missing }`, the keys of [game-pipeline.md](./game-pipeline.md) section 11. The disable switch is not in it: the game's `isDisabled` shows that. | 2 |
 | POST | `/v1/admin/games/{gameId}/submit-for-review` | `games.edit` | `DRAFT` → `IN_REVIEW`. | 2 |
-| POST | `/v1/admin/games/{gameId}/publish` | `games.publish` | Publish now. | 2 |
-| POST | `/v1/admin/games/{gameId}/schedule` | `games.publish` | Publish at a set time. | 2 |
+| POST | `/v1/admin/games/{gameId}/publish` | `games.publish` | Publish now. `422 GAME_NOT_READY` with `details` `{ isReady, missing }` (the publish check) when a requirement is missing; `409 INVALID_STATE_TRANSITION` when the game is already published or is disabled. | 2 |
+| POST | `/v1/admin/games/{gameId}/schedule` | `games.publish` | Publish at a set time (`publishAt` in the future, else `400`). Not for a published game. Moving the time of a scheduled game is the same call. | 2 |
+| POST | `/v1/admin/games/{gameId}/cancel-schedule` | `games.publish` | `SCHEDULED` → `DRAFT`. | 2 |
 | POST | `/v1/admin/games/{gameId}/unpublish` | `games.publish` | `PUBLISHED` → `HIDDEN`. | 2 |
 | POST | `/v1/admin/games/{gameId}/archive` | `games.publish` | Move to `ARCHIVED`. | 2 |
 | POST | `/v1/admin/games/{gameId}/disable` | `games.publish` | Emergency switch: stop serving the game at once. Body: the reason, for the audit log. | 2 |
@@ -172,6 +173,7 @@ Admin:
 | DELETE | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.delete` | Delete an inactive build and its files. | 2 |
 | GET | `/internal/preview-check` | internal | Called by the proxy for each preview request. Checks the preview token. `204` with the per-game headers, or `403`. | 2 |
 | GET | `/internal/game-origin-check` | internal | Called by the proxy for HTML documents on the game domain. Says whether the game may be served and which per-game headers to add. `204` or `403`. | 2 |
+| POST | `/internal/publish-scheduled` | internal | Called by the worker every minute: publishes the scheduled games whose time has come ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). `200` with `{ published, skipped }`, or `403`. | 2 |
 
 ## categories
 
@@ -519,6 +521,7 @@ These are not API endpoints, but they belong to the contract between apps.
 | `POST /internal/revalidate` with `{ tags: [...] }` and a shared secret | Worker → website (private network) | Refresh website cache tags after data changes. See [caching.md](./caching.md). | 3 |
 | `GET /internal/preview-check` | Proxy → API | Check a preview token for a preview-host request. See [game-pipeline.md](./game-pipeline.md). | 2 |
 | `GET /internal/game-origin-check` | Proxy → API | Gate and per-game headers for HTML documents on the game domain. See [game-pipeline.md](./game-pipeline.md). | 2 |
+| `POST /internal/publish-scheduled` | Worker → API | Publish the scheduled games whose time has come, every minute ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
 
 The two proxy checks are built (P2-BE-19). They follow the contract in
 [infrastructure/proxy/README.md](../../infrastructure/proxy/README.md):
@@ -529,3 +532,7 @@ The two proxy checks are built (P2-BE-19). They follow the contract in
   games, `X-Zappyo-Cross-Origin-Isolation: on`. Anything refused, a missing secret or malformed facts
   included, gets `403`, never `400`, because any other answer makes the proxy fail closed with `503`.
 - They are not in the API document, and no session, CSRF check or rate limit applies to them.
+
+`POST /internal/publish-scheduled` (P2-BE-21) follows the same rules: the secret first (`403` without it),
+outside `/v1/`, hidden from the API document, `Cache-Control: no-store`. The worker's
+`publish-scheduled-content` job calls it ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
