@@ -5,3 +5,7 @@
 2eecb2eb337bb1690619d19ebec1a07b5e201b4a:apps/api/test/helpers/build-test-app.ts:generic-api-key:33
 6aca188b5e3fd9b05adc226ef1aa80ddaaf9c117:apps/api/src/common/crypto/signed-token.test.ts:generic-api-key:5
 6aca188b5e3fd9b05adc226ef1aa80ddaaf9c117:apps/api/test/helpers/build-test-app.ts:generic-api-key:28
+# P2-BE-19: the API tests' internal secret (a readable fixed string, as the signing secret above) and a
+# made-up preview token in the storage URL test (base64url of a short JSON text).
+2486eed8f8ea62abb7deb6d1c1616d2eff0a0fb4:apps/api/test/helpers/build-test-app.ts:generic-api-key:54
+2486eed8f8ea62abb7deb6d1c1616d2eff0a0fb4:packages/storage/src/public-urls.test.ts:generic-api-key:7
