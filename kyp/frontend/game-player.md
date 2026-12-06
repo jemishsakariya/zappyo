@@ -94,12 +94,22 @@ stateDiagram-v2
 
 Rules:
 
-- The state machine is plain code with no React inside, so it can be unit-tested alone.
-- Every transition emits a player event (`onPlayClick`, `onLoadStart`, `onReady`, `onError`, `onTimeout`,
-  `onSessionEnd`). The website listens to these for analytics and recently played. The admin preview
-  listens to show a debug log.
-- "Restart" removes the iframe and creates a new one. It does not count as a new page view.
-- Retry is limited (3 tries), then only "Report a problem" and related games are offered.
+- The state machine is plain code with no React inside, so it can be unit-tested alone
+  (`packages/game-adapters/src/player/player-machine.ts`). A move the diagram does not have is ignored.
+  The loading timeout is the machine's own timer: it starts on every move into `loading` and stops on
+  every move out.
+- Every transition emits one player event, and leaving `playing` emits `session-end` first. The website
+  listens to these for analytics and recently played (section 12: `play-click` is `onPlayClick`,
+  `load-start` is `onLoadStart`, `ready` is `onReady`, `error` is `onError`, `timeout` is `onTimeout`,
+  `session-end` is `onSessionEnd`); `unsupported`, `rotate-needed` and `rotated` complete the list. The
+  admin preview listens to show a debug log. `ready` carries the load time and `session-end` the session
+  length, both measured by the machine.
+- An `error` has a reason: `frame-failed` (the frame could not load) or `game-error` (the game sent
+  `fatal_error`, while loading or while playing).
+- "Restart" removes the iframe and creates a new one. It does not count as a new page view and does not use
+  up a retry.
+- Retry works 3 times in a row (timeouts and errors together), then only "Report a problem" and related
+  games are offered. The count starts again once the game becomes ready.
 - Leaving the page or closing fullscreen never leaves a game running in a hidden iframe.
 
 ## 4. Adapters

@@ -187,7 +187,8 @@ integration tests in one run, so they need the Docker services. `pnpm test:cover
 runs it in the integration job; a floor that is not met fails the run. Measured then: API 96.9%, storage
 94.5%, worker 89.2%, validation 84.3%, utilities 96.2%. `game-sdk` has one since P2-FE-01, with 100% of lines
 and branches required for `src/messages.ts` (the message checks; `coverageOptions` accepts a `branches`
-floor); `game-adapters` and `ad-providers` get theirs when they are created.
+floor). `game-adapters` has one since P2-FE-02, with 100% of lines and branches required for
+`src/player/player-machine.ts`; `ad-providers` gets its own when it is created.
 
 ## 11. Reporting status honestly
 

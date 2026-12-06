@@ -74,7 +74,7 @@ panel can reuse the same player for build preview.
 
 ### Player core
 
-- [ ] **P2-FE-02 — Player state machine**
+- [x] **P2-FE-02 — Player state machine** — Built (2026-12-06)
   - **Do:** Create `@zappyo/game-adapters`. Write the state machine as plain code: states and transitions
     from [../game-player.md](../game-player.md), the retry limit, the loading timeout, and the events it
     emits.
@@ -84,6 +84,31 @@ panel can reuse the same player for build preview.
   - **Tests:** unit — each transition; invalid transitions are ignored; timeout fires after the configured
     seconds (fake timers); retry stops after three tries; restart from `playing` returns to `loading`;
     events fire once per transition.
+  - **Built (2026-12-06):** `@zappyo/game-adapters` (`packages/game-adapters/`, compiled for the browser
+    with the `DOM` library; it imports nothing yet). `createPlayerMachine({ loadingTimeoutSeconds,
+    maxRetries?, clock? })` returns `getSnapshot`, `send`, `subscribe` and `dispose`, all usable alone
+    (ready for `useSyncExternalStore`). `PLAYER_TRANSITIONS` is the diagram as data; an input the current
+    state has no arrow for is ignored. The snapshot holds the state, the load count, the retries left and
+    the reason (the check's reason code in `unsupported`, `frame-failed` or `game-error` in `error`), and
+    is a new object only after a move. Each move emits one event (`play-click`, `unsupported`,
+    `rotate-needed`, `rotated`, `load-start`, `ready` with the load time, `timeout`, `error` with its
+    reason and whether it happened while loading or playing); leaving `playing` emits `session-end` with
+    the session length first. The timeout is the machine's own timer, from `loadingTimeoutSeconds`. Retry
+    works 3 times in a row and the count starts again once the game is ready; Restart uses none. An input
+    sent by a listener waits until every listener has heard the current move, a listener that throws does
+    not stop the others (its error is re-thrown in a microtask), and `dispose` ends a running session
+    (`session-end` with cause `leave`), stops the timer and ignores everything after. Game-player.md
+    section 3 lists these rules.
+  - **Tests (built):** `player-machine.test.ts`, 105 unit tests: the table has exactly the diagram's
+    arrows and none out of `unsupported`; every input in every state either moves along its arrow or
+    changes nothing and emits nothing; a whole visit emits the expected events in order; the timeout fires
+    at the configured second and not a millisecond before (manual clock, and fake timers for the default
+    clock), stops on ready and on failure, and restarts in full on every load; Retry works three times,
+    counts timeouts and errors together, comes back after ready and is never used by Restart; restart from
+    `playing` returns to `loading`; listener order, a throwing listener, a throwing clock, unsubscribing,
+    disposing (also from inside a listener), forged input types and bad options. `player-machine.ts` has a
+    100% line and branch floor. Mutation check: 29 of 29 changes caught (three redundant guards found by
+    an earlier run were removed).
 
 - [ ] **P2-FE-03 — Pre-load checks**
   - **Do:** Write the device, keyboard, WebGL / WebGL 2, WebAssembly, orientation and online checks as
@@ -94,6 +119,9 @@ panel can reuse the same player for build preview.
   - **Tests:** unit — desktop-only game on a phone; keyboard required without a keyboard; no WebGL; no
     WebGL 2 for Unity; portrait phone for a landscape game returns `rotate`; offline; a supported case
     passes.
+  - **Plan change (P2-FE-02):** the state machine's `CHECKS_FAILED` input takes the reason as a plain
+    string. Export the checks' reason codes as a union and narrow `PlayerInput` and `PlayerSnapshot.reason`
+    to it here.
 
 - [ ] **P2-FE-04 — Frame builder**
   - **Do:** Write the function that turns a playable game into a `FrameSpec`: URL
@@ -184,6 +212,19 @@ panel can reuse the same player for build preview.
   - **Tests:** component — each state renders its content; no iframe in the DOM before Play; Play creates
     one iframe with the built attributes; Retry and Restart replace it; unmount removes it; buttons have
     accessible names. Playwright (with a fixture) — covered in P2-FE-15.
+  - **Plan change (P2-FE-02):**
+    - Create one machine per mounted player with `createPlayerMachine`, read it with
+      `useSyncExternalStore(machine.subscribe, machine.getSnapshot)`, and call `dispose` on unmount.
+    - The iframe exists in `loading` and `playing` (game-player.md section 3: the game must load inside
+      it); "created here and only here" above means never before Play. Each `load-start` event replaces it.
+    - Send `READY` when the adapter reports ready, `FAILED` with `frame-failed` when the frame cannot load,
+      and `FAILED` with `game-error` on the SDK's `fatal_error`.
+    - The machine has no arrow for "no adapter found" (section 4, "The registry"). Resolve the adapter
+      before Play and show the error screen without starting the machine, or add the arrow to the diagram
+      and the machine here, with its test.
+    - The machine ends a play session on restart, on error and on `dispose`. Section 12 also ends one when
+      the page is hidden: decide here whether that disposes the player or needs a new input (and a diagram
+      change).
 
 ### Game SDK
 
@@ -321,3 +362,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | Note added to P2-FE-11 by P2-BE-19: games may load scripts only from their own origin, so the SDK ships inside the build or its host is added to `script-src`. |
 | 2026-12-06 | P2-FE-01 built: `@zappyo/game-sdk` with the version 1 message schemas, `parseMessage`, `createMessage` and the capability map, on `zod/mini` (FE-0015). Notes added to P2-FE-05 (the host keeps origin, source, session value, capability and rate limit), P2-FE-06 (test that the two capability lists match) and P2-FE-11 (use the shared functions; measure the script with `zod/mini` inside). |
 | 2026-12-06 | P2-FE-01: `@zappyo/game-sdk` now compiles with the `DOM` library; its first CI build failed without it. getting-started.md says to run `pnpm build` after adding a package or changing a `tsconfig`. |
+| 2026-12-06 | P2-FE-02 built: `@zappyo/game-adapters` with the player state machine. Notes added to P2-FE-03 (narrow the reason code) and P2-FE-10 (how to run the machine, the iframe exists while loading, no-adapter and page-hidden cases). |

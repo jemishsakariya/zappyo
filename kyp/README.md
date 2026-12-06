@@ -52,7 +52,10 @@ to build next. Code and `kyp` must always tell the same story.
 > numbers: games per status, builds in progress and failed, and the newest builds (P2-BE-25). The backend
 > steps of Phase 2 are done except the check with real game builds (P2-BE-26), which waits for the owner's
 > builds. The website steps have started: the game and the site now share one definition of every message
-> they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01).
+> they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01). The
+> player's states (waiting, checking, loading, playing, timed out, failed, unsupported, rotate) and the only
+> moves between them are plain tested code, with the loading timeout and the limit of three retries
+> (P2-FE-02).
 
 ---
 

@@ -1,0 +1,33 @@
+{
+  "name": "@zappyo/game-adapters",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The game player core shared by the website and the admin preview: player states, pre-load checks, the iframe builder, host messaging and the adapters.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@zappyo/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
