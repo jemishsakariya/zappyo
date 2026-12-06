@@ -2,6 +2,9 @@
  * The worker's configuration: every environment variable is read here once and checked with Zod
  * (kyp/backend/conventions.md section 6). No other file reads `process.env`.
  */
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { QUEUE_NAMES, type QueueName } from '@zappyo/validation';
 import { z } from 'zod';
@@ -54,6 +57,8 @@ const EnvironmentSchema = z.object({
   /** The ClamAV daemon. Required: builds are never processed without a malware scan. */
   CLAMAV_HOST: z.string({ error: 'is required' }).min(1, 'is required'),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
+  /** Where builds are downloaded and extracted while they are processed. A private, local folder. */
+  WORKER_TEMP_DIR: optional(z.string().min(1)),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
 });
 
@@ -71,6 +76,8 @@ export interface Config {
   readonly storage: StorageConfig;
   /** The ClamAV daemon (kyp/backend/game-pipeline.md section 6). */
   readonly clamav: { readonly host: string; readonly port: number };
+  /** The folder for build work folders (`WORKER_TEMP_DIR`, else `zappyo-worker` in the system temp). */
+  readonly tempDir: string;
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -136,6 +143,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     concurrency: Object.freeze({ ...DEFAULT_CONCURRENCY, ...perQueue }),
     storage: storage.config,
     clamav: Object.freeze({ host: env.CLAMAV_HOST, port: env.CLAMAV_PORT }),
+    tempDir: env.WORKER_TEMP_DIR ?? join(tmpdir(), 'zappyo-worker'),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

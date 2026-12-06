@@ -49,6 +49,8 @@ const runtime = createWorkerRuntime({
         ? createLogTransport(logger)
         : createSmtpTransport(config.email.smtp, config.email.from),
     storage,
+    clamav,
+    tempDir: config.tempDir,
     now: () => new Date(),
   },
   jobs: JOBS,

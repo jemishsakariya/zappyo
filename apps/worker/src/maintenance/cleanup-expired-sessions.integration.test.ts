@@ -1,7 +1,14 @@
+import { tmpdir } from 'node:os';
+
 import { describe, expect, it } from 'vitest';
 
 import { useTestDatabase } from '#test/helpers/test-database.js';
-import { captureEmails, captureLogger, unusedStorage } from '#test/helpers/test-worker.js';
+import {
+  captureEmails,
+  captureLogger,
+  unusedClamav,
+  unusedStorage,
+} from '#test/helpers/test-worker.js';
 
 import { cleanupExpiredSessionsJob } from './cleanup-expired-sessions.job.js';
 
@@ -28,6 +35,8 @@ async function run(): Promise<{ sessions: unknown; tokens: unknown }> {
       database: database.client,
       email: captureEmails().transport,
       storage: unusedStorage(),
+      clamav: unusedClamav(),
+      tempDir: tmpdir(),
       now: () => NOW,
     },
     new AbortController().signal,

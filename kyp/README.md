@@ -31,8 +31,10 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-BE-14) and suggests its engine, refusing a Unity project uploaded instead of its WebGL build
 > (P2-BE-15), and decides the headers every game file is stored with, checked against the same table as
 > the proxy's header test (P2-BE-16). Game folders upload file by file with their structure kept, after the
-> API checks every path and limit (P2-BE-06). Next is the job that runs the stages (P2-BE-17), then the rest
-> of the backend, website and admin steps.
+> API checks every path and limit (P2-BE-06). The `process-build` job runs these stages in order on each
+> queued build, resuming after a crash where it stopped, and ends it `READY` with its files and headers
+> stored, or `REJECTED` / `FAILED` with a reason and nothing left behind (P2-BE-17). Next are the build
+> endpoints (P2-BE-18), then the rest of the backend, website and admin steps.
 
 ---
 

@@ -110,7 +110,7 @@ a finer **stage**. The stage is saved after each one finishes, so a retried job 
 |---|---|---|---|
 | `UPLOADING` | — | Upload session open | Session expires and is cleaned up |
 | `QUEUED` | — | Waiting for the worker | — |
-| `SCANNING` | `DOWNLOAD` | Copy the upload from quarantine to a private temp folder; verify the checksum again | Retry |
+| `SCANNING` | `DOWNLOAD` | Copy the upload from quarantine to the build's work folder; verify the declared checksum again. A folder upload is copied file by file, each checked against its manifest size, and skips the next three stages | Storage down → retry. Wrong checksum or size → `FAILED` (`CHECKSUM_MISMATCH`). Upload gone from quarantine → `FAILED` (`STORAGE_UNAVAILABLE`) |
 | `SCANNING` | `ARCHIVE_CHECK` | Read the ZIP directory without extracting; run every check in section 6 that needs no content | `REJECTED` (unsafe) or `FAILED` (not a valid ZIP) |
 | `SCANNING` | `MALWARE_SCAN` | ClamAV scans the archive | Infected → `REJECTED`. Scanner unreachable → retry; never skipped |
 | `PROCESSING` | `EXTRACT` | Extract entry by entry with live size counting | Limits exceeded → `REJECTED`. Corrupt data → `FAILED` |
@@ -118,11 +118,31 @@ a finer **stage**. The stage is saved after each one finishes, so a retried job 
 | `PROCESSING` | `DETECT` | Find the entry point; detect the engine | No entry point → `FAILED` (`ENTRY_POINT_NOT_FOUND`); admin can set one and retry |
 | `PROCESSING` | `CONFIGURE` | Suggest runtime configuration from what was detected | — |
 | `PROCESSING` | `STORE` | Upload every file to `zappyo-games` with its headers | Retry; already stored files are skipped |
-| `PROCESSING` | `FINALIZE` | Save file count, total size, manifest; delete the temp folder | Retry |
+| `PROCESSING` | `FINALIZE` | Write the manifest (`manifests/{buildId}.json`), save file count and total size, set `READY`; delete the work folder and the upload in quarantine | Retry |
 | `READY` | — | Can be previewed and activated | — |
 
 `progress_percent` and a short `processing_log` (stage, time, message) are updated as stages finish. The admin
-panel polls `GET …/builds/{buildId}` to show them.
+panel polls `GET …/builds/{buildId}` to show them. A stage starts at a fixed figure (`DOWNLOAD` 0, `ARCHIVE_CHECK`
+10, `MALWARE_SCAN` 15, `EXTRACT` 25, `FILE_CHECK` 40, `DETECT` 55, `CONFIGURE` 60, `STORE` 62, `FINALIZE` 98);
+`STORE` moves from 62 to 98 as its batches of 50 files finish. `processing_stage` keeps its last value once the
+build is `READY`, `FAILED` or `REJECTED`, so the admin sees where a build stopped.
+
+**How it is built.** `process-build.job.ts` in `apps/worker/src/game-processing/` runs one stage file after
+another from `stages/`. Each build works in its own folder, `{WORKER_TEMP_DIR}/builds/{buildId}/`
+(`work-folder.ts`; `WORKER_TEMP_DIR` defaults to the system temp folder plus `zappyo-worker`):
+
+| Item | Written by | Read by |
+|---|---|---|
+| `upload.zip` | `DOWNLOAD` (ZIP uploads); deleted after `EXTRACT` | `ARCHIVE_CHECK`, `MALWARE_SCAN`, `EXTRACT` |
+| `files/` | `EXTRACT`, or `DOWNLOAD` for a folder upload | every later stage |
+| `extracted.json` | `EXTRACT` / `DOWNLOAD`: the file list, skipped leftovers, the removed wrapping folder | every later stage |
+| `stored.json` | `STORE`: each file's size, SHA-256, content type and encoding | `FINALIZE` |
+
+A retried job starts again at the saved stage, which may not have finished, so every stage can run twice.
+When an input is missing (the worker restarted on another machine, or the folder was removed) it goes back to
+the stage that makes it: an archive stage without `upload.zip`, or any later stage without `extracted.json`,
+starts again at `DOWNLOAD`; `FINALIZE` without `stored.json` runs `STORE` again. `STORE` asks storage about
+each file first and skips one already stored with the same size, checksum and headers.
 
 ## 6. Archive and file safety checks
 
@@ -239,14 +259,17 @@ its page in the main folder, passes.
 
 ## 9. Runtime configuration suggestions (`CONFIGURE`)
 
-The job fills in `game_runtime_configs` **only where the admin has not set a value**:
+The job fills in `game_runtime_configs` **only where the admin has not set a value**
+(`stages/configure.ts`). A game whose runtime configuration was never saved has no row: the stage creates one
+with the suggestions. A game that has one keeps every value; only an empty memory hint is filled. What the
+stage did is written to the processing log.
 
 | Field | Suggestion source |
 |---|---|
-| Aspect ratio | Canvas size in the entry HTML or engine config when it can be read; else 16:9 |
-| Memory hint | Unity: size of `.data` + `.wasm`. Shown to the admin as a warning for mobile |
-| Cross-origin isolation | Suggested (never auto-enabled) when a Unity threads build or `SharedArrayBuffer` use is detected |
-| SDK capabilities | Enabled only if the Zappyo SDK script is found in the build |
+| Aspect ratio | The first `<canvas>` in the entry page with both `width` and `height`, reduced (`960×600` → `8:5`). When a reduced number is above 99 (`1366×768`), the nearest common shape within 3% (16:9, 4:3, 3:2, 8:5, 1:1, 21:9 and their portrait forms), else none. No canvas → the default 16:9 |
+| Memory hint | Unity: the size of the `.data` and `.wasm` files (with or without `.br`, `.gz`, `.unityweb`), in MB rounded up. Shown to the admin as a warning for mobile |
+| Cross-origin isolation | Never switched on. When `SharedArrayBuffer` appears in the entry page or its scripts (as in a Unity threads build), the processing log tells the admin, who can turn it on |
+| SDK capabilities | Not suggested yet: the SDK script's name is fixed by P2-FE-11, which adds the check |
 | Desktop only | Never guessed. Admin decides. |
 
 ## 10. Storing the build (`STORE`) and response headers
@@ -493,20 +516,22 @@ Every value is validated by a Zod schema. Unknown keys are refused.
 | Situation | What happens |
 |---|---|
 | Storage, database or ClamAV temporarily down | The job throws and BullMQ retries with exponential backoff. The saved stage means no finished work is redone. |
-| All retries used | Build is `FAILED` with `error_code` and a readable `error_message`. The job stays in the failed set and is logged at `error`. |
-| Admin presses Retry | `POST …/retry` re-queues a `FAILED` build from its saved stage, while the quarantined upload still exists. |
+| All retries used | Build is `FAILED` with `error_code` and a readable `error_message`: `SCAN_UNAVAILABLE` (ClamAV), `STORAGE_UNAVAILABLE` (storage), `PROCESSING_TIMEOUT` (the 60-minute limit) or `PROCESSING_ERROR` (anything else, such as the database or a full disk). The job stays in the failed set and is logged at `error`. A worker shutting down is not a failure: the build stays where it was and the job runs again. |
+| Admin presses Retry | `POST …/retry` queues a `FAILED` build again while the quarantined upload still exists. Its work folder was deleted when it failed, so the job starts again at `DOWNLOAD` (resuming at the saved stage only helps a job BullMQ retries itself). |
 | Invalid ZIP, missing entry point, unsupported build | `FAILED` with a clear reason. No retry until the admin changes something. |
 | Unsafe content | `REJECTED`. Final. |
 | Admin cancels | `POST …/cancel` sets `cancel_requested`. The job checks it between stages and between file batches, cleans up, and marks the build `FAILED` with `error_code = CANCELLED`. |
 | Worker crashes mid-job | BullMQ marks the job stalled and runs it again. The job is idempotent. |
 | Interrupted upload | The session stays open. The browser resumes with the parts list. |
 | Two builds processed at once | Allowed. Each has its own temp folder and its own storage prefix. |
-| Temp files | Deleted in a `finally` step. A maintenance job removes temp folders older than a few hours in case a crash skipped that step. |
+| Temp files | The work folder is deleted when the build ends `READY`, `FAILED` or `REJECTED` (cancel included). A run of the job on a build that has already ended removes any work folder a stopped run left behind, and the quarantined upload of a `READY` or `REJECTED` build. A maintenance job (P2-BE-23) removes temp folders older than a few hours in case a crash skipped that step. |
 | Partly stored build | Its prefix is deleted when the build ends `FAILED`, `REJECTED` or cancelled. |
+| Quarantined upload | Deleted when the build ends `READY` or `REJECTED`. Kept when it ends `FAILED`, so Retry can use it; the upload cleanup (P2-BE-23) removes it when the session expires. |
 
 Error codes used by builds: `INVALID_ARCHIVE`, `ARCHIVE_TOO_LARGE`, `TOO_MANY_FILES`, `ZIP_BOMB_SUSPECTED`,
 `UNSAFE_PATH`, `UNSAFE_FILE_TYPE`, `MALWARE_DETECTED`, `SCAN_UNAVAILABLE`, `ENTRY_POINT_NOT_FOUND`,
-`UNSUPPORTED_BUILD`, `STORAGE_UNAVAILABLE`, `CHECKSUM_MISMATCH`, `CANCELLED`, `PROCESSING_TIMEOUT`.
+`UNSUPPORTED_BUILD`, `STORAGE_UNAVAILABLE`, `CHECKSUM_MISMATCH`, `CANCELLED`, `PROCESSING_TIMEOUT`,
+`PROCESSING_ERROR`.
 
 ## 15. What must be proven with real builds
 

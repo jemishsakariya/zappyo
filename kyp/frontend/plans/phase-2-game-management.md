@@ -166,6 +166,11 @@ panel can reuse the same player for build preview.
     safely; `host_init` from a window that is not the parent is ignored; later messages go only to the
     host origin; `requestAd` always resolves; `saveProgress` rejects oversized data. Build check — the
     script stays under its size limit.
+  - **Plan change (P2-BE-17):** the build job's `CONFIGURE` stage (`apps/worker/src/game-processing/stages/
+    configure.ts`) does not suggest SDK capabilities yet, because the SDK script has no fixed name until
+    this step. Once the script's file name is fixed, add a check there that suggests the capabilities when a
+    build loads it (only for a game whose admin never saved its runtime configuration), with a test, and
+    update game-pipeline.md section 9.
 
 - [ ] **P2-FE-12 — SDK examples, fixtures and developer guide**
   - **Do:** Write a small real game for each of: vanilla JavaScript / HTML5 Canvas, and Phaser, each in a
@@ -266,3 +271,4 @@ panel can reuse the same player for build preview.
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so the external part of P2-FE-15 is no longer blocked. |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Paths fit the code. Screenshot baselines are the ones Playwright's own Chromium draws in CI ([../testing.md](../testing.md)); `Permissions-Policy` no longer names `browsing-topics`, and features a game iframe may be granted must stay out of it. The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-FE-04 builds the game URL from `GAME_DOMAIN_PROTOCOL` and `GAME_DOMAIN` (locally `http://{gameKey}.games.localhost:8080`), not a fixed `https://`. The preview source from the API carries its token in the path (P2-BE-19). The Phaser and HTML5 Canvas examples of P2-FE-12 are the real builds for those engines. |
+| 2026-12-06 | Note added to P2-FE-11 by P2-BE-17: suggest SDK capabilities in the build job's `CONFIGURE` stage once the SDK script's name is fixed. |

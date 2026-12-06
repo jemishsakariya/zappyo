@@ -117,11 +117,14 @@ apps/worker/
 │   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)
 │   │   ├── runtime.ts             One BullMQ worker per queue; graceful close
 │   │   ├── logger/
+│   │   ├── uploads-settings.ts    The `uploads` settings group, stored values over the defaults
 │   │   └── scheduler.ts           Registers repeatable jobs
 │   │
 │   ├── game-processing/
 │   │   ├── process-build.job.ts            The staged build-processing job
-│   │   ├── stages/                         One file per stage (download, scan, validate, extract, detect, store, finalize)
+│   │   ├── work-folder.ts                  Each build's temp folder, its saved records, and where a retry resumes
+│   │   ├── stages/                         One file per stage (download, malware-scan, extract, file-check, entry-point,
+│   │   │                                   detect, configure, store, finalize) and build-failure.ts
 │   │   ├── zip-safety/                     ZIP checks before extracting (archive-check.ts; path rules from @zappyo/validation)
 │   │   ├── engine-detection/               detectors/ (one file per engine), registry.ts, detect-engine.ts, unsupported-build.ts
 │   │   ├── content-headers/                content-types.ts (MIME map), precompressed.ts (Content-Encoding), game-file-headers.ts

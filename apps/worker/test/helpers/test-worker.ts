@@ -21,6 +21,10 @@ import type { z } from 'zod';
 
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { EmailTransport, OutgoingEmail } from '../../src/email/transport.js';
+import {
+  createClamavClient,
+  type ClamavClient,
+} from '../../src/security-scanning/clamav-client.js';
 
 /**
  * A storage client for an address nobody listens on, for jobs that never touch files. The S3 client
@@ -39,6 +43,11 @@ export function unusedStorage(): Storage {
       GAME_DOMAIN_PROTOCOL: 'https',
     }),
   );
+}
+
+/** A ClamAV client for an address nobody listens on, for jobs that never scan. */
+export function unusedClamav(): ClamavClient {
+  return createClamavClient({ host: '127.0.0.1', port: 1, timeoutMs: 1_000 });
 }
 
 /** A storage client for the local Garage (`inject('storageEnv')`), closed after the file's tests. */

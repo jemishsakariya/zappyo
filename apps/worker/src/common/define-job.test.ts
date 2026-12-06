@@ -1,10 +1,16 @@
+import { tmpdir } from 'node:os';
 import { createDatabaseClient } from '@zappyo/database';
 import { defineJobSpec } from '@zappyo/validation';
 import { UnrecoverableError } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { captureEmails, captureLogger, unusedStorage } from '#test/helpers/test-worker.js';
+import {
+  captureEmails,
+  captureLogger,
+  unusedStorage,
+  unusedClamav,
+} from '#test/helpers/test-worker.js';
 
 import { defineJob, JobTimeoutError, type JobServices } from './define-job.js';
 
@@ -29,6 +35,8 @@ function services(): JobServices & { lines: Array<Record<string, unknown>> } {
     database: UNUSED_DATABASE,
     email: captureEmails().transport,
     storage: unusedStorage(),
+    clamav: unusedClamav(),
+    tempDir: tmpdir(),
     now: () => new Date(),
     lines,
   };

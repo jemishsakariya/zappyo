@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 /**
  * The worker on real BullMQ queues in Redis (kyp/backend/plans/phase-1-foundation.md, P1-BE-19).
  */
@@ -17,6 +18,7 @@ import {
   unusedStorage,
   useTestQueues,
   waitForState,
+  unusedClamav,
 } from '#test/helpers/test-worker.js';
 
 const database = useTestDatabase();
@@ -50,6 +52,8 @@ function runtimeWith(
       database: database.client,
       email: captureEmails().transport,
       storage: unusedStorage(),
+      clamav: unusedClamav(),
+      tempDir: tmpdir(),
       now: () => new Date(),
     },
     jobs,

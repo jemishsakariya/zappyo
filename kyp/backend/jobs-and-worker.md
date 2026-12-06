@@ -5,8 +5,8 @@ that takes jobs from BullMQ queues stored in Redis.
 
 > **Status:** the worker skeleton is built (P1-BE-19): the five queues, `defineJob()`, the runtime, the
 > scheduler, graceful shutdown, the API's job producer and the first job, `cleanup-expired-sessions`. Other
-> jobs are added by the phase that needs them: `send-email` (Phase 1), and `process-image` and
-> `delete-media-files` (P2-BE-07).
+> jobs are added by the phase that needs them: `send-email` (Phase 1), `process-image` and
+> `delete-media-files` (P2-BE-07), and `process-build` (P2-BE-17).
 
 ## 0. How it is built
 
@@ -20,6 +20,7 @@ that takes jobs from BullMQ queues stored in Redis.
 | Email outbox: `emailOutbox.send(payload, { requestId })` queues `send-email`; tests pass one that keeps the emails in memory (`testApp.emails`) | `apps/api/src/common/email/` |
 | Storage: the worker reads the same `STORAGE_*` variables as the API (checked by `@zappyo/storage`) and gives every job `storage` | `apps/worker/src/config/`, `apps/worker/src/common/define-job.ts` |
 | `process-image`: `image-variants.ts` checks the real format with sharp (PNG, JPEG, WebP, AVIF, GIF; SVG and everything else refused), at most 40 megapixels, turns the image upright, drops metadata and makes WebP and AVIF at the fixed widths, never wider than the original (an animated GIF gets animated WebP only). The job stores them with `Cache-Control: public, max-age=31536000, immutable` and sets `READY` (a GIF that moves keeps kind `GIF`) or `FAILED`. `delete-media-files` deletes the asset's prefix and row, unless something uses it again | `apps/worker/src/media-processing/` |
+| `process-build`: runs the build stages of [game-pipeline.md](./game-pipeline.md) section 5 in the build's work folder under `WORKER_TEMP_DIR`, saving stage, progress and log; resumes at the saved stage; checks for shutdown and cancel between stages and file batches. Its services include the ClamAV client (`clamav`) and `tempDir` | `apps/worker/src/game-processing/` |
 | `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
 
 - **Status server.** `/health/live` and `/health/ready` (PostgreSQL `SELECT 1`, Redis `PING`, the storage
@@ -31,6 +32,8 @@ that takes jobs from BullMQ queues stored in Redis.
   with `stableJobId(name, …parts)`, which joins with `.` and turns any `:` into `.`
   (`process-build:{buildId}` is stored as `process-build.{buildId}`).
 - Concurrency per queue: `WORKER_CONCURRENCY_<QUEUE>` (for example `WORKER_CONCURRENCY_EMAIL`).
+- Temp disk: `WORKER_TEMP_DIR` (default: the system temp folder plus `zappyo-worker`) holds one work folder
+  per build being processed.
 
 ## 1. Why a worker
 

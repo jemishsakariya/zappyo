@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 /**
  * P2-BE-07: `process-image` and `delete-media-files` against a real database and the local Garage. Each
  * test makes its own asset, so the tests do not depend on each other.
@@ -11,7 +12,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { JobDefinition } from '#src/common/define-job.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
-import { captureEmails, captureLogger, useTestStorage } from '#test/helpers/test-worker.js';
+import {
+  captureEmails,
+  captureLogger,
+  useTestStorage,
+  unusedClamav,
+} from '#test/helpers/test-worker.js';
 
 import { deleteMediaFilesJob } from './delete-media-files.job.js';
 import { processImageJob } from './process-image.job.js';
@@ -32,6 +38,8 @@ async function run(job: JobDefinition, mediaAssetId: string): Promise<void> {
       database: database.client,
       email: captureEmails().transport,
       storage,
+      clamav: unusedClamav(),
+      tempDir: tmpdir(),
       now: () => new Date(),
     },
     new AbortController().signal,

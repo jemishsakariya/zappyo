@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { ConfigError, DEFAULT_CONCURRENCY, parseConfig } from './config.js';
@@ -35,6 +38,11 @@ describe('worker config', () => {
     );
     const { CLAMAV_HOST: _host, ...withoutHost } = REQUIRED;
     expect(() => parseConfig(withoutHost)).toThrow(/CLAMAV_HOST: is required/);
+  });
+
+  it('puts build work folders in the system temp folder unless WORKER_TEMP_DIR is set', () => {
+    expect(parseConfig(REQUIRED).tempDir).toBe(join(tmpdir(), 'zappyo-worker'));
+    expect(parseConfig({ ...REQUIRED, WORKER_TEMP_DIR: '/srv/work' }).tempDir).toBe('/srv/work');
   });
 
   it('takes the status server port and host', () => {

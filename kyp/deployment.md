@@ -52,7 +52,7 @@ Every environment uses the same Docker images. Only environment variables differ
 | `web` | Built from `infrastructure/docker/web.Dockerfile` | Next.js standalone output |
 | `admin` | Built from `infrastructure/docker/admin.Dockerfile` | Next.js standalone output |
 | `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
-| `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction |
+| `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction: each build being processed uses up to its extracted size in `WORKER_TEMP_DIR` (default: the system temp folder) |
 | `postgres` | Official PostgreSQL 17 or 18 | Data on a named volume |
 | `redis` | Official Redis or Valkey | Persistence on, for queues |
 | `garage` | Official Garage | Data on block storage |

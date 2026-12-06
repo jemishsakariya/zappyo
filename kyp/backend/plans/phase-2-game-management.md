@@ -453,7 +453,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### The processing job
 
-- [ ] **P2-BE-17 — `process-build` job**
+- [x] **P2-BE-17 — `process-build` job** — Built (2026-12-06)
   - **Do:** Wire the stages in order with saved stage, progress and log; resume from the saved stage;
     recoverable versus permanent failures; cancel and shutdown checks; resumable `STORE`; manifest;
     cleanup of temp files and of partly stored prefixes on failure. Suggest runtime config (`CONFIGURE`).
@@ -503,6 +503,24 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     is_cross_origin_isolated, firstBytes })`, reading the first `FIRST_BYTES_LENGTH` bytes only when
     `needsFirstBytes(path)`, and adds `checksum-sha256` to the returned metadata. `FILE_CHECK` passes
     `hasKnownContentType` as `isKnownFileType`.
+  - **Built:** `process-build.job.ts` with `work-folder.ts` (one folder per build under the new
+    `WORKER_TEMP_DIR`, the `extracted.json` and `stored.json` records, `resumeStageOf`) and the stage files
+    `download.ts`, `malware-scan.ts`, `detect.ts`, `configure.ts`, `store.ts`, `finalize.ts` and
+    `build-failure.ts`. The job's services gained `clamav` and `tempDir`. Decisions made while building:
+    a new build error code `PROCESSING_ERROR` for an unexpected error on the last attempt; the quarantined
+    upload is deleted at `READY` and `REJECTED` and kept at `FAILED`; `processing_stage` keeps its last
+    value; a shutdown never fails a build; CONFIGURE creates the runtime configuration only for a game
+    without one, otherwise fills only an empty memory hint, and never switches on isolation; a run on an
+    ended build removes what a stopped run left behind. The sweep for stuck `QUEUED` builds moved to
+    P2-BE-23 and the SDK capabilities suggestion to P2-FE-11. Writing the tests found two bugs that are
+    fixed: the success path deleted the stored files, and `data-width` was read as a canvas width.
+    Tests: `process-build.integration.test.ts` (59, against PostgreSQL, Garage and ClamAV: every ZIP
+    fixture, the header samples, a crash after each stage, a lost work folder, `STORE` sending nothing
+    twice and sending again a file whose size or isolation changed, the admin's entry point and engine,
+    stored JSON that passes the build contract, cancel, ClamAV and storage down, shutdown, timeout, a second run, folder uploads with an infected
+    file and a wrong size, stored and broken upload limits, and the CONFIGURE rules), `work-folder.test.ts`
+    (11), `configure.test.ts` (10), `malware-scan.test.ts` (6) and `process-build.test.ts` (4). All 29
+    mutations of the job's decisions were caught.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -515,6 +533,16 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-05):** builds are already created by the upload `complete`, with the version
     number taken under a row lock on the game (`uploads.repository.ts` `lockGame`), and the "two uploads
     at once" test is in `uploads.routes.integration.test.ts`. This step adds the build routes only.
+  - **Plan change (P2-BE-17):** a `FAILED` build has lost its work folder, so a retried job starts again
+    at `DOWNLOAD`; test "override then retry ends `READY` with the new entry point" instead of "resumes at
+    `DETECT`". Retry sets the build back to `QUEUED` with `error_code`, `error_message` and
+    `is_cancel_requested` cleared, only while the quarantined upload still exists (else `409`). The job id
+    `process-build.{buildId}` is stable and a failed job stays in BullMQ's failed set for 14 days, so adding
+    it again is ignored: remove the old job first (or retry it), with a test that the retried build really
+    runs. Cancel on a `QUEUED` build can end it at once (`FAILED` / `CANCELLED`); on a running one it sets
+    `is_cancel_requested`. Parse the stored JSON columns with `ProcessingLogSchema`,
+    `DetectionDetailsSchema` and `ScanResultSchema`; the job's integration test checks that what it stores
+    passes them.
 
 ### Preview, activate, publish
 
@@ -600,6 +628,11 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-16):** `apply-build-headers` rewrites each object with `gameFileHeaders` (the full
     set, since a copy with new headers drops any header not given again; storage.md section 5) and keeps
     its `checksum-sha256`. A `.unityweb` file needs its first bytes read again.
+  - **Plan change (P2-BE-17):** add the sweep P2-BE-05 asked for to a maintenance job: queue
+    `process-build` again for every `QUEUED` build older than a few minutes (its job could not be added
+    while Redis was down), with a test. `cleanup-temp-files` removes `{WORKER_TEMP_DIR}/builds/{buildId}/`
+    folders older than a few hours whose build is not `SCANNING` or `PROCESSING`. A `FAILED` build keeps its
+    upload in quarantine for Retry; `cleanup-upload-sessions` deletes it when the session expires.
   - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
     the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
     run twice.
@@ -693,3 +726,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-15 built: the engine detection registry (one detector file per engine, strong and supporting signals, one confidence rule, HTML5 fallback) and `findUnsupportedBuild` for raw Unity projects. Section 8 of game-pipeline.md rewritten with the signals and the rule; note added to P2-BE-17. Signatures still to be confirmed with real builds in P2-PL-06. |
 | 2026-12-06 | P2-BE-16 built: `gameFileHeaders` (type map, pre-compressed files by name, `.unityweb` compression by first bytes and only when sure, HTML `public, max-age=60`, `isolation: on` metadata) and `hasKnownContentType`, checked against every `gameHeaderSamples()` row. Section 10 of game-pipeline.md and storage.md updated; notes added to P2-BE-17 and P2-BE-23. |
 | 2026-12-06 | P2-BE-06 built: folder upload sessions (manifest checked whole before signing, one exact-size `PUT` per file up to 64 MiB, resume by `uploadedFiles`, complete checks every file and size). api-design.md and section 4 of game-pipeline.md updated; notes added to P2-BE-17 (folder builds skip the archive stages), P2-BE-23 (cleanup) and the admin plan (P2-AD-16). |
+| 2026-12-06 | P2-BE-17 built: the `process-build` job runs every stage in a per-build work folder (`WORKER_TEMP_DIR`), resumes at the saved stage or where a missing input is made, stores files once, writes the manifest and cleans up by outcome. New build error code `PROCESSING_ERROR`. Sections 5, 9 and 14 of game-pipeline.md, jobs-and-worker.md, deployment.md and `.env.example` updated. Notes added to P2-BE-18 (retry starts at `DOWNLOAD`; re-adding a failed job; cancel; parse the JSON columns), P2-BE-23 (the stuck `QUEUED` sweep, temp folders, kept uploads) and the frontend plan (P2-FE-11, SDK capabilities). |

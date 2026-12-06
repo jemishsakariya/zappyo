@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import { SEND_EMAIL, type SendEmailPayload } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
@@ -10,6 +11,7 @@ import {
   unusedStorage,
   useTestQueues,
   waitForState,
+  unusedClamav,
 } from '#test/helpers/test-worker.js';
 
 import { sendEmailJob } from './send-email.job.js';
@@ -40,6 +42,8 @@ describe('send-email', () => {
         database: database.client,
         email: emails.transport,
         storage: unusedStorage(),
+        clamav: unusedClamav(),
+        tempDir: tmpdir(),
         now: () => new Date(),
       },
       jobs: [sendEmailJob],
@@ -92,6 +96,8 @@ describe('send-email', () => {
         database: database.client,
         email: emails.transport,
         storage: unusedStorage(),
+        clamav: unusedClamav(),
+        tempDir: tmpdir(),
         now: () => new Date(),
       },
       new AbortController().signal,

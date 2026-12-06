@@ -14,6 +14,7 @@ import type { Logger } from 'pino';
 import type { z } from 'zod';
 
 import type { EmailTransport } from '../email/transport.js';
+import type { ClamavClient } from '../security-scanning/clamav-client.js';
 
 /** What the worker gives every job. */
 export interface JobServices {
@@ -22,6 +23,10 @@ export interface JobServices {
   email: EmailTransport;
   /** File storage (kyp/backend/storage.md). */
   storage: Storage;
+  /** The malware scanner (kyp/backend/game-pipeline.md section 6). */
+  clamav: ClamavClient;
+  /** A private local folder for work files, such as builds being processed. */
+  tempDir: string;
   now: () => Date;
 }
 

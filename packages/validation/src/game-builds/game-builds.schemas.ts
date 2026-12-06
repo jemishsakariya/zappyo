@@ -41,6 +41,8 @@ export const BUILD_ERROR_CODES = [
   'CHECKSUM_MISMATCH',
   'CANCELLED',
   'PROCESSING_TIMEOUT',
+  /** Something unexpected failed on every attempt; the log has the details. Retry may help. */
+  'PROCESSING_ERROR',
 ] as const;
 export const BuildErrorCodeSchema = z.enum(BUILD_ERROR_CODES);
 
