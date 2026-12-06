@@ -82,6 +82,11 @@ export const storageKeys = {
     return `uploads/${checkUuid(uploadSessionId, 'The upload session id')}/files/${checkRelativePath(relativePath)}`;
   },
 
+  /** `uploads/{uploadSessionId}/files/`: where a folder upload's files go, ending in `/`. */
+  uploadFilesPrefix(uploadSessionId: string): string {
+    return `uploads/${checkUuid(uploadSessionId, 'The upload session id')}/files/`;
+  },
+
   /** `games/{gameKey}/builds/{buildId}/<relative path>` in games. */
   buildFile(gameKey: string, buildId: string, relativePath: string): string {
     return `${storageKeys.buildPrefix(gameKey, buildId)}${checkRelativePath(relativePath)}`;

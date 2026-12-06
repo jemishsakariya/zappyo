@@ -17,6 +17,7 @@ function codeOf(run: () => unknown): string | undefined {
 describe('storage keys', () => {
   it('builds every key of the layout', () => {
     expect(storageKeys.uploadArchive(ID)).toBe(`uploads/${ID}/archive.zip`);
+    expect(storageKeys.uploadFilesPrefix(ID)).toBe(`uploads/${ID}/files/`);
     expect(storageKeys.uploadFile(ID, 'Build/game.wasm.br')).toBe(
       `uploads/${ID}/files/Build/game.wasm.br`,
     );
@@ -61,6 +62,7 @@ describe('storage keys', () => {
 
   it('refuses ids, game keys, variants and extensions that are not in the expected form', () => {
     expect(codeOf(() => storageKeys.uploadArchive('../x'))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.uploadFilesPrefix('../x'))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.buildPrefix('preview-abc', ID))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.buildPrefix('ABC123', ID))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.buildManifest(ID.toUpperCase()))).toBe('INVALID_KEY');

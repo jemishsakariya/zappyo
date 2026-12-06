@@ -3,7 +3,14 @@
  * change data take the caller's transaction.
  */
 import type { DatabaseClient, Transaction } from '@zappyo/database';
-import type { MediaKind, UploadKind, UploadPurpose } from '@zappyo/validation';
+import {
+  FolderManifestEntrySchema,
+  type FolderManifestEntry,
+  type MediaKind,
+  type UploadKind,
+  type UploadPurpose,
+} from '@zappyo/validation';
+import { z } from 'zod';
 
 export type Database = DatabaseClient | Transaction;
 
@@ -31,6 +38,8 @@ export interface NewUploadSession {
   fileName: string;
   declaredSizeBytes: bigint;
   declaredChecksumSha256: string | null;
+  /** Folder uploads: the checked list of files. */
+  manifest: FolderManifestEntry[] | null;
   createdByAdminId: string;
   expiresAt: Date;
 }
@@ -48,6 +57,8 @@ export interface UploadsRepository {
     session: NewUploadSession,
     storageKeyOf: (uploadSessionId: string) => string,
   ): Promise<UploadSessionRow>;
+  /** A folder upload's manifest; empty for other kinds. */
+  findManifest(database: Database, uploadSessionId: string): Promise<FolderManifestEntry[]>;
   setMultipartUploadId(
     database: Database,
     uploadSessionId: string,
@@ -109,6 +120,8 @@ const SESSION_SELECT = {
   createdAt: true,
 } as const;
 
+const StoredManifestSchema = z.array(FolderManifestEntrySchema);
+
 export function createUploadsRepository(): UploadsRepository {
   return {
     async findById(database, uploadSessionId) {
@@ -118,10 +131,15 @@ export function createUploadsRepository(): UploadsRepository {
       });
     },
 
-    async create(transaction, session, storageKeyOf) {
+    async create(transaction, { manifest, ...fields }, storageKeyOf) {
       // The key holds the session id, which the database row gives: create, then set the key.
       const created = await transaction.uploadSession.create({
-        data: { ...session, storageKey: '' },
+        // A missing manifest stays SQL NULL.
+        data: {
+          ...fields,
+          ...(manifest === null ? {} : { manifest }),
+          storageKey: '',
+        },
         select: { id: true },
       });
       return transaction.uploadSession.update({
@@ -129,6 +147,15 @@ export function createUploadsRepository(): UploadsRepository {
         data: { storageKey: storageKeyOf(created.id) },
         select: SESSION_SELECT,
       });
+    },
+
+    async findManifest(database, uploadSessionId) {
+      const row = await database.uploadSession.findUnique({
+        where: { id: uploadSessionId },
+        select: { manifest: true },
+      });
+      const manifest = row?.manifest ?? null;
+      return manifest === null ? [] : StoredManifestSchema.parse(manifest);
     },
 
     async setMultipartUploadId(database, uploadSessionId, multipartUploadId) {

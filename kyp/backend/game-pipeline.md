@@ -89,8 +89,12 @@ Rules:
 - Signed URLs allow `PUT` of one part of one key only. They cannot read, list or delete.
 - **Folder uploads** send a manifest first: the list of `{ relativePath, sizeBytes }`. The API validates every
   path with the same rules as ZIP entries (section 6) and the same count and size limits **before** signing
-  anything. Files go to `uploads/{uploadSessionId}/files/<relativePath>`, so the original folder structure and
-  relative paths are kept.
+  anything (the total counts against `maxExtractedBytes`). Paths must be in their plain form (no `./`, no
+  `//`). Each file is one signed `PUT` of exactly its declared size, so a file can be at most 64 MB (under
+  Cloudflare's request limit, like a multipart part); a bigger build file is uploaded in a ZIP. Files go to
+  `uploads/{uploadSessionId}/files/<relativePath>`, so the original folder structure and relative paths are
+  kept. Complete checks every file is stored with its size; a file of the wrong size is deleted and sent
+  again.
 - Sessions that are never completed expire (default 24 hours). A maintenance job aborts the multipart upload
   and deletes the parts.
 - Limits come from the `uploads` settings group: maximum upload size, maximum extracted size, maximum file

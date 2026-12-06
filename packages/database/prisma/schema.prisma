@@ -608,7 +608,7 @@ model UploadSession {
   fileName               String        @map("file_name")
   declaredSizeBytes      BigInt        @map("declared_size_bytes")
   declaredChecksumSha256 String?       @map("declared_checksum_sha256")
-  /// Folder uploads: the list of `{ path, sizeBytes }` the browser declared.
+  /// Folder uploads: the list of `{ relativePath, sizeBytes }` the browser declared (checked on create).
   manifest               Json?
   createdByAdminId       String?       @map("created_by_admin_id") @db.Uuid
   expiresAt              DateTime      @map("expires_at") @db.Timestamptz(3)

@@ -17,7 +17,11 @@
  *   file's content type. Videos are refused until video processing is designed. On complete the file is
  *   copied to the media bucket as `original.<ext>` (never served), a `PROCESSING` media asset is created
  *   and `process-image` is added after commit; the worker checks the real content.
- * - Folder uploads (P2-BE-06) are refused until that step exists.
+ * - A folder upload declares its files first (a manifest). Every path follows the ZIP entry rules and the
+ *   count and size limits are checked before anything is signed (`checkFolderManifest`). Each file is one
+ *   signed `PUT` of exactly its declared size to `uploads/{id}/files/<path>`, so the folder keeps its
+ *   structure. Complete checks every file is there with its size; a wrong size is deleted and must be
+ *   sent again (`UPLOAD_SIZE_MISMATCH`), and the session stays open. The build is queued as for a ZIP.
  */
 import { runInTransaction, type DatabaseClient, type Transaction } from '@zappyo/database';
 import {
@@ -32,6 +36,7 @@ import {
   PROCESS_BUILD,
   PROCESS_IMAGE,
   type CompleteUploadSessionBody,
+  type FolderManifestEntry,
   type CompletedUpload,
   type CreateUploadSessionBody,
   type SignedUploadUrl,
@@ -56,6 +61,7 @@ import {
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
+import { checkFolderManifest } from './uploads.folder-rules.js';
 import { toUploadSession } from './uploads.mapper.js';
 import type { UploadSessionRow, UploadsRepository } from './uploads.repository.js';
 import {
@@ -96,6 +102,10 @@ export interface UploadsServiceDependencies {
 
 const HOUR_MS = 60 * 60 * 1000;
 const ARCHIVE_CONTENT_TYPE = 'application/zip';
+/** Folder files are signed with this type; the worker decides the real one when it stores the build. */
+const FOLDER_FILE_CONTENT_TYPE = 'application/octet-stream';
+/** At most this many paths are listed in an error's details. */
+const MAX_LISTED_PATHS = 100;
 
 /** Runs a storage call; storage being down becomes `503 STORAGE_UNAVAILABLE`. */
 async function withStorage<Result>(call: () => Promise<Result>): Promise<Result> {
@@ -120,6 +130,11 @@ function requirePermission(
   if (permission === null || !actor.permissions.includes(permission)) {
     throw new ForbiddenError('FORBIDDEN', 'You do not have permission to do this.');
   }
+}
+
+/** The first paths of a list, for an error's details. */
+function pathsOf(entries: readonly FolderManifestEntry[]): string[] {
+  return entries.slice(0, MAX_LISTED_PATHS).map((entry) => entry.relativePath);
 }
 
 export function createUploadsService({
@@ -148,11 +163,11 @@ export function createUploadsService({
     return session;
   }
 
-  /** The session, if it can still take parts. */
+  /** The session, if it can still take parts or files. */
   async function loadOpenSession(
     actor: AdminSessionContext,
     uploadSessionId: string,
-  ): Promise<UploadSessionRow & { multipartUploadId: string }> {
+  ): Promise<UploadSessionRow> {
     const session = await loadOwnSession(actor, uploadSessionId);
     const status = effectiveStatus(session, clock.now());
     if (status !== 'OPEN') {
@@ -164,15 +179,218 @@ export function createUploadsService({
         { status },
       );
     }
-    const { multipartUploadId } = session;
-    if (multipartUploadId === null) {
+    return session;
+  }
+
+  /** The multipart upload id of an open ZIP or media session. */
+  function multipartUploadIdOf(session: UploadSessionRow): string {
+    if (session.multipartUploadId === null) {
       // The session was created but storage never confirmed the upload: it cannot take parts.
       throw new ConflictError(
         'INVALID_STATE_TRANSITION',
         'This upload could not start. Start it again.',
       );
     }
-    return { ...session, multipartUploadId };
+    return session.multipartUploadId;
+  }
+
+  /** What is already stored under a folder upload's prefix: relative path → size. */
+  async function storedFolderFiles(session: UploadSessionRow): Promise<Map<string, number>> {
+    const prefix = storageKeys.uploadFilesPrefix(session.id);
+    return withStorage(async () => {
+      const stored = new Map<string, number>();
+      for await (const object of storage.listObjects('quarantine', prefix)) {
+        stored.set(object.key.slice(prefix.length), object.size);
+      }
+      return stored;
+    });
+  }
+
+  /** Manifest paths already stored with their declared size, for resuming. */
+  async function arrivedFolderFiles(session: UploadSessionRow): Promise<string[]> {
+    const stored = await storedFolderFiles(session);
+    return (await repository.findManifest(database, session.id))
+      .filter((entry) => stored.get(entry.relativePath) === entry.sizeBytes)
+      .map((entry) => entry.relativePath);
+  }
+
+  /** Opens a folder upload: the manifest is checked whole before the session exists. */
+  async function createFolder(
+    actor: AdminSessionContext,
+    body: Extract<CreateUploadSessionBody, { kind: 'FOLDER' }>,
+  ): Promise<UploadSession> {
+    const limits = await readLimits();
+    const check = checkFolderManifest(body.manifest, limits);
+    if (!check.ok) {
+      throw check.problem === 'TOO_LARGE'
+        ? new PayloadTooLargeError('UPLOAD_TOO_LARGE', check.message, check.details)
+        : new ValidationError('VALIDATION_ERROR', check.message, check.details);
+    }
+    if ((await repository.findGame(database, body.gameId)) === null) {
+      throw new ValidationError('VALIDATION_ERROR', 'The game does not exist.');
+    }
+    const now = clock.now();
+    const session = await runInTransaction(database, async (transaction) =>
+      repository.create(
+        transaction,
+        {
+          purpose: body.purpose,
+          kind: body.kind,
+          gameId: body.gameId,
+          fileName: body.fileName,
+          declaredSizeBytes: BigInt(check.totalBytes),
+          declaredChecksumSha256: null,
+          manifest: body.manifest,
+          createdByAdminId: actor.adminUserId,
+          expiresAt: new Date(now.getTime() + limits.sessionLifetimeHours * HOUR_MS),
+        },
+        (uploadSessionId) => storageKeys.uploadFilesPrefix(uploadSessionId),
+      ),
+    );
+    return toUploadSession(session, now);
+  }
+
+  /** One signed `PUT` per file, for exactly the size the manifest declared. */
+  async function signFolderFiles(
+    session: UploadSessionRow,
+    relativePaths: readonly string[],
+  ): Promise<SignedUploadUrl[]> {
+    const sizeOf = new Map(
+      (await repository.findManifest(database, session.id)).map((entry) => [
+        entry.relativePath,
+        entry.sizeBytes,
+      ]),
+    );
+    const unknown = relativePaths.filter((path) => !sizeOf.has(path));
+    if (unknown.length > 0) {
+      throw new ValidationError('VALIDATION_ERROR', 'Some files are not in this upload.', {
+        relativePaths: unknown.slice(0, MAX_LISTED_PATHS),
+      });
+    }
+    const expiresAt = new Date(clock.now().getTime() + DEFAULT_SIGNED_URL_SECONDS * 1000);
+    return withStorage(async () =>
+      Promise.all(
+        relativePaths.map(async (relativePath) => ({
+          partNumber: null,
+          relativePath,
+          url: await storage.signPutObject(
+            'quarantine',
+            storageKeys.uploadFile(session.id, relativePath),
+            { contentType: FOLDER_FILE_CONTENT_TYPE, contentLength: sizeOf.get(relativePath) ?? 0 },
+          ),
+          expiresAt: expiresAt.toISOString(),
+        })),
+      ),
+    );
+  }
+
+  /**
+   * Finishes a folder upload: every manifest file must be stored with its declared size. Files of the
+   * wrong size are deleted so they can be sent again; the session stays open for them.
+   */
+  async function completeFolder(
+    actor: AdminSessionContext,
+    session: UploadSessionRow,
+    context: RequestContext,
+  ): Promise<CompletedUpload> {
+    const manifest = await repository.findManifest(database, session.id);
+    const stored = await storedFolderFiles(session);
+    const missing = manifest.filter((entry) => !stored.has(entry.relativePath));
+    if (missing.length > 0) {
+      throw new ValidationError(
+        'VALIDATION_ERROR',
+        'Some files have not arrived. Upload them again.',
+        {
+          relativePaths: pathsOf(missing),
+        },
+      );
+    }
+    const wrongSize = manifest.filter(
+      (entry) => stored.get(entry.relativePath) !== entry.sizeBytes,
+    );
+    if (wrongSize.length > 0) {
+      await withStorage(async () => {
+        for (const entry of wrongSize) {
+          await storage.deleteObject(
+            'quarantine',
+            storageKeys.uploadFile(session.id, entry.relativePath),
+          );
+        }
+      });
+      throw new BusinessRuleError(
+        'UPLOAD_SIZE_MISMATCH',
+        'Some files are not the size that was declared. Upload them again.',
+        { relativePaths: pathsOf(wrongSize) },
+      );
+    }
+    const gameId = await gameOfUpload(session);
+    return queueBuild(actor, session, gameId, Number(session.declaredSizeBytes), context);
+  }
+
+  /** The upload's game, or the session is discarded: its game was binned meanwhile. */
+  async function gameOfUpload(session: UploadSessionRow): Promise<string> {
+    const { gameId } = session;
+    if (gameId === null || (await repository.findGame(database, gameId)) === null) {
+      await discard(session);
+      throw new ValidationError('VALIDATION_ERROR', 'The game of this upload no longer exists.');
+    }
+    return gameId;
+  }
+
+  /**
+   * Closes the session and creates the `QUEUED` build with the next version (game row locked), then adds
+   * `process-build` after commit.
+   */
+  async function queueBuild(
+    actor: AdminSessionContext,
+    session: UploadSessionRow,
+    gameId: string,
+    sizeBytes: number,
+    context: RequestContext,
+  ): Promise<CompletedUpload> {
+    const build = await runInTransaction(database, async (transaction) => {
+      await closeAsCompleted(transaction, session.id);
+      const game = await repository.lockGame(transaction, gameId);
+      if (game === null) {
+        throw new ValidationError('VALIDATION_ERROR', 'The game of this upload no longer exists.');
+      }
+      const created = await repository.createQueuedBuild(
+        transaction,
+        {
+          gameId: game.id,
+          versionNumber: await repository.nextVersionNumber(transaction, game.id),
+          uploadSessionId: session.id,
+          checksumSha256: session.declaredChecksumSha256,
+          uploadedByAdminId: actor.adminUserId,
+        },
+        (buildId) => storageKeys.buildPrefix(game.gameKey, buildId),
+      );
+      await audit.record(
+        {
+          adminUserId: actor.adminUserId,
+          action: 'game_builds.uploaded',
+          entityType: 'game_build',
+          entityId: created.id,
+          summary: `Uploaded version ${created.versionNumber}`,
+          details: {
+            gameId: game.id,
+            uploadSessionId: session.id,
+            fileName: session.fileName,
+            sizeBytes,
+          },
+          context,
+        },
+        transaction,
+      );
+      return created;
+    });
+    try {
+      await jobs.enqueue(PROCESS_BUILD, { buildId: build.id }, { requestId: context.requestId });
+    } catch (error) {
+      // The build is saved as QUEUED; the stuck-build sweep (P2-BE-17) queues it again.
+      logger.error({ err: error, buildId: build.id }, 'process-build could not be queued');
+    }
+    return { uploadSessionId: session.id, buildId: build.id, mediaAssetId: null };
   }
 
   /** Deletes what arrived and ends the session. */
@@ -287,10 +505,7 @@ export function createUploadsService({
     async create(actor, body) {
       requirePermission(actor, body);
       if (body.kind === 'FOLDER') {
-        throw new BusinessRuleError(
-          'BUSINESS_RULE_FAILED',
-          'Folder uploads are not available yet. Upload a ZIP file.',
-        );
+        return createFolder(actor, body);
       }
       const isMedia = body.kind === 'SINGLE_FILE';
       if (isMedia && body.mimeType.startsWith('video/')) {
@@ -322,6 +537,7 @@ export function createUploadsService({
             fileName: body.fileName,
             declaredSizeBytes: BigInt(body.sizeBytes),
             declaredChecksumSha256: body.checksumSha256 ?? null,
+            manifest: null,
             createdByAdminId: actor.adminUserId,
             expiresAt: new Date(now.getTime() + limits.sessionLifetimeHours * HOUR_MS),
           },
@@ -349,6 +565,14 @@ export function createUploadsService({
     async get(actor, uploadSessionId) {
       const session = await loadOwnSession(actor, uploadSessionId);
       const now = clock.now();
+      if (session.kind === 'FOLDER') {
+        return {
+          ...toUploadSession(session, now),
+          uploadedParts: [],
+          uploadedFiles:
+            effectiveStatus(session, now) === 'OPEN' ? await arrivedFolderFiles(session) : [],
+        };
+      }
       const isOpen = effectiveStatus(session, now) === 'OPEN' && session.multipartUploadId !== null;
       const uploadedParts = isOpen
         ? await withStorage(async () =>
@@ -372,6 +596,15 @@ export function createUploadsService({
 
     async signParts(actor, uploadSessionId, body) {
       const session = await loadOpenSession(actor, uploadSessionId);
+      if (session.kind === 'FOLDER') {
+        if (!('relativePaths' in body)) {
+          throw new ValidationError(
+            'VALIDATION_ERROR',
+            'This upload takes file paths, not part numbers.',
+          );
+        }
+        return signFolderFiles(session, body.relativePaths);
+      }
       if (!('partNumbers' in body)) {
         throw new ValidationError(
           'VALIDATION_ERROR',
@@ -382,6 +615,7 @@ export function createUploadsService({
       if (body.partNumbers.some((partNumber) => partNumber > partCount)) {
         throw new ValidationError('VALIDATION_ERROR', `This upload has ${partCount} parts.`);
       }
+      const multipartUploadId = multipartUploadIdOf(session);
       const expiresAt = new Date(clock.now().getTime() + DEFAULT_SIGNED_URL_SECONDS * 1000);
       return withStorage(async () =>
         Promise.all(
@@ -391,7 +625,7 @@ export function createUploadsService({
             url: await storage.signUploadPart(
               'quarantine',
               session.storageKey,
-              session.multipartUploadId,
+              multipartUploadId,
               partNumber,
             ),
             expiresAt: expiresAt.toISOString(),
@@ -402,6 +636,15 @@ export function createUploadsService({
 
     async complete(actor, uploadSessionId, body, context) {
       const session = await loadOpenSession(actor, uploadSessionId);
+      if (session.kind === 'FOLDER') {
+        if ('parts' in body) {
+          throw new ValidationError(
+            'VALIDATION_ERROR',
+            'A folder upload is completed with an empty body.',
+          );
+        }
+        return completeFolder(actor, session, context);
+      }
       if (!('parts' in body)) {
         throw new ValidationError('VALIDATION_ERROR', 'List the uploaded parts with their ETags.');
       }
@@ -417,8 +660,9 @@ export function createUploadsService({
           `List every part from 1 to ${partCount} once.`,
         );
       }
+      const multipartUploadId = multipartUploadIdOf(session);
       const arrived = await withStorage(async () =>
-        storage.listUploadedParts('quarantine', session.storageKey, session.multipartUploadId),
+        storage.listUploadedParts('quarantine', session.storageKey, multipartUploadId),
       );
       const etagOf = new Map(arrived.map((part) => [part.partNumber, part.etag]));
       const missing = body.parts.filter((part) => etagOf.get(part.partNumber) !== part.etag);
@@ -431,20 +675,13 @@ export function createUploadsService({
           },
         );
       }
-      const gameId = session.gameId;
-      if (
-        session.purpose === 'GAME_BUILD' &&
-        (gameId === null || (await repository.findGame(database, gameId)) === null)
-      ) {
-        await discard(session);
-        throw new ValidationError('VALIDATION_ERROR', 'The game of this upload no longer exists.');
-      }
+      const gameId = session.purpose === 'GAME_BUILD' ? await gameOfUpload(session) : null;
 
       const stored = await withStorage(async () =>
         storage.completeMultipartUpload(
           'quarantine',
           session.storageKey,
-          session.multipartUploadId,
+          multipartUploadId,
           body.parts,
         ),
       );
@@ -464,53 +701,7 @@ export function createUploadsService({
       if (gameId === null) {
         throw new ValidationError('VALIDATION_ERROR', 'The game of this upload no longer exists.');
       }
-
-      const build = await runInTransaction(database, async (transaction) => {
-        await closeAsCompleted(transaction, session.id);
-        const game = await repository.lockGame(transaction, gameId);
-        if (game === null) {
-          throw new ValidationError(
-            'VALIDATION_ERROR',
-            'The game of this upload no longer exists.',
-          );
-        }
-        const created = await repository.createQueuedBuild(
-          transaction,
-          {
-            gameId: game.id,
-            versionNumber: await repository.nextVersionNumber(transaction, game.id),
-            uploadSessionId: session.id,
-            checksumSha256: session.declaredChecksumSha256,
-            uploadedByAdminId: actor.adminUserId,
-          },
-          (buildId) => storageKeys.buildPrefix(game.gameKey, buildId),
-        );
-        await audit.record(
-          {
-            adminUserId: actor.adminUserId,
-            action: 'game_builds.uploaded',
-            entityType: 'game_build',
-            entityId: created.id,
-            summary: `Uploaded version ${created.versionNumber}`,
-            details: {
-              gameId: game.id,
-              uploadSessionId: session.id,
-              fileName: session.fileName,
-              sizeBytes: stored.size,
-            },
-            context,
-          },
-          transaction,
-        );
-        return created;
-      });
-      try {
-        await jobs.enqueue(PROCESS_BUILD, { buildId: build.id }, { requestId: context.requestId });
-      } catch (error) {
-        // The build is saved as QUEUED; the stuck-build sweep (P2-BE-17) queues it again.
-        logger.error({ err: error, buildId: build.id }, 'process-build could not be queued');
-      }
-      return { uploadSessionId: session.id, buildId: build.id, mediaAssetId: null };
+      return queueBuild(actor, session, gameId, stored.size, context);
     },
 
     async abort(actor, uploadSessionId) {

@@ -292,7 +292,7 @@ describe('limits and checks', () => {
     await testApp.close();
   });
 
-  it('refuses a part number beyond the plan, folder uploads and video uploads for now', async () => {
+  it('refuses a part number beyond the plan and video uploads for now', async () => {
     const { testApp, actor } = await setUp();
     const game = await createGame();
     const session = await openSession(testApp, actor, game.id, 10);
@@ -305,14 +305,6 @@ describe('limits and checks', () => {
     );
     expect(beyond.statusCode).toBe(400);
 
-    const folder = await send(testApp, actor, 'POST', '/v1/admin/upload-sessions', {
-      purpose: 'GAME_BUILD',
-      kind: 'FOLDER',
-      gameId: game.id,
-      fileName: 'my-game',
-      manifest: [{ relativePath: 'index.html', sizeBytes: 10 }],
-    });
-    expect(folder.statusCode).toBe(422);
     const video = await send(testApp, actor, 'POST', '/v1/admin/upload-sessions', {
       purpose: 'MEDIA',
       kind: 'SINGLE_FILE',
@@ -321,6 +313,290 @@ describe('limits and checks', () => {
       sizeBytes: 100,
     });
     expect(video.statusCode).toBe(422);
+    await testApp.close();
+  });
+});
+
+const FOLDER_FILES: Record<string, Buffer> = {
+  'index.html': Buffer.from('<canvas></canvas><script src="js/game.js"></script>'),
+  'js/game.js': Buffer.from('requestAnimationFrame(() => {});'),
+  'img/sprites/hero.png': Buffer.alloc(300, 9),
+  'Build/empty.data': Buffer.alloc(0),
+};
+
+function manifestOf(files: Record<string, Buffer>) {
+  return Object.entries(files).map(([relativePath, data]) => ({
+    relativePath,
+    sizeBytes: data.length,
+  }));
+}
+
+async function openFolder(
+  testApp: TestApp,
+  actor: SignedInAdmin,
+  gameId: string,
+  manifest: { relativePath: string; sizeBytes: number }[],
+) {
+  return send(testApp, actor, 'POST', '/v1/admin/upload-sessions', {
+    purpose: 'GAME_BUILD',
+    kind: 'FOLDER',
+    gameId,
+    fileName: 'my-game',
+    manifest,
+  });
+}
+
+/** Signs folder files and sends each straight to storage, as the browser does. */
+async function uploadFiles(
+  testApp: TestApp,
+  actor: SignedInAdmin,
+  sessionId: string,
+  files: Record<string, Buffer>,
+): Promise<void> {
+  const signed = await send(
+    testApp,
+    actor,
+    'POST',
+    `/v1/admin/upload-sessions/${sessionId}/parts`,
+    {
+      relativePaths: Object.keys(files),
+    },
+  );
+  expect(signed.statusCode, signed.body).toBe(200);
+  for (const url of SignedUploadUrlsSchema.parse(signed.json()).data) {
+    expect(url.partNumber).toBeNull();
+    const body = files[url.relativePath ?? ''] ?? Buffer.alloc(0);
+    const response = await fetch(url.url, {
+      method: 'PUT',
+      body,
+      headers: { 'content-type': 'application/octet-stream' },
+    });
+    expect(response.status, await response.text()).toBe(200);
+  }
+}
+
+async function detailOf(testApp: TestApp, actor: SignedInAdmin, sessionId: string) {
+  return DetailBody.parse(
+    (await send(testApp, actor, 'GET', `/v1/admin/upload-sessions/${sessionId}`)).json(),
+  ).data;
+}
+
+describe('folder uploads', () => {
+  it('keeps the folder structure in quarantine, resumes, and queues a build', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    const opened = await openFolder(testApp, actor, game.id, manifestOf(FOLDER_FILES));
+    expect(opened.statusCode, opened.body).toBe(201);
+    const session = SessionBody.parse(opened.json()).data;
+    expect(session).toMatchObject({
+      kind: 'FOLDER',
+      status: 'OPEN',
+      declaredSizeBytes: 51 + 32 + 300,
+      partSizeBytes: null,
+      partCount: null,
+    });
+    expect(await detailOf(testApp, actor, session.id)).toMatchObject({
+      uploadedParts: [],
+      uploadedFiles: [],
+    });
+
+    const { 'index.html': index, 'js/game.js': script, ...rest } = FOLDER_FILES;
+    await uploadFiles(testApp, actor, session.id, {
+      'index.html': index ?? Buffer.alloc(0),
+      'js/game.js': script ?? Buffer.alloc(0),
+    });
+    // The browser stops; on resume it asks which files already arrived and sends only the rest.
+    expect((await detailOf(testApp, actor, session.id)).uploadedFiles).toEqual([
+      'index.html',
+      'js/game.js',
+    ]);
+    await uploadFiles(testApp, actor, session.id, rest);
+
+    const withParts = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/upload-sessions/${session.id}/complete`,
+      { parts: [{ partNumber: 1, etag: '"x"' }] },
+    );
+    expect(withParts.statusCode).toBe(400);
+    const completed = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/upload-sessions/${session.id}/complete`,
+      {},
+    );
+    expect(completed.statusCode, completed.body).toBe(202);
+    const { buildId } = CompletedBody.parse(completed.json()).data;
+    const build = await database.client.gameBuild.findUniqueOrThrow({
+      where: { id: buildId ?? '' },
+    });
+    expect(build).toMatchObject({
+      status: 'QUEUED',
+      versionNumber: 1,
+      uploadSessionId: session.id,
+    });
+    expect(testApp.jobs).toEqual([{ name: 'process-build', payload: { buildId } }]);
+
+    const keys: Record<string, number> = {};
+    for await (const object of storage.listObjects('quarantine', `uploads/${session.id}/`)) {
+      keys[object.key] = object.size;
+    }
+    expect(keys).toEqual(
+      Object.fromEntries(
+        Object.entries(FOLDER_FILES).map(([path, data]) => [
+          `uploads/${session.id}/files/${path}`,
+          data.length,
+        ]),
+      ),
+    );
+    expect(await detailOf(testApp, actor, session.id)).toMatchObject({
+      status: 'COMPLETED',
+      uploadedFiles: [],
+    });
+    await testApp.close();
+  });
+
+  it('refuses a manifest with an unsafe path before anything is signed', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    for (const relativePath of ['../outside.js', 'a/../../b.js', 'C:/x.js']) {
+      const response = await openFolder(testApp, actor, game.id, [
+        { relativePath: 'index.html', sizeBytes: 1 },
+        { relativePath, sizeBytes: 1 },
+      ]);
+      expect(response.statusCode, relativePath).toBe(400);
+    }
+    const twice = await openFolder(testApp, actor, game.id, [
+      { relativePath: 'js/Game.js', sizeBytes: 1 },
+      { relativePath: 'JS/game.js', sizeBytes: 1 },
+    ]);
+    expect(twice.statusCode).toBe(400);
+    expect(ErrorBodySchema.parse(twice.json()).error.details).toEqual({
+      relativePath: 'JS/game.js',
+    });
+    expect(await database.client.uploadSession.count({ where: { gameId: game.id } })).toBe(0);
+    await testApp.close();
+  });
+
+  it('refuses too many files, and a file too big for a folder upload', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    await database.client.siteSetting.upsert({
+      where: { groupKey: 'uploads' },
+      create: { groupKey: 'uploads', value: { maxFileCount: 3 } },
+      update: { value: { maxFileCount: 3 } },
+    });
+    try {
+      const tooMany = await openFolder(testApp, actor, game.id, manifestOf(FOLDER_FILES));
+      expect(tooMany.statusCode).toBe(413);
+      expect(errorCode(tooMany)).toBe('UPLOAD_TOO_LARGE');
+      expect(ErrorBodySchema.parse(tooMany.json()).error.details).toEqual({ maxFileCount: 3 });
+    } finally {
+      await database.client.siteSetting.delete({ where: { groupKey: 'uploads' } });
+    }
+    const big = await openFolder(testApp, actor, game.id, [
+      { relativePath: 'Build/game.data', sizeBytes: 64 * MIB + 1 },
+    ]);
+    expect(big.statusCode).toBe(413);
+    expect(await database.client.uploadSession.count({ where: { gameId: game.id } })).toBe(0);
+    await testApp.close();
+  });
+
+  it('signs only manifest paths, for exactly their declared size', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    const session = SessionBody.parse(
+      (await openFolder(testApp, actor, game.id, manifestOf(FOLDER_FILES))).json(),
+    ).data;
+    const parts = `/v1/admin/upload-sessions/${session.id}/parts`;
+    const unknown = await send(testApp, actor, 'POST', parts, {
+      relativePaths: ['index.html', 'extra.js'],
+    });
+    expect(unknown.statusCode).toBe(400);
+    expect(ErrorBodySchema.parse(unknown.json()).error.details).toEqual({
+      relativePaths: ['extra.js'],
+    });
+    expect((await send(testApp, actor, 'POST', parts, { partNumbers: [1] })).statusCode).toBe(400);
+
+    const signed = await send(testApp, actor, 'POST', parts, { relativePaths: ['js/game.js'] });
+    const [url] = SignedUploadUrlsSchema.parse(signed.json()).data;
+    const longer = await fetch(url?.url ?? '', {
+      method: 'PUT',
+      body: Buffer.alloc(100, 1),
+      headers: { 'content-type': 'application/octet-stream' },
+    });
+    expect(longer.ok).toBe(false);
+    expect((await detailOf(testApp, actor, session.id)).uploadedFiles).toEqual([]);
+    const withParts = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/upload-sessions/${session.id}/complete`,
+      { parts: [{ partNumber: 1, etag: '"x"' }] },
+    );
+    expect(withParts.statusCode).toBe(400);
+    await send(testApp, actor, 'DELETE', `/v1/admin/upload-sessions/${session.id}`);
+    await testApp.close();
+  });
+
+  it('refuses to complete while a file is missing or has the wrong size', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    const session = SessionBody.parse(
+      (await openFolder(testApp, actor, game.id, manifestOf(FOLDER_FILES))).json(),
+    ).data;
+    const complete = async () =>
+      send(testApp, actor, 'POST', `/v1/admin/upload-sessions/${session.id}/complete`, {});
+    const { 'img/sprites/hero.png': hero, ...others } = FOLDER_FILES;
+    await uploadFiles(testApp, actor, session.id, others);
+
+    const missing = await complete();
+    expect(missing.statusCode).toBe(400);
+    expect(ErrorBodySchema.parse(missing.json()).error.details).toEqual({
+      relativePaths: ['img/sprites/hero.png'],
+    });
+
+    // A file of the wrong size (written past the signed URL) is deleted, and the session stays open.
+    const heroKey = `uploads/${session.id}/files/img/sprites/hero.png`;
+    await storage.putObject('quarantine', heroKey, Buffer.alloc(10), {
+      contentType: 'application/octet-stream',
+    });
+    expect((await detailOf(testApp, actor, session.id)).uploadedFiles).not.toContain(
+      'img/sprites/hero.png',
+    );
+    const wrong = await complete();
+    expect(wrong.statusCode).toBe(422);
+    expect(errorCode(wrong)).toBe('UPLOAD_SIZE_MISMATCH');
+    expect(ErrorBodySchema.parse(wrong.json()).error.details).toEqual({
+      relativePaths: ['img/sprites/hero.png'],
+    });
+    expect(await storage.headObject('quarantine', heroKey)).toBeNull();
+    expect(await database.client.gameBuild.count({ where: { gameId: game.id } })).toBe(0);
+
+    await uploadFiles(testApp, actor, session.id, {
+      'img/sprites/hero.png': hero ?? Buffer.alloc(0),
+    });
+    expect((await complete()).statusCode).toBe(202);
+    await testApp.close();
+  });
+
+  it('abort deletes the files that arrived', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    const session = SessionBody.parse(
+      (await openFolder(testApp, actor, game.id, manifestOf(FOLDER_FILES))).json(),
+    ).data;
+    await uploadFiles(testApp, actor, session.id, {
+      'index.html': FOLDER_FILES['index.html'] ?? Buffer.alloc(0),
+    });
+    const aborted = await send(testApp, actor, 'DELETE', `/v1/admin/upload-sessions/${session.id}`);
+    expect(aborted.statusCode).toBe(204);
+    expect(
+      await storage.headObject('quarantine', `uploads/${session.id}/files/index.html`),
+    ).toBeNull();
+    expect((await detailOf(testApp, actor, session.id)).status).toBe('ABORTED');
     await testApp.close();
   });
 });

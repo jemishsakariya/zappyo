@@ -159,7 +159,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     once (versions 1 and 2), a missing part, and the permission refusal. This step only opens game ZIP
     sessions: folder sessions answer `422` until P2-BE-06 and media sessions until P2-BE-07.
 
-- [ ] **P2-BE-06 — Folder uploads**
+- [x] **P2-BE-06 — Folder uploads** — Built (2026-12-06)
   - **Do:** Session kind `FOLDER` with a manifest. Validate every relative path with the shared path-safety
     function and the count and size limits before signing. Sign per-file URLs in batches.
   - **Where:** `apps/api/src/modules/uploads/`.
@@ -173,6 +173,20 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-10):** the shared path function is `normaliseBuildPath` in `@zappyo/validation`
     (`game-builds/build-paths.ts`); compare manifest paths with `buildPathKey`, so `a.js` and `A.js` are one
     path, as in a ZIP. `RelativeFilePathSchema` stays the first, simpler filter.
+  - **Built (2026-12-06):** `checkFolderManifest` (`uploads.folder-rules.ts`, pure) checks the file count,
+    each path with `normaliseBuildPath` (and that it is already in its plain form), case and Unicode
+    duplicates and file/folder clashes with `buildPathKey`, each size against `maxSingleFileBytes` and
+    64 MiB (`FOLDER_MAX_FILE_BYTES`: one `PUT` per file stays under Cloudflare's limit; bigger files go in a
+    ZIP), and the total against `maxExtractedBytes`; path problems are `400`, limits `413
+    UPLOAD_TOO_LARGE`. The session stores the manifest and the key `uploads/{id}/files/`
+    (`storageKeys.uploadFilesPrefix`, new) and has no multipart upload. `…/parts` signs `signPutObject`
+    URLs with the declared length for manifest paths only; `GET` lists `uploadedFiles` stored with the
+    right size; `complete` (empty body) needs every file with its size (missing: `400`; wrong size: `422
+    UPLOAD_SIZE_MISMATCH`, those files deleted, session still open) and then queues the build through the
+    same `queueBuild` as a ZIP. Tests: 13 unit tests of the manifest rules; 6 integration tests against
+    Garage (round trip with resume and the exact keys, unsafe and duplicate paths, too many files and a
+    file over 64 MiB, only manifest paths signed and a longer body refused by storage, missing and
+    wrong-size files, abort).
 
 - [x] **P2-BE-07 — Media library and image processing** — Built (2026-12-06)
   - **Do:** Media endpoints; upload purpose `MEDIA`; `process-image` job (verify real image, strip metadata,
@@ -479,6 +493,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     entryPoint))` with the entry point found (or `null` when there is none, so the admin still sees an
     engine guess). Save `detectionDetailsOf(match, candidates)` in `detection_details` and
     `match.gameType` in `detected_game_type`. Detection never fails a build.
+  - **Plan change (P2-BE-06):** a build whose upload session is `FOLDER` has no archive: `DOWNLOAD`
+    copies each manifest file from `uploads/{id}/files/<path>` to the work folder (through `resolveInside`,
+    checking each size), `ARCHIVE_CHECK` and `EXTRACT` are skipped, and the extracted file list is built
+    the same way as `extractArchive`'s (OS leftovers skipped, a single wrapping folder removed with
+    `nestedRootOf`, which browsers add because a chosen folder's files start with its name). Then the
+    stages go on as for a ZIP. The checksum check does not apply.
   - **Plan change (P2-BE-16):** `STORE` calls `gameFileHeaders(path, { crossOriginIsolated: the game's
     is_cross_origin_isolated, firstBytes })`, reading the first `FIRST_BYTES_LENGTH` bytes only when
     `needsFirstBytes(path)`, and adds `checksum-sha256` to the returned metadata. `FILE_CHECK` passes
@@ -575,6 +595,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Where:** `apps/worker/src/game-processing/`, `apps/worker/src/maintenance/`.
   - **Depends on:** P2-BE-17, P2-BE-20.
   - **Done when:** storage does not grow from abandoned uploads, failed builds or old versions.
+  - **Plan change (P2-BE-06):** a folder session has no multipart upload; cleaning it up is deleting the
+    prefix `uploads/{id}/`, as `discard` in `uploads.service.ts` does.
   - **Plan change (P2-BE-16):** `apply-build-headers` rewrites each object with `gameFileHeaders` (the full
     set, since a copy with new headers drops any header not given again; storage.md section 5) and keeps
     its `checksum-sha256`. A `.unityweb` file needs its first bytes read again.
@@ -670,3 +692,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-14 built: `findEntryPoint` (override, `index.html` in any case, the only root page, else `ENTRY_POINT_NOT_FOUND` with candidates). Section 7 of game-pipeline.md states the details; note added to P2-BE-17. |
 | 2026-12-06 | P2-BE-15 built: the engine detection registry (one detector file per engine, strong and supporting signals, one confidence rule, HTML5 fallback) and `findUnsupportedBuild` for raw Unity projects. Section 8 of game-pipeline.md rewritten with the signals and the rule; note added to P2-BE-17. Signatures still to be confirmed with real builds in P2-PL-06. |
 | 2026-12-06 | P2-BE-16 built: `gameFileHeaders` (type map, pre-compressed files by name, `.unityweb` compression by first bytes and only when sure, HTML `public, max-age=60`, `isolation: on` metadata) and `hasKnownContentType`, checked against every `gameHeaderSamples()` row. Section 10 of game-pipeline.md and storage.md updated; notes added to P2-BE-17 and P2-BE-23. |
+| 2026-12-06 | P2-BE-06 built: folder upload sessions (manifest checked whole before signing, one exact-size `PUT` per file up to 64 MiB, resume by `uploadedFiles`, complete checks every file and size). api-design.md and section 4 of game-pipeline.md updated; notes added to P2-BE-17 (folder builds skip the archive stages), P2-BE-23 (cleanup) and the admin plan (P2-AD-16). |

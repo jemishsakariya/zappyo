@@ -195,6 +195,13 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** a large ZIP uploads straight to storage, can be paused and resumed, and creates a build.
   - **Tests:** component — non-ZIP and too-large files refused before upload; cancel calls the API; guard on
     leaving. End-to-end — upload a real test build with a simulated connection drop and resume.
+  - **Plan change (P2-BE-06):** a folder is sent file by file, not with Uppy multipart: open the session
+    with the manifest (paths as the browser gives them, which start with the folder's name; the worker
+    removes that wrapping folder), ask `…/parts` for up to 100 paths at a time, `PUT` each file with
+    `Content-Type: application/octet-stream`, resume by skipping `uploadedFiles`, then complete with `{}`.
+    Leave out OS leftovers (`.DS_Store`, `Thumbs.db`) before sending. A file over 64 MB cannot go in a
+    folder upload: say so before starting and suggest a ZIP. Show the API's path and limit messages as
+    they come.
 
 - [ ] **P2-AD-17 — Build status panel and build detail**
   - **Do:** Build the status panel (steps, current step text, progress, final cards for `READY`, `FAILED`,
@@ -324,3 +331,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). The `dangerouslySetInnerHTML` lint rule already exists (`packages/config/eslint/react.js`): P2-AD-04 adds the viewer to its allowed files. The storage CORS rule is set in P2-PL-03; upload screens add `STORAGE_PUBLIC_ENDPOINT` to `connect-src`, and the preview route adds the preview hosts to `frame-src`, as `lib/security-headers.ts` already notes. The preview URL comes from the API with its token in the path (P2-BE-19). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so only the Unity scenarios wait for the owner. |
 | 2026-12-06 | P2-AD-21 also offers the emergency Disable and Enable actions, each with a reason (P2-BE-02). |
 | 2026-12-06 | P2-BE-07: the API refuses video uploads for now, so P2-AD-13 offers a preview GIF only. The media list (`GET /v1/admin/media`) also answers `games.edit` and `categories.manage`, so the picker works with the host form's permission. |
+| 2026-12-06 | P2-BE-06: note added to P2-AD-16 on sending folders file by file (manifest first, exact-size `PUT`s, 64 MB per file). |
