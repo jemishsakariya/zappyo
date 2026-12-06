@@ -29,8 +29,9 @@ to build next. Code and `kyp` must always tell the same story.
 > checked for forbidden types, disguised programs and suspicious scripts (P2-BE-12), and the worker scans
 > files with ClamAV, never treating "no answer" as clean (P2-BE-13), and finds each build's entry page
 > (P2-BE-14) and suggests its engine, refusing a Unity project uploaded instead of its WebGL build
-> (P2-BE-15). Next are content headers (P2-BE-16) and folder uploads (P2-BE-06), then the job that runs
-> the stages (P2-BE-17) and the rest of the backend, website and admin steps.
+> (P2-BE-15), and decides the headers every game file is stored with, checked against the same table as
+> the proxy's header test (P2-BE-16). Next are folder uploads (P2-BE-06), then the job that runs the
+> stages (P2-BE-17) and the rest of the backend, website and admin steps.
 
 ---
 

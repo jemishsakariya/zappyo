@@ -209,7 +209,7 @@ The worker decides the headers once, when it stores a file. The proxy sends them
 |---|---|---|
 | `Content-Type` | From our extension map ([game-pipeline.md](./game-pipeline.md)) | From the variant format (`image/webp`, `image/avif`) |
 | `Content-Encoding` | `br` or `gzip` for pre-compressed files; otherwise not set | Not set |
-| `Cache-Control` | `public, max-age=31536000, immutable` (plus `no-transform` when pre-compressed); HTML documents get a short lifetime | `public, max-age=31536000, immutable` |
+| `Cache-Control` | `public, max-age=31536000, immutable` (plus `no-transform` when pre-compressed); HTML documents get `public, max-age=60` | `public, max-age=31536000, immutable` |
 | Isolation headers | `Cross-Origin-Resource-Policy` and `Cross-Origin-Embedder-Policy` only for builds with cross-origin isolation on | Not set |
 | Custom metadata | `checksum-sha256` | `checksum-sha256` |
 

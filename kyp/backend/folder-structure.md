@@ -124,7 +124,7 @@ apps/worker/
 │   │   ├── stages/                         One file per stage (download, scan, validate, extract, detect, store, finalize)
 │   │   ├── zip-safety/                     ZIP checks before extracting (archive-check.ts; path rules from @zappyo/validation)
 │   │   ├── engine-detection/               detectors/ (one file per engine), registry.ts, detect-engine.ts, unsupported-build.ts
-│   │   ├── content-headers/                MIME map, Content-Encoding detection, per-game header builder
+│   │   ├── content-headers/                content-types.ts (MIME map), precompressed.ts (Content-Encoding), game-file-headers.ts
 │   │   ├── apply-build-headers.job.ts
 │   │   ├── delete-build-files.job.ts
 │   │   └── check-external-url.job.ts

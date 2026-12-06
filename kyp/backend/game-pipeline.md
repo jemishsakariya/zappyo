@@ -259,7 +259,11 @@ written with the headers it must be served with ([storage.md](./storage.md)).
 | `.wasm` | `application/wasm` |
 | `.data`, `.pck`, `.unityweb`, `.bundle`, unknown | `application/octet-stream` |
 | `.json` | `application/json` |
-| `.css`, images, audio, video, fonts | Their standard types |
+| `.css`, images, audio, video, fonts, glTF models | Their standard types |
+
+The full map is `apps/worker/src/game-processing/content-headers/content-types.ts`. A file whose type is not
+in it is served as `application/octet-stream` and listed as an unknown file type in the scan result: the
+same map answers both (`hasKnownContentType`).
 
 **Pre-compressed files (Unity and others)**
 
@@ -269,7 +273,19 @@ written with the headers it must be served with ([storage.md](./storage.md)).
 | `*.js.br` / `*.js.gz` (includes `framework.js`) | `text/javascript` | `br` / `gzip` |
 | `*.data.br` / `*.data.gz` | `application/octet-stream` | `br` / `gzip` |
 | `*.symbols.json.br` / `.gz` | `application/json` | `br` / `gzip` |
-| `*.unityweb` | By the inner name when present (`.wasm.unityweb` → `application/wasm`), else `application/octet-stream` | Set from the file's real compression (checked by its first bytes) when the build has no decompression fallback; none when the loader decompresses itself |
+| `*.unityweb` | By the inner name when present (`.wasm.unityweb` → `application/wasm`), else `application/octet-stream` | Set from the file's real compression, read from its first 64 KB (below) |
+| `*.br` / `*.gz` whose inner name is not a known type (`levels.gz`) | `application/octet-stream` / `application/gzip` | None: served as it is, for a game that unpacks it itself |
+
+**How `.unityweb` compression is read.** Unity names files `.unityweb` only in builds with "decompression
+fallback", whose loader can decompress a file itself. So a missing `Content-Encoding` only makes such a
+file slower, while a wrong one breaks the game; we send one only when we are sure:
+
+- `gzip` when the file starts with gzip's magic number (`1f 8b 08`);
+- `br` when Unity's marker `UnityWeb Compressed Content (brotli)` is in the first 256 bytes, or when the
+  start decompresses as Brotli into what the inner name says (`\0asm` for `.wasm`, `UnityWebData` for
+  `.data`, text for `.js`). Brotli has no magic number, so this second check is needed for files written
+  by other tools;
+- otherwise none.
 
 Rules:
 
@@ -282,9 +298,14 @@ Rules:
 - **Uncompressed builds** are stored as they are. The proxy and CDN may compress text types on the fly.
 - **StreamingAssets** and every other folder keep their exact relative paths.
 - **Cache-Control:** every file except HTML is `public, max-age=31536000, immutable` (the URL contains the
-  build id, so it never changes). HTML documents get a short lifetime so header changes and emergency
-  disabling take effect fast.
-- `X-Content-Type-Options: nosniff` on everything.
+  build id, so it never changes). HTML documents (`.html`, `.htm`, `.xhtml`) get `public, max-age=60` so
+  header changes and emergency disabling take effect within a minute.
+- `X-Content-Type-Options: nosniff` on everything. The proxy adds it to every file on a game host, so it is
+  not stored.
+- **One function decides them all:** `gameFileHeaders(path, { crossOriginIsolated, firstBytes })` returns
+  the `Content-Type`, `Content-Encoding`, `Cache-Control` and the `isolation: on` metadata for isolated
+  builds. `STORE` and the `apply-build-headers` job both use it. Its unit test checks it against
+  `gameHeaderSamples()` in `@zappyo/test-fixtures`, the table the proxy's header test serves.
 
 **Per-game headers on HTML documents**
 

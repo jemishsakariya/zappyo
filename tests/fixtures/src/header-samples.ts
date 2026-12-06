@@ -1,7 +1,7 @@
 /**
  * One small sample of every kind of game file, with the headers it must be stored and served with
  * (kyp/backend/game-pipeline.md section 10, kyp/deployment.md section 4). The header test (P2-PL-04) serves
- * these through the proxy; the worker's header rules (P2-BE-17) are checked against the same table.
+ * these through the proxy; the worker's header function (`gameFileHeaders`, P2-BE-16) is checked against the same table.
  *
  * Pre-compressed samples hold real Brotli or gzip data, so a test can prove the bytes arrive exactly as
  * stored: not compressed a second time, and not decompressed on the way.
@@ -32,6 +32,8 @@ const JSON_TEXT = Buffer.from(
 /** The smallest valid WebAssembly module: the magic number and version 1. */
 const WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
 const BINARY = Buffer.from(Array.from({ length: 512 }, (_, index) => (index * 37) % 256));
+/** Unity's data files start with this signature, which is how a Brotli `.data.unityweb` is recognised. */
+const UNITY_DATA = Buffer.concat([Buffer.from('UnityWebData1.0\0', 'latin1'), BINARY]);
 
 function plain(path: string, data: Buffer, contentType: string): GameHeaderSample {
   return { path, data, contentType, cacheControl: IMMUTABLE_CACHE };
@@ -87,6 +89,6 @@ export function gameHeaderSamples(): GameHeaderSample[] {
     brotli('Build/game.symbols.json.br', JSON_TEXT, 'application/json'),
     gzip('Build/game.symbols.json.gz', JSON_TEXT, 'application/json'),
     brotli('Build/web.wasm.unityweb', WASM, 'application/wasm'),
-    brotli('Build/web.data.unityweb', BINARY, 'application/octet-stream'),
+    brotli('Build/web.data.unityweb', UNITY_DATA, 'application/octet-stream'),
   ];
 }

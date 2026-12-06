@@ -408,7 +408,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     [../game-pipeline.md](../game-pipeline.md) states the rules. Tests: 34 unit tests, with the minimal
     game (HTML5, no false Unity match) and the raw Unity project from the fixtures.
 
-- [ ] **P2-BE-16 — Content headers**
+- [x] **P2-BE-16 — Content headers** — Built (2026-12-06)
   - **Do:** The extension-to-MIME map, pre-compressed file handling (`.br`, `.gz`, `.unityweb` by first
     bytes), cache-control rules, isolation headers per build.
   - **Where:** `apps/worker/src/game-processing/content-headers/`.
@@ -423,6 +423,19 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-PL-04):** the header table also exists as data, `gameHeaderSamples()` in
     `@zappyo/test-fixtures`, which the proxy's header test serves. The unit test checks the function
     against every sample, so the worker and the proxy test can never expect different headers.
+  - **Built (2026-12-06):** `gameFileHeaders(path, { crossOriginIsolated, firstBytes })` in
+    `content-headers/` returns `contentType`, `contentEncoding`, `cacheControl` and `metadata`
+    (`isolation: on` for isolated builds); `hasKnownContentType` uses the same map. HTML gets
+    `public, max-age=60`; pre-compressed files add `no-transform`; `name.<known type>.br|.gz` is
+    pre-compressed by name, any other `.br`/`.gz` is served as it is. `.unityweb` files need their first
+    64 KB (`needsFirstBytes`, `FIRST_BYTES_LENGTH`): gzip by its magic number; Brotli by Unity's marker or
+    by the start decompressing into what the inner name says; otherwise no encoding, because Unity's
+    fallback loader can decompress the file itself while a wrong encoding breaks it. `nosniff` is not
+    stored: the proxy adds it. The Brotli `.data.unityweb` sample in `gameHeaderSamples()` now starts with
+    `UnityWebData1.0` like a real Unity data file. Section 10 of [../game-pipeline.md](../game-pipeline.md)
+    and [../storage.md](../storage.md) state the rules. Tests: 63 unit tests, one per header sample, every
+    row of the section 10 tables, and the `.unityweb` cases (gzip, the marker, each inner type, a file cut
+    off at 64 KB, uncompressed files); the proxy's header test (61) passes with the changed sample.
 
 ### The processing job
 
@@ -466,6 +479,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     entryPoint))` with the entry point found (or `null` when there is none, so the admin still sees an
     engine guess). Save `detectionDetailsOf(match, candidates)` in `detection_details` and
     `match.gameType` in `detected_game_type`. Detection never fails a build.
+  - **Plan change (P2-BE-16):** `STORE` calls `gameFileHeaders(path, { crossOriginIsolated: the game's
+    is_cross_origin_isolated, firstBytes })`, reading the first `FIRST_BYTES_LENGTH` bytes only when
+    `needsFirstBytes(path)`, and adds `checksum-sha256` to the returned metadata. `FILE_CHECK` passes
+    `hasKnownContentType` as `isKnownFileType`.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -558,6 +575,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Where:** `apps/worker/src/game-processing/`, `apps/worker/src/maintenance/`.
   - **Depends on:** P2-BE-17, P2-BE-20.
   - **Done when:** storage does not grow from abandoned uploads, failed builds or old versions.
+  - **Plan change (P2-BE-16):** `apply-build-headers` rewrites each object with `gameFileHeaders` (the full
+    set, since a copy with new headers drops any header not given again; storage.md section 5) and keeps
+    its `checksum-sha256`. A `.unityweb` file needs its first bytes read again.
   - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
     the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
     run twice.
@@ -649,3 +669,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-13 built: the ClamAV client (clean, infected, or not scanned; never "unavailable means clean"), `CLAMAV_HOST` required by the worker, ClamAV in the worker's readiness and the smoke test, clamd limits above the upload limits with `AlertExceedsMax`. Note added to P2-BE-17. |
 | 2026-12-06 | P2-BE-14 built: `findEntryPoint` (override, `index.html` in any case, the only root page, else `ENTRY_POINT_NOT_FOUND` with candidates). Section 7 of game-pipeline.md states the details; note added to P2-BE-17. |
 | 2026-12-06 | P2-BE-15 built: the engine detection registry (one detector file per engine, strong and supporting signals, one confidence rule, HTML5 fallback) and `findUnsupportedBuild` for raw Unity projects. Section 8 of game-pipeline.md rewritten with the signals and the rule; note added to P2-BE-17. Signatures still to be confirmed with real builds in P2-PL-06. |
+| 2026-12-06 | P2-BE-16 built: `gameFileHeaders` (type map, pre-compressed files by name, `.unityweb` compression by first bytes and only when sure, HTML `public, max-age=60`, `isolation: on` metadata) and `hasKnownContentType`, checked against every `gameHeaderSamples()` row. Section 10 of game-pipeline.md and storage.md updated; notes added to P2-BE-17 and P2-BE-23. |
