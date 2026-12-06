@@ -58,7 +58,8 @@ export function variantWidthsFor(originalWidth: number): number[] {
 export async function processImage(input: Buffer): Promise<ProcessedImage> {
   let metadata: Metadata;
   try {
-    metadata = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+    // Reads the header only; no pixels are decoded yet.
+    metadata = await sharp(input, { limitInputPixels: false }).metadata();
   } catch {
     throw new ImageRejectedError('The file is not an image we can read.');
   }
@@ -74,6 +75,12 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
   const height = isTurned ? metadata.width : frameHeight;
   if (width < MIN_WIDTH || height < 1) {
     throw new ImageRejectedError(`Images must be at least ${MIN_WIDTH} pixels wide.`);
+  }
+  // A decompression bomb is refused before decoding; `limitInputPixels` guards the decoder as well.
+  if (metadata.width * (metadata.pageHeight ?? metadata.height) > MAX_INPUT_PIXELS) {
+    throw new ImageRejectedError(
+      `Images may have at most ${MAX_INPUT_PIXELS / 1_000_000} megapixels.`,
+    );
   }
 
   const variants: ImageVariant[] = [];

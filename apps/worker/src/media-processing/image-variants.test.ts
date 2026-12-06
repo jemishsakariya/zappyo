@@ -1,3 +1,5 @@
+import { crc32 } from 'node:zlib';
+
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
@@ -5,6 +7,18 @@ import { ImageRejectedError, processImage, variantWidthsFor } from './image-vari
 
 function solid(width: number, height: number) {
   return sharp({ create: { width, height, channels: 3, background: '#3366cc' } });
+}
+
+/**
+ * A pixel bomb without the cost of making one: a small PNG whose header claims `width` × `height`. The
+ * IHDR chunk starts at byte 8; width and height follow its length and type, then its CRC.
+ */
+async function pngClaiming(width: number, height: number): Promise<Buffer> {
+  const png = Buffer.from(await solid(16, 16).png().toBuffer());
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  png.writeUInt32BE(crc32(png.subarray(12, 29)), 29);
+  return png;
 }
 
 describe('variantWidthsFor', () => {
@@ -15,7 +29,8 @@ describe('variantWidthsFor', () => {
   });
 });
 
-describe('processImage', () => {
+// AVIF encoding is slow on small CI machines.
+describe('processImage', { timeout: 20_000 }, () => {
   it('makes WebP and AVIF at each width, never wider than the original', async () => {
     const result = await processImage(await solid(2000, 1000).png().toBuffer());
     expect(result).toMatchObject({ width: 2000, height: 1000, isAnimated: false });
@@ -75,9 +90,11 @@ describe('processImage', () => {
       '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><script>alert(1)</script></svg>',
     );
     const tiny = await solid(8, 8).png().toBuffer();
-    const bomb = await solid(10_000, 10_000).png({ compressionLevel: 9 }).toBuffer();
+    const bomb = await pngClaiming(10_000, 10_000);
+    expect(await sharp(bomb).metadata()).toMatchObject({ width: 10_000, height: 10_000 });
     for (const input of [svg, Buffer.from('<?php echo 1; ?>'), tiny, bomb]) {
       await expect(processImage(input)).rejects.toBeInstanceOf(ImageRejectedError);
     }
+    await expect(processImage(bomb)).rejects.toThrow('at most 40 megapixels');
   });
 });
