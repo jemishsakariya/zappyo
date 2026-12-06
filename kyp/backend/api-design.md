@@ -143,7 +143,8 @@ Admin:
 | POST | `/v1/admin/games/{gameId}/schedule` | `games.publish` | Publish at a set time. | 2 |
 | POST | `/v1/admin/games/{gameId}/unpublish` | `games.publish` | `PUBLISHED` → `HIDDEN`. | 2 |
 | POST | `/v1/admin/games/{gameId}/archive` | `games.publish` | Move to `ARCHIVED`. | 2 |
-| POST | `/v1/admin/games/{gameId}/disable` | `games.publish` | Emergency switch: stop serving the game at once. | 2 |
+| POST | `/v1/admin/games/{gameId}/disable` | `games.publish` | Emergency switch: stop serving the game at once. Body: the reason, for the audit log. | 2 |
+| POST | `/v1/admin/games/{gameId}/enable` | `games.publish` | Undo an emergency disable. Body: the reason. | 2 |
 | POST | `/v1/admin/games/{gameId}/duplicate` | `games.create` | Copy a game as a new draft (without builds). | 2 |
 | DELETE | `/v1/admin/games/{gameId}` | `games.delete` | Soft delete. | 2 |
 | POST | `/v1/admin/games/{gameId}/restore` | `games.delete` | Undo a soft delete. | 2 |
@@ -175,13 +176,13 @@ Admin:
 |---|---|---|---|---|
 | GET | `/v1/categories` | public | Visible categories with game counts (tree). | 3 |
 | GET | `/v1/categories/{slug}` | public | One category: description, banner, FAQs, SEO data. | 3 |
-| GET | `/v1/admin/categories` | `categories.manage` | All categories as a tree. | 2 |
+| GET | `/v1/admin/categories` | `categories.manage` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. | 2 |
 | GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. | 2 |
 | PATCH | `/v1/admin/categories/{categoryId}` | `categories.manage` | Edit, move under another parent, toggle visibility or featured. | 2 |
 | PUT | `/v1/admin/categories/order` | `categories.manage` | Save order within a parent. | 2 |
 | POST | `/v1/admin/categories/{categoryId}/merge` | `categories.manage` | Merge into another category; adds a redirect. | 2 |
-| DELETE | `/v1/admin/categories/{categoryId}` | `categories.manage` | Delete. Refused with `CATEGORY_HAS_GAMES` unless a target is given. | 2 |
+| DELETE | `/v1/admin/categories/{categoryId}` | `categories.manage` | Delete. Refused with `CATEGORY_HAS_GAMES` unless a target is given (`?targetCategoryId=`). | 2 |
 
 ## tags
 
@@ -205,6 +206,10 @@ Admin:
 | DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while the asset is in use. | 2 |
 
 Media files are uploaded through the `uploads` module with purpose `MEDIA`.
+
+The request and response schemas of every Phase 2 route are in `packages/validation/src/` (`categories/`,
+`tags/`, `media/`, `games/`, `game-builds/`, `uploads/`), built in P2-BE-02. Request bodies are strict: an
+unknown key is a `400`.
 
 ## collections
 

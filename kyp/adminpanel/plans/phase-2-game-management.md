@@ -248,6 +248,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** Publish is impossible until every required line is green, in the UI and on the server.
   - **Tests:** unit — checklist lines from game data; component — Publish disabled while a line is missing;
     `422` highlights the missing lines; only allowed transitions are offered for each status.
+  - **Plan change (P2-BE-02):** the backend has an emergency **Disable** and an **Enable** action
+    (`POST …/disable`, `POST …/enable`, `games.publish`), each with a required reason. Offer both here, with a
+    confirm dialog, and show a disabled game's state in the header.
 
 - [ ] **P2-AD-22 — Duplicate, trash and restore**
   - **Do:** Duplicate (new draft without builds). Soft delete with Undo toast. `/games/trash` with Restore and
@@ -317,3 +320,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: games are served under `play.zappyo.games` (decision 0016), so P2-AD-19 is no longer blocked and its test also covers a request from the previewed game to the admin API; embedding permission for the external sites is confirmed, so scenario 15 is no longer blocked. |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The scenarios' folder is `tests/e2e/scenarios/` (P1-PL-10), and the role matrix lives in `apps/admin/tests/`. Test admins have two-factor off unless a test asks for it (decision 0019). The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). The `dangerouslySetInnerHTML` lint rule already exists (`packages/config/eslint/react.js`): P2-AD-04 adds the viewer to its allowed files. The storage CORS rule is set in P2-PL-03; upload screens add `STORAGE_PUBLIC_ENDPOINT` to `connect-src`, and the preview route adds the preview hosts to `frame-src`, as `lib/security-headers.ts` already notes. The preview URL comes from the API with its token in the path (P2-BE-19). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so only the Unity scenarios wait for the owner. |
+| 2026-12-06 | P2-AD-21 also offers the emergency Disable and Enable actions, each with a reason (P2-BE-02). |

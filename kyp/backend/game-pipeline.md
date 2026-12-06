@@ -303,9 +303,9 @@ Both map to the same stored files. The preview host only adds the token check.
    activated for a published game.
 
 Admin cookies are host-only, so they never reach the game domain, and a request a previewed game sends to
-the admin site is refused by the `Origin` check and the CSRF token, so the game cannot act as the admin. How the preview
-cookie behaves inside an iframe in each browser is verified in Phase 2; if it is unreliable, the fallback is to
-carry the token in the URL path. Record the result in BE-0007.
+the admin site is refused by the `Origin` check and the CSRF token, so the game cannot act as the admin. P2-BE-19
+proves in Chromium, Firefox and WebKit that a preview with the token in its path plays inside the admin's
+iframe.
 
 ### Versions
 

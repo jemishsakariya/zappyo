@@ -467,7 +467,7 @@ model Game {
   featuresHtml          String               @default("") @map("features_html")
   tipsHtml              String               @default("") @map("tips_html")
   additionalContentHtml String               @default("") @map("additional_content_html")
-  /// A list of `{ input, action }` pairs, checked by the game schema in @zappyo/validation.
+  /// A list of `{ key, action }` pairs, checked by the game schema in @zappyo/validation.
   controls              Json                 @default("[]")
   status                GameStatus           @default(DRAFT)
   integrationMethod     IntegrationMethod    @map("integration_method")

@@ -869,6 +869,10 @@ importers:
         version: 6.0.3
 
   tests/fixtures:
+    dependencies:
+      '@zappyo/validation':
+        specifier: workspace:*
+        version: link:../../packages/validation
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

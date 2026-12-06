@@ -2,29 +2,20 @@
  * Every generated fixture, what it contains, and what the build pipeline must make of it
  * (kyp/backend/testing.md section 3, kyp/backend/game-pipeline.md sections 5–7).
  */
+import type { BuildErrorCode, BuildProcessingStage } from '@zappyo/validation';
+
 import { eicarTestFile, fakeWindowsExecutable, minimalGameFiles } from './content.js';
 import { gameHeaderSamples } from './header-samples.js';
 import { createZip, type ZipEntry } from './zip-writer.js';
 
-/** The error codes a build can end with (kyp/backend/game-pipeline.md section 14). */
-export type BuildErrorCode =
-  | 'INVALID_ARCHIVE'
-  | 'ARCHIVE_TOO_LARGE'
-  | 'TOO_MANY_FILES'
-  | 'ZIP_BOMB_SUSPECTED'
-  | 'UNSAFE_PATH'
-  | 'UNSAFE_FILE_TYPE'
-  | 'MALWARE_DETECTED'
-  | 'SCAN_UNAVAILABLE'
-  | 'ENTRY_POINT_NOT_FOUND'
-  | 'UNSUPPORTED_BUILD'
-  | 'STORAGE_UNAVAILABLE'
-  | 'CHECKSUM_MISMATCH'
-  | 'CANCELLED'
-  | 'PROCESSING_TIMEOUT';
+/** The error codes a build can end with, from the build contract (kyp/backend/game-pipeline.md section 14). */
+export type { BuildErrorCode };
 
 /** The pipeline stage where a fixture must stop (kyp/backend/game-pipeline.md section 5). */
-export type BuildStage = 'ARCHIVE_CHECK' | 'MALWARE_SCAN' | 'EXTRACT' | 'FILE_CHECK' | 'DETECT';
+export type BuildStage = Extract<
+  BuildProcessingStage,
+  'ARCHIVE_CHECK' | 'MALWARE_SCAN' | 'EXTRACT' | 'FILE_CHECK' | 'DETECT'
+>;
 
 /** What the pipeline must make of a fixture, with the default limits. */
 export type ExpectedOutcome =

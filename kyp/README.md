@@ -18,7 +18,8 @@ to build next. Code and `kyp` must always tell the same story.
 > (started 2026-12-06, [plan](./plans/phase-2-game-management.md)): the plans are reviewed (P2-PL-01), the
 > test fixtures are generated (P2-PL-02), and ClamAV and the local proxy for game hosts, previews and media
 > run in Compose (P2-PL-03), with an automated test of the headers every kind of game file is served with
-> (P2-PL-04). Backend: the catalogue and game tables exist (P2-BE-01). Next are the contracts (P2-BE-02),
+> (P2-PL-04). Backend: the catalogue and game tables exist (P2-BE-01) and every Phase 2 route has its
+> request and response schemas (P2-BE-02). Next are the categories and tags modules (P2-BE-03, P2-BE-04),
 > then the rest of the backend, website and admin steps.
 
 ---

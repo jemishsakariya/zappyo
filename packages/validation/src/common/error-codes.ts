@@ -33,6 +33,10 @@ export const ERROR_CODES = [
   'LAST_SUPER_ADMIN',
   /** Built-in roles cannot be deleted, and the Super Admin role cannot be changed. */
   'SYSTEM_ROLE',
+  /** Publishing refused: `details.missing` lists the publish requirement keys (game-pipeline.md section 11). */
+  'GAME_NOT_READY',
+  /** A category still holds games; delete it with a target category for them. */
+  'CATEGORY_HAS_GAMES',
   // 429
   'RATE_LIMITED',
   // 500

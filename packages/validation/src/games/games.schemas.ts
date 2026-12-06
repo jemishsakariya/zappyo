@@ -1,0 +1,376 @@
+/**
+ * Contracts of the admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games), and the
+ * dashboard counts of Phase 2. The public game shapes arrive with the public catalogue in Phase 3.
+ */
+import { z } from 'zod';
+
+import { CalendarDateSchema, HttpsUrlSchema } from '../common/formats.js';
+import { IdSchema } from '../common/ids.js';
+import { PaginationQuerySchema } from '../common/pagination.js';
+import { SlugSchema } from '../common/slug.js';
+import { sortValues } from '../common/sort.js';
+import {
+  BUILD_STATUSES,
+  BuildStatusSchema,
+  GAME_STATUSES,
+  GameStatusSchema,
+} from '../common/statuses.js';
+import { LoadedUpdatedAtSchema, atLeastOneChange } from '../common/updates.js';
+import { MediaAssetSummarySchema } from '../media/media.schemas.js';
+import {
+  AgeClassificationSchema,
+  ExternalCheckStatusSchema,
+  GameMediaRoleSchema,
+  GameTypeSchema,
+  IntegrationMethodSchema,
+  MULTI_ASSET_GAME_MEDIA_ROLES,
+  SupportedDeviceSchema,
+} from './game-enums.js';
+
+const MAX_CATEGORIES_PER_GAME = 10;
+const MAX_TAGS_PER_GAME = 30;
+const MAX_CONTROLS = 30;
+export const MAX_SCREENSHOTS_PER_GAME = 20;
+/** Bulk actions and manual ordering take at most this many games at once. */
+export const MAX_GAMES_PER_BULK_REQUEST = 100;
+export const MAX_GAMES_PER_ORDER_REQUEST = 500;
+
+// ── Field rules ───────────────────────────────────────────────────────────────────────────────────────
+
+const GameTitleSchema = z
+  .string()
+  .trim()
+  .min(1, 'Must not be empty.')
+  .max(120, 'Use at most 120 characters.');
+const ShortDescriptionSchema = z.string().trim().max(300, 'Use at most 300 characters.');
+/** Rich text, cleaned by the server's sanitiser (P2-BE-08) before it is stored. */
+const GameHtmlSchema = z.string().max(50_000, 'Use at most 50,000 characters.');
+const PlainNameSchema = z.string().trim().max(120, 'Use at most 120 characters.');
+/** A BCP 47 language tag: `en`, `pt-BR`, `zh-Hant`. */
+const LanguageSchema = z
+  .string()
+  .regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, 'Use a language code such as en or pt-BR.');
+const LicenseInfoSchema = z.string().trim().max(2_000, 'Use at most 2,000 characters.');
+
+/** One line of the controls list: a key (or gesture) and what it does. */
+export const GameControlSchema = z.strictObject({
+  key: z.string().trim().min(1, 'Must not be empty.').max(40, 'Use at most 40 characters.'),
+  action: z.string().trim().min(1, 'Must not be empty.').max(120, 'Use at most 120 characters.'),
+});
+export const GameControlsSchema = z.array(GameControlSchema).max(MAX_CONTROLS);
+
+function uniqueIds(max: number) {
+  return z
+    .array(IdSchema)
+    .max(max)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each id may appear once.');
+}
+
+// ── Responses ─────────────────────────────────────────────────────────────────────────────────────────
+
+export const CatalogueRefSchema = z.object({ id: IdSchema, slug: z.string(), name: z.string() });
+
+/** The game's active build, in short. */
+export const ActiveBuildRefSchema = z.object({
+  id: IdSchema,
+  versionNumber: z.number().int().min(1),
+  entryPoint: z.string().nullable(),
+  activatedAt: z.iso.datetime().nullable(),
+});
+
+export const GameMediaItemSchema = z.object({
+  role: GameMediaRoleSchema,
+  sortOrder: z.number().int(),
+  asset: MediaAssetSummarySchema,
+});
+
+/** `GET /v1/admin/games/{gameId}`: everything the edit form shows. */
+export const AdminGameSchema = z.object({
+  id: IdSchema,
+  /** The permanent host-name key (decision 0013). */
+  gameKey: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  shortDescription: z.string(),
+  longDescriptionHtml: z.string(),
+  howToPlayHtml: z.string(),
+  featuresHtml: z.string(),
+  tipsHtml: z.string(),
+  additionalContentHtml: z.string(),
+  controls: GameControlsSchema,
+  status: GameStatusSchema,
+  integrationMethod: IntegrationMethodSchema,
+  gameType: GameTypeSchema.nullable(),
+  activeBuild: ActiveBuildRefSchema.nullable(),
+  externalUrl: z.string().nullable(),
+  externalCheckStatus: ExternalCheckStatusSchema.nullable(),
+  externalCheckReason: z.string().nullable(),
+  externalCheckedAt: z.iso.datetime().nullable(),
+  primaryCategoryId: IdSchema.nullable(),
+  categories: z.array(CatalogueRefSchema),
+  tags: z.array(CatalogueRefSchema),
+  media: z.array(GameMediaItemSchema),
+  developerName: z.string(),
+  developerWebsite: z.string().nullable(),
+  publisher: z.string(),
+  language: z.string(),
+  ageClassification: AgeClassificationSchema,
+  licenseInfo: z.string(),
+  isLicenseConfirmed: z.boolean(),
+  isFeatured: z.boolean(),
+  isAdsEnabled: z.boolean(),
+  isDisabled: z.boolean(),
+  supportedDevices: z.array(SupportedDeviceSchema),
+  sortOrder: z.number().int(),
+  releasedAt: CalendarDateSchema.nullable(),
+  publishedAt: z.iso.datetime().nullable(),
+  scheduledPublishAt: z.iso.datetime().nullable(),
+  contentUpdatedAt: z.iso.datetime().nullable(),
+  playsCount: z.number().int().min(0),
+  likesCount: z.number().int().min(0),
+  dislikesCount: z.number().int().min(0),
+  favoritesCount: z.number().int().min(0),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+});
+
+/** One row of the admin game table. */
+export const AdminGameListItemSchema = z.object({
+  id: IdSchema,
+  gameKey: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  status: GameStatusSchema,
+  integrationMethod: IntegrationMethodSchema,
+  gameType: GameTypeSchema.nullable(),
+  primaryCategory: CatalogueRefSchema.nullable(),
+  iconUrl: z.url().nullable(),
+  activeBuildVersion: z.number().int().nullable(),
+  /** The status of the newest build, so the table can show processing and failures. */
+  latestBuildStatus: BuildStatusSchema.nullable(),
+  developerName: z.string(),
+  isFeatured: z.boolean(),
+  isDisabled: z.boolean(),
+  sortOrder: z.number().int(),
+  playsCount: z.number().int().min(0),
+  publishedAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+});
+
+// ── List ──────────────────────────────────────────────────────────────────────────────────────────────
+
+export const GAME_SORT_FIELDS = [
+  'title',
+  'createdAt',
+  'updatedAt',
+  'publishedAt',
+  'playsCount',
+  'sortOrder',
+] as const;
+
+export const ListGamesQuerySchema = PaginationQuerySchema.extend({
+  /** Part of the title, slug or game key. */
+  q: z.string().trim().min(1).max(100).optional(),
+  status: z.enum(GAME_STATUSES).optional(),
+  gameType: GameTypeSchema.optional(),
+  categoryId: IdSchema.optional(),
+  /** Part of the developer name (developer accounts arrive in Phase 6). */
+  developer: z.string().trim().min(1).max(100).optional(),
+  /** Games whose newest build has this status. */
+  buildStatus: z.enum(BUILD_STATUSES).optional(),
+  /** `exclude` (default): games not in the bin. `only`: the bin. */
+  deleted: z.enum(['exclude', 'only']).default('exclude'),
+  sort: z.enum(sortValues(GAME_SORT_FIELDS)).default('-updatedAt'),
+});
+
+export const GameParamsSchema = z.object({ gameId: IdSchema });
+
+// ── Create and edit ───────────────────────────────────────────────────────────────────────────────────
+
+/** `POST /v1/admin/games`: a draft with a new permanent `gameKey`; the slug is made from the title. */
+export const CreateGameBodySchema = z.strictObject({
+  title: GameTitleSchema,
+  slug: SlugSchema.optional(),
+  integrationMethod: IntegrationMethodSchema,
+});
+
+/**
+ * `PATCH /v1/admin/games/{gameId}`: the Basic and Content tabs. Status, builds, the external URL, media,
+ * runtime config and the disable switch have their own routes. `primaryCategoryId` must be one of
+ * `categoryIds` (checked in the service when either changes).
+ */
+export const UpdateGameBodySchema = z
+  .strictObject({
+    title: GameTitleSchema.optional(),
+    slug: SlugSchema.optional(),
+    shortDescription: ShortDescriptionSchema.optional(),
+    longDescriptionHtml: GameHtmlSchema.optional(),
+    howToPlayHtml: GameHtmlSchema.optional(),
+    featuresHtml: GameHtmlSchema.optional(),
+    tipsHtml: GameHtmlSchema.optional(),
+    additionalContentHtml: GameHtmlSchema.optional(),
+    controls: GameControlsSchema.optional(),
+    integrationMethod: IntegrationMethodSchema.optional(),
+    /** The engine as the admin sets it; builds also carry their own override. */
+    gameType: GameTypeSchema.nullable().optional(),
+    categoryIds: uniqueIds(MAX_CATEGORIES_PER_GAME).optional(),
+    primaryCategoryId: IdSchema.nullable().optional(),
+    tagIds: uniqueIds(MAX_TAGS_PER_GAME).optional(),
+    developerName: PlainNameSchema.optional(),
+    developerWebsite: HttpsUrlSchema.nullable().optional(),
+    publisher: PlainNameSchema.optional(),
+    language: LanguageSchema.optional(),
+    ageClassification: AgeClassificationSchema.optional(),
+    licenseInfo: LicenseInfoSchema.optional(),
+    isLicenseConfirmed: z.boolean().optional(),
+    isFeatured: z.boolean().optional(),
+    isAdsEnabled: z.boolean().optional(),
+    supportedDevices: z
+      .array(SupportedDeviceSchema)
+      .refine((devices) => new Set(devices).size === devices.length, 'Each device may appear once.')
+      .optional(),
+    releasedAt: CalendarDateSchema.nullable().optional(),
+    updatedAt: LoadedUpdatedAtSchema,
+  })
+  .refine(atLeastOneChange, { message: 'Change at least one field.' });
+
+/**
+ * `PUT /v1/admin/games/{gameId}/media`: every media role of the game at once. Each single-asset role
+ * appears at most once; screenshots are ordered by their position.
+ */
+export const PutGameMediaBodySchema = z.strictObject({
+  items: z
+    .array(z.strictObject({ role: GameMediaRoleSchema, mediaAssetId: IdSchema }))
+    .max(MAX_SCREENSHOTS_PER_GAME + GameMediaRoleSchema.options.length)
+    .refine((items) => {
+      const singles = items
+        .filter((item) => !MULTI_ASSET_GAME_MEDIA_ROLES.some((role) => role === item.role))
+        .map((item) => item.role);
+      return new Set(singles).size === singles.length;
+    }, 'Each media role but SCREENSHOT may appear once.')
+    .refine(
+      (items) =>
+        items.filter((item) => item.role === 'SCREENSHOT').length <= MAX_SCREENSHOTS_PER_GAME,
+      `Use at most ${MAX_SCREENSHOTS_PER_GAME} screenshots.`,
+    ),
+});
+
+export const GameMediaListSchema = z.object({ data: z.array(GameMediaItemSchema) });
+
+/** `PUT /v1/admin/games/{gameId}/external-source`: Method C. The check runs straight away. */
+export const PutExternalSourceBodySchema = z.strictObject({
+  externalUrl: HttpsUrlSchema,
+});
+
+export const ExternalSourceSchema = z.object({
+  externalUrl: z.string().nullable(),
+  /** Empty until the first check has finished. */
+  externalCheckStatus: ExternalCheckStatusSchema.nullable(),
+  externalCheckReason: z.string().nullable(),
+  externalCheckedAt: z.iso.datetime().nullable(),
+});
+
+// ── Publication ───────────────────────────────────────────────────────────────────────────────────────
+
+/** The keys of game-pipeline.md section 11 "Publish requirements", in checklist order. */
+export const PUBLISH_REQUIREMENT_KEYS = [
+  'title',
+  'slug',
+  'shortDescription',
+  'longDescription',
+  'primaryCategory',
+  'licenseInfo',
+  'licenseConfirmed',
+  'icon',
+  'thumbnail',
+  'activeBuild',
+  'supportedDevices',
+  'orientation',
+] as const;
+export const PublishRequirementKeySchema = z.enum(PUBLISH_REQUIREMENT_KEYS);
+
+/** `GET …/publish-check`, and `details` of `422 GAME_NOT_READY`. */
+export const PublishCheckSchema = z.object({
+  isReady: z.boolean(),
+  missing: z.array(PublishRequirementKeySchema),
+});
+
+/** `POST …/schedule`: the service refuses a time in the past. */
+export const ScheduleGameBodySchema = z.strictObject({ publishAt: z.iso.datetime() });
+
+/** `POST …/disable` and `POST …/enable`: the reason goes to the audit log. */
+export const DisableGameBodySchema = z.strictObject({
+  reason: z.string().trim().min(1, 'Say why.').max(500, 'Use at most 500 characters.'),
+});
+export const EnableGameBodySchema = DisableGameBodySchema;
+
+export const BULK_GAME_ACTIONS = [
+  'PUBLISH',
+  'UNPUBLISH',
+  'ARCHIVE',
+  'DELETE',
+  'SET_CATEGORY',
+] as const;
+
+const BulkGameIdsSchema = uniqueIds(MAX_GAMES_PER_BULK_REQUEST).min(1);
+
+/** `POST /v1/admin/games/bulk`: each game is handled on its own, with its own permission and rules. */
+export const BulkGamesBodySchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('PUBLISH'), gameIds: BulkGameIdsSchema }),
+  z.strictObject({ action: z.literal('UNPUBLISH'), gameIds: BulkGameIdsSchema }),
+  z.strictObject({ action: z.literal('ARCHIVE'), gameIds: BulkGameIdsSchema }),
+  z.strictObject({ action: z.literal('DELETE'), gameIds: BulkGameIdsSchema }),
+  z.strictObject({
+    action: z.literal('SET_CATEGORY'),
+    gameIds: BulkGameIdsSchema,
+    /** Becomes each game's primary category and is added to its categories. */
+    categoryId: IdSchema,
+  }),
+]);
+
+export const BulkGameResultSchema = z.object({
+  gameId: IdSchema,
+  isSuccess: z.boolean(),
+  /** The error code and message when this game was refused. */
+  error: z.object({ code: z.string(), message: z.string() }).nullable(),
+});
+export const BulkGamesResultSchema = z.object({ data: z.array(BulkGameResultSchema) });
+
+/** `PUT /v1/admin/games/order`: games in their manual order; positions become `sort_order`. */
+export const OrderGamesBodySchema = z.strictObject({
+  orderedGameIds: uniqueIds(MAX_GAMES_PER_ORDER_REQUEST).min(1),
+});
+
+// ── Dashboard (P2-BE-25; grows in Phase 7) ───────────────────────────────────────────────────────────
+
+export const AdminDashboardSchema = z.object({
+  gamesByStatus: z.record(GameStatusSchema, z.number().int().min(0)),
+  /** Builds in `UPLOADING`, `QUEUED`, `SCANNING` or `PROCESSING`. */
+  buildsInProgress: z.number().int().min(0),
+  /** Builds in `FAILED` or `REJECTED`. */
+  buildsFailed: z.number().int().min(0),
+});
+
+export type GameControl = z.infer<typeof GameControlSchema>;
+export type CatalogueRef = z.infer<typeof CatalogueRefSchema>;
+export type ActiveBuildRef = z.infer<typeof ActiveBuildRefSchema>;
+export type GameMediaItem = z.infer<typeof GameMediaItemSchema>;
+export type AdminGame = z.infer<typeof AdminGameSchema>;
+export type AdminGameListItem = z.infer<typeof AdminGameListItemSchema>;
+export type ListGamesQuery = z.infer<typeof ListGamesQuerySchema>;
+export type CreateGameBody = z.infer<typeof CreateGameBodySchema>;
+export type UpdateGameBody = z.infer<typeof UpdateGameBodySchema>;
+export type PutGameMediaBody = z.infer<typeof PutGameMediaBodySchema>;
+export type PutExternalSourceBody = z.infer<typeof PutExternalSourceBodySchema>;
+export type ExternalSource = z.infer<typeof ExternalSourceSchema>;
+export type PublishRequirementKey = z.infer<typeof PublishRequirementKeySchema>;
+export type PublishCheck = z.infer<typeof PublishCheckSchema>;
+export type ScheduleGameBody = z.infer<typeof ScheduleGameBodySchema>;
+export type DisableGameBody = z.infer<typeof DisableGameBodySchema>;
+export type BulkGameAction = (typeof BULK_GAME_ACTIONS)[number];
+export type BulkGamesBody = z.infer<typeof BulkGamesBodySchema>;
+export type BulkGameResult = z.infer<typeof BulkGameResultSchema>;
+export type OrderGamesBody = z.infer<typeof OrderGamesBodySchema>;
+export type AdminDashboard = z.infer<typeof AdminDashboardSchema>;

@@ -58,7 +58,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     deleted; deleting a game for good removes its child rows. Removing the publish check from the migration
     fails 2 tests. Details in [../database-design.md](../database-design.md) section 4.
 
-- [ ] **P2-BE-02 — Contracts for this phase**
+- [x] **P2-BE-02 — Contracts for this phase**
   - **Do:** Zod schemas for categories, tags, media, games, runtime config, upload sessions, builds, job
     payloads, and the build error codes. Public and admin shapes kept separate.
   - **Where:** `packages/validation/src/{categories,tags,media,games,game-builds,uploads,jobs}/`.
@@ -70,6 +70,20 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `age_classification` and `build_processing_stage`); add a unit test that compares them with the generated
     Prisma enums so the two cannot drift. The runtime config's loading timeout is 5 to 600 seconds, as the
     check constraint allows.
+  - **Built (2026-12-06):** `packages/validation/src/` gains `categories/`, `tags/`, `media/`, `games/`
+    (`game-enums.ts`, `games.schemas.ts`, `runtime-config.schemas.ts`), `game-builds/`, `uploads/`, the job
+    specs in `jobs/game-processing.jobs.ts`, `jobs/media-processing.jobs.ts` and five more in
+    `jobs/maintenance.jobs.ts`, and shared helpers in `common/` (`formats.ts`: SHA-256, host name, `https://`
+    URL, date, relative file path, upload file name; `sort.ts`: `sortValues()` and `parseSort()`;
+    `updates.ts`: `LoadedUpdatedAtSchema`, `atLeastOneChange`). Every request body is a strict object.
+    Build error codes are `BUILD_ERROR_CODES`; the API codes `GAME_NOT_READY` and `CATEGORY_HAS_GAMES` are in
+    `ERROR_CODES` (later steps add the codes they need). `@zappyo/test-fixtures` takes `BuildErrorCode` and
+    the stage names from the contract. Tests: a table of 24 request contracts each accepts a valid example
+    and refuses an unknown key, over-long text and a bad enum (`test/contract-checks.ts`); runtime config
+    refuses sandbox flags, browser permissions, SDK capabilities and hosts outside the allowlists; upload
+    manifests refuse paths that leave the folder; every Phase 2 schema converts to JSON Schema for the API
+    docs; `packages/database/src/enums.test.ts` compares 14 enums with the generated Prisma enums. Choices
+    made here are in the Plan change notes of P2-BE-03, P2-BE-05, P2-BE-09, P2-BE-12, P2-BE-21 and P2-BE-22.
 
 ### Catalogue
 
@@ -82,6 +96,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** all admin category routes in [../api-design.md](../api-design.md) work with `categories.manage`.
   - **Tests:** unit — depth and cycle rules. Integration — CRUD; reorder; merge moves games and removes the
     source; delete with games gives `422 CATEGORY_HAS_GAMES`; audit entries written; permission refusals.
+  - **Plan change (P2-BE-02):** the admin list returns every category flat, in tree order, with `parentId`
+    and `depth` (`AdminCategoryTreeSchema`), so a create beyond `CATEGORY_MAX_COUNT` (500) is refused. The
+    delete target is the query parameter `targetCategoryId`. `AdminCategorySchema` also has `allGamesCount`
+    (games of any status), which decides whether a delete needs a target.
 
 - [ ] **P2-BE-04 — Tags module**
   - **Do:** Admin CRUD, search, merge, delete. Maintain `games_count`.
@@ -105,6 +123,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** integration against Garage — full multipart round trip; resume lists uploaded parts; declared
     size above the limit refused before signing; another admin cannot sign or complete; wrong final size or
     checksum refused; abort removes parts; expired session refused.
+  - **Plan change (P2-BE-02):** `checksumSha256` is optional in the create body. The API checks the size on
+    complete; S3 multipart uploads give no whole-file SHA-256, so the worker's `DOWNLOAD` stage checks the
+    checksum when one was given and fails the build with `CHECKSUM_MISMATCH`. Test that case in P2-BE-17
+    instead of here. Media uploads declare a `mimeType` from `MEDIA_UPLOAD_MIME_TYPES` (no SVG).
 
 - [ ] **P2-BE-06 — Folder uploads**
   - **Do:** Session kind `FOLDER` with a manifest. Validate every relative path with the shared path-safety
@@ -147,6 +169,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     slug conflict `409`; filters and sorts; unknown sort `400`; soft delete hides, restore returns;
     duplicate copies fields but no builds and gets a new `gameKey`; primary category must be one of the
     game's categories; every route's permission refusals; audit entries.
+  - **Plan change (P2-BE-02):** `PATCH` takes the Basic and Content fields only (`UpdateGameBodySchema`);
+    status, the external URL, media, runtime config and the disable switch have their own routes. Controls
+    are `{ key, action }` pairs. The runtime config `GET` returns `DEFAULT_RUNTIME_CONFIG` with
+    `updatedAt: null` while the game has no row, and `PUT` sends `updatedAt: null` to create it.
 
 ### Pipeline building blocks (worker)
 
@@ -179,6 +205,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** findings are saved in a shape the admin panel can show.
   - **Tests:** unit — `evil-php-inside.zip` and `evil-exe-renamed.zip` rejected; each heuristic has a
     matching and a non-matching sample; advisory findings do not reject.
+  - **Plan change (P2-BE-02):** the shape is `ScanResultSchema` in `packages/validation/src/game-builds/`
+    (malware result, forbidden files, unknown file types, findings with `ADVISORY` or `BLOCK`, skipped OS
+    leftovers). Change the schema there if the checks need more.
 
 - [ ] **P2-BE-13 — ClamAV client**
   - **Do:** Stream files to the ClamAV daemon; distinguish clean, infected and scanner unavailable. Never
@@ -295,6 +324,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     Integration — publish happy path; `422 GAME_NOT_READY` with the list; two publishes at once, one wins;
     schedule fires at the right time (fake clock) and is skipped if the game is no longer ready; unpublish
     and archive; disable sets the gate; audit entries.
+  - **Plan change (P2-BE-02):** a new route `POST /v1/admin/games/{gameId}/enable` (`games.publish`) undoes
+    an emergency disable; both `disable` and `enable` take a reason for the audit log
+    (`DisableGameBodySchema`). Test that a disabled game cannot be published until it is enabled.
 
 - [ ] **P2-BE-22 — External URL method**
   - **Do:** Safe-fetch helper (HTTPS, trusted host list setting, private-address and redirect checks,
@@ -308,6 +340,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     refused; host not on the list refused. Integration (local server) — `X-Frame-Options: DENY` and a
     restrictive `frame-ancestors` give `INVALID`; `200` HTML with no restriction gives `VALID`; timeout gives
     `UNREACHABLE`.
+  - **Plan change (P2-BE-02):** the `check-external-url` payload is `{ gameId, date }`, so the job id
+    `check-external-url:{gameId}:{date}` comes from the payload (jobs-and-worker.md updated).
 
 ### Housekeeping and admin support
 
@@ -392,3 +426,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-PL-03 built. P2-BE-13 also adds ClamAV to the worker's readiness check and the image smoke test, and sets clamd's size limits. P2-BE-19 follows the proxy's check contract in `infrastructure/proxy/README.md`. |
 | 2026-12-06 | P2-PL-04 built. P2-BE-16 checks its header function against `gameHeaderSamples()` from `@zappyo/test-fixtures`, the same table the proxy's header test uses. |
 | 2026-12-06 | P2-BE-01 built: the ten catalogue and game tables with their check constraints. `search_vector` stays with P3-BE-01; `developer_id` and `submission_id` move to P6-BE-01. P2-BE-02 must keep its enums equal to the database enums. |
+| 2026-12-06 | P2-BE-02 built: the Phase 2 contracts and job specs, with strict request bodies and an enum parity test against Prisma. New route `POST …/games/{gameId}/enable`. Notes added to P2-BE-03, P2-BE-05, P2-BE-09, P2-BE-12, P2-BE-21 and P2-BE-22. |

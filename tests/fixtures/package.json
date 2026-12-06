@@ -18,6 +18,9 @@
     "test": "vitest run",
     "fixtures": "tsx src/write-all.ts"
   },
+  "dependencies": {
+    "@zappyo/validation": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "@zappyo/config": "workspace:*",
