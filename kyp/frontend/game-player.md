@@ -384,6 +384,16 @@ The SDK package ships a guide and a working example for: Unity WebGL (a `.jslib`
 JavaScript, HTML5 Canvas, and external iframe games whose developer agrees to add the script. Each example
 is a real small game used as a test fixture.
 
+Built in P2-FE-12 ([FE-0019](./decisions/FE-0019-example-games-and-their-browser-check.md)): the guide is
+`packages/game-sdk/README.md` (a test checks it names every call). The examples are one game, Star Catcher,
+in plain JavaScript / HTML5 Canvas and in Phaser 4, each with and without the SDK, plus the Unity bridge
+(`ZappyoSdk.jslib` and `ZappyoSdk.cs`). The package build writes each as a complete build to
+`dist/examples/`; the fixtures `example-canvas-sdk.zip`, `example-canvas-plain.zip`,
+`example-phaser-sdk.zip` and `example-phaser-plain.zip` are those builds. A browser test runs all four inside
+the real player controller (`apps/web/tests/player/sdk-examples.spec.ts`). Two rules the examples show:
+call `initialize()` before the page's `load` event (otherwise the player treats the game as one without
+the SDK), and in Phaser set `autoFocus: false` (a frame may not take the focus by itself).
+
 ## 10. The `postMessage` protocol
 
 ### Envelope
@@ -566,8 +576,8 @@ automated browser test. Update this table when a test is added. Until then the h
 
 | Engine or type | Adapter | Verified with a real build? | Test |
 |---|---|---|---|
-| HTML5 Canvas / plain JavaScript | `hosted-html5` | Not yet | Planned in P2-FE-15 |
-| Phaser | `hosted-html5` | Not yet | Planned in P2-FE-15 |
+| HTML5 Canvas / plain JavaScript | `hosted-html5` | Not yet | Planned in P2-FE-15 with `example-canvas-*.zip`. The builds already play inside the player controller in a browser (P2-FE-12), served by the test, not uploaded |
+| Phaser | `hosted-html5` | Not yet | Planned in P2-FE-15 with `example-phaser-*.zip`. The builds already play inside the player controller in a browser (P2-FE-12), served by the test, not uploaded |
 | Unity WebGL (compressed and uncompressed) | `unity-webgl` | Not yet | Planned in P2-FE-15 |
 | External iframe | `external-iframe` | Not yet | Planned in P2-FE-15 |
 | Construct | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |

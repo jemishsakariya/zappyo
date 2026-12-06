@@ -310,6 +310,29 @@ describe('process-build', { timeout: 120_000 }, () => {
     expect(quarantine).toHaveLength(expected.status === 'REJECTED' ? 0 : 1);
   });
 
+  it.each([
+    ['example-canvas-sdk.zip', 'HTML5', ['LIFECYCLE']],
+    ['example-canvas-plain.zip', 'HTML5', []],
+    ['example-phaser-sdk.zip', 'PHASER', ['LIFECYCLE']],
+    ['example-phaser-plain.zip', 'PHASER', []],
+  ] as const)(
+    'detects the engine of %s and suggests its runtime configuration',
+    async (name, gameType, sdkCapabilities) => {
+      const build = await zipBuild(name);
+      await run(build.buildId);
+      await expectReady(build);
+      expect((await buildRow(build.buildId)).detectedGameType).toBe(gameType);
+      const runtime = await database.client.gameRuntimeConfig.findUniqueOrThrow({
+        where: { gameId: build.gameId },
+      });
+      // The canvas example is 480 by 320; Phaser draws its canvas from code, so the default is kept.
+      expect(runtime).toMatchObject({
+        sdkCapabilities: [...sdkCapabilities],
+        aspectRatio: gameType === 'HTML5' ? '3:2' : '16:9',
+      });
+    },
+  );
+
   it('keeps the scan result of an infected archive', async () => {
     const build = await zipBuild('evil-eicar.zip');
     await run(build.buildId);

@@ -24,6 +24,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@zappyo/config": "workspace:*",
+    "@zappyo/game-sdk": "workspace:*",
     "eslint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

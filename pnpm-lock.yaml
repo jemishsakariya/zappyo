@@ -147,6 +147,9 @@ catalogs:
     pg:
       specifier: 8.23.1
       version: 8.23.1
+    phaser:
+      specifier: 4.2.1
+      version: 4.2.1
     pino:
       specifier: 10.4.0
       version: 10.4.0
@@ -503,6 +506,15 @@ importers:
       '@zappyo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@zappyo/game-adapters':
+        specifier: workspace:*
+        version: link:../../packages/game-adapters
+      '@zappyo/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)
@@ -772,6 +784,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)
+      phaser:
+        specifier: 'catalog:'
+        version: 4.2.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1011,6 +1026,9 @@ importers:
       '@zappyo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@zappyo/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)
@@ -3920,6 +3938,9 @@ packages:
     resolution: {integrity: sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==}
     engines: {node: '>=0.10.0'}
 
+  eventemitter3@5.0.4:
+    resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
+
   events@3.3.0:
     resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
     engines: {node: '>=0.8.x'}
@@ -4815,6 +4836,9 @@ packages:
 
   pgpass@1.0.5:
     resolution: {integrity: sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==}
+
+  phaser@4.2.1:
+    resolution: {integrity: sha512-WUNwCPJpdjvZiuT6SgCfYVW8Qw/3j0jJ4ws7P2QkhFLFu74sbGuyHJcbFueGkY/AYO4Pi47bNQXn1OCJeLX//w==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -8563,6 +8587,8 @@ snapshots:
 
   esutils@2.0.3: {}
 
+  eventemitter3@5.0.4: {}
+
   events@3.3.0: {}
 
   expect-type@1.4.0: {}
@@ -9452,6 +9478,10 @@ snapshots:
   pgpass@1.0.5:
     dependencies:
       split2: 4.2.0
+
+  phaser@4.2.1:
+    dependencies:
+      eventemitter3: 5.0.4
 
   picocolors@1.1.1: {}
 

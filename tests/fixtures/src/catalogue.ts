@@ -5,6 +5,7 @@
 import type { BuildErrorCode, BuildProcessingStage } from '@zappyo/validation';
 
 import { eicarTestFile, fakeWindowsExecutable, minimalGameFiles } from './content.js';
+import { exampleGameFiles } from './examples.js';
 import { gameHeaderSamples } from './header-samples.js';
 import { createZip, type ZipEntry } from './zip-writer.js';
 
@@ -112,6 +113,32 @@ export const FIXTURES = {
           method: 'store' as const,
         })),
       ),
+  },
+  'example-canvas-sdk.zip': {
+    description:
+      'The HTML5 Canvas example game with the Game SDK (`packages/game-sdk/examples/canvas-sdk`).',
+    expected: READY,
+    kind: 'zip',
+    entries: () => exampleGameFiles('canvas-sdk'),
+  },
+  'example-canvas-plain.zip': {
+    description: 'The same HTML5 Canvas game without the SDK.',
+    expected: READY,
+    kind: 'zip',
+    entries: () => exampleGameFiles('canvas-plain'),
+  },
+  'example-phaser-sdk.zip': {
+    description:
+      'The Phaser example game with the Game SDK, Phaser in `lib/phaser.min.js` (`packages/game-sdk/examples/phaser-sdk`).',
+    expected: READY,
+    kind: 'zip',
+    entries: () => exampleGameFiles('phaser-sdk'),
+  },
+  'example-phaser-plain.zip': {
+    description: 'The same Phaser game without the SDK.',
+    expected: READY,
+    kind: 'zip',
+    entries: () => exampleGameFiles('phaser-plain'),
   },
   'folder-upload': {
     description: 'The minimal game as a folder tree, for the folder-upload path.',

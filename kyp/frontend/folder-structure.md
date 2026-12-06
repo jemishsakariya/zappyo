@@ -99,6 +99,8 @@ apps/web/
 ├── public/                       Static files that never change (fallback icon, robots helpers)
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
+│   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
+│   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`)
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
@@ -215,9 +217,13 @@ packages/game-sdk/
 │   ├── messages.ts               Message envelope and every message type (shared with the host)
 │   └── index.ts                  The npm package: messages.ts and sdk.ts
 ├── scripts/
-│   └── build-sdk-script.mjs      Bundles script.ts with esbuild into dist/zappyo-sdk.js
-├── examples/                     Unity WebGL, Phaser, vanilla JS, HTML5 Canvas, external iframe (P2-FE-12)
-├── README.md                     Integration guide for developers (P2-FE-12)
+│   ├── build-sdk-script.mjs      Bundles script.ts with esbuild into dist/zappyo-sdk.js
+│   └── build-examples.mjs        Copies each example with the SDK script and Phaser into dist/examples/
+├── examples/
+│   ├── canvas-sdk/, canvas-plain/  Star Catcher in plain JavaScript / HTML5 Canvas, with and without the SDK
+│   ├── phaser-sdk/, phaser-plain/  The same game in Phaser
+│   └── unity/                    ZappyoSdk.jslib (the WebGL bridge) and ZappyoSdk.cs
+├── README.md                     The developer guide: every call, every engine, external iframe games
 └── package.json
 ```
 
@@ -226,7 +232,9 @@ a `<script>` tag, and also as an npm package. Its message schemas use `zod/mini`
 ([FE-0015](./decisions/FE-0015-sdk-messages-on-zod-mini.md)). It imports none of our other packages. The
 package `build` runs `tsc` and then the script build; the script ships inside each game build as
 `zappyo-sdk.js` ([FE-0018](./decisions/FE-0018-sdk-script-ships-inside-each-build.md)). `src/script.ts` is
-left out of the `tsc` build, so the npm package has no side effects.
+left out of the `tsc` build, so the npm package has no side effects. The examples are plain browser scripts
+built by copying ([FE-0019](./decisions/FE-0019-example-games-and-their-browser-check.md)); the built ones
+are the test fixtures `example-*.zip` and run inside the player in `apps/web/tests/player/`.
 
 ## 5. `packages/ad-providers` — ad provider adapters
 

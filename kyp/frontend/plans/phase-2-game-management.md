@@ -568,7 +568,7 @@ panel can reuse the same player for build preview.
     change nothing a game can see (an unknown ad type is still refused by the capability check; a timed-out
     request stays in the open list until a late answer).
 
-- [ ] **P2-FE-12 — SDK examples, fixtures and developer guide**
+- [x] **P2-FE-12 — SDK examples, fixtures and developer guide** — Built (2026-12-06)
   - **Do:** Write a small real game for each of: vanilla JavaScript / HTML5 Canvas, and Phaser, each in a
     version with and without the SDK. Write the Unity WebGL bridge (`.jslib` + C# sample) and a guide for
     external iframe games. Write the SDK README with integration steps. Add the built examples to
@@ -584,6 +584,28 @@ panel can reuse the same player for build preview.
     `window.ZappyoGameSDK`. Games that bundle their code may use `createGameSdk()` from the package
     instead. The README lists every call, `fatalError` and `gameOver(score?)` included, and says how to
     update the file. The Unity `.jslib` bridge calls `window.ZappyoGameSDK`.
+  - **Built (2026-12-06):** one small real game, Star Catcher, in four plain-script versions in
+    `packages/game-sdk/examples/` (`canvas-sdk`, `canvas-plain`, `phaser-sdk`, `phaser-plain`; the SDK calls
+    are marked `SDK:`), the Unity WebGL bridge (`examples/unity/ZappyoSdk.jslib`, plain ES5, and
+    `ZappyoSdk.cs`) and the developer guide `packages/game-sdk/README.md` (every call, the features, each
+    engine, external iframe games and the rules for a build).
+    `scripts/build-examples.mjs` builds each example into `dist/examples/<name>/` with `zappyo-sdk.js` and
+    Phaser 4.2.1 (`lib/phaser.min.js`) copied in; it runs in the package build. `tests/fixtures` zips them as
+    `example-*.zip`. "Runs inside the player" is checked now, before the game page exists, by
+    `apps/web/tests/player/sdk-examples.spec.ts`: a bare page around the real `createPlayerController`
+    plays each build from a game host with a policy that forbids inline scripts
+    ([FE-0019](../decisions/FE-0019-example-games-and-their-browser-check.md)). The C# file is not compiled
+    here (no Unity); the bridge is tested against a stand-in for the Unity runtime.
+  - **Tests (built):** `@zappyo/game-sdk` 123 tests (new: 7 for the Unity bridge, 3 README checks: every SDK
+    call, every public C# call and every example folder appear in the guide); `@zappyo/test-fixtures` 32
+    (new: each example build has its files and no inline script); worker pipeline integration test +4 (each
+    example zip ends READY, Canvas detected as HTML5 and Phaser as PHASER, `LIFECYCLE` suggested only for
+    the `-sdk` builds, the aspect ratio read); Playwright 10 passed on desktop and phone Chromium (each
+    example reaches `playing`; the `-sdk` ones send `sdk_hello`, progress and `game_ready`, the plain ones
+    no message; a Canvas round sends `game_over`, asks for the refused ad and plays again; no console
+    error). Mutation check: 13 of 13 changes caught (removing `gameReady`, the progress call, the ad
+    request or `autoFocus: false` from an example; not copying the SDK script; five bridge changes; two
+    README changes).
 
 ### Website
 
@@ -612,6 +634,9 @@ panel can reuse the same player for build preview.
     (no console in the browser: send them with the page's error reporting) and pass `onReportProblem` once
     the report dialog exists. The public resource also gives `aspectRatio`, `iconUrl` and `artworkUrl`.
     The unsupported screen's "links to other games" are the page's, around the player.
+  - **Plan change (P2-FE-12):** `apps/web` has `@zappyo/game-adapters` as a development dependency only
+    (for the player harness test); make it a dependency when the page imports it. The page's Playwright
+    tests can follow `tests/player/sdk-examples.spec.ts`.
 
 ### Admin preview support
 
@@ -661,8 +686,11 @@ panel can reuse the same player for build preview.
     a short period, or restart it) before it loads the game.
   - **Plan change (P2-FE-11):** the SDK fixture's build has `zappyo-sdk.js`, so its upload gets `LIFECYCLE`
     suggested; check that in the admin's runtime configuration, not only in the player.
-
-## Testing summary
+  - **Plan change (P2-FE-12):** the HTML5 Canvas, Phaser and SDK fixtures are the `example-*.zip` builds
+    (`example-canvas-sdk.zip` is the SDK fixture). `tests/player/sdk-examples.spec.ts` already plays them in
+    the real controller; this step adds the upload, the processing, the game host and the real page. The
+    Unity bridge (`examples/unity/`) is checked in the owner's Unity build here, and the result recorded in
+    [../game-player.md](../game-player.md) section 14.
 
 | Level | What is covered | Tool |
 |---|---|---|
@@ -717,3 +745,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-09 built: the custom adapter, asked first. The runtime parameters are in `HostedPlayableGame` and go into the entry URL's query string for every hosted game, since every game has a runtime configuration. Notes added to P2-FE-13 (the public resource gives the runtime parameters) and P2-FE-14 (add them to the preview source). |
 | 2026-12-06 | P2-FE-10 built: the GamePlayer core as a controller without React, the `useGamePlayer` hook, the stage and fullscreen ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md)). A hidden page pauses the game; open requests are refused with the messenger's new `refuseOpenRequests()`; `PlayableGame` gained the aspect ratio and images. Notes added to P2-FE-13 (how the page uses the hook; the key; the new fields) and P2-FE-14 (the debug callbacks; the frame spec); a note for P7-FE-03 (sending a running session when the tab closes). |
 | 2026-12-06 | P2-FE-11 built: `createGameSdk` (handshake, no-op mode, requests with time limits, host events) and the one-file script `zappyo-sdk.js`, bundled with esbuild and shipped inside each game build ([FE-0018](../decisions/FE-0018-sdk-script-ships-inside-each-build.md)); size limit 12 KiB gzipped (10,807 bytes measured). `fatalError` added to the public API. The worker suggests `LIFECYCLE` for builds that load the SDK. Notes added to P2-FE-12 (copy the script; `window.ZappyoGameSDK`) and P2-FE-15 (check the suggestion). |
+| 2026-12-06 | P2-FE-12 built: the Star Catcher examples (Canvas and Phaser 4, each with and without the SDK), the Unity WebGL bridge, the developer guide `packages/game-sdk/README.md`, the `example-*.zip` fixtures and a browser test that plays each example in the real player controller ([FE-0019](../decisions/FE-0019-example-games-and-their-browser-check.md)). Phaser 4.2.1 added as a development dependency of `packages/game-sdk`. Notes added to P2-FE-13 (`apps/web` dependency; the test pattern) and P2-FE-15 (the fixtures; checking the Unity bridge). |

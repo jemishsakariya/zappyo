@@ -100,11 +100,11 @@ fixture has the property it exists for.
 | `html5-no-index.zip` | Two HTML files, no `index.html` → `FAILED` — `ENTRY_POINT_NOT_FOUND`; the admin chooses one |
 | `game-header-samples.zip` | The minimal game plus one sample of every file type in the header table, real Brotli and gzip files included (`gameHeaderSamples()`, P2-PL-04) |
 | `html5-with-os-leftovers.zip` | The minimal game plus `__MACOSX/` and `.DS_Store`, which are skipped silently |
-| `phaser-sample.zip` | A tiny Phaser game |
+| `example-phaser-sdk.zip`, `example-phaser-plain.zip` | The Phaser example game, with and without the SDK (built from `packages/game-sdk/examples`, P2-FE-12). Detected as `PHASER` |
 | `unity-brotli.zip`, `unity-gzip.zip`, `unity-uncompressed.zip`, `unity-fallback.zip` | Real small Unity WebGL exports in each compression mode |
 | `godot-sample.zip`, `construct-sample.zip`, `playcanvas-sample.zip`, `threejs-sample.zip` | Engine detection and loading |
 | `folder-upload` | The minimal game as a folder tree, for the folder-upload path |
-| `sdk-sample.zip` | A game that includes the Zappyo SDK |
+| `example-canvas-sdk.zip`, `example-canvas-plain.zip` | The HTML5 Canvas example game with and without the Zappyo SDK (P2-FE-12). The SDK one gets `LIFECYCLE` suggested |
 
 Real engine builds must come from the owner or be exported by us with the real engine. **A hand-made folder
 that only imitates Unity's file names is allowed for detection unit tests, but never counts as proof that the

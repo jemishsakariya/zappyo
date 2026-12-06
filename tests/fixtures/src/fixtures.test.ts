@@ -51,6 +51,10 @@ describe('the catalogue', () => {
         'html5-nested-root.zip',
         'html5-no-index.zip',
         'game-header-samples.zip',
+        'example-canvas-sdk.zip',
+        'example-canvas-plain.zip',
+        'example-phaser-sdk.zip',
+        'example-phaser-plain.zip',
         'folder-upload',
         'evil-path-traversal.zip',
         'evil-absolute-path.zip',
@@ -280,6 +284,33 @@ describe('the ZIP writer', () => {
     for (const entry of directoryOf('html5-minimal.zip')) {
       expect(entry.flags & (1 << 11), entry.path).not.toBe(0);
       expect(entry.unixMode, entry.path).toBe(0o100644);
+    }
+  });
+});
+
+describe('the example game builds', () => {
+  it.each([
+    ['example-canvas-sdk.zip', ['index.html', 'game.js', 'zappyo-sdk.js']],
+    ['example-canvas-plain.zip', ['index.html', 'game.js']],
+    ['example-phaser-sdk.zip', ['index.html', 'game.js', 'lib/phaser.min.js', 'zappyo-sdk.js']],
+    ['example-phaser-plain.zip', ['index.html', 'game.js', 'lib/phaser.min.js']],
+  ] as const)('%s holds the game, its assets and what is copied in', (name, files) => {
+    const paths = pathsOf(name);
+    expect(paths).toEqual(expect.arrayContaining([...files, 'assets/star.svg', 'style.css']));
+    expect(paths.includes('zappyo-sdk.js')).toBe(name.endsWith('-sdk.zip'));
+    for (const path of paths) {
+      expect(path).not.toMatch(/^\/|\.\.|\\/);
+    }
+  });
+
+  it('loads every script from the build itself, never inline or from another host', () => {
+    for (const name of ['example-canvas-sdk.zip', 'example-phaser-sdk.zip'] as const) {
+      const html = contentOf(name, 'index.html').toString('utf8');
+      const sources = [...html.matchAll(/<script\b([^>]*)>/gu)].map((match) => match[1] ?? '');
+      expect(sources.length, name).toBeGreaterThan(0);
+      for (const attributes of sources) {
+        expect(attributes, name).toMatch(/\ssrc="(?!https?:|\/\/)[^"]+"/u);
+      }
     }
   });
 });

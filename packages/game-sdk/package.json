@@ -15,7 +15,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/build-sdk-script.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-sdk-script.mjs && node scripts/build-examples.mjs",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -28,6 +28,7 @@
     "@zappyo/config": "workspace:*",
     "esbuild": "catalog:",
     "eslint": "catalog:",
+    "phaser": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

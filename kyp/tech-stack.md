@@ -97,7 +97,8 @@ new decision record.
 | gitleaks | Secret scan of the Git history in CI | [decisions/0020](./decisions/0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md) | Phase 1 |
 | `pnpm audit` | Dependency audit in CI (high and critical fail the build) | [decisions/0020](./decisions/0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md) | Phase 1 |
 | yauzl | Reading game ZIP archives in the worker: the central directory first, then one entry at a time | [backend/decisions/BE-0009](./backend/decisions/BE-0009-yauzl-for-reading-game-archives.md) | Phase 2 |
-| esbuild | Bundling the one-file Game SDK script (`zappyo-sdk.js`), a development tool of `packages/game-sdk` only | [frontend/decisions/FE-0018](./frontend/decisions/FE-0018-sdk-script-ships-inside-each-build.md) | Phase 2 |
+| esbuild | Bundling the one-file Game SDK script (`zappyo-sdk.js`), a development tool of `packages/game-sdk`; also bundles the website's player test harness | [frontend/decisions/FE-0018](./frontend/decisions/FE-0018-sdk-script-ships-inside-each-build.md), [FE-0019](./frontend/decisions/FE-0019-example-games-and-their-browser-check.md) | Phase 2 |
+| Phaser | The Phaser example games of the Game SDK, which are also the Phaser test builds; copied into those builds, shipped by no Zappyo app | [frontend/decisions/FE-0019](./frontend/decisions/FE-0019-example-games-and-their-browser-check.md) | Phase 2 |
 
 ## Version rules
 
@@ -132,6 +133,7 @@ will install.
 | effect (override) | 3.22.6 | Installed | Not used by us: Prisma 7.10.1 pins 3.20.0, which has a high advisory (GHSA-7589-6fvf-x4pw). `overrides` in `pnpm-workspace.yaml` until Prisma ships the fix |
 | Zod | 4.6.7 | Installed | `packages/game-sdk` uses its `zod/mini` build, bundled into the SDK script (FE-0015) |
 | esbuild | 0.28.2 | Installed | Builds the SDK script (FE-0018); the same version Vite and tsx already use |
+| Phaser | 4.2.1 | Installed | Development dependency of `packages/game-sdk` only (FE-0019) |
 | pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | pg by the database package, ioredis by the API and BullMQ, the S3 client only by `packages/storage` (and the services smoke test). `apps/web` and `apps/admin` have pg and ioredis as dev dependencies for their browser-test helpers only (`tests/support/`); `apps/admin` also has otpauth there, to make two-factor codes for test admins |
 | `@aws-sdk/s3-request-presigner` / `@aws-sdk/lib-storage` | 3.1185.0 / 3.1185.0 | Installed | Only in `packages/storage`: signed URLs, and streamed uploads in parts |
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |
