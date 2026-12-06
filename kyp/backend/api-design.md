@@ -470,10 +470,7 @@ Admin:
 | GET | `/v1/admin/analytics/search-queries` | `analytics.view` | Top search terms and terms with no results. | 7 |
 | GET | `/v1/admin/analytics/devices` | `analytics.view` | Device split. | 7 |
 | GET | `/v1/admin/analytics/traffic-sources` | `analytics.view` | Traffic sources. | 7 |
-| GET | `/v1/admin/dashboard` | `dashboard.view` | Dashboard numbers: game counts by status, pending submissions, processing jobs, failed uploads, storage use, recent activity. | 7 |
-
-A minimal `/v1/admin/dashboard` with game counts only may ship in Phase 2 for the admin shell; the full
-version is Phase 7.
+| GET | `/v1/admin/dashboard` | `dashboard.view` | Phase 2 (built, P2-BE-25): `gamesByStatus` (every status, games not in the bin), `buildsInProgress` (`UPLOADING`, `QUEUED`, `SCANNING`, `PROCESSING`), `buildsFailed` (`FAILED`, `REJECTED`), both leaving out builds whose files were deleted and builds of games in the bin, and `recentBuilds` (the five newest such builds with their game's title; `null` for an admin without `games.view`). Phase 7 adds pending submissions, processing jobs, failed uploads, storage use and recent activity. | 2, 7 |
 
 ## settings
 

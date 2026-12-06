@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import * as dashboard from './analytics/dashboard.schemas.js';
 import * as categories from './categories/categories.schemas.js';
 import * as builds from './game-builds/game-builds.schemas.js';
 import * as gameEnums from './games/game-enums.js';
@@ -15,7 +16,17 @@ import * as media from './media/media.schemas.js';
 import * as tags from './tags/tags.schemas.js';
 import * as uploads from './uploads/uploads.schemas.js';
 
-const MODULES = { categories, builds, gameEnums, games, runtimeConfig, media, tags, uploads };
+const MODULES = {
+  dashboard,
+  categories,
+  builds,
+  gameEnums,
+  games,
+  runtimeConfig,
+  media,
+  tags,
+  uploads,
+};
 
 const SCHEMAS = Object.entries(MODULES).flatMap(([moduleName, exports]) =>
   Object.entries(exports)

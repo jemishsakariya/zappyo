@@ -334,6 +334,12 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-09, P2-AD-17; backend counts endpoint.
   - **Done when:** the numbers match the games list filters.
   - **Tests:** component — four states; cards link to the filtered list.
+  - **Plan change (P2-BE-25):** one call, `GET /v1/admin/dashboard` (`dashboard.view`), gives
+    `gamesByStatus` (every status, games not in the bin, so each number matches the list filtered by that
+    status), `buildsInProgress`, `buildsFailed` and `recentBuilds` (the five newest builds with game id,
+    title, version and status). `recentBuilds` is `null` for an admin without `games.view`: hide that card
+    then, rather than showing it empty. There is no list of builds across games to link the build numbers
+    to yet; link each recent build to its game's Builds tab.
 
 ### End-to-end
 
@@ -396,3 +402,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-22: note added to P2-AD-14 (**Check URL** saves through `PUT …/external-source`, a message per `failure` code, `422 EXTERNAL_URL_INVALID` for a published game, and a **Games** settings section for the trusted domains list). The external URL failure table in game-management-flow.md section 2b now lists every code. |
 | 2026-12-06 | P2-BE-23: notes added to P2-AD-14 (the `games` settings group gains the build retention fields; a `PUT` sends the whole group; saving the runtime configuration rewrites stored headers in the background) and P2-AD-20 (delete a build: which builds offer it, `filesDeletedAt` rows in the history, the `503` case). |
 | 2026-12-06 | P2-BE-24: note added to P2-AD-09 (bulk bar: request, permission per action, per-game results; the manual order is saved as a ranked list from the list sorted by manual order). |
+| 2026-12-06 | P2-BE-25: note added to P2-AD-23 (the dashboard response, `recentBuilds` is `null` without `games.view`, links). |

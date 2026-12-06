@@ -48,8 +48,10 @@ to build next. Code and `kyp` must always tell the same story.
 > and leftover temp folders are cleaned up every hour, a build whose job was lost is queued again, and
 > turning cross-origin isolation on or off rewrites the stored headers of every build (P2-BE-23). An admin can
 > publish, hide, archive, delete or re-categorise up to 100 games at once and see which succeeded and why
-> each other one did not, and can set the manual order of games (P2-BE-24). Next are the dashboard counts
-> (P2-BE-25), then the rest of the backend, website and admin steps.
+> each other one did not, and can set the manual order of games (P2-BE-24). The admin dashboard has real
+> numbers: games per status, builds in progress and failed, and the newest builds (P2-BE-25). The backend
+> steps of Phase 2 are done except the check with real game builds (P2-BE-26), which waits for the owner's
+> builds; next are the website and admin steps.
 
 ---
 

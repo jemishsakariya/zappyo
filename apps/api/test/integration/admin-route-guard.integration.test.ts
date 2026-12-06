@@ -157,4 +157,19 @@ describe('a route with a permission', () => {
     }
     await built.close();
   });
+
+  it('marks every admin answer no-store, refused or not (caching.md rule 5)', async () => {
+    const built = await appWithRoute();
+    const { app } = built;
+    const signedIn = await loginAsAdmin(database.client, { permissions: ['games.view'] });
+    const answers = [
+      await app.inject({ url: '/v1/admin/guard-check', cookies: signedIn.cookies }),
+      await app.inject({ url: '/v1/admin/guard-check' }),
+    ];
+    expect(answers.map((response) => response.statusCode)).toEqual([200, 401]);
+    for (const response of answers) {
+      expect(response.headers['cache-control']).toBe('no-store');
+    }
+    await built.close();
+  });
 });

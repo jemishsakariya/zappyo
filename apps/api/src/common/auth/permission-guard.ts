@@ -9,7 +9,8 @@
  * | `'authenticated'` | A full session: signed in, and past the code if two-factor is on (own sessions, password, two-factor settings). |
  * | a permission key | A full session that holds that permission. |
  *
- * The guard runs before the handler. It also puts the session on `request.adminSession` for handlers.
+ * The guard runs before the handler. It also puts the session on `request.adminSession` for handlers, and
+ * marks every admin answer `Cache-Control: no-store`.
  *
  * Startup check: registering a `/v1/admin/` route without a valid `config.permission` throws, so the API
  * cannot start with an unguarded admin route. The guard must therefore be registered before any admin
@@ -98,11 +99,13 @@ export function registerAdminGuard(
     }
   });
 
-  app.addHook('onRequest', async (request) => {
+  app.addHook('onRequest', async (request, reply) => {
     const path = request.routeOptions.url;
     if (path === undefined || !isAdminRoute(path)) {
       return;
     }
+    // Admin answers are never cached by a browser or a proxy (kyp/backend/caching.md rule 5).
+    reply.header('cache-control', 'no-store');
     const access = request.routeOptions.config.permission;
     if (!isRouteAccess(access)) {
       // The startup check above stops this from happening; refuse rather than allow.

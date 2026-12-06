@@ -959,12 +959,37 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
       entries, the order's id check, advisory lock, positions, "after" number and bin filter, the route
       permission); all 34 fail a test (removing the advisory lock fails the two-saves-at-once test).
 
-- [ ] **P2-BE-25 — Minimal dashboard counts**
+- [x] **P2-BE-25 — Minimal dashboard counts** — Built (2026-12-06)
   - **Do:** `GET /v1/admin/dashboard` returning game counts by status, builds in progress and failed builds.
   - **Where:** `apps/api/src/modules/analytics/dashboard.*` (grown in Phase 7).
   - **Depends on:** P2-BE-18.
   - **Done when:** the admin shell can show real numbers.
   - **Tests:** integration — counts match seeded data; needs `dashboard.view`.
+  - **Built (2026-12-06):**
+    - `GET /v1/admin/dashboard` (`dashboard.view`) in the new `modules/analytics/` (`dashboard.repository`,
+      `dashboard.service`, `dashboard.admin-routes`, `index`): `gamesByStatus` with every status (`0` when
+      none), `buildsInProgress` (`UPLOADING`, `QUEUED`, `SCANNING`, `PROCESSING`) and `buildsFailed`
+      (`FAILED`, `REJECTED`). Games in the bin and their builds, and builds whose files were deleted, are left
+      out, so the numbers match the games list and what an admin can still act on.
+    - Added for the admin dashboard step (P2-AD-23 asks for "the latest builds with their status", which no
+      endpoint gave): `recentBuilds`, the five newest builds (same filter) with game id and title, version,
+      status and time, newest first. It names games, so it is `null` for an admin without `games.view`.
+    - The contract moved from `games.schemas.ts` to `packages/validation/src/analytics/dashboard.schemas.ts`
+      (it grows in Phase 7), with `BUILD_STATUSES_IN_PROGRESS`, `BUILD_STATUSES_FAILED` and
+      `DASHBOARD_RECENT_BUILDS`.
+    - Fix found on the way: caching.md says admin answers are `no-store`, but only the sign-in routes sent
+      it. The admin route guard now sets `Cache-Control: no-store` on every `/v1/admin/` answer.
+  - **Tests (built):**
+    - API integration (`dashboard.routes.integration.test.ts`, 5): zeros for every status at first; exact
+      counts per game status and for builds in progress and failed, with binned games, their builds and a
+      deleted build left out; the five newest builds in order with their game, leaving out deleted builds and
+      binned games; `recentBuilds` `null` without `games.view`; `403` without `dashboard.view`, `401`
+      without a session; `no-store`. Guard: an admin answer, allowed or refused, is `no-store`.
+    - Validation: every game status needs a count, at most five builds or `null`, and each unfinished build
+      status counts in exactly one number (`READY` in none); both new schemas convert to JSON Schema.
+    - Mutation check: 12 hand-made changes (each filter, the order and limit, the `games.view` gate, the two
+      status lists swapped, the zero default, the game title, the guard's header, the route permission); all
+      12 fail a test.
 
 - [ ] **P2-BE-26 — Verify with real builds**
   - **Do:** Run each real build fixture through upload → process → preview → activate → play through the
@@ -1046,3 +1071,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-22 built: the external URL method. `safe-fetch.ts` (HTTPS, trusted list, public addresses checked in the connection's own lookup, redirects checked again, one deadline, headers only), the embedding check, `PUT …/external-source` (checks at once; a published game keeps a working address, `422 EXTERNAL_URL_INVALID`), settings group `games` (trusted domains), and the daily recheck run by the API and started by the worker through two internal routes (decision BE-0010 extended). Flag-and-notify after repeated failures deferred to P6-BE-15. Notes added to P2-AD-14 and P6-BE-15. |
 | 2026-12-06 | P2-BE-23 built: `DELETE …/builds/{buildId}` under the game row lock (never the live build or one in progress; `files_deleted_at` in the transaction; `game_builds.deleted`), retry refusing deleted builds, the retention purge and the stuck-build sweep as internal routes (BE-0010 used again), retention fields in settings group `games`, `games.service.remove` under the row lock, `apply-build-headers` queued on every runtime config save and built from the manifest (no first bytes read; `FINALIZE` re-reads isolation), and the worker jobs `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`, `cleanup-upload-sessions` and `cleanup-temp-files`. api-design, jobs-and-worker, game-pipeline (sections 6, 11 and 14), storage, database-design, security, folder-structure, testing and BE-0010 updated; notes added to the admin plan (P2-AD-14 settings, P2-AD-20 delete). |
 | 2026-12-06 | P2-BE-24 built: `POST /v1/admin/games/bulk` (permission per action checked before any game; each game through the one-game service call in its own transaction; a result per game with code, message and details) with the new `setPrimaryCategory`, and `PUT /v1/admin/games/order` (listed games first, every other game after; one save at a time; `updatedAt` kept; `games.reordered`). The bulk result schema now carries `details`. api-design, security, testing and admin screens updated; notes added to the admin plan (P2-AD-09) and the Phase 3 plan (P3-BE-02, P3-BE-07). |
+| 2026-12-06 | P2-BE-25 built: `GET /v1/admin/dashboard` in the new analytics module (games per status, builds in progress and failed, and the five newest builds for admins with `games.view`, for P2-AD-23), leaving out the bin and deleted builds. The contract moved to `analytics/dashboard.schemas.ts`. The admin route guard now sends `Cache-Control: no-store` on every admin answer, as caching.md requires. api-design, caching and folder-structure updated; note added to the admin plan (P2-AD-23). |

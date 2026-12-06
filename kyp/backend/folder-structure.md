@@ -60,7 +60,7 @@ apps/api/
 │       ├── submissions/
 │       ├── contact/
 │       ├── game-reports/
-│       ├── analytics/
+│       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); events and reports in Phase 7
 │       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21)
 │
 ├── test/

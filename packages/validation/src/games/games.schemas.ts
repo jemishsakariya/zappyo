@@ -1,6 +1,6 @@
 /**
- * Contracts of the admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games), and the
- * dashboard counts of Phase 2. The public game shapes arrive with the public catalogue in Phase 3.
+ * Contracts of the admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games). The public
+ * game shapes arrive with the public catalogue in Phase 3.
  */
 import { z } from 'zod';
 
@@ -395,16 +395,6 @@ export const OrderGamesBodySchema = z.strictObject({
   orderedGameIds: uniqueIds(MAX_GAMES_PER_ORDER_REQUEST).min(1),
 });
 
-// ── Dashboard (P2-BE-25; grows in Phase 7) ───────────────────────────────────────────────────────────
-
-export const AdminDashboardSchema = z.object({
-  gamesByStatus: z.record(GameStatusSchema, z.number().int().min(0)),
-  /** Builds in `UPLOADING`, `QUEUED`, `SCANNING` or `PROCESSING`. */
-  buildsInProgress: z.number().int().min(0),
-  /** Builds in `FAILED` or `REJECTED`. */
-  buildsFailed: z.number().int().min(0),
-});
-
 export type GameControl = z.infer<typeof GameControlSchema>;
 export type CatalogueRef = z.infer<typeof CatalogueRefSchema>;
 export type ActiveBuildRef = z.infer<typeof ActiveBuildRefSchema>;
@@ -429,4 +419,3 @@ export type BulkGameAction = (typeof BULK_GAME_ACTIONS)[number];
 export type BulkGamesBody = z.infer<typeof BulkGamesBodySchema>;
 export type BulkGameResult = z.infer<typeof BulkGameResultSchema>;
 export type OrderGamesBody = z.infer<typeof OrderGamesBodySchema>;
-export type AdminDashboard = z.infer<typeof AdminDashboardSchema>;

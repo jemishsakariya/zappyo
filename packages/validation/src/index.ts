@@ -15,3 +15,4 @@ export * from './games/runtime-config.schemas.js';
 export * from './game-builds/game-builds.schemas.js';
 export * from './game-builds/build-paths.js';
 export * from './uploads/uploads.schemas.js';
+export * from './analytics/dashboard.schemas.js';

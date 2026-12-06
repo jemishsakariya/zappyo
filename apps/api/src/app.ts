@@ -42,6 +42,7 @@ import {
   type LockoutPolicy,
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
+import { analyticsModule } from './modules/analytics/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
 import { gamesModule } from './modules/games/index.js';
@@ -191,6 +192,7 @@ export async function buildApp({
   });
   categoriesModule(app, { database, audit, clock, sanitizeHtml });
   tagsModule(app, { database, audit, clock });
+  analyticsModule(app, { database });
   gamesModule(app, {
     database,
     publicUrls: fileStorage.publicUrls,

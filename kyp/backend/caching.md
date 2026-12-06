@@ -26,7 +26,8 @@ cached thing needs a rule for when it is thrown away, and each rule is a place f
    failures.
 4. **Redis down must not take the site down.** A cache read that fails falls back to the database and logs a
    warning. (Sessions fall back to Postgres. Rate limits fail closed on login routes and open elsewhere.)
-5. **Never cache admin responses.** They are `Cache-Control: no-store`.
+5. **Never cache admin responses.** They are `Cache-Control: no-store`, set for every `/v1/admin/` route by
+   the admin route guard (`common/auth/permission-guard.ts`, P2-BE-25).
 6. **Never cache per-visitor data in a shared key.**
 7. **Invalidate after the transaction commits,** never inside it.
 
@@ -171,7 +172,7 @@ sequenceDiagram
 
 | Response | `Cache-Control` |
 |---|---|
-| Admin endpoints | `no-store` |
+| Admin endpoints | `no-store` (the admin route guard sets it on every answer, errors included) |
 | Auth and `/v1/me/…` endpoints | `no-store` |
 | Public lists and single items | `public, max-age=60` (the website's tagged cache is the main cache) |
 | Public settings, navigation, categories | `public, max-age=300` |
