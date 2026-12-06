@@ -29,6 +29,7 @@ apps/api/
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field
+│   │   ├── media/                 Media variant keys to URLs on the assets host, for every module that shows media
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
 │   │   └── openapi/               Swagger setup

@@ -236,7 +236,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     [../security.md](../security.md) is read as "the host is on a list", so no admin can drop `nofollow`
     one link at a time.
 
-- [ ] **P2-BE-09 — Games module: create, edit, list, delete**
+- [x] **P2-BE-09 — Games module: create, edit, list, delete** — Built (2026-12-06)
   - **Do:** Draft creation with a generated permanent `gameKey` and slug; edit with `updatedAt` stale check;
     table list with filters and allowlisted sorts; soft delete and restore; duplicate; category and tag
     assignment with a primary category; media roles; runtime config endpoints.
@@ -257,6 +257,20 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-07):** media roles take only `READY` assets of a fitting kind; `PREVIEW_VIDEO`
     takes a `GIF` until video uploads exist. Assigning media changes `game_media`, which the media module's
     usage check and `delete-media-files` already read, so a used asset cannot be deleted.
+  - **Built (2026-12-06):** `apps/api/src/modules/games/` with ten routes: the table (search over title,
+    slug and game key; status, type, category, developer, newest-build status, the bin; sorts with drafts
+    last by publish time), create (`g` and nine random characters as `gameKey`, `games.rules.ts`), read
+    (also a game in the bin), `PATCH` (stale check, slug check, primary category among the categories,
+    existing categories and tags, HTML sanitised, `contentUpdatedAt` moved by content fields only), delete
+    and restore (refused onto a slug another game took meanwhile), duplicate (fields, catalogue, media and
+    runtime config; no builds, a new key, a `…-copy` slug, not featured), `PUT …/media` (`READY` assets of
+    a fitting kind; screenshots keep the given order; the game row is locked) and the runtime config `GET`
+    and `PUT` (its own `updatedAt`, `null` for the defaults). `games_count` of categories and tags is
+    recounted whenever a published game changes its catalogue, goes to the bin or comes back. Seven new
+    audit actions `games.*`. `common/media/media-urls.ts` now builds media URLs for the media and games
+    mappers; `common/crypto` gains `randomIndex()`. Tests: 7 unit tests of `games.rules.ts`; 11 integration
+    tests cover the list above, plus media role rules (GIF preview, not ready, unknown), the media library
+    refusing to delete a used icon, runtime-config allowlists, and read-only `games.view`.
 
 ### Pipeline building blocks (worker)
 
@@ -417,6 +431,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-02):** a new route `POST /v1/admin/games/{gameId}/enable` (`games.publish`) undoes
     an emergency disable; both `disable` and `enable` take a reason for the audit log
     (`DisableGameBodySchema`). Test that a disabled game cannot be published until it is enabled.
+  - **Plan change (P2-BE-09):** every status change that enters or leaves `PUBLISHED` calls
+    `repository.recountCatalogue` with the game's categories and tags in the same transaction (the games
+    module already does this for catalogue edits, delete and restore). Lock the game row first
+    (`repository.lock`), as `PUT …/media` does, so two publishes cannot both pass.
 
 - [ ] **P2-BE-22 — External URL method**
   - **Do:** Safe-fetch helper (HTTPS, trusted host list setting, private-address and redirect checks,
@@ -432,6 +450,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `UNREACHABLE`.
   - **Plan change (P2-BE-02):** the `check-external-url` payload is `{ gameId, date }`, so the job id
     `check-external-url:{gameId}:{date}` comes from the payload (jobs-and-worker.md updated).
+  - **Plan change (P2-BE-09):** a duplicated game keeps the source's `externalUrl` with an empty check, so
+    it cannot be published until its own check has run.
 
 ### Housekeeping and admin support
 
@@ -453,6 +473,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Depends on:** P2-BE-21.
   - **Done when:** a bulk publish reports which games succeeded and which failed and why.
   - **Tests:** integration — mixed result set; no partial write for a single game; permission per action.
+  - **Plan change (P2-BE-09):** `DELETE` runs the service's `remove` per game (it recounts the catalogue);
+    `SET_CATEGORY` adds the category and makes it primary through the same rules as `PATCH`.
 
 - [ ] **P2-BE-25 — Minimal dashboard counts**
   - **Do:** `GET /v1/admin/dashboard` returning game counts by status, builds in progress and failed builds.
@@ -523,3 +545,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-05 built: the `uploads` settings group, signing with `STORAGE_PUBLIC_ENDPOINT`, and game ZIP upload sessions that end in a `QUEUED` build. New `422 UPLOAD_SIZE_MISMATCH`. Notes added to P2-BE-06 and P2-BE-07 (turn on folder and media sessions), P2-BE-17 (queue stuck `QUEUED` builds again) and P2-BE-18 (version numbers are already given on complete). |
 | 2026-12-06 | P2-BE-07 built: the media library, media uploads and the `process-image` and `delete-media-files` jobs; the worker gets storage and sharp. New `422 MEDIA_IN_USE`. The media list is open to `games.edit` and `categories.manage` for the media picker. Video uploads wait for a video design: notes added to P2-BE-07, P2-BE-09 and the admin P2-AD-13. |
 | 2026-12-06 | P2-BE-08 built: the rich-text sanitiser on sanitize-html, used by the categories service. Note added to P2-BE-09 (sanitise the five game HTML fields) and to Phase 4 P4-BE-02 (the trusted link hosts). |
+| 2026-12-06 | P2-BE-09 built: the games module (table, create, edit, bin, duplicate, media roles, runtime config) with seven `games.*` audit actions. Notes added to P2-BE-21 (recount and lock on publish), P2-BE-22 (a copy's external URL is unchecked), P2-BE-24 (bulk delete and set category reuse the service) and Phase 4 P4-BE-03 (the game slug hook). |

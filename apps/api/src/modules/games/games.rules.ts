@@ -1,0 +1,67 @@
+/** Pure rules of the games module, tested on their own (games.rules.test.ts). */
+import { SLUG_MAX_LENGTH } from '@zappyo/utilities';
+import type { GameMediaRole, MediaKind } from '@zappyo/validation';
+
+import { randomIndex } from '../../common/crypto/index.js';
+
+const KEY_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+/** `g` and nine random characters: 36⁹ ≈ 10¹⁴ keys, DNS-safe and lowercase (decision 0013). */
+const KEY_RANDOM_LENGTH = 9;
+/** The database check `games_game_key_format_check`. */
+export const GAME_KEY_PATTERN = /^[a-z0-9]{4,32}$/;
+
+/**
+ * A new permanent game key, for example `g7k2m9xq4`. It starts with a letter and has no `-`, so it can
+ * never look like a special host such as `preview-…`.
+ */
+export function generateGameKey(nextIndex: (size: number) => number = randomIndex): string {
+  let key = 'g';
+  for (let index = 0; index < KEY_RANDOM_LENGTH; index += 1) {
+    key += KEY_ALPHABET.charAt(nextIndex(KEY_ALPHABET.length));
+  }
+  return key;
+}
+
+/** The primary category must be one of the game's categories; none is fine. */
+export function isPrimaryCategoryValid(
+  primaryCategoryId: string | null,
+  categoryIds: readonly string[],
+): boolean {
+  return primaryCategoryId === null || categoryIds.includes(primaryCategoryId);
+}
+
+/**
+ * The asset kinds each media role takes. The preview takes a GIF until video uploads exist (P2-BE-07);
+ * every other role is a still image.
+ */
+const KINDS_BY_ROLE: { readonly [Role in GameMediaRole]: readonly MediaKind[] } = {
+  ICON: ['IMAGE'],
+  THUMBNAIL: ['IMAGE'],
+  FEATURED: ['IMAGE'],
+  BANNER: ['IMAGE'],
+  SCREENSHOT: ['IMAGE'],
+  PREVIEW_VIDEO: ['GIF'],
+  SOCIAL: ['IMAGE'],
+};
+
+export function mediaKindFitsRole(role: GameMediaRole, kind: MediaKind): boolean {
+  return KINDS_BY_ROLE[role].includes(kind);
+}
+
+/** The title of a copy: `… (copy)`, cut so it stays within the 120-character title limit. */
+export function copyTitleOf(title: string): string {
+  const suffix = ' (copy)';
+  return `${title.slice(0, 120 - suffix.length)}${suffix}`;
+}
+
+/** Slugs to try for a copy, in order: `slug-copy`, `slug-copy-2`, … */
+export function copySlugCandidates(
+  slug: string,
+  count: number,
+  maxLength = SLUG_MAX_LENGTH,
+): string[] {
+  return Array.from({ length: count }, (_unused, index) => {
+    const suffix = index === 0 ? '-copy' : `-copy-${index + 1}`;
+    return `${slug.slice(0, maxLength - suffix.length).replace(/-+$/, '')}${suffix}`;
+  });
+}

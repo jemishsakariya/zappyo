@@ -177,6 +177,8 @@ As built in P2-BE-01:
   runtime config starts at 16:9, any orientation, fullscreen allowed, a 60-second loading timeout and empty
   extra lists (the base sandbox tokens and browser permissions are fixed in code,
   [../frontend/game-player.md](../frontend/game-player.md) sections 5 and 6).
+- **`content_updated_at`** moves when a content field (title, descriptions, the HTML sections, controls)
+  changes, not for settings such as featured or ads; it is the page's real last change for sitemaps.
 - **Single-image roles.** `game_media` has a partial unique index on `(game_id, role)` where `role` is not
   `SCREENSHOT`, so a game has at most one icon, thumbnail, featured image, banner, preview video and social
   image, and any number of screenshots.

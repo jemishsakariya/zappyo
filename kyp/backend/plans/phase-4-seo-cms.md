@@ -75,6 +75,9 @@ menus. Content has drafts, previews, scheduling and revision history.
     `apps/api/src/modules/categories/categories.service.ts`, inside their transaction. A delete with a target
     category redirects to that target too, like a merge. The tag hook goes in `merge` of
     `apps/api/src/modules/tags/tags.service.ts` (P2-BE-04).
+  - **Plan change (P2-BE-09):** the game hook goes in `update` of
+    `apps/api/src/modules/games/games.service.ts`, inside its transaction, when `slug` changes on a game
+    that has been published (`publishedAt` set).
 
 - [ ] **P4-BE-04 — Sitemap and robots data**
   - **Do:** `GET /v1/seo/sitemap` (types and counts for a sitemap index) and `GET /v1/seo/sitemap/{type}`
@@ -217,3 +220,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the policy pages get a professional legal review before launch. |
 | 2026-12-06 | P2-BE-03 built the categories module: P4-BE-03 adds its redirects in the service's `merge` and `remove`, and a delete with a target redirects too. |
 | 2026-12-06 | P2-BE-08 built the sanitiser (`apps/api/src/common/html/sanitize.ts`): note added to P4-BE-02 about its trusted link hosts. |
+| 2026-12-06 | P2-BE-09 built the games module: P4-BE-03 adds the game slug redirect in its `update`. |

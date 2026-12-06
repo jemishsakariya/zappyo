@@ -4,13 +4,14 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 [../api-design.md](../api-design.md). Once the API exists, the generated OpenAPI docs are the exact reference;
 this file is the map and must list every route.
 
-> **Status:** being built in Phase 1. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
+> **Status:** Phase 1 is built; Phase 2 is being built. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
 > `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
 > `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03), every admin `tags` row (P2-BE-04), every
 > `uploads` row for game ZIP and media uploads (P2-BE-05, P2-BE-07; folders in P2-BE-06) and every `media` row
-> (P2-BE-07). Every other row is planned. When you
+> (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
+> duplicate, `PUT …/media` and both runtime-config rows. Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -135,10 +136,10 @@ Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/games` | `games.view` | Game table. Filters: status, type, category, developer, processing status, deleted. | 2 |
-| POST | `/v1/admin/games` | `games.create` | Create a draft game. | 2 |
-| GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form. | 2 |
-| PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change fields. Sends `updatedAt` to detect stale edits. | 2 |
+| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. | 2 |
+| POST | `/v1/admin/games` | `games.create` | Create a draft game with a new permanent `gameKey` and a slug from the title (`409 SLUG_TAKEN` if used). `201`. | 2 |
+| GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form, also for a game in the bin. | 2 |
+| PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change the Basic and Content fields, categories (the primary one must be among them) and tags. Sends `updatedAt` to detect stale edits. HTML is sanitised; content fields move `contentUpdatedAt`. | 2 |
 | GET | `/v1/admin/games/{gameId}/publish-check` | `games.view` | What is still missing before publish. | 2 |
 | POST | `/v1/admin/games/{gameId}/submit-for-review` | `games.edit` | `DRAFT` → `IN_REVIEW`. | 2 |
 | POST | `/v1/admin/games/{gameId}/publish` | `games.publish` | Publish now. | 2 |
@@ -147,14 +148,14 @@ Admin:
 | POST | `/v1/admin/games/{gameId}/archive` | `games.publish` | Move to `ARCHIVED`. | 2 |
 | POST | `/v1/admin/games/{gameId}/disable` | `games.publish` | Emergency switch: stop serving the game at once. Body: the reason, for the audit log. | 2 |
 | POST | `/v1/admin/games/{gameId}/enable` | `games.publish` | Undo an emergency disable. Body: the reason. | 2 |
-| POST | `/v1/admin/games/{gameId}/duplicate` | `games.create` | Copy a game as a new draft (without builds). | 2 |
-| DELETE | `/v1/admin/games/{gameId}` | `games.delete` | Soft delete. | 2 |
-| POST | `/v1/admin/games/{gameId}/restore` | `games.delete` | Undo a soft delete. | 2 |
+| POST | `/v1/admin/games/{gameId}/duplicate` | `games.create` | Copy a game as a new draft with its categories, tags, media and runtime config, without builds, with a new `gameKey` and a `…-copy` slug. `201`. | 2 |
+| DELETE | `/v1/admin/games/{gameId}` | `games.delete` | Move to the bin (soft delete). `204`. | 2 |
+| POST | `/v1/admin/games/{gameId}/restore` | `games.delete` | Undo a soft delete. `409 SLUG_TAKEN` if another game took the slug meanwhile; `409 INVALID_STATE_TRANSITION` if the game is not in the bin. | 2 |
 | POST | `/v1/admin/games/bulk` | per action | Bulk publish, unpublish, archive, delete, set category. | 2 |
 | PUT | `/v1/admin/games/order` | `games.edit` | Save manual sort order. | 2 |
-| GET | `/v1/admin/games/{gameId}/runtime-config` | `games.view` | Runtime configuration. | 2 |
-| PUT | `/v1/admin/games/{gameId}/runtime-config` | `games.edit` | Replace runtime configuration (aspect ratio, orientation, permissions, isolation, allowlists). | 2 |
-| PUT | `/v1/admin/games/{gameId}/media` | `games.edit` | Set icon, thumbnail, banner, screenshots, preview video from media assets. | 2 |
+| GET | `/v1/admin/games/{gameId}/runtime-config` | `games.view` | Runtime configuration; the defaults with `updatedAt: null` while none is saved. | 2 |
+| PUT | `/v1/admin/games/{gameId}/runtime-config` | `games.edit` | Replace runtime configuration (aspect ratio, orientation, permissions, isolation, allowlists). Sends the loaded `updatedAt` (`null` for the defaults); a different one is `409 STALE_UPDATE`. | 2 |
+| PUT | `/v1/admin/games/{gameId}/media` | `games.edit` | Set icon, thumbnail, featured, banner, social image, screenshots (in the given order) and the preview from media assets. Assets must be `READY`; the preview takes a GIF until video uploads exist, the other roles a still image (`422` otherwise). | 2 |
 | PUT | `/v1/admin/games/{gameId}/external-source` | `games.edit` | Set and validate an external game URL (Method C). | 2 |
 
 ## game-builds

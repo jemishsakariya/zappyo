@@ -43,6 +43,7 @@ import {
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { categoriesModule } from './modules/categories/index.js';
+import { gamesModule } from './modules/games/index.js';
 import { healthModule } from './modules/health/index.js';
 import { mediaModule } from './modules/media/index.js';
 import { settingsModule } from './modules/settings/index.js';
@@ -182,6 +183,13 @@ export async function buildApp({
   });
   categoriesModule(app, { database, audit, clock, sanitizeHtml });
   tagsModule(app, { database, audit, clock });
+  gamesModule(app, {
+    database,
+    publicUrls: fileStorage.publicUrls,
+    sanitizeHtml,
+    audit,
+    clock,
+  });
   uploadsModule(app, {
     database,
     storage: fileStorage,

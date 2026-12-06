@@ -18,7 +18,7 @@ export {
 } from './secret-box.js';
 export { createIpHasher, type IpHasher } from './ip-hash.js';
 export { createTokenSigner, type SignedTokenPayload, type TokenSigner } from './signed-token.js';
-export { generateToken, randomHex, safeEqual, sha256Hex } from './tokens.js';
+export { generateToken, randomHex, randomIndex, safeEqual, sha256Hex } from './tokens.js';
 export {
   createRecoveryCodes,
   createTotpSecret,
