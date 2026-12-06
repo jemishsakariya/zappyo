@@ -4,6 +4,7 @@
  * (kyp/backend/jobs-and-worker.md section 7).
  */
 import { createDatabaseClient } from '@zappyo/database';
+import { createStorage } from '@zappyo/storage';
 import { queuePrefixOf } from '@zappyo/validation';
 import { Redis } from 'ioredis';
 
@@ -33,6 +34,7 @@ const database = createDatabaseClient({
   url: config.database.url,
   poolMax: config.database.poolMax,
 });
+const storage = createStorage(config.storage);
 const prefix = queuePrefixOf(config.environment);
 const runtime = createWorkerRuntime({
   redisUrl: config.redis.url,
@@ -44,6 +46,7 @@ const runtime = createWorkerRuntime({
       config.email.smtp === null
         ? createLogTransport(logger)
         : createSmtpTransport(config.email.smtp, config.email.from),
+    storage,
     now: () => new Date(),
   },
   jobs: JOBS,
@@ -56,6 +59,7 @@ const statusRedis = new Redis(config.redis.url, { lazyConnect: true, maxRetriesP
 const statusServer = createStatusServer([
   { name: 'database', check: () => database.$queryRaw`SELECT 1` },
   { name: 'redis', check: () => statusRedis.ping() },
+  { name: 'storage', check: () => storage.checkStorageHealth() },
 ]);
 
 let isShuttingDown = false;
@@ -68,6 +72,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   await statusServer.close();
   await runtime.close();
   statusRedis.disconnect();
+  storage.close();
   await database.$disconnect();
   process.exit(0);
 }

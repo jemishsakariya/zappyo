@@ -28,6 +28,9 @@ describe('storage keys', () => {
     expect(storageKeys.mediaVariant(ID, new Date('2026-12-31T23:30:00Z'), 'w640', 'webp')).toBe(
       `media/2026/12/${ID}/w640.webp`,
     );
+    expect(storageKeys.mediaPrefix(ID, new Date('2027-01-01T00:00:00Z'))).toBe(
+      `media/2027/01/${ID}/`,
+    );
   });
 
   it.each([

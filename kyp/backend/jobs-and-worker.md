@@ -5,7 +5,8 @@ that takes jobs from BullMQ queues stored in Redis.
 
 > **Status:** the worker skeleton is built (P1-BE-19): the five queues, `defineJob()`, the runtime, the
 > scheduler, graceful shutdown, the API's job producer and the first job, `cleanup-expired-sessions`. Other
-> jobs are added by the phase that needs them.
+> jobs are added by the phase that needs them: `send-email` (Phase 1), and `process-image` and
+> `delete-media-files` (P2-BE-07).
 
 ## 0. How it is built
 
@@ -17,10 +18,12 @@ that takes jobs from BullMQ queues stored in Redis.
 | Repeatable jobs: `upsertJobScheduler` with the job name as id, so registering twice keeps one schedule | `apps/worker/src/common/scheduler.ts`, list in `apps/worker/src/jobs.ts` |
 | Typed producer: `createJobProducer({ redisUrl, prefix, logger }).enqueue(spec, payload, { requestId })`. `buildApp` creates one (Redis is reached on the first add) and closes it with the app | `apps/api/src/common/queues/job-producer.ts` |
 | Email outbox: `emailOutbox.send(payload, { requestId })` queues `send-email`; tests pass one that keeps the emails in memory (`testApp.emails`) | `apps/api/src/common/email/` |
+| Storage: the worker reads the same `STORAGE_*` variables as the API (checked by `@zappyo/storage`) and gives every job `storage` | `apps/worker/src/config/`, `apps/worker/src/common/define-job.ts` |
+| `process-image`: `image-variants.ts` checks the real format with sharp (PNG, JPEG, WebP, AVIF, GIF; SVG and everything else refused), at most 40 megapixels, turns the image upright, drops metadata and makes WebP and AVIF at the fixed widths, never wider than the original (an animated GIF gets animated WebP only). The job stores them with `Cache-Control: public, max-age=31536000, immutable` and sets `READY` (a GIF that moves keeps kind `GIF`) or `FAILED`. `delete-media-files` deletes the asset's prefix and row, unless something uses it again | `apps/worker/src/media-processing/` |
 | `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
 
-- **Status server.** `/health/live` and `/health/ready` (PostgreSQL `SELECT 1`, Redis `PING`, each
-  with a 2-second limit; 503 when one fails) on `WORKER_STATUS_PORT` (default 4002) and
+- **Status server.** `/health/live` and `/health/ready` (PostgreSQL `SELECT 1`, Redis `PING`, the storage
+  buckets, each with a 2-second limit; 503 when one fails) on `WORKER_STATUS_PORT` (default 4002) and
   `WORKER_STATUS_HOST` (default `127.0.0.1`; the Docker image uses `0.0.0.0`), for the container health
   check. It starts after the queues and closes on shutdown (`apps/worker/src/common/status-server.ts`).
 - BullMQ keys live under `zappyo:{env}:bull:…` (`queuePrefixOf`), next to the API's own Redis keys.
@@ -82,8 +85,8 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 
 | Job | Payload | Job id | Attempts / backoff | What it does and updates |
 |---|---|---|---|---|
-| `process-image` | `{ mediaAssetId }` | `process-image:{mediaAssetId}` | 4 / exponential from 5 s | Checks the file really is an image, strips metadata, creates WebP and AVIF variants at fixed widths, stores them, fills `width`, `height`, `variants`, sets status `READY` or `FAILED`. |
-| `delete-media-files` | `{ mediaAssetId }` | `delete-media-files:{mediaAssetId}` | 5 / exponential from 1 min | Deletes all variants of a hard-deleted asset. |
+| `process-image` | `{ mediaAssetId }` | `process-image:{mediaAssetId}` | 4 / exponential from 5 s | Reads `original.<ext>`, checks the file really is an image, strips metadata, creates WebP and AVIF variants at fixed widths, stores them, fills `width`, `height`, `variants`, `checksumSha256`, sets status `READY` or `FAILED` (also `FAILED` when the original is missing). An asset that is not `PROCESSING` is left alone. Added by the API when a media upload completes. |
+| `delete-media-files` | `{ mediaAssetId }` | `delete-media-files:{mediaAssetId}` | 5 / exponential from 1 min | Deletes every file of an asset the admin deleted (the API hides it at once), then its row. Keeps both if a game or category uses the asset again. |
 
 ### Queue `email`
 

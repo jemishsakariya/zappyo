@@ -34,6 +34,22 @@ export const MEDIA_UPLOAD_MIME_TYPES = [
 ] as const;
 export const MediaUploadMimeTypeSchema = z.enum(MEDIA_UPLOAD_MIME_TYPES);
 
+/** The extension of the stored original (`original.<ext>`), by declared type. Never from the file name. */
+export const MEDIA_ORIGINAL_EXTENSIONS: { readonly [Type in MediaUploadMimeType]: string } = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+};
+
+/** Is this a type `MEDIA_UPLOAD_MIME_TYPES` allows? */
+export function isMediaUploadMimeType(value: string): value is MediaUploadMimeType {
+  return MEDIA_UPLOAD_MIME_TYPES.some((type) => type === value);
+}
+
 /** One generated file, as stored in `media_assets.variants`: a storage key, never a URL. */
 export const MediaVariantRecordSchema = z.strictObject({
   format: z.enum(MEDIA_VARIANT_FORMATS),

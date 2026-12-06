@@ -13,9 +13,10 @@ import { useTestDatabase } from '#test/helpers/test-database.js';
 import {
   captureEmails,
   captureLogger,
+  type CapturedLogger,
+  unusedStorage,
   useTestQueues,
   waitForState,
-  type CapturedLogger,
 } from '#test/helpers/test-worker.js';
 
 const database = useTestDatabase();
@@ -48,6 +49,7 @@ function runtimeWith(
       logger: captured.logger,
       database: database.client,
       email: captureEmails().transport,
+      storage: unusedStorage(),
       now: () => new Date(),
     },
     jobs,

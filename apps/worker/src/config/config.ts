@@ -2,6 +2,7 @@
  * The worker's configuration: every environment variable is read here once and checked with Zod
  * (kyp/backend/conventions.md section 6). No other file reads `process.env`.
  */
+import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { QUEUE_NAMES, type QueueName } from '@zappyo/validation';
 import { z } from 'zod';
 
@@ -63,6 +64,8 @@ export interface Config {
   readonly shutdownTimeoutMs: number;
   readonly status: { readonly port: number; readonly host: string };
   readonly concurrency: Readonly<Record<QueueName, number>>;
+  /** Where files live (kyp/backend/storage.md), from `STORAGE_*`. */
+  readonly storage: StorageConfig;
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -89,13 +92,17 @@ export class ConfigError extends Error {
 
 export function parseConfig(environment: Record<string, string | undefined>): Config {
   const result = EnvironmentSchema.safeParse(environment);
-  if (!result.success) {
-    throw new ConfigError(
-      result.error.issues.map((issue) => ({
-        variable: issue.path.join('.'),
-        message: issue.message,
-      })),
-    );
+  const storage = checkStorageConfig(environment);
+  if (!result.success || !storage.success) {
+    throw new ConfigError([
+      ...(result.success
+        ? []
+        : result.error.issues.map((issue) => ({
+            variable: issue.path.join('.'),
+            message: issue.message,
+          }))),
+      ...(storage.success ? [] : storage.problems),
+    ]);
   }
   const env = result.data;
   if (env.NODE_ENV === 'production') {
@@ -122,6 +129,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     shutdownTimeoutMs: env.WORKER_SHUTDOWN_TIMEOUT_MS,
     status: Object.freeze({ port: env.WORKER_STATUS_PORT, host: env.WORKER_STATUS_HOST }),
     concurrency: Object.freeze({ ...DEFAULT_CONCURRENCY, ...perQueue }),
+    storage: storage.config,
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

@@ -27,7 +27,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Local storage for development | Garage in Docker | | The same storage we run in production, on the developer's machine |
 | Authentication | Sessions we build ourselves: argon2id passwords, HTTP-only cookies, optional TOTP two-factor for admins (decision 0019) | | Matches the spec's security requirements. No SaaS login service for admins |
 | Malware scanning | ClamAV in the worker + our own ZIP checks | | Checks paths, ZIP bombs, symlinks and suspicious scripts |
-| Image processing | sharp | | Thumbnails in WebP and AVIF |
+| Image processing | sharp | 0.35 (installed in the worker, P2-BE-07) | Thumbnails in WebP and AVIF |
 | Rich text editor | TipTap + DOMPurify or sanitize-html | | For blog posts, website pages and game descriptions |
 | Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | | For game lists, drag-and-drop sorting and the dashboard |
 | Large uploads | Uppy with S3 multipart uploads | | Files upload in resumable chunks straight to Garage, never through the API server |

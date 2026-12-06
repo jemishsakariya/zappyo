@@ -20,9 +20,10 @@ to build next. Code and `kyp` must always tell the same story.
 > run in Compose (P2-PL-03), with an automated test of the headers every kind of game file is served with
 > (P2-PL-04). Backend: the catalogue and game tables exist (P2-BE-01) and every Phase 2 route has its
 > request and response schemas (P2-BE-02); the categories and tags modules are built (P2-BE-03,
-> P2-BE-04), and game ZIP uploads go straight to quarantine and become queued builds (P2-BE-05). Next is
-> the media library (P2-BE-07; folder uploads, P2-BE-06, wait for the shared path rules of P2-BE-10), then
-> the rest of the backend, website and admin steps.
+> P2-BE-04), game ZIP uploads go straight to quarantine and become queued builds (P2-BE-05), and the
+> media library turns uploaded images into WebP and AVIF variants in the worker (P2-BE-07). Next is the
+> rich-text sanitiser (P2-BE-08; folder uploads, P2-BE-06, wait for the shared path rules of P2-BE-10),
+> then the rest of the backend, website and admin steps.
 
 ---
 

@@ -43,6 +43,7 @@ import {
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import { healthModule } from './modules/health/index.js';
+import { mediaModule } from './modules/media/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { tagsModule } from './modules/tags/index.js';
 import { uploadsModule } from './modules/uploads/index.js';
@@ -184,6 +185,14 @@ export async function buildApp({
     clock,
     readLimits: async () =>
       UploadsSettingsSchema.parse((await settings.getGroup('uploads')).values),
+    logger,
+  });
+  mediaModule(app, {
+    database,
+    publicUrls: fileStorage.publicUrls,
+    jobs: jobProducer,
+    audit,
+    clock,
     logger,
   });
 

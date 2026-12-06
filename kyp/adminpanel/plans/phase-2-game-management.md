@@ -161,6 +161,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-01, P2-AD-03, P2-AD-11
   - **Done when:** media can be set, replaced, reordered and removed.
   - **Tests:** component — screenshot reorder saves; removing an image updates the checklist.
+  - **Plan change (P2-BE-07):** the API refuses video uploads until video processing is designed, so the
+    preview field takes a GIF only for now.
 
 - [ ] **P2-AD-14 — Game configuration tab**
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
@@ -321,3 +323,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The scenarios' folder is `tests/e2e/scenarios/` (P1-PL-10), and the role matrix lives in `apps/admin/tests/`. Test admins have two-factor off unless a test asks for it (decision 0019). The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). The `dangerouslySetInnerHTML` lint rule already exists (`packages/config/eslint/react.js`): P2-AD-04 adds the viewer to its allowed files. The storage CORS rule is set in P2-PL-03; upload screens add `STORAGE_PUBLIC_ENDPOINT` to `connect-src`, and the preview route adds the preview hosts to `frame-src`, as `lib/security-headers.ts` already notes. The preview URL comes from the API with its token in the path (P2-BE-19). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so only the Unity scenarios wait for the owner. |
 | 2026-12-06 | P2-AD-21 also offers the emergency Disable and Enable actions, each with a reason (P2-BE-02). |
+| 2026-12-06 | P2-BE-07: the API refuses video uploads for now, so P2-AD-13 offers a preview GIF only. The media list (`GET /v1/admin/media`) also answers `games.edit` and `categories.manage`, so the picker works with the host form's permission. |

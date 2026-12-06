@@ -170,7 +170,8 @@ never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.two_f
 `auth.password.reset`, `auth.password.changed`, `auth.password.change_failed`, `auth.invite.accepted`, and
 the account changes `admin_users.*` (including `admin_users.invite_resent`) and `roles.*`, and from Phase 2
 the catalogue changes `categories.*` (created, updated, reordered, merged, deleted) and `tags.*` (created,
-updated, merged, deleted), and `game_builds.uploaded` when an upload becomes a build. The list of
+updated, merged, deleted), `game_builds.uploaded` when an upload becomes a build, and `media.*` (uploaded,
+updated, deleted). The list of
 actions is `AUDIT_ACTIONS`.
 
 | Always logged | Examples |

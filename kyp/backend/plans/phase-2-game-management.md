@@ -171,7 +171,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     give folder sessions their own `signParts`, `get` (`uploadedFiles`) and `complete` branches; the
     completed upload creates the build the same way as a ZIP (`createQueuedBuild`).
 
-- [ ] **P2-BE-07 — Media library and image processing**
+- [x] **P2-BE-07 — Media library and image processing** — Built (2026-12-06)
   - **Do:** Media endpoints; upload purpose `MEDIA`; `process-image` job (verify real image, strip metadata,
     WebP and AVIF variants at fixed widths, store, fill dimensions); usage check before delete;
     `delete-media-files` job.
@@ -183,6 +183,33 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-05):** remove the `422` refusal of `MEDIA` in `uploads.service.ts` `create`; check
     the size against `maxMediaBytes` and store the declared content type; on complete create the
     `PROCESSING` media asset and add `process-image` (`mediaAssetId` in the `202`).
+  - **Built (2026-12-06):** the worker has storage now (`STORAGE_*` variables, checked by
+    `@zappyo/storage`; storage joins its readiness check) and `sharp` 0.35.6.
+    `apps/worker/src/media-processing/`: `image-variants.ts` reads the real format (PNG, JPEG, WebP, AVIF,
+    GIF; anything else, SVG included, is refused), caps the input at 40 megapixels, turns the image upright,
+    drops all metadata and makes WebP and AVIF at 320, 640 and 1280 px, never wider than the original
+    (animated GIFs: animated WebP only). `process-image` stores the variants with a one-year immutable
+    `Cache-Control` and marks the asset `READY` with its size, variants and SHA-256, or `FAILED`; an asset
+    that is not `PROCESSING` is left alone. `delete-media-files` deletes the asset's prefix and row, and
+    keeps both if something started using the asset. Media upload sessions are open: an image up to
+    `maxMediaBytes`, stored with its declared type; complete creates the `PROCESSING` asset (`GIF` for
+    `image/gif`), audits `media.uploaded`, copies the file to `media/{yyyy}/{mm}/{id}/original.<ext>`,
+    deletes the quarantine copy and adds `process-image`. Videos are refused with `422` (below).
+    `apps/api/src/modules/media/`: list (kind, status, search, sorts), detail with where the asset is used,
+    alt text and title edit with the stale check, and delete, refused with the new `422 MEDIA_IN_USE`
+    (`details.usage`) while a game or category uses it, otherwise hidden at once with
+    `delete-media-files` queued. The list is also open to `games.edit` and `categories.manage`, for the
+    media picker in those forms. Tests: 5 unit tests of `image-variants.ts`; 6 worker integration tests
+    (variants with the right content types, a PHP file named `.png` and an SVG are `FAILED`, a missing
+    original is `FAILED`, a second run is a no-op, delete removes the files and keeps an asset in use);
+    7 API integration tests (upload to a `PROCESSING` asset with its original in the media bucket and the
+    job queued, GIF, limit, video and permission refusals, list filters and assets-host URLs, usage and
+    stale edit, delete refused in use and queued when unused, picker permissions). The worker image
+    builds with sharp and passes `pnpm docker:smoke`.
+  - **Plan change (P2-BE-07):** video uploads (`video/mp4`, `video/webm`) answer `422` until video
+    processing is designed: kyp has no transcoding, poster or size rules for them yet, and the owner has not
+    chosen how preview videos are made. Until then a game's `PREVIEW_VIDEO` role can take only a `GIF`
+    asset (P2-BE-09), and the admin Media tab offers a preview GIF only (P2-AD-13).
 
 ### Games
 
@@ -212,6 +239,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     status, the external URL, media, runtime config and the disable switch have their own routes. Controls
     are `{ key, action }` pairs. The runtime config `GET` returns `DEFAULT_RUNTIME_CONFIG` with
     `updatedAt: null` while the game has no row, and `PUT` sends `updatedAt: null` to create it.
+  - **Plan change (P2-BE-07):** media roles take only `READY` assets of a fitting kind; `PREVIEW_VIDEO`
+    takes a `GIF` until video uploads exist. Assigning media changes `game_media`, which the media module's
+    usage check and `delete-media-files` already read, so a used asset cannot be deleted.
 
 ### Pipeline building blocks (worker)
 
@@ -476,3 +506,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-03 built: the categories module. New `422` codes `CATEGORY_HAS_CHILDREN`, `CATEGORY_TOO_DEEP` and `CATEGORY_CYCLE`. Notes added to P2-BE-08 (sanitise the category description) and P4-BE-03 (category redirects). |
 | 2026-12-06 | P2-BE-04 built: the tags module. Deleting a tag takes it off every game without asking for a target. |
 | 2026-12-06 | P2-BE-05 built: the `uploads` settings group, signing with `STORAGE_PUBLIC_ENDPOINT`, and game ZIP upload sessions that end in a `QUEUED` build. New `422 UPLOAD_SIZE_MISMATCH`. Notes added to P2-BE-06 and P2-BE-07 (turn on folder and media sessions), P2-BE-17 (queue stuck `QUEUED` builds again) and P2-BE-18 (version numbers are already given on complete). |
+| 2026-12-06 | P2-BE-07 built: the media library, media uploads and the `process-image` and `delete-media-files` jobs; the worker gets storage and sharp. New `422 MEDIA_IN_USE`. The media list is open to `games.edit` and `categories.manage` for the media picker. Video uploads wait for a video design: notes added to P2-BE-07, P2-BE-09 and the admin P2-AD-13. |

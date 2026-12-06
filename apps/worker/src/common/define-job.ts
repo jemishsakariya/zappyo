@@ -7,6 +7,7 @@
  * other error is thrown on, and BullMQ retries it with the job's backoff.
  */
 import type { DatabaseClient } from '@zappyo/database';
+import type { Storage } from '@zappyo/storage';
 import { JobEnvelopeSchema, type JobSpec } from '@zappyo/validation';
 import { UnrecoverableError } from 'bullmq';
 import type { Logger } from 'pino';
@@ -19,6 +20,8 @@ export interface JobServices {
   logger: Logger;
   database: DatabaseClient;
   email: EmailTransport;
+  /** File storage (kyp/backend/storage.md). */
+  storage: Storage;
   now: () => Date;
 }
 

@@ -5,6 +5,14 @@ import { ConfigError, DEFAULT_CONCURRENCY, parseConfig } from './config.js';
 const REQUIRED = {
   DATABASE_URL: 'postgresql://zappyo:zappyo-local@localhost:5432/zappyo',
   REDIS_URL: 'redis://localhost:6379',
+  STORAGE_ENDPOINT: 'http://localhost:3900',
+  STORAGE_REGION: 'garage',
+  STORAGE_ACCESS_KEY_ID: 'GK-test',
+  STORAGE_SECRET_ACCESS_KEY: 'a-very-secret-value',
+  STORAGE_FORCE_PATH_STYLE: 'true',
+  STORAGE_MEDIA_PUBLIC_BASE_URL: 'http://localhost:8080',
+  GAME_DOMAIN: 'games.localhost:8080',
+  GAME_DOMAIN_PROTOCOL: 'http',
 };
 
 describe('worker config', () => {
@@ -72,5 +80,12 @@ describe('worker config', () => {
     } catch (error) {
       expect(String(error)).toMatch(/DATABASE_URL[\s\S]*REDIS_URL/);
     }
+  });
+
+  it('reads the storage settings, and names a missing one', () => {
+    expect(parseConfig(REQUIRED).storage.buckets.media).toBe('zappyo-media');
+    expect(() => parseConfig({ ...REQUIRED, STORAGE_ENDPOINT: undefined })).toThrow(
+      /STORAGE_ENDPOINT/,
+    );
   });
 });

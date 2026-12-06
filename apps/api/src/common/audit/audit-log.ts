@@ -52,6 +52,9 @@ export const AUDIT_ACTIONS = [
   'tags.merged',
   'tags.deleted',
   'game_builds.uploaded',
+  'media.uploaded',
+  'media.updated',
+  'media.deleted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

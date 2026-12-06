@@ -102,18 +102,23 @@ export const storageKeys = {
    * Variants have fixed names (`original`, `w640`, …): a user's file name never becomes a key.
    */
   mediaVariant(assetId: string, createdAt: Date, variant: string, extension: string): string {
-    if (Number.isNaN(createdAt.getTime())) {
-      invalid('The creation date is not a valid date.');
-    }
     if (!MEDIA_VARIANT.test(variant)) {
       invalid('A media variant must be "original" or "w" followed by a width.');
     }
     if (!MEDIA_EXTENSION.test(extension)) {
       invalid('A media extension must be 2 to 5 lowercase letters or digits.');
     }
+    return `${storageKeys.mediaPrefix(assetId, createdAt)}${variant}.${extension}`;
+  },
+
+  /** `media/{yyyy}/{mm}/{assetId}/`: every file of one asset, ending in `/`. */
+  mediaPrefix(assetId: string, createdAt: Date): string {
+    if (Number.isNaN(createdAt.getTime())) {
+      invalid('The creation date is not a valid date.');
+    }
     const year = createdAt.getUTCFullYear().toString();
     const month = (createdAt.getUTCMonth() + 1).toString().padStart(2, '0');
-    return `media/${year}/${month}/${checkUuid(assetId, 'The asset id')}/${variant}.${extension}`;
+    return `media/${year}/${month}/${checkUuid(assetId, 'The asset id')}/`;
   },
 };
 

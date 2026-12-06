@@ -13,9 +13,13 @@
  * - A finished game upload becomes a `QUEUED` build with the next version number (taken with the game
  *   row locked) and a `process-build` job, added after the transaction commits. If the queue cannot be
  *   reached the upload still succeeds: the build stays `QUEUED` and the stuck-build sweep queues it.
- * - Folder uploads (P2-BE-06) and media uploads (P2-BE-07) are refused until those steps exist.
+ * - A media upload is one image, checked against `maxMediaBytes`; its declared type becomes the stored
+ *   file's content type. Videos are refused until video processing is designed. On complete the file is
+ *   copied to the media bucket as `original.<ext>` (never served), a `PROCESSING` media asset is created
+ *   and `process-image` is added after commit; the worker checks the real content.
+ * - Folder uploads (P2-BE-06) are refused until that step exists.
  */
-import { runInTransaction, type DatabaseClient } from '@zappyo/database';
+import { runInTransaction, type DatabaseClient, type Transaction } from '@zappyo/database';
 import {
   DEFAULT_SIGNED_URL_SECONDS,
   StorageError,
@@ -23,7 +27,10 @@ import {
   type Storage,
 } from '@zappyo/storage';
 import {
+  isMediaUploadMimeType,
+  MEDIA_ORIGINAL_EXTENSIONS,
   PROCESS_BUILD,
+  PROCESS_IMAGE,
   type CompleteUploadSessionBody,
   type CompletedUpload,
   type CreateUploadSessionBody,
@@ -190,28 +197,118 @@ export function createUploadsService({
     await repository.closeIfOpen(database, session.id, 'ABORTED', clock.now());
   }
 
+  async function closeAsCompleted(
+    transaction: Transaction,
+    uploadSessionId: string,
+  ): Promise<void> {
+    if (!(await repository.closeIfOpen(transaction, uploadSessionId, 'COMPLETED', clock.now()))) {
+      throw new ConflictError(
+        'INVALID_STATE_TRANSITION',
+        'This upload is already finished or cancelled.',
+      );
+    }
+  }
+
+  /**
+   * A finished media upload: a `PROCESSING` asset whose original is copied to the media bucket, then
+   * `process-image`. The quarantine copy is deleted once the media copy exists.
+   */
+  async function completeMedia(
+    actor: AdminSessionContext,
+    session: UploadSessionRow,
+    sizeBytes: number,
+    context: RequestContext,
+  ): Promise<CompletedUpload> {
+    const stored = await withStorage(async () =>
+      storage.headObject('quarantine', session.storageKey),
+    );
+    // The content type was fixed when the upload started; the browser cannot change it.
+    const mimeType = stored?.contentType ?? '';
+    if (!isMediaUploadMimeType(mimeType) || mimeType.startsWith('video/')) {
+      await withStorage(async () => storage.deleteObject('quarantine', session.storageKey));
+      await repository.closeIfOpen(database, session.id, 'ABORTED', clock.now());
+      throw new BusinessRuleError('BUSINESS_RULE_FAILED', 'This file type cannot be uploaded.');
+    }
+    const asset = await runInTransaction(database, async (transaction) => {
+      await closeAsCompleted(transaction, session.id);
+      const created = await repository.createMediaAsset(
+        transaction,
+        {
+          kind: mimeType === 'image/gif' ? 'GIF' : 'IMAGE',
+          originalFileName: session.fileName,
+          mimeType,
+          sizeBytes: BigInt(sizeBytes),
+          checksumSha256: session.declaredChecksumSha256 ?? '',
+          uploadedByAdminId: actor.adminUserId,
+        },
+        (mediaAssetId, createdAt) => storageKeys.mediaPrefix(mediaAssetId, createdAt),
+      );
+      await audit.record(
+        {
+          adminUserId: actor.adminUserId,
+          action: 'media.uploaded',
+          entityType: 'media_asset',
+          entityId: created.id,
+          summary: `Uploaded ${session.fileName}`,
+          details: { uploadSessionId: session.id, mimeType, sizeBytes },
+          context,
+        },
+        transaction,
+      );
+      return created;
+    });
+    // The asset is saved: from here a storage failure leaves it PROCESSING, and the worker marks an
+    // asset without its original FAILED.
+    try {
+      await storage.copyObject(
+        { bucket: 'quarantine', key: session.storageKey },
+        {
+          bucket: 'media',
+          key: `${asset.storagePrefix}original.${MEDIA_ORIGINAL_EXTENSIONS[mimeType]}`,
+        },
+      );
+      await storage.deleteObject('quarantine', session.storageKey);
+    } catch (error) {
+      logger.error({ err: error, mediaAssetId: asset.id }, 'the media original could not be moved');
+    }
+    try {
+      await jobs.enqueue(
+        PROCESS_IMAGE,
+        { mediaAssetId: asset.id },
+        { requestId: context.requestId },
+      );
+    } catch (error) {
+      logger.error({ err: error, mediaAssetId: asset.id }, 'process-image could not be queued');
+    }
+    return { uploadSessionId: session.id, buildId: null, mediaAssetId: asset.id };
+  }
+
   return {
     async create(actor, body) {
       requirePermission(actor, body);
-      if (body.kind === 'FOLDER' || body.purpose === 'MEDIA') {
+      if (body.kind === 'FOLDER') {
         throw new BusinessRuleError(
           'BUSINESS_RULE_FAILED',
-          body.kind === 'FOLDER'
-            ? 'Folder uploads are not available yet. Upload a ZIP file.'
-            : 'Media uploads are not available yet.',
+          'Folder uploads are not available yet. Upload a ZIP file.',
+        );
+      }
+      const isMedia = body.kind === 'SINGLE_FILE';
+      if (isMedia && body.mimeType.startsWith('video/')) {
+        throw new BusinessRuleError(
+          'BUSINESS_RULE_FAILED',
+          'Video uploads are not available yet. Upload an image.',
         );
       }
       const limits = await readLimits();
-      if (body.sizeBytes > limits.maxArchiveBytes) {
+      const maxBytes = isMedia ? limits.maxMediaBytes : limits.maxArchiveBytes;
+      if (body.sizeBytes > maxBytes) {
         throw new PayloadTooLargeError(
           'UPLOAD_TOO_LARGE',
           'This file is larger than the upload limit.',
-          {
-            maxBytes: limits.maxArchiveBytes,
-          },
+          { maxBytes },
         );
       }
-      if ((await repository.findGame(database, body.gameId)) === null) {
+      if (!isMedia && (await repository.findGame(database, body.gameId)) === null) {
         throw new ValidationError('VALIDATION_ERROR', 'The game does not exist.');
       }
       const now = clock.now();
@@ -221,21 +318,24 @@ export function createUploadsService({
           {
             purpose: body.purpose,
             kind: body.kind,
-            gameId: body.gameId,
+            gameId: isMedia ? null : body.gameId,
             fileName: body.fileName,
             declaredSizeBytes: BigInt(body.sizeBytes),
             declaredChecksumSha256: body.checksumSha256 ?? null,
             createdByAdminId: actor.adminUserId,
             expiresAt: new Date(now.getTime() + limits.sessionLifetimeHours * HOUR_MS),
           },
-          (uploadSessionId) => storageKeys.uploadArchive(uploadSessionId),
+          (uploadSessionId) =>
+            isMedia
+              ? storageKeys.uploadFile(uploadSessionId, 'original')
+              : storageKeys.uploadArchive(uploadSessionId),
         ),
       );
       let multipartUploadId: string;
       try {
         multipartUploadId = await withStorage(async () =>
           storage.startMultipartUpload('quarantine', session.storageKey, {
-            contentType: ARCHIVE_CONTENT_TYPE,
+            contentType: isMedia ? body.mimeType : ARCHIVE_CONTENT_TYPE,
           }),
         );
       } catch (error) {
@@ -332,7 +432,10 @@ export function createUploadsService({
         );
       }
       const gameId = session.gameId;
-      if (gameId === null || (await repository.findGame(database, gameId)) === null) {
+      if (
+        session.purpose === 'GAME_BUILD' &&
+        (gameId === null || (await repository.findGame(database, gameId)) === null)
+      ) {
         await discard(session);
         throw new ValidationError('VALIDATION_ERROR', 'The game of this upload no longer exists.');
       }
@@ -355,13 +458,15 @@ export function createUploadsService({
         );
       }
 
+      if (session.purpose === 'MEDIA') {
+        return completeMedia(actor, session, stored.size, context);
+      }
+      if (gameId === null) {
+        throw new ValidationError('VALIDATION_ERROR', 'The game of this upload no longer exists.');
+      }
+
       const build = await runInTransaction(database, async (transaction) => {
-        if (!(await repository.closeIfOpen(transaction, session.id, 'COMPLETED', clock.now()))) {
-          throw new ConflictError(
-            'INVALID_STATE_TRANSITION',
-            'This upload is already finished or cancelled.',
-          );
-        }
+        await closeAsCompleted(transaction, session.id);
         const game = await repository.lockGame(transaction, gameId);
         if (game === null) {
           throw new ValidationError(

@@ -4,7 +4,7 @@ import { UnrecoverableError } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { captureEmails, captureLogger } from '#test/helpers/test-worker.js';
+import { captureEmails, captureLogger, unusedStorage } from '#test/helpers/test-worker.js';
 
 import { defineJob, JobTimeoutError, type JobServices } from './define-job.js';
 
@@ -28,6 +28,7 @@ function services(): JobServices & { lines: Array<Record<string, unknown>> } {
     logger,
     database: UNUSED_DATABASE,
     email: captureEmails().transport,
+    storage: unusedStorage(),
     now: () => new Date(),
     lines,
   };

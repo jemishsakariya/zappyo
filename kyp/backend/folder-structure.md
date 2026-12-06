@@ -132,7 +132,8 @@ apps/worker/
 │   │   └── script-heuristics.ts            Suspicious-script checks
 │   │
 │   ├── media-processing/
-│   │   ├── process-image.job.ts            sharp variants (WebP, AVIF)
+│   │   ├── image-variants.ts               sharp: format check, metadata removal, WebP and AVIF variants
+│   │   ├── process-image.job.ts            Reads the original, stores the variants, sets READY or FAILED
 │   │   └── delete-media-files.job.ts
 │   │
 │   ├── email/

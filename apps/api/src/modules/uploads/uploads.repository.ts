@@ -3,7 +3,7 @@
  * change data take the caller's transaction.
  */
 import type { DatabaseClient, Transaction } from '@zappyo/database';
-import type { UploadKind, UploadPurpose } from '@zappyo/validation';
+import type { MediaKind, UploadKind, UploadPurpose } from '@zappyo/validation';
 
 export type Database = DatabaseClient | Transaction;
 
@@ -77,6 +77,19 @@ export interface UploadsRepository {
     },
     storagePrefixOf: (buildId: string) => string,
   ): Promise<{ id: string; versionNumber: number }>;
+  /** Creates a `PROCESSING` media asset; `storagePrefixOf` turns its id and creation time into its prefix. */
+  createMediaAsset(
+    transaction: Transaction,
+    asset: {
+      kind: MediaKind;
+      originalFileName: string;
+      mimeType: string;
+      sizeBytes: bigint;
+      checksumSha256: string;
+      uploadedByAdminId: string;
+    },
+    storagePrefixOf: (mediaAssetId: string, createdAt: Date) => string,
+  ): Promise<{ id: string; storagePrefix: string }>;
 }
 
 const SESSION_SELECT = {
@@ -166,6 +179,19 @@ export function createUploadsRepository(): UploadsRepository {
         data: { storagePrefix: storagePrefixOf(created.id) },
       });
       return created;
+    },
+
+    async createMediaAsset(transaction, asset, storagePrefixOf) {
+      // The prefix holds the asset id and month, which the database row gives: create, then set it.
+      const created = await transaction.mediaAsset.create({
+        data: { ...asset, status: 'PROCESSING', storagePrefix: '' },
+        select: { id: true, createdAt: true },
+      });
+      return transaction.mediaAsset.update({
+        where: { id: created.id },
+        data: { storagePrefix: storagePrefixOf(created.id, created.createdAt) },
+        select: { id: true, storagePrefix: true },
+      });
     },
   };
 }

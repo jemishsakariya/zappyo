@@ -1,0 +1,170 @@
+/** Database queries for the media library. Deleted assets are never returned. */
+import type { DatabaseClient, Transaction } from '@zappyo/database';
+import type { MEDIA_SORT_FIELDS, MediaKind, MediaStatus } from '@zappyo/validation';
+
+import type { PageWindow } from '../../common/http/paginate.js';
+
+export type Database = DatabaseClient | Transaction;
+
+export interface MediaAssetRow {
+  id: string;
+  kind: MediaKind;
+  status: MediaStatus;
+  storagePrefix: string;
+  originalFileName: string;
+  mimeType: string;
+  width: number | null;
+  height: number | null;
+  sizeBytes: bigint;
+  variants: unknown;
+  altText: string;
+  title: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MediaUsageRow {
+  type: 'GAME' | 'CATEGORY';
+  id: string;
+  title: string;
+  role: string;
+}
+
+export interface MediaListFilter {
+  kind?: MediaKind | undefined;
+  status?: MediaStatus | undefined;
+  q?: string | undefined;
+  sort: { field: (typeof MEDIA_SORT_FIELDS)[number]; direction: 'asc' | 'desc' };
+}
+
+export interface MediaRepository {
+  list(
+    filter: MediaListFilter,
+    window: PageWindow,
+  ): Promise<{ items: MediaAssetRow[]; total: number }>;
+  findById(database: Database, mediaAssetId: string): Promise<MediaAssetRow | null>;
+  /** Every game and category that uses the asset, games in the bin included. */
+  usageOf(database: Database, mediaAssetId: string): Promise<MediaUsageRow[]>;
+  /** Change alt text or title if the asset still has the `updatedAt` the caller read. */
+  update(
+    transaction: Transaction,
+    mediaAssetId: string,
+    change: { altText?: string | undefined; title?: string | undefined },
+    readUpdatedAt: Date,
+    now: Date,
+  ): Promise<boolean>;
+  softDelete(transaction: Transaction, mediaAssetId: string, now: Date): Promise<void>;
+}
+
+const ASSET_SELECT = {
+  id: true,
+  kind: true,
+  status: true,
+  storagePrefix: true,
+  originalFileName: true,
+  mimeType: true,
+  width: true,
+  height: true,
+  sizeBytes: true,
+  variants: true,
+  altText: true,
+  title: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export function createMediaRepository(database: DatabaseClient): MediaRepository {
+  return {
+    async list({ kind, status, q, sort }, window) {
+      const where = {
+        deletedAt: null,
+        ...(kind === undefined ? {} : { kind }),
+        ...(status === undefined ? {} : { status }),
+        ...(q === undefined
+          ? {}
+          : {
+              OR: [
+                { title: { contains: q, mode: 'insensitive' as const } },
+                { altText: { contains: q, mode: 'insensitive' as const } },
+                { originalFileName: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }),
+      };
+      const [items, total] = await Promise.all([
+        database.mediaAsset.findMany({
+          where,
+          select: ASSET_SELECT,
+          orderBy: [{ [sort.field]: sort.direction }, { id: 'asc' }],
+          skip: window.skip,
+          take: window.take,
+        }),
+        database.mediaAsset.count({ where }),
+      ]);
+      return { items, total };
+    },
+
+    async findById(client, mediaAssetId) {
+      return client.mediaAsset.findFirst({
+        where: { id: mediaAssetId, deletedAt: null },
+        select: ASSET_SELECT,
+      });
+    },
+
+    async usageOf(client, mediaAssetId) {
+      const [games, icons, banners] = await Promise.all([
+        client.gameMedia.findMany({
+          where: { mediaAssetId },
+          select: { role: true, game: { select: { id: true, title: true } } },
+          orderBy: { createdAt: 'asc' },
+        }),
+        client.category.findMany({
+          where: { iconMediaId: mediaAssetId, deletedAt: null },
+          select: { id: true, name: true },
+        }),
+        client.category.findMany({
+          where: { bannerMediaId: mediaAssetId, deletedAt: null },
+          select: { id: true, name: true },
+        }),
+      ]);
+      return [
+        ...games.map(({ role, game }) => ({
+          type: 'GAME' as const,
+          id: game.id,
+          title: game.title,
+          role,
+        })),
+        ...icons.map(({ id, name }) => ({
+          type: 'CATEGORY' as const,
+          id,
+          title: name,
+          role: 'ICON',
+        })),
+        ...banners.map(({ id, name }) => ({
+          type: 'CATEGORY' as const,
+          id,
+          title: name,
+          role: 'BANNER',
+        })),
+      ];
+    },
+
+    async update(transaction, mediaAssetId, { altText, title }, readUpdatedAt, now) {
+      const { count } = await transaction.mediaAsset.updateMany({
+        where: { id: mediaAssetId, deletedAt: null, updatedAt: readUpdatedAt },
+        data: {
+          ...(altText === undefined ? {} : { altText }),
+          ...(title === undefined ? {} : { title }),
+          updatedAt: now,
+        },
+      });
+      return count === 1;
+    },
+
+    async softDelete(transaction, mediaAssetId, now) {
+      await transaction.mediaAsset.update({
+        where: { id: mediaAssetId },
+        data: { deletedAt: now, updatedAt: now },
+      });
+    },
+  };
+}

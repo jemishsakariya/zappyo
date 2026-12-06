@@ -118,7 +118,9 @@ zappyo-games/
 
 zappyo-media/
 └── media/{yyyy}/{mm}/{assetId}/
-    ├── original.<ext>                      Kept for re-processing. Never served.
+    ├── original.<ext>                      Kept for re-processing. Never served. The API copies it here
+    │                                       from quarantine when a media upload completes; the
+    │                                       extension comes from the declared type, never the file name.
     ├── w320.webp   w320.avif
     ├── w640.webp   w640.avif
     └── w1280.webp  w1280.avif

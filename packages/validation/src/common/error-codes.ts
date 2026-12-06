@@ -45,6 +45,8 @@ export const ERROR_CODES = [
   'CATEGORY_CYCLE',
   /** The stored upload is not the size the browser declared; the upload must start again. */
   'UPLOAD_SIZE_MISMATCH',
+  /** A media asset that a game or category uses cannot be deleted; `details.usage` says where. */
+  'MEDIA_IN_USE',
   // 429
   'RATE_LIMITED',
   // 500

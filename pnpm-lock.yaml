@@ -168,6 +168,9 @@ catalogs:
     server-only:
       specifier: 0.0.1
       version: 0.0.1
+    sharp:
+      specifier: 0.35.6
+      version: 0.35.6
     tailwind-merge:
       specifier: 3.7.3
       version: 3.7.3
@@ -509,6 +512,9 @@ importers:
       '@zappyo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@zappyo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@zappyo/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -524,6 +530,9 @@ importers:
       pino:
         specifier: 'catalog:'
         version: 10.4.0
+      sharp:
+        specifier: 'catalog:'
+        version: 0.35.6(@types/node@24.19.4)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -5992,8 +6001,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.6':
     optionalDependencies:
@@ -9633,7 +9641,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 24.19.4
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:

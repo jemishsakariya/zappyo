@@ -292,7 +292,7 @@ describe('limits and checks', () => {
     await testApp.close();
   });
 
-  it('refuses a part number beyond the plan, folder uploads and media uploads for now', async () => {
+  it('refuses a part number beyond the plan, folder uploads and video uploads for now', async () => {
     const { testApp, actor } = await setUp();
     const game = await createGame();
     const session = await openSession(testApp, actor, game.id, 10);
@@ -313,14 +313,14 @@ describe('limits and checks', () => {
       manifest: [{ relativePath: 'index.html', sizeBytes: 10 }],
     });
     expect(folder.statusCode).toBe(422);
-    const media = await send(testApp, actor, 'POST', '/v1/admin/upload-sessions', {
+    const video = await send(testApp, actor, 'POST', '/v1/admin/upload-sessions', {
       purpose: 'MEDIA',
       kind: 'SINGLE_FILE',
-      fileName: 'icon.png',
-      mimeType: 'image/png',
+      fileName: 'trailer.mp4',
+      mimeType: 'video/mp4',
       sizeBytes: 100,
     });
-    expect(media.statusCode).toBe(422);
+    expect(video.statusCode).toBe(422);
     await testApp.close();
   });
 });

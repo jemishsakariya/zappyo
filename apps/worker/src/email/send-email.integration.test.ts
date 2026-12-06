@@ -7,6 +7,7 @@ import { useTestDatabase } from '#test/helpers/test-database.js';
 import {
   captureEmails,
   captureLogger,
+  unusedStorage,
   useTestQueues,
   waitForState,
 } from '#test/helpers/test-worker.js';
@@ -38,6 +39,7 @@ describe('send-email', () => {
         logger: captured.logger,
         database: database.client,
         email: emails.transport,
+        storage: unusedStorage(),
         now: () => new Date(),
       },
       jobs: [sendEmailJob],
@@ -89,6 +91,7 @@ describe('send-email', () => {
         logger: captureLogger().logger,
         database: database.client,
         email: emails.transport,
+        storage: unusedStorage(),
         now: () => new Date(),
       },
       new AbortController().signal,

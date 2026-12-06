@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
+import { createStorage, parseStorageConfig, type Storage } from '@zappyo/storage';
 import {
   JOB_RETENTION,
   queuePrefixOf,
@@ -20,6 +21,34 @@ import type { z } from 'zod';
 
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { EmailTransport, OutgoingEmail } from '../../src/email/transport.js';
+
+/**
+ * A storage client for an address nobody listens on, for jobs that never touch files. The S3 client
+ * connects only on its first request, so it costs nothing.
+ */
+export function unusedStorage(): Storage {
+  return createStorage(
+    parseStorageConfig({
+      STORAGE_ENDPOINT: 'http://127.0.0.1:1',
+      STORAGE_REGION: 'garage',
+      STORAGE_ACCESS_KEY_ID: 'GK-unused',
+      STORAGE_SECRET_ACCESS_KEY: 'unused',
+      STORAGE_FORCE_PATH_STYLE: 'true',
+      STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.test',
+      GAME_DOMAIN: 'play.zappyo.test',
+      GAME_DOMAIN_PROTOCOL: 'https',
+    }),
+  );
+}
+
+/** A storage client for the local Garage (`inject('storageEnv')`), closed after the file's tests. */
+export function useTestStorage(): Storage {
+  const storage = createStorage(parseStorageConfig(inject('storageEnv')));
+  afterAll(() => {
+    storage.close();
+  });
+  return storage;
+}
 
 /** An email transport that keeps every email in memory. */
 export function captureEmails(): { transport: EmailTransport; sent: OutgoingEmail[] } {

@@ -20,11 +20,13 @@
   },
   "dependencies": {
     "@zappyo/database": "workspace:*",
+    "@zappyo/storage": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "bullmq": "catalog:",
     "ioredis": "catalog:",
     "nodemailer": "catalog:",
     "pino": "catalog:",
+    "sharp": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
