@@ -33,10 +33,12 @@
     "ioredis": "catalog:",
     "otpauth": "catalog:",
     "pino": "catalog:",
+    "sanitize-html": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/sanitize-html": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zappyo/config": "workspace:*",
     "eslint": "catalog:",

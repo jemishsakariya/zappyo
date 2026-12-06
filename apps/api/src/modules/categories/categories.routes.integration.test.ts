@@ -188,6 +188,33 @@ describe('create, read and change', () => {
     await testApp.close();
   });
 
+  it('sanitises the description on create and on change', async () => {
+    const { testApp, actor } = await setUp();
+    const created = await send(testApp, actor, 'POST', '/v1/admin/categories', {
+      name: `Category ${unique()}`,
+      descriptionHtml:
+        '<p onclick="alert(1)">Fast <strong>games</strong></p><script>alert(1)</script>' +
+        '<a href="javascript:alert(1)">bad</a> <a href="https://example.com/">good</a>',
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const category = CategoryBody.parse(created.json()).data;
+    expect(category.descriptionHtml).toBe(
+      '<p>Fast <strong>games</strong></p><a>bad</a> ' +
+        '<a href="https://example.com/" rel="noopener nofollow">good</a>',
+    );
+
+    const changed = await send(testApp, actor, 'PATCH', `/v1/admin/categories/${category.id}`, {
+      descriptionHtml: '<iframe src="https://evil.example"></iframe><h2 style="color:red">New</h2>',
+      updatedAt: category.updatedAt,
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    const stored = await database.client.category.findUniqueOrThrow({
+      where: { id: category.id },
+    });
+    expect(stored.descriptionHtml).toBe('<h2>New</h2>');
+    await testApp.close();
+  });
+
   it('refuses an icon that is not in the media library', async () => {
     const { testApp, actor } = await setUp();
     const response = await send(testApp, actor, 'POST', '/v1/admin/categories', {

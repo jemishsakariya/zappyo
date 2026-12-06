@@ -56,6 +56,10 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Tests:** unit — merge of override over template; template variables filled; length warnings.
     Integration — override saved and returned; draft and hidden items never return SEO data publicly;
     `seo.manage` required; saving refreshes the right cache tag.
+  - **Plan change (P2-BE-08):** the sanitiser gives every link to another site `nofollow` unless its host is
+    on `trustedLinkHosts`, which is empty today. If the SEO settings should offer that list, add it to the
+    `seo` group and pass it where `buildApp` creates the sanitiser; the stored HTML is cleaned on save, so
+    say in the settings form that the change applies to content saved afterwards.
 
 - [ ] **P4-BE-03 — Redirects**
   - **Do:** Admin CRUD with loop and chain refusal and path normalising. Automatic 301 when the slug of a
@@ -212,3 +216,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the policy pages get a professional legal review before launch. |
 | 2026-12-06 | P2-BE-03 built the categories module: P4-BE-03 adds its redirects in the service's `merge` and `remove`, and a delete with a target redirects too. |
+| 2026-12-06 | P2-BE-08 built the sanitiser (`apps/api/src/common/html/sanitize.ts`): note added to P4-BE-02 about its trusted link hosts. |

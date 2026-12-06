@@ -12,6 +12,7 @@
  *   category was the source get the target as primary category.
  * - Delete is a soft delete, so the slug becomes free again. The old address redirects to the target once
  *   redirects exist (P4-BE, url_redirects).
+ * - The description is HTML: it passes through the rich-text sanitiser before it is saved.
  * - Every change is audit-logged in its own transaction.
  */
 import {
@@ -30,6 +31,7 @@ import {
 } from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
   BusinessRuleError,
@@ -95,6 +97,8 @@ export interface CategoriesServiceDependencies {
   repository: CategoriesRepository;
   audit: AuditLog;
   clock: Clock;
+  /** The rich-text sanitiser (`common/html/sanitize.ts`). */
+  sanitizeHtml: SanitizeHtml;
 }
 
 const NOT_FOUND_MESSAGE = 'This category does not exist.';
@@ -123,6 +127,7 @@ export function createCategoriesService({
   repository,
   audit,
   clock,
+  sanitizeHtml,
 }: CategoriesServiceDependencies): CategoriesService {
   async function loadCategory(client: Database, categoryId: string): Promise<CategoryRow> {
     const category = await repository.findById(client, categoryId);
@@ -238,7 +243,7 @@ export function createCategoriesService({
           slug,
           name: body.name,
           parentId: body.parentId,
-          descriptionHtml: body.descriptionHtml,
+          descriptionHtml: sanitizeHtml(body.descriptionHtml),
           iconMediaId: body.iconMediaId,
           bannerMediaId: body.bannerMediaId,
           colorHue: body.colorHue,
@@ -287,7 +292,18 @@ export function createCategoriesService({
         }
         await requireImages(transaction, [change.iconMediaId, change.bannerMediaId]);
         const saved = await withSlugCheck(async () =>
-          repository.update(transaction, categoryId, change, before.updatedAt, clock.now()),
+          repository.update(
+            transaction,
+            categoryId,
+            {
+              ...change,
+              ...(change.descriptionHtml === undefined
+                ? {}
+                : { descriptionHtml: sanitizeHtml(change.descriptionHtml) }),
+            },
+            before.updatedAt,
+            clock.now(),
+          ),
         );
         if (!saved) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);

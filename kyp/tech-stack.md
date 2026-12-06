@@ -28,7 +28,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Authentication | Sessions we build ourselves: argon2id passwords, HTTP-only cookies, optional TOTP two-factor for admins (decision 0019) | | Matches the spec's security requirements. No SaaS login service for admins |
 | Malware scanning | ClamAV in the worker + our own ZIP checks | | Checks paths, ZIP bombs, symlinks and suspicious scripts |
 | Image processing | sharp | 0.35 (installed in the worker, P2-BE-07) | Thumbnails in WebP and AVIF |
-| Rich text editor | TipTap + DOMPurify or sanitize-html | | For blog posts, website pages and game descriptions |
+| Rich text editor | TipTap + DOMPurify or sanitize-html | sanitize-html 2.18 on the server (P2-BE-08) | For blog posts, website pages and game descriptions |
 | Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | | For game lists, drag-and-drop sorting and the dashboard |
 | Large uploads | Uppy with S3 multipart uploads | | Files upload in resumable chunks straight to Garage, never through the API server |
 | Email | Nodemailer | Sends through any SMTP server (Gmail/Workspace, Zoho, Brevo, SES SMTP…) | Notifications for submissions and contact forms. Sent from the BullMQ worker so a slow mail server never delays an API request |

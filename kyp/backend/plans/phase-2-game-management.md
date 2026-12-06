@@ -213,7 +213,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Games
 
-- [ ] **P2-BE-08 — Rich-text sanitiser**
+- [x] **P2-BE-08 — Rich-text sanitiser** — Built (2026-12-06)
   - **Do:** One server-side sanitiser with the allowlist in [../security.md](../security.md) section 1, used
     for every HTML field. Lives where Phase 4 can reuse it.
   - **Where:** `apps/api/src/common/html/sanitize.ts`.
@@ -223,6 +223,18 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     URLs, iframes, style) comes out harmless; allowed formatting survives.
   - **Plan change (P2-BE-03):** the categories service already writes `categories.description_html`; call
     the sanitiser in its `create` and `update`, with an integration test that a script tag is removed.
+  - **Built (2026-12-06):** `createHtmlSanitizer({ webOrigin, mediaPublicBaseUrl, trustedLinkHosts })` on
+    sanitize-html 2.18.2 (decision 0015). Allowed: `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `h2`–`h4`
+    (the page owns `h1`), lists (`ol start`), `blockquote`, `code`, `pre`, `hr`, links, images and tables
+    (numeric `colspan`/`rowspan`). Links keep `http`, `https`, `mailto` or a path on our site; links to
+    other sites get `rel="noopener nofollow"`, or `noopener` for a host on `trustedLinkHosts` (empty for
+    now); the admin's own `rel` and `target` are dropped. Images must be on the assets host under
+    `/media/`, else they are removed. `script`, `style`, `iframe`, `object`, `svg` and similar tags go with
+    their content; other unknown tags leave their text. `buildApp` creates one sanitiser and the categories
+    service runs the description through it on create and change. 36 unit tests (27 attack strings and the
+    allowed formatting) and an integration test on both category routes. "Marked trusted" in
+    [../security.md](../security.md) is read as "the host is on a list", so no admin can drop `nofollow`
+    one link at a time.
 
 - [ ] **P2-BE-09 — Games module: create, edit, list, delete**
   - **Do:** Draft creation with a generated permanent `gameKey` and slug; edit with `updatedAt` stale check;
@@ -239,6 +251,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     status, the external URL, media, runtime config and the disable switch have their own routes. Controls
     are `{ key, action }` pairs. The runtime config `GET` returns `DEFAULT_RUNTIME_CONFIG` with
     `updatedAt: null` while the game has no row, and `PUT` sends `updatedAt: null` to create it.
+  - **Plan change (P2-BE-08):** the five game HTML fields (`longDescriptionHtml`, `howToPlayHtml`,
+    `featuresHtml`, `tipsHtml`, `additionalContentHtml`) go through `sanitizeHtml` (passed to the module
+    like in `categoriesModule`) on create, edit and duplicate; test that a script tag is removed.
   - **Plan change (P2-BE-07):** media roles take only `READY` assets of a fitting kind; `PREVIEW_VIDEO`
     takes a `GIF` until video uploads exist. Assigning media changes `game_media`, which the media module's
     usage check and `delete-media-files` already read, so a used asset cannot be deleted.
@@ -507,3 +522,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-04 built: the tags module. Deleting a tag takes it off every game without asking for a target. |
 | 2026-12-06 | P2-BE-05 built: the `uploads` settings group, signing with `STORAGE_PUBLIC_ENDPOINT`, and game ZIP upload sessions that end in a `QUEUED` build. New `422 UPLOAD_SIZE_MISMATCH`. Notes added to P2-BE-06 and P2-BE-07 (turn on folder and media sessions), P2-BE-17 (queue stuck `QUEUED` builds again) and P2-BE-18 (version numbers are already given on complete). |
 | 2026-12-06 | P2-BE-07 built: the media library, media uploads and the `process-image` and `delete-media-files` jobs; the worker gets storage and sharp. New `422 MEDIA_IN_USE`. The media list is open to `games.edit` and `categories.manage` for the media picker. Video uploads wait for a video design: notes added to P2-BE-07, P2-BE-09 and the admin P2-AD-13. |
+| 2026-12-06 | P2-BE-08 built: the rich-text sanitiser on sanitize-html, used by the categories service. Note added to P2-BE-09 (sanitise the five game HTML fields) and to Phase 4 P4-BE-02 (the trusted link hosts). |

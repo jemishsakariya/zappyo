@@ -28,6 +28,7 @@ apps/api/
 │   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
+│   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
 │   │   └── openapi/               Swagger setup

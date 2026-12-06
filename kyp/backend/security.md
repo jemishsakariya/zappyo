@@ -24,8 +24,14 @@ model and the project-wide rules. Read that first.
 - Admin-written HTML (game descriptions, pages, blog posts, FAQ answers) is **sanitised on the server when
   saved**, with one shared allowlist: basic formatting, headings, lists, links, images from our media
   library, tables. No scripts, no event attributes, no `style`, no iframes, no forms.
-- Links get `rel="noopener"`; external links also `nofollow` unless marked trusted. `javascript:` and `data:`
-  URLs are removed.
+- Links to other sites get `rel="noopener nofollow"`; a host on the sanitiser's trusted list gets
+  `noopener` only, and links to our own site get no `rel`. Only `http`, `https`, `mailto` and paths on our
+  site are kept: `javascript:`, `data:` and every other address lose their `href`. The admin's own `rel`
+  and `target` are dropped.
+- Images are kept only from the assets host under `/media/` (the media library).
+- Built in P2-BE-08: `createHtmlSanitizer()` in `apps/api/src/common/html/sanitize.ts` (sanitize-html,
+  [decision 0015](../decisions/0015-sanitize-html-for-rich-text.md)) holds the allowlist; `buildApp` creates
+  one and passes it to every module that writes HTML (categories today).
 - The sanitised HTML is what the API returns. The website can render it without sanitising again, but must
   never render unsanitised editor JSON as HTML.
 - No CMS field accepts raw third-party JavaScript. Ad and analytics tags are configured only through their

@@ -24,6 +24,7 @@ import { createAuditLog } from './common/audit/index.js';
 import { createIpHasher, secretBoxFromConfig } from './common/crypto/index.js';
 import { createQueueEmailOutbox, type EmailOutbox } from './common/email/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
+import { createHtmlSanitizer } from './common/html/sanitize.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
 import { registerResponseHeaders } from './common/http/security-headers.js';
@@ -136,6 +137,10 @@ export async function buildApp({
   const secretBox = secretBoxFromConfig(config.encryption);
   const cache = createCache({ redis, keys: redisKeys, logger });
   const audit = createAuditLog({ database, hashIp });
+  const sanitizeHtml = createHtmlSanitizer({
+    webOrigin: config.sites.webOrigin,
+    mediaPublicBaseUrl: config.storage.mediaPublicBaseUrl,
+  });
   const adminAuth = createAdminAuthModule({
     database,
     redis,
@@ -175,7 +180,7 @@ export async function buildApp({
     adminOrigin: config.sites.adminOrigin,
     clock,
   });
-  categoriesModule(app, { database, audit, clock });
+  categoriesModule(app, { database, audit, clock, sanitizeHtml });
   tagsModule(app, { database, audit, clock });
   uploadsModule(app, {
     database,

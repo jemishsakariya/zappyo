@@ -2,6 +2,7 @@
 import type { DatabaseClient } from '@zappyo/database';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerCategoriesRoutes } from './categories.admin-routes.js';
@@ -12,11 +13,12 @@ export interface CategoriesModuleDependencies {
   database: DatabaseClient;
   audit: AuditLog;
   clock: Clock;
+  sanitizeHtml: SanitizeHtml;
 }
 
 export function categoriesModule(
   app: ZappyoApp,
-  { database, audit, clock }: CategoriesModuleDependencies,
+  { database, audit, clock, sanitizeHtml }: CategoriesModuleDependencies,
 ): void {
   registerCategoriesRoutes(app, {
     service: createCategoriesService({
@@ -24,6 +26,7 @@ export function categoriesModule(
       repository: createCategoriesRepository(),
       audit,
       clock,
+      sanitizeHtml,
     }),
   });
 }
