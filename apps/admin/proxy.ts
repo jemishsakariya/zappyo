@@ -42,6 +42,8 @@ export function proxy(request: NextRequest): NextResponse {
     nonce,
     development: env.environment === 'development',
     secureOrigin: isSecureOrigin(env.adminOrigin),
+    storageUploadOrigin: env.storageUploadOrigin,
+    mediaOrigin: env.mediaOrigin,
   });
 
   const requestHeaders = new Headers(request.headers);

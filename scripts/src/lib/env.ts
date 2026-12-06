@@ -79,7 +79,11 @@ export function readGarageEnv(raw = readRawEnvironment()): GarageEnv {
   return parseOrExplain(GarageEnvSchema, raw);
 }
 
-const UploadCorsEnvSchema = z.object({ ADMIN_ORIGIN: z.url(), WEB_ORIGIN: z.url() });
+const UploadCorsEnvSchema = z.object({
+  ADMIN_ORIGIN: z.url(),
+  WEB_ORIGIN: z.url(),
+  STORAGE_UPLOAD_TEST_ORIGINS: z.string().optional(),
+});
 
 export type UploadCorsEnv = z.infer<typeof UploadCorsEnvSchema>;
 

@@ -12,7 +12,7 @@ file adds what is specific to the admin panel.
 |---|---|---|
 | Unit | Vitest | Pure functions and hooks, no browser |
 | Component | Vitest with a DOM environment and React Testing Library | One component or one screen, with the network stubbed at the API-client boundary |
-| End-to-end | Playwright | The real admin app, the real API, a real Postgres, Redis and Garage, started with Docker Compose |
+| End-to-end | Playwright | The real admin app, the real API and the worker (for processed uploads, since P2-AD-02), a real Postgres, Redis, Garage and ClamAV, started with Docker Compose |
 
 The exact DOM environment and stubbing helper are set once in [../testing.md](../testing.md) and reused here.
 

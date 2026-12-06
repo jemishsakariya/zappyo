@@ -65,9 +65,9 @@ The policy that shipped in Phase 1:
 | `script-src` | `'self'` plus a per-request nonce | No inline scripts without the nonce, no `eval`. Zod runs in jitless mode in the browser (`instrumentation-client.ts`) so it never tries `new Function` |
 | `style-src` | `'self'` plus the nonce | Tailwind compiles to files |
 | `style-src-attr` | `'unsafe-inline'` | React and Radix set sizes and positions as `style="…"`; an attribute cannot carry a nonce and cannot run code |
-| `img-src` | `'self'`, `data:`, `blob:` | Upload thumbnails. **Phase 2** adds the media host |
+| `img-src` | `'self'`, `data:`, `blob:`, the media host | Upload previews. The media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`) since P2-AD-02 |
 | `font-src` | `'self'` | Self-hosted fonts |
-| `connect-src` | `'self'` | API calls. **Phase 2** adds the storage upload host for direct multipart uploads |
+| `connect-src` | `'self'`, the storage upload host | API calls, and the direct multipart uploads: the origin of `STORAGE_PUBLIC_ENDPOINT`, or of `STORAGE_ENDPOINT` when that is empty, since P2-AD-02 |
 | `frame-src` | `'none'` | **Phase 2** allows the game domain (preview subdomains) on the preview route only |
 | `frame-ancestors` | `'none'` | The panel can never be framed |
 | `base-uri` | `'none'` | No base tag tricks |

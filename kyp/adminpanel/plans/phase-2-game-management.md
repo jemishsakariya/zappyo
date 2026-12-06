@@ -66,7 +66,7 @@ it — all without touching code. Categories, tags and the media library are man
     focus back, so it was removed. The guard against a late drag move: caught on WebKit. The three-level
     change: 8 more, all caught (one after adding the orphan-order test).
 
-- [ ] **P2-AD-02 — Image upload widget**
+- [x] **P2-AD-02 — Image upload widget** — Built (2026-12-06)
   - **Do:** Build the Uppy-based image upload: drop area, required size and format shown first, preview,
     progress, alt-text field. Uses an upload session from the API and a signed URL.
   - **Where:** `components/upload/image-upload.tsx`
@@ -77,8 +77,64 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-BE-28):** the limits come from `GET /v1/admin/upload-limits` (`maxMediaBytes` here;
     the archive and folder limits for P2-AD-16), readable with `media.manage` or `builds.upload`. The
     `uploads` settings group itself needs `settings.manage`.
+  - **Plan change (P2-AD-02 review):** no Uppy. Uppy 6's S3 plugin creates and completes the multipart
+    upload from the browser, while our API creates it and completes it only after checking every part
+    and the size (AD-0005, P2-BE-05); Uppy 5 still had hooks for that but has had no release for a year.
+    A small upload client of our own (`services/upload-client.ts`) opens the session, signs the parts in
+    batches, sends each part to its signed URL with progress, retries a failed part, signs again when a URL
+    has expired, completes the session and deletes it on cancel. Decision AD-0009. The widget then waits
+    for the media asset to be `READY` (`GET /v1/admin/media/{id}`) and saves the alt text with
+    `PATCH /v1/admin/media/{id}`. Also needed: the admin's CSP allows the storage upload origin
+    (`STORAGE_PUBLIC_ENDPOINT`, or `STORAGE_ENDPOINT` when empty) in `connect-src` and the media host
+    (`STORAGE_MEDIA_PUBLIC_BASE_URL`) in `img-src`; the admin browser tests start the worker, and the
+    local and CI storage CORS rule also allows the browser-test origins (`STORAGE_UPLOAD_TEST_ORIGINS`).
+    **Tests, added:** unit — the upload client (parts by the session's part size, batches of signed URLs,
+    progress, ETags completed in order, retries then failure, re-signing an expired URL, cancel deletes the
+    session, API errors passed on); the env and the CSP. Script — the CORS rule with the test origins.
+    Browser — a real PNG uploaded through the API to storage, processed by the worker and shown from the
+    media host, with axe.
+  - **Built (2026-12-06):** `services/upload-client.ts` (AD-0009) and `components/upload/` —
+    `image-upload.tsx` (`ImageUpload`: `label`, `minSize`, `shapeHint`, `altTextRequired`, `value`,
+    `onChange` with `{ mediaAssetId, url, altText }` or `null`), `image-upload.api.ts` (the upload limits,
+    the media asset, its alt text, delete, `uploadImage` with a `MEDIA` session, `waitUntilProcessed`: every
+    second, for at most two minutes) and `image-upload.queries.ts` (`mediaKeys`, `useUploadLimits` kept five
+    minutes, `useMediaAsset`, `useSaveMediaAltText`). The rules line comes first: "PNG, JPEG, WebP, AVIF
+    or GIF, up to 50 MB. At least … px." A wrong type, an empty file, a file over `maxMediaBytes` or more
+    than one dropped file is refused with the reason before anything is sent. While sending: a blob preview,
+    a progress bar and Cancel; then "Processing the image…". A file the worker cannot read, or an image
+    smaller than `minSize`, is refused and deleted from the library; a failed send offers Try again with the
+    same file. Leaving the page during an upload asks first (`useUnsavedGuard` now takes its own question)
+    and leaving the screen cancels it. The alt text is saved with `PATCH /media/{id}` and the loaded
+    `updatedAt` when the field is left; a refused save shows the API's message and reloads the asset.
+    Also: `lib/format.ts` (`formatFileSize`, in 1024s like the settings), the admin CSP's media and upload
+    origins, `STORAGE_UPLOAD_TEST_ORIGINS` in the storage bootstrap, the worker in the admin Playwright
+    servers (status port 4102), a gallery demo that uploads for real, and `@zappyo/test-fixtures` (its
+    PNG maker) in the admin tests. The conventions allow this one wait loop (a step of a flow the admin
+    can cancel) beside the query-hook polling rule.
+  - **Tests (built):** unit — `services/upload-client.test.ts` 12, `components/upload/image-upload.api.test.ts`
+    6, `lib/format.test.ts` 3, `lib/env.test.ts` 14, `lib/security-headers.test.ts` 8,
+    `hooks/use-unsaved-guard.test.tsx` 6 (one new), `scripts/src/garage/upload-cors.test.ts` 7. Component —
+    `components/upload/image-upload.test.tsx` 29 (rules first; limits loading and Retry; refusals of a
+    wrong type, an SVG, a file over the limit, an empty file, two dropped files, with a file exactly at the
+    limit taken; progress, processing and the value; Try again with the same file and preview; API and
+    unexpected errors; Cancel; leaving the screen; the tab-close question; unreadable, too small and too
+    narrow images refused and deleted, exactly the required size taken; slow processing; the alt text
+    required on leaving the field, not required unless asked, saved with `updatedAt`, not saved unchanged,
+    a refused save; a value the form swaps in; Remove; Replace). The gallery page test lists the new
+    section. Playwright `tests/image-upload.spec.ts`, 4 tests (a real PNG through the API to storage,
+    processed by the worker, shown from the media host at its real size, alt text saved on the asset, no
+    CSP violation; refused files send no session; a 32 px image refused once processed; axe in both
+    themes, empty and with an image): 36 of 36 passed, three times each in Chromium, Firefox and WebKit.
+    The whole admin browser suite in Chromium: 106 of 106. Mutation check: 31 mutations, 26 caught at
+    first; tests added for a too-narrow image, the processed asset kept in the cache, a swapped value and a
+    changed guard question, then 30 of 31. The survivor clears the file input so the same file can be
+    chosen again: browsers skip the change event for the same file, but test tools always fire it.
 
 - [ ] **P2-AD-03 — Media library and media picker**
+  - **Plan change (P2-AD-02):** `components/upload` already has the media calls and cache keys
+    (`mediaKeys`, `useMediaAsset`, `useSaveMediaAltText`, `deleteMediaAsset`) and the `ImageUpload` widget
+    for the library's upload button; `features/media` uses them through `components/upload/index.ts` and
+    invalidates `mediaKeys.all` after a change.
   - **Do:** Build `/media` (grid, search, type filter, details drawer with alt text and "used in", delete
     unused) and the `MediaField` + picker dialog used inside forms.
   - **Where:** `features/media/`, `components/pickers/media-picker.tsx`, `app/(panel)/media/`
@@ -261,6 +317,11 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** a large ZIP uploads straight to storage, can be paused and resumed, and creates a build.
   - **Tests:** component — non-ZIP and too-large files refused before upload; cancel calls the API; guard on
     leaving. End-to-end — upload a real test build with a simulated connection drop and resume.
+  - **Plan change (P2-AD-02, AD-0009):** no Uppy. ZIP uploads use `uploadFile` of
+    `services/upload-client.ts` (session, signed parts in batches, retries, re-signing, complete, delete on
+    cancel); this step adds pause and resume from the parts the session holds (`GET …/{id}`), speed and
+    time left, and a folder sender beside it. `useUnsavedGuard(busy, UPLOAD_IN_PROGRESS_MESSAGE)` is the
+    leave-page guard. The CSP already allows the upload origin (P2-AD-02).
   - **Plan change (P2-BE-06):** a folder is sent file by file, not with Uppy multipart: open the session
     with the manifest (paths as the browser gives them, which start with the folder's name; the worker
     removes that wrapping folder), ask `…/parts` for up to 100 paths at a time, `PUT` each file with
@@ -467,3 +528,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-AD-24 also builds the frontend's real-build verification (P2-FE-15) on the same harness. |
 | 2026-12-06 | P2-AD-01 built: `SortableList` and `SortableTree` (AD-0008). The tree takes any number of levels, because categories nest three deep. Notes added to P2-AD-05 (the move is a `PATCH` of the parent, then the order), P2-AD-09, P2-AD-13 and P2-AD-15 (which use `SortableList`). |
 | 2026-12-06 | P2-BE-28: note added to P2-AD-02 (the upload limits come from `GET /v1/admin/upload-limits`). |
+| 2026-12-06 | P2-AD-02 built: the image upload widget on our own upload client instead of Uppy (AD-0009), the admin CSP's media and upload origins, the worker in the admin browser tests, the test origins in the storage CORS rule. Notes added to P2-AD-03 (reuse the media calls and keys) and P2-AD-16 (`uploadFile`, no Uppy). |

@@ -87,6 +87,10 @@ to build next. Code and `kyp` must always tell the same story.
 > The admin panel's first Phase 2 building block is in: lists and category trees that the admin reorders by
 > dragging or with the keyboard, saving each change at once and putting the old order back if the save
 > fails (P2-AD-01, AD-0008).
+> The image upload widget is in too: it shows the formats and limits first, refuses a wrong file before
+> sending anything, sends the image straight to storage with a preview and a progress bar, waits for the
+> worker, then shows it from the media host with an alt-text field. It runs on our own small upload client
+> instead of Uppy (P2-AD-02, AD-0009).
 
 ---
 

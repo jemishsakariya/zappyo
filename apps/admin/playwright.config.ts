@@ -1,6 +1,6 @@
 /**
  * Browser tests for the admin panel (kyp/adminpanel/testing.md). They run against a production build of the
- * admin panel and the real API. Every pull request runs Desktop Chromium; Firefox and WebKit run on the main
+ * admin panel, the real API and the worker. Every pull request runs Desktop Chromium; Firefox and WebKit run on the main
  * branch and before a release.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import {
   ADMIN_TEST_PORT,
   API_TEST_PORT,
   API_TEST_URL,
+  WORKER_TEST_PORT,
 } from './tests/support/test-servers';
 
 // The tests read the same root .env as the servers they start. Variables already set win. NODE_ENV is
@@ -72,6 +73,17 @@ export default defineConfig({
       cwd: '../api',
       url: `${API_TEST_URL}/health/live`,
       env: { API_PORT: String(API_TEST_PORT), ADMIN_ORIGIN: ADMIN_TEST_ORIGIN },
+      reuseExistingServer: !isCi,
+      timeout: 60_000,
+    },
+    {
+      // The worker, for the uploads the tests make (the image upload widget waits for processed media).
+      // It is ready once the database, Redis, storage and ClamAV answer.
+      command:
+        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+      cwd: '../worker',
+      url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
+      env: { WORKER_STATUS_PORT: String(WORKER_TEST_PORT), API_INTERNAL_URL: API_TEST_URL },
       reuseExistingServer: !isCi,
       timeout: 60_000,
     },

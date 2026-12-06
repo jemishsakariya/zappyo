@@ -15,10 +15,11 @@ The rules for when to write a record, the status values and the template are in 
 | [AD-0002](./AD-0002-client-rendered-screens-behind-a-server-guard.md) | Data screens are client-rendered behind a server-side guarded layout | Accepted |
 | [AD-0003](./AD-0003-table-state-lives-in-the-url.md) | Table state (page, sort, filters, search) lives in the URL | Accepted |
 | [AD-0004](./AD-0004-one-form-pattern-with-stale-update-handling.md) | One shared form pattern, with stale-update handling | Accepted |
-| [AD-0005](./AD-0005-uploads-go-from-browser-to-storage.md) | Uploads go from the browser straight to storage with Uppy multipart | Accepted |
+| [AD-0005](./AD-0005-uploads-go-from-browser-to-storage.md) | Uploads go from the browser straight to storage with Uppy multipart (the uploader itself: see AD-0009) | Accepted |
 | [AD-0006](./AD-0006-untrusted-game-preview-on-the-game-domain.md) | Untrusted game preview runs on the game domain with a signed token | Accepted |
 | [AD-0007](./AD-0007-tanstack-query-for-server-state.md) | Use TanStack Query for server state in the admin panel | Accepted |
 | [AD-0008](./AD-0008-sortable-list-and-tree-on-dnd-kit-core.md) | Sortable list and tree on dnd-kit core, with our own keyboard handling | Accepted |
+| [AD-0009](./AD-0009-our-own-upload-client-instead-of-uppy.md) | Our own small upload client instead of Uppy | Accepted |
 
 `Proposed` records are the working default. The owner should confirm them before the phase that depends on
 them starts (all of these are first used in Phase 1 or Phase 2).

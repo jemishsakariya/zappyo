@@ -18,7 +18,13 @@ function directives(policy: string): Map<string, string[]> {
   );
 }
 
-const PRODUCTION = { nonce: 'abc123==', development: false, secureOrigin: true };
+const PRODUCTION = {
+  nonce: 'abc123==',
+  development: false,
+  secureOrigin: true,
+  storageUploadOrigin: 'https://upload.zappyo.games',
+  mediaOrigin: 'https://assets.zappyo.games',
+};
 
 describe('buildContentSecurityPolicy', () => {
   it('builds the documented production policy', () => {
@@ -28,9 +34,9 @@ describe('buildContentSecurityPolicy', () => {
         "script-src 'self' 'nonce-abc123=='",
         "style-src 'self' 'nonce-abc123=='",
         "style-src-attr 'unsafe-inline'",
-        "img-src 'self' data: blob:",
+        "img-src 'self' data: blob: https://assets.zappyo.games",
         "font-src 'self'",
-        "connect-src 'self'",
+        "connect-src 'self' https://upload.zappyo.games",
         "frame-src 'none'",
         "frame-ancestors 'none'",
         "base-uri 'none'",
@@ -41,12 +47,16 @@ describe('buildContentSecurityPolicy', () => {
     );
   });
 
-  it('never allows inline or eval scripts or a third-party host in production', () => {
+  it('never allows inline or eval scripts, and names only our media and upload hosts', () => {
     const policy = directives(buildContentSecurityPolicy(PRODUCTION));
     expect(policy.get('script-src')).toEqual(["'self'", "'nonce-abc123=='"]);
-    for (const sources of policy.values()) {
-      expect(sources.filter((source) => source.includes('://'))).toEqual([]);
-    }
+    const hosts = [...policy].flatMap(([name, sources]) =>
+      sources.filter((source) => source.includes('://')).map((source) => `${name} ${source}`),
+    );
+    expect(hosts).toEqual([
+      'img-src https://assets.zappyo.games',
+      'connect-src https://upload.zappyo.games',
+    ]);
   });
 
   it("relaxes scripts with 'unsafe-eval' and styles with 'unsafe-inline' in development only", () => {

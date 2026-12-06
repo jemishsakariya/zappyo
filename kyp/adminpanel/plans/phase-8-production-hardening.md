@@ -109,7 +109,7 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
 
 - [ ] **P8-AD-07 — Performance pass**
   - **Do:** Measure bundle size per route and the time to a usable screen for the games list, game editor and
-    dashboard. Confirm TipTap, Recharts and Uppy load only where used. Test tables and pickers with a large
+    dashboard. Confirm TipTap and Recharts load only where used (uploads use our own small client, AD-0009). Test tables and pickers with a large
     seeded catalogue (thousands of games, hundreds of categories and tags). Fix slow queries with the backend.
     Set a size budget per route in CI.
   - **Where:** `apps/admin`, CI configuration

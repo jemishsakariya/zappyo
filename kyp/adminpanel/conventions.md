@@ -200,9 +200,12 @@ Every screen and every panel that loads data must build all four:
 - **Status values are never typed as strings in JSX.** Use `<StatusBadge kind="game" value={game.status} />`.
 - **Dates** are shown in the admin's local time with the shared date formatter. The API always sends UTC.
 - **Polling** (build status) uses the query hook's refetch interval and stops at a final status
-  (`READY`, `FAILED`, `REJECTED`). No hand-written timers.
-- **Heavy parts are loaded on demand:** TipTap, Recharts and Uppy are imported lazily on the screens that
-  need them.
+  (`READY`, `FAILED`, `REJECTED`). No hand-written timers. The one exception is a wait that is a step of an
+  async flow the admin started and can cancel: the image upload widget waits for its processed asset with
+  `waitUntilProcessed` (`components/upload/image-upload.api.ts`), which pauses with the abortable `waitFor`
+  of `services/upload-client.ts` and stops at a final status, on cancel or after a time limit.
+- **Heavy parts are loaded on demand:** TipTap and Recharts are imported lazily on the screens that need
+  them. (Uploads use our own small client, not Uppy: [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md).)
 - **No third-party scripts** are ever added to the admin app. See [security.md](./security.md).
 - **Submitted or uploaded text** is rendered as plain text unless it passed the sanitiser. Never use
   `dangerouslySetInnerHTML` outside the one sanitised rich-text viewer.

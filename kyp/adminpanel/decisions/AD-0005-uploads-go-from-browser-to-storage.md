@@ -7,6 +7,10 @@
 | **Decided by** | Owner (tech stack sheet) |
 | **Affects** | `apps/admin/components/upload`, `apps/admin/features/game-builds`, `apps/admin/features/media` |
 
+> **Amended by [AD-0009](./AD-0009-our-own-upload-client-instead-of-uppy.md) (2026-12-06):** the browser
+> side is our own small upload client, not Uppy, because our API creates and completes each multipart
+> upload itself. Everything else here stands.
+
 ## Context
 
 Admins upload game builds that can be hundreds of megabytes (large Unity WebGL exports), and many images.

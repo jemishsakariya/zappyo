@@ -235,11 +235,12 @@ drop".
 
 ## 11. Upload UI
 
-Two upload widgets, both built on Uppy and both in `components/upload`.
+Two upload widgets, both in `components/upload`, on our own upload client (`services/upload-client.ts`,
+[AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)).
 
 | Widget | Used for | Shows |
 |---|---|---|
-| Image upload | Icons, thumbnails, banners, screenshots, featured images | Drop area, preview, required size and format, progress, alt-text field |
+| Image upload | Icons, thumbnails, banners, screenshots, featured images | Drop area, preview, required size and format, progress, alt-text field. Built (P2-AD-02): the rules line (formats, largest size from `GET /upload-limits`, required size), a blob preview with a progress bar and Cancel, "Processing the image…" until the worker is done, then the image from the media host with an alt-text field saved on leaving it, Replace and Remove. A refused file or a failure is shown under the widget; an image smaller than the required size is refused once processed and deleted |
 | Game build upload | ZIP file or a whole folder | Drop area with two buttons ("Choose ZIP", "Choose folder"), file count and total size, per-upload progress bar, speed and time left, Pause, Resume, Cancel |
 
 - Limits (max size, allowed types) are shown **before** the user picks a file. They come from settings.

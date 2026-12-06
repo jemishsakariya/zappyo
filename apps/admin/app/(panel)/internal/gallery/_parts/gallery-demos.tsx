@@ -18,6 +18,7 @@ import { ActiveTag, STATUS_LOOKS, StatusBadge, type StatusKind } from '@/compone
 import { ApiError } from '@/services/api-error';
 
 import { FormDemo } from './form-demo';
+import { ImageUploadDemo } from './image-upload-demo';
 import { SortableDemo } from './sortable-demo';
 import { TableDemo } from './table-demo';
 
@@ -188,6 +189,10 @@ export function GalleryDemos(): JSX.Element {
 
       <Section title="Drag and drop">
         <SortableDemo />
+      </Section>
+
+      <Section title="Image upload">
+        <ImageUploadDemo />
       </Section>
 
       <Section title="Skeletons">

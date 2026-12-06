@@ -39,10 +39,14 @@ records.
 | `STORAGE_BUCKET_GAMES` | Bucket for processed game builds | `zappyo-games` |
 | `STORAGE_BUCKET_MEDIA` | Bucket for images and other media | `zappyo-media` |
 | `STORAGE_MEDIA_PUBLIC_BASE_URL` | Public base URL that media keys are joined to | `http://localhost:8080` |
+| `STORAGE_UPLOAD_TEST_ORIGINS` | Local and CI only, read by `pnpm storage:bootstrap`: comma-separated browser origins added to the quarantine CORS rule, for the browser tests' own admin origin. Never set in production | `http://localhost:3101` |
 | `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally). Production: `play.zappyo.games` | `games.localhost:8080` |
 | `GAME_DOMAIN_PROTOCOL` | `https` in production, `http` locally | `http` |
 
-All of them are listed in `.env.example`, validated at startup, and read only by the config module.
+All of them are listed in `.env.example`, validated at startup, and read only by the config module. The
+admin panel also reads `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT` and `STORAGE_MEDIA_PUBLIC_BASE_URL`,
+but keeps only their origins, for its content security policy (`apps/admin/lib/env.ts`); it never reads a
+storage key.
 
 ### How a URL is made
 
@@ -258,7 +262,8 @@ Browser ──► Cloudflare ──► reverse proxy ──► Garage
 
 Garage runs in Docker on port 3900 with the same three buckets, created by `pnpm storage:bootstrap`
 (`scripts/src/garage/`). The bootstrap also turns on website access for the games and media buckets and
-gives the quarantine bucket its CORS rule (`PUT` from `ADMIN_ORIGIN` and `WEB_ORIGIN`, `ETag` exposed). The
+gives the quarantine bucket its CORS rule (`PUT` from `ADMIN_ORIGIN`, `WEB_ORIGIN` and the browser-test
+origins in `STORAGE_UPLOAD_TEST_ORIGINS`, `ETag` exposed). The
 local proxy (`infrastructure/proxy/`, port 8080) serves `{gameKey}.games.localhost` game hosts, preview
 hosts and `/media/` from Garage's web endpoint ([decision 0021](../decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)),
 so per-game origins behave like production. See [../getting-started.md](../getting-started.md).

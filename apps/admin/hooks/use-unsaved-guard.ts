@@ -40,10 +40,19 @@ function internalLinkOf(event: MouseEvent): HTMLAnchorElement | null {
  * Asks before unsaved changes are lost (kyp/adminpanel/conventions.md section 3): on closing or reloading
  * the tab (the browser's own question) and on following a link inside the panel (a confirm). The Back
  * button of the browser cannot be stopped in the App Router; the browser's own cache keeps nothing either,
- * so the guard covers links, Cancel, sign-out and closing the tab.
+ * so the guard covers links, Cancel, sign-out and closing the tab. `message` is the question of the confirm
+ * (an upload in progress asks its own); the browser words its own question on closing the tab.
  */
-export function useUnsavedGuard(isDirty: boolean): UnsavedGuard {
+export function useUnsavedGuard(
+  isDirty: boolean,
+  message: string = UNSAVED_CHANGES_MESSAGE,
+): UnsavedGuard {
   const dirty = useRef(isDirty);
+  const question = useRef(message);
+
+  useEffect(() => {
+    question.current = message;
+  }, [message]);
 
   useEffect(() => {
     dirty.current = isDirty;
@@ -59,7 +68,7 @@ export function useUnsavedGuard(isDirty: boolean): UnsavedGuard {
       if (!dirty.current || internalLinkOf(event) === null) {
         return;
       }
-      if (window.confirm(UNSAVED_CHANGES_MESSAGE)) {
+      if (window.confirm(question.current)) {
         dirty.current = false;
         return;
       }
@@ -78,7 +87,7 @@ export function useUnsavedGuard(isDirty: boolean): UnsavedGuard {
   return useMemo(
     () => ({
       confirmLeave: () => {
-        if (!dirty.current || window.confirm(UNSAVED_CHANGES_MESSAGE)) {
+        if (!dirty.current || window.confirm(question.current)) {
           dirty.current = false;
           return true;
         }

@@ -89,7 +89,9 @@ apps/admin/
 │   │                               states, confirm dialog, stale-update dialog
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  TipTap editor and the sanitised viewer
-│   ├── upload/                     Uppy wrappers: image upload, game build upload
+│   ├── upload/                     Image upload (P2-AD-02) and game build upload widgets, and their calls
+│   │                               (image-upload.api.ts, image-upload.queries.ts: upload limits, the media
+│   │                               asset, its alt text; the media cache keys)
 │   ├── pickers/                    Game picker, media picker, category picker, date-range picker
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),
@@ -105,6 +107,7 @@ apps/admin/
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
 │   ├── api-error.ts                ApiError class with code, message, details, requestId
+│   ├── upload-client.ts            Sends one file to storage through an upload session (AD-0009)
 │   ├── query-client.ts             Server-state cache setup
 │   └── session.server.ts           Server-only: the admin session from the API (once per request) and
 │                                   requireAdminSession(), the panel guard
@@ -138,7 +141,7 @@ apps/admin/
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
 │                                   stand-in for next/navigation), empty-module.ts, and sample data
 │                                   for feature tests (admin-users-samples.tsx)
-├── playwright.config.ts            Production build on port 3101 + the real API
+├── playwright.config.ts            Production build on port 3101 + the real API and the worker
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin
 └── package.json

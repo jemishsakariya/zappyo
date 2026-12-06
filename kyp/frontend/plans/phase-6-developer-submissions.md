@@ -66,6 +66,10 @@ email. Visitors can send a message through the contact form and report a problem
     message. Load the uploader code only on this page, on demand.
   - **Where:** `apps/web/features/submissions/components/`, `apps/web/features/submissions/lib/`.
   - **Depends on:** P6-FE-02; backend upload session endpoints.
+  - **Plan change (P2-AD-02):** the admin panel chose its own small upload client over Uppy, because the
+    API creates and completes each multipart upload itself and Uppy 6 does both in the browser
+    ([AD-0009](../../adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)). Review this
+    choice when the phase starts; that client (`apps/admin/services/upload-client.ts`) is a good model.
   - **Done when:** a large ZIP uploads with visible progress, survives a dropped connection, and no file
     byte goes through the website or API server.
   - **Tests:** unit — client checks for type and size against the settings. Playwright — upload the small
@@ -162,3 +166,4 @@ email. Visitors can send a message through the contact form and report a problem
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-06 | P2-AD-02: note on P6-FE-03 (the admin panel's own upload client instead of Uppy, AD-0009). |

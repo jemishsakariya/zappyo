@@ -104,4 +104,21 @@ describe('useUnsavedGuard', () => {
     confirm.mockReturnValue(true);
     expect(result.current.confirmLeave()).toBe(true);
   });
+
+  it('asks its own question when one is given', async () => {
+    const user = userEvent.setup();
+    const games = link('Games', '/games');
+    const question = 'An upload is in progress. Leave this page and stop it?';
+    const { result, rerender } = renderHook(({ asked }) => useUnsavedGuard(true, asked), {
+      initialProps: { asked: question },
+    });
+    confirm.mockReturnValue(false);
+    await user.click(games);
+    expect(confirm).toHaveBeenLastCalledWith(question);
+    result.current.confirmLeave();
+    expect(confirm).toHaveBeenLastCalledWith(question);
+    rerender({ asked: 'Stop the upload?' });
+    result.current.confirmLeave();
+    expect(confirm).toHaveBeenLastCalledWith('Stop the upload?');
+  });
 });

@@ -30,7 +30,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Image processing | sharp | 0.35 (installed in the worker, P2-BE-07) | Thumbnails in WebP and AVIF |
 | Rich text editor | TipTap + DOMPurify or sanitize-html | sanitize-html 2.18 on the server (P2-BE-08) | For blog posts, website pages and game descriptions |
 | Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | dnd-kit core 6.3, sortable 10.0, utilities 3.2, not the 0.x `@dnd-kit/react` (AD-0008, P2-AD-01) | For game lists, drag-and-drop sorting and the dashboard |
-| Large uploads | Uppy with S3 multipart uploads | | Files upload in resumable chunks straight to Garage, never through the API server |
+| Large uploads | S3 multipart uploads through API upload sessions; in the admin panel our own small upload client ([AD-0009](./adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)) instead of the Uppy of the original sheet | | Files upload in chunks straight to Garage, never through the API server. The public submission form (Phase 6) chooses its uploader when it is planned |
 | Email | Nodemailer | Sends through any SMTP server (Gmail/Workspace, Zoho, Brevo, SES SMTP…) | Notifications for submissions and contact forms. Sent from the BullMQ worker so a slow mail server never delays an API request |
 | Ads | AdSense + H5 Games Ads + a Google-certified consent tool | Needs Google approval | Google requires a certified consent tool for visitors in the EU and UK |
 | Testing | Vitest + Playwright | | One test runner across the whole project |

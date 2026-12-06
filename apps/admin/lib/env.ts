@@ -12,6 +12,8 @@ const BooleanText = z
   .default('false')
   .transform((value) => value === 'true');
 
+const HttpUrl = z.url({ protocol: /^https?$/ });
+
 const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** The public origin of the admin panel, for absolute links. */
@@ -22,6 +24,14 @@ const EnvironmentSchema = z.object({
   ADMIN_API_REWRITE: BooleanText,
   /** Development and tests only: opens the building-blocks gallery at `/internal/gallery`. */
   ADMIN_ENABLE_GALLERY: BooleanText,
+  /**
+   * Where browsers send upload parts: `STORAGE_PUBLIC_ENDPOINT`, or `STORAGE_ENDPOINT` when that is empty,
+   * the same rule as the API's signed URLs (packages/storage). Only the origins are used, for the CSP.
+   */
+  STORAGE_ENDPOINT: HttpUrl,
+  STORAGE_PUBLIC_ENDPOINT: z.union([z.literal(''), HttpUrl]).optional(),
+  /** Where processed media is served from (`img-src`). */
+  STORAGE_MEDIA_PUBLIC_BASE_URL: HttpUrl,
 });
 
 export interface AdminEnv {
@@ -30,6 +40,10 @@ export interface AdminEnv {
   readonly apiInternalUrl: string;
   readonly apiRewrite: boolean;
   readonly galleryEnabled: boolean;
+  /** The origin browsers send upload parts to (`connect-src`). */
+  readonly storageUploadOrigin: string;
+  /** The origin processed images are served from (`img-src`). */
+  readonly mediaOrigin: string;
 }
 
 export class AdminEnvError extends Error {
@@ -56,6 +70,12 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
     apiInternalUrl: env.API_INTERNAL_URL.replace(/\/$/, ''),
     apiRewrite: env.ADMIN_API_REWRITE,
     galleryEnabled: env.ADMIN_ENABLE_GALLERY,
+    storageUploadOrigin: new URL(
+      env.STORAGE_PUBLIC_ENDPOINT === undefined || env.STORAGE_PUBLIC_ENDPOINT === ''
+        ? env.STORAGE_ENDPOINT
+        : env.STORAGE_PUBLIC_ENDPOINT,
+    ).origin,
+    mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
   };
 }
 

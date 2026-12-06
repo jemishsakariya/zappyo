@@ -6,5 +6,7 @@
  */
 export const ADMIN_TEST_PORT = 3101;
 export const API_TEST_PORT = 4101;
+/** The worker's status server; the worker itself takes jobs from the shared queue (media processing). */
+export const WORKER_TEST_PORT = 4102;
 export const ADMIN_TEST_ORIGIN = `http://localhost:${String(ADMIN_TEST_PORT)}`;
 export const API_TEST_URL = `http://localhost:${String(API_TEST_PORT)}`;

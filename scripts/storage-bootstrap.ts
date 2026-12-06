@@ -7,7 +7,7 @@ import { createStorage, parseStorageConfig } from '@zappyo/storage';
 
 import { createGarageAdminClient } from './src/garage/admin-client.js';
 import { bootstrapGarage, waitForGarage } from './src/garage/bootstrap.js';
-import { quarantineCorsRules } from './src/garage/upload-cors.js';
+import { originsFromList, quarantineCorsRules } from './src/garage/upload-cors.js';
 import { readAllEnv, readGarageEnv, readUploadCorsEnv } from './src/lib/env.js';
 
 const env = readGarageEnv();
@@ -34,7 +34,11 @@ const storage = createStorage(parseStorageConfig(readAllEnv()));
 try {
   await storage.setBucketCors(
     'quarantine',
-    quarantineCorsRules({ adminOrigin: origins.ADMIN_ORIGIN, webOrigin: origins.WEB_ORIGIN }),
+    quarantineCorsRules({
+      adminOrigin: origins.ADMIN_ORIGIN,
+      webOrigin: origins.WEB_ORIGIN,
+      testOrigins: originsFromList(origins.STORAGE_UPLOAD_TEST_ORIGINS),
+    }),
   );
 } finally {
   storage.close();

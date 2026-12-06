@@ -78,7 +78,7 @@ An upload session is the record of one upload. It makes uploads resumable and le
 |---|---|---|
 | 1 | `POST /v1/admin/upload-sessions` | Checks permission, file name, declared size against the limits, and that the game exists. Starts a multipart upload in `zappyo-quarantine` under `uploads/{uploadSessionId}/…`. Returns the session id and part size. |
 | 2 | `POST …/parts` | Returns signed URLs for the part numbers asked for (ZIP), or for the files asked for (folder). URLs are short-lived and tied to this session's key. |
-| 3 | Browser → storage | Uppy uploads parts in parallel and retries failed parts. |
+| 3 | Browser → storage | The admin panel's upload client ([AD-0009](../adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)) sends the parts, retries a failed part and signs an expired URL again. |
 | 4 | `GET …/{id}` | Lists parts that already arrived, so an interrupted upload can resume. |
 | 5 | `POST …/complete` | Completes the multipart upload, checks the stored size equals the declared size and the checksum matches, creates the build row as `QUEUED`, adds the `process-build` job. Answers `202`. |
 | — | `DELETE …/{id}` | Aborts the multipart upload and deletes what arrived. |
