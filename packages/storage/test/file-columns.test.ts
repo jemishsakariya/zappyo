@@ -2,6 +2,7 @@
  * Guard for the owner's storage rule 2 (kyp/backend/storage.md): the database stores only object keys,
  * never a URL to one of our files. Any column whose name looks like a URL fails this test unless it is
  * listed below as an external link that is not one of our files (a developer's website, an external game).
+ * The test reads the database schema, so `packages/storage/turbo.json` makes that file an input of `test`.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,10 @@ import { describe, expect, it } from 'vitest';
 
 /** `Model.field` of columns that hold links to other sites. Each needs a reason. */
 const EXTERNAL_URL_COLUMNS = new Map<string, string>([
-  // Phase 2 adds `Game.externalUrl` (an external game's address) here.
+  [
+    'Game.externalUrl',
+    "An external game's address on another site (Method C, game-pipeline.md section 12).",
+  ],
 ]);
 
 const URL_LIKE = /(url|uri|href|link)s?$/i;

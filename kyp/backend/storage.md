@@ -195,7 +195,9 @@ How it is built (`packages/storage/src/`):
   is refused (`403`).
 - `checkStorageHealth()` sends `HeadBucket` to the three buckets with a 2-second limit.
 - Guard: `packages/storage/test/file-columns.test.ts` reads the Prisma schema and fails when a column name
-  ends in `url`, `uri`, `href` or `link`, unless it is listed there as an external link with a reason.
+  ends in `url`, `uri`, `href` or `link`, unless it is listed there as an external link with a reason. Listed
+  so far: `Game.externalUrl` (an external game, Method C). The schema is a Turbo input of the storage
+  package's `test` task, so the guard reruns whenever the schema changes.
 
 ## 5. Headers stored with each object
 

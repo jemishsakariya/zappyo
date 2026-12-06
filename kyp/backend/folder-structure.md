@@ -1,14 +1,3 @@
-packages/storage/
-├── src/
-│   ├── index.ts                   Public functions only (see storage.md)
-│   ├── config.ts                  parseStorageConfig / checkStorageConfig: STORAGE_* and GAME_DOMAIN*
-│   ├── errors.ts                  StorageError (NOT_FOUND, UNAVAILABLE, ACCESS_DENIED, INVALID_KEY)
-│   ├── keys.ts                    Functions that build storage keys. No key is ever written by hand elsewhere.
-│   ├── public-urls.ts             Turns a storage key into the URL a browser can use
-│   └── storage.ts                 createStorage(config): objects, multipart, signed URLs, health
-├── test/
-│   ├── global-setup.ts            Hands the Garage settings to the integration tests
-│   └── file-columns.test.ts       Guard: no URL-looking column in the Prisma schema
 # Backend Folder Structure
 
 Where every backend file lives. This adds detail to [../folder-structure.md](../folder-structure.md) and never
@@ -214,16 +203,20 @@ packages/validation/
 ├── src/
 │   ├── index.ts
 │   ├── common/                    Shared pieces: pagination query, id params, slug, error body and error codes,
-│   │                              response envelopes dataOf() / listOf(), status enums from the glossary
+│   │                              response envelopes dataOf() / listOf(), status enums from the glossary,
+│   │                              formats.ts (host, https URL, SHA-256, relative path), sort.ts, updates.ts
 │   ├── games/
-│   │   ├── game.schemas.ts        PublicGameSchema, AdminGameSchema, CreateGameSchema, UpdateGameSchema, ListGamesQuerySchema
-│   │   └── game.schemas.test.ts
-│   ├── game-builds/
+│   │   ├── game-enums.ts          The game enums (equal to the database enums; checked in @zappyo/database)
+│   │   ├── games.schemas.ts       AdminGameSchema, CreateGameBodySchema, UpdateGameBodySchema, ListGamesQuerySchema, …
+│   │   ├── runtime-config.schemas.ts  Runtime config with its allowlists
+│   │   └── games.schemas.test.ts
+│   ├── game-builds/               Build shapes, build error codes, the proxy's internal check headers
 │   ├── …                          One folder per API module, same names as apps/api/src/modules
 │   ├── permissions/               PERMISSIONS, SYSTEM_ROLES, PermissionKey: the one permission list
 │   ├── jobs/                      Job payload schemas, one file per queue
 │   ├── sdk/                       postMessage event schemas shared with the game SDK
 │   └── settings/                  Site settings schemas, one per settings group
+├── test/contract-checks.ts        checkContract(): valid example, unknown key, over-long text, bad enum
 └── package.json
 ```
 
@@ -233,7 +226,8 @@ Naming inside a schema file:
 |---|---|
 | `Public<Thing>Schema` | What the public API returns. No internal fields. |
 | `Admin<Thing>Schema` | What the admin API returns. |
-| `Create<Thing>Schema` / `Update<Thing>Schema` | Request bodies. |
+| `Create<Thing>BodySchema` / `Update<Thing>BodySchema` | Request bodies. Always `z.strictObject`: an unknown key is a `400`. |
+| `<Thing>ParamsSchema` | Path parameters, for example `{ gameId }`. |
 | `List<Things>QuerySchema` | Query string of a list endpoint. |
 | `<Thing>` (type) | `z.infer` of the schema with the same name minus `Schema`. |
 
@@ -243,13 +237,15 @@ Naming inside a schema file:
 packages/storage/
 ├── src/
 │   ├── index.ts                   Public functions only (see storage.md)
-│   ├── client.ts                  Creates the S3 client from environment variables
-│   ├── buckets.ts                 Bucket names from config
+│   ├── config.ts                  parseStorageConfig / checkStorageConfig: STORAGE_* and GAME_DOMAIN*
+│   ├── errors.ts                  StorageError (NOT_FOUND, UNAVAILABLE, ACCESS_DENIED, INVALID_KEY)
 │   ├── keys.ts                    Functions that build storage keys. No key is ever written by hand elsewhere.
-│   ├── objects.ts                 put, get, head, copy, delete, list
-│   ├── multipart.ts               Start, sign parts, complete, abort
-│   ├── signed-urls.ts             Signed GET / PUT URLs
-│   └── public-urls.ts             Turns a storage key into the URL a browser can use
+│   ├── public-urls.ts             Turns a storage key into the URL a browser can use
+│   └── storage.ts                 createStorage(config): objects, multipart, signed URLs, health
+├── test/
+│   ├── global-setup.ts            Hands the Garage settings to the integration tests
+│   └── file-columns.test.ts       Guard: no URL-looking column in the Prisma schema
+├── turbo.json                     Makes the Prisma schema an input of `test`, for the guard above
 └── package.json
 ```
 

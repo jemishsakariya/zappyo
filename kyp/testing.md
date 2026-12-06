@@ -166,6 +166,9 @@ describe('findMissingPublishRequirements', () => {
 - No sleeps or fixed waits; wait for a condition.
 - Tests do not depend on each other or on the order they run in.
 - Integration tests clean up their own data and can run in parallel.
+- Turbo caches unit-test results by the package's own files. A test that reads a file from another package
+  must name it as an input in that package's `turbo.json`, or a change to the file replays an old pass
+  (for example `packages/storage/turbo.json` names the Prisma schema for the file-column guard).
 
 ## 10. Coverage
 
