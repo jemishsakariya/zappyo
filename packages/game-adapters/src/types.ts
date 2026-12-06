@@ -21,7 +21,13 @@ export interface PlayableGame extends FrameGame, GameRequirements {
   /** The SDK features this game may use. */
   readonly capabilities: readonly SdkCapability[];
   readonly loadingTimeoutSeconds: number;
+  /** Unity: the size of the build's `.data` and `.wasm` files in MB (the runtime config's memory hint). */
+  readonly minMemoryMb: number | null;
 }
+
+/** Something the visitor should know before playing, which does not stop the game. */
+export const LOAD_WARNINGS = ['large-build-on-phone'] as const;
+export type LoadWarning = (typeof LOAD_WARNINGS)[number];
 
 export type AdapterName = 'hosted-html5' | 'unity-webgl' | 'external-iframe' | 'custom';
 
@@ -74,6 +80,11 @@ export interface GameAdapter {
   readonly canHandle: (game: PlayableGame) => boolean;
   /** Whether this browser and device can run the game, and why not. */
   readonly checkSupport: (game: PlayableGame, environment: BrowserEnvironment) => CheckResult;
+  /** What the visitor should know before playing here; the game still loads. The UI owns the wording. */
+  readonly warnings: (
+    game: PlayableGame,
+    environment: BrowserEnvironment,
+  ) => readonly LoadWarning[];
   /** The iframe's attributes. Throws `FrameBuildError` when they cannot be built safely. */
   readonly buildFrame: (game: PlayableGame, hosting: FrameHosting) => FrameSpec;
   /** Starts following one frame load. */

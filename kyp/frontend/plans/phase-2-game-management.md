@@ -285,7 +285,7 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-06):** the fake page, frame and sample game for adapter tests are in
     `src/adapters/adapter.test-helpers.ts` (not built); reuse them in P2-FE-07 to P2-FE-09.
 
-- [ ] **P2-FE-07 — Unity WebGL adapter**
+- [x] **P2-FE-07 — Unity WebGL adapter** — Built (2026-12-06)
   - **Do:** Write the `unity-webgl` adapter: WebGL 2 and WebAssembly checks, a phone warning for very large
     builds, optional cross-origin-isolated mode from the runtime config.
   - **Where:** `packages/game-adapters/src/adapters/unity-webgl.adapter.ts`.
@@ -300,6 +300,21 @@ panel can reuse the same player for build preview.
     with `adapterNameFor` in `canHandle`, attach with `attachFrame`, and add the adapter to
     `GAME_ADAPTERS` before `hostedHtml5Adapter`. Add `minMemoryMb` (the runtime config's memory hint) to
     `PlayableGame` for the phone warning, and change the registry test that expects no adapter for Unity.
+  - **Built (2026-12-06):** `src/adapters/unity-webgl.adapter.ts`. `unityWebglAdapter` handles what
+    `adapterNameFor` sends to `unity-webgl` (uploaded Unity builds), runs the shared checks, builds the frame
+    with `buildFrameSpec` (cross-origin isolation adds `cross-origin-isolated` to `allow` when the runtime
+    config turns it on) and attaches with `attachFrame`. A warning is not a failed check, so the adapter
+    interface gained `warnings(game, environment)`, which returns reason codes (`LoadWarning`, only
+    `large-build-on-phone` so far) and never stops the game; `hostedHtml5Adapter` returns none. Unity warns
+    on a phone when the memory hint (`minMemoryMb`, now in `PlayableGame`) is at least
+    `LARGE_UNITY_BUILD_MB` (100). `GAME_ADAPTERS` is now `[unityWebglAdapter, hostedHtml5Adapter]`.
+  - **Tests (built):** 8 unit tests in `unity-webgl.adapter.test.ts`: `canHandle` only for uploaded Unity
+    builds; unsupported without WebGL 2 (also when `requiresWebGL` is false) and without WebAssembly; the
+    warning on a phone only, from 100 MB, not without a memory hint, not on a tablet or desktop; the
+    frame from the frame builder; `cross-origin-isolated` only when turned on; the shared attach. The
+    registry tests now expect the Unity adapter for both upload methods and in first place; the hosted HTML5
+    adapter gives no warnings. Mutation check: 12 of 12 changes caught (the first run found a redundant
+    null check, replaced by `?? 0`, and a limit only tested through its own constant).
 
 - [ ] **P2-FE-08 — External iframe adapter**
   - **Do:** Write the `external-iframe` adapter: uses `externalUrl`, requires HTTPS, expects the origin of
@@ -315,7 +330,8 @@ panel can reuse the same player for build preview.
     section 3), with a test, or the frame is blocked.
   - **Plan change (P2-FE-06):** `PlayableGame` has no `externalUrl` yet and its `buildId` is a string; add
     `externalUrl` and decide how an external game (no build) fits the type, for example a union on
-    `integrationMethod`. `attachFrame` already expects messages from the origin of the frame's `src`, and
+    `integrationMethod`. Give the adapter a `warnings` function (P2-FE-07; none, unless this step finds
+    one). `attachFrame` already expects messages from the origin of the frame's `src`, and
     is ready at `load` for a game without the SDK. Register the adapter before `hostedHtml5Adapter` and
     change the registry test that expects no adapter for external games.
 
@@ -329,7 +345,7 @@ panel can reuse the same player for build preview.
     rejected; checked before the general adapters in the registry.
   - **Plan change (P2-FE-06):** `adapterNameFor` sends the `CUSTOM` method and the `CUSTOM` engine here.
     Add the runtime parameters to `PlayableGame`, register the adapter first in `GAME_ADAPTERS`, and change
-    the registry test that expects no adapter for custom games.
+    the registry test that expects no adapter for custom games. Give it a `warnings` function (P2-FE-07).
 
 ### Player UI
 
@@ -380,6 +396,9 @@ panel can reuse the same player for build preview.
     how the messenger above is created and disposed: `handle.messenger`). The callbacks map to the
     machine: `onReady` → `READY`, `onFatalError` → `FAILED` with `game-error`; `onProgress` drives the
     progress bar.
+  - **Plan change (P2-FE-07):** show `adapter.warnings(game, environment)` on the idle screen, under the
+    device line, worded by the UI (`large-build-on-phone`: "This game is large and may not run well on a
+    phone"). A warning never stops Play and is not a check result.
 
 ### Game SDK
 
@@ -448,7 +467,8 @@ panel can reuse the same player for build preview.
     Pass `FrameHosting` from the server page as a prop: `gameDomain` and `gameDomainProtocol` from
     `getConfig()`, and `webOrigin` as `siteOrigin`.
   - **Plan change (P2-FE-06):** the public game resource must give every field of `PlayableGame`
-    (`packages/game-adapters/src/types.ts`); map the API's names onto it in the `games` service.
+    (`packages/game-adapters/src/types.ts`); map the API's names onto it in the `games` service. Since
+    P2-FE-07 that includes the memory hint (`minMemoryMb`).
 
 ### Admin preview support
 
@@ -537,3 +557,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-04 built: the frame builder; the game key rule and the permission features moved to `validation`; the website reads `GAME_DOMAIN` and frames only game hosts. Notes added to P2-FE-08 (same sandbox; add external hosts to `frame-src`), P2-FE-10 (create the iframe from `buildFrameSpec`), P2-FE-13 (pass the hosting values as a prop) and P2-FE-14 (same attributes; the admin CSP). |
 | 2026-12-06 | P2-FE-05 built: the host messenger (the eight checks, plus duplicate and too many open requests), the handshake, request answers, refusals for a missing capability and the rate limits. The capability-list test of P2-FE-06 is done here. Notes added to P2-FE-06 (one messenger per frame load), P2-FE-10 (lifetime, visibility pause, answering requests), P2-FE-11 (a time limit on every request) and P2-FE-14 (the debug log reads `onDrop`). |
 | 2026-12-06 | P2-FE-06 built: the adapter types, the engine-to-adapter data map, the registry and the hosted HTML5 adapter (ready on `game_ready` when the SDK said hello before `load`, otherwise on `load`). Notes added to P2-FE-07, P2-FE-08 and P2-FE-09 (register before the hosted adapter; the fields to add to `PlayableGame`), P2-FE-10 (how the player uses an adapter) and P2-FE-13 (the public resource gives `PlayableGame`). |
+| 2026-12-06 | P2-FE-07 built: the Unity WebGL adapter, registered before the hosted HTML5 adapter. The adapter interface gained `warnings` (reason codes that never stop the game); Unity warns on a phone from a 100 MB memory hint, which `PlayableGame` now carries. Notes added to P2-FE-08 and P2-FE-09 (give the adapter a `warnings` function), P2-FE-10 (show warnings on the idle screen) and P2-FE-13 (the memory hint in the public resource). |

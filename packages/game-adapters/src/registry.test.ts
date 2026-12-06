@@ -9,6 +9,7 @@ function fakeAdapter(name: GameAdapter['name'], canHandle: boolean): GameAdapter
     name,
     canHandle: () => canHandle,
     checkSupport: () => ({ outcome: 'pass' }),
+    warnings: () => [],
     buildFrame: () => {
       throw new Error('not used');
     },
@@ -30,9 +31,16 @@ describe('resolveAdapter', () => {
     },
   );
 
+  it('loads an uploaded Unity build with the Unity adapter', () => {
+    for (const integrationMethod of ['ZIP_UPLOAD', 'FOLDER_UPLOAD'] as const) {
+      expect(
+        resolveAdapter({ ...SAMPLE_GAME, engine: 'UNITY_WEBGL', integrationMethod })?.name,
+      ).toBe('unity-webgl');
+    }
+  });
+
   it('reports no adapter as null for a game nothing registered can load', () => {
-    // Unity, external and custom games get their adapters in later steps.
-    expect(resolveAdapter({ ...SAMPLE_GAME, engine: 'UNITY_WEBGL' })).toBeNull();
+    // External and custom games get their adapters in later steps.
     expect(resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'EXTERNAL_URL' })).toBeNull();
     expect(resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'CUSTOM' })).toBeNull();
     expect(resolveAdapter(SAMPLE_GAME, [])).toBeNull();
@@ -45,6 +53,10 @@ describe('resolveAdapter', () => {
       fakeAdapter('hosted-html5', true),
     ];
     expect(resolveAdapter(SAMPLE_GAME, adapters)?.name).toBe('external-iframe');
+  });
+
+  it('asks the Unity adapter before the general one', () => {
+    expect(GAME_ADAPTERS.map((adapter) => adapter.name)).toEqual(['unity-webgl', 'hosted-html5']);
   });
 
   it('registers each adapter once', () => {

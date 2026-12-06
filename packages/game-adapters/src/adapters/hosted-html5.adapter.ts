@@ -69,6 +69,7 @@ export const hostedHtml5Adapter: GameAdapter = {
   name: 'hosted-html5',
   canHandle: (game) => adapterNameFor(game) === 'hosted-html5',
   checkSupport: (game, environment) => runChecks(game, environment),
+  warnings: () => [],
   buildFrame: (game, hosting) => buildFrameSpec(game, hosting),
   attach: attachFrame,
 };

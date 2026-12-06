@@ -134,6 +134,9 @@ interface GameAdapter {
   /** Says whether this browser and device can run the game, and why not (section 7). */
   readonly checkSupport: (game: PlayableGame, environment: BrowserEnvironment) => CheckResult;
 
+  /** What the visitor should know before playing here; never stops the game (section 7). */
+  readonly warnings: (game: PlayableGame, environment: BrowserEnvironment) => readonly LoadWarning[];
+
   /** Builds the iframe URL, sandbox tokens and allow list. Throws FrameBuildError when it cannot. */
   readonly buildFrame: (game: PlayableGame, hosting: FrameHosting) => FrameSpec;
 
@@ -143,8 +146,8 @@ interface GameAdapter {
 ```
 
 - `PlayableGame` is the frame's fields (`FrameGame`), the checks' fields (`GameRequirements`), the
-  integration method, the SDK capabilities and the loading timeout. Later adapters add what they need
-  (`externalUrl`, runtime parameters, the memory hint).
+  integration method, the SDK capabilities, the loading timeout and the memory hint (`minMemoryMb`, added by
+  P2-FE-07). Later adapters add what they need (`externalUrl`, runtime parameters).
 - `AttachContext` gives the game, the frame element, the `FrameSpec` it was built from and the page's
   window. Messages are expected from the origin of the spec's `src`, so the same rule covers the game
   domain, an external site and the preview host.
@@ -159,7 +162,7 @@ interface GameAdapter {
 | Adapter | Handles | How it knows the game is ready | Notes |
 |---|---|---|---|
 | `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK (its `sdk_hello` arrived before the iframe `load` event); otherwise the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
-| `unity-webgl` | Hosted Unity WebGL builds | Same as above | Adds Unity-specific checks: WebGL 2, enough memory hint, a warning on phones for large builds. Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
+| `unity-webgl` | Hosted Unity WebGL builds | Same as above (without the SDK, Unity's page is ready at `load` and Unity then shows its own loading bar) | Unity-specific checks (WebGL 2, WebAssembly) are in the shared checks; the adapter adds a warning on phones when the memory hint is at least 100 MB (`LARGE_UNITY_BUILD_MB`). Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
 | `external-iframe` | Games at a trusted external HTTPS URL | The iframe `load` event | Uses `externalUrl` instead of the game domain. The URL's domain must be on the allowed list (checked by the backend when saved). We never try to get around a site that forbids embedding; if the frame is blocked, the player shows the error state. |
 | `custom` | Games with a custom runtime configuration | Depends on configuration | Reads extra options from the game's runtime config: entry path, query parameters, special sandbox or allow tokens approved by an admin. |
 
@@ -256,6 +259,10 @@ Checks give a **reason code**; the wording lives in the player UI. The device li
 visitor is told before pressing Play.
 
 A failed check is recorded as "unsupported", not as a load failure, so error rates stay honest.
+
+An adapter can also give **warnings** (`adapter.warnings(game, environment)`, built in P2-FE-07): reason
+codes the idle screen shows, which never stop the game and are not check results. The only one so far is
+`large-build-on-phone`, from the Unity adapter.
 
 ## 8. Fullscreen and orientation
 

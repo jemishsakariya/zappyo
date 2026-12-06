@@ -22,6 +22,7 @@ export const SAMPLE_GAME: PlayableGame = {
   requiresWebGL: false,
   capabilities: ['LIFECYCLE'],
   loadingTimeoutSeconds: 60,
+  minMemoryMb: null,
 };
 
 export const PRODUCTION: FrameHosting = {

@@ -1,5 +1,6 @@
 export * from './adapters/adapter-names.js';
 export * from './adapters/hosted-html5.adapter.js';
+export * from './adapters/unity-webgl.adapter.js';
 export * from './checks/checks.js';
 export * from './checks/environment.js';
 export * from './frame/frame-builder.js';
@@ -7,4 +8,4 @@ export * from './messaging/host-messenger.js';
 export * from './messaging/rate-limiter.js';
 export * from './player/player-machine.js';
 export * from './registry.js';
-export type * from './types.js';
+export * from './types.js';

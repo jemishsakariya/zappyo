@@ -89,6 +89,15 @@ describe('hostedHtml5Adapter', () => {
     expect(hostedHtml5Adapter.buildFrame(SAMPLE_GAME, PRODUCTION)).toEqual(SPEC);
   });
 
+  it('gives no warnings, even for a large build on a phone', () => {
+    expect(
+      hostedHtml5Adapter.warnings(
+        { ...SAMPLE_GAME, minMemoryMb: 4_000 },
+        { ...DESKTOP, deviceType: 'PHONE' },
+      ),
+    ).toEqual([]);
+  });
+
   it('is the shared attach function', () => {
     expect(hostedHtml5Adapter.attach).toBe(attachFrame);
   });
