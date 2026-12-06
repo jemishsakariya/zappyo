@@ -142,7 +142,7 @@ important phase: it delivers the core promise of the platform.
     **Plan change:** the worker's `/health/ready` and `pnpm docker:smoke` get ClamAV with P2-BE-13, when
     the worker first uses it; scan size limits (`StreamMaxLength` and the like) are set there too.
 
-- [ ] **P2-PL-04 — Automated header test for game files**
+- [x] **P2-PL-04 — Automated header test for game files**
   - **Do:** Write a test that uploads small sample files of every type in the game header table (`.wasm`,
     `.wasm.br`, `.wasm.gz`, `.js.br`, `.data.gz`, `.unityweb`, and so on) and asserts the served
     `Content-Type`, `Content-Encoding`, cache headers and that nothing is compressed twice.
@@ -151,6 +151,19 @@ important phase: it delivers the core promise of the platform.
   - **Done when:** the test passes locally and in CI, and is written so it can later run against staging
     and production.
   - **Tests:** this step is the test.
+  - **Built (2026-12-06):** the expected headers are data, `gameHeaderSamples()` in `@zappyo/test-fixtures`:
+    22 small files (`.js`, `.mjs`, `.json`, `.css`, `.png`, `.svg`, `.wasm`, `.data`, `.unityweb`, `.pck`,
+    `.bundle`, an unknown extension, and real Brotli and gzip versions of `.wasm`, `.framework.js`,
+    `.data`, `.symbols.json`, `.wasm.unityweb`, `.data.unityweb`), each with its `Content-Type`,
+    `Content-Encoding` and `Cache-Control`. The fixture `game-header-samples.zip` holds them all plus the
+    minimal game. `infrastructure/proxy/test/game-headers.integration.test.ts` puts them in Garage and
+    fetches each through the `proxy` service on 8080, checking the three headers and nosniff, and that the
+    body arrives byte for byte as stored whether the browser accepts `gzip, deflate, br` or `identity`
+    (nothing compressed twice or decompressed). With `GAME_HEADERS_TEST_BASE_URL` set to a published copy
+    of `game-header-samples.zip` it runs against staging or production instead, uploading nothing (P8-PL-04).
+    44 tests pass locally; turning on Nginx compression makes 20 of them fail. Two new fixture self-checks
+    prove the samples are real Brotli and gzip and sit in the ZIP without a repeated path. Also fixed: deployment.md
+    listed `application/javascript` for `*.js.br`; the pipeline doc's `text/javascript` is the rule.
 
 - [ ] **P2-PL-05 — End-to-end scenarios for game management**
   - **Do:** Write Playwright scenarios 2–7, 9–11, 13–15, 21 and 22 from
@@ -225,3 +238,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-06 | **Reviewed at phase start (P2-PL-01).** Every decision this phase uses is `Accepted` (0014, 0015, 0016, BE-0004, BE-0005, BE-0007, AD-0005, AD-0006, FE-0004). Changes: previews carry their token in the URL path instead of a cookie (BE-0007 updated: locally, and in production once the Public Suffix List entry lands, the preview host is a different site from the admin panel, so a cookie inside the admin's iframe would be blocked); P2-PL-03 also serves media and sets the quarantine bucket's CORS; P2-PL-02 makes the bad archives and a minimal build itself, writes EICAR at test time, and takes the Phaser and HTML5 games from P2-FE-12, so only Unity, Godot and Construct wait for the owner. Browser uploads need a storage address browsers can reach (`STORAGE_PUBLIC_ENDPOINT`, P2-BE-05) and an upload host in production (P8-PL-04). |
 | 2026-12-06 | P2-PL-02 built: generated fixtures in the `@zappyo/test-fixtures` package with self-check tests. Added fixtures beyond the list: `evil-drive-letter.zip`, `evil-duplicate-paths-case.zip`, `html5-with-os-leftovers.zip`, `folder-upload`. Settled codes the list left open: `evil-lying-sizes.zip` → `ZIP_BOMB_SUSPECTED` at `EXTRACT`, `evil-nested-zip-only.zip` → `UNSAFE_FILE_TYPE` at `ARCHIVE_CHECK`. |
 | 2026-12-06 | P2-PL-03 built: ClamAV and the local proxy in Compose, website access and quarantine CORS in the storage bootstrap, setup waits for ClamAV. New decision 0021 (the proxy reads files through Garage's web endpoint). The worker's readiness check and the image smoke test get ClamAV with P2-BE-13. |
+| 2026-12-06 | P2-PL-04 built: the game header table is data in `@zappyo/test-fixtures` (`gameHeaderSamples()`), checked through the proxy by `infrastructure/proxy/test/game-headers.integration.test.ts`, which can also run against staging and production. P2-BE-16 tests its header function against the same table. |

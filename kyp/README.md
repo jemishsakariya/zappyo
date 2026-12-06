@@ -17,7 +17,8 @@ to build next. Code and `kyp` must always tell the same story.
 > branch rule so a red CI check blocks a merge. **Phase 2 — Universal Game Management is in progress**
 > (started 2026-12-06, [plan](./plans/phase-2-game-management.md)): the plans are reviewed (P2-PL-01), the
 > test fixtures are generated (P2-PL-02), and ClamAV and the local proxy for game hosts, previews and media
-> run in Compose (P2-PL-03); next is the automated header test for game files (P2-PL-04).
+> run in Compose (P2-PL-03), with an automated test of the headers every kind of game file is served with
+> (P2-PL-04). Next are the backend, website and admin steps of the phase.
 
 ---
 

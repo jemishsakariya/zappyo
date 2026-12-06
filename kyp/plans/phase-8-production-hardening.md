@@ -88,7 +88,9 @@ the launch checklist is complete.
   - **Where:** `docker-compose.prod.yml`, `infrastructure/proxy/`.
   - **Depends on:** P8-PL-03.
   - **Done when:** the stack runs on staging and every host type answers correctly.
-  - **Tests:** the automated header test from Phase 2 run against staging; a security-header check for each
+  - **Tests:** the automated header test from Phase 2 run against staging (publish
+    `game-header-samples.zip`, then run `infrastructure/proxy/test/game-headers.integration.test.ts` with
+    `GAME_HEADERS_TEST_BASE_URL` set to its build folder); a security-header check for each
     host type; PostgreSQL, Redis and Garage unreachable from outside the server.
 
 - [ ] **P8-PL-05 — Cloudflare configuration**
@@ -227,3 +229,4 @@ the launch checklist is complete.
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: games under `play.zappyo.games` (decision 0016) — certificate, protection tests and the Public Suffix List application added; the professional legal review is decided and booked in P8-PL-02. |
 | 2026-12-05 | P8-PL-11 also adds the nightly CI run and the website's own tests on the other browsers (found missing in the Phase 1 review, P1-PL-11). |
 | 2026-12-06 | P8-PL-04 also sets up the upload host for browser uploads (found in the Phase 2 review, P2-PL-01). |
+| 2026-12-06 | P8-PL-04's header test is the one built in P2-PL-04; how to point it at staging is in its test step. |

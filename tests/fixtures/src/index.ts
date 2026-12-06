@@ -25,6 +25,12 @@ export {
   minimalGameFiles,
   solidColourPng,
 } from './content.js';
+export {
+  gameHeaderSamples,
+  IMMUTABLE_CACHE,
+  PRECOMPRESSED_CACHE,
+  type GameHeaderSample,
+} from './header-samples.js';
 export { fixtureBytes, fixturePath, GENERATED_FOLDER, writeAllFixtures } from './generate.js';
 export { readZipDirectory, readZipEntry, type ZipDirectoryEntry } from './read-zip.js';
 export { createZip, type ZipEntry } from './zip-writer.js';

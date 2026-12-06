@@ -3,6 +3,7 @@
  * (kyp/backend/testing.md section 3, kyp/backend/game-pipeline.md sections 5–7).
  */
 import { eicarTestFile, fakeWindowsExecutable, minimalGameFiles } from './content.js';
+import { gameHeaderSamples } from './header-samples.js';
 import { createZip, type ZipEntry } from './zip-writer.js';
 
 /** The error codes a build can end with (kyp/backend/game-pipeline.md section 14). */
@@ -105,6 +106,20 @@ export const FIXTURES = {
       minimalGameWith(
         { path: '__MACOSX/._index.html', data: Buffer.alloc(82) },
         { path: '.DS_Store', data: Buffer.alloc(64) },
+      ),
+  },
+  'game-header-samples.zip': {
+    description:
+      'The minimal game plus one sample of every file type in the game header table, pre-compressed ones included (P2-PL-04).',
+    expected: READY,
+    kind: 'zip',
+    entries: () =>
+      minimalGameWith(
+        ...gameHeaderSamples().map((sample) => ({
+          path: sample.path,
+          data: sample.data,
+          method: 'store' as const,
+        })),
       ),
   },
   'folder-upload': {

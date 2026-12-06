@@ -87,6 +87,7 @@ fixture has the property it exists for.
 | `html5-minimal.zip` | `index.html` + one script + one image. The fastest happy path. |
 | `html5-nested-root.zip` | Everything inside one top-level folder |
 | `html5-no-index.zip` | Two HTML files, no `index.html` → `FAILED` — `ENTRY_POINT_NOT_FOUND`; the admin chooses one |
+| `game-header-samples.zip` | The minimal game plus one sample of every file type in the header table, real Brotli and gzip files included (`gameHeaderSamples()`, P2-PL-04) |
 | `html5-with-os-leftovers.zip` | The minimal game plus `__MACOSX/` and `.DS_Store`, which are skipped silently |
 | `phaser-sample.zip` | A tiny Phaser game |
 | `unity-brotli.zip`, `unity-gzip.zip`, `unity-uncompressed.zip`, `unity-fallback.zip` | Real small Unity WebGL exports in each compression mode |

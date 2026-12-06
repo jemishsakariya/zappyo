@@ -99,7 +99,7 @@ The proxy does five jobs:
    | `*.wasm` | `application/wasm` | — |
    | `*.wasm.br`, `*.wasm.unityweb` (Brotli) | `application/wasm` | `br` |
    | `*.wasm.gz` | `application/wasm` | `gzip` |
-   | `*.js.br` / `*.js.gz` | `application/javascript` | `br` / `gzip` |
+   | `*.js.br` / `*.js.gz` | `text/javascript` | `br` / `gzip` |
    | `*.data.br` / `*.data.gz` | `application/octet-stream` | `br` / `gzip` |
    | `*.data`, `*.unityweb` (uncompressed) | `application/octet-stream` | — |
 
@@ -114,7 +114,8 @@ The proxy does five jobs:
    paths are for calls between our own containers only.
 
 The proxy is Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)). The header table above
-is covered by an automated test. The local configuration in `infrastructure/proxy/` already does points 2
+is covered by an automated test (`infrastructure/proxy/test/game-headers.integration.test.ts`, P2-PL-04,
+which can also run against staging and production). The local configuration in `infrastructure/proxy/` already does points 2
 to 5 for game hosts, preview hosts and media, reading files through Garage's web endpoint
 ([decision 0021](./decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)); P8-PL-04 builds the
 production configuration from it.

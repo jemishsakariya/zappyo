@@ -206,6 +206,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** unit — every row of the header tables in [../game-pipeline.md](../game-pipeline.md) section
     10; unknown extension is `application/octet-stream`; HTML gets the short cache lifetime; isolated builds
     get the isolation headers.
+  - **Plan change (P2-PL-04):** the header table also exists as data, `gameHeaderSamples()` in
+    `@zappyo/test-fixtures`, which the proxy's header test serves. The unit test checks the function
+    against every sample, so the worker and the proxy test can never expect different headers.
 
 ### The processing job
 
@@ -371,3 +374,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The paths fit the code: new jobs are `defineJob` definitions registered in `apps/worker/src/jobs.ts`, in folders beside `maintenance/`; settings groups go in `packages/validation/src/settings/`. The coverage line in the definition of done now names the config files that enforce it. The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-BE-05: the `uploads` settings group goes in `settings.schemas.ts` (one file holds every group); signed URLs use the new `STORAGE_PUBLIC_ENDPOINT`; parts stay under Cloudflare's request size limit. P2-BE-10 records the ZIP library in a decision (none is in tech-stack.md). P2-BE-19 carries the preview token in the URL path (BE-0007 updated). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so P2-BE-26 waits for the owner only for Unity, Godot and Construct. |
 | 2026-12-06 | P2-PL-03 built. P2-BE-13 also adds ClamAV to the worker's readiness check and the image smoke test, and sets clamd's size limits. P2-BE-19 follows the proxy's check contract in `infrastructure/proxy/README.md`. |
+| 2026-12-06 | P2-PL-04 built. P2-BE-16 checks its header function against `gameHeaderSamples()` from `@zappyo/test-fixtures`, the same table the proxy's header test uses. |

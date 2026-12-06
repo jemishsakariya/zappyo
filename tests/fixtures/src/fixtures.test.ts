@@ -5,13 +5,14 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { crc32, inflateRawSync } from 'node:zlib';
+import { brotliDecompressSync, crc32, gunzipSync, inflateRawSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
 import { FIXTURE_NAMES, FIXTURES, type FixtureName } from './catalogue.js';
 import { EICAR_SHA256, eicarTestFile } from './content.js';
 import { fixtureBytes, fixturePath, GENERATED_FOLDER } from './generate.js';
+import { gameHeaderSamples } from './header-samples.js';
 import { readZipDirectory, readZipEntry, type ZipDirectoryEntry } from './read-zip.js';
 
 const SYMLINK_TYPE = 0o120000;
@@ -49,6 +50,7 @@ describe('the catalogue', () => {
         'html5-minimal.zip',
         'html5-nested-root.zip',
         'html5-no-index.zip',
+        'game-header-samples.zip',
         'folder-upload',
         'evil-path-traversal.zip',
         'evil-absolute-path.zip',
@@ -124,6 +126,36 @@ describe('the good builds', () => {
       .filter((path) => statSync(join(root, path)).isFile())
       .sort();
     expect(files).toEqual(['img/logo.png', 'index.html', 'js/game.js']);
+  });
+});
+
+describe('the game header samples', () => {
+  it('have one entry per path, and pre-compressed samples hold real Brotli or gzip data', () => {
+    const samples = gameHeaderSamples();
+    expect(new Set(samples.map((sample) => sample.path)).size).toBe(samples.length);
+    for (const sample of samples) {
+      if (sample.contentEncoding === 'br') {
+        expect(brotliDecompressSync(sample.data).length, sample.path).toBeGreaterThan(0);
+      } else if (sample.contentEncoding === 'gzip') {
+        expect(gunzipSync(sample.data).length, sample.path).toBeGreaterThan(0);
+      }
+      expect(sample.cacheControl.includes('no-transform'), sample.path).toBe(
+        sample.contentEncoding !== undefined,
+      );
+    }
+  });
+
+  it('are all inside game-header-samples.zip, byte for byte, next to an index.html', () => {
+    const paths = pathsOf('game-header-samples.zip');
+    expect(paths).toContain('index.html');
+    // A repeated path would make the pipeline reject the archive.
+    expect(new Set(paths.map((path) => path.toLowerCase())).size).toBe(paths.length);
+    for (const sample of gameHeaderSamples()) {
+      expect(
+        contentOf('game-header-samples.zip', sample.path).equals(sample.data),
+        sample.path,
+      ).toBe(true);
+    }
   });
 });
 

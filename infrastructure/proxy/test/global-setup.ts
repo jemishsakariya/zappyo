@@ -1,6 +1,7 @@
 /**
  * Runs once before the proxy integration tests: hands the storage variables and the internal secret from
- * the environment (or `.env`) to the tests (`inject('proxyTestEnv')`).
+ * the environment (or `.env`) to the tests (`inject('proxyTestEnv')`), and the optional address of a
+ * published header-sample build (`GAME_HEADERS_TEST_BASE_URL`, see game-headers.integration.test.ts).
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,8 @@ import type { TestProject } from 'vitest/node';
 declare module 'vitest' {
   export interface ProvidedContext {
     proxyTestEnv: Record<string, string>;
+    /** Set to check a published copy of game-header-samples.zip instead of the local proxy (P2-PL-04). */
+    gameHeadersBaseUrl: string | undefined;
   }
 }
 
@@ -27,4 +30,6 @@ export function setup({ provide }: TestProject): void {
     }
   }
   provide('proxyTestEnv', proxyTestEnv);
+  const baseUrl = process.env.GAME_HEADERS_TEST_BASE_URL;
+  provide('gameHeadersBaseUrl', baseUrl === undefined || baseUrl === '' ? undefined : baseUrl);
 }

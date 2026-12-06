@@ -13,6 +13,7 @@
     "@types/node": "catalog:",
     "@zappyo/config": "workspace:*",
     "@zappyo/storage": "workspace:*",
+    "@zappyo/test-fixtures": "workspace:*",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
