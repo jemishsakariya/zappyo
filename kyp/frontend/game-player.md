@@ -210,13 +210,22 @@ attributes and the response headers both have to allow a feature for it to work.
 
 Run in the `checking` state. They are plain functions in `packages/game-adapters/src/checks`.
 
-| Check | Fails when | Result |
+They run in this order and the first that fails decides (`runChecks`):
+
+| Check | Fails when | Result (reason code) |
 |---|---|---|
-| Device | The device type is not in `supportedDevices`, or the game needs a keyboard and the device has none | `unsupported` with the reason |
-| WebGL | `requiresWebGL` and the browser cannot create a WebGL context (WebGL 2 for Unity) | `unsupported` |
-| WebAssembly | The engine needs it and the browser lacks it | `unsupported` |
-| Orientation | The game wants landscape and the phone is in portrait (or the reverse) | `rotate` |
-| Online | The browser reports it is offline | `error` with "Check your connection" |
+| Device | The device type is not in `supportedDevices` | `unsupported` (`device-not-supported`) |
+| Keyboard | The game needs a keyboard and the device has none | `unsupported` (`needs-keyboard`) |
+| WebGL | Unity: the browser has no WebGL 2, whatever `requiresWebGL` says. Other games: `requiresWebGL` and no WebGL at all | `unsupported` (`no-webgl2` / `no-webgl`) |
+| WebAssembly | Unity or Godot, and the browser has no WebAssembly | `unsupported` (`no-webassembly`) |
+| Online | The browser reports it is offline | `unsupported` (`offline`): the player says "Check your connection" and offers Try again, which starts the player again from `idle` |
+| Orientation | A phone, and the game wants landscape while it is held in portrait (or the reverse). A tablet or a desktop window plays letterboxed | `rotate` |
+
+What the checks know about the browser comes from `detectEnvironment(window)`: a device with only touch
+(coarse) pointers is a phone, or a tablet when the shorter side of its screen is at least 600 CSS pixels;
+any mouse or trackpad (fine pointer) makes it a desktop. Browsers cannot tell whether a keyboard is
+attached, so only a desktop is taken to have one. WebGL is tried on a canvas that is never added to the
+page, and the context is freed at once.
 
 Checks give a **reason code**; the wording lives in the player UI. The device line on the idle screen
 ("Desktop, tablet and phone" / "Desktop only · keyboard required") is built from the same data, so the

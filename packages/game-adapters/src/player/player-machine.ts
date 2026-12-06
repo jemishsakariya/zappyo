@@ -5,6 +5,7 @@
  * machine what happened (`send`), draws the state it is in (`getSnapshot`) and passes its events to the
  * website and the admin preview (`subscribe`). A move the diagram does not have is ignored.
  */
+import type { UnsupportedReason } from '../checks/checks.js';
 
 export const PLAYER_STATES = [
   'idle',
@@ -25,8 +26,7 @@ export type PlayerErrorReason = 'frame-failed' | 'game-error';
 export type PlayerInput =
   | { type: 'PLAY' }
   | { type: 'CHECKS_PASSED' }
-  /** `reason` is the reason code of the failed check (P2-FE-03). */
-  | { type: 'CHECKS_FAILED'; reason: string }
+  | { type: 'CHECKS_FAILED'; reason: UnsupportedReason }
   | { type: 'ROTATE_NEEDED' }
   | { type: 'ROTATED' }
   | { type: 'READY' }
@@ -62,7 +62,7 @@ export interface PlayerSnapshot {
   /** How many more times Retry works. Back to the maximum once the game is ready. */
   readonly retriesLeft: number;
   /** The check's reason code in `unsupported`, the `PlayerErrorReason` in `error`; otherwise `null`. */
-  readonly reason: string | null;
+  readonly reason: UnsupportedReason | PlayerErrorReason | null;
 }
 
 /**
@@ -71,7 +71,7 @@ export interface PlayerSnapshot {
  */
 export type PlayerEvent =
   | { type: 'play-click' }
-  | { type: 'unsupported'; reason: string }
+  | { type: 'unsupported'; reason: UnsupportedReason }
   | { type: 'rotate-needed' }
   | { type: 'rotated' }
   | { type: 'load-start'; loadCount: number; cause: 'play' | 'retry' | 'restart' }

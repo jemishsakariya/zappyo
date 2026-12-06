@@ -29,5 +29,8 @@
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@zappyo/validation": "workspace:*"
   }
 }

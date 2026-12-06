@@ -55,7 +55,8 @@ to build next. Code and `kyp` must always tell the same story.
 > they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01). The
 > player's states (waiting, checking, loading, playing, timed out, failed, unsupported, rotate) and the only
 > moves between them are plain tested code, with the loading timeout and the limit of three retries
-> (P2-FE-02).
+> (P2-FE-02). Before anything loads, the player can say why a game cannot run here: wrong device, no
+> keyboard, no WebGL or WebAssembly, offline, or a phone held the wrong way (P2-FE-03).
 
 ---
 

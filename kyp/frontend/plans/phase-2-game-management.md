@@ -110,7 +110,7 @@ panel can reuse the same player for build preview.
     100% line and branch floor. Mutation check: 29 of 29 changes caught (three redundant guards found by
     an earlier run were removed).
 
-- [ ] **P2-FE-03 — Pre-load checks**
+- [x] **P2-FE-03 — Pre-load checks** — Built (2026-12-06)
   - **Do:** Write the device, keyboard, WebGL / WebGL 2, WebAssembly, orientation and online checks as
     functions that take an environment object and return a result with a reason code.
   - **Where:** `packages/game-adapters/src/checks/`.
@@ -121,7 +121,30 @@ panel can reuse the same player for build preview.
     passes.
   - **Plan change (P2-FE-02):** the state machine's `CHECKS_FAILED` input takes the reason as a plain
     string. Export the checks' reason codes as a union and narrow `PlayerInput` and `PlayerSnapshot.reason`
-    to it here.
+    to it here. (Done: both use `UnsupportedReason`.)
+  - **Built (2026-12-06):** `packages/game-adapters/src/checks/`. `checks.ts` has one function per check,
+    each taking the game's `GameRequirements` (engine, supported devices, keyboard, WebGL, orientation) and
+    a `BrowserEnvironment`, and answering `pass`, `unsupported` with a reason code (`UNSUPPORTED_REASONS`:
+    `device-not-supported`, `needs-keyboard`, `no-webgl`, `no-webgl2`, `no-webassembly`, `offline`) or
+    `rotate`. `runChecks` runs them in the order of `GAME_CHECKS` and returns the first that does not pass:
+    what cannot change on this device first, then being online, then the way the phone is held. Unity
+    always needs WebGL 2 and Unity and Godot always need WebAssembly, whatever the game's flags say; other
+    games need any WebGL only when `requiresWebGL`. Only a phone is asked to rotate. Being offline is
+    `unsupported` with `offline`, not `error`: the state diagram has no arrow from `checking` to `error`,
+    and section 7 counts a failed check as unsupported, not as a load failure (game-player.md section 7 now
+    says so). `environment.ts` has `detectEnvironment(window)`: a device with only coarse pointers is a
+    phone or a tablet by the shorter side of its screen (600 CSS pixels and up is a tablet), any fine
+    pointer makes it a desktop, and only a desktop is taken to have a keyboard; WebGL is tried on a canvas
+    that is never added to the page, WebGL 2 first, and the context is freed at once. The package now
+    imports types from `@zappyo/validation` (the folder-structure graph has the arrow).
+  - **Tests (built):** `checks.test.ts` and `environment.test.ts`, 26 unit tests: a supported game passes on
+    a desktop and a phone, and Unity passes with WebGL 2; desktop-only on a phone and a tablet; a keyboard
+    required without one; no WebGL, WebGL 1 enough for a WebGL game; Unity without WebGL 2 even when its
+    flag is off; WebAssembly for every engine; offline; a portrait phone for a landscape game and the
+    reverse return `rotate`, a tablet and a desktop window do not; the order of the checks; and
+    `detectEnvironment` with fake windows (desktop, phone, tablet, the 600-pixel line, touch screen with a
+    trackpad, each WebGL level, a browser that throws, a context that cannot be freed, no WebAssembly,
+    offline). `src/checks/` has a 100% line and branch floor. Mutation check: 26 of 26 changes caught.
 
 - [ ] **P2-FE-04 — Frame builder**
   - **Do:** Write the function that turns a playable game into a `FrameSpec`: URL
@@ -168,7 +191,8 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-01):** the capability list exists twice: `SDK_CAPABILITIES` in `@zappyo/game-sdk`
     (which may import no other package) and `SDK_CAPABILITIES` in `@zappyo/validation`. Add a unit test in
     `@zappyo/game-adapters` that the two lists are equal, and add the `game-adapters → validation` arrow to
-    the dependency graph in [../../folder-structure.md](../../folder-structure.md).
+    the dependency graph in [../../folder-structure.md](../../folder-structure.md). (P2-FE-03 added the
+    arrow and the dependency; the test is still due here.)
 
 - [ ] **P2-FE-07 — Unity WebGL adapter**
   - **Do:** Write the `unity-webgl` adapter: WebGL 2 and WebAssembly checks, a phone warning for very large
@@ -178,6 +202,9 @@ panel can reuse the same player for build preview.
   - **Done when:** a Unity game resolves to this adapter and its extra checks run.
   - **Tests:** unit — `canHandle` only for Unity; unsupported without WebGL 2; isolated mode adds the right
     `allow` entry.
+  - **Plan change (P2-FE-03):** the shared checks already refuse Unity without WebGL 2 or WebAssembly
+    (`checkWebGL`, `checkWebAssembly`), so this adapter's `checkSupport` calls `runChecks` and adds only the
+    phone warning for large builds. Keep the "unsupported without WebGL 2" test here, through the adapter.
 
 - [ ] **P2-FE-08 — External iframe adapter**
   - **Do:** Write the `external-iframe` adapter: uses `externalUrl`, requires HTTPS, expects the origin of
@@ -222,6 +249,12 @@ panel can reuse the same player for build preview.
     - The machine has no arrow for "no adapter found" (section 4, "The registry"). Resolve the adapter
       before Play and show the error screen without starting the machine, or add the arrow to the diagram
       and the machine here, with its test.
+    - Read the browser with `detectEnvironment(window)` and send the result of `runChecks`: `pass` →
+      `CHECKS_PASSED`, `unsupported` → `CHECKS_FAILED` with its reason, `rotate` → `ROTATE_NEEDED`; in
+      `rotate`, run the checks again when the orientation changes and send `ROTATED`.
+    - `offline` is an unsupported reason (P2-FE-03): show "Check your connection" with a Try again button
+      that starts a new player from `idle`, as `unsupported` has no way out.
+    - The device line on the idle screen comes from the same `GameRequirements` the checks read.
     - The machine ends a play session on restart, on error and on `dispose`. Section 12 also ends one when
       the page is hidden: decide here whether that disposes the player or needs a new input (and a diagram
       change).
@@ -363,3 +396,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-01 built: `@zappyo/game-sdk` with the version 1 message schemas, `parseMessage`, `createMessage` and the capability map, on `zod/mini` (FE-0015). Notes added to P2-FE-05 (the host keeps origin, source, session value, capability and rate limit), P2-FE-06 (test that the two capability lists match) and P2-FE-11 (use the shared functions; measure the script with `zod/mini` inside). |
 | 2026-12-06 | P2-FE-01: `@zappyo/game-sdk` now compiles with the `DOM` library; its first CI build failed without it. getting-started.md says to run `pnpm build` after adding a package or changing a `tsconfig`. |
 | 2026-12-06 | P2-FE-02 built: `@zappyo/game-adapters` with the player state machine. Notes added to P2-FE-03 (narrow the reason code) and P2-FE-10 (how to run the machine, the iframe exists while loading, no-adapter and page-hidden cases). |
+| 2026-12-06 | P2-FE-03 built: the pre-load checks and `detectEnvironment`. Offline is an `unsupported` reason, not an `error` (game-player.md section 7 changed to match the state diagram). `game-adapters` imports types from `validation`. Notes added to P2-FE-06 (the arrow exists), P2-FE-07 (the shared checks cover WebGL 2 and WebAssembly) and P2-FE-10 (how to run the checks; the offline screen). |
