@@ -243,6 +243,16 @@ export interface GamesRepository {
     categoryIds: readonly string[],
     tagIds: readonly string[],
   ): Promise<void>;
+  /** The ids, from those given, of games that are not in the bin. */
+  existingGameIds(database: Database, gameIds: readonly string[]): Promise<string[]>;
+  /** One manual-order save at a time, so two saves cannot interleave. */
+  lockOrder(transaction: Transaction): Promise<void>;
+  /**
+   * The manual order: the listed games take `sort_order` 0, 1, 2… in list order and every other game
+   * (also in the bin) takes the next number, so it comes after them. Rows that already hold their number
+   * are not written. `updated_at` is left alone: the order is not part of the edit form.
+   */
+  setSortOrders(transaction: Transaction, orderedGameIds: readonly string[]): Promise<void>;
   setPublication(
     transaction: Transaction,
     gameId: string,
@@ -445,6 +455,29 @@ export function createGamesRepository(): GamesRepository {
           )
           WHERE t.id = ANY(${[...tagIds]}::uuid[])`;
       }
+    },
+
+    async existingGameIds(database, gameIds) {
+      const rows = await database.game.findMany({
+        where: { id: { in: [...gameIds] }, deletedAt: null },
+        select: { id: true },
+      });
+      return rows.map((row) => row.id);
+    },
+
+    async lockOrder(transaction) {
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('zappyo:games-order'))`;
+    },
+
+    async setSortOrders(transaction, orderedGameIds) {
+      const ids = [...orderedGameIds];
+      await transaction.$executeRaw`
+        UPDATE games g SET sort_order = (o.position - 1)::int
+        FROM unnest(${ids}::uuid[]) WITH ORDINALITY AS o(id, position)
+        WHERE g.id = o.id AND g.sort_order <> (o.position - 1)::int`;
+      await transaction.$executeRaw`
+        UPDATE games SET sort_order = ${ids.length}
+        WHERE sort_order <> ${ids.length} AND NOT (id = ANY(${ids}::uuid[]))`;
     },
 
     async setPublication(transaction, gameId, change, now) {

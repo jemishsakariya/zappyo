@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkContract, type ContractCase } from '../../test/contract-checks.js';
 import {
   BulkGamesBodySchema,
+  BulkGamesResultSchema,
   CreateGameBodySchema,
   DisableGameBodySchema,
   ListGamesQuerySchema,
@@ -131,6 +132,27 @@ describe('game contracts', () => {
     expect(BulkGamesBodySchema.safeParse({ action: 'DELETE', gameIds: tooMany }).success).toBe(
       false,
     );
+  });
+
+  it('answers a bulk request per game, with a known error code and its details', () => {
+    const refused = {
+      gameId: ID_A,
+      isSuccess: false,
+      error: {
+        code: 'GAME_NOT_READY',
+        message: 'This game is not ready to publish.',
+        details: { isReady: false, missing: ['icon'] },
+      },
+    };
+    expect(BulkGamesResultSchema.parse({ data: [refused] }).data[0]?.error?.details).toEqual({
+      isReady: false,
+      missing: ['icon'],
+    });
+    expect(
+      BulkGamesResultSchema.safeParse({
+        data: [{ ...refused, error: { code: 'NOT_A_CODE', message: 'No.' } }],
+      }).success,
+    ).toBe(false);
   });
 
   it('lists with allowlisted filters and sorts', () => {

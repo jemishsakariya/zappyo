@@ -55,6 +55,12 @@ What we **do** replace:
   The buckets are shared by every file while each has its own database, so a test never runs a job that
   sweeps a whole bucket: it would delete the files of other files' rows, which its database does not know.
   `cleanup-upload-sessions` is tested in its parts, on the file's own sessions (P2-BE-23).
+- Only one run of a package's integration suite at a time: each run's global setup rebuilds the template
+  database, and a second run started meanwhile makes the first one's new files fail with "table does not
+  exist".
+- To prove that a failure half-way through a write leaves nothing behind, a test may add a PostgreSQL trigger
+  to its own private database that raises for one row (for example on `audit_logs`, the last write of a
+  change) and drop it in `finally` (`games-bulk.routes.integration.test.ts`, P2-BE-24).
 - `buildTestApp()` captures the jobs the app adds in `testApp.jobs` (`{ name, payload }`), so a test checks
   what was queued without Redis queues; pass `jobs` to use another producer.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.

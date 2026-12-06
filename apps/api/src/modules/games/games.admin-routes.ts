@@ -1,12 +1,14 @@
 /**
  * Admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games): the table, create, the edit
  * form, the bin, duplicate, media roles, runtime configuration and publication. HTTP only: the rules are
- * in the service (the external URL in `external-source.service.ts`). Builds are the game-builds module;
- * bulk actions and manual order are added by later steps.
+ * in the service (the external URL in `external-source.service.ts`), bulk actions in
+ * `games-bulk.service.ts`. Builds are the game-builds module.
  */
 import {
   AdminGameListItemSchema,
   AdminGameSchema,
+  BulkGamesBodySchema,
+  BulkGamesResultSchema,
   CreateGameBodySchema,
   dataOf,
   DisableGameBodySchema,
@@ -16,6 +18,7 @@ import {
   GameParamsSchema,
   listOf,
   ListGamesQuerySchema,
+  OrderGamesBodySchema,
   PutExternalSourceBodySchema,
   PutGameMediaBodySchema,
   PublishCheckSchema,
@@ -29,6 +32,7 @@ import { requireAdminSession } from '../../common/auth/permission-guard.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import { requestContextOf } from '../../common/http/request-context.js';
 import type { ExternalSourceService } from './external-source.service.js';
+import type { GamesBulkService } from './games-bulk.service.js';
 import type { GamesService } from './games.service.js';
 
 const TAGS = ['games'];
@@ -71,11 +75,12 @@ const STATUS_ROUTES = [
 export interface GamesRouteDependencies {
   service: GamesService;
   externalSource: Pick<ExternalSourceService, 'put'>;
+  bulk: GamesBulkService;
 }
 
 export function registerGamesRoutes(
   app: ZappyoApp,
-  { service, externalSource }: GamesRouteDependencies,
+  { service, externalSource, bulk }: GamesRouteDependencies,
 ): void {
   app.get('/v1/admin/games', {
     config: { permission: 'games.view' },
@@ -103,6 +108,34 @@ export function registerGamesRoutes(
         requestContextOf(request),
       );
       return reply.code(201).send({ data: game });
+    },
+  });
+
+  app.post('/v1/admin/games/bulk', {
+    // Each action needs its own permission; the service checks it before touching any game.
+    config: { permission: 'authenticated' },
+    schema: {
+      summary:
+        'Publish, hide, archive, delete or set the category of many games (a result per game)',
+      tags: TAGS,
+      body: BulkGamesBodySchema,
+      response: { 200: BulkGamesResultSchema },
+    },
+    handler: async (request) => ({
+      data: await bulk.run(requireAdminSession(request), request.body, requestContextOf(request)),
+    }),
+  });
+
+  app.put('/v1/admin/games/order', {
+    config: { permission: 'games.edit' },
+    schema: {
+      summary: 'Save the manual order: these games first, in this order, then every other game',
+      tags: TAGS,
+      body: OrderGamesBodySchema,
+    },
+    handler: async (request, reply) => {
+      await service.reorder(requireAdminSession(request), request.body, requestContextOf(request));
+      return reply.code(204).send();
     },
   });
 

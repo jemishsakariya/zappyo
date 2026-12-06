@@ -56,6 +56,7 @@ export const AUDIT_ACTIONS = [
   'games.deleted',
   'games.restored',
   'games.duplicated',
+  'games.reordered',
   'games.media_updated',
   'games.runtime_config_updated',
   'games.submitted_for_review',

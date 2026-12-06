@@ -1,7 +1,7 @@
 /**
  * Games: create, read, list, edit, delete and restore, duplicate, media roles and runtime configuration
  * (kyp/backend/api-design.md, games), and publication. The external URL is `external-source.service.ts`;
- * builds are the game-builds module; bulk actions and manual order are later steps.
+ * builds are the game-builds module; bulk actions are `games-bulk.service.ts`.
  *
  * Rules:
  * - A new game is a `DRAFT` with a permanent random `gameKey` (decision 0013) and a slug from its title.
@@ -25,6 +25,10 @@
  *   cached game-origin answer after the commit, so its pages follow at once.
  * - Every save of the runtime configuration queues `apply-build-headers` for each build with files, which
  *   brings the stored headers in line with the isolation setting (P2-BE-23).
+ * - "Set category" (a bulk action, P2-BE-24) adds a category to a game and makes it the primary one, under
+ *   the game row lock, keeping to the 10-category limit (`422 BUSINESS_RULE_FAILED` past it).
+ * - The manual order (P2-BE-24) ranks the listed games first, in list order; every other game comes after
+ *   them. One save at a time; it does not move any game's `updatedAt`.
  */
 import {
   isUniqueConstraintError,
@@ -39,6 +43,7 @@ import {
   APPLY_BUILD_HEADERS,
   DISABLE_GAME_ORIGIN,
   GAME_SORT_FIELDS,
+  MAX_CATEGORIES_PER_GAME,
   MULTI_ASSET_GAME_MEDIA_ROLES,
   parseSort,
   type AdminGame,
@@ -46,6 +51,7 @@ import {
   type CreateGameBody,
   type GameMediaItem,
   type ListGamesQuery,
+  type OrderGamesBody,
   type PutGameMediaBody,
   type GameStatus,
   type PublishCheck,
@@ -153,6 +159,15 @@ export interface GamesService {
     body: PutRuntimeConfigBody,
     context: RequestContext,
   ): Promise<RuntimeConfig>;
+  /** Adds the category to the game (if it is not there) and makes it the primary category. */
+  setPrimaryCategory(
+    actor: AdminSessionContext,
+    gameId: string,
+    categoryId: string,
+    context: RequestContext,
+  ): Promise<void>;
+  /** Saves the manual order: the listed games first, in list order, then every other game. */
+  reorder(actor: AdminSessionContext, body: OrderGamesBody, context: RequestContext): Promise<void>;
 }
 
 export interface GamesServiceDependencies {
@@ -774,6 +789,80 @@ export function createGamesService({
         return game.gameKey;
       });
       await refreshGameOrigin(gameKey);
+    },
+
+    async setPrimaryCategory(actor, gameId, categoryId, context) {
+      await runInTransaction(database, async (transaction) => {
+        const before = await lockAndLoad(transaction, gameId);
+        if (before.primaryCategoryId === categoryId) {
+          return;
+        }
+        const oldCategoryIds = before.categories.map((link) => link.category.id);
+        const isNewCategory = !oldCategoryIds.includes(categoryId);
+        if (isNewCategory && oldCategoryIds.length >= MAX_CATEGORIES_PER_GAME) {
+          throw new BusinessRuleError(
+            'BUSINESS_RULE_FAILED',
+            `This game already has ${MAX_CATEGORIES_PER_GAME} categories. Remove one first.`,
+            { maxCategories: MAX_CATEGORIES_PER_GAME },
+          );
+        }
+        await requireExisting('categories', [categoryId], transaction);
+        const now = clock.now();
+        await repository.update(
+          transaction,
+          gameId,
+          { primaryCategoryId: categoryId },
+          before.updatedAt,
+          now,
+        );
+        if (isNewCategory) {
+          await repository.replaceCategories(transaction, gameId, [...oldCategoryIds, categoryId]);
+          if (before.status === 'PUBLISHED') {
+            await repository.recountCatalogue(transaction, [categoryId], []);
+          }
+        }
+        const after = await loadGame(transaction, gameId);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'games.updated',
+            entityType: 'game',
+            entityId: gameId,
+            summary: `Changed game ${after.title}`,
+            details: changedOnly(auditSnapshot(before), auditSnapshot(after)),
+            context,
+          },
+          transaction,
+        );
+      });
+    },
+
+    async reorder(actor, { orderedGameIds }, context) {
+      await runInTransaction(database, async (transaction) => {
+        await repository.lockOrder(transaction);
+        const found = await repository.existingGameIds(transaction, orderedGameIds);
+        const missing = orderedGameIds.filter((id) => !found.includes(id));
+        if (missing.length > 0) {
+          throw new ValidationError(
+            'VALIDATION_ERROR',
+            'Some games do not exist or are in the bin.',
+            { orderedGameIds: missing },
+          );
+        }
+        await repository.setSortOrders(transaction, orderedGameIds);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'games.reordered',
+            entityType: 'game',
+            entityId: null,
+            summary: `Changed the manual order of games (${orderedGameIds.length} placed first)`,
+            details: { orderedGameIds },
+            context,
+          },
+          transaction,
+        );
+      });
     },
 
     async restore(actor, gameId, context) {

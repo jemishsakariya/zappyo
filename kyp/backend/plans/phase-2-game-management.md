@@ -900,7 +900,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
       retention tests now make the live build one of the newest and check that the purge never picks the
       binned games' builds.
 
-- [ ] **P2-BE-24 — Bulk actions and manual order**
+- [x] **P2-BE-24 — Bulk actions and manual order** — Built (2026-12-06)
   - **Do:** `POST /v1/admin/games/bulk` (each action checks its own permission and rules per game, returns
     per-game results) and `PUT /v1/admin/games/order`.
   - **Where:** `apps/api/src/modules/games/`.
@@ -912,6 +912,52 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-21):** `PUBLISH`, `UNPUBLISH` and `ARCHIVE` run `changeStatus` per game, each in its
     own transaction, so a game's `422 GAME_NOT_READY` (with its `missing` list) or `409` is that game's
     result and does not stop the others.
+  - **Built (2026-12-06):**
+    - `POST /v1/admin/games/bulk` (route access `authenticated`; `games-bulk.service.ts` checks the action's
+      permission before touching any game: publish, unpublish and archive `games.publish`, delete
+      `games.delete`, set category `games.edit`, the same as the one-game routes; `403` otherwise). Games run
+      one after another through the one-game service calls (`changeStatus`, `remove`, the new
+      `setPrimaryCategory`), each in its own transaction. A refused game's `AppError` becomes its result
+      (`code`, `message` and `details`, so `GAME_NOT_READY` carries `missing`); an unexpected fault is logged
+      and reported for that game as `INTERNAL_ERROR`; the others go on. Results come back in request order.
+      Contract change: `BulkGameResultSchema.error` now has `code` from the error-code list and optional
+      `details`.
+    - Set category: checked once that the category exists (`400` for the whole request), then per game
+      under the row lock: already primary → success with no change; otherwise the category is added (if
+      missing) and made primary, the catalogue is recounted for a published game and `games.updated` is
+      audited. A game that already has 10 categories (`MAX_CATEGORIES_PER_GAME`, now exported) and not this
+      one is `422 BUSINESS_RULE_FAILED`. The category is checked again inside the game's transaction, so one
+      deleted while the request runs refuses the games after it.
+    - `PUT /v1/admin/games/order` (`games.edit`, `204`): under an advisory lock (one save at a time), every id
+      must be a game not in the bin (`400 VALIDATION_ERROR` listing the others; nothing saved). The listed
+      games take `sort_order` 0, 1, 2… and every other game (also in the bin) the next number, in two SQL
+      updates that skip rows already right. `updatedAt` does not move, so an open edit form can still save.
+      New audit action `games.reordered` (no entity id; `details.orderedGameIds`).
+    - Docs: api-design rows, security.md section 8, testing.md section 2 (one suite run at a time; the
+      trigger technique), admin `screens.md` (manual order is set on the games list), notes in the admin plan
+      (P2-AD-09) and the Phase 3 plan (P3-BE-02, P3-BE-07).
+  - **Tests (built):**
+    - API integration (`games-bulk.routes.integration.test.ts`, 21): a mixed publish (ready, not ready with
+      its `missing` list, already published, unknown, in the bin) in request order with only the ready game
+      changed, recounted and audited; hide and archive per game; delete with recount and a binned game
+      `NOT_FOUND`; set category (added and primary, published game counted, a category the game has made
+      primary without a duplicate, already primary changes nothing, ten categories refused and left as they
+      were, one of ten made primary, unknown and deleted category `400`); a game whose transaction fails
+      half-way (a test trigger refuses its audit row after the category writes) is left exactly as it was
+      and the next game still succeeds; a category deleted during the request; each action's permission
+      (`403` and nothing changed, then success with the right permission); no session `401`; unknown action
+      and 101 games `400`. Order: listed first in order, everyone else after (also binned), `updatedAt`
+      kept, the admin list sorted by `sortOrder`, the audit entry, a second save replacing the first;
+      unknown or binned ids `400` with nothing saved; two saves at once; `games.edit`, repeated and empty
+      lists.
+    - Unit (`games-bulk.service.test.ts`, 9): the permission table, which service call each action makes, the
+      whole-request refusals before any game, refused games with and without details, an unexpected fault
+      logged for its game only. Validation: the result schema keeps `details` and refuses an unknown code.
+    - Mutation check: 34 hand-made changes to the new code (each action's permission and service call, the
+      whole-request refusals, the details and the fault handling, the already-primary skip, the ten-category
+      limit, the recheck of the category, the category write, the recount, the primary write, the audit
+      entries, the order's id check, advisory lock, positions, "after" number and bin filter, the route
+      permission); all 34 fail a test (removing the advisory lock fails the two-saves-at-once test).
 
 - [ ] **P2-BE-25 — Minimal dashboard counts**
   - **Do:** `GET /v1/admin/dashboard` returning game counts by status, builds in progress and failed builds.
@@ -999,3 +1045,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-21 built: the publication workflow (status table and publish requirements in `games.publish-rules.ts`, publish check, review, publish, schedule, a new `cancel-schedule` route, hide, archive, disable and enable), eight `games.*` audit actions, and the game-origin cache cleared after every change that affects it (also delete, restore and runtime config). The scheduled publish runs in the API, started every minute by the worker through `POST /internal/publish-scheduled` (decision BE-0010); the worker now needs `API_INTERNAL_URL` and `API_INTERNAL_SECRET`. `disable-game-origin` is built without a CDN to purge yet. Notes added to P2-BE-22 (a changed URL clears its check), P2-BE-23 (lock the game row in `remove`) and P2-BE-24 (bulk actions run `changeStatus` per game). |
 | 2026-12-06 | P2-BE-22 built: the external URL method. `safe-fetch.ts` (HTTPS, trusted list, public addresses checked in the connection's own lookup, redirects checked again, one deadline, headers only), the embedding check, `PUT …/external-source` (checks at once; a published game keeps a working address, `422 EXTERNAL_URL_INVALID`), settings group `games` (trusted domains), and the daily recheck run by the API and started by the worker through two internal routes (decision BE-0010 extended). Flag-and-notify after repeated failures deferred to P6-BE-15. Notes added to P2-AD-14 and P6-BE-15. |
 | 2026-12-06 | P2-BE-23 built: `DELETE …/builds/{buildId}` under the game row lock (never the live build or one in progress; `files_deleted_at` in the transaction; `game_builds.deleted`), retry refusing deleted builds, the retention purge and the stuck-build sweep as internal routes (BE-0010 used again), retention fields in settings group `games`, `games.service.remove` under the row lock, `apply-build-headers` queued on every runtime config save and built from the manifest (no first bytes read; `FINALIZE` re-reads isolation), and the worker jobs `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`, `cleanup-upload-sessions` and `cleanup-temp-files`. api-design, jobs-and-worker, game-pipeline (sections 6, 11 and 14), storage, database-design, security, folder-structure, testing and BE-0010 updated; notes added to the admin plan (P2-AD-14 settings, P2-AD-20 delete). |
+| 2026-12-06 | P2-BE-24 built: `POST /v1/admin/games/bulk` (permission per action checked before any game; each game through the one-game service call in its own transaction; a result per game with code, message and details) with the new `setPrimaryCategory`, and `PUT /v1/admin/games/order` (listed games first, every other game after; one save at a time; `updatedAt` kept; `games.reordered`). The bulk result schema now carries `details`. api-design, security, testing and admin screens updated; notes added to the admin plan (P2-AD-09) and the Phase 3 plan (P3-BE-02, P3-BE-07). |

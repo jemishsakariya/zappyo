@@ -1,5 +1,5 @@
 /**
- * The games module: admin game management, publication and the external URL method
+ * The games module: admin game management, publication, bulk actions, manual order and the external URL method
  * (kyp/backend/api-design.md, games).
  */
 import type { DatabaseClient } from '@zappyo/database';
@@ -14,6 +14,7 @@ import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { ExternalCheckOptions } from './external-source.check.js';
 import { createExternalSourceService } from './external-source.service.js';
+import { createGamesBulkService } from './games-bulk.service.js';
 import { registerGamesRoutes } from './games.admin-routes.js';
 import { registerGamesInternalRoutes } from './games.internal-routes.js';
 import { createGamesRepository } from './games.repository.js';
@@ -53,6 +54,12 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     webOrigin,
     ...(externalFetch === undefined ? {} : { fetchOptions: externalFetch }),
   });
-  registerGamesRoutes(app, { service, externalSource });
+  const bulk = createGamesBulkService({
+    games: service,
+    categoryExists: async (categoryId) =>
+      (await repository.existingCategoryIds(dependencies.database, [categoryId])).length === 1,
+    logger: dependencies.logger,
+  });
+  registerGamesRoutes(app, { service, externalSource, bulk });
   registerGamesInternalRoutes(app, { service, externalSource, internalSecret });
 }

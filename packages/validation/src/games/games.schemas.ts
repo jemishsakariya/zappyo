@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import { ERROR_CODES } from '../common/error-codes.js';
 import { CalendarDateSchema, HttpsUrlSchema } from '../common/formats.js';
 import { IdSchema } from '../common/ids.js';
 import { PaginationQuerySchema } from '../common/pagination.js';
@@ -27,7 +28,8 @@ import {
   SupportedDeviceSchema,
 } from './game-enums.js';
 
-const MAX_CATEGORIES_PER_GAME = 10;
+/** Categories one game may have; the bulk "set category" action keeps to it too. */
+export const MAX_CATEGORIES_PER_GAME = 10;
 const MAX_TAGS_PER_GAME = 30;
 const MAX_CONTROLS = 30;
 export const MAX_SCREENSHOTS_PER_GAME = 20;
@@ -378,8 +380,13 @@ export const BulkGamesBodySchema = z.discriminatedUnion('action', [
 export const BulkGameResultSchema = z.object({
   gameId: IdSchema,
   isSuccess: z.boolean(),
-  /** The error code and message when this game was refused. */
-  error: z.object({ code: z.string(), message: z.string() }).nullable(),
+  /**
+   * Why this game was refused, as its one-game route would answer: code, message and details (for
+   * `GAME_NOT_READY`, the missing requirements). `null` when it succeeded.
+   */
+  error: z
+    .object({ code: z.enum(ERROR_CODES), message: z.string(), details: z.unknown().optional() })
+    .nullable(),
 });
 export const BulkGamesResultSchema = z.object({ data: z.array(BulkGameResultSchema) });
 

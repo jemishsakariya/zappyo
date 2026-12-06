@@ -192,7 +192,9 @@ purge), `media.*` (uploaded,
 updated, deleted) and `games.*` (created, updated, deleted, restored, duplicated, media_updated,
 runtime_config_updated, and the publication changes submitted_for_review, published, scheduled,
 schedule_cancelled, unpublished, archived, with the status before and after; disabled and enabled, with the
-admin's reason; external_source_updated, with the URL and check result before and after). The scheduled
+admin's reason; external_source_updated, with the URL and check result before and after; reordered, with
+the games placed first, and no single game as its entity). A bulk action writes, for each game it changes,
+the same entry as the one-game route, in that game's own transaction. The scheduled
 publish writes `games.published` or `games.schedule_cancelled` with no admin (the system), and the daily
 external URL recheck writes `games.external_check_changed` with no admin when a game's check status changes. The list of actions is `AUDIT_ACTIONS`.
 
@@ -200,7 +202,7 @@ external URL recheck writes `games.external_check_changed` with no admin when a 
 |---|---|
 | Authentication events | Login success and failure, logout, two-factor turned on, turned off and reset, password change and reset, lockouts |
 | Admin account changes | Create, disable, enable, role and permission changes |
-| Game lifecycle | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore |
+| Game lifecycle | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore, manual order (bulk actions log each game) |
 | Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
 | Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
 | Money and risk | Any ad provider, placement, unit, campaign or ad setting change; `ads.txt` change; emergency ad disable |

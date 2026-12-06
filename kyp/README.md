@@ -46,8 +46,10 @@ to build next. Code and `kyp` must always tell the same story.
 > published only while the check passes (P2-BE-22). Storage no longer grows on its own: an admin can delete an
 > old version (never the live one), old versions are removed daily beyond the number kept, abandoned uploads
 > and leftover temp folders are cleaned up every hour, a build whose job was lost is queued again, and
-> turning cross-origin isolation on or off rewrites the stored headers of every build (P2-BE-23). Next are
-> bulk actions and manual order (P2-BE-24), then the rest of the backend, website and admin steps.
+> turning cross-origin isolation on or off rewrites the stored headers of every build (P2-BE-23). An admin can
+> publish, hide, archive, delete or re-categorise up to 100 games at once and see which succeeded and why
+> each other one did not, and can set the manual order of games (P2-BE-24). Next are the dashboard counts
+> (P2-BE-25), then the rest of the backend, website and admin steps.
 
 ---
 

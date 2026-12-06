@@ -123,6 +123,15 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** the list filters, sorts and pages on the server with state in the URL.
   - **Tests:** component — four states, filter chips, bulk bar shows only allowed actions; end-to-end —
     filter, open a game, press Back, and the same filtered page returns.
+  - **Plan change (P2-BE-24):** the bulk bar calls `POST /v1/admin/games/bulk` with `action` and up to 100
+    `gameIds`. Gate each button by the permission of its one-game route: publish, hide (`UNPUBLISH`) and
+    archive need `games.publish`, delete `games.delete`, set category (`SET_CATEGORY`, which adds the
+    category and makes it primary) `games.edit`. The answer is `200` with a result per game; show how many
+    succeeded and list each failed game with its error message (for `GAME_NOT_READY`, `error.details.missing`
+    names what is missing), and refresh the list. The manual order is `PUT /v1/admin/games/order` with the
+    whole ranked list (up to 500): the games it lists come first, every other game after them. So reorder on
+    the list sorted by `sortOrder` (drag, plus Move up / Move down), sending the shown rows in their new
+    order, not one game's position from the Publication tab.
 
 - [ ] **P2-AD-10 — Create game**
   - **Do:** Build `/games/new`: title, slug, integration method with one line of help each. On success open
@@ -386,3 +395,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-20: note added to P2-AD-20 (activations are serialised, not refused; detect another admin's by `previousBuildId`). |
 | 2026-12-06 | P2-BE-22: note added to P2-AD-14 (**Check URL** saves through `PUT …/external-source`, a message per `failure` code, `422 EXTERNAL_URL_INVALID` for a published game, and a **Games** settings section for the trusted domains list). The external URL failure table in game-management-flow.md section 2b now lists every code. |
 | 2026-12-06 | P2-BE-23: notes added to P2-AD-14 (the `games` settings group gains the build retention fields; a `PUT` sends the whole group; saving the runtime configuration rewrites stored headers in the background) and P2-AD-20 (delete a build: which builds offer it, `filesDeletedAt` rows in the history, the `503` case). |
+| 2026-12-06 | P2-BE-24: note added to P2-AD-09 (bulk bar: request, permission per action, per-game results; the manual order is saved as a ranked list from the list sorted by manual order). |

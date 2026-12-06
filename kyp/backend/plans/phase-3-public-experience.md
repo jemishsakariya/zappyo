@@ -66,6 +66,12 @@ carry the fields the website needs, so nothing changes for the frontend later.
     and disabled games all give `404` and never appear in lists; each filter; pagination meta; unknown sort
     `400`; `/play` returns the active build URL and changes after an activation; cache headers as documented;
     list query count does not grow with page size (no N+1).
+  - **Plan change (P2-BE-24):** the manual order is `games.sort_order`, set by `PUT /v1/admin/games/order`:
+    the games an admin placed hold 0, 1, 2…, and every other game holds the same next number. So the
+    temporary Popular and Trending rule is `sort_order` ascending, then `published_at` descending, and the
+    games nobody placed fall back to newest first. A game created later keeps the default `0` until the next
+    save of the order; `GamesService.create` (and `duplicate`) should give it the current "after" number, or
+    this step accepts that a new game ranks with the placed ones until then. Decide here, with a test.
 
 - [ ] **P3-BE-03 — Public categories and tags**
   - **Do:** `GET /v1/categories` (tree with published-game counts), `GET /v1/categories/{slug}`,
@@ -121,6 +127,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Tests:** unit — each tag-mapping function. Integration — publishing a game queues one job with the
     expected tags; bulk action queues one combined job; the job retries when the website is down and logs an
     error when retries run out; invalidation is not sent when the transaction rolls back.
+  - **Plan change (P2-BE-24):** the bulk runner (`games-bulk.service.ts`) calls the one-game service methods
+    one game at a time, each in its own transaction. For "one combined job", give it a way to collect each
+    game's tags and queue once after the loop (only for the games that succeeded). `PUT /v1/admin/games/order`
+    changes Popular and Trending, so it needs its own tags too.
 
 - [ ] **P3-BE-08 — Redis caching of hot reads**
   - **Do:** Cache homepage, category tree, first pages of list endpoints and suggestions as listed in
@@ -226,3 +236,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-06 | P2-BE-24: notes added to P3-BE-02 (what `sort_order` holds after a manual-order save; new games keep `0`) and P3-BE-07 (bulk actions run one game at a time; the order route needs tags). |
