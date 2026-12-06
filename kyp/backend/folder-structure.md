@@ -123,7 +123,7 @@ apps/worker/
 │   │   ├── process-build.job.ts            The staged build-processing job
 │   │   ├── stages/                         One file per stage (download, scan, validate, extract, detect, store, finalize)
 │   │   ├── zip-safety/                     ZIP checks before extracting (archive-check.ts; path rules from @zappyo/validation)
-│   │   ├── engine-detection/               One detector per engine + a registry
+│   │   ├── engine-detection/               detectors/ (one file per engine), registry.ts, detect-engine.ts, unsupported-build.ts
 │   │   ├── content-headers/                MIME map, Content-Encoding detection, per-game header builder
 │   │   ├── apply-build-headers.job.ts
 │   │   ├── delete-build-files.job.ts

@@ -186,6 +186,10 @@ important phase: it delivers the core promise of the platform.
   - **Done when:** every engine is marked `Verified`, or `Blocked — no build available`. No engine is
     marked verified without a real run.
   - **Tests:** the recorded real runs.
+  - **Plan change (P2-BE-15):** the engine detectors were tested only against made-up file trees. With
+    each real build, also check that the detected engine and its evidence are right, and correct the
+    signals in `apps/worker/src/game-processing/engine-detection/detectors/` and section 8 of
+    game-pipeline.md where they are not.
 
 - [ ] **P2-PL-07 — Phase review and kyp update**
   - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
@@ -239,3 +243,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-06 | P2-PL-02 built: generated fixtures in the `@zappyo/test-fixtures` package with self-check tests. Added fixtures beyond the list: `evil-drive-letter.zip`, `evil-duplicate-paths-case.zip`, `html5-with-os-leftovers.zip`, `folder-upload`. Settled codes the list left open: `evil-lying-sizes.zip` → `ZIP_BOMB_SUSPECTED` at `EXTRACT`, `evil-nested-zip-only.zip` → `UNSAFE_FILE_TYPE` at `ARCHIVE_CHECK`. |
 | 2026-12-06 | P2-PL-03 built: ClamAV and the local proxy in Compose, website access and quarantine CORS in the storage bootstrap, setup waits for ClamAV. New decision 0021 (the proxy reads files through Garage's web endpoint). The worker's readiness check and the image smoke test get ClamAV with P2-BE-13. |
 | 2026-12-06 | P2-PL-04 built: the game header table is data in `@zappyo/test-fixtures` (`gameHeaderSamples()`), checked through the proxy by `infrastructure/proxy/test/game-headers.integration.test.ts`, which can also run against staging and production. P2-BE-16 tests its header function against the same table. |
+| 2026-12-06 | Note added to P2-PL-06 by P2-BE-15: check each real build's detected engine and correct the detector signals where they are wrong. |

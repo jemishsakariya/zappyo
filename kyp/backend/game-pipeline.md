@@ -204,18 +204,34 @@ working game from being stored, because most engines run fine through the common
 Each engine has one small detector. Detectors are listed in a registry, so a new engine is a new file, not a
 change to the pipeline.
 
-| Engine | Signatures we look for (to be confirmed against real builds) |
-|---|---|
-| Unity WebGL | A `Build/` folder with `*.loader.js`, `*.framework.js*`, `*.wasm*`, `*.data*`; or older `UnityLoader.js` with a `*.json` config; `TemplateData/`; `createUnityInstance` or `UnityLoader.instantiate` in the entry HTML |
-| Godot | A `*.pck` file beside `*.wasm` and an engine `*.js`; `new Engine(` in the entry HTML |
-| Construct | `c3runtime.js` or `c2runtime.js`; `data.json` with `appmanifest.json`; Construct loader script names |
-| Phaser | A file named `phaser*.js`; or the Phaser banner / `new Phaser.Game` in a script |
-| PlayCanvas | `playcanvas-stable.min.js` or `__start__.js` with `__settings__.js` and `config.json` |
-| Three.js | A file named `three*.js`; or the three.js banner in a script |
-| HTML5 | The fallback when an entry HTML exists and nothing above matched |
+The signatures below are to be confirmed against real builds (P2-PL-06). **Strong** signals name the engine
+on their own; **supporting** ones only add weight.
 
-The detector returns a type, a confidence (`HIGH`, `MEDIUM`, `LOW`) and the evidence. All three are saved in
-`detection_details`. Large script files are only read up to a fixed size.
+| Engine | Strong signals | Supporting signals |
+|---|---|---|
+| Unity WebGL | `Build/*.loader.js`; `UnityLoader.js` (older exports); `createUnityInstance(` or `UnityLoader.instantiate(` in the entry page | In a `Build/` folder: `*.framework.js`, `*.wasm`, `*.data`, each perhaps `.br`, `.gz` or `.unityweb`; a `TemplateData/` folder |
+| Godot | A `*.pck` file; `new Engine(` in the entry page | The `*.wasm` with the same name beside the `.pck` |
+| Construct | `c3runtime.js` or `c2runtime.js` | `data.json`; `appmanifest.json` |
+| PlayCanvas | `playcanvas*.js` (such as `playcanvas-stable.min.js`); `__start__.js` | `__settings__.js`; `config.json` |
+| Phaser | A file named `phaser*.js`; the `Phaser v3.x` banner in a script | `new Phaser.Game(` in a script or the entry page |
+| Three.js | `three.js`, `three.min.js`, `three.module(.min).js` or `three.core(.min).js`; the `Copyright 2010-YYYY Three.js Authors` banner in a script | `new THREE.WebGLRenderer(` in a script |
+| HTML5 | The fallback: any build with an entry page, always `LOW` | |
+
+Every detector turns its signals into a confidence the same way: two signals with at least one strong one
+is `HIGH`, one strong signal alone is `MEDIUM`, two or more supporting signals is `LOW`, and less is no
+match. The best match wins: the highest confidence, then the first in the registry (the order of the table
+above). So any engine match, even a `LOW` one, wins over the HTML5 fallback.
+
+The result is saved in `detection_details`: the type, the evidence (plain sentences, at most 50) and the
+confidence as a number (`HIGH` 0.9, `MEDIUM` 0.6, `LOW` 0.3). The detectors read the entry page up to
+256 KB and at most 20 plain `.js`/`.mjs` scripts (main folder first) up to 512 KB each; pre-compressed
+scripts are found by name only.
+
+**Not a web build.** A Unity project folder (`Assets/` and `ProjectSettings/ProjectVersion.txt` in the main
+folder, and no HTML page there) is refused with `UNSUPPORTED_BUILD` and a message saying to build it for
+the Web platform and upload what that makes. This check runs before the entry point is looked for, so the
+uploader sees this message rather than "no entry point". A WebGL build that ships next to its project, with
+its page in the main folder, passes.
 
 ## 9. Runtime configuration suggestions (`CONFIGURE`)
 

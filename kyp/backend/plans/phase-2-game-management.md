@@ -387,7 +387,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     tests, four with extracted fixtures (minimal, nested root, OS leftovers, no index with and without
     the admin's choice).
 
-- [ ] **P2-BE-15 — Engine detection registry**
+- [x] **P2-BE-15 — Engine detection registry** — Built (2026-12-06)
   - **Do:** One detector per engine (Unity, Godot, Construct, Phaser, PlayCanvas, Three.js, HTML5 fallback)
     behind a registry. Each returns type, confidence and evidence. Detect a raw Unity project and return
     `UNSUPPORTED_BUILD` with a helpful message.
@@ -396,6 +396,17 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** adding an engine means adding one file and one registry line.
   - **Tests:** unit — each detector against its fixture; HTML5 fallback; no false Unity match on a plain
     game; raw Unity project recognised.
+  - **Built (2026-12-06):** `engine-detection/` holds one file per engine in `detectors/`, the list in
+    `registry.ts`, and `detectEngine(view)`, which picks the highest confidence and breaks ties by registry
+    order. Detectors list strong and supporting signals; one shared rule (`matchOf` in `types.ts`) turns
+    them into `HIGH`, `MEDIUM` or `LOW`. `loadBuildView(folder, paths, entryPoint)` reads the entry page
+    and up to 20 scripts, each only up to a fixed size; `detectionDetailsOf` saves the confidence as 0.9,
+    0.6 or 0.3. A raw Unity project is found by `findUnsupportedBuild(paths)` (`Assets/` and
+    `ProjectSettings/ProjectVersion.txt`, no root page). There are no real engine builds yet (blocked on
+    the owner, see P2-PL-06), so each detector is tested against made-up file trees with that engine's
+    file names and start-up code; the signatures are confirmed in P2-PL-06. Section 8 of
+    [../game-pipeline.md](../game-pipeline.md) states the rules. Tests: 34 unit tests, with the minimal
+    game (HTML5, no false Unity match) and the raw Unity project from the fixtures.
 
 - [ ] **P2-BE-16 — Content headers**
   - **Do:** The extension-to-MIME map, pre-compressed file handling (`.br`, `.gz`, `.unityweb` by first
@@ -450,6 +461,11 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     fails `UNSUPPORTED_BUILD` before any entry point is looked for), then `findEntryPoint` with the build's
     `entry_point` as the override (the admin sets it with `PATCH …/builds/{buildId}` before a retry); on
     failure save the candidates in `detection_details.entryPointCandidates`.
+  - **Plan change (P2-BE-15):** the order in `detect.ts` is `findUnsupportedBuild(paths)` (fails
+    `UNSUPPORTED_BUILD`), then `findEntryPoint`, then `detectEngine(await loadBuildView(folder, paths,
+    entryPoint))` with the entry point found (or `null` when there is none, so the admin still sees an
+    engine guess). Save `detectionDetailsOf(match, candidates)` in `detection_details` and
+    `match.gameType` in `detected_game_type`. Detection never fails a build.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -632,3 +648,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-12 built: `checkFiles` (forbidden types from a new `uploads` setting, executables by their first bytes, unknown types, script heuristics with only crypto-miners blocking). Notes added to P2-BE-16 (`hasKnownContentType`) and P2-BE-17 (wiring and saving the scan result); the admin settings screen lists the new field. |
 | 2026-12-06 | P2-BE-13 built: the ClamAV client (clean, infected, or not scanned; never "unavailable means clean"), `CLAMAV_HOST` required by the worker, ClamAV in the worker's readiness and the smoke test, clamd limits above the upload limits with `AlertExceedsMax`. Note added to P2-BE-17. |
 | 2026-12-06 | P2-BE-14 built: `findEntryPoint` (override, `index.html` in any case, the only root page, else `ENTRY_POINT_NOT_FOUND` with candidates). Section 7 of game-pipeline.md states the details; note added to P2-BE-17. |
+| 2026-12-06 | P2-BE-15 built: the engine detection registry (one detector file per engine, strong and supporting signals, one confidence rule, HTML5 fallback) and `findUnsupportedBuild` for raw Unity projects. Section 8 of game-pipeline.md rewritten with the signals and the rule; note added to P2-BE-17. Signatures still to be confirmed with real builds in P2-PL-06. |
