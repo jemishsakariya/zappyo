@@ -57,6 +57,14 @@ The game page gets a **playable game** object from the API (public schema; no in
 | `adsEnabled` | Whether ads may run for this game |
 | `iconUrl`, `artworkUrl` | Images for the idle and loading screens |
 
+**As built (P2-BE-27):** the API gives these fields as `play` in `GET /v1/games/{slug}` (`GamePlaySchema`,
+[../backend/decisions/BE-0011-minimal-public-game-resource-in-phase-2.md](../backend/decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)),
+with the title and images beside it. The names as built: `buildId` (for `activeBuildId`) and
+`isFullscreenAllowed` (for `supportsFullscreen`), plus `sandboxFlags`, `isCrossOriginIsolated`,
+`minMemoryMb` and, for hosted games, `runtimeParameters`. `requiresKeyboard` is the game's desktop-only
+setting (a desktop-only game also lists only `DESKTOP`); `requiresWebGL` is true for Unity, Godot,
+PlayCanvas and three.js. `gameId` comes with the full page (Phase 3) and `adsEnabled` with ads (Phase 5).
+
 The player builds the iframe URL from `gameKey`, `activeBuildId` and `entryPoint` plus the game domain from
 configuration. Because the build id is part of the URL, a published build is immutable and can be cached
 forever by the CDN.

@@ -128,7 +128,7 @@ Public:
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/games` | public | List published games. Filters: `category`, `tag`, `list` (`new`, `popular`, `trending`), `device`. | 3 |
-| GET | `/v1/games/{slug}` | public | One published game page: content, media, categories, tags, FAQs, play info. | 3 |
+| GET | `/v1/games/{slug}` | public | One published game page: content, media, categories, tags, FAQs, play info. Phase 2 gives the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). | 2, 3 |
 | GET | `/v1/games/{slug}/related` | public | Related games. | 3 |
 | GET | `/v1/games/{slug}/play` | public | Play info only: active build URL, adapter type, runtime config, SDK capabilities. Not cached long. | 3 |
 

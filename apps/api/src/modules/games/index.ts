@@ -1,6 +1,6 @@
 /**
- * The games module: admin game management, publication, bulk actions, manual order and the external URL method
- * (kyp/backend/api-design.md, games).
+ * The games module: admin game management, publication, bulk actions, manual order, the external URL method
+ * and the public game resource (kyp/backend/api-design.md, games).
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
@@ -17,6 +17,9 @@ import { createExternalSourceService } from './external-source.service.js';
 import { createGamesBulkService } from './games-bulk.service.js';
 import { registerGamesRoutes } from './games.admin-routes.js';
 import { registerGamesInternalRoutes } from './games.internal-routes.js';
+import { createPublicGamesRepository } from './games.public-repository.js';
+import { registerPublicGamesRoutes } from './games.routes.js';
+import { createPublicGamesService } from './games.public-service.js';
 import { createGamesRepository } from './games.repository.js';
 import { createGamesService } from './games.service.js';
 
@@ -62,4 +65,11 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
   });
   registerGamesRoutes(app, { service, externalSource, bulk });
   registerGamesInternalRoutes(app, { service, externalSource, internalSecret });
+  registerPublicGamesRoutes(app, {
+    service: createPublicGamesService({
+      database: dependencies.database,
+      publicUrls: dependencies.publicUrls,
+      repository: createPublicGamesRepository(),
+    }),
+  });
 }

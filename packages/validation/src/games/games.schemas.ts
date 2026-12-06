@@ -1,6 +1,6 @@
 /**
  * Contracts of the admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games). The public
- * game shapes arrive with the public catalogue in Phase 3.
+ * game resource is in `public-game.schemas.ts`.
  */
 import { z } from 'zod';
 

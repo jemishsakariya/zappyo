@@ -72,6 +72,11 @@ carry the fields the website needs, so nothing changes for the frontend later.
     games nobody placed fall back to newest first. A game created later keeps the default `0` until the next
     save of the order; `GamesService.create` (and `duplicate`) should give it the current "after" number, or
     this step accepts that a new game ranks with the placed ones until then. Decide here, with a test.
+  - **Plan change (P2-BE-27):** `GET /v1/games/{slug}` exists already, with the minimal page's fields and
+    `play` ([BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)): grow
+    `PublicGameSchema`, `games.public-repository.ts` and `games.public-mapper.ts` rather than starting
+    again, keep the mapper's denylist test (`games.public-mapper.test.ts`) and its rule of what is public
+    (published, not in the bin, not disabled, something to play). `…/play` gives the same `play` object.
 
 - [ ] **P3-BE-03 — Public categories and tags**
   - **Do:** `GET /v1/categories` (tree with published-game counts), `GET /v1/categories/{slug}`,
@@ -127,6 +132,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Tests:** unit — each tag-mapping function. Integration — publishing a game queues one job with the
     expected tags; bulk action queues one combined job; the job retries when the website is down and logs an
     error when retries run out; invalidation is not sent when the transaction rolls back.
+  - **Plan change (P2-BE-27):** the website already caches `GET /v1/games/{slug}` under `game:{slug}` (P2-FE-13).
+    Publish, unpublish, hide, archive, disable, delete, activate and rollback must refresh `game:{slug}`
+    (and `games`); a slug change refreshes the old and the new slug. Then the website's lifetime for that
+    call can go back to `CACHE_LIFETIME_SECONDS.item` (see the P2-FE-13 note).
   - **Plan change (P2-BE-24):** the bulk runner (`games-bulk.service.ts`) calls the one-game service methods
     one game at a time, each in its own transaction. For "one combined job", give it a way to collect each
     game's tags and queue once after the loop (only for the games that succeeded). `PUT /v1/admin/games/order`
@@ -237,3 +246,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | P2-BE-24: notes added to P3-BE-02 (what `sort_order` holds after a manual-order save; new games keep `0`) and P3-BE-07 (bulk actions run one game at a time; the order route needs tags). |
+| 2026-12-06 | P2-BE-27: `GET /v1/games/{slug}` was built in Phase 2 (minimal page and `play`, [BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow it) and P3-BE-07 (refresh `game:{slug}` on every change that affects it). |

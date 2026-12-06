@@ -634,6 +634,11 @@ panel can reuse the same player for build preview.
     (no console in the browser: send them with the page's error reporting) and pass `onReportProblem` once
     the report dialog exists. The public resource also gives `aspectRatio`, `iconUrl` and `artworkUrl`.
     The unsupported screen's "links to other games" are the page's, around the player.
+  - **Plan change (P2-BE-27):** the backend public game resource is `GET /v1/games/{slug}`
+    (`PublicGameSchema`, [BE-0011](../../backend/decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)):
+    the page's texts and images and `play`, which with the title and images is a `PlayableGame`. Draft,
+    hidden, disabled and unplayable games answer `404`. Nothing refreshes the website's copy until P3-BE-07,
+    so cache it under `game:{slug}` with a short lifetime.
   - **Plan change (P2-FE-12):** `apps/web` has `@zappyo/game-adapters` as a development dependency only
     (for the player harness test); make it a dependency when the page imports it. The page's Playwright
     tests can follow `tests/player/sdk-examples.spec.ts`.

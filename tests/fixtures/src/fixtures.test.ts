@@ -84,7 +84,8 @@ describe('the catalogue', () => {
         expect(readFileSync(path).equals(fixtureBytes(name)), name).toBe(true);
       }
     }
-  });
+    // Every fixture is built twice, the Phaser examples (1.4 MB each) included: slow on a busy machine.
+  }, 30_000);
 });
 
 describe('the good builds', () => {

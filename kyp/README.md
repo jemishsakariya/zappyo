@@ -76,7 +76,8 @@ to build next. Code and `kyp` must always tell the same story.
 > the game runs outside Zappyo; uploads that include it get the basic SDK feature switched on (P2-FE-11).
 > A developer guide and four small example games (plain HTML5 Canvas and Phaser, each with and without the
 > SDK), plus a bridge for Unity games, show how to use it; each example is played in the real player in an
-> automatic browser test (P2-FE-12). The player is not on a page yet: the game page comes next (P2-FE-13).
+> automatic browser test (P2-FE-12). The API now gives a published game to the public site, with what the
+> player needs to play it (P2-BE-27). The player is not on a page yet: the game page comes next (P2-FE-13).
 
 ---
 

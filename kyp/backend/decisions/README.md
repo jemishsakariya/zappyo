@@ -22,6 +22,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0008](./BE-0008-lowercase-emails-and-prisma-partial-indexes.md) | Emails are stored lowercase; partial unique indexes are declared in the Prisma schema | Accepted |
 | [BE-0009](./BE-0009-yauzl-for-reading-game-archives.md) | Game ZIP archives are read with yauzl, names as raw bytes checked by our own rules | Accepted |
 | [BE-0010](./BE-0010-worker-starts-scheduled-publish-through-the-api.md) | The worker starts the scheduled publish through `POST /internal/publish-scheduled`; the API does it with the publish button's own functions | Accepted |
+| [BE-0011](./BE-0011-minimal-public-game-resource-in-phase-2.md) | A minimal public game resource (`GET /v1/games/{slug}`) comes in Phase 2, with its own select and mapper | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

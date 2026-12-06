@@ -28,7 +28,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   upload sessions (ZIP and folder), the full processing pipeline, engine detection, build versions, private
   preview, activate and rollback, publication workflow and scheduling, external URL method, custom
   configuration, cleanup jobs, bulk actions, minimal dashboard counts.
-- **Out:** public read endpoints and search (Phase 3); SEO fields and redirects on slug change (Phase 4);
+- **Out:** public read endpoints and search (Phase 3), except the one published game the minimal game page
+  needs (P2-BE-27); SEO fields and redirects on slug change (Phase 4);
   per-game ad settings beyond the on/off flag (Phase 5); developer submissions (Phase 6).
 
 ## Steps
@@ -1001,6 +1002,58 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** integration — one pipeline test per real fixture asserting status, detected engine, entry
     point and stored headers. Playing in a browser is covered by the end-to-end scenarios in P2-PL-05.
 
+### Public game page
+
+- [x] **P2-BE-27 — Minimal public game resource** — Built (2026-12-06)
+  - **Do:** `GET /v1/games/{slug}` with only what the Phase 2 game page needs (P2-FE-13): slug, title, short
+    description, icon and artwork URLs, the primary category (slug and name) and the `play` object, every
+    field of the player's `PlayableGame` (kyp/frontend/game-player.md section 2). Only a `PUBLISHED` game,
+    not in the bin, not disabled, with something to play (a ready active build whose files exist and an entry
+    point, or an external URL); anything else is `404 NOT_FOUND`. A public mapper of its own that never
+    reads internal fields. `Cache-Control: public, max-age=60`. Phase 3 (P3-BE-02) grows this resource and
+    adds the list, `…/related` and `…/play`.
+  - **Where:** `apps/api/src/modules/games/games.routes.ts` (public routes), `games.public-service.ts`,
+    `games.public-mapper.ts`, `games.public-repository.ts`; `packages/validation/src/games/public-game.schemas.ts`.
+  - **Depends on:** P2-BE-20, P2-BE-21, P2-BE-22.
+  - **Done when:** the website can render the minimal game page and start the player from this answer.
+  - **Tests:** unit — the mapper: hosted and external `play`, the engine fallback, desktop-only gives
+    `requiresKeyboard` and only `DESKTOP`, the engines that need WebGL; its output has no field from a
+    denylist (storage keys, scan results, admin ids, notes, counts). Validation — the schema's union, and it
+    converts to JSON Schema. Integration — a published hosted and a published external game answer with the
+    right `play`; draft, in review, scheduled, hidden, archived, binned and disabled games, a game whose
+    active build's files were deleted and an unknown slug all give `404`; a slug that is not a slug gives
+    `400`; `Cache-Control`; activating another build changes `play.buildId`.
+  - **Why now:** P2-FE-13 must play a published game on the public site, and the public endpoints were all
+    in Phase 3. Only the one-game read moves; decision
+    [BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md).
+  - **Built (2026-12-06):**
+    - Contract `PublicGameSchema` with `play` (`GamePlaySchema`, a union of `HostedGamePlaySchema` and
+      `ExternalGamePlaySchema`) and `PublicGameParamsSchema`.
+    - `games.public-repository.ts` selects only public columns (images: `ICON` and `THUMBNAIL`, `READY`
+      assets only); `games.public-mapper.ts` builds the answer and gives `null` when there is nothing to
+      play; `games.public-service.ts` answers `404` for that and for a missing game; `games.routes.ts` (the
+      module's public routes file) holds the route, registered by the games module.
+    - Derived fields: `requiresKeyboard` from desktop-only (which also keeps only `DESKTOP`), `requiresWebGL`
+      for Unity, Godot, PlayCanvas and three.js, the engine fallback, the default runtime configuration, a
+      hidden primary category left out, the artwork is the thumbnail.
+    - Fix found on the way: the fixtures test that writes every fixture twice timed out (5 s) in a busy
+      `pnpm check` since the Phaser example zips joined it (P2-FE-12); it now has 30 s.
+  - **Tests (built):**
+    - Unit (`games.public-mapper.test.ts`, 21): the full hosted answer, checked against the contract; no
+      key from a denylist of 25 internal fields anywhere in it; the external answer; desktop-only; the eight
+      engines and WebGL; the engine fallback; defaults; bad stored parameters; five ways of having nothing to
+      play; hidden category and missing images.
+    - Validation (`public-game.schemas.test.ts`, 5, and the JSON Schema test for the new schemas): both
+      kinds, each needing its own fields, HTTPS only, the game key, unknown keys dropped, the slug
+      parameter.
+    - Integration (`games.public.integration.test.ts`, 13): hosted and external answers with
+      `public, max-age=60`; `404` with `no-store` for draft, in review, scheduled, hidden, archived, binned,
+      disabled and deleted-files games; an icon that is not ready gives no URL; unknown slug `404`, a value
+      that is not a slug `400`; activating build 2 changes `play.buildId` at once.
+    - Mutation check: 18 hand-made changes (each condition of the select and the playable check, the
+      derived fields, the filters, the images, the category, the cache header); all 18 fail a test (the
+      ready-image filter only after the not-ready icon test was added).
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -1072,3 +1125,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-23 built: `DELETE …/builds/{buildId}` under the game row lock (never the live build or one in progress; `files_deleted_at` in the transaction; `game_builds.deleted`), retry refusing deleted builds, the retention purge and the stuck-build sweep as internal routes (BE-0010 used again), retention fields in settings group `games`, `games.service.remove` under the row lock, `apply-build-headers` queued on every runtime config save and built from the manifest (no first bytes read; `FINALIZE` re-reads isolation), and the worker jobs `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`, `cleanup-upload-sessions` and `cleanup-temp-files`. api-design, jobs-and-worker, game-pipeline (sections 6, 11 and 14), storage, database-design, security, folder-structure, testing and BE-0010 updated; notes added to the admin plan (P2-AD-14 settings, P2-AD-20 delete). |
 | 2026-12-06 | P2-BE-24 built: `POST /v1/admin/games/bulk` (permission per action checked before any game; each game through the one-game service call in its own transaction; a result per game with code, message and details) with the new `setPrimaryCategory`, and `PUT /v1/admin/games/order` (listed games first, every other game after; one save at a time; `updatedAt` kept; `games.reordered`). The bulk result schema now carries `details`. api-design, security, testing and admin screens updated; notes added to the admin plan (P2-AD-09) and the Phase 3 plan (P3-BE-02, P3-BE-07). |
 | 2026-12-06 | P2-BE-25 built: `GET /v1/admin/dashboard` in the new analytics module (games per status, builds in progress and failed, and the five newest builds for admins with `games.view`, for P2-AD-23), leaving out the bin and deleted builds. The contract moved to `analytics/dashboard.schemas.ts`. The admin route guard now sends `Cache-Control: no-store` on every admin answer, as caching.md requires. api-design, caching and folder-structure updated; note added to the admin plan (P2-AD-23). |
+| 2026-12-06 | P2-BE-27 added and built at P2-FE-13: `GET /v1/games/{slug}`, the minimal public game resource with the player's `play` object, moved forward from Phase 3 ([BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow this resource) and P3-BE-07 (the website's cached copy). |

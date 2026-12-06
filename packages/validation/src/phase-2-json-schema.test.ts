@@ -11,6 +11,7 @@ import * as categories from './categories/categories.schemas.js';
 import * as builds from './game-builds/game-builds.schemas.js';
 import * as gameEnums from './games/game-enums.js';
 import * as games from './games/games.schemas.js';
+import * as publicGame from './games/public-game.schemas.js';
 import * as runtimeConfig from './games/runtime-config.schemas.js';
 import * as media from './media/media.schemas.js';
 import * as tags from './tags/tags.schemas.js';
@@ -22,6 +23,7 @@ const MODULES = {
   builds,
   gameEnums,
   games,
+  publicGame,
   runtimeConfig,
   media,
   tags,

@@ -1,0 +1,246 @@
+import { PublicGameSchema } from '@zappyo/validation';
+import { describe, expect, it } from 'vitest';
+
+import { engineOf, toGamePlay, toPublicGame } from './games.public-mapper.js';
+import type { PublicGameRow } from './games.public-repository.js';
+
+const BUILD_ID = '0190f0f0-0000-7000-8000-000000000001';
+const publicUrls = { media: (key: string) => `https://assets.example.com/${key}` };
+
+function variants(name: string) {
+  return [
+    { format: 'webp', width: 512, height: 512, sizeBytes: 100, key: `media/${name}-512.webp` },
+    { format: 'webp', width: 256, height: 256, sizeBytes: 50, key: `media/${name}-256.webp` },
+    { format: 'avif', width: 1024, height: 1024, sizeBytes: 900, key: `media/${name}-1024.avif` },
+  ];
+}
+
+function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
+  return {
+    slug: 'car-racing',
+    title: 'Car Racing',
+    shortDescription: 'Race cars.',
+    gameKey: 'g7k2m9xq4',
+    integrationMethod: 'ZIP_UPLOAD',
+    gameType: 'PHASER',
+    externalUrl: null,
+    supportedDevices: ['DESKTOP', 'PHONE', 'WATCH'],
+    primaryCategory: { slug: 'racing', name: 'Racing', isVisible: true },
+    activeBuild: {
+      id: BUILD_ID,
+      entryPoint: 'game/index.html',
+      status: 'READY',
+      filesDeletedAt: null,
+    },
+    runtimeConfig: {
+      aspectRatio: '4:3',
+      orientation: 'LANDSCAPE',
+      isFullscreenAllowed: false,
+      isDesktopOnly: false,
+      loadingTimeoutSeconds: 90,
+      iframePermissions: ['CAMERA', 'GEOLOCATION'],
+      sandboxFlags: ['allow-forms', 'allow-top-navigation'],
+      isCrossOriginIsolated: true,
+      runtimeParameters: { level: '3' },
+      sdkCapabilities: ['LIFECYCLE', 'PROGRESS', 'SPY'],
+      minMemoryMb: 256,
+    },
+    media: [
+      { role: 'ICON', mediaAsset: { variants: variants('icon') } },
+      { role: 'THUMBNAIL', mediaAsset: { variants: variants('thumbnail') } },
+    ],
+    ...change,
+  };
+}
+
+/** Every key anywhere in a value. */
+function keysOf(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap(keysOf);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]);
+  }
+  return [];
+}
+
+/** Internal fields that must never be public (P3-BE-02 keeps this list). */
+const INTERNAL_FIELDS = [
+  'id',
+  'gameId',
+  'storagePrefix',
+  'storageKey',
+  'key',
+  'variants',
+  'scanResult',
+  'scanStatus',
+  'uploadedByAdminId',
+  'createdByAdminId',
+  'reviewNotes',
+  'notes',
+  'status',
+  'isDisabled',
+  'disabledReason',
+  'deletedAt',
+  'filesDeletedAt',
+  'isVisible',
+  'networkAllowlist',
+  'extraHeaders',
+  'externalCheckStatus',
+  'externalCheckReason',
+  'playsCount',
+  'likesCount',
+  'licenseInfo',
+];
+
+describe('the public game mapper', () => {
+  it('gives a hosted game with its images, category and everything the player needs', () => {
+    const game = toPublicGame(row(), publicUrls);
+    expect(game).toEqual({
+      slug: 'car-racing',
+      title: 'Car Racing',
+      shortDescription: 'Race cars.',
+      iconUrl: 'https://assets.example.com/media/icon-512.webp',
+      artworkUrl: 'https://assets.example.com/media/thumbnail-512.webp',
+      primaryCategory: { slug: 'racing', name: 'Racing' },
+      play: {
+        gameKey: 'g7k2m9xq4',
+        engine: 'PHASER',
+        aspectRatio: '4:3',
+        orientation: 'LANDSCAPE',
+        supportedDevices: ['DESKTOP', 'PHONE'],
+        isFullscreenAllowed: false,
+        requiresKeyboard: false,
+        requiresWebGL: false,
+        permissions: ['CAMERA'],
+        sandboxFlags: ['allow-forms'],
+        isCrossOriginIsolated: true,
+        capabilities: ['LIFECYCLE', 'PROGRESS'],
+        loadingTimeoutSeconds: 90,
+        minMemoryMb: 256,
+        integrationMethod: 'ZIP_UPLOAD',
+        buildId: BUILD_ID,
+        entryPoint: 'game/index.html',
+        runtimeParameters: { level: '3' },
+      },
+    });
+    expect(PublicGameSchema.parse(game)).toEqual(game);
+  });
+
+  it('never gives an internal field', () => {
+    const keys = new Set(keysOf(toPublicGame(row(), publicUrls)));
+    expect(INTERNAL_FIELDS.filter((field) => keys.has(field))).toEqual([]);
+  });
+
+  it('gives an external game its address and no build', () => {
+    const play = toGamePlay(
+      row({
+        integrationMethod: 'EXTERNAL_URL',
+        gameType: null,
+        externalUrl: 'https://games.example.com/play',
+        activeBuild: null,
+      }),
+    );
+    expect(play).toMatchObject({
+      integrationMethod: 'EXTERNAL_URL',
+      engine: 'EXTERNAL_IFRAME',
+      externalUrl: 'https://games.example.com/play',
+    });
+    expect(play).not.toHaveProperty('buildId');
+  });
+
+  it('makes a desktop-only game need a keyboard and run only on a desktop', () => {
+    const base = row();
+    const runtimeConfig = base.runtimeConfig === null ? null : { ...base.runtimeConfig };
+    if (runtimeConfig !== null) {
+      runtimeConfig.isDesktopOnly = true;
+    }
+    expect(toGamePlay({ ...base, runtimeConfig })).toMatchObject({
+      requiresKeyboard: true,
+      supportedDevices: ['DESKTOP'],
+    });
+  });
+
+  it.each([
+    ['UNITY_WEBGL', true],
+    ['GODOT', true],
+    ['PLAYCANVAS', true],
+    ['THREEJS', true],
+    ['HTML5', false],
+    ['PHASER', false],
+    ['CONSTRUCT', false],
+    ['CUSTOM', false],
+  ] as const)('%s needs WebGL: %s', (gameType, needsWebGL) => {
+    expect(toGamePlay(row({ gameType }))?.requiresWebGL).toBe(needsWebGL);
+  });
+
+  it('plays a game whose type was never detected as its method usually is', () => {
+    expect(engineOf(null, 'ZIP_UPLOAD')).toBe('HTML5');
+    expect(engineOf(null, 'FOLDER_UPLOAD')).toBe('HTML5');
+    expect(engineOf(null, 'CUSTOM')).toBe('CUSTOM');
+    expect(engineOf(null, 'EXTERNAL_URL')).toBe('EXTERNAL_IFRAME');
+    expect(engineOf('GODOT', 'ZIP_UPLOAD')).toBe('GODOT');
+  });
+
+  it('uses the default configuration for a game that never saved one', () => {
+    expect(toGamePlay(row({ runtimeConfig: null }))).toMatchObject({
+      aspectRatio: '16:9',
+      orientation: 'ANY',
+      loadingTimeoutSeconds: 60,
+      capabilities: [],
+      runtimeParameters: {},
+    });
+  });
+
+  it('gives no runtime parameters when the stored value is not valid', () => {
+    const base = row();
+    const runtimeConfig =
+      base.runtimeConfig === null ? null : { ...base.runtimeConfig, runtimeParameters: ['x'] };
+    expect(toGamePlay({ ...base, runtimeConfig })).toMatchObject({ runtimeParameters: {} });
+  });
+
+  it.each([
+    ['no active build', { activeBuild: null }],
+    [
+      'a build that is not ready',
+      {
+        activeBuild: {
+          id: BUILD_ID,
+          entryPoint: 'index.html',
+          status: 'FAILED',
+          filesDeletedAt: null,
+        },
+      },
+    ],
+    [
+      'a build whose files were deleted',
+      {
+        activeBuild: {
+          id: BUILD_ID,
+          entryPoint: 'index.html',
+          status: 'READY',
+          filesDeletedAt: new Date(),
+        },
+      },
+    ],
+    [
+      'a build without an entry point',
+      { activeBuild: { id: BUILD_ID, entryPoint: null, status: 'READY', filesDeletedAt: null } },
+    ],
+    [
+      'an external game without an address',
+      { integrationMethod: 'EXTERNAL_URL', externalUrl: null },
+    ],
+  ] as const)('has nothing to play with %s', (_name, change) => {
+    expect(toPublicGame(row(change), publicUrls)).toBeNull();
+  });
+
+  it('leaves out a hidden category and missing images', () => {
+    const game = toPublicGame(
+      row({ primaryCategory: { slug: 'racing', name: 'Racing', isVisible: false }, media: [] }),
+      publicUrls,
+    );
+    expect(game).toMatchObject({ primaryCategory: null, iconUrl: null, artworkUrl: null });
+    expect(toPublicGame(row({ primaryCategory: null }), publicUrls)?.primaryCategory).toBeNull();
+  });
+});
