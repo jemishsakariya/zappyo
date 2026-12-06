@@ -6,8 +6,9 @@
 @import '@zappyo/ui/tokens.css';
 @import '@zappyo/ui/theme.css';
 
-/* Classes used inside packages/ui components. */
+/* Classes used inside packages/ui components and the game player's stage (packages/game-adapters). */
 @source '../../../packages/ui/src';
+@source '../../../packages/game-adapters/src/player';
 
 /*
  * The panel's own screen widths (ui-ux.md section 13): `md` 768px, `lg` 1024px (the sidebar column

@@ -1,12 +1,16 @@
 {
-  "extends": "@zappyo/config/tsconfig/library.json",
+  "extends": "@zappyo/config/tsconfig/react-library.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rootDir": "src",
     "outDir": "dist",
     "types": [],
     "customConditions": []
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test-helpers.ts"]
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.test-helpers.ts",
+    "src/**/*.test-helpers.tsx"
+  ]
 }

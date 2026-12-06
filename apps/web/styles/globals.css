@@ -6,8 +6,9 @@
 @import '@zappyo/ui/tokens.css';
 @import '@zappyo/ui/theme.css';
 
-/* Classes used inside packages/ui components. */
+/* Classes used inside packages/ui components and the game player's stage (packages/game-adapters). */
 @source '../../../packages/ui/src';
+@source '../../../packages/game-adapters/src/player';
 
 /*
  * Base rules (ui-ux-design-system.md sections 4, 9 and 10). Tailwind's preflight already sets

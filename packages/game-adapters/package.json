@@ -22,16 +22,31 @@
     "test": "vitest run",
     "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage"
   },
+  "dependencies": {
+    "@zappyo/game-sdk": "workspace:*",
+    "@zappyo/ui": "workspace:*",
+    "@zappyo/validation": "workspace:*",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
   "devDependencies": {
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zappyo/config": "workspace:*",
     "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "dependencies": {
-    "@zappyo/game-sdk": "workspace:*",
-    "@zappyo/validation": "workspace:*"
   }
 }

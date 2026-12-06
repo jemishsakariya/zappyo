@@ -84,8 +84,8 @@ stateDiagram-v2
 | State | What the visitor sees | What happens |
 |---|---|---|
 | `idle` | Dimmed artwork, icon, title, big Play button, device line | Nothing is downloaded. No iframe exists. |
-| `checking` | A short "Getting ready…" | Browser, WebGL, device and orientation checks (section 7). Usually instant. |
-| `unsupported` | A clear reason: "This game needs a keyboard, so it is desktop only." / "Your browser does not support WebGL." plus links to other games | No iframe is created. |
+| `checking` | Nothing of its own: drawn like `loading` | Browser, WebGL, device and orientation checks (section 7). They run as Play is pressed, so the state never reaches the screen. |
+| `unsupported` | A clear reason: "This game needs a keyboard, so it is desktop only." / "Your browser does not support WebGL." plus links to other games (the website's, around the player) | No iframe is created. |
 | `rotate` | "Rotate your device" prompt | Waits for the right orientation, then continues. |
 | `loading` | Icon, "Loading {title}…", progress bar | The iframe is created. Progress is real when the game reports it; otherwise the bar is indeterminate. The timeout clock runs. |
 | `playing` | The game fills the stage | Focus moves into the game. A play session is counted. The game is added to recently played. |
@@ -111,6 +111,27 @@ Rules:
 - Retry works 3 times in a row (timeouts and errors together), then only "Report a problem" and related
   games are offered. The count starts again once the game becomes ready.
 - Leaving the page or closing fullscreen never leaves a game running in a hidden iframe.
+
+### The player in code
+
+Built in P2-FE-10 ([FE-0017](./decisions/FE-0017-player-controller-hook-and-stage.md)), in
+`packages/game-adapters/src/player/`:
+
+| Part | What it does |
+|---|---|
+| `createPlayerController` | Everything but drawing, with no React. Resolves the adapter and builds the frame once: a failure is a `problem` (`no-adapter` or a `FrameBuildError` code), shown as the error screen without Play, and reported through `onProblem`. Runs `adapter.checkSupport` as Play is pressed and again on every resize or orientation change in `rotate`. Follows each frame with `adapter.attach` (`onReady` → `READY`, `onFatalError` → `FAILED` `game-error`, `onProgress` → the bar) and stops following it when the frame is replaced or removed. |
+| `useGamePlayer` | One controller per mounted player, read with `useSyncExternalStore`; started on mount, stopped on unmount (which ends a running session with cause `leave`). Returns the view, Play, Retry, Restart, fullscreen, `canRestart` and `canFullscreen`, so the website's action bar uses the same object. |
+| `GamePlayerStage` | Draws one screen per state over the stage, and the iframe only in `loading` and `playing`, with a new React `key` per frame load. While loading, the iframe already fills the stage under the loading screen. |
+| `GamePlayer` | The hook and the stage in one element, for a page without an action bar (the admin preview). |
+| `player-copy.ts` | Every word the player shows: the device line, the reason for each check, the warnings, the timeout, error and rotate screens. |
+
+- The player is made once per game: the page gives it `key={game.gameKey}`.
+- `frame-failed` has no source yet: browsers report no error for a frame that cannot load, so such a frame
+  ends in `timeout`.
+- Focus follows the state when the visitor's focus was in the player (or nowhere): into the game when it
+  plays, to the screen's button (Play, Retry, Try again), otherwise to the stage. Focus elsewhere on the
+  page is left alone, and nothing moves on first render.
+- A game with no retries left shows only "Report a problem" (when the page gives `onReportProblem`).
 
 ## 4. Adapters
 
@@ -270,8 +291,9 @@ codes the idle screen shows, which never stop the game and are not check results
 - Fullscreen is requested on the **player container**, not on the iframe. This keeps our overlays (exit
   button, rotate prompt, in-game ad overlay) on top of the game.
 - A visible "Exit fullscreen" control is always present, and Esc works.
-- Where the Fullscreen API is missing (iPhone Safari), the player uses a "fill the screen" mode: the
-  container becomes fixed and covers the viewport.
+- Where the Fullscreen API is missing or refused (iPhone Safari), the player uses a "fill the screen" mode:
+  the container becomes fixed and covers the viewport. Esc leaves it while the page has focus; a game that
+  has focus keeps its keys, so the "Exit fullscreen" control is the way out there.
 - On entering fullscreen on a phone, the player tries to lock the orientation the game wants. If the lock
   is refused, it shows the rotate prompt.
 - The stage keeps the game's aspect ratio and letterboxes with the stage background colour.
@@ -435,6 +457,9 @@ per frame load. Details the code fixes:
   the capability, so a game cannot draw unlimited refusals.
 - Between 8 and 7, a request is dropped when its `requestId` is already open (`duplicate-request`) or when
   8 requests are open (`too-many-requests`, `MAX_OPEN_REQUESTS`).
+- Until ads (Phase 5) and saved progress exist, the player refuses every request it receives too: after
+  each message it calls `refuseOpenRequests()`, which answers every open request with `REFUSED_ANSWERS`
+  (P2-FE-10).
 - A request the game has no capability for is dropped **and** answered at once with a refusal
   (`REFUSED_ANSWERS`): `ad_result` `unavailable` and not rewarded, `progress_saved` `ok: false`,
   `progress_loaded` `null`. Other drops get no answer, so the SDK needs its own time limit on every request.
@@ -483,7 +508,7 @@ The website wrapper (`apps/web/features/player`) connects player events to featu
 | `onPlayClick` | Analytics: play button click and launch attempt |
 | `onReady` | Adds the game to **recently played**; analytics: successful load and load time |
 | `onError`, `onTimeout` | Analytics: failed load with a reason code; offers "Report a problem" with the reason pre-selected ("Game not loading") |
-| `onSessionEnd` (page hidden, navigation, restart) | Analytics: session length |
+| `onSessionEnd` (navigation, restart, error) | Analytics: session length. A hidden page pauses the game (`host_pause`, `reason: 'visibility'`) and does not end the session; the analytics client sends a running session when the tab is closed (P7-FE-03) |
 | Favorite button | Toggles the game in **favorites** (device or account) |
 | Like / dislike | Sends the visitor's vote through the API |
 | Report | Opens the report dialog with the reasons from the spec: game not loading, broken controls, inappropriate content, copyright concern, misleading content, advertising concern, other |

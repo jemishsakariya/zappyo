@@ -5,12 +5,12 @@ import {
   DEFAULT_MAX_RETRIES,
   PLAYER_STATES,
   PLAYER_TRANSITIONS,
-  type PlayerClock,
   type PlayerEvent,
   type PlayerInput,
   type PlayerMachine,
   type PlayerState,
 } from './player-machine.js';
+import { manualClock } from './player.test-helpers.js';
 
 const TIMEOUT_SECONDS = 10;
 
@@ -42,35 +42,6 @@ const INPUTS: readonly PlayerInput[] = [
   { type: 'RESTART' },
   { type: 'RETRY' },
 ];
-
-/** A clock the test moves by hand. */
-function manualClock() {
-  let time = 0;
-  const timers: Array<{ at: number; callback: () => void; isLive: boolean }> = [];
-  const clock: PlayerClock = {
-    now: () => time,
-    schedule(callback, milliseconds) {
-      const timer = { at: time + milliseconds, callback, isLive: true };
-      timers.push(timer);
-      return () => {
-        timer.isLive = false;
-      };
-    },
-  };
-  return {
-    clock,
-    advance: (milliseconds: number) => {
-      time += milliseconds;
-      for (const timer of timers) {
-        if (timer.isLive && timer.at <= time) {
-          timer.isLive = false;
-          timer.callback();
-        }
-      }
-    },
-    liveTimers: () => timers.filter((timer) => timer.isLive).length,
-  };
-}
 
 /** A machine with a manual clock and a log of every event it emitted. */
 function setUp(options: { maxRetries?: number } = {}) {

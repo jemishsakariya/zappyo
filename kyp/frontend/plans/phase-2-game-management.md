@@ -405,7 +405,7 @@ panel can reuse the same player for build preview.
 
 ### Player UI
 
-- [ ] **P2-FE-10 — The `GamePlayer` React core**
+- [x] **P2-FE-10 — The `GamePlayer` React core** — Built (2026-12-06)
   - **Do:** Build the client component that runs the machine and draws the stage for every state: idle
     (artwork, icon, title, big Play button, device line), checking, loading (real or indeterminate
     progress), playing (iframe created here and only here), timeout, error, unsupported, rotate. Add
@@ -458,6 +458,41 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-07):** show `adapter.warnings(game, environment)` on the idle screen, under the
     device line, worded by the UI (`large-build-on-phone`: "This game is large and may not run well on a
     phone"). A warning never stops Play and is not a check result.
+  - **Built (2026-12-06):** in three layers ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md);
+    game-player.md section 3, "The player in code"):
+    - `createPlayerController` (`player-controller.ts`, no React) resolves the adapter and builds the frame
+      once; a failure is a `problem` (`no-adapter` or the `FrameBuildError` code), shown as the error
+      screen without Play and reported through `onProblem` (the "log its code" above is the website's,
+      P2-FE-13). Play runs `adapter.checkSupport` at once; in `rotate` the checks run again on every resize
+      and orientation change. Each frame is followed with `adapter.attach` and released when it is replaced
+      or removed; the callbacks map to the machine as planned. Every open request is refused with the
+      messenger's new `refuseOpenRequests()`. A hidden page pauses and resumes the game and does not end
+      the session (the open question above: neither disposing nor a new input). `start` after `stop`
+      makes a new machine, which is how StrictMode's double effects and the offline Try again work.
+    - `useGamePlayer` (one controller per mount, `useSyncExternalStore`) returns the view, the actions,
+      `canRestart`, `canFullscreen` and fullscreen, so the website's action bar uses the same object;
+      `GamePlayerStage` draws one screen per state and the iframe in `loading` and `playing` only, with a
+      new key per frame load and the loading screen over it; `GamePlayer` is both in one element.
+    - `useFullscreen`: the stage container in the browser's fullscreen, the fixed "fill the screen" mode
+      where the API is missing or refused, Esc and a visible "Exit fullscreen" control, an orientation lock
+      on phones with the rotate prompt when it is refused, and the game letterboxed in its aspect ratio.
+    - `player-copy.ts` holds every word, the device line included. `checking` is never painted (the checks
+      run as Play is pressed), so the stage draws it like `loading`. `frame-failed` has no source: a frame
+      that cannot load ends in `timeout`.
+    - `PlayableGame` gained `aspectRatio`, `iconUrl` and `artworkUrl` for the stage. The package is now a
+      React package (React as a peer, jsdom component tests) and uses `@zappyo/ui` and `lucide-react`;
+      both apps' Tailwind scan `src/player`.
+  - **Tests (built):** `player-controller.test.ts` (26: before Play, problems, checks and rotate, the frame
+    and its messages, refused requests, visibility, Restart, stop and start again, start over);
+    `player-copy.test.ts` (14); `game-player.test.tsx` (25, jsdom: every state's content, no iframe before
+    Play, one iframe with exactly the built attributes, real and indeterminate progress, Retry and Restart
+    replace the frame, unmount removes it and ends the session, focus moves only with the visitor,
+    StrictMode, the event props, the debug callbacks, the real browser reading); `use-fullscreen.test.tsx`
+    (10: the fill mode, the browser's fullscreen, leaving it by the browser or on unmount, the orientation
+    lock refused, granted, late or not needed); `game-player.server.test.tsx` (1: server rendering shows
+    the idle screen and no iframe); 2 more messenger tests for `refuseOpenRequests`. The controller and the
+    copy are at 100% of lines and branches; mutation check 36 of 36. The Playwright tests with real
+    builds are P2-FE-15's.
 
 ### Game SDK
 
@@ -530,6 +565,12 @@ panel can reuse the same player for build preview.
     P2-FE-07 that includes the memory hint (`minMemoryMb`). Since P2-FE-08 it is a union on
     `integrationMethod`: an external game gives `externalUrl` and no build id or entry point. Since
     P2-FE-09 a hosted game also gives its `runtimeParameters` (an empty object when it has none).
+  - **Plan change (P2-FE-10):** draw the player with `useGamePlayer` and `GamePlayerStage` inside
+    `PlayerFrame`, and the action bar from the same object (`restart` with `canRestart`,
+    `fullscreen.toggle` with `canFullscreen`). Give the player `key={game.gameKey}`. Log `onProblem` codes
+    (no console in the browser: send them with the page's error reporting) and pass `onReportProblem` once
+    the report dialog exists. The public resource also gives `aspectRatio`, `iconUrl` and `artworkUrl`.
+    The unsupported screen's "links to other games" are the page's, around the player.
 
 ### Admin preview support
 
@@ -552,6 +593,9 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-09):** the public URL carries the runtime parameters as its query string
     (`buildGameUrl`). Add them to the preview source the backend gives too, the same way, or a game that
     needs them behaves differently in the preview.
+  - **Plan change (P2-FE-10):** the debug log can use `GamePlayer`'s `onEvent` (every event with its
+    snapshot), `onMessage` and `onDrop`, which exist already. The preview source replaces the frame spec
+    that `createPlayerController` builds once (`view.frameSpec`).
 
 ### Verification with real builds
 
@@ -628,3 +672,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-07 built: the Unity WebGL adapter, registered before the hosted HTML5 adapter. The adapter interface gained `warnings` (reason codes that never stop the game); Unity warns on a phone from a 100 MB memory hint, which `PlayableGame` now carries. Notes added to P2-FE-08 and P2-FE-09 (give the adapter a `warnings` function), P2-FE-10 (show warnings on the idle screen) and P2-FE-13 (the memory hint in the public resource). |
 | 2026-12-06 | P2-FE-08 built: the external iframe adapter, `PlayableGame` as a union of hosted and external games, and the external frame builder (same sandbox and `allow` list). The website's `frame-src` now allows the trusted external domains, read from `GET /v1/settings` every five minutes ([FE-0016](../decisions/FE-0016-external-frame-hosts-from-public-settings.md)). Notes added to P2-FE-09 (a custom game is hosted), P2-FE-10 (the union and the new error codes), P2-FE-13 (the public resource is the union) and P2-FE-15 (save a trusted domain before the external game test); a note for P2-AD-14 in the admin plan. |
 | 2026-12-06 | P2-FE-09 built: the custom adapter, asked first. The runtime parameters are in `HostedPlayableGame` and go into the entry URL's query string for every hosted game, since every game has a runtime configuration. Notes added to P2-FE-13 (the public resource gives the runtime parameters) and P2-FE-14 (add them to the preview source). |
+| 2026-12-06 | P2-FE-10 built: the GamePlayer core as a controller without React, the `useGamePlayer` hook, the stage and fullscreen ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md)). A hidden page pauses the game; open requests are refused with the messenger's new `refuseOpenRequests()`; `PlayableGame` gained the aspect ratio and images. Notes added to P2-FE-13 (how the page uses the hook; the key; the new fields) and P2-FE-14 (the debug callbacks; the frame spec); a note for P7-FE-03 (sending a running session when the tab closes). |

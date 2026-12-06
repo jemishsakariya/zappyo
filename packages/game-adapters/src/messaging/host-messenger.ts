@@ -109,6 +109,11 @@ export interface HostMessenger {
     requestId: string,
     payload: AnswerPayload<Type>,
   ) => boolean;
+  /**
+   * Answers every open request with its refusal (`REFUSED_ANSWERS`), for a player that has no ads or saved
+   * progress to give. A request stays open while the frame has no window.
+   */
+  readonly refuseOpenRequests: () => void;
   /** Stops listening; nothing is sent or answered after this. */
   readonly dispose: () => void;
 }
@@ -156,8 +161,10 @@ export function createHostMessenger(options: HostMessengerOptions): HostMessenge
     return true;
   }
 
-  function refuse(type: RequestType, requestId: string): void {
-    post(createMessage(REQUEST_ANSWERS[type], REFUSED_ANSWERS[type], { sessionId, requestId }));
+  function refuse(type: RequestType, requestId: string): boolean {
+    return post(
+      createMessage(REQUEST_ANSWERS[type], REFUSED_ANSWERS[type], { sessionId, requestId }),
+    );
   }
 
   function drop(reason: HostDropReason, data: unknown): void {
@@ -240,6 +247,13 @@ export function createHostMessenger(options: HostMessengerOptions): HostMessenge
         openRequests.delete(requestId);
       }
       return isSent;
+    },
+    refuseOpenRequests: () => {
+      for (const [requestId, type] of [...openRequests]) {
+        if (refuse(type, requestId)) {
+          openRequests.delete(requestId);
+        }
+      }
     },
     dispose: () => {
       isDisposed = true;

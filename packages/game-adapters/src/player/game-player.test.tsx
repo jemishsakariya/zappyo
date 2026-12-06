@@ -1,0 +1,453 @@
+// @vitest-environment jsdom
+import { createMessage, parseMessage } from '@zappyo/game-sdk';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { StrictMode, type JSX } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PRODUCTION, SAMPLE_GAME } from '../adapters/adapter.test-helpers.js';
+import type { BrowserEnvironment } from '../checks/environment.js';
+import { buildFrameSpec } from '../frame/frame-builder.js';
+import type { PlayableGame } from '../types.js';
+import { GamePlayer, type GamePlayerProps } from './game-player.js';
+import { GamePlayerStage, parseAspectRatio } from './game-player-stage.js';
+import type { PlayerEvent } from './player-machine.js';
+import { DESKTOP, manualClock, PHONE } from './player.test-helpers.js';
+import { useGamePlayer } from './use-game-player.js';
+
+afterEach(() => {
+  cleanup();
+});
+
+const TIMEOUT_MS = SAMPLE_GAME.loadingTimeoutSeconds * 1000;
+
+/** The stage with the website's action bar buttons, as the game page will draw them. */
+function Page({ onReportProblem, ...options }: GamePlayerProps): JSX.Element {
+  const player = useGamePlayer(options);
+  return (
+    <>
+      <GamePlayerStage player={player} onReportProblem={onReportProblem} />
+      <button type="button" onClick={player.restart} disabled={!player.canRestart}>
+        Restart
+      </button>
+      {player.canFullscreen ? (
+        <button type="button" onClick={player.fullscreen.toggle}>
+          Fullscreen
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+function setUp(props: Partial<GamePlayerProps> = {}) {
+  const time = manualClock();
+  let environment: BrowserEnvironment = DESKTOP;
+  const events: PlayerEvent[] = [];
+  const view = render(
+    <Page
+      game={SAMPLE_GAME}
+      hosting={PRODUCTION}
+      clock={time.clock}
+      detectEnvironment={() => environment}
+      onEvent={(event) => events.push(event)}
+      {...props}
+    />,
+  );
+  return {
+    ...view,
+    time,
+    events,
+    user: userEvent.setup(),
+    setEnvironment: (next: BrowserEnvironment) => {
+      environment = next;
+    },
+    frames: () => view.container.querySelectorAll('iframe'),
+    advance: (milliseconds: number) => {
+      act(() => {
+        time.advance(milliseconds);
+      });
+    },
+  };
+}
+
+const GAME_ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
+
+/** A message from the game's frame, as the browser delivers it to the page. */
+function postFromGame(frame: HTMLIFrameElement, data: unknown): void {
+  window.dispatchEvent(
+    new MessageEvent('message', { data, origin: GAME_ORIGIN, source: frame.contentWindow }),
+  );
+}
+
+/** Says hello from the game and returns the session id of the host's `host_init`. */
+function handshakeThrough(frame: HTMLIFrameElement): string {
+  const gameWindow = frame.contentWindow;
+  if (gameWindow === null) {
+    throw new Error('The frame has no window.');
+  }
+  const post = vi.spyOn(gameWindow, 'postMessage').mockImplementation(() => undefined);
+  act(() => {
+    postFromGame(frame, createMessage('sdk_hello', { sdkVersion: '1.0.0' }));
+  });
+  const parsed = parseMessage(post.mock.calls.at(-1)?.[0], 'host-to-game');
+  if (!parsed.ok || parsed.message.sessionId === undefined) {
+    throw new Error('The host did not answer the hello.');
+  }
+  return parsed.message.sessionId;
+}
+
+function onlyFrame(frames: NodeListOf<HTMLIFrameElement>): HTMLIFrameElement {
+  expect(frames).toHaveLength(1);
+  const [frame] = frames;
+  if (frame === undefined) {
+    throw new Error('No frame.');
+  }
+  return frame;
+}
+
+describe('GamePlayer', () => {
+  describe('idle', () => {
+    it('shows the artwork, icon, title, Play button and device line, and no iframe', () => {
+      const { container, frames } = setUp();
+      expect(screen.getByText('Car Racing')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Play Car Racing' })).toBeTruthy();
+      expect(screen.getByText('Desktop, tablet and phone')).toBeTruthy();
+      const images = [...container.querySelectorAll('img')].map((image) =>
+        image.getAttribute('src'),
+      );
+      expect(images).toEqual([SAMPLE_GAME.artworkUrl, SAMPLE_GAME.iconUrl]);
+      expect(frames()).toHaveLength(0);
+    });
+
+    it('draws the first letter when the game has no images', () => {
+      const { container } = setUp({ game: { ...SAMPLE_GAME, iconUrl: null, artworkUrl: null } });
+      expect(container.querySelectorAll('img')).toHaveLength(0);
+      expect(screen.getByText('C')).toBeTruthy();
+    });
+
+    it('shows the adapter warnings under the device line', () => {
+      const unity: PlayableGame = { ...SAMPLE_GAME, engine: 'UNITY_WEBGL', minMemoryMb: 150 };
+      setUp({ game: unity, detectEnvironment: () => PHONE });
+      expect(screen.getByText('This game is large and may not run well on a phone')).toBeTruthy();
+    });
+
+    it('keeps the game shape', () => {
+      const { container } = setUp({ game: { ...SAMPLE_GAME, aspectRatio: '9:16' } });
+      const box = container.querySelector<HTMLElement>('[tabindex="-1"]');
+      expect(box?.style.aspectRatio).toBe('9 / 16');
+    });
+  });
+
+  describe('Play', () => {
+    it('creates one iframe with the built attributes, behind the loading screen', async () => {
+      const { user, frames } = setUp();
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+
+      const frame = onlyFrame(frames());
+      const spec = buildFrameSpec(SAMPLE_GAME, PRODUCTION);
+      expect(frame.getAttribute('src')).toBe(spec.src);
+      expect(frame.getAttribute('title')).toBe(spec.title);
+      expect(frame.getAttribute('sandbox')).toBe(spec.sandbox);
+      expect(frame.getAttribute('allow')).toBe(spec.allow);
+      expect(frame.getAttribute('referrerpolicy')).toBe(spec.referrerPolicy);
+      expect(frame.hasAttribute('loading')).toBe(false);
+      expect(frame.hasAttribute('allowfullscreen')).toBe(false);
+
+      expect(screen.getByText('Loading Car Racing…')).toBeTruthy();
+      const bar = screen.getByRole('progressbar', { name: 'Loading Car Racing' });
+      expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+    });
+
+    it('shows the progress the game reports', async () => {
+      const { user, frames } = setUp();
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const frame = onlyFrame(frames());
+      const sessionId = handshakeThrough(frame);
+      act(() => {
+        postFromGame(frame, createMessage('loading_progress', { percent: 41.6 }, { sessionId }));
+      });
+      expect(screen.getByText('Loading Car Racing… 42%')).toBeTruthy();
+      const bar = screen.getByRole('progressbar', { name: 'Loading Car Racing' });
+      expect(bar.getAttribute('aria-valuenow')).toBe('42');
+      expect(bar.querySelector<HTMLElement>('div')?.style.width).toBe('41.6%');
+    });
+
+    it('shows the game once its frame has loaded, and moves focus into it', async () => {
+      const { user, frames, events } = setUp();
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const frame = onlyFrame(frames());
+      fireEvent.load(frame);
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(document.activeElement).toBe(frame);
+      expect(events.map((event) => event.type)).toEqual(['play-click', 'load-start', 'ready']);
+    });
+
+    it('calls the event props the website listens to', async () => {
+      const calls: string[] = [];
+      const { user, frames, advance } = setUp({
+        onPlayClick: () => calls.push('play-click'),
+        onLoadStart: (event) => calls.push(`load-start ${event.cause}`),
+        onReady: () => calls.push('ready'),
+        onTimeout: (event) => calls.push(`timeout ${event.seconds}`),
+        onSessionEnd: (event) => calls.push(`session-end ${event.cause}`),
+      });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      fireEvent.load(onlyFrame(frames()));
+      await user.click(screen.getByRole('button', { name: 'Restart' }));
+      advance(TIMEOUT_MS);
+      expect(calls).toEqual([
+        'play-click',
+        'load-start play',
+        'ready',
+        'session-end restart',
+        'load-start restart',
+        'timeout 60',
+      ]);
+    });
+  });
+
+  describe('timeout and error', () => {
+    it('removes the frame on timeout, and Retry creates a new one', async () => {
+      const { user, frames, advance } = setUp();
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const first = onlyFrame(frames());
+      advance(TIMEOUT_MS);
+
+      expect(frames()).toHaveLength(0);
+      expect(screen.getByRole('alert').textContent).toContain(
+        'This game is taking too long to load.',
+      );
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      expect(document.activeElement).toBe(retry);
+
+      await user.click(retry);
+      const second = onlyFrame(frames());
+      expect(second).not.toBe(first);
+    });
+
+    it('offers only reporting once no retry is left', async () => {
+      const onReportProblem = vi.fn();
+      const { user, advance } = setUp({ maxRetries: 0, onReportProblem });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      advance(TIMEOUT_MS);
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+      expect(onReportProblem).toHaveBeenCalledOnce();
+    });
+
+    it('shows the error screen when the game stops with a fatal error', async () => {
+      const errors: string[] = [];
+      const { user, frames } = setUp({
+        onError: (event) => errors.push(`${event.reason} ${event.during}`),
+      });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const frame = onlyFrame(frames());
+      const sessionId = handshakeThrough(frame);
+      act(() => {
+        postFromGame(frame, createMessage('fatal_error', { message: 'crash' }, { sessionId }));
+      });
+      expect(frames()).toHaveLength(0);
+      expect(screen.getByRole('alert').textContent).toContain('The game could not be loaded.');
+      expect(screen.getByRole('alert').textContent).toContain('Try again in a moment.');
+      expect(errors).toEqual(['game-error loading']);
+    });
+  });
+
+  describe('Restart', () => {
+    it('replaces the frame while the game plays', async () => {
+      const { user, frames } = setUp();
+      const restart = screen.getByRole<HTMLButtonElement>('button', { name: 'Restart' });
+      expect(restart.disabled).toBe(true);
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const first = onlyFrame(frames());
+      fireEvent.load(first);
+      expect(restart.disabled).toBe(false);
+
+      await user.click(restart);
+      const second = onlyFrame(frames());
+      expect(second).not.toBe(first);
+      expect(first.isConnected).toBe(false);
+    });
+  });
+
+  describe('checks', () => {
+    it('explains why the game cannot run here, without a frame', async () => {
+      const { user, frames } = setUp({
+        game: { ...SAMPLE_GAME, requiresKeyboard: true },
+        detectEnvironment: () => ({ ...PHONE, orientation: 'LANDSCAPE' }),
+      });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      expect(screen.getByRole('alert').textContent).toContain(
+        'This game needs a keyboard, so it is desktop only.',
+      );
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(frames()).toHaveLength(0);
+    });
+
+    it('offers Try again when offline, which starts again from idle', async () => {
+      const { user, setEnvironment } = setUp();
+      setEnvironment({ ...DESKTOP, isOnline: false });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      expect(screen.getByRole('alert').textContent).toContain('Check your connection');
+      const tryAgain = screen.getByRole('button', { name: 'Try again' });
+      expect(document.activeElement).toBe(tryAgain);
+
+      setEnvironment(DESKTOP);
+      await user.click(tryAgain);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Play Car Racing' }));
+    });
+
+    it('asks to turn a phone upright for a portrait game', async () => {
+      const portrait: PlayableGame = { ...SAMPLE_GAME, orientation: 'PORTRAIT' };
+      const { user } = setUp({
+        game: portrait,
+        detectEnvironment: () => ({ ...PHONE, orientation: 'LANDSCAPE' }),
+      });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      expect(screen.getByRole('status').textContent).toContain('This game plays in portrait.');
+    });
+
+    it('asks to rotate, and loads once the device is turned', async () => {
+      const landscape: PlayableGame = { ...SAMPLE_GAME, orientation: 'LANDSCAPE' };
+      const { user, setEnvironment, frames } = setUp({ game: landscape });
+      setEnvironment(PHONE);
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      expect(screen.getByRole('status').textContent).toContain('Rotate your device');
+      expect(screen.getByRole('status').textContent).toContain('This game plays in landscape.');
+
+      setEnvironment({ ...PHONE, orientation: 'LANDSCAPE' });
+      act(() => {
+        window.dispatchEvent(new Event('orientationchange'));
+      });
+      expect(frames()).toHaveLength(1);
+    });
+  });
+
+  describe('a game that cannot be loaded', () => {
+    it('has no adapter: the error screen, without Play', () => {
+      const onProblem = vi.fn();
+      setUp({ adapters: [], onProblem });
+      expect(screen.queryByRole('button', { name: 'Play Car Racing' })).toBeNull();
+      expect(onProblem).toHaveBeenCalledWith('no-adapter');
+    });
+
+    it('shows the error screen without Play and reports the problem code', () => {
+      const onProblem = vi.fn();
+      setUp({ hosting: { ...PRODUCTION, gameDomain: undefined }, onProblem });
+      expect(screen.queryByRole('button', { name: 'Play Car Racing' })).toBeNull();
+      expect(screen.getByRole('alert').textContent).toContain('This game is not set up correctly.');
+      expect(screen.queryByRole('button', { name: 'Fullscreen' })).toBeNull();
+      expect(onProblem).toHaveBeenCalledWith('missing-game-domain');
+    });
+  });
+
+  describe('the page', () => {
+    it('removes the frame and ends the session when the player leaves the page', async () => {
+      const sessions: string[] = [];
+      const { user, frames, unmount, container } = setUp({
+        onSessionEnd: (event) => sessions.push(event.cause),
+      });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      fireEvent.load(onlyFrame(frames()));
+      unmount();
+      expect(container.querySelectorAll('iframe')).toHaveLength(0);
+      expect(document.querySelectorAll('iframe')).toHaveLength(0);
+      expect(sessions).toEqual(['leave']);
+    });
+
+    it('pauses the game while the page is hidden and resumes it when shown', async () => {
+      const { user, frames } = setUp();
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const frame = onlyFrame(frames());
+      const gameWindow = frame.contentWindow;
+      if (gameWindow === null) {
+        throw new Error('The frame has no window.');
+      }
+      const post = vi.spyOn(gameWindow, 'postMessage').mockImplementation(() => undefined);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(post).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: 'host_pause', payload: { reason: 'visibility' } }),
+        GAME_ORIGIN,
+      );
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(post).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: 'host_resume', payload: { reason: 'visibility' } }),
+        GAME_ORIGIN,
+      );
+    });
+  });
+
+  it('is the whole player in one element, reading the real browser by default', async () => {
+    // jsdom has neither media queries nor WebGL: a desktop with a mouse and no WebGL.
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: query === '(any-pointer: fine)', media: query }),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const user = userEvent.setup();
+    render(<GamePlayer game={SAMPLE_GAME} hosting={PRODUCTION} className="rounded-2xl" />);
+    await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('works under StrictMode, without taking focus on mount', async () => {
+    const user = userEvent.setup();
+    render(
+      <StrictMode>
+        <GamePlayer game={SAMPLE_GAME} hosting={PRODUCTION} detectEnvironment={() => DESKTOP} />
+      </StrictMode>,
+    );
+    expect(document.activeElement).toBe(document.body);
+    await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+    const frame = onlyFrame(document.querySelectorAll('iframe'));
+    fireEvent.load(frame);
+    expect(document.activeElement).toBe(frame);
+  });
+
+  it('passes the game messages and the dropped ones on, for the debug log', async () => {
+    const messages: string[] = [];
+    const dropped: string[] = [];
+    const { user, frames } = setUp({
+      onMessage: (message) => messages.push(message.type),
+      onDrop: (reason) => dropped.push(reason),
+    });
+    await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+    const frame = onlyFrame(frames());
+    handshakeThrough(frame);
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: createMessage('sdk_hello', { sdkVersion: '1.0.0' }),
+          origin: 'https://evil.example',
+          source: frame.contentWindow,
+        }),
+      );
+    });
+    expect(messages).toEqual(['sdk_hello']);
+    expect(dropped).toEqual(['wrong-origin']);
+  });
+
+  it('leaves focus alone when the visitor is elsewhere on the page', async () => {
+    const { user, frames } = setUp();
+    await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+    const restart = screen.getByRole('button', { name: 'Restart' });
+    restart.removeAttribute('disabled');
+    restart.focus();
+    fireEvent.load(onlyFrame(frames()));
+    expect(document.activeElement).toBe(restart);
+  });
+});
+
+describe('parseAspectRatio', () => {
+  it('reads width:height and falls back to 16:9', () => {
+    expect(parseAspectRatio('4:3')).toEqual({ width: 4, height: 3 });
+    expect(parseAspectRatio('16/9')).toEqual({ width: 16, height: 9 });
+    expect(parseAspectRatio('0:9')).toEqual({ width: 16, height: 9 });
+  });
+});

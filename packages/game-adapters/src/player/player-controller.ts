@@ -1,0 +1,303 @@
+/**
+ * Everything the GamePlayer does, without React (kyp/frontend/game-player.md sections 3 to 12), so it is
+ * tested alone. The React layer (`useGamePlayer`) only draws `getView()` and passes the visitor's actions
+ * and the page's events in.
+ *
+ * - The adapter and the frame are worked out once, when the controller is created: a game that cannot be
+ *   loaded (no adapter, or a `FrameBuildError`) is a `problem`, shown as the error screen; Play is never
+ *   offered and the machine never starts.
+ * - Play runs the adapter's checks at once, with the browser read by `detectEnvironment`.
+ * - The iframe is drawn by React in `loading` and `playing`; `attachFrame` follows it through the adapter
+ *   and its cleanup stops following it. A new `frameKey` means a new frame (Retry, Restart).
+ * - Every open request from the game is refused (`refuseOpenRequests`) until ads and saved progress
+ *   exist.
+ */
+import type { ZappyoMessage } from '@zappyo/game-sdk';
+
+import type { BrowserEnvironment } from '../checks/environment.js';
+import {
+  FrameBuildError,
+  type FrameBuildErrorCode,
+  type FrameHosting,
+  type FrameSpec,
+} from '../frame/frame-builder.js';
+import type { HostDropReason, HostWindow } from '../messaging/host-messenger.js';
+import { GAME_ADAPTERS, resolveAdapter } from '../registry.js';
+import type {
+  AdapterHandle,
+  FrameElement,
+  GameAdapter,
+  LoadWarning,
+  PlayableGame,
+} from '../types.js';
+import {
+  createPlayerMachine,
+  type PlayerClock,
+  type PlayerListener,
+  type PlayerMachine,
+  type PlayerSnapshot,
+} from './player-machine.js';
+
+/** Why a game cannot be loaded at all: no adapter for it, or the frame could not be built safely. */
+export type PlayerProblem = FrameBuildErrorCode | 'no-adapter';
+
+/** What the player draws. A new object after every change, never changed. */
+export interface PlayerView {
+  readonly snapshot: PlayerSnapshot;
+  /** The progress the game reported for the current frame, 0 to 100; `null` until it reports any. */
+  readonly progress: number | null;
+  /** The iframe's attributes; `null` when there is a problem. */
+  readonly frameSpec: FrameSpec | null;
+  readonly problem: PlayerProblem | null;
+  /** The browser, once the player has started on the page; `null` before (and on the server). */
+  readonly environment: BrowserEnvironment | null;
+  /** What the visitor should know before playing (`adapter.warnings`). */
+  readonly warnings: readonly LoadWarning[];
+  /** Changes whenever a new frame must replace the current one: the iframe's React key. */
+  readonly frameKey: string;
+}
+
+export interface PlayerControllerOptions {
+  readonly game: PlayableGame;
+  readonly hosting: FrameHosting;
+  /** The page's window, where game messages arrive. Read only once a frame exists, never on the server. */
+  readonly host: () => HostWindow;
+  /** Reads the browser (`detectEnvironment(window)` in the page). */
+  readonly detectEnvironment: () => BrowserEnvironment;
+  readonly adapters?: readonly GameAdapter[];
+  readonly maxRetries?: number;
+  readonly clock?: PlayerClock;
+}
+
+/** Where the player's news goes. Replaced on every render, so the latest props are always called. */
+export interface PlayerControllerCallbacks {
+  /** Every player event (game-player.md section 3), with the snapshot after it. */
+  readonly onEvent?: PlayerListener;
+  /** Called when the player starts on a page with a game that cannot be loaded. */
+  readonly onProblem?: (problem: PlayerProblem) => void;
+  /** Every message from the game that passed the host's checks (the admin preview's debug log). */
+  readonly onMessage?: (message: ZappyoMessage) => void;
+  /** Every dropped message, with the reason. */
+  readonly onDrop?: (reason: HostDropReason, data: unknown) => void;
+}
+
+export interface PlayerController {
+  readonly getView: () => PlayerView;
+  /** Calls `onChange` after every change of the view. Returns a function that stops it. */
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly setCallbacks: (callbacks: PlayerControllerCallbacks) => void;
+  /** The player is on the page: read the browser and report a problem. Safe to call again after `stop`. */
+  readonly start: () => void;
+  /** The player left the page: ends a play session and stops following the frame. */
+  readonly stop: () => void;
+  /** The visitor pressed Play: the checks run at once. */
+  readonly play: () => void;
+  readonly retry: () => void;
+  readonly restart: () => void;
+  /** A new player from `idle`, for the offline screen's Try again (section 7). */
+  readonly startOver: () => void;
+  /** In `rotate`: reads the browser again and goes on once the device is held the right way. */
+  readonly checkOrientation: () => void;
+  /** Pauses the game while the page is hidden and resumes it when shown (`reason: 'visibility'`). */
+  readonly setPageHidden: (isHidden: boolean) => void;
+  /** Follows the iframe React created for the current `frameKey`. Returns the function that stops it. */
+  readonly attachFrame: (frame: FrameElement) => () => void;
+}
+
+type Preparation =
+  | { readonly adapter: GameAdapter; readonly frameSpec: FrameSpec; readonly problem: null }
+  | { readonly adapter: null; readonly frameSpec: null; readonly problem: PlayerProblem };
+
+function prepare(
+  game: PlayableGame,
+  hosting: FrameHosting,
+  adapters: readonly GameAdapter[],
+): Preparation {
+  const adapter = resolveAdapter(game, adapters);
+  if (adapter === null) {
+    return { adapter: null, frameSpec: null, problem: 'no-adapter' };
+  }
+  try {
+    return { adapter, frameSpec: adapter.buildFrame(game, hosting), problem: null };
+  } catch (error) {
+    if (error instanceof FrameBuildError) {
+      return { adapter: null, frameSpec: null, problem: error.code };
+    }
+    throw error;
+  }
+}
+
+export function createPlayerController(options: PlayerControllerOptions): PlayerController {
+  const { game, hosting, detectEnvironment } = options;
+  const preparation = prepare(game, hosting, options.adapters ?? GAME_ADAPTERS);
+  const onChangeListeners = new Set<() => void>();
+  let callbacks: PlayerControllerCallbacks = {};
+  /** Counts the machines, so a frame of an earlier machine never shares a key with a new one. */
+  let generation = 0;
+  let isStopped = false;
+  let handle: AdapterHandle | null = null;
+
+  function update(changes: Partial<PlayerView>): void {
+    view = { ...view, ...changes };
+    for (const onChange of [...onChangeListeners]) {
+      onChange();
+    }
+  }
+
+  function frameKeyOf(snapshot: PlayerSnapshot): string {
+    return `${generation}:${snapshot.loadCount}`;
+  }
+
+  function newMachine(): PlayerMachine {
+    generation += 1;
+    const created = createPlayerMachine({
+      loadingTimeoutSeconds: game.loadingTimeoutSeconds,
+      ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
+      ...(options.clock === undefined ? {} : { clock: options.clock }),
+    });
+    created.subscribe((event, snapshot) => {
+      update({
+        snapshot,
+        frameKey: frameKeyOf(snapshot),
+        ...(event.type === 'load-start' ? { progress: null } : {}),
+      });
+      callbacks.onEvent?.(event, snapshot);
+    });
+    return created;
+  }
+
+  let machine = newMachine();
+  let view: PlayerView = {
+    snapshot: machine.getSnapshot(),
+    progress: null,
+    frameSpec: preparation.frameSpec,
+    problem: preparation.problem,
+    environment: null,
+    warnings: [],
+    frameKey: frameKeyOf(machine.getSnapshot()),
+  };
+
+  /** In `checking`: the adapter's checks decide the next state. */
+  function runChecks(environment: BrowserEnvironment): void {
+    if (preparation.adapter === null || machine.getSnapshot().state !== 'checking') {
+      return;
+    }
+    const result = preparation.adapter.checkSupport(game, environment);
+    if (result.outcome === 'pass') {
+      machine.send({ type: 'CHECKS_PASSED' });
+    } else if (result.outcome === 'rotate') {
+      machine.send({ type: 'ROTATE_NEEDED' });
+    } else {
+      machine.send({ type: 'CHECKS_FAILED', reason: result.reason });
+    }
+  }
+
+  function detach(): void {
+    handle?.detach();
+    handle = null;
+  }
+
+  function stop(): void {
+    detach();
+    machine.dispose();
+    isStopped = true;
+  }
+
+  function start(): void {
+    if (isStopped) {
+      isStopped = false;
+      machine = newMachine();
+      update({ snapshot: machine.getSnapshot(), frameKey: frameKeyOf(machine.getSnapshot()) });
+    }
+    const environment = detectEnvironment();
+    update({
+      environment,
+      warnings: preparation.adapter?.warnings(game, environment) ?? [],
+    });
+    if (preparation.problem !== null) {
+      callbacks.onProblem?.(preparation.problem);
+    }
+  }
+
+  return {
+    getView: () => view,
+    subscribe: (onChange) => {
+      onChangeListeners.add(onChange);
+      return () => {
+        onChangeListeners.delete(onChange);
+      };
+    },
+    setCallbacks: (next) => {
+      callbacks = next;
+    },
+    start,
+    stop,
+    play: () => {
+      if (preparation.problem !== null) {
+        return;
+      }
+      machine.send({ type: 'PLAY' });
+      runChecks(detectEnvironment());
+    },
+    retry: () => {
+      machine.send({ type: 'RETRY' });
+    },
+    restart: () => {
+      machine.send({ type: 'RESTART' });
+    },
+    startOver: () => {
+      stop();
+      start();
+    },
+    checkOrientation: () => {
+      if (preparation.adapter === null || machine.getSnapshot().state !== 'rotate') {
+        return;
+      }
+      const environment = detectEnvironment();
+      if (preparation.adapter.checkSupport(game, environment).outcome === 'rotate') {
+        return;
+      }
+      machine.send({ type: 'ROTATED' });
+      runChecks(environment);
+    },
+    setPageHidden: (isHidden) => {
+      handle?.messenger.send(isHidden ? 'host_pause' : 'host_resume', { reason: 'visibility' });
+    },
+    attachFrame: (frame) => {
+      const { adapter, frameSpec } = preparation;
+      if (adapter === null || isStopped) {
+        return () => undefined;
+      }
+      detach();
+      const forMachine = machine;
+      const attached: AdapterHandle = adapter.attach(
+        { game, frame, frameSpec, host: options.host() },
+        {
+          onProgress: (percent) => {
+            update({ progress: percent });
+          },
+          onReady: () => {
+            forMachine.send({ type: 'READY' });
+          },
+          onFatalError: () => {
+            forMachine.send({ type: 'FAILED', reason: 'game-error' });
+          },
+          onMessage: (message) => {
+            // Called only after `attach` has returned: a message arrives in a later task.
+            attached.messenger.refuseOpenRequests();
+            callbacks.onMessage?.(message);
+          },
+          onDrop: (reason, data) => {
+            callbacks.onDrop?.(reason, data);
+          },
+        },
+      );
+      handle = attached;
+      return () => {
+        if (handle === attached) {
+          detach();
+        }
+      };
+    },
+  };
+}

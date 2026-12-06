@@ -188,7 +188,7 @@ runs it in the integration job; a floor that is not met fails the run. Measured 
 94.5%, worker 89.2%, validation 84.3%, utilities 96.2%. `game-sdk` has one since P2-FE-01, with 100% of lines
 and branches required for `src/messages.ts` (the message checks; `coverageOptions` accepts a `branches`
 floor). `game-adapters` has one since P2-FE-02, with 100% of lines and branches required for
-`src/player/player-machine.ts`, `src/checks/` (P2-FE-03), `src/frame/` (P2-FE-04), `src/messaging/` (P2-FE-05), `src/adapters/` and `src/registry.ts` (P2-FE-06); `ad-providers` gets its own when it is created.
+`src/player/player-machine.ts`, `src/checks/` (P2-FE-03), `src/frame/` (P2-FE-04), `src/messaging/` (P2-FE-05), `src/adapters/` and `src/registry.ts` (P2-FE-06), and `src/player/player-controller.ts` and `src/player/player-copy.ts` (P2-FE-10). The player's React layer (`src/player/*.tsx` and `use-*.ts`) needs 95% of lines and 90% (components) or 85% (hooks) of branches: the rest are null checks only React's types need. `ad-providers` gets its own when it is created.
 
 ## 11. Reporting status honestly
 

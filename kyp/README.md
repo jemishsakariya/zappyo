@@ -67,7 +67,11 @@ to build next. Code and `kyp` must always tell the same story.
 > WebAssembly and warns phone players before a large game (P2-FE-07). Games on trusted outside sites load
 > in the same sandbox, and the website now lets its pages frame exactly the sites admins trust (P2-FE-08).
 > Games with a custom setup load with exactly the options an admin chose, and never with an unsafe one
-> (P2-FE-09).
+> (P2-FE-09). The player itself is built: a Play screen with the game's artwork, a loading bar, and a
+> clear screen for every problem, with Retry and Restart, fullscreen (or a full-screen fallback on
+> iPhone) and a "turn your device" prompt; the game's frame exists only after Play and is removed when the
+> player leaves the page, and the game pauses while the tab is hidden (P2-FE-10). It is not on a page
+> yet: the game page comes next (P2-FE-13).
 
 ---
 

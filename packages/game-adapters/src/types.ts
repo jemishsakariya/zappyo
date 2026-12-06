@@ -23,6 +23,11 @@ interface PlayableGameBase
   readonly loadingTimeoutSeconds: number;
   /** Unity: the size of the build's `.data` and `.wasm` files in MB (the runtime config's memory hint). */
   readonly minMemoryMb: number | null;
+  /** The stage's shape, `width:height` (`AspectRatioSchema`), for example `16:9`. */
+  readonly aspectRatio: string;
+  /** Images for the idle and loading screens; `null` when the game has none. */
+  readonly iconUrl: string | null;
+  readonly artworkUrl: string | null;
 }
 
 /** A game whose build we host on the game domain. */

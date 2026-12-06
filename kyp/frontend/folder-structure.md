@@ -173,7 +173,15 @@ packages/ui/
 ```text
 packages/game-adapters/
 ├── src/
-│   ├── player/                   Player state machine and the React GamePlayer core
+│   ├── player/
+│   │   ├── player-machine.ts     The states and the only moves between them (no React)
+│   │   ├── player-controller.ts  Everything the player does but drawing (no React)
+│   │   ├── player-copy.ts        Every word the player shows
+│   │   ├── use-game-player.ts    One controller per mounted player, for React
+│   │   ├── use-fullscreen.ts     Fullscreen on the stage, the fill-the-screen fallback, orientation lock
+│   │   ├── game-player-stage.tsx The stage: one screen per state, the iframe in loading and playing
+│   │   ├── game-player.tsx       Hook and stage in one element (the admin preview)
+│   │   └── player.test-helpers.ts  A clock moved by hand and two browsers (not built)
 │   ├── adapters/
 │   │   ├── adapter-names.ts      Which adapter each integration method and engine needs (data)
 │   │   ├── adapter.test-helpers.ts  Fake page, frame and game for the adapter tests (not built)
@@ -192,7 +200,10 @@ packages/game-adapters/
 
 Used by `apps/web` (public play) and `apps/admin` (build preview). It imports message **types** from
 `packages/game-sdk` (and, since P2-FE-05, its `parseMessage` and `createMessage`) so both sides share one
-definition.
+definition. Since P2-FE-10 it is a React package like `packages/ui` (React is a peer dependency) and uses
+`@zappyo/ui` (`Button`, `cn`) and `lucide-react` for the stage; both apps' Tailwind scan
+`src/player` for its classes. Its component tests run in jsdom (files that start with
+`// @vitest-environment jsdom`); the rest run in Node.
 
 ## 4. `packages/game-sdk` — the optional SDK for game developers
 

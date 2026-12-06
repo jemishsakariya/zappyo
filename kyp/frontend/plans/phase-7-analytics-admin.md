@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 2, 3 and 5 done (player events, pages, consent state). Backend Phase 7: analytics ingestion endpoint, popularity and trending calculations. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-06 |
 
 ## Goal
 
@@ -72,6 +72,11 @@ Most of this phase is backend and admin panel work. The frontend part is small b
     fixture: click, attempt and success events in order with a duration; the never-ready fixture sends a
     timeout event; the desktop-only fixture on a phone sends unsupported and no failure; leaving the page
     sends session end; the SDK fixture sends lifecycle events only when the capability is on.
+  - **Plan change (P2-FE-10):** the player ends a session on Restart, on an error and when it leaves the
+    page in the app (`onSessionEnd`), but not when the tab is hidden: it pauses the game instead
+    ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md)). A tab that is closed while a game
+    plays sends no `onSessionEnd`. Send that session's length here, with `sendBeacon` on `pagehide`, from the
+    time of the last `ready`; add a test that closing the page while playing sends one session end.
 
 - [ ] **P7-FE-04 — Feature events**
   - **Do:** Record: search (query length and result count, plus the query text only if the backend doc
@@ -156,3 +161,4 @@ Most of this phase is backend and admin panel work. The frontend part is small b
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-06 | Note added to P7-FE-03 by P2-FE-10: a hidden tab pauses the game and ends no session, so this step sends the session of a closed tab. |

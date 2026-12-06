@@ -24,6 +24,9 @@ export const SAMPLE_GAME: HostedPlayableGame = {
   capabilities: ['LIFECYCLE'],
   loadingTimeoutSeconds: 60,
   minMemoryMb: null,
+  aspectRatio: '16:9',
+  iconUrl: 'https://cdn.zappyo.games/media/car-racing-icon.webp',
+  artworkUrl: 'https://cdn.zappyo.games/media/car-racing-artwork.webp',
 };
 
 /** The sample game on a trusted external site instead of our game domain. */
@@ -44,6 +47,9 @@ export const SAMPLE_EXTERNAL_GAME: ExternalPlayableGame = {
   capabilities: [],
   loadingTimeoutSeconds: 60,
   minMemoryMb: null,
+  aspectRatio: '16:9',
+  iconUrl: 'https://cdn.zappyo.games/media/car-racing-icon.webp',
+  artworkUrl: 'https://cdn.zappyo.games/media/car-racing-artwork.webp',
 };
 
 export const PRODUCTION: FrameHosting = {

@@ -334,6 +334,45 @@ describe('createHostMessenger', () => {
       expect(messenger.answer('ad_request', 'request_x_1', REFUSED_ANSWERS.ad_request)).toBe(false);
     });
 
+    it('refuses every open request at once, and only once', () => {
+      const { messenger, deliver, posted } = setUp();
+      deliver(adRequest('request_ad_1'));
+      deliver(fromGame('progress_load', {}, { sessionId: SESSION, requestId: 'request_l_1' }));
+      messenger.refuseOpenRequests();
+      expect(posted).toHaveLength(2);
+      const answers = posted.map(({ message }) => parseMessage(message, 'host-to-game'));
+      expect(answers.map((answer) => answer.ok && answer.message)).toEqual([
+        expect.objectContaining({
+          type: 'ad_result',
+          requestId: 'request_ad_1',
+          payload: REFUSED_ANSWERS.ad_request,
+        }),
+        expect.objectContaining({
+          type: 'progress_loaded',
+          requestId: 'request_l_1',
+          payload: REFUSED_ANSWERS.progress_load,
+        }),
+      ]);
+      messenger.refuseOpenRequests();
+      expect(posted).toHaveLength(2);
+      expect(messenger.answer('ad_request', 'request_ad_1', REFUSED_ANSWERS.ad_request)).toBe(
+        false,
+      );
+    });
+
+    it('keeps requests open to refuse later while the frame has no window', () => {
+      let hasWindow = true;
+      const { game, posted } = fakeGame();
+      const { messenger, deliver } = setUp({ gameWindow: () => (hasWindow ? game : null) });
+      deliver(adRequest('request_ad_1'), { source: game });
+      hasWindow = false;
+      messenger.refuseOpenRequests();
+      expect(posted).toEqual([]);
+      hasWindow = true;
+      messenger.refuseOpenRequests();
+      expect(posted).toHaveLength(1);
+    });
+
     it('keeps a request open when the frame has no window to answer', () => {
       let hasWindow = true;
       const { game } = fakeGame();

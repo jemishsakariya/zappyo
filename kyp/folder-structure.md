@@ -97,7 +97,8 @@ apps/admin ───┼──► packages/ui ──► packages/config
               ├──► packages/validation
               ├──► packages/utilities
 apps/web ─────┼──► packages/game-adapters ──► packages/game-sdk (message types only)
-              │                           └─► packages/validation (game enums and rules)
+              │                           ├─► packages/validation (game enums and rules)
+              │                           └─► packages/ui (the stage's Button)
               └──► packages/ad-providers
 
 apps/api ─────┬──► packages/database

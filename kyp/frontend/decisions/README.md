@@ -28,6 +28,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0013](./FE-0013-real-404-before-streaming.md) | A page decides "not found" before it streams; no route-level `loading.tsx` where a page can 404 | Accepted |
 | [FE-0015](./FE-0015-sdk-messages-on-zod-mini.md) | The SDK's message schemas use `zod/mini`, bundled into the SDK; `game-sdk` imports none of our packages | Accepted |
 | [FE-0016](./FE-0016-external-frame-hosts-from-public-settings.md) | The website frames trusted external sites, read from the public settings every five minutes | Accepted |
+| [FE-0017](./FE-0017-player-controller-hook-and-stage.md) | The GamePlayer is a controller without React, a hook and a stage; a hidden page pauses the game | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).
