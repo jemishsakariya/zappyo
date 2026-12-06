@@ -15,15 +15,19 @@
  *   and does nothing); a build being processed gets `is_cancel_requested`, which the worker checks between
  *   stages and file batches. Anything else cannot be cancelled.
  * - Every change is audit-logged in its own transaction.
+ * - Preview: only a `READY` build whose files still exist. The URL carries a signed token for 15 minutes
+ *   (preview-token.ts); the proxy asks `/internal/preview-check` for every file (origin-check.service.ts).
+ *   Issuing one changes nothing, so it is not audit-logged.
  */
 import { runInTransaction, type DatabaseClient } from '@zappyo/database';
-import { StorageError, type Storage } from '@zappyo/storage';
+import { StorageError, type PublicUrls, type Storage } from '@zappyo/storage';
 import {
   PROCESS_BUILD,
   type AdminBuild,
   type AdminBuildSummary,
   type BuildStatus,
   type PaginationQuery,
+  type PreviewToken,
   type UpdateBuildBody,
 } from '@zappyo/validation';
 import type { Logger } from 'pino';
@@ -40,6 +44,7 @@ import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import { auditSnapshot, toAdminBuild, toAdminBuildSummary } from './game-builds.mapper.js';
 import type { BuildRow, Database, GameBuildsRepository } from './game-builds.repository.js';
+import type { PreviewTokens } from './preview-token.js';
 
 export interface GameBuildsService {
   list(gameId: string, query: PaginationQuery): Promise<Page<AdminBuildSummary>>;
@@ -63,6 +68,8 @@ export interface GameBuildsService {
     buildId: string,
     context: RequestContext,
   ): Promise<AdminBuild>;
+  /** A private preview URL for a `READY` build, valid for 15 minutes. */
+  createPreview(actor: AdminSessionContext, gameId: string, buildId: string): Promise<PreviewToken>;
 }
 
 export interface GameBuildsServiceDependencies {
@@ -72,6 +79,8 @@ export interface GameBuildsServiceDependencies {
   jobs: JobProducer;
   audit: AuditLog;
   logger: Logger;
+  publicUrls: PublicUrls;
+  previewTokens: PreviewTokens;
 }
 
 const GAME_NOT_FOUND = 'This game does not exist.';
@@ -93,6 +102,8 @@ export function createGameBuildsService({
   jobs,
   audit,
   logger,
+  publicUrls,
+  previewTokens,
 }: GameBuildsServiceDependencies): GameBuildsService {
   async function requireGame(client: Database, gameId: string): Promise<void> {
     if (!(await repository.gameExists(client, gameId))) {
@@ -263,6 +274,28 @@ export function createGameBuildsService({
         );
         return toAdminBuild(await loadBuild(transaction, gameId, buildId));
       });
+    },
+
+    async createPreview(actor, gameId, buildId) {
+      const gameKey = await repository.findGameKey(database, gameId);
+      if (gameKey === null) {
+        throw new NotFoundError('NOT_FOUND', GAME_NOT_FOUND);
+      }
+      const build = await repository.findById(database, gameId, buildId);
+      if (build === null) {
+        throw new NotFoundError('NOT_FOUND', BUILD_NOT_FOUND);
+      }
+      if (build.status !== 'READY' || build.entryPoint === null) {
+        throw invalidState('Only a ready build can be previewed.');
+      }
+      if (build.filesDeletedAt !== null) {
+        throw invalidState("This build's files were deleted, so it cannot be previewed.");
+      }
+      const issued = previewTokens.issue({ gameKey, buildId, adminUserId: actor.adminUserId });
+      return {
+        url: publicUrls.gamePreview(gameKey, buildId, build.entryPoint, issued.token),
+        expiresAt: new Date(issued.expiresAt * 1000).toISOString(),
+      };
     },
   };
 }

@@ -167,11 +167,11 @@ Admin:
 | PATCH | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.upload` | Override the entry point (only `QUEUED` or `FAILED`: used by the next run) or the engine (also `READY`; the game's engine follows when the build is active); change the version note (any status). Needs the loaded `updatedAt` (`409 STALE_UPDATE`); a status that does not allow the change gets `409 INVALID_STATE_TRANSITION`. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/retry` | `builds.upload` | Retry a `FAILED` build while its upload is still in quarantine: it goes back to `QUEUED` with its error cleared and `process-build` is added again. `REJECTED` (final), any other status, or an upload no longer kept get `409 INVALID_STATE_TRANSITION`. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/cancel` | `builds.upload` | A `QUEUED` build ends `FAILED` / `CANCELLED` at once; a `SCANNING` or `PROCESSING` one gets `isCancelRequested`, and the worker ends it at its next check. An ended build gets `409 INVALID_STATE_TRANSITION`. | 2 |
-| POST | `/v1/admin/games/{gameId}/builds/{buildId}/preview-token` | `games.preview` | Short-lived private preview URL. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/preview-token` | `games.preview` | A private preview URL for a `READY` build: `{ url, expiresAt }`, with the token as the first path segment on `preview-{gameKey}.<GAME_DOMAIN>`, valid for 15 minutes. A build that is not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`. Not audit-logged: it changes nothing. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/activate` | `builds.activate` | Make this build the active one (new version or rollback). | 2 |
 | DELETE | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.delete` | Delete an inactive build and its files. | 2 |
-| GET | `/internal/preview-check` | internal | Called by the proxy for each preview request. Checks the preview token. | 2 |
-| GET | `/internal/game-origin-check` | internal | Called by the proxy for HTML documents on the game domain. Says whether the game may be served and which per-game headers to add. | 2 |
+| GET | `/internal/preview-check` | internal | Called by the proxy for each preview request. Checks the preview token. `204` with the per-game headers, or `403`. | 2 |
+| GET | `/internal/game-origin-check` | internal | Called by the proxy for HTML documents on the game domain. Says whether the game may be served and which per-game headers to add. `204` or `403`. | 2 |
 
 ## categories
 
@@ -519,3 +519,13 @@ These are not API endpoints, but they belong to the contract between apps.
 | `POST /internal/revalidate` with `{ tags: [...] }` and a shared secret | Worker → website (private network) | Refresh website cache tags after data changes. See [caching.md](./caching.md). | 3 |
 | `GET /internal/preview-check` | Proxy → API | Check a preview token for a preview-host request. See [game-pipeline.md](./game-pipeline.md). | 2 |
 | `GET /internal/game-origin-check` | Proxy → API | Gate and per-game headers for HTML documents on the game domain. See [game-pipeline.md](./game-pipeline.md). | 2 |
+
+The two proxy checks are built (P2-BE-19). They follow the contract in
+[infrastructure/proxy/README.md](../../infrastructure/proxy/README.md):
+
+- **Request:** `GET` with `X-Internal-Secret` (`API_INTERNAL_SECRET`, compared in constant time first) and the
+  facts in `X-Zappyo-*` headers.
+- **Answer:** `204` with `X-Zappyo-Content-Security-Policy`, `X-Zappyo-Permissions-Policy` and, for isolated
+  games, `X-Zappyo-Cross-Origin-Isolation: on`. Anything refused, a missing secret or malformed facts
+  included, gets `403`, never `400`, because any other answer makes the proxy fail closed with `503`.
+- They are not in the API document, and no session, CSRF check or rate limit applies to them.

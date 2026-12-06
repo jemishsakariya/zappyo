@@ -160,7 +160,13 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
 ## 7. Internal endpoints
 
 - `/health/*` and `/internal/*` are reachable only on the private network. The proxy does not forward them
-  from the internet, and the API also checks a shared secret header on `/internal/*`.
+  from the internet, and the API also checks a shared secret header on `/internal/*`: `X-Internal-Secret`
+  must equal `API_INTERNAL_SECRET` (at least 32 characters, required at startup), compared in constant time
+  before anything else is read. Without it the answer is `403` (P2-BE-19).
+- Preview tokens are signed with a key derived from `ENCRYPTION_KEY` for that use only (`deriveSecret` in
+  `common/crypto/`, label `zappyo-build-preview-token`). Rotating `ENCRYPTION_KEY` ends every open preview,
+  which is harmless because they last 15 minutes. A token names one game key, one build and one admin. It is
+  refused once that admin is deactivated or deleted, or the build stops being `READY`.
 - Swagger UI is on in development and staging. In production it is off, or behind admin login.
 
 ## 8. Audit logging

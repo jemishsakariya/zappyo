@@ -4,6 +4,7 @@ import { StorageError } from './errors.js';
 import { createPublicUrls } from './public-urls.js';
 
 const BUILD = '0190f0f0-0000-7000-8000-000000000002';
+const TOKEN = 'eyJwdXJwb3NlIjoiYnVpbGQtcHJldmlldyJ9.c2lnbmF0dXJl-_';
 const MEDIA_KEY = 'media/2026/12/0190f0f0-0000-7000-8000-000000000003/w640.webp';
 
 const local = createPublicUrls({
@@ -29,9 +30,23 @@ describe('public URLs', () => {
     );
   });
 
-  it('use the preview host for previews', () => {
-    expect(production.gamePreview('g7k2m9xq', BUILD, 'Build/index.html')).toBe(
-      `https://preview-g7k2m9xq.play.zappyo.games/${BUILD}/Build/index.html`,
+  it('use the preview host for previews, with the token as the first segment of the path', () => {
+    expect(production.gamePreview('g7k2m9xq', BUILD, 'Build/index.html', TOKEN)).toBe(
+      `https://preview-g7k2m9xq.play.zappyo.games/${TOKEN}/${BUILD}/Build/index.html`,
+    );
+    expect(local.gamePreview('g7k2m9xq', BUILD, 'My Game/index.html', TOKEN)).toBe(
+      `http://preview-g7k2m9xq.games.localhost:8080/${TOKEN}/${BUILD}/My%20Game/index.html`,
+    );
+  });
+
+  it('refuse a preview token with characters the proxy would not accept', () => {
+    for (const token of ['short', `${TOKEN}/x`, `${TOKEN}?x`, `${TOKEN}%2F`, 'a'.repeat(1025)]) {
+      expect(() => production.gamePreview('g7k2m9xq', BUILD, 'index.html', token)).toThrow(
+        StorageError,
+      );
+    }
+    expect(() => production.gamePreview('g7k2m9xq', '../x', 'index.html', TOKEN)).toThrow(
+      StorageError,
     );
   });
 

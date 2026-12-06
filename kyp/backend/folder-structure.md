@@ -94,6 +94,7 @@ modules/games/
 | File | Job | May call |
 |---|---|---|
 | `*.routes.ts` / `*.admin-routes.ts` | HTTP only: path, method, schemas, permission, status code | The module's service |
+| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first; hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19) | The module's service |
 | `*.service.ts` | Business rules and state changes | Its own repository, other modules' **services**, `common/` helpers, `@zappyo/storage`, queue producers |
 | `*.repository.ts` | Queries | Prisma only |
 | `*.mapper.ts` | Shape conversion | Nothing |

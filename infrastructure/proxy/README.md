@@ -68,8 +68,9 @@ The API answers:
 | `401` or `403` | Do not serve it (bad token or secret, disabled game, build not live) | Game host: `404`. Preview host: `403` |
 | Anything else, or no answer within 5 seconds | The check failed | `503` (fails closed) |
 
-Until P2-BE-19 adds these routes, game pages and previews on the local proxy answer `503`; other game
-files and media work already.
+The API answers both checks (P2-BE-19, `apps/api/src/modules/game-builds/origin-check.*`). Locally the
+proxy asks the API on `API_PORT` (4000), so game pages and previews work while `pnpm dev` runs and answer
+`503` when it does not.
 
 ## Tests
 
@@ -79,3 +80,7 @@ instead of the API. It puts files in Garage, then checks host-to-key mapping, st
 pre-compressed files, ranges, missing files, path tricks, the page gate (allowed, refused, failing,
 cached, isolation), previews (no token, token in the wrong place, expired, another build, valid) and
 media. Needs `docker compose up -d --wait` and `pnpm storage:bootstrap`.
+
+The same container helper serves the end-to-end scenario
+`tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`. There the proxy asks the real test API (port
+4101) instead of the stub, and a build preview is played in three browsers.

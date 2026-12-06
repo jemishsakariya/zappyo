@@ -16,6 +16,7 @@ export {
   type EncryptionKey,
   type SecretBox,
 } from './secret-box.js';
+export { deriveSecret } from './derived-key.js';
 export { createIpHasher, type IpHasher } from './ip-hash.js';
 export { createTokenSigner, type SignedTokenPayload, type TokenSigner } from './signed-token.js';
 export { generateToken, randomHex, randomIndex, safeEqual, sha256Hex } from './tokens.js';

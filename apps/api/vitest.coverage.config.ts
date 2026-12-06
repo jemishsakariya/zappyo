@@ -1,8 +1,8 @@
 /**
  * Coverage of the API (kyp/testing.md section 10): unit and integration tests in one run, so code that only
  * integration tests reach is counted. Run with `pnpm test:coverage` (needs the Docker services); CI runs it.
- * Security-critical code (sign-in and sessions, the permission guard, CSRF, the crypto helpers) has a
- * 95% floor (kyp/backend/testing.md section 5).
+ * Security-critical code (sign-in and sessions, the permission guard, CSRF, the crypto helpers, preview
+ * tokens and the proxy's game checks) has a 95% floor (kyp/backend/testing.md section 5).
  */
 import { allTestsInclude, baseIntegrationTestConfig, coverageOptions } from '@zappyo/config/vitest';
 import { defineConfig, mergeConfig } from 'vitest/config';
@@ -17,6 +17,9 @@ export default mergeConfig(
         'src/common/auth/**': { lines: 95 },
         'src/common/crypto/**': { lines: 95 },
         'src/modules/admin-auth/**': { lines: 95 },
+        'src/modules/game-builds/preview-token.ts': { lines: 95 },
+        'src/modules/game-builds/origin-check.*.ts': { lines: 95 },
+        'src/modules/game-builds/game-document-headers.ts': { lines: 95 },
       }),
     },
   }),

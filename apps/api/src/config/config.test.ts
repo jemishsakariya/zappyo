@@ -21,6 +21,7 @@ const REQUIRED = {
   WEB_ORIGIN: 'http://localhost:3000',
   ADMIN_ORIGIN: 'http://localhost:3001',
   ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111',
+  API_INTERNAL_SECRET: 'unit-test-internal-secret-0123456789',
   ...STORAGE,
 };
 
@@ -38,6 +39,7 @@ describe('parseConfig', () => {
       WEB_ORIGIN: 'https://zappyo.games',
       ADMIN_ORIGIN: 'https://admin.zappyo.games',
       ENCRYPTION_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      API_INTERNAL_SECRET: 'production-internal-secret-0123456789',
       ENCRYPTION_KEY_VERSION: '3',
       ENCRYPTION_KEYS_PREVIOUS:
         '2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
@@ -57,6 +59,7 @@ describe('parseConfig', () => {
       database: { url: 'postgresql://user:password@db:5432/zappyo', poolMax: 20 },
       redis: { url: 'rediss://cache:6380' },
       sites: { webOrigin: 'https://zappyo.games', adminOrigin: 'https://admin.zappyo.games' },
+      internal: { secret: 'production-internal-secret-0123456789' },
       cookies: { adminSecure: true, webSecure: true },
       encryption: {
         current: {
@@ -109,6 +112,10 @@ describe('parseConfig', () => {
     expect(() => parseConfig({})).toThrow(/DATABASE_URL: is required/);
     expect(() => parseConfig({})).toThrow(/REDIS_URL: is required/);
     expect(() => parseConfig({})).toThrow(/ENCRYPTION_KEY: is required/);
+    expect(() => parseConfig({})).toThrow(/API_INTERNAL_SECRET: is required/);
+    expect(() => parseConfig({ ...REQUIRED, API_INTERNAL_SECRET: 'short' })).toThrow(
+      /API_INTERNAL_SECRET: must be at least 32 characters/,
+    );
     expect(() => parseConfig({})).toThrow(/STORAGE_ENDPOINT: is required/);
     expect(() => parseConfig({})).toThrow(/GAME_DOMAIN: is required/);
   });

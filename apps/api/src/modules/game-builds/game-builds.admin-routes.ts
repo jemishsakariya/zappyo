@@ -1,7 +1,7 @@
 /**
  * Build routes, `/v1/admin/games/{gameId}/builds…` (kyp/backend/api-design.md, game-builds). HTTP only:
  * the rules are in the service. Reading needs `games.view`; changing, retrying and cancelling need
- * `builds.upload`. Preview, activate and delete come with P2-BE-19, P2-BE-20 and P2-BE-23.
+ * `builds.upload`; a preview URL needs `games.preview`. Activate and delete come with P2-BE-20 and P2-BE-23.
  */
 import {
   AdminBuildSchema,
@@ -11,6 +11,7 @@ import {
   GameParamsSchema,
   listOf,
   ListBuildsQuerySchema,
+  PreviewTokenSchema,
   UpdateBuildBodySchema,
 } from '@zappyo/validation';
 
@@ -104,6 +105,23 @@ export function registerGameBuildsRoutes(
         request.params.gameId,
         request.params.buildId,
         requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post(`${BUILD_URL}/preview-token`, {
+    config: { permission: 'games.preview' },
+    schema: {
+      summary: 'A private preview URL for a ready build, valid for 15 minutes',
+      tags: TAGS,
+      params: BuildParamsSchema,
+      response: { 200: dataOf(PreviewTokenSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.createPreview(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.params.buildId,
       ),
     }),
   });

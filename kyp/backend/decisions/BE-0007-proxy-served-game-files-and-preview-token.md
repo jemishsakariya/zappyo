@@ -84,6 +84,11 @@ games only.
   cookie is third-party inside the admin's iframe, which Safari and Firefox block. The path token works the
   same everywhere. A game can read its own URL and so its token, but the token only opens the preview of
   that one build, which the game already is; it expires in minutes and names one admin.
+  **Outcome (P2-BE-19, 2026-12-06):** built with the token in the path.
+  `tests/e2e/scenarios/05-admin-previews-the-game.spec.ts` runs on desktop Chromium, Firefox and WebKit
+  and on phone Chromium and WebKit. In every project the preview plays inside an iframe on the admin
+  origin, through the real proxy and API. Its relative asset requests carry the token, the per-game policy
+  blocks a host that is not allowed, and another site cannot frame it.
 - Cross-origin isolation must also be tested with a real threaded build before it is offered.
 
 ## When to revisit

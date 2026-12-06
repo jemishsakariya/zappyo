@@ -57,6 +57,8 @@ export interface BuildChange {
 export interface GameBuildsRepository {
   /** A game that is not in the bin. */
   gameExists(database: Database, gameId: string): Promise<boolean>;
+  /** The key of a game that is not in the bin; `null` otherwise. */
+  findGameKey(database: Database, gameId: string): Promise<string | null>;
   /** The game's builds, newest version first. */
   list(gameId: string, window: PageWindow): Promise<{ items: BuildRow[]; total: number }>;
   findById(database: Database, gameId: string, buildId: string): Promise<BuildRow | null>;
@@ -85,6 +87,14 @@ export function createGameBuildsRepository(database: DatabaseClient): GameBuilds
         select: { id: true },
       });
       return game !== null;
+    },
+
+    async findGameKey(client, gameId) {
+      const game = await client.game.findFirst({
+        where: { id: gameId, deletedAt: null },
+        select: { gameKey: true },
+      });
+      return game?.gameKey ?? null;
     },
 
     async list(gameId, window) {

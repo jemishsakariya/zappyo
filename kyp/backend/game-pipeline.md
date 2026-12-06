@@ -337,16 +337,43 @@ Rules:
 **Per-game headers on HTML documents**
 
 When the proxy gets a request for an HTML document on the game domain, it asks the API
-(`GET /internal/game-origin-check`, answered from Redis and cached by the proxy for a short time). The answer
-says whether the game may be served and which headers to add
-([BE-0007](./decisions/BE-0007-proxy-served-game-files-and-preview-token.md)):
+(`GET /internal/game-origin-check`). The answer says whether the game may be served and which headers to
+add ([BE-0007](./decisions/BE-0007-proxy-served-game-files-and-preview-token.md)).
+
+The API allows the page only when all of these hold:
+
+- The game is `PUBLISHED`, not disabled and not in the bin.
+- The requested build is its active build, `READY`, with its files present.
+- The host is exactly `{gameKey}.<GAME_DOMAIN>`.
+
+The decision is cached in Redis for 10 seconds per game (`game-origin:{gameKey}`), and the proxy caches the
+answer for 5 seconds more. Until activation, publishing and disabling invalidate the Redis entry (planned
+in P2-BE-20 and P2-BE-21), a change takes up to 15 seconds to reach a game's pages.
 
 | Header | Value |
 |---|---|
-| `Content-Security-Policy` | `frame-ancestors` limited to our website (and the admin site on the preview host); `connect-src` and other sources built from the game's network allowlist |
-| `Permissions-Policy` | Only what the runtime config allows |
+| `Content-Security-Policy` | Built by `game-document-headers.ts` (below). `frame-ancestors` is the website's origin, or the admin panel's on the preview host |
+| `Permissions-Policy` | `fullscreen` (if allowed), `gamepad` and `autoplay` for the game's own origin; each game permission's features (`MOTION_SENSORS` → `accelerometer`, `gyroscope`; `MICROPHONE`; `CAMERA`; `CLIPBOARD_WRITE` → `clipboard-write`); everything else, location, payment and device access included, `()` |
 | `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy` | Only when cross-origin isolation is on for this game |
 | `Referrer-Policy` | `no-referrer` |
+
+The policy is built by one pure function from the runtime configuration. Only the framing origin differs
+between the published host and the preview host:
+
+| Directive | Sources |
+|---|---|
+| `default-src` | `'self'` |
+| `script-src` | `'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:` (game engines need them; the policy runs on the game's own origin, never ours) |
+| `style-src` | `'self' 'unsafe-inline'` |
+| `img-src`, `media-src` | `'self' data: blob:` plus `https://` each extra image or media source |
+| `font-src` | `'self' data:` plus `https://` each extra font source |
+| `connect-src` | `'self' data: blob:` plus `https://host` and `wss://host` for each host in the network allowlist |
+| `worker-src`, `frame-src` | `'self' blob:` |
+| `object-src` | `'none'` |
+| `base-uri`, `form-action` | `'self'` |
+| `frame-ancestors` | The website's origin (published) or the admin panel's (preview) |
+
+When the stored configuration cannot be read, the defaults are used. They allow the least.
 
 Non-HTML files do not need this call. They are served straight from storage and the CDN.
 
@@ -377,9 +404,15 @@ Both map to the same stored files. The preview host only adds the token check.
 
 1. An admin with `games.preview` calls `POST …/builds/{buildId}/preview-token`.
 2. The API returns a preview URL with a signed token valid for 15 minutes. The token names the game key,
-   the build id and the admin, and nothing else.
-3. For every request on a `preview-*` host, the proxy calls `GET /internal/preview-check`. The API checks the
-   signature, expiry, host and build id.
+   the build id and the admin, and nothing else (`preview-token.ts`). It is signed with HMAC-SHA-256 under
+   a key derived from `ENCRYPTION_KEY` for this use only. Only a `READY` build whose files still exist
+   gets one.
+3. For every request on a `preview-*` host, the proxy calls `GET /internal/preview-check`. The API checks
+   the signature, the expiry, that the host is `preview-{gameKey}.<GAME_DOMAIN>`, and that the token is for
+   this game key and build. It then reads the database: the build must still be `READY` with its files, its
+   game not in the bin, and the admin still active. This answer is not cached, so a changed runtime
+   configuration shows in the next preview request. A disabled game can still be previewed by an admin: the
+   preview runs on its own origin, in the same sandbox as public play.
 4. The token is the first segment of the path (`/{token}/{buildId}/…`), so the game's own relative asset
    requests carry it too; no cookie is used, because the preview host is a different site from the admin
    panel ([BE-0007](./decisions/BE-0007-proxy-served-game-files-and-preview-token.md), updated 2026-12-06).
@@ -391,8 +424,9 @@ Both map to the same stored files. The preview host only adds the token check.
 
 Admin cookies are host-only, so they never reach the game domain, and a request a previewed game sends to
 the admin site is refused by the `Origin` check and the CSRF token, so the game cannot act as the admin. P2-BE-19
-proves in Chromium, Firefox and WebKit that a preview with the token in its path plays inside the admin's
-iframe.
+proved in Chromium, Firefox and WebKit, on desktop and phone, that a preview with the token in its path
+plays inside the admin's iframe. It also proved that its relative assets load and that another site
+cannot frame it (`tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`).
 
 ### Versions
 

@@ -559,7 +559,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Preview, activate, publish
 
-- [ ] **P2-BE-19 — Game-origin check and private preview**
+- [x] **P2-BE-19 — Game-origin check and private preview** — Built (2026-12-06)
   - **Do:** `GET /internal/game-origin-check` (gate plus per-game headers from Redis),
     `POST …/preview-token` (returns the preview URL), `GET /internal/preview-check`. The token travels in
     the URL path, `preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…`, so the game's relative asset
@@ -579,6 +579,37 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `X-Zappyo-Content-Security-Policy`, `X-Zappyo-Permissions-Policy` and `X-Zappyo-Cross-Origin-Isolation`;
     `403` to refuse. The proxy turns a refused page into `404` and a failed check into `503`. Add the
     API-backed cases to the proxy's integration tests, or an end-to-end test through the real proxy.
+  - **Built (2026-12-06):** in `apps/api/src/modules/game-builds/`:
+    - `game-document-headers.ts`: one pure function builds the `Content-Security-Policy` and
+      `Permissions-Policy` from the runtime configuration (game-pipeline.md section 10). Only the framing
+      origin differs: the website, or the admin panel on the preview host.
+    - `preview-token.ts`: tokens name the game key, the build and the admin, and last 15 minutes. They
+      are signed with a key derived from `ENCRYPTION_KEY` (`deriveSecret` in `common/crypto/`).
+    - `origin-check.service.ts`, `.repository.ts`, `.internal-routes.ts`: the two checks.
+      - `X-Internal-Secret` is compared in constant time first.
+      - Malformed facts get `403`, never `400`.
+      - The game-origin decision is cached in Redis for 10 seconds per game (`game-origin:{gameKey}`).
+      - The preview check is not cached and reads the database each time.
+      - A disabled game can still be previewed.
+      - The routes are hidden from the API document.
+    - `POST …/preview-token` in the service and admin routes.
+    - `PublicUrls.gamePreview` takes the token.
+    - `API_INTERNAL_SECRET` is now required by the API's config.
+  - **Tests (built):**
+    - Unit tests (19) for the exact policy, each permission, the allowlist, the token's lifetime,
+      characters, tampering and derived key.
+    - `origin-check.routes.integration.test.ts` (24 tests): every case in **Tests** above, plus admin
+      deactivation, unreadable stored config (strictest headers), the cache and its TTL, and permissions.
+      37 mutations were tried and 35 caught. The two survivors are the token's game key and the build
+      lookup by game key: each refuses another game's token on its own, so they are kept as two layers.
+    - `tests/e2e/scenarios/05-admin-previews-the-game.spec.ts` runs on all five browser projects, through a proxy
+      container built from the same image and templates, asking the real API. In it:
+      - A draft build plays inside an admin-origin iframe, and its relative asset loads with the token.
+      - The policy blocks a host not on the allowlist.
+      - Headers, `no-store` and `no-referrer` are checked.
+      - A changed, misplaced or missing token gets `403`, and the published host gets `404`.
+      - Another site cannot frame the preview.
+    - The security code is added to the API's 95% coverage floors.
 
 - [ ] **P2-BE-20 — Activate and rollback**
   - **Do:** `POST …/activate` as one transaction with a row lock, audit log with from → to build. Refuse
@@ -591,6 +622,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-18):** activation sets the game's `game_type` to the build's
     `game_type_override ?? detected_game_type`, as `PATCH …/builds/{buildId}` already does for the active
     build. Add the route to `game-builds.admin-routes.ts` and the service, beside the others.
+  - **Plan change (P2-BE-19):** after the activation commits, invalidate `gameOriginCacheName(gameKey)`
+    (exported by the module), so the new build's pages are served at once rather than after the cache's
+    10 seconds. Test that the new build's page passes the game-origin check straight after activation.
 
 - [ ] **P2-BE-21 — Publication workflow**
   - **Do:** Status transition table; publish rules (required metadata, licence confirmation, valid active
@@ -612,6 +646,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `repository.recountCatalogue` with the game's categories and tags in the same transaction (the games
     module already does this for catalogue edits, delete and restore). Lock the game row first
     (`repository.lock`), as `PUT …/media` does, so two publishes cannot both pass.
+  - **Plan change (P2-BE-19):** the game-origin check serves only `PUBLISHED`, enabled games that are not
+    in the bin. Every change to status, `is_disabled` or `deleted_at` must invalidate
+    `game-origin:{gameKey}` after the commit (`gameOriginCacheName`, exported by the game-builds module;
+    the games module needs the cache as a dependency). This includes delete and restore, which are
+    already built. Test that a disabled game's page is refused straight after `disable`, not 10 seconds
+    later. A `PUT …/runtime-config` should do the same, so header changes show at once.
 
 - [ ] **P2-BE-22 — External URL method**
   - **Do:** Safe-fetch helper (HTTPS, trusted host list setting, private-address and redirect checks,
@@ -629,6 +669,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `check-external-url:{gameId}:{date}` comes from the payload (jobs-and-worker.md updated).
   - **Plan change (P2-BE-09):** a duplicated game keeps the source's `externalUrl` with an empty check, so
     it cannot be published until its own check has run.
+  - **Plan change (P2-BE-19):** an external game has no active build, so the game-origin check never
+    serves anything for it. That is correct, because its pages are on the other site. Nothing to change.
 
 ### Housekeeping and admin support
 
@@ -649,6 +691,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     while Redis was down), with a test. `cleanup-temp-files` removes `{WORKER_TEMP_DIR}/builds/{buildId}/`
     folders older than a few hours whose build is not `SCANNING` or `PROCESSING`. A `FAILED` build keeps its
     upload in quarantine for Retry; `cleanup-upload-sessions` deletes it when the session expires.
+  - **Plan change (P2-BE-19):** the preview check refuses a build once `files_deleted_at` is set, so set it
+    when deletion starts, not when it ends.
   - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
     the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
     run twice.
@@ -744,3 +788,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-06 built: folder upload sessions (manifest checked whole before signing, one exact-size `PUT` per file up to 64 MiB, resume by `uploadedFiles`, complete checks every file and size). api-design.md and section 4 of game-pipeline.md updated; notes added to P2-BE-17 (folder builds skip the archive stages), P2-BE-23 (cleanup) and the admin plan (P2-AD-16). |
 | 2026-12-06 | P2-BE-17 built: the `process-build` job runs every stage in a per-build work folder (`WORKER_TEMP_DIR`), resumes at the saved stage or where a missing input is made, stores files once, writes the manifest and cleans up by outcome. New build error code `PROCESSING_ERROR`. Sections 5, 9 and 14 of game-pipeline.md, jobs-and-worker.md, deployment.md and `.env.example` updated. Notes added to P2-BE-18 (retry starts at `DOWNLOAD`; re-adding a failed job; cancel; parse the JSON columns), P2-BE-23 (the stuck `QUEUED` sweep, temp folders, kept uploads) and the frontend plan (P2-FE-11, SDK capabilities). |
 | 2026-12-06 | P2-BE-18 built: the build routes (list, get, `PATCH`, retry, cancel), the job producer's `replaceFinished` option, three `game_builds.*` audit actions. api-design.md, security.md and jobs-and-worker.md updated; note added to P2-BE-20 (activation sets the game's engine). |
+| 2026-12-06 | P2-BE-19 built: `/internal/game-origin-check` and `/internal/preview-check` behind `API_INTERNAL_SECRET`, `POST …/preview-token`, the per-game header builder and the derived-key preview tokens. Three-browser proof through the real proxy (e2e scenario 5, browser side). Notes added to P2-BE-20, P2-BE-21, P2-BE-22 and P2-BE-23 (invalidate `game-origin:{gameKey}`; set `files_deleted_at` when deletion starts). |

@@ -111,7 +111,9 @@ The proxy does five jobs:
    (`/internal/game-origin-check`) whether the game is still allowed to run and which per-game headers to
    send; this is what makes the emergency disable switch immediate.
 5. **Blocks internal paths:** any request from the internet to `/internal/*` on any host is refused. Those
-   paths are for calls between our own containers only.
+   paths are for calls between our own containers only. The API also refuses them without
+   `X-Internal-Secret`. `API_INTERNAL_SECRET` is set on both the API and the proxy, with the same value: a
+   random string of at least 32 characters (`openssl rand -hex 32`), different in every environment.
 
 The proxy is Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)). The header table above
 is covered by an automated test (`infrastructure/proxy/test/game-headers.integration.test.ts`, P2-PL-04,

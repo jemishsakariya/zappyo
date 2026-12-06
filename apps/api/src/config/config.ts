@@ -83,6 +83,7 @@ const EnvironmentSchema = z.object({
     .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
   WEB_ORIGIN: origin,
   ADMIN_ORIGIN: origin,
+  API_INTERNAL_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
   ENCRYPTION_KEY: encryptionKeyHex,
   ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ENCRYPTION_KEYS_PREVIOUS: previousEncryptionKeys,
@@ -111,6 +112,8 @@ export interface Config {
    * names over http, which only local development uses (kyp/backend/auth-and-permissions.md section 4).
    */
   readonly cookies: { readonly adminSecure: boolean; readonly webSecure: boolean };
+  /** The secret the reverse proxy sends with its checks (`/internal/*`, infrastructure/proxy/README.md). */
+  readonly internal: { readonly secret: string };
   /** Keys for secrets stored in the database (kyp/backend/security.md section 5), as hex. */
   readonly encryption: {
     readonly current: { readonly version: number; readonly keyHex: string };
@@ -180,6 +183,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       adminSecure: env.ADMIN_ORIGIN.startsWith('https:'),
       webSecure: env.WEB_ORIGIN.startsWith('https:'),
     },
+    internal: { secret: env.API_INTERNAL_SECRET },
     encryption: {
       current: { version: env.ENCRYPTION_KEY_VERSION, keyHex: env.ENCRYPTION_KEY },
       previous: env.ENCRYPTION_KEYS_PREVIOUS,

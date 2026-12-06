@@ -206,7 +206,13 @@ export async function buildApp({
     storage: fileStorage,
     jobs: jobProducer,
     audit,
+    cache,
     logger,
+    clock,
+    encryptionKeyHex: config.encryption.current.keyHex,
+    internalSecret: config.internal.secret,
+    gameDomain: config.storage.gameDomain,
+    sites: config.sites,
   });
   mediaModule(app, {
     database,

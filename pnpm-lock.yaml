@@ -888,6 +888,9 @@ importers:
       '@zappyo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@zappyo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)

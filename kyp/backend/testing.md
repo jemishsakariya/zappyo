@@ -179,7 +179,9 @@ Coverage is a signal, not a goal. Targets:
 
 CI fails if security-critical code drops below its target. As built: `apps/api/vitest.coverage.config.ts`
 holds 95% on sign-in and sessions (`src/modules/admin-auth/`), the permission guard and CSRF
-(`src/common/auth/`) and the crypto helpers (`src/common/crypto/`), and 80% on the rest; run it with
+(`src/common/auth/`), the crypto helpers (`src/common/crypto/`), and the preview tokens and proxy checks
+(`src/modules/game-builds/preview-token.ts`, `origin-check.*.ts`, `game-document-headers.ts`, P2-BE-19),
+and 80% on the rest; run it with
 `pnpm --filter @zappyo/api test:coverage` (needs the Docker services). Per-branch coverage of refusals is
 checked by review, not by a number. ZIP safety, the sanitiser and safe fetch join the list when they are
 built.

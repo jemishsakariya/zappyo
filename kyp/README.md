@@ -35,8 +35,9 @@ to build next. Code and `kyp` must always tell the same story.
 > queued build, resuming after a crash where it stopped, and ends it `READY` with its files and headers
 > stored, or `REJECTED` / `FAILED` with a reason and nothing left behind (P2-BE-17). Admins can follow a
 > build's progress, correct its entry point or engine, retry a failed build and cancel one in progress
-> (P2-BE-18). Next are the private preview (P2-BE-19) and activation (P2-BE-20), then the rest of the
-> backend, website and admin steps.
+> (P2-BE-18). A ready build can be previewed privately in the admin panel's frame through a 15-minute link,
+> and the proxy serves a game's pages only when the API allows it, with that game's own security headers
+> (P2-BE-19). Next is activation (P2-BE-20), then the rest of the backend, website and admin steps.
 
 ---
 

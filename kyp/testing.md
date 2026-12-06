@@ -111,7 +111,9 @@ number), with the projects Desktop Chromium, Firefox and WebKit, Phone Chromium 
 build of the admin panel on the admin tests' ports (4101 and 3101), against the services `pnpm run setup`
 prepared; the website joins with the first scenario that needs it. Test admins come from the admin panel's
 helpers (`tests/e2e/fixtures/admin-accounts.ts` re-exports them through the `@admin-tests/*` path), so
-there is one way to make one. `pnpm test:e2e` runs every project; CI runs them on every pull request.
+there is one way to make one. A scenario that needs the game hosts starts its own proxy container with the
+proxy's helper (`@proxy-tests/proxy-container`), pointed at the test API. It routes the browser's requests
+for `*.games.localhost` to that container with their own Host header (scenario 5, P2-BE-19). `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks
 

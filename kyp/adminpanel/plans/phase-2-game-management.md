@@ -235,6 +235,16 @@ it — all without touching code. Categories, tags and the media library are man
   - **Tests:** component — messages from an unexpected origin are ignored; token refresh before expiry.
     End-to-end — no admin cookie is sent to the game domain; a preview address without a token is refused;
     a `fetch` from the previewed game to the admin API, with the admin cookie attached, is refused with `403`.
+  - **Plan change (P2-BE-19):**
+    - `POST …/preview-token` (`games.preview`) returns `{ url, expiresAt }`. The URL is the build's entry
+      page on `preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…`. A build that is not `READY`, or whose
+      files were deleted, gets `409`.
+    - The game's documents may be framed only by `ADMIN_ORIGIN` (`frame-ancestors`), so the screen must
+      run on that origin. Its CSP `frame-src` needs `{GAME_DOMAIN_PROTOCOL}://preview-*.{GAME_DOMAIN}`.
+    - Once the token expires, every file of the preview answers `403`. Refresh the URL before
+      `expiresAt`, and reload the frame with the new one.
+    - `tests/e2e/scenarios/05-admin-previews-the-game.spec.ts` shows how to route the preview host to a test proxy
+      in the browser tests.
 
 - [ ] **P2-AD-20 — Activate, roll back and delete builds**
   - **Do:** Activate with confirm (worded as publish-version or rollback depending on the build's age);
@@ -332,3 +342,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-AD-21 also offers the emergency Disable and Enable actions, each with a reason (P2-BE-02). |
 | 2026-12-06 | P2-BE-07: the API refuses video uploads for now, so P2-AD-13 offers a preview GIF only. The media list (`GET /v1/admin/media`) also answers `games.edit` and `categories.manage`, so the picker works with the host form's permission. |
 | 2026-12-06 | P2-BE-06: note added to P2-AD-16 on sending folders file by file (manifest first, exact-size `PUT`s, 64 MB per file). |
+| 2026-12-06 | P2-BE-19: note added to P2-AD-19 (the preview-token answer, `frame-ancestors` on the admin origin, `frame-src` for the preview hosts, refreshing before expiry). |
