@@ -372,13 +372,20 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     8 unit tests with a fake daemon (the `INSTREAM` framing, a limit answer before the stream ends, a
     hang-up, silence, a wrong PING answer, and every answer `verdictOf` reads).
 
-- [ ] **P2-BE-14 — Entry point detection**
+- [x] **P2-BE-14 — Entry point detection** — Built (2026-12-06)
   - **Do:** The rules in [../game-pipeline.md](../game-pipeline.md) section 7, including admin override.
   - **Where:** `apps/worker/src/game-processing/stages/detect.ts`.
   - **Depends on:** P2-BE-11.
   - **Done when:** a build without a clear entry point fails with `ENTRY_POINT_NOT_FOUND` and lists the candidates.
   - **Tests:** unit — root `index.html`; nested root; single other HTML file; two candidates fail; override
     used when the file exists and refused when it does not.
+  - **Built (2026-12-06):** `findEntryPoint(paths, override)` in `stages/entry-point.ts` (a pure function;
+    `detect.ts`, the stage that also runs engine detection, comes with the job in P2-BE-17) returns
+    `{ ok: true, entryPoint }` or `ENTRY_POINT_NOT_FOUND` with a message and up to 50 candidates, root
+    first. `index.html` matches in any letter case, `.htm` counts as HTML, and a build with no HTML at all
+    gets its own message. Section 7 of [../game-pipeline.md](../game-pipeline.md) says so. Tests: 12 unit
+    tests, four with extracted fixtures (minimal, nested root, OS leftovers, no index with and without
+    the admin's choice).
 
 - [ ] **P2-BE-15 — Engine detection registry**
   - **Do:** One detector per engine (Unity, Godot, Construct, Phaser, PlayCanvas, Three.js, HTML5 fallback)
@@ -439,6 +446,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `REJECTED` / `MALWARE_DETECTED` with the signature and path in `scan_result.malware`;
     `ScannerUnavailableError` → retry, and `FAILED` / `SCAN_UNAVAILABLE` when the retries are used;
     `ScanLimitError` → `FAILED` / `SCAN_UNAVAILABLE` at once, with a message naming the size limit.
+  - **Plan change (P2-BE-14):** `stages/detect.ts` runs the engine registry first (a raw Unity project
+    fails `UNSUPPORTED_BUILD` before any entry point is looked for), then `findEntryPoint` with the build's
+    `entry_point` as the override (the admin sets it with `PATCH …/builds/{buildId}` before a retry); on
+    failure save the candidates in `detection_details.entryPointCandidates`.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -620,3 +631,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-11 built: `extractArchive` streams each file through a byte and CRC-32 counter into the job's folder, strips a single nested root, skips OS leftovers and stops lying archives at their declared size. Notes added to P2-BE-12 and P2-BE-17. |
 | 2026-12-06 | P2-BE-12 built: `checkFiles` (forbidden types from a new `uploads` setting, executables by their first bytes, unknown types, script heuristics with only crypto-miners blocking). Notes added to P2-BE-16 (`hasKnownContentType`) and P2-BE-17 (wiring and saving the scan result); the admin settings screen lists the new field. |
 | 2026-12-06 | P2-BE-13 built: the ClamAV client (clean, infected, or not scanned; never "unavailable means clean"), `CLAMAV_HOST` required by the worker, ClamAV in the worker's readiness and the smoke test, clamd limits above the upload limits with `AlertExceedsMax`. Note added to P2-BE-17. |
+| 2026-12-06 | P2-BE-14 built: `findEntryPoint` (override, `index.html` in any case, the only root page, else `ENTRY_POINT_NOT_FOUND` with candidates). Section 7 of game-pipeline.md states the details; note added to P2-BE-17. |

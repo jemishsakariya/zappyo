@@ -186,11 +186,15 @@ so an admin can investigate, then is deleted. It can never be activated.
 
 ## 7. Finding the entry point
 
-1. If the admin gave an entry point (override), use it if the file exists.
-2. Else `index.html` in the root (after removing a nested root folder).
-3. Else, if exactly one `.html` file exists in the root, use it.
-4. Else the build fails with `ENTRY_POINT_NOT_FOUND` and lists the HTML files found. The admin picks one with
-   `PATCH …/builds/{buildId}` and retries; the job resumes at `DETECT`.
+1. If the admin gave an entry point (override), use it if the file exists (exact path). If it does not, the
+   build fails with `ENTRY_POINT_NOT_FOUND`.
+2. Else `index.html` in the root (after removing a nested root folder), in any letter case.
+3. Else, if exactly one `.html` or `.htm` file exists in the root, use it.
+4. Else the build fails with `ENTRY_POINT_NOT_FOUND` and lists the HTML files found (root first, at most 50,
+   in `detection_details.entryPointCandidates`). The admin picks one with `PATCH …/builds/{buildId}` and
+   retries; the job resumes at `DETECT`.
+
+`findEntryPoint(paths, override)` in `apps/worker/src/game-processing/stages/entry-point.ts`.
 
 ## 8. Detecting the engine (advisory)
 
