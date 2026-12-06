@@ -5,4 +5,3 @@ export {
   UPLOAD_IN_PROGRESS_MESSAGE,
 } from './image-upload';
 export type { ImageSize, ImageUploadProps, ImageUploadValue } from './image-upload';
-export { mediaKeys } from './image-upload.queries';

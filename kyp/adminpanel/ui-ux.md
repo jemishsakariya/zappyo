@@ -164,6 +164,9 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Admin user | `INVITED` | Invited | info |
 | Admin user | `ACTIVE` | Active | success |
 | Admin user | `DISABLED` | Disabled | muted |
+| Media | `PROCESSING` | Processing | info (with spinner) |
+| Media | `READY` | Ready | success |
+| Media | `FAILED` | Failed | danger |
 | Two-factor | `ON` | On | success |
 | Two-factor | `OFF` | Off | neutral |
 
@@ -194,6 +197,11 @@ know shows as itself, neutral.
 | Look at details without leaving the list (audit entry, contact message, job log) | Drawer from the right | Read-mostly. Can have one or two actions at the bottom. |
 | Pick something (games, media, a category) | Dialog (large) with search | Shows what is already selected. |
 
+- The right-hand drawer is the `@zappyo/ui` Dialog placed at the right edge, full height, with a visible
+  title (first used by the media details, P2-AD-03). The `Drawer` of `@zappyo/ui` is the phone menu from
+  the left and is not used for this.
+- The pickers (`components/pickers`, the media picker first) keep their search and filters inside the
+  dialog, not in the URL, and give focus back to the field's button on close.
 - Only one dialog at a time. No dialog on top of a dialog, except a confirm.
 - `Esc` closes. Focus is trapped inside and returns to the opener on close.
 - A dialog with unsaved input asks before closing.

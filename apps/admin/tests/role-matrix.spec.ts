@@ -1,6 +1,6 @@
 /**
  * P1-AD-21: the first version of the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1
- * routes. One admin per built-in role signs in (with a two-factor code) and the table below says what it
+ * routes and the Phase 2 routes built so far (/media, P2-AD-03). One admin per built-in role signs in (with a two-factor code) and the table below says what it
  * may open. The table is data written by hand, not read from the code, so a wrong permission in the code
  * fails here. Phase 8 grows it to every route.
  */
@@ -32,6 +32,15 @@ type MatrixRow = {
 
 const MANAGERS: readonly RoleKey[] = ['super-admin'];
 
+/** The roles with `media.manage` (P2-AD-03). */
+const MEDIA_MANAGERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'content-manager',
+  'advertising-manager',
+];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -45,6 +54,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/system/roles', allowed: MANAGERS },
   { route: '/system/roles/new', allowed: MANAGERS },
   { route: '/system/roles/:role', allowed: MANAGERS },
+  { route: '/media', allowed: MEDIA_MANAGERS },
 ];
 
 /** Admin API reads behind the same permissions: the API is the real gate, not the screens. */
@@ -56,11 +66,17 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/admin-users/:me', allowed: MANAGERS },
   { route: '/api/v1/admin/roles', allowed: MANAGERS },
   { route: '/api/v1/admin/permissions', allowed: MANAGERS },
+  // The media picker's list: media.manage, games.edit or categories.manage (P2-BE-07, P2-AD-03).
+  { route: '/api/v1/admin/media', allowed: [...MEDIA_MANAGERS, 'seo-manager'] },
 ];
 
-/** The sidebar of each role in Phase 1: every built-in role sees the dashboard. */
+/** The sidebar of each role: every built-in role sees the dashboard. */
 function sidebarOf(role: RoleKey): string[] {
-  return MANAGERS.includes(role) ? ['Dashboard', 'Admin users', 'Roles'] : ['Dashboard'];
+  return [
+    'Dashboard',
+    ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),
+    ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
+  ];
 }
 
 function mayOpen(row: MatrixRow, role: RoleKey): boolean {

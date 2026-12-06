@@ -15,23 +15,15 @@ import {
 import { Button, cn, errorId, Field, hintId, Input } from '@zappyo/ui';
 import type { AdminMediaAssetDetail, MediaUploadMimeType } from '@zappyo/validation';
 
+import { deleteMediaAsset } from '@/components/media/media.api';
+import { mediaKeys, useMediaAsset, useUpdateMediaAsset } from '@/components/media/media.queries';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { formatFileSize } from '@/lib/format';
 import { isApiError } from '@/services/api-error';
 import { UploadFailedError } from '@/services/upload-client';
 
-import {
-  deleteMediaAsset,
-  StillProcessingError,
-  uploadImage,
-  waitUntilProcessed,
-} from './image-upload.api';
-import {
-  mediaKeys,
-  useMediaAsset,
-  useSaveMediaAltText,
-  useUploadLimits,
-} from './image-upload.queries';
+import { StillProcessingError, uploadImage, waitUntilProcessed } from './image-upload.api';
+import { useUploadLimits } from './image-upload.queries';
 
 /*
  * The image upload widget (kyp/adminpanel/ui-ux.md section 11): the rules first (formats, the largest size,
@@ -443,7 +435,7 @@ function ChosenImage({
 }): JSX.Element {
   const altId = useId();
   const asset = useMediaAsset(value.mediaAssetId);
-  const save = useSaveMediaAltText();
+  const save = useUpdateMediaAsset();
   const [draft, setDraft] = useState(value.altText);
   const [error, setError] = useState<string | null>(null);
 
@@ -461,8 +453,7 @@ function ChosenImage({
     try {
       const saved = await save.mutateAsync({
         mediaAssetId: value.mediaAssetId,
-        altText,
-        updatedAt: loaded.updatedAt,
+        body: { altText, updatedAt: loaded.updatedAt },
       });
       onChange({ ...value, altText: saved.altText });
     } catch (saveError) {

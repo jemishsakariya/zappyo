@@ -36,6 +36,7 @@ describe('the building-blocks gallery', () => {
       'Form',
       'Drag and drop',
       'Image upload',
+      'Media picker',
       'Skeletons',
     ]) {
       expect(screen.getByRole('heading', { level: 2, name: section })).toBeDefined();

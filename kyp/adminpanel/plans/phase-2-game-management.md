@@ -111,6 +111,8 @@ it — all without touching code. Categories, tags and the media library are man
     servers (status port 4102), a gallery demo that uploads for real, and `@zappyo/test-fixtures` (its
     PNG maker) in the admin tests. The conventions allow this one wait loop (a step of a flow the admin
     can cancel) beside the query-hook polling rule.
+    *Later (P2-AD-03):* the media calls and keys moved to `components/media` (`media.api.ts`,
+    `media.queries.ts`; the alt text is saved with `useUpdateMediaAsset`).
   - **Tests (built):** unit — `services/upload-client.test.ts` 12, `components/upload/image-upload.api.test.ts`
     6, `lib/format.test.ts` 3, `lib/env.test.ts` 14, `lib/security-headers.test.ts` 8,
     `hooks/use-unsaved-guard.test.tsx` 6 (one new), `scripts/src/garage/upload-cors.test.ts` 7. Component —
@@ -130,7 +132,7 @@ it — all without touching code. Categories, tags and the media library are man
     changed guard question, then 30 of 31. The survivor clears the file input so the same file can be
     chosen again: browsers skip the change event for the same file, but test tools always fire it.
 
-- [ ] **P2-AD-03 — Media library and media picker**
+- [x] **P2-AD-03 — Media library and media picker** — Built (2026-12-06)
   - **Plan change (P2-AD-02):** `components/upload` already has the media calls and cache keys
     (`mediaKeys`, `useMediaAsset`, `useSaveMediaAltText`, `deleteMediaAsset`) and the `ImageUpload` widget
     for the library's upload button; `features/media` uses them through `components/upload/index.ts` and
@@ -143,6 +145,54 @@ it — all without touching code. Categories, tags and the media library are man
     it is used.
   - **Tests:** component — four states; picker returns the chosen item; delete blocked message for used media;
     picker works with only the host form's permission.
+  - **Built (2026-12-06):** the media calls and cache keys moved from `components/upload` to
+    `components/media` (`media.api.ts`: list, get, update title and alt text, delete; `media.queries.ts`:
+    `mediaKeys`, `useMediaList` keeping the shown page while the next loads, `useMediaAsset`,
+    `useUpdateMediaAsset` putting the saved asset in the cache, `useDeleteMediaAsset`; both mark the lists
+    stale), because the library, the upload widget and the picker share them and components never import
+    features. `components/upload` keeps the upload limits, the upload and the wait. Also in
+    `components/media`: `MediaGrid` (a card per file with the thumbnail from the narrowest WebP, the name,
+    size and dimensions, the status while not ready; one button per card whose `::after` covers the card,
+    so its visible text stays part of its name) and `MediaBrowser` (toolbar with search and the type and
+    status filters, the four states, the grid, pagination). `features/media`: `MediaScreen` at `/media`
+    (`media.manage`; Catalogue group in the sidebar) with the upload widget, the browser with its state in
+    the URL, and `MediaDetailsPanel`, a side panel with the image, a link to the file, the facts, a form
+    for the title and alt text (`PATCH` with `updatedAt`, stale-update dialog), where the file is used, and
+    Delete with a confirmation only while nothing uses it; a `MEDIA_IN_USE` refusal shows the API's message
+    and reloads where it is used. `components/pickers/media-picker.tsx`: `MediaPickerDialog` (ready files
+    only, optional `kind`, its own search and filters through the new `useLocalTableState`, "Upload a new
+    image" only with `media.manage`, the new upload chosen at once, Cancel and "Use this file") and
+    `MediaField` (thumbnail or "No image chosen.", Choose or Change and Remove named after the field, hint
+    and error tied to the group, read-only mode; focus goes back to its button when the picker closes).
+    `useUrlTableState` now builds on `tableStateOf`, which `useLocalTableState` shares. The status badge
+    knows the media statuses. The gallery has a media field demo that lists the real library. The browser
+    tests gained `clickUntil` (testing.md) and the role matrix the `/media` rows. The list endpoint takes
+    `media.manage`, `games.edit` or `categories.manage` (P2-BE-07), which the roles doc now says.
+  - **Tests (built):** unit and component — `components/media/media.api.test.ts` 3,
+    `components/media/media.queries.test.tsx` 4, `components/media/media-grid.test.tsx` 4,
+    `features/media/components/media-screen.test.tsx` 7 (loading then files, empty, filtered empty with
+    Clear filters, error with Try again, filters in the URL, details open and close, an upload opens its
+    details and reloads the list), `features/media/components/media-details-panel.test.tsx` 8 (facts and
+    link, save with `updatedAt`, load the latest after a stale save, a used file lists its places and has
+    no Delete, delete after confirming, a `MEDIA_IN_USE` refusal, a load error),
+    `components/pickers/media-picker.test.tsx` 11 (the summary; Choose with its hint; ready files of the
+    kind asked, chosen with `aria-pressed`, returned, focus back on Change; Cancel keeps the value; a fresh
+    picker each opening; no upload without `media.manage`; a new upload chosen; the empty library; Remove;
+    read only; the form error), `hooks/use-local-table-state.test.tsx` 3, the status badge 13, the
+    navigation 5 (Media for `media.manage`), the gallery page 2. Admin total: 464. Playwright
+    `tests/media.spec.ts`, 5 tests (upload in the library opens the details, title and alt text saved and
+    shown in the grid and the URL search, the type filter and Clear filters, no CSP violation; an unused
+    image deleted after the confirmation and gone from the API; an image a category uses lists the
+    category and offers no Delete; the gallery's media field chooses an image through the picker, focus
+    back on Change; axe on the library, the details panel and the picker in both themes) with
+    `tests/image-upload.spec.ts`: 81 of 81 passed, three times each in Chromium, Firefox and WebKit. The
+    dashboard and role matrix specs (Media shortcut, `/media` and the media list per role): 36 of 36 in
+    the three browsers. The whole admin browser suite in Chromium: 111 of 111. Two Firefox flakes found on
+    the way were fixed in the tests: a click dropped right after load (`clickUntil`), and a second file
+    chooser on the same page (the upload test reloads first). Mutation check: 41 mutations, 34 caught at
+    first, one mistyped; two survivors were checks with no effect (the grid's ready check, the picker's
+    open check: Radix already unmounts a closed dialog) and were removed; four in the cache code are
+    caught by the new queries test, as is the mistyped one: 6 of 6 on the rerun.
 
 - [ ] **P2-AD-04 — Rich-text editor and viewer**
   - **Do:** Build `RichTextField` on TipTap with the fixed toolbar (headings, bold, italic, lists, link,
@@ -154,6 +204,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** content written in the editor round-trips through the API and renders in the viewer.
   - **Tests:** component — pasted script tags and event-handler attributes never reach the DOM; link dialog
     refuses non-http(s) addresses; toolbar is keyboard reachable.
+  - **Plan change (P2-AD-03):** the toolbar's image button opens `MediaPickerDialog` from
+    `components/pickers/media-picker.tsx` with `kind="IMAGE"`; its `onPick` gives a `MediaAssetSummary`
+    (`id`, `url`, `altText`, size). Pass `returnFocusTo` so focus goes back to the toolbar button.
 
 ### Categories and tags
 
@@ -180,6 +233,11 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** a category can be created, edited and placed under a parent; a duplicate slug shows a field error.
   - **Tests:** component — schema errors, duplicate slug from the server, a category cannot be its own parent
     or child of its descendant.
+  - **Plan change (P2-AD-03):** icon and banner use `MediaField` (`kind="IMAGE"`), which shows and returns
+    a `MediaAssetSummary`. The admin category resource has only `iconMediaId` and `bannerMediaId`, and
+    `GET /v1/admin/media/{id}` needs `media.manage`, which a category editor may not have. So this step
+    also adds `icon` and `banner` (`MediaAssetSummary` or `null`) to the admin category resource, as games
+    already have for their media, with an API test; the form sends the ids.
 
 - [ ] **P2-AD-07 — Delete and merge categories**
   - **Do:** Delete with confirm. If the category has games or children, show the reason and offer "Move games
@@ -262,6 +320,9 @@ it — all without touching code. Categories, tags and the media library are man
     and its rejected promise snaps the list back.
   - **Plan change (P2-BE-07):** the API refuses video uploads until video processing is designed, so the
     preview field takes a GIF only for now.
+  - **Plan change (P2-AD-03):** each single image is a `MediaField` (`label`, `hint` with the required
+    size, `value` and `onChange` with a `MediaAssetSummary`, `readOnly` without `games.edit`, `error`).
+    The game resource already gives a summary per media item. Screenshots add with `MediaPickerDialog`.
 
 - [ ] **P2-AD-14 — Game configuration tab**
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
@@ -529,3 +590,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-AD-01 built: `SortableList` and `SortableTree` (AD-0008). The tree takes any number of levels, because categories nest three deep. Notes added to P2-AD-05 (the move is a `PATCH` of the parent, then the order), P2-AD-09, P2-AD-13 and P2-AD-15 (which use `SortableList`). |
 | 2026-12-06 | P2-BE-28: note added to P2-AD-02 (the upload limits come from `GET /v1/admin/upload-limits`). |
 | 2026-12-06 | P2-AD-02 built: the image upload widget on our own upload client instead of Uppy (AD-0009), the admin CSP's media and upload origins, the worker in the admin browser tests, the test origins in the storage CORS rule. Notes added to P2-AD-03 (reuse the media calls and keys) and P2-AD-16 (`uploadFile`, no Uppy). |
+| 2026-12-06 | P2-AD-03 built: the media library at `/media`, the details panel, `MediaPickerDialog` and `MediaField`; the media calls moved to `components/media`; `useLocalTableState` for lists inside dialogs; `clickUntil` for Firefox in the browser tests; `/media` in the role matrix. Notes added to P2-AD-04 (the image button uses the picker), P2-AD-06 (the category resource gains `icon` and `banner` summaries) and P2-AD-13 (`MediaField` per image). |

@@ -28,7 +28,7 @@ type UploadArguments = {
 const api = vi.hoisted(() => ({
   getUploadLimits: vi.fn<() => Promise<UploadLimits>>(),
   getMediaAsset: vi.fn<(id: string) => Promise<AdminMediaAssetDetail>>(),
-  saveMediaAltText:
+  updateMediaAsset:
     vi.fn<
       (id: string, body: { altText: string; updatedAt: string }) => Promise<AdminMediaAssetDetail>
     >(),
@@ -38,7 +38,14 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('./image-upload.api', async (importOriginal) => ({
   ...(await importOriginal<typeof ImageUploadApi>()),
-  ...api,
+  getUploadLimits: api.getUploadLimits,
+  uploadImage: api.uploadImage,
+  waitUntilProcessed: api.waitUntilProcessed,
+}));
+vi.mock('@/components/media/media.api', () => ({
+  getMediaAsset: api.getMediaAsset,
+  updateMediaAsset: api.updateMediaAsset,
+  deleteMediaAsset: api.deleteMediaAsset,
 }));
 
 const LIMITS: UploadLimits = {
@@ -474,12 +481,12 @@ describe('ImageUpload with an image', () => {
     expect(screen.getByText(ALT_TEXT_REQUIRED_MESSAGE)).toBeDefined();
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(field.getAttribute('aria-describedby')).toBe(`${field.id}-error`);
-    expect(api.saveMediaAltText).not.toHaveBeenCalled();
+    expect(api.updateMediaAsset).not.toHaveBeenCalled();
   });
 
   it('does not require the alt text unless asked', async () => {
     api.getMediaAsset.mockResolvedValue(asset({ altText: 'A red rocket' }));
-    api.saveMediaAltText.mockResolvedValue(asset({ altText: '' }));
+    api.updateMediaAsset.mockResolvedValue(asset({ altText: '' }));
     const user = renderWidget({ initial: VALUE });
     await waitFor(() => {
       expect(api.getMediaAsset).toHaveBeenCalled();
@@ -493,7 +500,7 @@ describe('ImageUpload with an image', () => {
 
   it('saves a changed alt text on leaving the field, with the loaded updatedAt', async () => {
     api.getMediaAsset.mockResolvedValue(asset({ altText: 'A red rocket' }));
-    api.saveMediaAltText.mockResolvedValue(asset({ altText: 'A red rocket taking off' }));
+    api.updateMediaAsset.mockResolvedValue(asset({ altText: 'A red rocket taking off' }));
     const user = renderWidget({ initial: VALUE });
     await waitFor(() => {
       expect(api.getMediaAsset).toHaveBeenCalled();
@@ -502,7 +509,7 @@ describe('ImageUpload with an image', () => {
     await user.type(field, ' taking off  ');
     await user.tab();
     await waitFor(() => {
-      expect(api.saveMediaAltText).toHaveBeenCalledWith('media-1', {
+      expect(api.updateMediaAsset).toHaveBeenCalledWith('media-1', {
         altText: 'A red rocket taking off',
         updatedAt: '2026-12-06T10:00:05.000Z',
       });
@@ -520,12 +527,12 @@ describe('ImageUpload with an image', () => {
     });
     await user.click(screen.getByLabelText('Alt text'));
     await user.tab();
-    expect(api.saveMediaAltText).not.toHaveBeenCalled();
+    expect(api.updateMediaAsset).not.toHaveBeenCalled();
   });
 
   it('shows why the alt text was not saved, and reloads the asset', async () => {
     api.getMediaAsset.mockResolvedValue(asset({ altText: 'A red rocket' }));
-    api.saveMediaAltText.mockRejectedValue(
+    api.updateMediaAsset.mockRejectedValue(
       new ApiError({
         status: 409,
         code: 'STALE_UPDATE',

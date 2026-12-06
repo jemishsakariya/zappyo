@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
 import { watchForViolations } from './support/csp-watch';
-import { waitForHydration } from './support/hydration';
+import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
 import { requiredEnv } from './support/test-env';
 
 /** Uploading, processing by the worker and the first image load can take a while on a busy machine. */
@@ -31,9 +31,10 @@ async function choose(
   file: { name: string; mimeType: string; buffer: Buffer },
   button = 'Choose image',
 ): Promise<void> {
-  const chooser = page.waitForEvent('filechooser');
-  await demo(page).getByRole('button', { name: button }).click();
-  await (await chooser).setFiles(file);
+  const chooser = await clickUntil(demo(page).getByRole('button', { name: button }), () =>
+    page.waitForEvent('filechooser', { timeout: CLICK_EFFECT_TIMEOUT_MS }),
+  );
+  await chooser.setFiles(file);
 }
 
 async function openGallery(page: Page): Promise<void> {
@@ -103,6 +104,8 @@ test('files that break a rule are refused before anything is sent', async ({ pag
     '“notes.txt” is not an image the media library takes. Use PNG, JPEG, WebP, AVIF or GIF.',
   );
 
+  // A fresh page: in Firefox, Playwright catches only the first file chooser of a page now and then.
+  await openGallery(page);
   await choose(page, { name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) });
   await expect(demo(page).getByRole('alert')).toHaveText('“empty.png” is empty.');
   expect(sessions).toEqual([]);

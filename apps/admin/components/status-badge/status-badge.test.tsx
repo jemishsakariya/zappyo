@@ -4,6 +4,7 @@ import {
   BUILD_STATUSES,
   CONTENT_STATUSES,
   GAME_STATUSES,
+  MEDIA_STATUSES,
   SUBMISSION_STATUSES,
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ const ALL_VALUES: Array<[StatusKind, readonly string[]]> = [
   ['submission', SUBMISSION_STATUSES],
   ['content', CONTENT_STATUSES],
   ['adminUser', AdminUserStatusSchema.options],
+  ['media', MEDIA_STATUSES],
 ];
 
 describe('the status mapping', () => {

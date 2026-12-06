@@ -79,8 +79,8 @@ They prove whole journeys with real services.
   `setTheme` and `axeViolations` for the accessibility scans. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
-- **Three rules keep the tests the same on every browser** (learned when Firefox and WebKit first ran,
-  P1-PL-11):
+- **Four rules keep the tests the same on every browser** (learned when Firefox and WebKit first ran,
+  P1-PL-11, and with the media tests, P2-AD-03):
   - Build axe scans with `AxeBuilder` from `tests/support/axe.ts`, never from `@axe-core/playwright`
     directly. On Firefox it removes ARIA element reflection (`ariaLabelledByElements` and the like)
     before the scan, because reading it crashes Playwright's Firefox 159; axe then reads the `aria-*`
@@ -88,6 +88,12 @@ They prove whole journeys with real services.
   - Before typing on a page that was just loaded (not reached by a click inside the panel), call
     `waitForHydration(field)` from `tests/support/hydration.ts`. Text typed before React hydrates stays
     in the box but never reaches the form, which WebKit shows often.
+  - The first click after a page load that should open a dialog or a file chooser goes through
+    `clickUntil(button, effect)` from the same file (P2-AD-03). Firefox now and then drops that click
+    even after `waitForHydration` passed: the button takes focus and nothing happens. `clickUntil` clicks
+    again until `effect` (the dialog visible, the `filechooser` event) comes within two seconds. Use it
+    only for effects that come at once, so a working click is never repeated. Also in Firefox, Playwright
+    may catch only the first file chooser of a page: choose a second file on a freshly loaded page.
   - After a search, wait for its result before clicking a row (`searchAdminUsers()` in
     `tests/support/admin-users-list.ts` does both for the admin users table).
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
@@ -144,7 +150,8 @@ Permissions are tested at three levels so a mistake in one is caught by another.
 
 One Playwright test file (`apps/admin/tests/role-matrix.spec.ts`) signs in once per built-in role and checks
 a table of expectations. The table is data written by hand, so adding a screen means adding a row. Phase 1
-covers its own routes and API reads; Phase 8 grows it to every route.
+covers its own routes and API reads; Phase 2 adds each screen as it is built (`/media` and the media list,
+P2-AD-03); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

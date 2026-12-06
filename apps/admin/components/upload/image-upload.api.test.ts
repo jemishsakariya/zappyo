@@ -5,10 +5,7 @@ import type * as UploadClient from '@/services/upload-client';
 import type { UploadFileOptions } from '@/services/upload-client';
 
 import {
-  deleteMediaAsset,
-  getMediaAsset,
   getUploadLimits,
-  saveMediaAltText,
   StillProcessingError,
   uploadImage,
   waitUntilProcessed,
@@ -61,24 +58,14 @@ beforeEach(() => {
   noWait.mockClear();
 });
 
-describe('the media calls', () => {
-  it('read the limits and the asset, save the alt text and delete', async () => {
+describe('getUploadLimits', () => {
+  it('reads the limits', async () => {
     const signal = new AbortController().signal;
     client.get.mockResolvedValue({});
     await getUploadLimits(signal);
     expect(client.get).toHaveBeenLastCalledWith('/upload-limits', expect.anything(), { signal });
-    await getMediaAsset('a/b', signal);
-    expect(client.get).toHaveBeenLastCalledWith('/media/a%2Fb', expect.anything(), { signal });
-    await getMediaAsset('media-1');
-    expect(client.get).toHaveBeenLastCalledWith('/media/media-1', expect.anything(), {});
-
-    const body = { altText: 'A rocket', updatedAt: '2026-12-06T10:00:00.000Z' };
-    await saveMediaAltText('media-1', body);
-    expect(client.send).toHaveBeenCalledWith('PATCH', '/media/media-1', expect.anything(), {
-      body,
-    });
-    await deleteMediaAsset('media-1');
-    expect(client.sendWithoutData).toHaveBeenCalledWith('DELETE', '/media/media-1');
+    await getUploadLimits();
+    expect(client.get).toHaveBeenLastCalledWith('/upload-limits', expect.anything(), {});
   });
 });
 

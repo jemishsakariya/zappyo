@@ -61,7 +61,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 | `/tags` | Tags table with game counts. Create and edit in a dialog. Merge duplicate tags. Delete. Phase 4 adds SEO fields and an index/noindex switch. | `tags.manage` | `DataTable`, `TagDialog`, `MergeTagsDialog` | 2, 4 |
 | `/collections` | Curated collections table. | `collections.manage` | `DataTable` | 3 |
 | `/collections/new`, `/collections/[collectionId]` | Collection form: title, slug, description, cover image, ordered list of games (pick and drag), visibility. | `collections.manage` | `CollectionForm`, `GamePicker`, `SortableList` | 3 |
-| `/media` | Media library: grid of images with search and type filter. Upload, edit alt text, see where an image is used, delete unused. | `media.manage` | `MediaGrid`, `ImageUpload`, `MediaDetailsDrawer` | 2 |
+| `/media` | Media library: grid of images with search and type and status filters (in the URL). Upload, edit the title and alt text, see where an image is used, delete unused. Built in P2-AD-03. | `media.manage` | `MediaBrowser` (`MediaGrid`), `ImageUpload`, `MediaDetailsPanel` | 2 |
 
 The media **picker** dialog (choose an existing image inside a form) needs only the permission of the form it
 is used in. Managing the library itself needs `media.manage`.

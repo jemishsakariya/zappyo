@@ -60,7 +60,7 @@ describe('visibleNavigation', () => {
     expect(visibleNavigation(GROUPS, [])).toEqual([]);
   });
 
-  it('gives the Phase 1 system items to admin-users.manage only', () => {
+  it('gives each item to its permission: system items to admin-users.manage, Media to media.manage', () => {
     const labels = (permissions: Parameters<typeof visibleNavigation>[1]): string[] =>
       visibleNavigation(NAVIGATION, permissions).flatMap((group) =>
         group.items.map((item) => item.label),
@@ -71,6 +71,7 @@ describe('visibleNavigation', () => {
       'Admin users',
       'Roles',
     ]);
+    expect(labels(['dashboard.view', 'media.manage'])).toEqual(['Dashboard', 'Media']);
   });
 });
 

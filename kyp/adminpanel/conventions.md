@@ -48,7 +48,10 @@ Rules:
 1. **Pagination, sorting, filtering and search are done by the server.** The table never loads "everything".
 2. **Table state lives in the URL** ([AD-0003](./decisions/AD-0003-table-state-lives-in-the-url.md)):
    `?page=2&pageSize=24&sort=-updatedAt&status=PUBLISHED&q=racing`. This makes links shareable and the Back
-   button work. Use the `useUrlTableState` hook; do not read `searchParams` by hand.
+   button work. Use the `useUrlTableState` hook; do not read `searchParams` by hand. The one exception is a
+   list inside a dialog, such as the media picker: the URL belongs to the page behind it, so the list keeps
+   the same state in the component with `useLocalTableState` (same schema, same rules, gone when the dialog
+   closes).
 3. The query parameters match the API rules in [../api-design.md](../api-design.md) exactly, so the URL state
    can be passed straight to the list endpoint after validation.
 4. Changing a filter or the search text resets `page` to 1. Search input is debounced (300 ms).
@@ -104,7 +107,7 @@ Rules:
    Never write a second set of validation rules in the admin app, and never call `useForm` directly.
 2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
    `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `SwitchField`, `CheckboxField`,
-   `DateTimeField`, and later `RichTextField`, `MediaField`, …), grouped with `FormSection`. They handle
+   `DateTimeField`, and later `RichTextField`, …) and `MediaField` from `components/pickers`, grouped with `FormSection`. They handle
    the label, "(required)", hint, error text and accessibility wiring.
 3. **Save feedback is always the same:**
 

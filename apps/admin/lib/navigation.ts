@@ -1,5 +1,5 @@
 import type { PermissionKey } from '@zappyo/validation';
-import { House, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+import { House, Image, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 
 import { can } from './permissions';
 import { routes } from './routes';
@@ -36,6 +36,18 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: House,
         permission: 'dashboard.view',
         description: 'The welcome page with these shortcuts.',
+      },
+    ],
+  },
+  {
+    title: 'Catalogue',
+    items: [
+      {
+        label: 'Media',
+        href: routes.media(),
+        icon: Image,
+        permission: 'media.manage',
+        description: 'Upload images, write their alt text and delete the unused ones.',
       },
     ],
   },

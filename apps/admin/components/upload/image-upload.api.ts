@@ -1,22 +1,18 @@
 import {
-  AdminMediaAssetDetailSchema,
   UploadLimitsSchema,
   type AdminMediaAssetDetail,
   type MediaUploadMimeType,
   type UploadLimits,
 } from '@zappyo/validation';
 
+import { getMediaAsset } from '@/components/media/media.api';
 import { apiClient } from '@/services/api-client';
 import { uploadFile, waitFor, type UploadProgress } from '@/services/upload-client';
 
 /*
- * Plain calls for the image upload widget (kyp/backend/api-design.md, uploads and media). No React here:
- * the hooks that cache them are in image-upload.queries.ts.
+ * Plain calls for the image upload widget (kyp/backend/api-design.md, uploads): the limits, the upload and
+ * the wait for the worker. No React here. The media library calls are in components/media.
  */
-
-function mediaPath(mediaAssetId: string): string {
-  return `/media/${encodeURIComponent(mediaAssetId)}`;
-}
 
 /** `GET /upload-limits`: the sizes an upload may have, from the `uploads` settings. */
 export function getUploadLimits(signal?: AbortSignal): Promise<UploadLimits> {
@@ -25,31 +21,6 @@ export function getUploadLimits(signal?: AbortSignal): Promise<UploadLimits> {
     UploadLimitsSchema,
     signal === undefined ? {} : { signal },
   );
-}
-
-/** `GET /media/:mediaAssetId`: one file with its status, size and alt text. */
-export function getMediaAsset(
-  mediaAssetId: string,
-  signal?: AbortSignal,
-): Promise<AdminMediaAssetDetail> {
-  return apiClient.get(
-    mediaPath(mediaAssetId),
-    AdminMediaAssetDetailSchema,
-    signal === undefined ? {} : { signal },
-  );
-}
-
-/** `PATCH /media/:mediaAssetId` with the alt text and the `updatedAt` the widget loaded. */
-export function saveMediaAltText(
-  mediaAssetId: string,
-  body: { altText: string; updatedAt: string },
-): Promise<AdminMediaAssetDetail> {
-  return apiClient.send('PATCH', mediaPath(mediaAssetId), AdminMediaAssetDetailSchema, { body });
-}
-
-/** `DELETE /media/:mediaAssetId`: refused by the API while anything uses the file. */
-export function deleteMediaAsset(mediaAssetId: string): Promise<void> {
-  return apiClient.sendWithoutData('DELETE', mediaPath(mediaAssetId));
 }
 
 /** Uploads one image through a `MEDIA` upload session; resolves with the new asset's id. */

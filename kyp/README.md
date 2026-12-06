@@ -91,6 +91,10 @@ to build next. Code and `kyp` must always tell the same story.
 > sending anything, sends the image straight to storage with a preview and a progress bar, waits for the
 > worker, then shows it from the media host with an alt-text field. It runs on our own small upload client
 > instead of Uppy (P2-AD-02, AD-0009).
+> The media library is in the panel at `/media`: a grid of every image with search and type and status
+> filters, an upload button, and a details panel to write a title and alt text, see where the image is
+> used, and delete it while nothing uses it. Forms get a media field with a picker that lists ready
+> images and can upload a new one (P2-AD-03).
 
 ---
 

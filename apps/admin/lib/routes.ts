@@ -19,6 +19,7 @@ export const routes = {
   account: (): string => '/account',
   accountTwoFactor: (): string => '/account/two-factor',
   noAccess: (): string => '/no-access',
+  media: (): string => '/media',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

@@ -59,7 +59,7 @@ apps/admin/
 │   ├── categories/
 │   ├── tags/
 │   ├── collections/
-│   ├── media/
+│   ├── media/                      The media library screen and its details panel (P2-AD-03)
 │   ├── submissions/
 │   ├── homepage/
 │   ├── navigation/
@@ -90,9 +90,14 @@ apps/admin/
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  TipTap editor and the sanitised viewer
 │   ├── upload/                     Image upload (P2-AD-02) and game build upload widgets, and their calls
-│   │                               (image-upload.api.ts, image-upload.queries.ts: upload limits, the media
-│   │                               asset, its alt text; the media cache keys)
-│   ├── pickers/                    Game picker, media picker, category picker, date-range picker
+│   │                               (image-upload.api.ts: the upload limits, the upload, the wait until
+│   │                               processed; image-upload.queries.ts: the limits)
+│   ├── media/                      The media calls and cache keys (media.api.ts, media.queries.ts:
+│   │                               mediaKeys, list, asset, update, delete), MediaGrid and MediaBrowser
+│   │                               (toolbar, four states, grid, pagination); shared by the library screen,
+│   │                               the upload widget and the media picker
+│   ├── pickers/                    Media picker (media-picker.tsx: MediaPickerDialog and MediaField,
+│   │                               P2-AD-03); game, category and date-range pickers later
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),
 │   │                               the grip and the row; screens never import dnd-kit directly
@@ -102,7 +107,9 @@ apps/admin/
 │   ├── notes-thread/               Internal notes on submissions, messages and reports
 │   └── status-timeline/            History of status changes with who, when and why
 │
-├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard)
+├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard,
+│                                   useLocalTableState: the same list state kept in a component, for
+│                                   lists inside dialogs such as the media picker)
 │
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
@@ -140,7 +147,7 @@ apps/admin/
 ├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
 │                                   stand-in for next/navigation), empty-module.ts, and sample data
-│                                   for feature tests (admin-users-samples.tsx)
+│                                   for feature tests (admin-users-samples.tsx, media-samples.ts)
 ├── playwright.config.ts            Production build on port 3101 + the real API and the worker
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin

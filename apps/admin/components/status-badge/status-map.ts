@@ -3,6 +3,7 @@ import type {
   BuildStatus,
   ContentStatus,
   GameStatus,
+  MediaStatus,
   SubmissionStatus,
 } from '@zappyo/validation';
 
@@ -65,6 +66,12 @@ export const ADMIN_USER_STATUS_LOOKS: Record<AdminUserStatus, StatusLook> = {
   DISABLED: { label: 'Disabled', tone: 'muted' },
 };
 
+export const MEDIA_STATUS_LOOKS: Record<MediaStatus, StatusLook> = {
+  PROCESSING: { label: 'Processing', tone: 'info', busy: true },
+  READY: { label: 'Ready', tone: 'success' },
+  FAILED: { label: 'Failed', tone: 'danger' },
+};
+
 /** Whether an admin's two-factor sign-in is on (My account, the admin user screens). */
 export const TWO_FACTOR_LOOKS: Record<'ON' | 'OFF', StatusLook> = {
   ON: { label: 'On', tone: 'success' },
@@ -77,6 +84,7 @@ export const STATUS_LOOKS = {
   submission: SUBMISSION_STATUS_LOOKS,
   content: CONTENT_STATUS_LOOKS,
   adminUser: ADMIN_USER_STATUS_LOOKS,
+  media: MEDIA_STATUS_LOOKS,
   twoFactor: TWO_FACTOR_LOOKS,
 } as const;
 

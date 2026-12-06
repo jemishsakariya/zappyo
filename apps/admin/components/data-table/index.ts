@@ -2,3 +2,6 @@
 export { DataTable } from './data-table';
 export { PAGE_SIZE_OPTIONS } from './data-table-pagination';
 export type { BulkAction, ConfirmSpec, DataTableColumn, DataTableFilter, RowAction } from './types';
+/** The toolbar and the pagination on their own, for lists drawn another way (the media grid). */
+export { DataTablePagination } from './data-table-pagination';
+export { DataTableToolbar } from './data-table-toolbar';
