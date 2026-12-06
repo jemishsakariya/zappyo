@@ -56,12 +56,15 @@ model AdminUser {
   updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt                  DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  sessions      AdminSession[]
-  recoveryCodes AdminRecoveryCode[]
-  authTokens    AdminAuthToken[]
-  roles         AdminUserRole[]
-  auditLogs     AuditLog[]
-  settingsSaved SiteSetting[]
+  sessions       AdminSession[]
+  recoveryCodes  AdminRecoveryCode[]
+  authTokens     AdminAuthToken[]
+  roles          AdminUserRole[]
+  auditLogs      AuditLog[]
+  settingsSaved  SiteSetting[]
+  mediaUploaded  MediaAsset[]
+  buildsUploaded GameBuild[]
+  uploadSessions UploadSession[]
 
   @@unique([email], map: "admin_users_email_key", where: raw("deleted_at IS NULL"))
   @@map("admin_users")
@@ -221,4 +224,451 @@ model SiteSetting {
   updatedByAdmin AdminUser? @relation(fields: [updatedByAdminId], references: [id], onDelete: Restrict)
 
   @@map("site_settings")
+}
+
+// ── Catalogue (kyp/backend/database-design.md section 5) ────────────────────────────────────────────────
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+  GIF
+
+  @@map("media_kind")
+}
+
+enum MediaStatus {
+  PROCESSING
+  READY
+  FAILED
+
+  @@map("media_status")
+}
+
+/// A game category. Up to three levels deep through `parent_id`; depth and cycles are checked in the service.
+/// `games_count` counts published games and is recalculated in the transaction that changes it.
+model Category {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  slug            String
+  name            String
+  parentId        String?   @map("parent_id") @db.Uuid
+  descriptionHtml String    @default("") @map("description_html")
+  iconMediaId     String?   @map("icon_media_id") @db.Uuid
+  bannerMediaId   String?   @map("banner_media_id") @db.Uuid
+  /// The hue (0–359) of the category's colour in the design system.
+  colorHue        Int?      @map("color_hue")
+  isVisible       Boolean   @default(true) @map("is_visible")
+  isFeatured      Boolean   @default(false) @map("is_featured")
+  isIndexable     Boolean   @default(true) @map("is_indexable")
+  sortOrder       Int       @default(0) @map("sort_order")
+  gamesCount      BigInt    @default(0) @map("games_count")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  parent      Category?      @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Category[]     @relation("CategoryTree")
+  iconMedia   MediaAsset?    @relation("CategoryIcon", fields: [iconMediaId], references: [id], onDelete: Restrict)
+  bannerMedia MediaAsset?    @relation("CategoryBanner", fields: [bannerMediaId], references: [id], onDelete: Restrict)
+  games       GameCategory[]
+  primaryFor  Game[]
+
+  @@unique([slug], map: "categories_slug_key", where: raw("deleted_at IS NULL"))
+  @@index([parentId, sortOrder])
+  @@map("categories")
+}
+
+/// A free-form label on games. `games_count` counts published games.
+model Tag {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  slug        String
+  name        String
+  description String    @default("")
+  isVisible   Boolean   @default(true) @map("is_visible")
+  isIndexable Boolean   @default(true) @map("is_indexable")
+  gamesCount  BigInt    @default(0) @map("games_count")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  games GameTag[]
+
+  @@unique([slug], map: "tags_slug_key", where: raw("deleted_at IS NULL"))
+  @@map("tags")
+}
+
+/// An image, GIF or video in the media library. Files live in the media bucket under `storage_prefix`;
+/// `variants` lists the generated sizes and formats (storage keys, never URLs).
+model MediaAsset {
+  id                String      @id @default(uuid(7)) @db.Uuid
+  kind              MediaKind
+  status            MediaStatus @default(PROCESSING)
+  storagePrefix     String      @map("storage_prefix")
+  originalFileName  String      @map("original_file_name")
+  mimeType          String      @map("mime_type")
+  width             Int?
+  height            Int?
+  sizeBytes         BigInt      @map("size_bytes")
+  variants          Json        @default("[]")
+  altText           String      @default("") @map("alt_text")
+  title             String      @default("")
+  checksumSha256    String      @map("checksum_sha256")
+  uploadedByAdminId String?     @map("uploaded_by_admin_id") @db.Uuid
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  uploadedByAdmin AdminUser?  @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
+  categoryIcons   Category[]  @relation("CategoryIcon")
+  categoryBanners Category[]  @relation("CategoryBanner")
+  gameMedia       GameMedia[]
+
+  @@index([kind, createdAt(sort: Desc)])
+  @@index([checksumSha256])
+  @@map("media_assets")
+}
+
+// ── Games (kyp/backend/database-design.md section 4) ────────────────────────────────────────────────────
+
+enum GameStatus {
+  DRAFT
+  IN_REVIEW
+  SCHEDULED
+  PUBLISHED
+  HIDDEN
+  ARCHIVED
+
+  @@map("game_status")
+}
+
+enum IntegrationMethod {
+  ZIP_UPLOAD
+  FOLDER_UPLOAD
+  EXTERNAL_URL
+  CUSTOM
+
+  @@map("integration_method")
+}
+
+enum GameType {
+  UNITY_WEBGL
+  HTML5
+  PHASER
+  GODOT
+  CONSTRUCT
+  PLAYCANVAS
+  THREEJS
+  EXTERNAL_IFRAME
+  CUSTOM
+
+  @@map("game_type")
+}
+
+enum ExternalCheckStatus {
+  VALID
+  INVALID
+  UNREACHABLE
+
+  @@map("external_check_status")
+}
+
+enum AgeClassification {
+  ALL_AGES
+  CHILD_DIRECTED
+  TEEN
+  MATURE
+
+  @@map("age_classification")
+}
+
+enum BuildStatus {
+  UPLOADING
+  QUEUED
+  SCANNING
+  PROCESSING
+  READY
+  FAILED
+  REJECTED
+
+  @@map("build_status")
+}
+
+/// The stages of BE-0004, in order.
+enum BuildProcessingStage {
+  DOWNLOAD
+  ARCHIVE_CHECK
+  MALWARE_SCAN
+  EXTRACT
+  FILE_CHECK
+  DETECT
+  CONFIGURE
+  STORE
+  FINALIZE
+
+  @@map("build_processing_stage")
+}
+
+enum GameOrientation {
+  ANY
+  LANDSCAPE
+  PORTRAIT
+
+  @@map("game_orientation")
+}
+
+enum UploadPurpose {
+  GAME_BUILD
+  MEDIA
+  SUBMISSION_FILE
+
+  @@map("upload_purpose")
+}
+
+enum UploadKind {
+  ZIP
+  FOLDER
+  SINGLE_FILE
+
+  @@map("upload_kind")
+}
+
+enum UploadStatus {
+  OPEN
+  COMPLETED
+  ABORTED
+  EXPIRED
+
+  @@map("upload_status")
+}
+
+enum GameMediaRole {
+  ICON
+  THUMBNAIL
+  FEATURED
+  BANNER
+  SCREENSHOT
+  PREVIEW_VIDEO
+  SOCIAL
+
+  @@map("game_media_role")
+}
+
+/// A game. `active_build_id` alone decides which build the public sees (BE-0005); `game_key` never changes
+/// (decision 0013). Check constraints in the migration: a PUBLISHED game has `published_at` and an active
+/// build or an external URL; a SCHEDULED game has `scheduled_publish_at`; key and slug formats.
+/// `developer_id` (Phase 6) and `search_vector` (Phase 3) are added by the phases that use them.
+model Game {
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  gameKey               String               @unique @map("game_key")
+  slug                  String
+  title                 String
+  shortDescription      String               @default("") @map("short_description")
+  longDescriptionHtml   String               @default("") @map("long_description_html")
+  howToPlayHtml         String               @default("") @map("how_to_play_html")
+  featuresHtml          String               @default("") @map("features_html")
+  tipsHtml              String               @default("") @map("tips_html")
+  additionalContentHtml String               @default("") @map("additional_content_html")
+  /// A list of `{ input, action }` pairs, checked by the game schema in @zappyo/validation.
+  controls              Json                 @default("[]")
+  status                GameStatus           @default(DRAFT)
+  integrationMethod     IntegrationMethod    @map("integration_method")
+  /// Detected from the active build or chosen by an admin; empty until known.
+  gameType              GameType?            @map("game_type")
+  activeBuildId         String?              @unique @map("active_build_id") @db.Uuid
+  externalUrl           String?              @map("external_url")
+  externalCheckStatus   ExternalCheckStatus? @map("external_check_status")
+  externalCheckReason   String?              @map("external_check_reason")
+  externalCheckedAt     DateTime?            @map("external_checked_at") @db.Timestamptz(3)
+  primaryCategoryId     String?              @map("primary_category_id") @db.Uuid
+  developerName         String               @default("") @map("developer_name")
+  developerWebsite      String?              @map("developer_website")
+  publisher             String               @default("")
+  /// A BCP 47 language tag, for example `en`.
+  language              String               @default("en")
+  ageClassification     AgeClassification    @default(ALL_AGES) @map("age_classification")
+  licenseInfo           String               @default("") @map("license_info")
+  isLicenseConfirmed    Boolean              @default(false) @map("is_license_confirmed")
+  isFeatured            Boolean              @default(false) @map("is_featured")
+  isAdsEnabled          Boolean              @default(true) @map("is_ads_enabled")
+  isDisabled            Boolean              @default(false) @map("is_disabled")
+  supportedDevices      String[]             @default([]) @map("supported_devices")
+  sortOrder             Int                  @default(0) @map("sort_order")
+  releasedAt            DateTime?            @map("released_at") @db.Date
+  publishedAt           DateTime?            @map("published_at") @db.Timestamptz(3)
+  scheduledPublishAt    DateTime?            @map("scheduled_publish_at") @db.Timestamptz(3)
+  contentUpdatedAt      DateTime?            @map("content_updated_at") @db.Timestamptz(3)
+  playsCount            BigInt               @default(0) @map("plays_count")
+  likesCount            BigInt               @default(0) @map("likes_count")
+  dislikesCount         BigInt               @default(0) @map("dislikes_count")
+  favoritesCount        BigInt               @default(0) @map("favorites_count")
+  trendingScore         Float                @default(0) @map("trending_score")
+  popularityScore       Float                @default(0) @map("popularity_score")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt             DateTime?            @map("deleted_at") @db.Timestamptz(3)
+
+  activeBuild     GameBuild?         @relation("ActiveBuild", fields: [activeBuildId], references: [id], onDelete: SetNull)
+  primaryCategory Category?          @relation(fields: [primaryCategoryId], references: [id], onDelete: Restrict)
+  builds          GameBuild[]        @relation("GameBuilds")
+  runtimeConfig   GameRuntimeConfig?
+  uploadSessions  UploadSession[]
+  media           GameMedia[]
+  categories      GameCategory[]
+  tags            GameTag[]
+
+  @@unique([slug], map: "games_slug_key", where: raw("deleted_at IS NULL"))
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([status, popularityScore(sort: Desc)])
+  @@index([status, trendingScore(sort: Desc)])
+  @@index([status, sortOrder])
+  @@index([primaryCategoryId])
+  @@index([scheduledPublishAt], map: "games_scheduled_publish_at_idx", where: raw("status = 'SCHEDULED'"))
+  @@map("games")
+}
+
+/// One uploaded version of a game. Files live under `storage_prefix` in the games bucket
+/// (`games/{gameKey}/builds/{buildId}/`). `version_number` is given while the game row is locked.
+model GameBuild {
+  id                String                @id @default(uuid(7)) @db.Uuid
+  gameId            String                @map("game_id") @db.Uuid
+  versionNumber     Int                   @map("version_number")
+  status            BuildStatus           @default(UPLOADING)
+  processingStage   BuildProcessingStage? @map("processing_stage")
+  progressPercent   Int                   @default(0) @map("progress_percent")
+  uploadSessionId   String?               @unique @map("upload_session_id") @db.Uuid
+  storagePrefix     String                @map("storage_prefix")
+  entryPoint        String?               @map("entry_point")
+  detectedGameType  GameType?             @map("detected_game_type")
+  gameTypeOverride  GameType?             @map("game_type_override")
+  detectionDetails  Json?                 @map("detection_details")
+  fileCount         Int?                  @map("file_count")
+  totalSizeBytes    BigInt?               @map("total_size_bytes")
+  checksumSha256    String?               @map("checksum_sha256")
+  scanResult        Json?                 @map("scan_result")
+  errorCode         String?               @map("error_code")
+  errorMessage      String?               @map("error_message")
+  /// One entry per stage: `{ stage, at, message }`.
+  processingLog     Json                  @default("[]") @map("processing_log")
+  isCancelRequested Boolean               @default(false) @map("is_cancel_requested")
+  versionNote       String                @default("") @map("version_note")
+  uploadedByAdminId String?               @map("uploaded_by_admin_id") @db.Uuid
+  processedAt       DateTime?             @map("processed_at") @db.Timestamptz(3)
+  activatedAt       DateTime?             @map("activated_at") @db.Timestamptz(3)
+  filesDeletedAt    DateTime?             @map("files_deleted_at") @db.Timestamptz(3)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game            Game           @relation("GameBuilds", fields: [gameId], references: [id], onDelete: Cascade)
+  activeFor       Game?          @relation("ActiveBuild")
+  // NoAction, not Restrict: checked at the end of the statement, so deleting a game can cascade to both.
+  uploadSession   UploadSession? @relation(fields: [uploadSessionId], references: [id], onDelete: NoAction)
+  uploadedByAdmin AdminUser?     @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, versionNumber])
+  @@index([gameId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("game_builds")
+}
+
+/// Per-game player and security settings (game-pipeline.md section 13). Every value is checked by a Zod
+/// schema with allowlists before it is written; the arrays hold extras on top of the fixed base lists.
+model GameRuntimeConfig {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  gameId                String          @unique @map("game_id") @db.Uuid
+  /// Width:height, for example `16:9`.
+  aspectRatio           String          @default("16:9") @map("aspect_ratio")
+  orientation           GameOrientation @default(ANY)
+  isFullscreenAllowed   Boolean         @default(true) @map("is_fullscreen_allowed")
+  isDesktopOnly         Boolean         @default(false) @map("is_desktop_only")
+  loadingTimeoutSeconds Int             @default(60) @map("loading_timeout_seconds")
+  iframePermissions     String[]        @default([]) @map("iframe_permissions")
+  sandboxFlags          String[]        @default([]) @map("sandbox_flags")
+  isCrossOriginIsolated Boolean         @default(false) @map("is_cross_origin_isolated")
+  networkAllowlist      String[]        @default([]) @map("network_allowlist")
+  extraHeaders          Json            @default("{}") @map("extra_headers")
+  runtimeParameters     Json            @default("{}") @map("runtime_parameters")
+  sdkCapabilities       String[]        @default([]) @map("sdk_capabilities")
+  minMemoryMb           Int?            @map("min_memory_mb")
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@map("game_runtime_configs")
+}
+
+/// A direct-to-storage upload in progress (game-pipeline.md section 4). `submission_id` arrives in Phase 6.
+model UploadSession {
+  id                     String        @id @default(uuid(7)) @db.Uuid
+  purpose                UploadPurpose
+  kind                   UploadKind
+  status                 UploadStatus  @default(OPEN)
+  gameId                 String?       @map("game_id") @db.Uuid
+  storageKey             String        @map("storage_key")
+  multipartUploadId      String?       @map("multipart_upload_id")
+  fileName               String        @map("file_name")
+  declaredSizeBytes      BigInt        @map("declared_size_bytes")
+  declaredChecksumSha256 String?       @map("declared_checksum_sha256")
+  /// Folder uploads: the list of `{ path, sizeBytes }` the browser declared.
+  manifest               Json?
+  createdByAdminId       String?       @map("created_by_admin_id") @db.Uuid
+  expiresAt              DateTime      @map("expires_at") @db.Timestamptz(3)
+  completedAt            DateTime?     @map("completed_at") @db.Timestamptz(3)
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game           Game?      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdByAdmin AdminUser? @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  build          GameBuild?
+
+  @@index([status, expiresAt])
+  @@index([gameId])
+  @@map("upload_sessions")
+}
+
+/// A media asset used by a game in a role. Every role but SCREENSHOT holds at most one asset per game.
+model GameMedia {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  gameId       String        @map("game_id") @db.Uuid
+  mediaAssetId String        @map("media_asset_id") @db.Uuid
+  role         GameMediaRole
+  sortOrder    Int           @default(0) @map("sort_order")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game       Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, role], map: "game_media_single_role_key", where: raw("role <> 'SCREENSHOT'"))
+  @@index([gameId, role, sortOrder])
+  @@index([mediaAssetId])
+  @@map("game_media")
+}
+
+/// The categories of a game. The primary category is also listed here.
+model GameCategory {
+  gameId     String   @map("game_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game     Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([gameId, categoryId])
+  @@index([categoryId, gameId])
+  @@map("game_categories")
+}
+
+model GameTag {
+  gameId    String   @map("game_id") @db.Uuid
+  tagId     String   @map("tag_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([gameId, tagId])
+  @@index([tagId, gameId])
+  @@map("game_tags")
 }

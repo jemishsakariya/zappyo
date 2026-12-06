@@ -4,7 +4,8 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
 `packages/database/prisma/schema.prisma` is the exact definition once it exists; this file explains it.
 
 > **Status:** being built. Tables that exist: the eight account and access tables of section 3 (admins only;
-> players in Phase 3). Everything else is planned. When a migration adds or changes a table, update this file
+> players in Phase 3), `site_settings` and `audit_logs` (section 11), and the ten Phase 2 tables of
+> sections 4 and 5 (P2-BE-01, migration `20261206034057_add_games_and_catalogue`). Everything else is planned. When a migration adds or changes a table, update this file
 > in the same commit.
 
 ## 1. Rules for every table
@@ -23,7 +24,8 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
 
 ### Slugs
 
-- Lowercase letters, digits and hyphens. 3 to 80 characters.
+- Lowercase words of letters and digits joined by single hyphens, at most 80 characters (the slug rule in
+  [../api-design.md](../api-design.md) section 3). A check constraint on each slug column repeats the rule.
 - Unique per table (a partial unique index that ignores soft-deleted rows).
 - Generated from the title, editable by an admin.
 - When the slug of a **published** item changes, the same transaction inserts a 301 row in `url_redirects`
@@ -147,7 +149,38 @@ Notes:
 - `version_number` is given inside a transaction that locks the game row, so two uploads cannot get the same number.
 - The primary category is also present in `game_categories`.
 - A database check constraint enforces: a `PUBLISHED` game has `published_at`, and has either an
-  `active_build_id` or an `external_url`.
+  `active_build_id` or an `external_url` (`games_published_is_playable_check`).
+
+As built in P2-BE-01:
+
+- **Columns that arrive later.** `games.search_vector` and its GIN index come with search in P3-BE-01
+  (section 12). `games.developer_id` and `upload_sessions.submission_id`, with their foreign keys, come with
+  the developer tables in P6-BE-01. Both are nullable additions, so no data has to move.
+- **Other check constraints:** a `SCHEDULED` game has `scheduled_publish_at`; `game_key` matches
+  `^[a-z0-9]{4,32}$`; slugs follow the slug rule; counters are never negative; `version_number ≥ 1`;
+  `progress_percent` is 0 to 100; `loading_timeout_seconds` is 5 to 600; a category's `color_hue` is 0 to
+  359 and it is never its own parent.
+- **Uniques Prisma needs for one-to-one links:** `games.active_build_id` (a build is active for one game at
+  most) and `game_builds.upload_session_id` (one build per upload).
+- **Foreign key rules.** Rows that only belong to a game cascade when a game is deleted for good: builds,
+  runtime config, upload sessions, `game_media`, `game_categories`, `game_tags`. Categories, tags and media
+  assets that are still used cannot be deleted (`RESTRICT`); a category with child categories cannot be
+  deleted either. `game_builds.upload_session_id` is `NO ACTION` rather than `RESTRICT`: it is checked at
+  the end of the statement, so deleting a game can remove a build and its upload session together.
+  Admin links (`uploaded_by_admin_id`, `created_by_admin_id`) are `RESTRICT`; admins are only soft-deleted.
+- **Enums.** `games.status` (`game_status`), `integration_method`, `game_type` (also on builds),
+  `external_check_status` (`VALID`, `INVALID`, `UNREACHABLE`), `age_classification` (`ALL_AGES`,
+  `CHILD_DIRECTED`, `TEEN`, `MATURE`, default `ALL_AGES`; see the glossary), `build_status`,
+  `build_processing_stage` (the stages of BE-0004), `game_orientation`, `upload_purpose`, `upload_kind`,
+  `upload_status`, `game_media_role`, `media_kind`, `media_status`.
+- **Defaults.** A game starts as `DRAFT` with ads on and language `en`; a build starts as `UPLOADING`; a
+  runtime config starts at 16:9, any orientation, fullscreen allowed, a 60-second loading timeout and empty
+  extra lists (the base sandbox tokens and browser permissions are fixed in code,
+  [../frontend/game-player.md](../frontend/game-player.md) sections 5 and 6).
+- **Single-image roles.** `game_media` has a partial unique index on `(game_id, role)` where `role` is not
+  `SCREENSHOT`, so a game has at most one icon, thumbnail, featured image, banner, preview video and social
+  image, and any number of screenshots.
+- The tests are in `packages/database/src/games-schema.integration.test.ts`.
 
 ## 5. Catalogue (Phase 2 and 3)
 

@@ -16,6 +16,7 @@ messages. If you need a new term, add it here first.
 | **Active build** | The one build a published game is serving right now. Switching it is how we publish a new version or roll back. |
 | **Game key** | A short random id used as the game's subdomain on the game domain, for example `g7k2m9xq`. It never changes, even if the slug changes, so the game keeps its saved browser storage. |
 | **Integration method** | How a game reaches us: `ZIP_UPLOAD`, `FOLDER_UPLOAD`, `EXTERNAL_URL`, or `CUSTOM`. |
+| **Age classification** | Who a game is for: `ALL_AGES` (the default), `CHILD_DIRECTED` (made for children, so ads are non-personalised only, Phase 5), `TEEN` or `MATURE`. Set by an admin on the game's Basic tab. |
 | **Game type / engine** | The technology of the build: `UNITY_WEBGL`, `HTML5`, `PHASER`, `GODOT`, `CONSTRUCT`, `PLAYCANVAS`, `THREEJS`, `EXTERNAL_IFRAME`, `CUSTOM`. Detected automatically, can be overridden by an admin. |
 | **Game player** (component) | The part of the game page that loads and shows the game: play button, loading bar, fullscreen, errors. |
 | **Adapter** | A small piece of code that knows how to load one kind of game inside the game player. All adapters share one interface. |

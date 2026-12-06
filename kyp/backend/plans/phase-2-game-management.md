@@ -35,7 +35,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Schema and contracts
 
-- [ ] **P2-BE-01 — Tables for the catalogue and games**
+- [x] **P2-BE-01 — Tables for the catalogue and games**
   - **Do:** Migration for `categories`, `tags`, `media_assets`, `games`, `game_builds`,
     `game_runtime_configs`, `upload_sessions`, `game_media`, `game_categories`, `game_tags`, with the
     partial unique indexes, check constraints and indexes in [../database-design.md](../database-design.md).
@@ -45,6 +45,18 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** integration — duplicate slug refused, allowed again after soft delete; a `PUBLISHED` game
     without an active build or external URL is refused by the check constraint; `(game_id, version_number)`
     is unique.
+  - **Built (2026-12-06):** migration `20261206034057_add_games_and_catalogue` (Prisma's SQL plus hand-written
+    check constraints); `prisma migrate dev` then finds no drift. `games.search_vector` waits for P3-BE-01
+    and `games.developer_id` / `upload_sessions.submission_id` for P6-BE-01, as nullable additions. Chosen
+    here: `age_classification` values `ALL_AGES` (default), `CHILD_DIRECTED`, `TEEN`, `MATURE` (glossary);
+    `game_builds.upload_session_id` is `NO ACTION` so a game deleted for good takes its builds and uploads
+    with it. `packages/database/src/games-schema.integration.test.ts` (17 tests): duplicate slugs on games,
+    categories and tags refused and allowed again after soft delete; slug and game-key formats; `PUBLISHED`
+    refused without a build or external URL and without `published_at`; `SCHEDULED` refused without a time;
+    `(game_id, version_number)` unique; the active-build pointer cleared when its build row goes; one asset
+    per single-image role but many screenshots; used media, used categories and parent categories cannot be
+    deleted; deleting a game for good removes its child rows. Removing the publish check from the migration
+    fails 2 tests. Details in [../database-design.md](../database-design.md) section 4.
 
 - [ ] **P2-BE-02 — Contracts for this phase**
   - **Do:** Zod schemas for categories, tags, media, games, runtime config, upload sessions, builds, job
@@ -54,6 +66,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** every route in this plan has request and response schemas.
   - **Tests:** unit — each schema accepts a valid example and refuses unknown keys, over-long strings and
     bad enums; runtime config refuses sandbox flags and permissions outside the allowlists.
+  - **Plan change (P2-BE-01):** the enum lists must equal the database enums of P2-BE-01 (including
+    `age_classification` and `build_processing_stage`); add a unit test that compares them with the generated
+    Prisma enums so the two cannot drift. The runtime config's loading timeout is 5 to 600 seconds, as the
+    check constraint allows.
 
 ### Catalogue
 
@@ -375,3 +391,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-BE-05: the `uploads` settings group goes in `settings.schemas.ts` (one file holds every group); signed URLs use the new `STORAGE_PUBLIC_ENDPOINT`; parts stay under Cloudflare's request size limit. P2-BE-10 records the ZIP library in a decision (none is in tech-stack.md). P2-BE-19 carries the preview token in the URL path (BE-0007 updated). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so P2-BE-26 waits for the owner only for Unity, Godot and Construct. |
 | 2026-12-06 | P2-PL-03 built. P2-BE-13 also adds ClamAV to the worker's readiness check and the image smoke test, and sets clamd's size limits. P2-BE-19 follows the proxy's check contract in `infrastructure/proxy/README.md`. |
 | 2026-12-06 | P2-PL-04 built. P2-BE-16 checks its header function against `gameHeaderSamples()` from `@zappyo/test-fixtures`, the same table the proxy's header test uses. |
+| 2026-12-06 | P2-BE-01 built: the ten catalogue and game tables with their check constraints. `search_vector` stays with P3-BE-01; `developer_id` and `submission_id` move to P6-BE-01. P2-BE-02 must keep its enums equal to the database enums. |

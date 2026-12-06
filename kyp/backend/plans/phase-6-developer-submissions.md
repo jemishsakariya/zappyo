@@ -42,6 +42,9 @@ and requests changes, approves or rejects, with emails sent at each step. An app
   - **Done when:** schema and [../database-design.md](../database-design.md) agree.
   - **Tests:** integration — developer email unique (case-insensitive); idempotency key unique; status
     history rows cannot be updated by the application.
+  - **Plan change (P2-BE-01):** also add `games.developer_id` (FK to `developers`, `RESTRICT`, with its
+    index) and `upload_sessions.submission_id` (FK to `game_submissions`), both nullable. P2-BE-01 left them
+    out because their tables did not exist yet.
 
 - [ ] **P6-BE-02 — Bot-check verifier and idempotency helper**
   - **Do:** One module that verifies the bot-check token server-side (provider chosen in P6-PL-03), with a
@@ -237,3 +240,4 @@ and requests changes, approves or rejects, with emails sent at each step. An app
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-06 | P6-BE-01 also adds `games.developer_id` and `upload_sessions.submission_id`, which P2-BE-01 left out. |
