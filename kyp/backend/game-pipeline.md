@@ -150,15 +150,22 @@ An `INVALID_ARCHIVE` build ends `FAILED`; every other code here ends it `REJECTE
 
 **While extracting (`EXTRACT`)**
 
-- Never trust the sizes in the ZIP directory. Count real bytes while streaming. Stop the moment a file or the
-  total passes its limit.
+`extractArchive` in `apps/worker/src/game-processing/stages/extract.ts`:
+
+- Never trust the sizes in the ZIP directory. Count real bytes while streaming. Stop the moment a file holds
+  more than it declared (`ZIP_BOMB_SUSPECTED`; the declared sizes already passed the limits) or the total
+  passes the extracted-size limit (`ARCHIVE_TOO_LARGE`). A file shorter than declared, or whose CRC-32 does
+  not match, is damaged (`INVALID_ARCHIVE`), as is data zlib cannot inflate.
 - Extract only into the job's own temp folder. Build each target path with the same normalising function used
-  in the check, and check again that it is inside the folder.
-- Write files with fixed, non-executable permissions.
-- **Nested root folder:** if every entry sits inside one top-level folder (`racing-game/index.html`), that
+  in the check, and check again that it is inside the folder. Files are created with "write, fail if it
+  exists", so nothing already there is replaced or followed.
+- Write files with fixed, non-executable permissions (`0644`; folders `0755`). Empty folders are not
+  recreated, and a link entry is written as a plain file holding its target text, never as a link.
+- **Nested root folder:** if every file sits inside one top-level folder (`racing-game/index.html`), that
   folder is treated as the root and removed from the paths.
 - Skip operating-system leftovers silently and note them in the log: `__MACOSX/`, `.DS_Store`, `Thumbs.db`,
-  `desktop.ini`.
+  `desktop.ini`. They do not count when looking for a nested root folder.
+- A cancelled build stops before the next file. On any refusal the caller deletes the temp folder.
 
 **After extracting (`FILE_CHECK`)**
 

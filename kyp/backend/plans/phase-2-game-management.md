@@ -302,7 +302,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     ratios, multi-disk, compression method, non-UTF-8 names), 6 of the worker path helpers, and 31 in
     `@zappyo/validation` for the path rules.
 
-- [ ] **P2-BE-11 — Safe extraction**
+- [x] **P2-BE-11 — Safe extraction** — Built (2026-12-06)
   - **Do:** Stream each entry into the job's temp folder, counting real bytes and stopping at the limits.
     Detect and remove a single nested root folder. Skip OS leftovers. Fixed file permissions.
   - **Where:** `apps/worker/src/game-processing/stages/extract.ts`.
@@ -314,6 +314,15 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     (`decodeStrings: false`) and build each target with `decodeEntryName`, `normaliseBuildPath` and
     `resolveInside`; skip what `isOsLeftover` names. The directory check does not compare sizes
     (`validateEntrySizes: false`), so counting real bytes here is the only size guard against a lying entry.
+  - **Built (2026-12-06):** `extractArchive(archivePath, folder, limits, { signal })` returns `{ ok: true,
+    files, strippedRoot, skipped, totalBytes }` or `{ ok: false, code, message }`; disk errors and
+    cancellation are thrown, for the job to retry or stop. It reads the directory first (so a bad path is
+    refused before anything is written), then streams each file through a byte and CRC-32 counter into a
+    `wx` write stream with mode `0644`. `openZip` moved to `zip-safety/open-zip.ts`, shared with the check.
+    Section "While extracting" of [../game-pipeline.md](../game-pipeline.md) now names the codes. Tests: 24
+    unit tests: lying sizes stop at 1 KB, the total limit, damaged data, a bad checksum, a short file, a
+    password, the nested root, OS leftovers, cancellation, traversal fixtures refused with nothing written
+    (without the archive check), a link written as a plain file, and a duplicate never overwriting the first.
 
 - [ ] **P2-BE-12 — File checks and script heuristics**
   - **Do:** Forbidden extensions, executable magic bytes, unknown-type listing, advisory script heuristics
@@ -326,6 +335,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-02):** the shape is `ScanResultSchema` in `packages/validation/src/game-builds/`
     (malware result, forbidden files, unknown file types, findings with `ADVISORY` or `BLOCK`, skipped OS
     leftovers). Change the schema there if the checks need more.
+  - **Plan change (P2-BE-11):** work from `extractArchive`'s `files` list (paths after the nested root is
+    removed) and its folder; put its `skipped` list in the scan result's leftovers.
 
 - [ ] **P2-BE-13 — ClamAV client**
   - **Do:** Stream files to the ClamAV daemon; distinguish clean, infected and scanner unavailable. Never
@@ -393,6 +404,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-10):** an `ARCHIVE_CHECK` refusal is `FAILED` when its code is `INVALID_ARCHIVE`
     and `REJECTED` otherwise, matching the fixture catalogue; save `checkArchive`'s message as the build's
     `error_message`. The limits come from the `uploads` settings group.
+  - **Plan change (P2-BE-11):** `EXTRACT` refusals end `REJECTED` for `ZIP_BOMB_SUSPECTED`,
+    `ARCHIVE_TOO_LARGE` and `UNSAFE_PATH` and `FAILED` for `INVALID_ARCHIVE` (section 5's "corrupt data").
+    Pass the cancel check as an `AbortSignal`; log `strippedRoot` and `skipped`; delete the temp folder on
+    every refusal. A thrown error (disk full, storage) is a recoverable failure.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -571,3 +586,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-09 built: the games module (table, create, edit, bin, duplicate, media roles, runtime config) with seven `games.*` audit actions. Notes added to P2-BE-21 (recount and lock on publish), P2-BE-22 (a copy's external URL is unchecked), P2-BE-24 (bulk delete and set category reuse the service) and Phase 4 P4-BE-03 (the game slug hook). |
 | 2026-12-06 | CI caught a slow unit test after P2-BE-07: the pixel-bomb case encoded a real 100-megapixel PNG and passed 5 s on the CI runner. The test now patches a small PNG's header to claim the size, and `processImage` refuses an image above 40 megapixels from its header with its own message before decoding (the decoder keeps `limitInputPixels`); the image tests get 20 s for AVIF encoding. |
 | 2026-12-06 | P2-BE-10 built: the archive check in the worker with yauzl (decision BE-0009) and the build path rules in `@zappyo/validation`, shared with folder uploads. Section 6 of game-pipeline.md now states the details the code settled (ratio from 1 MB, UTF-8 names, store and deflate only, file and folder clashes, empty archives). Notes added to P2-BE-06, P2-BE-11 and P2-BE-17. |
+| 2026-12-06 | P2-BE-11 built: `extractArchive` streams each file through a byte and CRC-32 counter into the job's folder, strips a single nested root, skips OS leftovers and stops lying archives at their declared size. Notes added to P2-BE-12 and P2-BE-17. |

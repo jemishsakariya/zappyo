@@ -14,9 +14,10 @@ import {
   type BuildErrorCode,
   type UploadsSettings,
 } from '@zappyo/validation';
-import { open, type Entry, type ZipFile } from 'yauzl';
+import type { Entry, ZipFile } from 'yauzl';
 
 import { decodeEntryName } from './archive-paths.js';
+import { openZip } from './open-zip.js';
 
 /** The upload settings this check needs. */
 export type ArchiveLimits = Pick<
@@ -256,25 +257,6 @@ function isBombRatio(
     declaredBytes >= RATIO_CHECK_MIN_BYTES &&
     declaredBytes > compressedBytes * limits.maxCompressionRatio
   );
-}
-
-function openZip(archivePath: string): Promise<ZipFile> {
-  return new Promise((resolve, reject) => {
-    // Names are read as raw bytes: yauzl's own decoding would quietly turn backslashes into slashes.
-    // Sizes are not matched against each other here; the ratio rule judges them, and extraction counts the
-    // real bytes.
-    open(
-      archivePath,
-      { lazyEntries: true, autoClose: false, decodeStrings: false, validateEntrySizes: false },
-      (error, zip) => {
-        if (error === null) {
-          resolve(zip);
-        } else {
-          reject(error);
-        }
-      },
-    );
-  });
 }
 
 /** A ZIP that cannot be read: not a ZIP, cut short, split over several disks, or strongly encrypted. */

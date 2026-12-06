@@ -10,3 +10,4 @@ export {
   type ArchiveLimits,
 } from './archive-check.js';
 export { decodeEntryName, resolveInside } from './archive-paths.js';
+export { openZip } from './open-zip.js';
