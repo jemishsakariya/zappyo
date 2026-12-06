@@ -12,6 +12,8 @@ export * from './player/game-player-stage.js';
 export * from './player/game-player.js';
 export * from './player/player-controller.js';
 export * from './player/player-copy.js';
+export * from './player/player-debug-log-list.js';
+export * from './player/player-debug-log.js';
 export * from './player/player-machine.js';
 export * from './player/use-fullscreen.js';
 export * from './player/use-game-player.js';

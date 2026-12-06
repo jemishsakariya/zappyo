@@ -11,11 +11,16 @@
  *   and its cleanup stops following it. A new `frameKey` means a new frame (Retry, Restart).
  * - Every open request from the game is refused (`refuseOpenRequests`) until ads and saved progress
  *   exist.
+ * - The admin preview gives `previewSource`, the API's private preview URL: the frame loads that address
+ *   (checked by `buildPreviewFrameSpec`) instead of the public one, and messages are expected from the
+ *   preview host. A new source (a refreshed token) is used from the next frame on, so the game that is
+ *   running is never reloaded under the admin.
  */
 import type { ZappyoMessage } from '@zappyo/game-sdk';
 
 import type { BrowserEnvironment } from '../checks/environment.js';
 import {
+  buildPreviewFrameSpec,
   FrameBuildError,
   type FrameBuildErrorCode,
   type FrameHosting,
@@ -60,6 +65,11 @@ export interface PlayerView {
 export interface PlayerControllerOptions {
   readonly game: PlayableGame;
   readonly hosting: FrameHosting;
+  /**
+   * The admin preview's frame address, from `POST …/preview-token` (P2-BE-19). Only for a hosted game;
+   * the website never gives one.
+   */
+  readonly previewSource?: string;
   /** The page's window, where game messages arrive. Read only once a frame exists, never on the server. */
   readonly host: () => HostWindow;
   /** Reads the browser (`detectEnvironment(window)` in the page). */
@@ -102,23 +112,42 @@ export interface PlayerController {
   readonly setPageHidden: (isHidden: boolean) => void;
   /** Follows the iframe React created for the current `frameKey`. Returns the function that stops it. */
   readonly attachFrame: (frame: FrameElement) => () => void;
+  /**
+   * A new preview address for the same build (the old token is about to run out). Used from the next frame
+   * on; the running game keeps its frame. An address that is refused is a `problem`.
+   */
+  readonly setPreviewSource: (previewSource: string) => void;
 }
 
 type Preparation =
   | { readonly adapter: GameAdapter; readonly frameSpec: FrameSpec; readonly problem: null }
   | { readonly adapter: null; readonly frameSpec: null; readonly problem: PlayerProblem };
 
-function prepare(
+/** The frame of public play (the adapter's), or of a private preview when a source is given. */
+function buildFrame(
+  adapter: GameAdapter,
   game: PlayableGame,
   hosting: FrameHosting,
-  adapters: readonly GameAdapter[],
-): Preparation {
-  const adapter = resolveAdapter(game, adapters);
-  if (adapter === null) {
-    return { adapter: null, frameSpec: null, problem: 'no-adapter' };
+  previewSource: string | undefined,
+): FrameSpec {
+  if (previewSource === undefined) {
+    return adapter.buildFrame(game, hosting);
   }
+  if (game.integrationMethod === 'EXTERNAL_URL') {
+    throw new FrameBuildError('not-hosted', 'Only a hosted build has a private preview.');
+  }
+  return buildPreviewFrameSpec(game, previewSource, hosting);
+}
+
+/** The frame for this adapter, or the `FrameBuildError` code as the problem. Other errors are bugs. */
+function prepareFrame(
+  adapter: GameAdapter,
+  game: PlayableGame,
+  hosting: FrameHosting,
+  previewSource: string | undefined,
+): Preparation {
   try {
-    return { adapter, frameSpec: adapter.buildFrame(game, hosting), problem: null };
+    return { adapter, frameSpec: buildFrame(adapter, game, hosting, previewSource), problem: null };
   } catch (error) {
     if (error instanceof FrameBuildError) {
       return { adapter: null, frameSpec: null, problem: error.code };
@@ -127,9 +156,27 @@ function prepare(
   }
 }
 
+function prepare(
+  game: PlayableGame,
+  hosting: FrameHosting,
+  adapters: readonly GameAdapter[],
+  previewSource: string | undefined,
+): Preparation {
+  const adapter = resolveAdapter(game, adapters);
+  if (adapter === null) {
+    return { adapter: null, frameSpec: null, problem: 'no-adapter' };
+  }
+  return prepareFrame(adapter, game, hosting, previewSource);
+}
+
 export function createPlayerController(options: PlayerControllerOptions): PlayerController {
   const { game, hosting, detectEnvironment } = options;
-  const preparation = prepare(game, hosting, options.adapters ?? GAME_ADAPTERS);
+  let preparation = prepare(
+    game,
+    hosting,
+    options.adapters ?? GAME_ADAPTERS,
+    options.previewSource,
+  );
   const onChangeListeners = new Set<() => void>();
   let callbacks: PlayerControllerCallbacks = {};
   /** Counts the machines, so a frame of an earlier machine never shares a key with a new one. */
@@ -156,9 +203,12 @@ export function createPlayerController(options: PlayerControllerOptions): Player
       ...(options.clock === undefined ? {} : { clock: options.clock }),
     });
     created.subscribe((event, snapshot) => {
+      const frameKey = frameKeyOf(snapshot);
       update({
         snapshot,
-        frameKey: frameKeyOf(snapshot),
+        frameKey,
+        // A new frame takes the newest preview address; the current one keeps the address it loaded.
+        ...(frameKey === view.frameKey ? {} : { frameSpec: preparation.frameSpec }),
         ...(event.type === 'load-start' ? { progress: null } : {}),
       });
       callbacks.onEvent?.(event, snapshot);
@@ -264,8 +314,10 @@ export function createPlayerController(options: PlayerControllerOptions): Player
       handle?.messenger.send(isHidden ? 'host_pause' : 'host_resume', { reason: 'visibility' });
     },
     attachFrame: (frame) => {
-      const { adapter, frameSpec } = preparation;
-      if (adapter === null || isStopped) {
+      const { adapter } = preparation;
+      // The spec this frame was drawn from, so messages are expected from its own address.
+      const { frameSpec } = view;
+      if (adapter === null || frameSpec === null || isStopped) {
         return () => undefined;
       }
       detach();
@@ -298,6 +350,24 @@ export function createPlayerController(options: PlayerControllerOptions): Player
           detach();
         }
       };
+    },
+    setPreviewSource: (previewSource) => {
+      const { adapter } = preparation;
+      if (adapter === null) {
+        return;
+      }
+      preparation = prepareFrame(adapter, game, hosting, previewSource);
+      const { problem } = preparation;
+      if (problem !== null) {
+        detach();
+        update({ frameSpec: null, problem });
+        callbacks.onProblem?.(problem);
+        return;
+      }
+      const { state } = machine.getSnapshot();
+      if (state !== 'loading' && state !== 'playing') {
+        update({ frameSpec: preparation.frameSpec });
+      }
     },
   };
 }

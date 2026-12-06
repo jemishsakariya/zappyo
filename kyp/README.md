@@ -80,6 +80,9 @@ to build next. Code and `kyp` must always tell the same story.
 > player needs to play it (P2-BE-27). A published game now has its own page on the website, `/games/{slug}`:
 > its name, short description and the player, with Restart and Fullscreen below it; it is hidden from
 > search engines until the full page comes in Phase 3, and a change shows within a minute (P2-FE-13).
+> The player can also show a private preview of a build that is not published: it loads only the
+> preview address the API gives for that build, keeps the same sandbox, picks up a refreshed address
+> without reloading the game, and keeps a log of what the player and the game do (P2-FE-14).
 
 ---
 

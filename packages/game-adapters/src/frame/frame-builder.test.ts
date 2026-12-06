@@ -8,6 +8,8 @@ import {
   buildExternalUrl,
   buildFrameSpec,
   buildGameUrl,
+  buildPreviewFrameSpec,
+  buildPreviewUrl,
   buildSandbox,
   FrameBuildError,
   type ExternalFrameGame,
@@ -317,5 +319,96 @@ describe('buildExternalFrameSpec', () => {
           'allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock allow-forms',
       }),
     );
+  });
+});
+
+describe('buildPreviewUrl', () => {
+  const TOKEN = 'v1.0190f0f0abcdefgh.Zx_9-~';
+  const PREVIEW = `https://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html`;
+  const ADMIN: FrameHosting = { ...PRODUCTION, siteOrigin: 'https://admin.zappyo.games' };
+
+  it("takes the API's preview URL as it is", () => {
+    expect(buildPreviewUrl(GAME, PREVIEW, ADMIN).href).toBe(PREVIEW);
+  });
+
+  it('adds the runtime parameters, as for public play', () => {
+    const game = { ...GAME, runtimeParameters: { level: '2', name: 'a b&c' } };
+    expect(buildPreviewUrl(game, PREVIEW, ADMIN).href).toBe(`${PREVIEW}?level=2&name=a+b%26c`);
+  });
+
+  it('accepts a nested, encoded entry point and the local game domain with its port', () => {
+    const game = { ...GAME, entryPoint: 'My Game/index.html' };
+    const local = `http://preview-g7k2m9xq4.games.localhost:8080/${TOKEN}/${BUILD_ID}/My%20Game/index.html`;
+    const admin: FrameHosting = { ...LOCAL, siteOrigin: 'http://localhost:3001' };
+    expect(buildPreviewUrl(game, local, admin).href).toBe(local);
+  });
+
+  it.each([
+    ['the public game host', `https://g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html`],
+    ['another game', `https://preview-a1b2c3d4e.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html`],
+    ['another site', `https://preview-g7k2m9xq4.example.com/${TOKEN}/${BUILD_ID}/index.html`],
+    [
+      'a look-alike host',
+      `https://preview-g7k2m9xq4.play.zappyo.games.example.com/${TOKEN}/${BUILD_ID}/index.html`,
+    ],
+    ['http', `http://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html`],
+    [
+      'another port',
+      `https://preview-g7k2m9xq4.play.zappyo.games:8443/${TOKEN}/${BUILD_ID}/index.html`,
+    ],
+    [
+      'a user name',
+      `https://admin@preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html`,
+    ],
+    ['no token', `https://preview-g7k2m9xq4.play.zappyo.games/${BUILD_ID}/index.html`],
+    ['a short token', `https://preview-g7k2m9xq4.play.zappyo.games/abc/${BUILD_ID}/index.html`],
+    [
+      'a token with other characters',
+      `https://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}%2F%2E/${BUILD_ID}/index.html`,
+    ],
+    [
+      'another build',
+      `https://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/0190f0f0-0000-7000-8000-0000000000b2/index.html`,
+    ],
+    [
+      'another entry point',
+      `https://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/other.html`,
+    ],
+    ['a query', `https://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html?x=1`],
+    ['a fragment', `https://preview-g7k2m9xq4.play.zappyo.games/${TOKEN}/${BUILD_ID}/index.html#x`],
+    ['a relative address', `/${TOKEN}/${BUILD_ID}/index.html`],
+    ['a script address', 'javascript:alert(1)'],
+    ['not an address', 'not a url'],
+  ])('refuses %s', (_name, source) => {
+    expect(codeOf(() => buildPreviewUrl(GAME, source, ADMIN))).toBe('invalid-preview-source');
+  });
+
+  it('checks the game domain, key and build id first, like public play', () => {
+    expect(codeOf(() => buildPreviewUrl(GAME, PREVIEW, { ...ADMIN, gameDomain: undefined }))).toBe(
+      'missing-game-domain',
+    );
+    expect(codeOf(() => buildPreviewUrl({ ...GAME, gameKey: 'G!' }, PREVIEW, ADMIN))).toBe(
+      'invalid-game-key',
+    );
+    expect(codeOf(() => buildPreviewUrl({ ...GAME, buildId: 'x' }, PREVIEW, ADMIN))).toBe(
+      'invalid-build-id',
+    );
+  });
+});
+
+describe('buildPreviewFrameSpec', () => {
+  it('has exactly the sandbox and allow list of public play; only the address differs', () => {
+    const game: FrameGame = {
+      ...GAME,
+      orientation: 'LANDSCAPE',
+      sandboxFlags: ['allow-popups'],
+      permissions: ['MICROPHONE'],
+    };
+    const source = `https://preview-g7k2m9xq4.play.zappyo.games/abcdefghijklmnop/${BUILD_ID}/index.html`;
+    const admin: FrameHosting = { ...PRODUCTION, siteOrigin: 'https://admin.zappyo.games' };
+    expect(buildPreviewFrameSpec(game, source, admin)).toEqual({
+      ...buildFrameSpec(game, admin),
+      src: source,
+    });
   });
 });

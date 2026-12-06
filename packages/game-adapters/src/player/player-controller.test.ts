@@ -64,8 +64,8 @@ function setUp(options: Partial<PlayerControllerOptions> = {}) {
 }
 
 /** Says hello as the SDK does and returns the session id from the host's `host_init`. */
-function handshake(page: FakePage): string {
-  page.post(gameMessage('sdk_hello', { sdkVersion: '1.0.0' }), ORIGIN);
+function handshake(page: FakePage, origin = ORIGIN): string {
+  page.post(gameMessage('sdk_hello', { sdkVersion: '1.0.0' }), origin);
   const init = page.posted.at(-1);
   const parsed = parseMessage(init?.message, 'host-to-game');
   if (!parsed.ok || parsed.message.sessionId === undefined) {
@@ -403,6 +403,84 @@ describe('createPlayerController', () => {
       expect(state()).toBe('idle');
       controller.play();
       expect(state()).toBe('loading');
+    });
+  });
+
+  describe('the admin preview', () => {
+    const PREVIEW_ORIGIN = 'https://preview-g7k2m9xq4.play.zappyo.games';
+    const previewOf = (token: string): string =>
+      `${PREVIEW_ORIGIN}/${token}/${SAMPLE_GAME.buildId}/index.html`;
+    const FIRST = previewOf('first-token-abcdefgh');
+    const SECOND = previewOf('second-token-abcdefgh');
+
+    it('loads the preview address, with the sandbox and allow list of public play', () => {
+      const { controller } = setUp({ previewSource: FIRST });
+      expect(controller.getView().frameSpec).toEqual({
+        ...buildFrameSpec(SAMPLE_GAME, PRODUCTION),
+        src: FIRST,
+      });
+      expect(controller.getView().problem).toBeNull();
+    });
+
+    it('expects messages from the preview host, not the public game host', () => {
+      const { controller, page, state, dropped } = setUp({ previewSource: FIRST });
+      playToLoading(controller, page);
+      page.post(gameMessage('sdk_hello', { sdkVersion: '1.0.0' }), ORIGIN);
+      expect(dropped).toEqual(['wrong-origin']);
+      expect(page.posted).toHaveLength(0);
+
+      const sessionId = handshake(page, PREVIEW_ORIGIN);
+      expect(page.posted.at(-1)?.targetOrigin).toBe(PREVIEW_ORIGIN);
+      page.post(gameMessage('game_ready', {}, { sessionId }), PREVIEW_ORIGIN);
+      expect(state()).toBe('playing');
+    });
+
+    it('refuses an address that is not this build on its preview host', () => {
+      const { controller, problems } = setUp({
+        previewSource: `${ORIGIN}/first-token-abcdefgh/${SAMPLE_GAME.buildId}/index.html`,
+      });
+      controller.start();
+      expect(controller.getView().problem).toBe('invalid-preview-source');
+      expect(controller.getView().frameSpec).toBeNull();
+      expect(problems).toEqual(['invalid-preview-source']);
+    });
+
+    it('has no preview for an external game', () => {
+      const { controller } = setUp({ game: SAMPLE_EXTERNAL_GAME, previewSource: FIRST });
+      expect(controller.getView().problem).toBe('not-hosted');
+    });
+
+    it('uses a new address at once while no game runs', () => {
+      const { controller } = setUp({ previewSource: FIRST });
+      controller.start();
+      controller.setPreviewSource(SECOND);
+      expect(controller.getView().frameSpec?.src).toBe(SECOND);
+    });
+
+    it('keeps the running game on its address and gives the next frame the new one', () => {
+      const { controller, page, state } = setUp({ previewSource: FIRST });
+      playToLoading(controller, page);
+      page.load();
+      expect(state()).toBe('playing');
+      controller.setPreviewSource(SECOND);
+      expect(controller.getView().frameSpec?.src).toBe(FIRST);
+      expect(page.listenerCount()).toBeGreaterThan(0);
+
+      controller.restart();
+      expect(controller.getView().frameSpec?.src).toBe(SECOND);
+    });
+
+    it('turns a refused new address into a problem and stops following the frame', () => {
+      const { controller, page, problems } = setUp({ previewSource: FIRST });
+      playToLoading(controller, page);
+      page.load();
+      controller.setPreviewSource('https://example.com/');
+      expect(controller.getView().problem).toBe('invalid-preview-source');
+      expect(controller.getView().frameSpec).toBeNull();
+      expect(page.listenerCount()).toBe(0);
+      expect(problems).toEqual(['invalid-preview-source']);
+      controller.setPreviewSource(SECOND);
+      expect(controller.getView().problem).toBe('invalid-preview-source');
     });
   });
 

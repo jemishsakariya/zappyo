@@ -681,7 +681,7 @@ panel can reuse the same player for build preview.
 
 ### Admin preview support
 
-- [ ] **P2-FE-14 — Preview mode for the admin panel**
+- [x] **P2-FE-14 — Preview mode for the admin panel** — Built (2026-12-06)
   - **Do:** Let the player accept a ready-made preview frame source issued by the backend (a short-lived
     URL on the preview host, with the token in its path) instead of building the public URL, and expose a debug event log. Export
     everything the admin panel needs from the package index.
@@ -707,6 +707,40 @@ panel can reuse the same player for build preview.
     `useGamePlayer` drives both `GamePlayerStage` and an action bar. The admin panel builds its own frame the
     same way (its components may not import the website's), or uses `GamePlayer` with the debug log beside
     it.
+  - **Built (2026-12-06):** ([FE-0021](../decisions/FE-0021-admin-preview-source-and-debug-log.md))
+    - `frame/frame-builder.ts`: `buildPreviewUrl` accepts only this build's entry page on
+      `preview-{gameKey}.{GAME_DOMAIN}` (same protocol and port), a token of URL-safe characters (16 to
+      1024), the game's build id and encoded entry point, and no user name, query or fragment; else
+      `invalid-preview-source`. It adds the runtime parameters. `buildPreviewFrameSpec` gives the same
+      sandbox and `allow` list as public play. The parts shared with `buildGameUrl` (the domain, key and
+      build id checks, the runtime parameters) are now small functions both use.
+    - `previewSource` option of `createPlayerController`, `useGamePlayer` and `GamePlayer`; an external game
+      with one is `not-hosted`. `attachFrame` takes the expected origin from the frame's own spec, so it is
+      the preview host's.
+    - `setPreviewSource` (called by the hook when the prop changes): at once while no game runs, else from
+      the next frame; a refused address is a problem and removes the frame.
+    - `player/player-debug-log.ts` (`usePlayerDebugLog`, the line wording, last 200 lines) and
+      `player-debug-log-list.tsx` (`PlayerDebugLogList`), exported from the package index with the rest.
+  - **Tests (built):**
+    - `frame-builder.test.ts` (+22): the API's address as given; runtime parameters added; a nested encoded
+      entry point on the local domain with its port; 17 refused addresses (the public host, another game,
+      another site, a look-alike host, `http`, another port, a user name, no token, a short token, a token
+      with other characters, another build, another entry point, a query, a fragment, a relative address, a
+      `javascript:` address, not an address); domain, key and build id checks; the preview frame differs
+      from public play only in `src`.
+    - `player-controller.test.ts` (+7): the preview frame; messages from the public host dropped as
+      `wrong-origin` and the preview host's accepted up to ready; a refused address and an external game are
+      problems; a new address at once when idle and from Restart when playing; a refused new address
+      removes the frame and is reported.
+    - `game-player.test.tsx` (+1): through the hook, a new prop keeps the playing frame and Restart loads the
+      new address.
+    - `player-debug-log.test.tsx` (7): the preview with its log lists state changes, the dropped message
+      and the game message with times; a refused address is logged; the limit and Clear; stable callbacks;
+      every event's wording; payload cut; a dropped message's type.
+    - Mutation check: 27 hand-made changes to the new code; all fail a test (the start-time one only after
+      the log test's clock stopped starting at zero).
+    - The website's player browser tests (`tests/game-page.spec.ts`, `tests/player/`), run again for the
+      controller change: 16 passed on desktop and phone Chromium.
 
 ### Verification with real builds
 
@@ -796,3 +830,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-11 built: `createGameSdk` (handshake, no-op mode, requests with time limits, host events) and the one-file script `zappyo-sdk.js`, bundled with esbuild and shipped inside each game build ([FE-0018](../decisions/FE-0018-sdk-script-ships-inside-each-build.md)); size limit 12 KiB gzipped (10,807 bytes measured). `fatalError` added to the public API. The worker suggests `LIFECYCLE` for builds that load the SDK. Notes added to P2-FE-12 (copy the script; `window.ZappyoGameSDK`) and P2-FE-15 (check the suggestion). |
 | 2026-12-06 | P2-FE-12 built: the Star Catcher examples (Canvas and Phaser 4, each with and without the SDK), the Unity WebGL bridge, the developer guide `packages/game-sdk/README.md`, the `example-*.zip` fixtures and a browser test that plays each example in the real player controller ([FE-0019](../decisions/FE-0019-example-games-and-their-browser-check.md)). Phaser 4.2.1 added as a development dependency of `packages/game-sdk`. Notes added to P2-FE-13 (`apps/web` dependency; the test pattern) and P2-FE-15 (the fixtures; checking the Unity bridge). |
 | 2026-12-06 | P2-FE-13 built: the minimal game page `/games/{slug}` with the player (`PlayerFrame`, `PlayerActionBar`, loaded as its own file), `getGame` cached for a minute under `game:{slug}`, `noindex` until Phase 3 ([FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)). Its public resource came first as backend step P2-BE-27. Notes added to P2-FE-14 and P2-FE-15. |
+| 2026-12-06 | P2-FE-14 built: the player takes the API's preview address (`previewSource`), checked against the build's preview host, token, build and entry point, with the sandbox of public play; a refreshed address is used from the next frame; the debug log (`usePlayerDebugLog`, `PlayerDebugLogList`) ([FE-0021](../decisions/FE-0021-admin-preview-source-and-debug-log.md)). Note added to the admin plan's P2-AD-19. |

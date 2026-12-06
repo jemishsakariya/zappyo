@@ -433,6 +433,35 @@ describe('GamePlayer', () => {
     expect(dropped).toEqual(['wrong-origin']);
   });
 
+  describe('the admin preview', () => {
+    const previewOf = (token: string): string =>
+      `https://preview-g7k2m9xq4.play.zappyo.games/${token}/${SAMPLE_GAME.buildId}/index.html`;
+
+    it('loads the preview address, and a new one from the next frame on', async () => {
+      const first = previewOf('first-token-abcdefgh');
+      const second = previewOf('second-token-abcdefgh');
+      const { user, frames, rerender } = setUp({ previewSource: first });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const playing = onlyFrame(frames());
+      expect(playing.getAttribute('src')).toBe(first);
+      fireEvent.load(playing);
+
+      rerender(
+        <Page
+          game={SAMPLE_GAME}
+          hosting={PRODUCTION}
+          previewSource={second}
+          detectEnvironment={() => DESKTOP}
+        />,
+      );
+      expect(onlyFrame(frames())).toBe(playing);
+      expect(playing.getAttribute('src')).toBe(first);
+
+      await user.click(screen.getByRole('button', { name: 'Restart' }));
+      expect(onlyFrame(frames()).getAttribute('src')).toBe(second);
+    });
+  });
+
   it('leaves focus alone when the visitor is elsewhere on the page', async () => {
     const { user, frames } = setUp();
     await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));

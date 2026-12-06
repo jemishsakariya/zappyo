@@ -46,6 +46,11 @@ export interface UseGamePlayerOptions extends GamePlayerEvents {
   readonly game: PlayableGame;
   /** Where hosted games live; from the server's configuration (a prop of the page). */
   readonly hosting: FrameHosting;
+  /**
+   * The admin preview's frame address from the API (`POST …/preview-token`). A new value (a refreshed
+   * token) is used from the next frame on, without reloading the game that runs.
+   */
+  readonly previewSource?: string | undefined;
   readonly maxRetries?: number;
   /** For tests: the loading timer. */
   readonly clock?: PlayerClock;
@@ -113,6 +118,7 @@ export function useGamePlayer(options: UseGamePlayerOptions): GamePlayerHandle {
       hosting: options.hosting,
       host: () => window,
       detectEnvironment: options.detectEnvironment ?? (() => detectEnvironment(window)),
+      ...(options.previewSource === undefined ? {} : { previewSource: options.previewSource }),
       ...(options.adapters === undefined ? {} : { adapters: options.adapters }),
       ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
       ...(options.clock === undefined ? {} : { clock: options.clock }),
@@ -145,6 +151,15 @@ export function useGamePlayer(options: UseGamePlayerOptions): GamePlayerHandle {
     controller.start();
     return controller.stop;
   }, [controller]);
+
+  // The controller was made with the first address; only a later, different one is passed on.
+  const [firstPreviewSource] = useState(options.previewSource);
+  const { previewSource } = options;
+  useEffect(() => {
+    if (previewSource !== undefined && previewSource !== firstPreviewSource) {
+      controller.setPreviewSource(previewSource);
+    }
+  }, [controller, firstPreviewSource, previewSource]);
 
   useEffect(() => {
     const onVisibilityChange = (): void => {

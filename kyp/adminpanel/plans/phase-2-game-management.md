@@ -275,6 +275,19 @@ it — all without touching code. Categories, tags and the media library are man
       `expiresAt`, and reload the frame with the new one.
     - `tests/e2e/scenarios/05-admin-previews-the-game.spec.ts` shows how to route the preview host to a test proxy
       in the browser tests.
+  - **Plan change (P2-FE-14):** the player does the preview part
+    ([FE-0021](../../frontend/decisions/FE-0021-admin-preview-source-and-debug-log.md)):
+    - Render `GamePlayer` (or `useGamePlayer` with `GamePlayerStage`, for Reload and Fullscreen buttons) from
+      `@zappyo/game-adapters` with `previewSource={url}`. The game is the build's runtime configuration
+      as a `HostedPlayableGame` (`buildId` and `entryPoint` of this build); the player refuses a URL that is
+      not this build's entry page on its preview host (`invalid-preview-source`).
+    - `hosting` is `{ gameDomain, protocol, siteOrigin: ADMIN_ORIGIN }`: add `GAME_DOMAIN` and
+      `GAME_DOMAIN_PROTOCOL` to the admin configuration, and `@zappyo/game-adapters` to its dependencies
+      (its Tailwind already scans the player folder).
+    - Token refresh: pass the new URL as `previewSource`. A running game keeps its frame; the next Restart
+      or Retry uses the new URL. "Reload" is the player's Restart (or a new React `key` for a fresh player).
+    - Player event panel: `usePlayerDebugLog()`; spread `log.events` into the player and draw
+      `<PlayerDebugLogList entries={log.entries} />`, with `log.clear` for a Clear button.
 
 - [ ] **P2-AD-20 — Activate, roll back and delete builds**
   - **Do:** Activate with confirm (worded as publish-version or rollback depending on the build's age);
@@ -409,3 +422,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-24: note added to P2-AD-09 (bulk bar: request, permission per action, per-game results; the manual order is saved as a ranked list from the list sorted by manual order). |
 | 2026-12-06 | P2-BE-25: note added to P2-AD-23 (the dashboard response, `recentBuilds` is `null` without `games.view`, links). |
 | 2026-12-06 | P2-FE-08: note added to P2-AD-14 (the website frames the trusted domains within five minutes of a change; say so under the list editor). |
+| 2026-12-06 | P2-FE-14: note added to P2-AD-19 (the shared player takes the preview URL as `previewSource`; hosting, token refresh and the debug log). |

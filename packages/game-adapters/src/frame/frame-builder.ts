@@ -73,6 +73,7 @@ export type FrameBuildErrorCode =
   | 'invalid-build-id'
   | 'invalid-entry-point'
   | 'invalid-external-url'
+  | 'invalid-preview-source'
   | 'same-host-as-site'
   | 'not-hosted'
   | 'not-external';
@@ -115,11 +116,8 @@ function entryPathOf(entryPoint: string): string {
   return segments.map((segment) => encodeURIComponent(segment)).join('/');
 }
 
-/**
- * The game's URL: `{protocol}://{gameKey}.{GAME_DOMAIN}/{buildId}/{entryPoint}`, with the runtime
- * parameters as its query string, each name and value encoded.
- */
-export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
+/** `GAME_DOMAIN`, the game key and the build id, checked: the parts every hosted game URL is made of. */
+function checkedGameDomain(game: FrameGame, hosting: FrameHosting): string {
   const gameDomain = hosting.gameDomain?.trim() ?? '';
   if (gameDomain === '') {
     throw new FrameBuildError('missing-game-domain', 'GAME_DOMAIN is not configured.');
@@ -133,12 +131,73 @@ export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
   if (!BUILD_ID_PATTERN.test(game.buildId)) {
     throw new FrameBuildError('invalid-build-id', 'The build id is not a UUID.');
   }
-  const url = new URL(
-    `${hosting.protocol}://${game.gameKey}.${gameDomain}/${game.buildId}/${entryPathOf(game.entryPoint)}`,
-  );
+  return gameDomain;
+}
+
+/** Adds the runtime parameters as the query string, each name and value encoded. */
+function addRuntimeParameters(url: URL, game: FrameGame): void {
   for (const [name, value] of Object.entries(game.runtimeParameters)) {
     url.searchParams.append(name, value);
   }
+}
+
+/**
+ * The game's URL: `{protocol}://{gameKey}.{GAME_DOMAIN}/{buildId}/{entryPoint}`, with the runtime
+ * parameters as its query string, each name and value encoded.
+ */
+export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
+  const gameDomain = checkedGameDomain(game, hosting);
+  const url = new URL(
+    `${hosting.protocol}://${game.gameKey}.${gameDomain}/${game.buildId}/${entryPathOf(game.entryPoint)}`,
+  );
+  addRuntimeParameters(url, game);
+  refuseSiteHost(url, hosting);
+  return url;
+}
+
+/** The characters of a preview token, the first part of a preview path (packages/storage `gamePreview`). */
+const PREVIEW_TOKEN_PATTERN = /^[A-Za-z0-9_~.-]{16,1024}$/;
+
+/**
+ * A private preview's URL (P2-BE-19, decision BE-0007): the address the API gave the admin panel,
+ * `{protocol}://preview-{gameKey}.{GAME_DOMAIN}/{token}/{buildId}/{entryPoint}`, with the runtime
+ * parameters added as for public play. Anything else is refused: another host, protocol or port, a user
+ * name, a query or fragment, a token with other characters, another build or another entry point. The
+ * token is the only part the player does not build itself.
+ */
+export function buildPreviewUrl(
+  game: FrameGame,
+  previewSource: string,
+  hosting: FrameHosting,
+): URL {
+  const gameDomain = checkedGameDomain(game, hosting);
+  const expected = new URL(
+    `${hosting.protocol}://preview-${game.gameKey}.${gameDomain}/${game.buildId}/${entryPathOf(game.entryPoint)}`,
+  );
+  let url: URL | null = null;
+  try {
+    // Not `URL.parse`: Safari before 18 does not have it.
+    url = new URL(previewSource);
+  } catch {
+    // Left null: refused below.
+  }
+  const [, token = '', ...rest] = url?.pathname.split('/') ?? [];
+  const isPreviewOfThisBuild =
+    url !== null &&
+    url.origin === expected.origin &&
+    url.username === '' &&
+    url.password === '' &&
+    url.search === '' &&
+    url.hash === '' &&
+    PREVIEW_TOKEN_PATTERN.test(token) &&
+    `/${rest.join('/')}` === expected.pathname;
+  if (url === null || !isPreviewOfThisBuild) {
+    throw new FrameBuildError(
+      'invalid-preview-source',
+      "A preview must be this build's entry page on the game's preview host.",
+    );
+  }
+  addRuntimeParameters(url, game);
   refuseSiteHost(url, hosting);
   return url;
 }
@@ -239,6 +298,18 @@ function frameSpec(src: URL, game: ExternalFrameGame | FrameGame): FrameSpec {
 
 export function buildFrameSpec(game: FrameGame, hosting: FrameHosting): FrameSpec {
   return frameSpec(buildGameUrl(game, hosting), game);
+}
+
+/**
+ * A private preview's frame: the API's preview URL (`buildPreviewUrl`), with exactly the sandbox and
+ * `allow` list of public play, so a preview never has more power than the published game will.
+ */
+export function buildPreviewFrameSpec(
+  game: FrameGame,
+  previewSource: string,
+  hosting: FrameHosting,
+): FrameSpec {
+  return frameSpec(buildPreviewUrl(game, previewSource, hosting), game);
 }
 
 /** An external game's frame: its own URL, with exactly the sandbox and `allow` list of a hosted game. */

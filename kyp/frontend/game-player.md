@@ -131,6 +131,7 @@ Built in P2-FE-10 ([FE-0017](./decisions/FE-0017-player-controller-hook-and-stag
 | `useGamePlayer` | One controller per mounted player, read with `useSyncExternalStore`; started on mount, stopped on unmount (which ends a running session with cause `leave`). Returns the view, Play, Retry, Restart, fullscreen, `canRestart` and `canFullscreen`, so the website's action bar uses the same object. |
 | `GamePlayerStage` | Draws one screen per state over the stage, and the iframe only in `loading` and `playing`, with a new React `key` per frame load. While loading, the iframe already fills the stage under the loading screen. |
 | `GamePlayer` | The hook and the stage in one element, for a page without an action bar (the admin preview). |
+| `usePlayerDebugLog`, `PlayerDebugLogList` | The admin preview's log of player events, game messages and dropped messages (section 13). |
 | `player-copy.ts` | Every word the player shows: the device line, the reason for each check, the warnings, the timeout, error and rotate screens. |
 
 - The player is made once per game: the page gives it `key={game.gameKey}`.
@@ -226,6 +227,8 @@ Created by the player from the adapter's `FrameSpec`:
 (`FrameBuildError`) a missing or malformed game domain, a bad game key or build id, an entry point that is
 not a plain relative path inside the build (no empty, `.` or `..` parts, back slashes or control characters;
 each part is percent-encoded), and a game whose host equals the host of the page that frames it.
+The admin preview's frame comes from `buildPreviewFrameSpec`: the API's preview address, checked by
+`buildPreviewUrl`, with the same sandbox and `allow` list (section 13).
 
 ### Sandbox tokens
 
@@ -576,6 +579,20 @@ Analytics events and their names are defined in [../backend/analytics.md](../bac
 - The preview runs in the same sandbox as public play, so an admin session is never exposed to an
   untrusted game. Details: [../adminpanel/README.md](../adminpanel/README.md) and
   [../backend/game-pipeline.md](../backend/game-pipeline.md).
+
+As built (P2-FE-14, [FE-0021](./decisions/FE-0021-admin-preview-source-and-debug-log.md)):
+
+- The admin panel gives the player `previewSource`, the address from `POST …/preview-token`:
+  `{protocol}://preview-{gameKey}.{GAME_DOMAIN}/{token}/{buildId}/{entryPoint}`. The player accepts only this
+  build's entry page on this game's preview host (no user name, query or fragment; a token of URL-safe
+  characters), adds the runtime parameters and keeps the sandbox and `allow` list of public play. Anything
+  else is the problem `invalid-preview-source`; an external game has no preview (`not-hosted`).
+- Messages are accepted only from the preview host's origin.
+- A refreshed address (the token lasts 15 minutes) is passed as a new `previewSource`: used at once while no
+  game runs, otherwise from the next frame (Restart or Retry), so a running game is never reloaded.
+- `usePlayerDebugLog` gives the player's `onEvent`, `onMessage`, `onDrop` and `onProblem` and keeps the last
+  200 lines (time, source: player, game or dropped, and text such as `Ready after 1.2 s → playing` or
+  `wrong-origin (sdk_hello)`); `PlayerDebugLogList` draws them as a list.
 
 ## 14. Engines verified
 

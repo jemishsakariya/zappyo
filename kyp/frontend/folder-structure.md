@@ -187,6 +187,8 @@ packages/game-adapters/
 │   │   ├── use-fullscreen.ts     Fullscreen on the stage, the fill-the-screen fallback, orientation lock
 │   │   ├── game-player-stage.tsx The stage: one screen per state, the iframe in loading and playing
 │   │   ├── game-player.tsx       Hook and stage in one element (the admin preview)
+│   │   ├── player-debug-log.ts   The admin preview's log: usePlayerDebugLog and the line wording
+│   │   ├── player-debug-log-list.tsx  Draws the log as a list
 │   │   └── player.test-helpers.ts  A clock moved by hand and two browsers (not built)
 │   ├── adapters/
 │   │   ├── adapter-names.ts      Which adapter each integration method and engine needs (data)
@@ -196,7 +198,7 @@ packages/game-adapters/
 │   │   ├── external-iframe.adapter.ts
 │   │   └── custom.adapter.ts
 │   ├── registry.ts               Adapter registry
-│   ├── frame/                    Builds the iframe URL, sandbox and allow attributes
+│   ├── frame/                    Builds the iframe URL (public play, external, admin preview), sandbox and allow
 │   ├── checks/                   Browser, WebGL, device and orientation checks
 │   ├── messaging/                Host side of the postMessage protocol
 │   ├── types.ts                  GameAdapter interface, PlayableGame, events
