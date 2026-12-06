@@ -6,7 +6,7 @@
 import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
-import { queuePrefixOf } from '@zappyo/validation';
+import { queuePrefixOf, UploadsSettingsSchema } from '@zappyo/validation';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
@@ -45,6 +45,7 @@ import { categoriesModule } from './modules/categories/index.js';
 import { healthModule } from './modules/health/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { tagsModule } from './modules/tags/index.js';
+import { uploadsModule } from './modules/uploads/index.js';
 
 /** Everything the app uses from outside. main.ts creates them; the caller also closes them. */
 export interface AppDependencies {
@@ -154,7 +155,7 @@ export async function buildApp({
 
   healthModule(app, { database, redis, storage: fileStorage });
   // Registers the maintenance-mode hook too, so it comes before the routes it closes.
-  settingsModule(app, {
+  const settings = settingsModule(app, {
     database,
     secretBox,
     audit,
@@ -175,6 +176,16 @@ export async function buildApp({
   });
   categoriesModule(app, { database, audit, clock });
   tagsModule(app, { database, audit, clock });
+  uploadsModule(app, {
+    database,
+    storage: fileStorage,
+    jobs: jobProducer,
+    audit,
+    clock,
+    readLimits: async () =>
+      UploadsSettingsSchema.parse((await settings.getGroup('uploads')).values),
+    logger,
+  });
 
   return app;
 }

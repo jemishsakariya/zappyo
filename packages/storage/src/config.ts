@@ -11,6 +11,11 @@ export type BucketName = (typeof BUCKETS)[number];
 
 export interface StorageConfig {
   readonly endpoint: string;
+  /**
+   * The address browsers reach storage at, used in signed URLs. The same as `endpoint` unless the apps
+   * reach storage on an internal address (Docker, production).
+   */
+  readonly publicEndpoint: string;
   readonly region: string;
   readonly accessKeyId: string;
   readonly secretAccessKey: string;
@@ -32,6 +37,7 @@ const BucketNameSchema = z
 
 const StorageEnvSchema = z.object({
   STORAGE_ENDPOINT: httpUrl,
+  STORAGE_PUBLIC_ENDPOINT: httpUrl.optional(),
   STORAGE_REGION: z.string().min(1),
   STORAGE_ACCESS_KEY_ID: z.string().min(1),
   STORAGE_SECRET_ACCESS_KEY: z.string().min(1),
@@ -84,6 +90,7 @@ export function checkStorageConfig(env: Record<string, string | undefined>): Sto
   const values = parsed.data;
   const config: StorageConfig = {
     endpoint: values.STORAGE_ENDPOINT,
+    publicEndpoint: values.STORAGE_PUBLIC_ENDPOINT ?? values.STORAGE_ENDPOINT,
     region: values.STORAGE_REGION,
     accessKeyId: values.STORAGE_ACCESS_KEY_ID,
     secretAccessKey: values.STORAGE_SECRET_ACCESS_KEY,

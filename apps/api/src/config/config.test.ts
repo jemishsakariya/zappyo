@@ -72,6 +72,7 @@ describe('parseConfig', () => {
       },
       storage: {
         endpoint: 'https://storage.internal',
+        publicEndpoint: 'https://storage.internal',
         region: 'garage',
         accessKeyId: 'GK-test',
         secretAccessKey: 'secret',

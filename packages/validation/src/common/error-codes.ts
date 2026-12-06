@@ -43,6 +43,8 @@ export const ERROR_CODES = [
   'CATEGORY_TOO_DEEP',
   /** The change would put a category under itself or one of its own children. */
   'CATEGORY_CYCLE',
+  /** The stored upload is not the size the browser declared; the upload must start again. */
+  'UPLOAD_SIZE_MISMATCH',
   // 429
   'RATE_LIMITED',
   // 500

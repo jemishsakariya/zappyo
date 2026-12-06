@@ -17,6 +17,7 @@ describe('parseStorageConfig', () => {
   it('reads the variables, with the default bucket names and no trailing slash on URLs', () => {
     expect(parseStorageConfig(LOCAL)).toEqual({
       endpoint: 'http://localhost:3900',
+      publicEndpoint: 'http://localhost:3900',
       region: 'garage',
       accessKeyId: 'GK-test',
       secretAccessKey: 'a-very-secret-value',
@@ -26,6 +27,19 @@ describe('parseStorageConfig', () => {
       gameDomain: 'games.localhost:8080',
       gameDomainProtocol: 'http',
     });
+  });
+
+  it('signs for STORAGE_PUBLIC_ENDPOINT when it is set (the address browsers reach)', () => {
+    const config = parseStorageConfig({
+      ...LOCAL,
+      STORAGE_ENDPOINT: 'http://garage:3900',
+      STORAGE_PUBLIC_ENDPOINT: 'http://localhost:3900/',
+    });
+    expect(config.endpoint).toBe('http://garage:3900');
+    expect(config.publicEndpoint).toBe('http://localhost:3900');
+    expect(() =>
+      parseStorageConfig({ ...LOCAL, STORAGE_PUBLIC_ENDPOINT: 'ftp://storage' }),
+    ).toThrow('STORAGE_PUBLIC_ENDPOINT');
   });
 
   it.each(Object.keys(LOCAL))('refuses to start without %s, and names it', (name) => {

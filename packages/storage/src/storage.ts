@@ -6,7 +6,8 @@
  * - Buckets are named by role (`quarantine`, `games`, `media`); the real names come from the config.
  * - Files are streamed in and out: a game file is never held in memory whole.
  * - Every failure is a `StorageError` (`NOT_FOUND`, `UNAVAILABLE`, `ACCESS_DENIED`, `INVALID_KEY`).
- * - Signed URLs are short-lived and allow one action on one key.
+ * - Signed URLs are short-lived and allow one action on one key. They carry `publicEndpoint`, the address
+ *   browsers reach storage at.
  */
 import { Readable } from 'node:stream';
 
@@ -209,17 +210,23 @@ function headerParams(headers: ObjectHeaders): {
 }
 
 export function createStorage(config: StorageConfig): Storage {
-  const client = new S3Client({
-    endpoint: config.endpoint,
-    region: config.region,
-    forcePathStyle: config.forcePathStyle,
-    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-    // Checksums only where S3 requires them: newer default checksums are not supported everywhere, and
-    // a signed URL must not carry a checksum the browser cannot know in advance.
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-    responseChecksumValidation: 'WHEN_REQUIRED',
-    requestHandler: { connectionTimeout: 5_000, requestTimeout: 60_000 },
-  });
+  const makeClient = (endpoint: string): S3Client =>
+    new S3Client({
+      endpoint,
+      region: config.region,
+      forcePathStyle: config.forcePathStyle,
+      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+      // Checksums only where S3 requires them: newer default checksums are not supported everywhere,
+      // and a signed URL must not carry a checksum the browser cannot know in advance.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+      requestHandler: { connectionTimeout: 5_000, requestTimeout: 60_000 },
+    });
+  const client = makeClient(config.endpoint);
+  // Signed URLs are used by browsers, so they carry the public address. Signing sends no request, so
+  // this client never opens a connection.
+  const signingClient =
+    config.publicEndpoint === config.endpoint ? client : makeClient(config.publicEndpoint);
   const bucketName = (bucket: BucketName): string => config.buckets[bucket];
 
   /** Run one S3 call; any failure becomes a `StorageError` that names the action, never a secret. */
@@ -262,7 +269,7 @@ export function createStorage(config: StorageConfig): Storage {
         PartNumber: checkPartNumber(partNumber),
       });
       return run('Sign upload part', () =>
-        getSignedUrl(client, command, { expiresIn: checkLifetime(expiresInSeconds) }),
+        getSignedUrl(signingClient, command, { expiresIn: checkLifetime(expiresInSeconds) }),
       );
     },
 
@@ -340,7 +347,7 @@ export function createStorage(config: StorageConfig): Storage {
         signed.add('content-length');
       }
       return run('Sign upload', () =>
-        getSignedUrl(client, command, {
+        getSignedUrl(signingClient, command, {
           expiresIn: checkLifetime(expiresInSeconds ?? DEFAULT_SIGNED_URL_SECONDS),
           signableHeaders: signed,
         }),
@@ -350,7 +357,7 @@ export function createStorage(config: StorageConfig): Storage {
     async signGetObject(bucket, key, expiresInSeconds = DEFAULT_SIGNED_URL_SECONDS) {
       const command = new GetObjectCommand({ Bucket: bucketName(bucket), Key: checkKey(key) });
       return run('Sign download', () =>
-        getSignedUrl(client, command, { expiresIn: checkLifetime(expiresInSeconds) }),
+        getSignedUrl(signingClient, command, { expiresIn: checkLifetime(expiresInSeconds) }),
       );
     },
 
@@ -546,6 +553,9 @@ export function createStorage(config: StorageConfig): Storage {
 
     close() {
       client.destroy();
+      if (signingClient !== client) {
+        signingClient.destroy();
+      }
     },
   };
 }

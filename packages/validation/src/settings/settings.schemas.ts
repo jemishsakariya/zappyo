@@ -3,8 +3,8 @@
  * stores a group as one row of `site_settings`. To add a group: add its schema and defaults here, add it
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
- * Phase 1 ships `general`, `branding` and `maintenance`. File settings hold storage keys, never URLs: the
- * API turns them into URLs when it answers.
+ * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads`. File settings hold storage
+ * keys, never URLs: the API turns them into URLs when it answers.
  */
 import { z } from 'zod';
 
@@ -48,10 +48,56 @@ export const MaintenanceSettingsSchema = z.strictObject({
   retryAfterSeconds: z.number().int().min(MINUTE).max(DAY),
 });
 
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+/**
+ * Upload and archive limits (kyp/backend/game-pipeline.md sections 4 and 6). The API checks declared sizes
+ * before it signs anything; the worker checks the real sizes while it extracts.
+ */
+export const UploadsSettingsSchema = z
+  .strictObject({
+    /** The largest game ZIP an admin may upload. */
+    maxArchiveBytes: z
+      .number()
+      .int()
+      .min(MB)
+      .max(20 * GB),
+    /** The largest total a build may have once extracted (or a folder upload in all). */
+    maxExtractedBytes: z
+      .number()
+      .int()
+      .min(MB)
+      .max(20 * GB),
+    /** The most files a build may have. */
+    maxFileCount: z.number().int().min(1).max(100_000),
+    /** The largest single file inside a build. */
+    maxSingleFileBytes: z
+      .number()
+      .int()
+      .min(MB)
+      .max(20 * GB),
+    /** Archive and per-entry compression ratio above which a ZIP is treated as a ZIP bomb. */
+    maxCompressionRatio: z.number().int().min(2).max(1_000),
+    /** The largest media file (image or video) an admin may upload. */
+    maxMediaBytes: z.number().int().min(MB).max(GB),
+    /** How long an upload may stay unfinished before it expires and its parts are deleted. */
+    sessionLifetimeHours: z
+      .number()
+      .int()
+      .min(1)
+      .max(7 * 24),
+  })
+  .refine((values) => values.maxSingleFileBytes <= values.maxExtractedBytes, {
+    message: 'The single-file limit cannot be above the extracted-size limit.',
+    path: ['maxSingleFileBytes'],
+  });
+
 export const SETTINGS_GROUPS = {
   general: GeneralSettingsSchema,
   branding: BrandingSettingsSchema,
   maintenance: MaintenanceSettingsSchema,
+  uploads: UploadsSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -59,12 +105,14 @@ export const SETTINGS_GROUP_KEYS = [
   'general',
   'branding',
   'maintenance',
+  'uploads',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
 export type GeneralSettings = z.infer<typeof GeneralSettingsSchema>;
 export type BrandingSettings = z.infer<typeof BrandingSettingsSchema>;
 export type MaintenanceSettings = z.infer<typeof MaintenanceSettingsSchema>;
+export type UploadsSettings = z.infer<typeof UploadsSettingsSchema>;
 export type SettingsValues<Group extends SettingsGroupKey> = z.infer<
   (typeof SETTINGS_GROUPS)[Group]
 >;
@@ -82,6 +130,15 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     message: 'Zappyo is getting an update. Please come back in a few minutes.',
     retryAfterSeconds: 10 * MINUTE,
   },
+  uploads: {
+    maxArchiveBytes: GB,
+    maxExtractedBytes: 2 * GB,
+    maxFileCount: 20_000,
+    maxSingleFileBytes: 500 * MB,
+    maxCompressionRatio: 100,
+    maxMediaBytes: 50 * MB,
+    sessionLifetimeHours: 24,
+  },
 };
 
 /**
@@ -93,6 +150,7 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   general: [],
   branding: [],
   maintenance: [],
+  uploads: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import {
   MediaKeySchema,
   SETTINGS_DEFAULTS,
   SETTINGS_GROUP_KEYS,
+  UploadsSettingsSchema,
   SETTINGS_GROUPS,
 } from './settings.schemas.js';
 
@@ -59,5 +60,18 @@ describe('settings groups', () => {
       MaintenanceSettingsSchema.safeParse({ ...valid, retryAfterSeconds: 2 * 86_400 }).success,
     ).toBe(false);
     expect(MaintenanceSettingsSchema.safeParse({ ...valid, isEnabled: 'yes' }).success).toBe(false);
+  });
+
+  it('uploads: positive limits, and a single file never above the extracted total', () => {
+    const valid = SETTINGS_DEFAULTS.uploads;
+    expect(UploadsSettingsSchema.safeParse(valid).success).toBe(true);
+    expect(UploadsSettingsSchema.safeParse({ ...valid, maxFileCount: 0 }).success).toBe(false);
+    expect(
+      UploadsSettingsSchema.safeParse({
+        ...valid,
+        maxSingleFileBytes: valid.maxExtractedBytes + 1,
+      }).success,
+    ).toBe(false);
+    expect(UploadsSettingsSchema.safeParse({ ...valid, extra: 1 }).success).toBe(false);
   });
 });

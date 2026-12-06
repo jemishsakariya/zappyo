@@ -128,7 +128,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Uploads and media
 
-- [ ] **P2-BE-05 — Upload sessions (ZIP and single file)**
+- [x] **P2-BE-05 — Upload sessions (ZIP and single file)** — Built (2026-12-06)
   - **Do:** Create, status, sign parts, complete, abort. Limits read from the `uploads` settings group (add
     the group). Session bound to its owner and target. Size and checksum verified on complete. Signed URLs
     are made for the address browsers reach storage at, a new variable `STORAGE_PUBLIC_ENDPOINT` (locally
@@ -145,6 +145,19 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     complete; S3 multipart uploads give no whole-file SHA-256, so the worker's `DOWNLOAD` stage checks the
     checksum when one was given and fails the build with `CHECKSUM_MISMATCH`. Test that case in P2-BE-17
     instead of here. Media uploads declare a `mimeType` from `MEDIA_UPLOAD_MIME_TYPES` (no SVG).
+  - **Built (2026-12-06):** the `uploads` settings group (`maxArchiveBytes` 1 GB, `maxExtractedBytes`
+    2 GB, `maxFileCount` 20,000, `maxSingleFileBytes` 500 MB, `maxCompressionRatio` 100, `maxMediaBytes`
+    50 MB, `sessionLifetimeHours` 24). `STORAGE_PUBLIC_ENDPOINT` is optional and defaults to
+    `STORAGE_ENDPOINT`; `@zappyo/storage` signs every URL with a second S3 client on it. The module
+    `apps/api/src/modules/uploads/`: the routes ask for a full session and the service checks
+    `builds.upload` or `media.manage` by purpose; parts are whole MiB, 16 MiB unless a file needs bigger
+    (`uploads.rules.ts`, 5 unit tests); complete compares the listed parts with what storage holds, then
+    the stored size, then creates the `QUEUED` build with the next version number under a row lock on the
+    game, audits `game_builds.uploaded` and adds `process-build` after commit. A storage outage answers
+    `503 STORAGE_UNAVAILABLE`. New `422 UPLOAD_SIZE_MISMATCH`. `buildTestApp()` now captures jobs in
+    `testApp.jobs`. 10 integration tests against Garage cover the list above, plus two uploads finished at
+    once (versions 1 and 2), a missing part, and the permission refusal. This step only opens game ZIP
+    sessions: folder sessions answer `422` until P2-BE-06 and media sessions until P2-BE-07.
 
 - [ ] **P2-BE-06 — Folder uploads**
   - **Do:** Session kind `FOLDER` with a manifest. Validate every relative path with the shared path-safety
@@ -154,6 +167,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** a folder keeps its exact structure in quarantine.
   - **Tests:** integration — manifest with `../` refused; too many files refused; complete fails if a
     manifest file is missing or has the wrong size.
+  - **Plan change (P2-BE-05):** remove the `422` refusal of `FOLDER` in `uploads.service.ts` `create`, and
+    give folder sessions their own `signParts`, `get` (`uploadedFiles`) and `complete` branches; the
+    completed upload creates the build the same way as a ZIP (`createQueuedBuild`).
 
 - [ ] **P2-BE-07 — Media library and image processing**
   - **Do:** Media endpoints; upload purpose `MEDIA`; `process-image` job (verify real image, strip metadata,
@@ -164,6 +180,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** an uploaded image becomes `READY` with variant URLs on the assets host.
   - **Tests:** integration — variants exist with the right content types; a non-image with an image
     extension is `FAILED`; SVG refused; job twice is a no-op; in-use asset cannot be deleted.
+  - **Plan change (P2-BE-05):** remove the `422` refusal of `MEDIA` in `uploads.service.ts` `create`; check
+    the size against `maxMediaBytes` and store the declared content type; on complete create the
+    `PROCESSING` media asset and add `process-image` (`mediaAssetId` in the `202`).
 
 ### Games
 
@@ -289,6 +308,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     simulated after each stage resumes and ends `READY`; `STORE` rerun uploads nothing twice; cancel ends
     `FAILED` / `CANCELLED` and leaves no files; ClamAV down retries and never becomes `READY`; job run twice
     on a `READY` build does nothing; folder upload takes the same path.
+  - **Plan change (P2-BE-05):** completing an upload saves the build `QUEUED` even when its
+    `process-build` job could not be added (Redis down). Add a sweep to a maintenance job that queues
+    again every `QUEUED` build older than a few minutes, with a test.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -298,6 +320,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** the admin panel can show stage, progress, scan result and error for any build.
   - **Tests:** integration — two uploads at once get different version numbers; retry only from `FAILED`;
     override then retry resumes at `DETECT`; `REJECTED` cannot be retried; permission refusals.
+  - **Plan change (P2-BE-05):** builds are already created by the upload `complete`, with the version
+    number taken under a row lock on the game (`uploads.repository.ts` `lockGame`), and the "two uploads
+    at once" test is in `uploads.routes.integration.test.ts`. This step adds the build routes only.
 
 ### Preview, activate, publish
 
@@ -450,3 +475,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | CI caught what the local check missed after P2-BE-01: the storage guard against URL columns needed `Game.externalUrl` on its list of external links, and Turbo had replayed a cached pass because the schema was not an input of that test. Both fixed. |
 | 2026-12-06 | P2-BE-03 built: the categories module. New `422` codes `CATEGORY_HAS_CHILDREN`, `CATEGORY_TOO_DEEP` and `CATEGORY_CYCLE`. Notes added to P2-BE-08 (sanitise the category description) and P4-BE-03 (category redirects). |
 | 2026-12-06 | P2-BE-04 built: the tags module. Deleting a tag takes it off every game without asking for a target. |
+| 2026-12-06 | P2-BE-05 built: the `uploads` settings group, signing with `STORAGE_PUBLIC_ENDPOINT`, and game ZIP upload sessions that end in a `QUEUED` build. New `422 UPLOAD_SIZE_MISMATCH`. Notes added to P2-BE-06 and P2-BE-07 (turn on folder and media sessions), P2-BE-17 (queue stuck `QUEUED` builds again) and P2-BE-18 (version numbers are already given on complete). |

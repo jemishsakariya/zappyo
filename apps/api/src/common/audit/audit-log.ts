@@ -51,6 +51,7 @@ export const AUDIT_ACTIONS = [
   'tags.updated',
   'tags.merged',
   'tags.deleted',
+  'game_builds.uploaded',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

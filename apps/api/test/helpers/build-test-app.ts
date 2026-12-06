@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { buildApp } from '../../src/app.js';
 import type { RedisClient, RedisKeys } from '../../src/common/cache/redis.js';
 import type { EmailOutbox } from '../../src/common/email/index.js';
+import type { JobProducer } from '../../src/common/queues/job-producer.js';
 import type { ZappyoApp } from '../../src/common/http/app-types.js';
 import { createLogger } from '../../src/common/logger/logger.js';
 import type { RateLimitRules } from '../../src/common/rate-limit/buckets.js';
@@ -65,6 +66,14 @@ export interface TestAppOptions {
   lockoutPolicy?: LockoutPolicy;
   /** Replaces the capturing outbox, for example with one that fails. */
   emailOutbox?: EmailOutbox;
+  /** Replaces the capturing job producer, for example with one that fails. */
+  jobs?: JobProducer;
+}
+
+/** A job the app added, as the capturing producer saw it. */
+export interface QueuedJob {
+  name: string;
+  payload: unknown;
 }
 
 export interface TestApp {
@@ -73,6 +82,8 @@ export interface TestApp {
   logLines: LogLine[];
   /** Every email the app queued (unless the test passed its own `emailOutbox`). */
   emails: SendEmailPayload[];
+  /** Every job the app added (unless the test passed its own `jobs`). Emails go to `emails` instead. */
+  jobs: QueuedJob[];
   /** Close the app, and the clients the helper created itself. */
   close(): Promise<void>;
 }
@@ -85,6 +96,7 @@ export async function buildTestApp({
   clock,
   lockoutPolicy,
   emailOutbox,
+  jobs,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
@@ -111,6 +123,14 @@ export async function buildTestApp({
       return Promise.resolve();
     },
   };
+  const queuedJobs: QueuedJob[] = [];
+  const capturingJobs: JobProducer = {
+    enqueue(spec, payload) {
+      queuedJobs.push({ name: spec.name, payload });
+      return Promise.resolve(`${spec.name}.${String(queuedJobs.length)}`);
+    },
+    close: () => Promise.resolve(),
+  };
   const isOwnDatabase = database === undefined;
   const appDatabase = database ?? createDatabaseClient({ url: config.database.url });
   const ownRedis = redis === undefined ? createUnreachableRedis() : undefined;
@@ -124,11 +144,13 @@ export async function buildTestApp({
     ...(clock === undefined ? {} : { clock }),
     ...(lockoutPolicy === undefined ? {} : { lockoutPolicy }),
     emailOutbox: emailOutbox ?? capturingOutbox,
+    jobs: jobs ?? capturingJobs,
   });
   return {
     app,
     logLines,
     emails,
+    jobs: queuedJobs,
     close: async () => {
       await app.close();
       if (isOwnDatabase) {

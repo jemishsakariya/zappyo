@@ -52,6 +52,8 @@ What we **do** replace:
   producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage tests write under their own random `uploads/{uuid}/` prefix and delete it
   afterwards. `buildTestApp()` points storage at an address nobody listens on (`UNREACHABLE_STORAGE_ENV`); a
   test that needs the real Garage passes `inject('storageEnv')` as `environment`. Tests can run in parallel and in any order.
+- `buildTestApp()` captures the jobs the app adds in `testApp.jobs` (`{ name, payload }`), so a test checks
+  what was queued without Redis queues; pass `jobs` to use another producer.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.
 - `buildTestApp()` creates the real Fastify app with test config. Requests use `app.inject()`, so no network
   port is needed.

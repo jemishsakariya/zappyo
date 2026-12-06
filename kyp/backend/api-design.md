@@ -8,7 +8,8 @@ this file is the map and must list every route.
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
 > `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
-> `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03) and every admin `tags` row (P2-BE-04). Every other row is planned. When you
+> `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03), every admin `tags` row (P2-BE-04) and every
+> `uploads` row for game ZIP uploads (P2-BE-05; folders in P2-BE-06, media in P2-BE-07). Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -112,10 +113,10 @@ Audit entries are **written** from Phase 1 onward. Only the read endpoints wait 
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/admin/upload-sessions` | `builds.upload` or `media.manage` (by purpose) | Open an upload session (ZIP, folder or media). Returns ids and part size. | 2 |
+| POST | `/v1/admin/upload-sessions` | `builds.upload` or `media.manage` (by purpose; the route asks for a full session and the service checks the permission) | Open an upload session (ZIP, folder or media). Returns ids, part size and part count. A declared size above the `uploads` limit gets `413 UPLOAD_TOO_LARGE`. | 2 |
 | GET | `/v1/admin/upload-sessions/{uploadSessionId}` | same as create | Status and already-uploaded parts, for resume. | 2 |
 | POST | `/v1/admin/upload-sessions/{uploadSessionId}/parts` | same as create | Signed URLs for the requested part numbers or folder files. | 2 |
-| POST | `/v1/admin/upload-sessions/{uploadSessionId}/complete` | same as create | Finish the upload, verify size and checksum, queue processing. `202`. | 2 |
+| POST | `/v1/admin/upload-sessions/{uploadSessionId}/complete` | same as create | Finish the upload: every part must have arrived (`400` with `details.partNumbers` otherwise) and the stored size must equal the declared one (`422 UPLOAD_SIZE_MISMATCH`, which ends the session). Creates the `QUEUED` build and queues processing; the worker checks the checksum. `202`. | 2 |
 | DELETE | `/v1/admin/upload-sessions/{uploadSessionId}` | same as create | Cancel and delete uploaded parts. | 2 |
 
 ## games
@@ -476,8 +477,9 @@ version is Phase 7.
 | PUT | `/v1/admin/settings/{group}` | `settings.manage` | Save one group. Validated by that group's schema. | 1 |
 | POST | `/v1/admin/settings/email/test` | `settings.manage` | Send a test email. | 6 |
 
-Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups. Other groups are
-added by the phase that needs them. Phase 7 completes the list.
+Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups; Phase 2 adds
+`uploads` (P2-BE-05: archive, extracted, file-count, single-file, compression-ratio and media limits, and the
+session lifetime). Other groups are added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 
