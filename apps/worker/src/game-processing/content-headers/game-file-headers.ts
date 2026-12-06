@@ -41,12 +41,31 @@ export type GameFileHeaders = Pick<
 /** The full header set for the file at `path` (relative to the build) in a build with these options. */
 export function gameFileHeaders(path: string, options: GameFileHeaderOptions): GameFileHeaders {
   const { contentType, contentEncoding } = typeAndEncodingOf(path, options.firstBytes);
+  return headersOf(contentType, contentEncoding, options.crossOriginIsolated);
+}
+
+/**
+ * The headers of a file already stored, from its manifest entry (`apply-build-headers`). The type and the
+ * encoding were decided at `STORE` and do not change; only the isolation metadata can.
+ */
+export function storedFileHeaders(
+  file: { contentType: string; contentEncoding: string | null },
+  crossOriginIsolated: boolean,
+): GameFileHeaders {
+  return headersOf(file.contentType, file.contentEncoding ?? undefined, crossOriginIsolated);
+}
+
+function headersOf(
+  contentType: string,
+  contentEncoding: string | undefined,
+  crossOriginIsolated: boolean,
+): GameFileHeaders {
   const cache = isHtml(contentType) ? HTML_CACHE : IMMUTABLE_CACHE;
   return {
     contentType,
     contentEncoding,
     cacheControl: contentEncoding === undefined ? cache : `${cache}${NO_TRANSFORM}`,
-    metadata: options.crossOriginIsolated ? { isolation: 'on' } : {},
+    metadata: crossOriginIsolated ? { isolation: 'on' } : {},
   };
 }
 

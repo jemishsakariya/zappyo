@@ -459,6 +459,31 @@ describe('process-build', { timeout: 120_000 }, () => {
     expect(isolated?.metadata.isolation).toBe('on');
   });
 
+  it('rewrites the headers at FINALIZE when isolation was turned on after STORE', async () => {
+    const build = await zipBuild('html5-minimal.zip');
+    await run(build.buildId, {
+      hooks: {
+        async afterStage(stage) {
+          if (stage === 'STORE') {
+            await database.client.gameRuntimeConfig.update({
+              where: { gameId: build.gameId },
+              data: { isCrossOriginIsolated: true },
+            });
+          }
+        },
+      },
+    });
+    await expectReady(build);
+    const keys = await keysUnder('games', build.storagePrefix);
+    for (const key of keys) {
+      expect((await storage.headObject('games', key))?.metadata.isolation, key).toBe('on');
+    }
+    const log = ProcessingLogSchema.parse((await buildRow(build.buildId)).processingLog);
+    expect(log.at(-1)?.message).toContain(
+      `Headers rewritten for the new isolation setting (${String(keys.length)} files).`,
+    );
+  });
+
   it("uses the admin's entry point and engine", async () => {
     const build = await zipBuild('html5-no-index.zip');
     await database.client.gameBuild.update({

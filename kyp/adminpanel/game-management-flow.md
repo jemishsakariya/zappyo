@@ -251,9 +251,13 @@ Rolling back is the same action as activating, on an older build.
 
 **Needs:** `builds.delete`
 
-- **Delete** is offered only on builds that are not active.
+- **Delete** is offered only on builds that are not active and not waiting or being processed (cancel those
+  first).
 - Confirm dialog says the files will be removed and that this cannot be undone.
 - The active build can never be deleted. The button is not shown.
+- The version stays in the history, marked "Files deleted", without preview, activate or retry.
+- Old versions are also removed every night: each game keeps its newest inactive versions (5 by default,
+  only versions older than 7 days are removed). Both numbers are in **Settings → Games**.
 
 ## Step 12 — Hide, archive, delete
 

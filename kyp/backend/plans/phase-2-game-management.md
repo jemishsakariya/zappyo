@@ -806,7 +806,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 ### Housekeeping and admin support
 
-- [ ] **P2-BE-23 — Build deletion and cleanup jobs**
+- [x] **P2-BE-23 — Build deletion and cleanup jobs** — Built (2026-12-06)
   - **Do:** `DELETE …/builds/{buildId}` and `delete-build-files`; `purge-inactive-builds`;
     `cleanup-upload-sessions`; `cleanup-temp-files`; `apply-build-headers` after a runtime config change that
     affects stored headers.
@@ -835,6 +835,70 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
     the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
     run twice.
+  - **Built (2026-12-06):**
+    - API: `DELETE …/builds/{buildId}` (`builds.delete`, `204`). Under the game row lock it refuses the live
+      build and builds `QUEUED`, `SCANNING` or `PROCESSING` (`409`), sets `files_deleted_at` and audits
+      `game_builds.deleted`; after the commit it queues `delete-build-files` (`503 SERVICE_UNAVAILABLE` if
+      the queue is down; the build stays deleted). Deleting again only queues the job again. Retry now
+      refuses a deleted build, also in the repository's conditional update, so a delete and a retry cannot
+      both win.
+    - `POST /internal/purge-inactive-builds`: the same delete, with no admin (`reason: 'retention'`), for
+      `READY` inactive builds beyond the newest `keptInactiveBuilds` per game that are at least
+      `inactiveBuildMinAgeDays` old (new fields of settings group `games`, defaults 5 and 7), skipping games
+      in the bin; builds whose files are already deleted do not count. Each run also queues
+      `delete-build-files` again for builds deleted in the last two days, so a job the queue refused (here
+      or after an admin's delete) is not lost. `POST /internal/requeue-stuck-builds`: `process-build` again,
+      with `replaceFinished`, for builds `QUEUED` 5 minutes after their last change. Both in
+      `game-builds.internal-routes.ts` (BE-0010, "Used again").
+    - `games.service`: `remove` takes the row lock (`lockAndLoad`). Every save of the runtime configuration
+      queues `apply-build-headers` for each build `READY`, `QUEUED`, `SCANNING` or `PROCESSING` whose files
+      are not deleted (a queue failure is logged; saving again queues it).
+    - Worker: `delete-build-files` (checks again: marked deleted, not live, not being processed; deletes the
+      prefix, the manifest and the quarantine upload), `apply-build-headers`, `purge-inactive-builds` and
+      `requeue-stuck-builds` (call the API), `cleanup-upload-sessions` (aborts expired open uploads and marks
+      them `EXPIRED`; deletes quarantine folders whose session is gone, cancelled, expired, or completed past
+      `expiresAt` with no build in progress) and `cleanup-temp-files` (work folders untouched for 6 hours,
+      unless their build is waiting or being processed). Schedules: purge 03:30, requeue every 5 minutes,
+      upload cleanup :15 and temp cleanup :45 every hour.
+    - Header rewrite (changes the P2-BE-16 note): the manifest holds each file's type and encoding as `STORE`
+      decided them, so `apply-build-headers` builds the full header set from it (`storedFileHeaders`, sharing
+      `headersOf` with `gameFileHeaders`) and copies the object onto itself, keeping `checksum-sha256`. No
+      `.unityweb` file is read again. A file that already matches is not copied (`hasHeaders`, now shared
+      with `STORE`), so a second run changes nothing. A build still being processed makes the job fail and
+      retry; `FINALIZE` re-reads the setting and rewrites what `STORE` wrote if it changed meanwhile, so a
+      long build ends right even when the job's retries run out. A setting changed during the rewrite is
+      applied again (the stable job id means a second job is not added while this one runs). No CDN yet, so
+      nothing is purged.
+    - Doc fix: game-pipeline.md section 6 said a `REJECTED` build's upload stays in quarantine; the code
+      deletes it when the build is rejected, and the doc now says so.
+  - **Tests (built):**
+    - API integration (`build-deletion.routes.integration.test.ts`, 19): delete marks, keeps the row, audits
+      and queues, and preview, activate and retry then refuse; failed and rejected builds can be deleted;
+      the live build and builds waiting or processing cannot, and nothing is queued; 404s; deleting twice;
+      `builds.delete` (a content manager gets `403`, a game manager `204`); `503` when the queue is down;
+      delete then activate, activate then delete, and both at once five times (exactly one wins and the
+      game never points at deleted files); internal routes need the secret; retention keeps the live build
+      and the newest five, ignores failed builds and already deleted ones, leaves recent builds and binned
+      games alone, audits with no admin; requeue of deletions from the last two days only; the stuck sweep;
+      a runtime config save queues `apply-build-headers` for ready and queued builds only.
+    - Worker integration (`build-housekeeping.integration.test.ts`, 14, real Garage): file delete and its
+      refusals (not marked, live, processing, gone), safe to repeat, the next build's files kept; header
+      rewrite to isolated and back, checksum and cache rules kept, second run rewrites 0, a change during the
+      rewrite applied again, retry while processing, skip of failed and deleted builds, missing manifest;
+      expired open upload aborted (its parts are gone), open one untouched; quarantine folders deleted or
+      kept by status, lifetime and build; temp folders. Plus `process-build`: isolation turned on after
+      `STORE` is rewritten at `FINALIZE`.
+    - Unit: `storedFileHeaders` equals `gameFileHeaders` for the same file; the purge and requeue jobs; the
+      internal API client's two new calls; the job registry's schedules. Settings: the retention fields.
+    - The upload cleanup is tested in its parts, on the file's own sessions: the quarantine bucket is shared
+      with other test files running at the same time (backend testing.md section 2).
+    - Mutation check: 49 hand-made changes to the new code (each refusal of the delete, the lock-free
+      re-delete, the queue failure, every filter of the retention query, the time limits, the internal
+      secret, the permission, the jobs' checks, the header comparison and checksum, the cleanup rules, the
+      schedules, the `FINALIZE` recheck); all 49 fail a test. Two first survived (the retention query's
+      "not the live build" and "game not in the bin" filters, which the delete's own checks hid); the
+      retention tests now make the live build one of the newest and check that the purge never picks the
+      binned games' builds.
 
 - [ ] **P2-BE-24 — Bulk actions and manual order**
   - **Do:** `POST /v1/admin/games/bulk` (each action checks its own permission and rules per game, returns
@@ -934,3 +998,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-20 built: `POST …/activate` under a game row lock, with `game_builds.activated` audit entries, the game's engine following, the game-origin cache invalidated, and the game's `updatedAt` kept. Note added to P2-BE-23 (lock the game row before deleting a build). |
 | 2026-12-06 | P2-BE-21 built: the publication workflow (status table and publish requirements in `games.publish-rules.ts`, publish check, review, publish, schedule, a new `cancel-schedule` route, hide, archive, disable and enable), eight `games.*` audit actions, and the game-origin cache cleared after every change that affects it (also delete, restore and runtime config). The scheduled publish runs in the API, started every minute by the worker through `POST /internal/publish-scheduled` (decision BE-0010); the worker now needs `API_INTERNAL_URL` and `API_INTERNAL_SECRET`. `disable-game-origin` is built without a CDN to purge yet. Notes added to P2-BE-22 (a changed URL clears its check), P2-BE-23 (lock the game row in `remove`) and P2-BE-24 (bulk actions run `changeStatus` per game). |
 | 2026-12-06 | P2-BE-22 built: the external URL method. `safe-fetch.ts` (HTTPS, trusted list, public addresses checked in the connection's own lookup, redirects checked again, one deadline, headers only), the embedding check, `PUT …/external-source` (checks at once; a published game keeps a working address, `422 EXTERNAL_URL_INVALID`), settings group `games` (trusted domains), and the daily recheck run by the API and started by the worker through two internal routes (decision BE-0010 extended). Flag-and-notify after repeated failures deferred to P6-BE-15. Notes added to P2-AD-14 and P6-BE-15. |
+| 2026-12-06 | P2-BE-23 built: `DELETE …/builds/{buildId}` under the game row lock (never the live build or one in progress; `files_deleted_at` in the transaction; `game_builds.deleted`), retry refusing deleted builds, the retention purge and the stuck-build sweep as internal routes (BE-0010 used again), retention fields in settings group `games`, `games.service.remove` under the row lock, `apply-build-headers` queued on every runtime config save and built from the manifest (no first bytes read; `FINALIZE` re-reads isolation), and the worker jobs `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`, `cleanup-upload-sessions` and `cleanup-temp-files`. api-design, jobs-and-worker, game-pipeline (sections 6, 11 and 14), storage, database-design, security, folder-structure, testing and BE-0010 updated; notes added to the admin plan (P2-AD-14 settings, P2-AD-20 delete). |

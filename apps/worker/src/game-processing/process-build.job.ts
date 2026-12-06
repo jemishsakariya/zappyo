@@ -33,6 +33,7 @@ import { z } from 'zod';
 import { defineJob, JobTimeoutError, type JobContext } from '../common/define-job.js';
 import { readUploadsSettings } from '../common/uploads-settings.js';
 import { ScannerUnavailableError } from '../security-scanning/clamav-client.js';
+import { applyStoredHeaders } from './build-headers.js';
 import { hasKnownContentType } from './content-headers/index.js';
 import { loadBuildView } from './engine-detection/index.js';
 import { BuildFailure, failed, rejected } from './stages/build-failure.js';
@@ -400,11 +401,27 @@ export async function processBuild(
         const stored = await readRecord(work.stored, StoredStateSchema);
         const current = await database.gameBuild.findUniqueOrThrow({
           where: { id: buildId },
-          select: { entryPoint: true },
+          select: {
+            entryPoint: true,
+            game: { select: { runtimeConfig: { select: { isCrossOriginIsolated: true } } } },
+          },
         });
         if (stored === null || current.entryPoint === null) {
           throw new Error('The stored file list or the entry point is missing.');
         }
+        // The isolation setting may have changed since STORE. An `apply-build-headers` job queued for that
+        // change may have run out of retries while this build was processed, so the build fixes itself.
+        const isolatedNow = current.game.runtimeConfig?.isCrossOriginIsolated ?? false;
+        const rewritten =
+          isolatedNow === crossOriginIsolated
+            ? 0
+            : await applyStoredHeaders({
+                storage,
+                gameKey: game.gameKey,
+                buildId,
+                files: stored.files,
+                crossOriginIsolated: isolatedNow,
+              });
         const manifest = manifestOf(
           {
             buildId,
@@ -425,7 +442,11 @@ export async function processBuild(
           errorMessage: null,
           processedAt: context.now(),
         });
-        return `Ready: ${String(manifest.fileCount)} files, ${String(manifest.totalSizeBytes)} bytes.`;
+        const headerNote =
+          rewritten === 0
+            ? ''
+            : ` Headers rewritten for the new isolation setting (${String(rewritten)} files).`;
+        return `Ready: ${String(manifest.fileCount)} files, ${String(manifest.totalSizeBytes)} bytes.${headerNote}`;
       }
     }
   }

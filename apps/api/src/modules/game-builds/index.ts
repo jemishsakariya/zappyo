@@ -1,6 +1,7 @@
 /**
- * The game builds module: version history, progress, overrides, retry, cancel and private preview
- * (api-design.md), and the proxy's game-origin and preview checks (`/internal/*`, BE-0007).
+ * The game builds module: version history, progress, overrides, retry, cancel, delete and private preview
+ * (api-design.md), the proxy's game-origin and preview checks (`/internal/*`, BE-0007), and the build
+ * housekeeping the worker starts (`/internal/*`, BE-0010).
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { Storage } from '@zappyo/storage';
@@ -12,8 +13,9 @@ import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerGameBuildsRoutes } from './game-builds.admin-routes.js';
+import { registerGameBuildsInternalRoutes } from './game-builds.internal-routes.js';
 import { createGameBuildsRepository } from './game-builds.repository.js';
-import { createGameBuildsService } from './game-builds.service.js';
+import { createGameBuildsService, type BuildRetention } from './game-builds.service.js';
 import { registerOriginCheckRoutes } from './origin-check.internal-routes.js';
 import { createOriginCheckRepository } from './origin-check.repository.js';
 import { createOriginCheckService } from './origin-check.service.js';
@@ -31,8 +33,10 @@ export interface GameBuildsModuleDependencies {
   clock: Clock;
   /** The current `ENCRYPTION_KEY`; the preview token key is derived from it. */
   encryptionKeyHex: string;
-  /** `API_INTERNAL_SECRET`, sent by the proxy with every check. */
+  /** `API_INTERNAL_SECRET`, sent by the proxy with every check and by the worker. */
   internalSecret: string;
+  /** The build retention settings (settings group `games`). */
+  readRetention: () => Promise<BuildRetention>;
   gameDomain: string;
   sites: { webOrigin: string; adminOrigin: string };
 }
@@ -44,20 +48,21 @@ export function gameBuildsModule(app: ZappyoApp, dependencies: GameBuildsModuleD
     now: () => clock.now().getTime(),
   });
 
-  registerGameBuildsRoutes(app, {
-    service: createGameBuildsService({
-      database,
-      storage,
-      jobs: dependencies.jobs,
-      audit: dependencies.audit,
-      logger,
-      repository: createGameBuildsRepository(database),
-      publicUrls: storage.publicUrls,
-      previewTokens,
-      cache,
-      clock,
-    }),
+  const service = createGameBuildsService({
+    database,
+    storage,
+    jobs: dependencies.jobs,
+    audit: dependencies.audit,
+    logger,
+    repository: createGameBuildsRepository(database),
+    publicUrls: storage.publicUrls,
+    previewTokens,
+    cache,
+    clock,
+    readRetention: dependencies.readRetention,
   });
+  registerGameBuildsRoutes(app, { service });
+  registerGameBuildsInternalRoutes(app, { service, internalSecret: dependencies.internalSecret });
 
   registerOriginCheckRoutes(app, {
     internalSecret: dependencies.internalSecret,

@@ -12,12 +12,8 @@ import { open } from 'node:fs/promises';
 
 import { storageKeys, type Storage } from '@zappyo/storage';
 
-import {
-  FIRST_BYTES_LENGTH,
-  gameFileHeaders,
-  needsFirstBytes,
-  type GameFileHeaders,
-} from '../content-headers/index.js';
+import { hasHeaders } from '../build-headers.js';
+import { FIRST_BYTES_LENGTH, gameFileHeaders, needsFirstBytes } from '../content-headers/index.js';
 import type { ExtractedState, StoredFile } from '../work-folder.js';
 import { resolveInside } from '../zip-safety/index.js';
 
@@ -80,7 +76,7 @@ async function storeFile(
     existing !== null &&
     existing.size === file.sizeBytes &&
     existing.metadata['checksum-sha256'] === sha256 &&
-    sameHeaders(existing, headers);
+    hasHeaders(existing, headers);
   if (!isStored) {
     await input.storage.putObject('games', key, createReadStream(local), {
       ...headers,
@@ -97,23 +93,6 @@ async function storeFile(
     },
     wasUploaded: !isStored,
   };
-}
-
-function sameHeaders(
-  existing: {
-    contentType: string | undefined;
-    contentEncoding: string | undefined;
-    cacheControl: string | undefined;
-    metadata: Record<string, string>;
-  },
-  headers: GameFileHeaders,
-): boolean {
-  return (
-    existing.contentType === headers.contentType &&
-    existing.contentEncoding === headers.contentEncoding &&
-    existing.cacheControl === headers.cacheControl &&
-    existing.metadata.isolation === headers.metadata.isolation
-  );
 }
 
 async function sha256Of(path: string): Promise<string> {

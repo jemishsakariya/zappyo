@@ -2,18 +2,28 @@
 import {
   CHECK_EXTERNAL_URLS,
   CLEANUP_EXPIRED_SESSIONS,
+  CLEANUP_TEMP_FILES,
+  CLEANUP_UPLOAD_SESSIONS,
   PUBLISH_SCHEDULED_CONTENT,
+  PURGE_INACTIVE_BUILDS,
+  REQUEUE_STUCK_BUILDS,
 } from '@zappyo/validation';
 
 import type { JobDefinition } from './common/define-job.js';
 import type { Schedule } from './common/scheduler.js';
 import { sendEmailJob } from './email/send-email.job.js';
+import { applyBuildHeadersJob } from './game-processing/apply-build-headers.job.js';
 import { checkExternalUrlJob } from './game-processing/check-external-url.job.js';
+import { deleteBuildFilesJob } from './game-processing/delete-build-files.job.js';
 import { disableGameOriginJob } from './game-processing/disable-game-origin.job.js';
 import { processBuildJob } from './game-processing/process-build.job.js';
 import { checkExternalUrlsJob } from './maintenance/check-external-urls.job.js';
 import { cleanupExpiredSessionsJob } from './maintenance/cleanup-expired-sessions.job.js';
+import { cleanupTempFilesJob } from './maintenance/cleanup-temp-files.job.js';
+import { cleanupUploadSessionsJob } from './maintenance/cleanup-upload-sessions.job.js';
 import { publishScheduledContentJob } from './maintenance/publish-scheduled-content.job.js';
+import { purgeInactiveBuildsJob } from './maintenance/purge-inactive-builds.job.js';
+import { requeueStuckBuildsJob } from './maintenance/requeue-stuck-builds.job.js';
 import { deleteMediaFilesJob } from './media-processing/delete-media-files.job.js';
 import { processImageJob } from './media-processing/process-image.job.js';
 
@@ -27,10 +37,20 @@ export const JOBS: readonly JobDefinition[] = [
   disableGameOriginJob,
   checkExternalUrlsJob,
   checkExternalUrlJob,
+  deleteBuildFilesJob,
+  applyBuildHeadersJob,
+  purgeInactiveBuildsJob,
+  requeueStuckBuildsJob,
+  cleanupUploadSessionsJob,
+  cleanupTempFilesJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [
   { spec: CLEANUP_EXPIRED_SESSIONS, pattern: '0 3 * * *' },
   { spec: PUBLISH_SCHEDULED_CONTENT, pattern: '* * * * *' },
   { spec: CHECK_EXTERNAL_URLS, pattern: '0 5 * * *' },
+  { spec: PURGE_INACTIVE_BUILDS, pattern: '30 3 * * *' },
+  { spec: REQUEUE_STUCK_BUILDS, pattern: '*/5 * * * *' },
+  { spec: CLEANUP_UPLOAD_SESSIONS, pattern: '15 * * * *' },
+  { spec: CLEANUP_TEMP_FILES, pattern: '45 * * * *' },
 ];

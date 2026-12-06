@@ -332,9 +332,9 @@ All periods are settings, with these defaults.
 | Daily statistics tables | Kept | — |
 | Expired or revoked sessions | 30 days after expiry | Delete |
 | Used or expired tokens | 7 days after expiry | Delete |
-| Open upload sessions that were never completed | 24 hours | Abort the multipart upload, delete files, mark `EXPIRED` |
-| Quarantine files of processed or rejected builds | 7 days | Delete from the quarantine bucket |
-| Inactive builds beyond the newest N per game | N = 5, never the active one | Delete files, keep the row with `files_deleted_at` |
+| Open upload sessions that were never completed | `uploads.sessionLifetimeHours` (24 hours) | Abort the multipart upload, delete files, mark `EXPIRED` (`cleanup-upload-sessions`, hourly) |
+| Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
+| Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
 | Soft-deleted rows | 30 days | Hard delete (games also delete their builds' files) |
 | Rejected submissions and their files | 90 days | Delete files, keep a minimal record |
 | Contact messages and game reports | 2 years | Delete |

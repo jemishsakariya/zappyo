@@ -184,6 +184,12 @@ it — all without touching code. Categories, tags and the media library are man
     a **Games** section to the settings screen with a list editor (one domain per row, no `https://`), and
     the "add it" link of `DOMAIN_NOT_ALLOWED` opens it. The list is empty by default, so every external URL
     fails until a domain is added.
+  - **Plan change (P2-BE-23):** the `games` group also holds the build retention: `keptInactiveBuilds`
+    (1–50, default 5) and `inactiveBuildMinAgeDays` (0–365, default 7). A `PUT` replaces the whole group, so
+    the Games section sends every field it read, with two number inputs for these ("Inactive versions kept
+    per game", "Only delete versions older than … days"). Saving the runtime configuration now rewrites the
+    stored headers of every build in the background; next to the isolation switch say that the change
+    reaches the game within a minute or two.
 
 - [ ] **P2-AD-15 — Content tab**
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
@@ -270,6 +276,12 @@ it — all without touching code. Categories, tags and the media library are man
     replaced and refresh the history. Replace the `409` test with that. Activating the build that is
     already active answers `200` with `previousBuildId` equal to it and changes nothing. A build that is
     not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`.
+  - **Plan change (P2-BE-23):** `DELETE …/builds/{buildId}` (`builds.delete`) answers `204`. Offer it for
+    any build that is not active and not `QUEUED`, `SCANNING` or `PROCESSING` (the API answers `409
+    INVALID_STATE_TRANSITION` for those; show its message, which says to make another version live or to
+    cancel first). The row stays: show it in the history as "Files deleted" (`filesDeletedAt` set), with
+    preview, activate and retry hidden. A `503 SERVICE_UNAVAILABLE` means the build is deleted but its files
+    are not queued for removal yet: say so and offer Delete again (the daily purge also retries it).
 
 ### Publication
 
@@ -373,3 +385,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-19: note added to P2-AD-19 (the preview-token answer, `frame-ancestors` on the admin origin, `frame-src` for the preview hosts, refreshing before expiry). |
 | 2026-12-06 | P2-BE-20: note added to P2-AD-20 (activations are serialised, not refused; detect another admin's by `previousBuildId`). |
 | 2026-12-06 | P2-BE-22: note added to P2-AD-14 (**Check URL** saves through `PUT …/external-source`, a message per `failure` code, `422 EXTERNAL_URL_INVALID` for a published game, and a **Games** settings section for the trusted domains list). The external URL failure table in game-management-flow.md section 2b now lists every code. |
+| 2026-12-06 | P2-BE-23: notes added to P2-AD-14 (the `games` settings group gains the build retention fields; a `PUT` sends the whole group; saving the runtime configuration rewrites stored headers in the background) and P2-AD-20 (delete a build: which builds offer it, `filesDeletedAt` rows in the history, the `503` case). |

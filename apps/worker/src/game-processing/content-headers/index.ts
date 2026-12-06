@@ -8,6 +8,7 @@ export {
   HTML_CACHE,
   IMMUTABLE_CACHE,
   gameFileHeaders,
+  storedFileHeaders,
   type GameFileHeaderOptions,
   type GameFileHeaders,
 } from './game-file-headers.js';

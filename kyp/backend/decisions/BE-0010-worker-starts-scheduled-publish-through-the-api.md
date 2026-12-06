@@ -5,7 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-12-06 |
 | **Decided by** | Team (P2-BE-21 asks for "the same service function" in the API and in a worker job) |
-| **Affects** | `apps/api` (`modules/games`, `POST /internal/publish-scheduled`, `/internal/external-url-checks`), `apps/worker` (`common/internal-api.ts`, `maintenance/publish-scheduled-content.job.ts`, `maintenance/check-external-urls.job.ts`, `game-processing/check-external-url.job.ts`, config), [../jobs-and-worker.md](../jobs-and-worker.md), [../api-design.md](../api-design.md), [../security.md](../security.md), [../../deployment.md](../../deployment.md) |
+| **Affects** | `apps/api` (`modules/games`, `POST /internal/publish-scheduled`, `/internal/external-url-checks`), `apps/worker` (`common/internal-api.ts`, `maintenance/publish-scheduled-content.job.ts`, `maintenance/check-external-urls.job.ts`, `game-processing/check-external-url.job.ts`, `maintenance/purge-inactive-builds.job.ts`, `maintenance/requeue-stuck-builds.job.ts`, config), [../jobs-and-worker.md](../jobs-and-worker.md), [../api-design.md](../api-design.md), [../security.md](../security.md), [../../deployment.md](../../deployment.md) |
 
 ## Context
 
@@ -73,6 +73,21 @@ own **Save**. So the worker's `check-external-urls` calls `POST /internal/extern
 queues one `check-external-url` job per published external game, and each of those jobs calls
 `POST /internal/external-url-checks/{gameId}`. Outbound requests to admin-typed addresses stay in one place,
 the API's `safe-fetch.ts`; the worker makes none.
+
+## Used again: build retention and the stuck-build sweep (P2-BE-23)
+
+Deleting a build's files has rules: never the live build, never one being processed, under the game's row
+lock so an activation cannot run at the same time, `files_deleted_at` set in the same transaction, and an
+audit entry. The daily retention purge must keep exactly those rules, so the worker's
+`purge-inactive-builds` calls `POST /internal/purge-inactive-builds`, where the API runs the admin's own
+delete for each build beyond the retention settings and queues `delete-build-files`. Queuing
+`process-build` again for a build left `QUEUED` uses the API's job producer and its stable-id rule, so
+`requeue-stuck-builds` calls `POST /internal/requeue-stuck-builds`.
+
+What the API does not have to decide stays in the worker: `delete-build-files` (it checks the rules again
+and deletes), `apply-build-headers`, `cleanup-upload-sessions` and `cleanup-temp-files` read and change
+the database and storage directly. That is the line this decision draws: rules in the API, plain
+housekeeping in the worker.
 
 ## When to revisit
 

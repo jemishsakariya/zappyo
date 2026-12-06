@@ -102,6 +102,20 @@ export interface GameBuildsRepository {
       now: Date;
     },
   ): Promise<void>;
+  /** Marks the build's files as deleted (deletion starts now). False if they already were. */
+  markFilesDeleted(transaction: Transaction, buildId: string, now: Date): Promise<boolean>;
+  /**
+   * Ready builds whose files may go under the retention rule: not active, files not deleted, beyond the
+   * newest `keep` such builds of their game, and created before `createdBefore`. Oldest first.
+   */
+  findPurgeCandidates(
+    database: Database,
+    rule: { keep: number; createdBefore: Date; limit: number },
+  ): Promise<Array<{ id: string; gameId: string }>>;
+  /** `QUEUED` builds unchanged since `unchangedSince`: their job was probably never added. */
+  findStuckQueued(database: Database, unchangedSince: Date, limit: number): Promise<string[]>;
+  /** Builds whose files were marked deleted since `since`, oldest first. */
+  findRecentlyDeleted(database: Database, since: Date, limit: number): Promise<string[]>;
 }
 
 const PROCESSING: BuildStatus[] = ['SCANNING', 'PROCESSING'];
@@ -156,7 +170,8 @@ export function createGameBuildsRepository(database: DatabaseClient): GameBuilds
 
     async requeue(transaction, buildId) {
       const { count } = await transaction.gameBuild.updateMany({
-        where: { id: buildId, status: 'FAILED' },
+        // Not once its files are deleted: the delete and the retry cannot both win.
+        where: { id: buildId, status: 'FAILED', filesDeletedAt: null },
         data: {
           status: 'QUEUED',
           processingStage: null,
@@ -207,6 +222,50 @@ export function createGameBuildsRepository(database: DatabaseClient): GameBuilds
         data: { activeBuildId: buildId, gameType, updatedAt: gameUpdatedAt },
       });
       await transaction.gameBuild.update({ where: { id: buildId }, data: { activatedAt: now } });
+    },
+
+    async markFilesDeleted(transaction, buildId, now) {
+      const { count } = await transaction.gameBuild.updateMany({
+        where: { id: buildId, filesDeletedAt: null },
+        data: { filesDeletedAt: now },
+      });
+      return count === 1;
+    },
+
+    async findPurgeCandidates(client, { keep, createdBefore, limit }) {
+      const rows = await client.$queryRaw<Array<{ id: string; game_id: string }>>`
+        SELECT ranked.id, ranked.game_id FROM (
+          SELECT b.id, b.game_id, b.created_at,
+                 row_number() OVER (PARTITION BY b.game_id ORDER BY b.version_number DESC) AS place
+          FROM game_builds b
+          JOIN games owner ON owner.id = b.game_id AND owner.deleted_at IS NULL
+          WHERE b.status = 'READY' AND b.files_deleted_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM games g WHERE g.active_build_id = b.id)
+        ) ranked
+        WHERE ranked.place > ${keep} AND ranked.created_at < ${createdBefore}
+        ORDER BY ranked.created_at ASC, ranked.id ASC
+        LIMIT ${limit}`;
+      return rows.map((row) => ({ id: row.id, gameId: row.game_id }));
+    },
+
+    async findStuckQueued(client, unchangedSince, limit) {
+      const rows = await client.gameBuild.findMany({
+        where: { status: 'QUEUED', updatedAt: { lt: unchangedSince } },
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
+    },
+
+    async findRecentlyDeleted(client, since, limit) {
+      const rows = await client.gameBuild.findMany({
+        where: { filesDeletedAt: { gte: since } },
+        orderBy: [{ filesDeletedAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
     },
   };
 }

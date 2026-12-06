@@ -312,9 +312,13 @@ The runbook lives in [../deployment.md](../deployment.md).
 
 | Job | What it removes |
 |---|---|
-| `cleanup-upload-sessions` | Expired upload sessions, their multipart parts and quarantine files |
-| `delete-build-files` | Files of a deleted or failed build |
-| `purge-inactive-builds` | Old inactive builds beyond the retention count |
-| `delete-media-files` | Variants of hard-deleted media assets |
+| `cleanup-upload-sessions` | Hourly. Expired open sessions: their multipart parts (aborted) and what arrived. Quarantine folders `uploads/{sessionId}/` nothing will read again: the session is gone, cancelled or expired, or completed past `expiresAt` with no build waiting or being processed. **Built** (P2-BE-23). |
+| `delete-build-files` | A deleted build's prefix `games/{gameKey}/builds/{buildId}/`, its manifest and its quarantine upload; never the live build's. A failed or rejected build's stored files are deleted by `process-build` when it ends. **Built** (P2-BE-23). |
+| `purge-inactive-builds` | Daily. Starts `delete-build-files` for inactive builds beyond the retention settings (settings group `games`). **Built** (P2-BE-23). |
+| `cleanup-temp-files` | Hourly. Work folders on the worker's own disk left by a crash (not storage). **Built** (P2-BE-23). |
+| `delete-media-files` | Variants of hard-deleted media assets. **Built** (P2-BE-07). |
+
+`apply-build-headers` (P2-BE-23) removes nothing: it copies each file of a build onto itself with the full
+header set (section 5), from the type and encoding in the manifest, keeping `checksum-sha256`.
 
 Storage use per bucket is measured by a scheduled job and shown on the admin dashboard (Phase 7).

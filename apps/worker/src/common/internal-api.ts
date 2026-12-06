@@ -1,18 +1,24 @@
 /**
  * The worker's calls to the API's `/internal/*` routes (decision BE-0010). Work that must follow the API's
- * own rules, such as publishing a scheduled game or checking an external game URL, is done by the API; the
- * worker only starts it on time. Each call sends `API_INTERNAL_SECRET` and stops at its timeout or when the
+ * own rules, such as publishing a scheduled game, checking an external game URL or deleting old builds, is
+ * done by the API; the worker only starts it on time. Each call sends `API_INTERNAL_SECRET` and stops at its timeout or when the
  * job is stopped.
  */
 import {
   ExternalRecheckResultSchema,
   INTERNAL_PUBLISH_SCHEDULED_PATH,
+  INTERNAL_PURGE_INACTIVE_BUILDS_PATH,
   INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH,
+  INTERNAL_REQUEUE_STUCK_BUILDS_PATH,
   internalExternalCheckPath,
+  PurgedBuildsSchema,
   QueuedExternalChecksSchema,
+  RequeuedBuildsSchema,
   ScheduledPublishResultSchema,
   type ExternalRecheckResult,
+  type PurgedBuilds,
   type QueuedExternalChecks,
+  type RequeuedBuilds,
   type ScheduledPublishResult,
 } from '@zappyo/validation';
 import type { z } from 'zod';
@@ -24,6 +30,10 @@ export interface InternalApi {
   queueExternalChecks(signal: AbortSignal): Promise<QueuedExternalChecks>;
   /** Asks the API to check one external game's URL again and save the result. */
   checkExternalUrl(gameId: string, signal: AbortSignal): Promise<ExternalRecheckResult>;
+  /** Asks the API to delete the files of the inactive builds beyond the retention settings. */
+  purgeInactiveBuilds(signal: AbortSignal): Promise<PurgedBuilds>;
+  /** Asks the API to queue `process-build` again for builds left `QUEUED` without a job. */
+  requeueStuckBuilds(signal: AbortSignal): Promise<RequeuedBuilds>;
 }
 
 export interface InternalApiOptions {
@@ -81,5 +91,9 @@ export function createInternalApi({
       post(INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH, QueuedExternalChecksSchema, signal),
     checkExternalUrl: (gameId, signal) =>
       post(internalExternalCheckPath(gameId), ExternalRecheckResultSchema, signal),
+    purgeInactiveBuilds: (signal) =>
+      post(INTERNAL_PURGE_INACTIVE_BUILDS_PATH, PurgedBuildsSchema, signal),
+    requeueStuckBuilds: (signal) =>
+      post(INTERNAL_REQUEUE_STUCK_BUILDS_PATH, RequeuedBuildsSchema, signal),
   };
 }

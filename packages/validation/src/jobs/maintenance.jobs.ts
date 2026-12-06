@@ -35,5 +35,7 @@ export const CLEANUP_UPLOAD_SESSIONS = maintenanceJob('cleanup-upload-sessions',
 export const PURGE_INACTIVE_BUILDS = maintenanceJob('purge-inactive-builds', 15);
 /** Queues `check-external-url` for each published external game. */
 export const CHECK_EXTERNAL_URLS = maintenanceJob('check-external-urls', 5);
+/** Queues `process-build` again for builds left `QUEUED` because their job could not be added. */
+export const REQUEUE_STUCK_BUILDS = maintenanceJob('requeue-stuck-builds', 5);
 /** Removes worker temp folders left behind by crashes. */
 export const CLEANUP_TEMP_FILES = maintenanceJob('cleanup-temp-files', 15);

@@ -156,6 +156,23 @@ export const ActivateBuildResultSchema = z.object({
   previousBuildId: IdSchema.nullable(),
 });
 
+// ── Build housekeeping started by the worker (decision BE-0010) ───────────────────────────────────────
+
+/**
+ * `POST /internal/purge-inactive-builds`, daily: deletes the files of inactive builds beyond the
+ * retention setting, with the same function and rules as the admin's delete. The ids of the builds whose
+ * deletion started.
+ */
+export const INTERNAL_PURGE_INACTIVE_BUILDS_PATH = '/internal/purge-inactive-builds';
+export const PurgedBuildsSchema = z.object({ deleted: z.array(IdSchema) });
+
+/**
+ * `POST /internal/requeue-stuck-builds`, every 5 minutes: queues `process-build` again for builds that
+ * have waited (`QUEUED`) for more than a few minutes, because their job could not be added (Redis down).
+ */
+export const INTERNAL_REQUEUE_STUCK_BUILDS_PATH = '/internal/requeue-stuck-builds';
+export const RequeuedBuildsSchema = z.object({ requeued: z.array(IdSchema) });
+
 // ── Internal checks from the proxy (infrastructure/proxy/README.md) ──────────────────────────────────
 
 /**
@@ -194,3 +211,5 @@ export type PreviewToken = z.infer<typeof PreviewTokenSchema>;
 export type ActivateBuildResult = z.infer<typeof ActivateBuildResultSchema>;
 export type GameOriginCheckHeaders = z.infer<typeof GameOriginCheckHeadersSchema>;
 export type PreviewCheckHeaders = z.infer<typeof PreviewCheckHeadersSchema>;
+export type PurgedBuilds = z.infer<typeof PurgedBuildsSchema>;
+export type RequeuedBuilds = z.infer<typeof RequeuedBuildsSchema>;

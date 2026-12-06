@@ -228,6 +228,13 @@ export async function buildApp({
     internalSecret: config.internal.secret,
     gameDomain: config.storage.gameDomain,
     sites: config.sites,
+    readRetention: async () => {
+      const games = GamesSettingsSchema.parse((await settings.getGroup('games')).values);
+      return {
+        keptInactiveBuilds: games.keptInactiveBuilds,
+        inactiveBuildMinAgeDays: games.inactiveBuildMinAgeDays,
+      };
+    },
   });
   mediaModule(app, {
     database,

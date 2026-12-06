@@ -1,9 +1,15 @@
 import {
   CHECK_EXTERNAL_URL,
   CHECK_EXTERNAL_URLS,
+  APPLY_BUILD_HEADERS,
   CLEANUP_EXPIRED_SESSIONS,
+  CLEANUP_TEMP_FILES,
+  CLEANUP_UPLOAD_SESSIONS,
+  DELETE_BUILD_FILES,
   DISABLE_GAME_ORIGIN,
   PUBLISH_SCHEDULED_CONTENT,
+  PURGE_INACTIVE_BUILDS,
+  REQUEUE_STUCK_BUILDS,
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
@@ -35,5 +41,17 @@ describe('job registry', () => {
 
   it('runs the purge an emergency disable queues', () => {
     expect(JOBS.map((job) => job.spec)).toContain(DISABLE_GAME_ORIGIN);
+  });
+
+  it('runs the build housekeeping jobs on their schedules', () => {
+    const patternOf = (spec: unknown) =>
+      SCHEDULES.find((schedule) => schedule.spec === spec)?.pattern;
+    expect(patternOf(PURGE_INACTIVE_BUILDS)).toBe('30 3 * * *');
+    expect(patternOf(REQUEUE_STUCK_BUILDS)).toBe('*/5 * * * *');
+    expect(patternOf(CLEANUP_UPLOAD_SESSIONS)).toBe('15 * * * *');
+    expect(patternOf(CLEANUP_TEMP_FILES)).toBe('45 * * * *');
+    expect(JOBS.map((job) => job.spec)).toEqual(
+      expect.arrayContaining([DELETE_BUILD_FILES, APPLY_BUILD_HEADERS]),
+    );
   });
 });

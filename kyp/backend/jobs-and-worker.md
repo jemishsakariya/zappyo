@@ -6,7 +6,9 @@ that takes jobs from BullMQ queues stored in Redis.
 > **Status:** the worker skeleton is built (P1-BE-19): the five queues, `defineJob()`, the runtime, the
 > scheduler, graceful shutdown, the API's job producer and the first job, `cleanup-expired-sessions`. Other
 > jobs are added by the phase that needs them: `send-email` (Phase 1), `process-image` and
-> `delete-media-files` (P2-BE-07), and `process-build` (P2-BE-17).
+> `delete-media-files` (P2-BE-07), `process-build` (P2-BE-17), and the build housekeeping
+> (P2-BE-23): `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`,
+> `cleanup-upload-sessions` and `cleanup-temp-files`.
 
 ## 0. How it is built
 
@@ -79,8 +81,8 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 | Job | Payload | Job id | Attempts / backoff | What it does and updates |
 |---|---|---|---|---|
 | `process-build` | `{ buildId }` | `process-build:{buildId}` | 5 / exponential from 30 s | Runs the staged pipeline in [game-pipeline.md](./game-pipeline.md). Updates `game_builds.status`, `processing_stage`, `progress_percent`, `processing_log`, results or error. Timeout 60 minutes. |
-| `apply-build-headers` | `{ buildId }` | `apply-build-headers:{buildId}` | 5 / exponential from 30 s | Rewrites stored headers of a build after its runtime config changed. Purges affected URLs from the CDN. |
-| `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | Deletes the build's prefix and manifest. Sets `files_deleted_at`. Refuses if the build is active. |
+| `apply-build-headers` | `{ buildId }` | `apply-build-headers:{buildId}` | 5 / exponential from 30 s | **Built** (P2-BE-23). Queued by every save of a game's runtime configuration, for each build `READY`, `QUEUED`, `SCANNING` or `PROCESSING` whose files are not deleted. Rewrites a `READY` build's stored headers to the isolation setting as it is when the job runs, from the manifest (type and encoding as `STORE` saved them; checksum kept); files that already match are not touched, so running it twice changes nothing. A build still being processed fails and is retried (`FINALIZE` also re-reads the setting); a failed, rejected or deleted build is skipped; a setting changed during the rewrite is applied again. No CDN yet, so nothing is purged. |
+| `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | **Built** (P2-BE-23). Queued by the admin's delete and the daily purge, after the API set `files_deleted_at` under the game's row lock. Deletes the build's prefix, its manifest and what is left of its upload in quarantine; the row stays. Keeps everything, with a log line, if the build is not marked deleted, is the game's live build, or is `QUEUED`, `SCANNING` or `PROCESSING`. Safe to repeat. |
 | `check-external-url` | `{ gameId, date }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks/{gameId}`) to check the game's saved URL again; the API saves the result and audits a change of status ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). Logs a failing URL as a warning. The game stays published. |
 | `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file; for a safe game ZIP it also prepares a private preview build. Nothing is published. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
 | `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | **Built** (P2-BE-21). After an emergency disable: purges the game's cached HTML from the CDN. No CDN is in front of the game hosts yet, so it checks that the game is still disabled and logs that there is nothing to purge; the purge call comes with the CDN. |
@@ -130,14 +132,15 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 |---|---|---|---|---|
 | `publish-scheduled-content` | `{}` | repeatable | 3 / exponential from 1 min | **Built for games** (P2-BE-21). Asks the API (`POST /internal/publish-scheduled`) to publish the games, and from Phase 4 pages and posts, whose `scheduled_publish_at` has passed. The API uses the same service functions and rules as a manual publish ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)); a game no longer ready goes back to `DRAFT`. Logs only when something changed. |
 | `revalidate-web-cache` | `{ tags }` | none (each call is kept) | 8 / exponential from 2 s | Calls the website's revalidate endpoint with the tags. See [caching.md](./caching.md). |
-| `cleanup-upload-sessions` | `{}` | repeatable | 3 | Aborts and deletes expired upload sessions and their files. Deletes quarantine files past retention. |
+| `cleanup-upload-sessions` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23), in the worker (plain storage housekeeping). Open sessions past `expiresAt`: aborts the multipart upload, deletes what arrived and marks the session `EXPIRED` (200 a run). Then the quarantine folders `uploads/{sessionId}/` (10,000 a run, oldest first): deletes one whose session is gone, `ABORTED` or `EXPIRED`, or `COMPLETED` past `expiresAt` with no build waiting or being processed; a `FAILED` build keeps its upload until then, for Retry. |
 | `cleanup-expired-sessions` | `{}` | repeatable | 3 / exponential from 1 min | **Built.** Deletes admin sessions that ended or expired, and sign-in tokens that were used or expired, more than 30 days ago, in batches of 1,000 (at most 20 batches a run). |
-| `purge-inactive-builds` | `{}` | repeatable | 3 | Queues `delete-build-files` for inactive builds beyond the retention count. |
+| `purge-inactive-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/purge-inactive-builds`) to delete the inactive `READY` builds beyond the retention settings (`games.keptInactiveBuilds`, `games.inactiveBuildMinAgeDays`), with the admin's delete rules and audit entries, and to queue `delete-build-files` again for builds deleted in the last two days ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). |
+| `requeue-stuck-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/requeue-stuck-builds`) to queue `process-build` again for every build still `QUEUED` 5 minutes after its last change (its job could not be added while Redis was down). The stable job id keeps a build that has a job from being processed twice. |
 | `purge-soft-deleted` | `{}` | repeatable | 3 | Hard-deletes rows in the bin past the retention period, with their files. |
 | `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
 | `check-external-urls` | `{}` | repeatable | 3 | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. |
 | `measure-storage-usage` | `{}` | repeatable | 3 | Sums bucket sizes for the dashboard. |
-| `cleanup-temp-files` | `{}` | repeatable | 3 | Removes worker temp folders left behind by crashes. |
+| `cleanup-temp-files` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Removes the work folders `{WORKER_TEMP_DIR}/builds/*` untouched for 6 hours, unless their build is `QUEUED`, `SCANNING` or `PROCESSING`; folders of unknown builds, or not named by a build id, go too. Cleans the temp folder of the worker that runs it. |
 
 ## 5. Scheduled (repeatable) jobs
 
@@ -150,8 +153,9 @@ Registered once at worker start by `common/scheduler.ts`. Times are UTC and conf
 | `compute-trending` | Every 30 minutes |
 | `rollup-daily-statistics` (today so far) | Every hour |
 | `rollup-daily-statistics` (yesterday, final) | Daily at 00:20 |
-| `cleanup-upload-sessions` | Every hour |
-| `cleanup-temp-files` | Every hour |
+| `requeue-stuck-builds` | Every 5 minutes |
+| `cleanup-upload-sessions` | Every hour, at :15 |
+| `cleanup-temp-files` | Every hour, at :45 |
 | `cleanup-expired-sessions` | Daily at 03:00 |
 | `purge-inactive-builds` | Daily at 03:30 |
 | `purge-soft-deleted` | Daily at 04:00 |
@@ -178,8 +182,10 @@ Rules for repeatable jobs:
 - A job that depends on a database change is added **after** the transaction commits. Because every job
   checks state first, a job that arrives for a record that is not ready simply ends.
 - If Redis is down, the API request that needed the job fails with `503`, except for analytics events, which
-  are dropped and counted, and `process-build`, whose build waits `QUEUED` for the stuck-build sweep
-  (P2-BE-23).
+  are dropped and counted; `process-build`, whose build waits `QUEUED` for the stuck-build sweep
+  (`requeue-stuck-builds`); and `apply-build-headers`, which is logged (saving the runtime configuration
+  again queues it). A build delete answers `503` after the commit: the build stays deleted, and deleting
+  again or the next daily purge queues `delete-build-files`.
 - **Running the same work again.** BullMQ keeps a finished job under its stable id (completed for 24 hours,
   failed for 14 days) and ignores a new job with that id. To run it again (a build retry), pass
   `replaceFinished: true`: a completed or failed job with the id is removed first; a waiting or running one

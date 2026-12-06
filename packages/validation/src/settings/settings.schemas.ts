@@ -133,6 +133,13 @@ export const GamesSettingsSchema = z.strictObject({
     .refine((domains) => new Set(domains).size === domains.length, {
       message: 'Each domain may appear once.',
     }),
+  /**
+   * Build retention (kyp/backend/database-design.md section 14): each game keeps the files of its newest
+   * `keptInactiveBuilds` ready builds besides the active one. Older ones lose their files once they are
+   * at least `inactiveBuildMinAgeDays` old. The active build is never deleted.
+   */
+  keptInactiveBuilds: z.number().int().min(1).max(50),
+  inactiveBuildMinAgeDays: z.number().int().min(0).max(365),
 });
 
 export const SETTINGS_GROUPS = {
@@ -209,7 +216,7 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     sessionLifetimeHours: 24,
   },
   // Admins add the domains of the sites whose games they may embed (game-pipeline.md section 12).
-  games: { trustedExternalDomains: [] },
+  games: { trustedExternalDomains: [], keptInactiveBuilds: 5, inactiveBuildMinAgeDays: 7 },
 };
 
 /**

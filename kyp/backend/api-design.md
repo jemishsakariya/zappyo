@@ -170,11 +170,13 @@ Admin:
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/cancel` | `builds.upload` | A `QUEUED` build ends `FAILED` / `CANCELLED` at once; a `SCANNING` or `PROCESSING` one gets `isCancelRequested`, and the worker ends it at its next check. An ended build gets `409 INVALID_STATE_TRANSITION`. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/preview-token` | `games.preview` | A private preview URL for a `READY` build: `{ url, expiresAt }`, with the token as the first path segment on `preview-{gameKey}.<GAME_DOMAIN>`, valid for 15 minutes. A build that is not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`. Not audit-logged: it changes nothing. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/activate` | `builds.activate` | Make this build the active one (new version or rollback): `{ gameId, activeBuildId, previousBuildId }`. Runs under the game's row lock, so two activations run one after the other. A build that is not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`; a build of another game `404`. The build that is already active answers `200` and changes nothing. | 2 |
-| DELETE | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.delete` | Delete an inactive build and its files. | 2 |
+| DELETE | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.delete` | Delete an inactive build's files; the version stays in the history with `filesDeletedAt` set, so preview, activate and retry refuse it at once. Runs under the game's row lock, like activate. The live build, or one `QUEUED`, `SCANNING` or `PROCESSING`, gets `409 INVALID_STATE_TRANSITION` (cancel it first); a build of another game `404`. Queues `delete-build-files` after the commit; if the queue cannot be reached the build stays deleted and the answer is `503 SERVICE_UNAVAILABLE` (deleting again, or the next daily purge, queues it). Deleting a build already deleted queues the job again and audits nothing. `204`, audit `game_builds.deleted`. | 2 |
 | GET | `/internal/preview-check` | internal | Called by the proxy for each preview request. Checks the preview token. `204` with the per-game headers, or `403`. | 2 |
 | GET | `/internal/game-origin-check` | internal | Called by the proxy for HTML documents on the game domain. Says whether the game may be served and which per-game headers to add. `204` or `403`. | 2 |
 | POST | `/internal/publish-scheduled` | internal | Called by the worker every minute: publishes the scheduled games whose time has come ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). `200` with `{ published, skipped }`, or `403`. | 2 |
 | POST | `/internal/external-url-checks` | internal | Called by the worker's daily `check-external-urls`: queues one `check-external-url` job per published external game with an address. `200` with `{ queued }`, or `403`. | 2 |
+| POST | `/internal/purge-inactive-builds` | internal | Called by the worker's daily `purge-inactive-builds`: deletes, with the rules of the admin's delete, the `READY` inactive builds beyond the newest `keptInactiveBuilds` of each game that are at least `inactiveBuildMinAgeDays` old (games in the bin are left alone), and queues `delete-build-files` again for every build deleted in the last two days. `200` with `{ deleted }`, or `403`. | 2 |
+| POST | `/internal/requeue-stuck-builds` | internal | Called by the worker's `requeue-stuck-builds` every 5 minutes: queues `process-build` again for every build still `QUEUED` 5 minutes after its last change (a waiting or running job is kept). `200` with `{ requeued }`, or `403`. | 2 |
 | POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
 
 ## categories
@@ -487,7 +489,9 @@ Phase 1 ships the settings engine with the `general`, `branding` and `maintenanc
 `uploads` (P2-BE-05: archive, extracted, file-count, single-file, compression-ratio and media limits, and the
 session lifetime) and `games` (P2-BE-22: `trustedExternalDomains`, the trusted external domains list: up to
 200 domain names, lowercased, each once, no scheme, path, wildcard or IP address; a domain also covers its
-subdomains; empty by default, so no external URL passes until an admin adds its domain). Other groups are added by the phase that needs them. Phase 7 completes the list.
+subdomains; empty by default, so no external URL passes until an admin adds its domain; and, from
+P2-BE-23, the build retention: `keptInactiveBuilds`, 1–50, default 5, and `inactiveBuildMinAgeDays`, 0–365,
+default 7). Other groups are added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 
@@ -538,7 +542,8 @@ The two proxy checks are built (P2-BE-19). They follow the contract in
   included, gets `403`, never `400`, because any other answer makes the proxy fail closed with `503`.
 - They are not in the API document, and no session, CSRF check or rate limit applies to them.
 
-`POST /internal/publish-scheduled` (P2-BE-21) and the two `/internal/external-url-checks` routes (P2-BE-22)
-follow the same rules: the secret first (`403` without it), outside `/v1/`, hidden from the API document,
-`Cache-Control: no-store`. The worker's `publish-scheduled-content`, `check-external-urls` and
-`check-external-url` jobs call them ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
+`POST /internal/publish-scheduled` (P2-BE-21), the two `/internal/external-url-checks` routes (P2-BE-22) and
+`POST /internal/purge-inactive-builds` and `/internal/requeue-stuck-builds` (P2-BE-23) follow the same
+rules: the secret first (`403` without it), outside `/v1/`, hidden from the API document,
+`Cache-Control: no-store`. The worker's `publish-scheduled-content`, `check-external-urls`,
+`check-external-url`, `purge-inactive-builds` and `requeue-stuck-builds` jobs call them ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).

@@ -43,8 +43,11 @@ to build next. Code and `kyp` must always tell the same story.
 > met, by the button or at its scheduled time, and its pages follow each change at once (P2-BE-21). A game
 > can also be another site's page: its address is checked at once and every day (secure address, trusted
 > domain, a real web page that allows being embedded), without ever reaching our own network, and it can be
-> published only while the check passes (P2-BE-22). Next are the cleanup jobs (P2-BE-23), then the rest of
-> the backend, website and admin steps.
+> published only while the check passes (P2-BE-22). Storage no longer grows on its own: an admin can delete an
+> old version (never the live one), old versions are removed daily beyond the number kept, abandoned uploads
+> and leftover temp folders are cleaned up every hour, a build whose job was lost is queued again, and
+> turning cross-origin isolation on or off rewrites the stored headers of every build (P2-BE-23). Next are
+> bulk actions and manual order (P2-BE-24), then the rest of the backend, website and admin steps.
 
 ---
 

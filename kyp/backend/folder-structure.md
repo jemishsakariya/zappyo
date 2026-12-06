@@ -94,7 +94,7 @@ modules/games/
 | File | Job | May call |
 |---|---|---|
 | `*.routes.ts` / `*.admin-routes.ts` | HTTP only: path, method, schemas, permission, status code | The module's service |
-| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first with `isInternalCaller` (`common/http/internal-caller.ts`); hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19; `games.internal-routes.ts`, P2-BE-21 and P2-BE-22) | The module's service |
+| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first with `isInternalCaller` (`common/http/internal-caller.ts`); hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19; `games.internal-routes.ts`, P2-BE-21 and P2-BE-22; `game-builds.internal-routes.ts`, P2-BE-23) | The module's service |
 | `*.service.ts` | Business rules and state changes | Its own repository, other modules' **services**, `common/` helpers, `@zappyo/storage`, queue producers |
 | `*.repository.ts` | Queries | Prisma only |
 | `*.mapper.ts` | Shape conversion | Nothing |
@@ -130,9 +130,10 @@ apps/worker/
 │   │   ├── zip-safety/                     ZIP checks before extracting (archive-check.ts; path rules from @zappyo/validation)
 │   │   ├── engine-detection/               detectors/ (one file per engine), registry.ts, detect-engine.ts, unsupported-build.ts
 │   │   ├── content-headers/                content-types.ts (MIME map), precompressed.ts (Content-Encoding), game-file-headers.ts
-│   │   ├── apply-build-headers.job.ts
+│   │   ├── build-headers.ts                Rewrites a stored build's headers from its manifest (apply-build-headers, FINALIZE)
+│   │   ├── apply-build-headers.job.ts      After a runtime config save: the stored headers follow the isolation setting
 │   │   ├── disable-game-origin.job.ts      After an emergency disable: purges the game's HTML from the CDN
-│   │   ├── delete-build-files.job.ts
+│   │   ├── delete-build-files.job.ts       Deletes a deleted build's files, manifest and upload; never the live build's
 │   │   └── check-external-url.job.ts       Asks the API to check one external game URL again (BE-0010)
 │   │
 │   ├── security-scanning/
@@ -158,9 +159,11 @@ apps/worker/
 │       ├── publish-scheduled-content.job.ts   Asks the API to publish what is due (BE-0010)
 │       ├── check-external-urls.job.ts          Daily: asks the API to queue the external URL rechecks (BE-0010)
 │       ├── revalidate-web-cache.job.ts
-│       ├── cleanup-upload-sessions.job.ts
+│       ├── cleanup-upload-sessions.job.ts     Expires open uploads, deletes quarantine folders nothing will read
 │       ├── cleanup-expired-sessions.job.ts
-│       ├── purge-inactive-builds.job.ts
+│       ├── cleanup-temp-files.job.ts          Removes work folders a crash left behind
+│       ├── purge-inactive-builds.job.ts       Daily: asks the API to delete builds beyond the retention (BE-0010)
+│       ├── requeue-stuck-builds.job.ts        Every 5 minutes: asks the API to queue builds left QUEUED (BE-0010)
 │       └── purge-old-analytics-events.job.ts
 │
 ├── test/

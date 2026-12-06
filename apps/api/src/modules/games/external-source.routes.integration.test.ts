@@ -41,7 +41,9 @@ const SourceBody = dataOf(ExternalSourceSchema);
 const CheckBody = dataOf(PublishCheckSchema);
 const RecheckBody = dataOf(ExternalRecheckResultSchema);
 const QueuedBody = dataOf(QueuedExternalChecksSchema);
-const SettingsGroupBody = dataOf(z.object({ updatedAt: z.string().nullable() }));
+const SettingsGroupBody = dataOf(
+  z.object({ updatedAt: z.string().nullable(), values: z.record(z.string(), z.unknown()) }),
+);
 
 /** What the local site answers on each path. A test can change a path's answer with `answers.set`. */
 type Answer = (response: ServerResponse) => void;
@@ -115,13 +117,13 @@ beforeAll(async () => {
     cookies: admin.cookies,
   });
   expect(current.statusCode, current.body).toBe(200);
-  const { updatedAt } = SettingsGroupBody.parse(current.json()).data;
+  const { updatedAt, values } = SettingsGroupBody.parse(current.json()).data;
   const saved = await testApp.app.inject({
     method: 'PUT',
     url: '/v1/admin/settings/games',
     cookies: admin.cookies,
     headers: admin.writeHeaders,
-    payload: { values: { trustedExternalDomains: ['Games.test'] }, updatedAt },
+    payload: { values: { ...values, trustedExternalDomains: ['Games.test'] }, updatedAt },
   });
   expect(saved.statusCode, saved.body).toBe(200);
 });

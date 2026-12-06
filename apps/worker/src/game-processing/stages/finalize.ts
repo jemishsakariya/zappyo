@@ -3,20 +3,22 @@
  * checksum and headers, at `manifests/{buildId}.json` in the games bucket. Never served; used to check a
  * copy of the bucket and to delete a build's files.
  */
-import { storageKeys, type Storage } from '@zappyo/storage';
+import { StorageError, storageKeys, type Storage } from '@zappyo/storage';
+import { z } from 'zod';
 
-import type { StoredFile } from '../work-folder.js';
+import { StoredFileSchema, type StoredFile } from '../work-folder.js';
 
-export interface BuildManifest {
-  buildId: string;
-  gameId: string;
-  gameKey: string;
-  entryPoint: string;
-  createdAt: string;
-  fileCount: number;
-  totalSizeBytes: number;
-  files: StoredFile[];
-}
+const BuildManifestSchema = z.object({
+  buildId: z.string(),
+  gameId: z.string(),
+  gameKey: z.string(),
+  entryPoint: z.string(),
+  createdAt: z.string(),
+  fileCount: z.number().int().min(0),
+  totalSizeBytes: z.number().int().min(0),
+  files: z.array(StoredFileSchema),
+});
+export type BuildManifest = z.infer<typeof BuildManifestSchema>;
 
 export function manifestOf(
   build: { buildId: string; gameId: string; gameKey: string; entryPoint: string },
@@ -39,4 +41,24 @@ export async function writeManifest(storage: Storage, manifest: BuildManifest): 
     JSON.stringify(manifest),
     { contentType: 'application/json', cacheControl: 'no-store' },
   );
+}
+
+/** The manifest of a build, or `null` when it is missing. Throws if it cannot be read or understood. */
+export async function readManifest(
+  storage: Storage,
+  buildId: string,
+): Promise<BuildManifest | null> {
+  const chunks: Buffer[] = [];
+  try {
+    const stream = await storage.getObjectStream('games', storageKeys.buildManifest(buildId));
+    for await (const chunk of stream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    }
+  } catch (error) {
+    if (error instanceof StorageError && error.code === 'NOT_FOUND') {
+      return null;
+    }
+    throw error;
+  }
+  return BuildManifestSchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
 }

@@ -96,6 +96,34 @@ describe('internal API client', () => {
     expect(seen[1]?.url).toBe('/internal/external-url-checks/..%2Fpublish-scheduled');
   });
 
+  it('asks the API to purge inactive builds', async () => {
+    const purge = await fakeApi(200, { data: { deleted: [GAME_ID] } });
+    expect(
+      await createInternalApi({ baseUrl: purge.baseUrl, secret: SECRET }).purgeInactiveBuilds(
+        new AbortController().signal,
+      ),
+    ).toEqual({ deleted: [GAME_ID] });
+    expect(purge.seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/internal/purge-inactive-builds',
+      headers: { 'x-internal-secret': SECRET },
+    });
+  });
+
+  it('asks the API to requeue stuck builds', async () => {
+    const requeue = await fakeApi(200, { data: { requeued: [] } });
+    expect(
+      await createInternalApi({ baseUrl: requeue.baseUrl, secret: SECRET }).requeueStuckBuilds(
+        new AbortController().signal,
+      ),
+    ).toEqual({ requeued: [] });
+    expect(requeue.seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/internal/requeue-stuck-builds',
+      headers: { 'x-internal-secret': SECRET },
+    });
+  });
+
   it('fails on a refusal or an answer of the wrong shape, so the job is retried', async () => {
     const refused = await fakeApi(403, { error: { code: 'FORBIDDEN' } });
     await expect(

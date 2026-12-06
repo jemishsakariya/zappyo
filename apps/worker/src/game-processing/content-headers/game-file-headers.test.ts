@@ -8,7 +8,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { UNKNOWN_CONTENT_TYPE, extensionOf, hasKnownContentType } from './content-types.js';
-import { HTML_CACHE, IMMUTABLE_CACHE, gameFileHeaders } from './game-file-headers.js';
+import {
+  HTML_CACHE,
+  IMMUTABLE_CACHE,
+  gameFileHeaders,
+  storedFileHeaders,
+} from './game-file-headers.js';
 import {
   FIRST_BYTES_LENGTH,
   needsFirstBytes,
@@ -120,6 +125,42 @@ describe('gameFileHeaders, the rows of game-pipeline.md section 10', () => {
 
   it('refuses to guess a .unityweb file without its first bytes', () => {
     expect(() => gameFileHeaders('Build/web.wasm.unityweb', PLAIN)).toThrow(/first bytes/u);
+  });
+});
+
+describe('storedFileHeaders (apply-build-headers, from the manifest)', () => {
+  it('gives a stored file the same headers STORE gave it, for either isolation setting', () => {
+    const unityweb = { path: 'Build/web.wasm.unityweb', firstBytes: gzipSync(WASM) };
+    for (const crossOriginIsolated of [false, true]) {
+      for (const file of [{ path: 'index.html' }, { path: 'Build/game.wasm.br' }, unityweb]) {
+        const atStore = gameFileHeaders(file.path, {
+          crossOriginIsolated,
+          ...('firstBytes' in file ? { firstBytes: file.firstBytes } : {}),
+        });
+        const fromManifest = storedFileHeaders(
+          { contentType: atStore.contentType, contentEncoding: atStore.contentEncoding ?? null },
+          crossOriginIsolated,
+        );
+        expect(fromManifest, file.path).toEqual(atStore);
+      }
+    }
+  });
+
+  it('keeps HTML short-lived and marks encoded files no-transform', () => {
+    expect(storedFileHeaders({ contentType: 'text/html', contentEncoding: null }, true)).toEqual({
+      contentType: 'text/html',
+      contentEncoding: undefined,
+      cacheControl: HTML_CACHE,
+      metadata: { isolation: 'on' },
+    });
+    expect(
+      storedFileHeaders({ contentType: 'application/wasm', contentEncoding: 'br' }, false),
+    ).toEqual({
+      contentType: 'application/wasm',
+      contentEncoding: 'br',
+      cacheControl: PRECOMPRESSED_CACHE,
+      metadata: {},
+    });
   });
 });
 

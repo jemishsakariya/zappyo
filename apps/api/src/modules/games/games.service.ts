@@ -23,6 +23,8 @@
  *   goes back to `DRAFT`, with an audit entry that says why.
  * - Every change to the status, `isDisabled`, `deletedAt` or the runtime configuration clears the game's
  *   cached game-origin answer after the commit, so its pages follow at once.
+ * - Every save of the runtime configuration queues `apply-build-headers` for each build with files, which
+ *   brings the stored headers in line with the isolation setting (P2-BE-23).
  */
 import {
   isUniqueConstraintError,
@@ -34,6 +36,7 @@ import type { PublicUrls } from '@zappyo/storage';
 import type { Logger } from 'pino';
 import { createSlug } from '@zappyo/utilities';
 import {
+  APPLY_BUILD_HEADERS,
   DISABLE_GAME_ORIGIN,
   GAME_SORT_FIELDS,
   MULTI_ASSET_GAME_MEDIA_ROLES,
@@ -398,6 +401,26 @@ export function createGamesService({
     return findMissingPublishRequirements(publishFactsOf(game, hasRuntimeConfig));
   }
 
+  /**
+   * Queues `apply-build-headers` for each build with files after every save of the runtime configuration:
+   * the stored files carry the isolation setting (kyp/backend/game-pipeline.md section 14). The job only
+   * reads the headers of files that already match, so a save that changed nothing costs little. The setting
+   * is saved either way; a job that could not be queued is logged, and saving again queues it.
+   */
+  async function queueHeaderRewrites(buildIds: readonly string[], context: RequestContext) {
+    for (const buildId of buildIds) {
+      try {
+        await jobs.enqueue(
+          APPLY_BUILD_HEADERS,
+          { buildId },
+          { requestId: context.requestId, replaceFinished: true },
+        );
+      } catch (error) {
+        logger.error({ err: error, buildId }, 'apply-build-headers could not be queued');
+      }
+    }
+  }
+
   /** Locks the game row for the rest of the transaction and loads it. */
   async function lockAndLoad(transaction: Transaction, gameId: string): Promise<GameRow> {
     if (!(await repository.lock(transaction, gameId))) {
@@ -726,7 +749,8 @@ export function createGamesService({
 
     async remove(actor, gameId, context) {
       const gameKey = await runInTransaction(database, async (transaction) => {
-        const game = await loadGame(transaction, gameId);
+        // The lock orders this with activate, publish and the build routes, which take it too.
+        const game = await lockAndLoad(transaction, gameId);
         await repository.softDelete(transaction, gameId, clock.now());
         if (game.status === 'PUBLISHED') {
           await repository.recountCatalogue(
@@ -944,7 +968,7 @@ export function createGamesService({
     },
 
     async putRuntimeConfig(actor, gameId, { updatedAt, ...values }, context) {
-      const { gameKey, config } = await runInTransaction(database, async (transaction) => {
+      const { gameKey, config, rewrite } = await runInTransaction(database, async (transaction) => {
         const { gameKey: key } = await lockAndLoad(transaction, gameId);
         const current = await repository.findRuntimeConfig(transaction, gameId);
         const loadedAt = current === null ? null : current.updatedAt.toISOString();
@@ -980,10 +1004,15 @@ export function createGamesService({
           },
           transaction,
         );
-        return { gameKey: key, config: after };
+        return {
+          gameKey: key,
+          config: after,
+          rewrite: await repository.findBuildsWithFiles(transaction, gameId),
+        };
       });
       // The game's headers come from this configuration.
       await refreshGameOrigin(gameKey);
+      await queueHeaderRewrites(rewrite, context);
       return config;
     },
 

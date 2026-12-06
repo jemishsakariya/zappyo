@@ -8,7 +8,7 @@
  * - The entry point can be changed while the build waits (`QUEUED`) or after it `FAILED`; it is used by
  *   the next run. The engine override can also be changed on a `READY` build: detection is advisory. When
  *   the build is the active one, the game's engine follows. The version note can always be changed.
- * - Retry: only a `FAILED` build, and only while its upload is still in quarantine. The build goes back to
+ * - Retry: only a `FAILED` build that was not deleted, and only while its upload is still in quarantine. The build goes back to
  *   `QUEUED` and `process-build` is added again, replacing the finished job that holds its stable id.
  *   `REJECTED` is final.
  * - Cancel: a `QUEUED` build ends `FAILED` / `CANCELLED` at once (a job that starts later finds it ended
@@ -23,10 +23,25 @@
  * - Preview: only a `READY` build whose files still exist. The URL carries a signed token for 15 minutes
  *   (preview-token.ts); the proxy asks `/internal/preview-check` for every file (origin-check.service.ts).
  *   Issuing one changes nothing, so it is not audit-logged.
+ * - Delete (P2-BE-23): under the same game row lock as activate, so a build cannot be activated while it
+ *   is deleted, or the reverse. Never the active build, nor one that is waiting or being processed (cancel
+ *   it first). `files_deleted_at` is set in the transaction, so preview and activate refuse the build at
+ *   once; the row stays for the version history. `delete-build-files` removes the files after the commit.
+ *   Deleting a build whose files are already deleted only queues the job again, in case an earlier run
+ *   did not finish.
+ * - Retention (`purgeInactive`, started daily by the worker, BE-0010): the same delete, with no admin, for
+ *   ready builds beyond the newest `keptInactiveBuilds` of each game that are at least
+ *   `inactiveBuildMinAgeDays` old (settings group `games`). Games in the bin are left alone. Each run also
+ *   queues the file delete again for every build deleted in the last two days, so a job the queue
+ *   refused is not lost.
+ * - Stuck builds (`requeueStuck`, every 5 minutes): a build still `QUEUED` 5 minutes after its last change
+ *   probably has no job, because Redis could not be reached when it was queued; `process-build` is added
+ *   again. A job that is still waiting or running is kept, so nothing is processed twice.
  */
 import { runInTransaction, type DatabaseClient } from '@zappyo/database';
 import { StorageError, type PublicUrls, type Storage } from '@zappyo/storage';
 import {
+  DELETE_BUILD_FILES,
   PROCESS_BUILD,
   type AdminBuild,
   type ActivateBuildResult,
@@ -34,6 +49,8 @@ import {
   type BuildStatus,
   type PaginationQuery,
   type PreviewToken,
+  type PurgedBuilds,
+  type RequeuedBuilds,
   type UpdateBuildBody,
 } from '@zappyo/validation';
 import type { Logger } from 'pino';
@@ -86,6 +103,23 @@ export interface GameBuildsService {
   ): Promise<ActivateBuildResult>;
   /** A private preview URL for a `READY` build, valid for 15 minutes. */
   createPreview(actor: AdminSessionContext, gameId: string, buildId: string): Promise<PreviewToken>;
+  /** Deletes an inactive build's files; the row stays in the version history. */
+  remove(
+    actor: AdminSessionContext,
+    gameId: string,
+    buildId: string,
+    context: RequestContext,
+  ): Promise<void>;
+  /** Deletes the files of old inactive builds beyond the retention setting (the worker, daily). */
+  purgeInactive(context: RequestContext): Promise<PurgedBuilds>;
+  /** Queues `process-build` again for builds left waiting without a job (the worker, every 5 minutes). */
+  requeueStuck(context: RequestContext): Promise<RequeuedBuilds>;
+}
+
+/** The `games` settings that say which inactive builds keep their files. */
+export interface BuildRetention {
+  keptInactiveBuilds: number;
+  inactiveBuildMinAgeDays: number;
 }
 
 export interface GameBuildsServiceDependencies {
@@ -99,12 +133,23 @@ export interface GameBuildsServiceDependencies {
   previewTokens: PreviewTokens;
   cache: Cache;
   clock: Clock;
+  /** Read for every purge, so a changed setting applies at the next run. */
+  readRetention: () => Promise<BuildRetention>;
 }
 
 const GAME_NOT_FOUND = 'This game does not exist.';
 const BUILD_NOT_FOUND = 'This build does not exist.';
 const STALE_MESSAGE = 'Someone else changed this build. Reload and try again.';
 const CANCEL_MESSAGE = 'An admin cancelled the build.';
+
+const DAY_MS = 86_400_000;
+const STUCK_AFTER_MS = 5 * 60_000;
+/** At most this many builds per run; the next run continues. */
+const PURGE_BATCH = 200;
+/** Builds deleted this recently get their `delete-build-files` job again at each purge. */
+const REQUEUE_DELETED_WITHIN_MS = 2 * DAY_MS;
+const REQUEUE_BATCH = 100;
+const NOT_DELETABLE: readonly BuildStatus[] = ['QUEUED', 'SCANNING', 'PROCESSING'];
 
 const ENTRY_POINT_EDITABLE: readonly BuildStatus[] = ['QUEUED', 'FAILED'];
 const ENGINE_EDITABLE: readonly BuildStatus[] = ['QUEUED', 'FAILED', 'READY'];
@@ -134,6 +179,7 @@ export function createGameBuildsService({
   previewTokens,
   cache,
   clock,
+  readRetention,
 }: GameBuildsServiceDependencies): GameBuildsService {
   async function requireGame(client: Database, gameId: string): Promise<void> {
     if (!(await repository.gameExists(client, gameId))) {
@@ -168,6 +214,77 @@ export function createGameBuildsService({
         );
       }
       throw error;
+    }
+  }
+
+  /**
+   * Starts the deletion of a build's files under the game row lock and records it. `adminUserId` is
+   * `null` for the retention purge. Returns whether this call started it (false: already deleted).
+   */
+  async function startDeletion(
+    adminUserId: string | null,
+    gameId: string,
+    buildId: string,
+    context: RequestContext,
+  ): Promise<boolean> {
+    return runInTransaction(database, async (transaction) => {
+      const game = await repository.lockGame(transaction, gameId);
+      if (game === null) {
+        throw new NotFoundError('NOT_FOUND', GAME_NOT_FOUND);
+      }
+      const build = await repository.findById(transaction, gameId, buildId);
+      if (build === null) {
+        throw new NotFoundError('NOT_FOUND', BUILD_NOT_FOUND);
+      }
+      if (game.activeBuildId === buildId) {
+        throw invalidState('The live build cannot be deleted. Make another version live first.');
+      }
+      if (NOT_DELETABLE.includes(build.status)) {
+        throw invalidState(
+          'A build that is waiting or being processed cannot be deleted. Cancel it first.',
+        );
+      }
+      if (!(await repository.markFilesDeleted(transaction, buildId, clock.now()))) {
+        return false;
+      }
+      await audit.record(
+        {
+          adminUserId,
+          action: 'game_builds.deleted',
+          entityType: 'game_build',
+          entityId: buildId,
+          summary:
+            adminUserId === null
+              ? `Deleted the files of version ${String(build.versionNumber)} (retention)`
+              : `Deleted version ${String(build.versionNumber)}`,
+          details: {
+            gameId,
+            versionNumber: build.versionNumber,
+            status: build.status,
+            reason: adminUserId === null ? 'retention' : 'admin',
+          },
+          context,
+        },
+        transaction,
+      );
+      return true;
+    });
+  }
+
+  /** Queues `delete-build-files`. The queue being down becomes `503`: deleting again queues it. */
+  async function queueFileDeletion(buildId: string, context: RequestContext): Promise<void> {
+    try {
+      await jobs.enqueue(
+        DELETE_BUILD_FILES,
+        { buildId },
+        { requestId: context.requestId, replaceFinished: true },
+      );
+    } catch (error) {
+      logger.error({ err: error, buildId }, 'delete-build-files could not be queued');
+      throw new ServiceUnavailableError(
+        'SERVICE_UNAVAILABLE',
+        'The build is deleted, but its files could not be queued for removal. Delete it again in a moment.',
+      );
     }
   }
 
@@ -239,6 +356,9 @@ export function createGameBuildsService({
       }
       if (build.status !== 'FAILED') {
         throw invalidState('Only a failed build can be retried.');
+      }
+      if (build.filesDeletedAt !== null) {
+        throw invalidState('This build was deleted, so it cannot be retried. Upload it again.');
       }
       if (build.uploadSessionId === null || !(await uploadIsKept(build.uploadSessionId))) {
         throw invalidState(
@@ -382,6 +502,73 @@ export function createGameBuildsService({
         url: publicUrls.gamePreview(gameKey, buildId, build.entryPoint, issued.token),
         expiresAt: new Date(issued.expiresAt * 1000).toISOString(),
       };
+    },
+
+    async remove(actor, gameId, buildId, context) {
+      await startDeletion(actor.adminUserId, gameId, buildId, context);
+      // Also when the files were already marked deleted: an earlier job may not have finished. If the
+      // queue cannot be reached the answer is 503; deleting again, or the next daily purge, queues it.
+      await queueFileDeletion(buildId, context);
+    },
+
+    async purgeInactive(context) {
+      const { keptInactiveBuilds, inactiveBuildMinAgeDays } = await readRetention();
+      const createdBefore = new Date(clock.now().getTime() - inactiveBuildMinAgeDays * DAY_MS);
+      const candidates = await repository.findPurgeCandidates(database, {
+        keep: keptInactiveBuilds,
+        createdBefore,
+        limit: PURGE_BATCH,
+      });
+      const deleted: string[] = [];
+      for (const candidate of candidates) {
+        try {
+          if (!(await startDeletion(null, candidate.gameId, candidate.id, context))) {
+            continue;
+          }
+        } catch (error) {
+          // The build changed since the query (activated, or its game binned): it keeps its files.
+          if (error instanceof ConflictError || error instanceof NotFoundError) {
+            logger.info(
+              { buildId: candidate.id, reason: error.message },
+              'build kept by the purge',
+            );
+            continue;
+          }
+          throw error;
+        }
+        deleted.push(candidate.id);
+      }
+      // Every build deleted in the last two days gets its job again, the new ones included: a job that
+      // could not be queued, here or after an admin's delete, is not lost. Deleting files is safe to repeat.
+      const since = new Date(clock.now().getTime() - REQUEUE_DELETED_WITHIN_MS);
+      for (const buildId of await repository.findRecentlyDeleted(
+        database,
+        since,
+        PURGE_BATCH * 2,
+      )) {
+        try {
+          await queueFileDeletion(buildId, context);
+        } catch {
+          // Logged by queueFileDeletion; the next run queues it again.
+        }
+      }
+      return { deleted };
+    },
+
+    async requeueStuck(context) {
+      const unchangedSince = new Date(clock.now().getTime() - STUCK_AFTER_MS);
+      const buildIds = await repository.findStuckQueued(database, unchangedSince, REQUEUE_BATCH);
+      for (const buildId of buildIds) {
+        await jobs.enqueue(
+          PROCESS_BUILD,
+          { buildId },
+          { requestId: context.requestId, replaceFinished: true },
+        );
+      }
+      if (buildIds.length > 0) {
+        logger.warn({ buildIds }, 'queued builds without a job were queued again');
+      }
+      return { requeued: buildIds };
     },
   };
 }

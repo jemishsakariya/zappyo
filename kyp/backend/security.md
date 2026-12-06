@@ -187,7 +187,8 @@ never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.two_f
 the account changes `admin_users.*` (including `admin_users.invite_resent`) and `roles.*`, and from Phase 2
 the catalogue changes `categories.*` (created, updated, reordered, merged, deleted) and `tags.*` (created,
 updated, merged, deleted), `game_builds.*` (uploaded when an upload becomes a build, updated, retried, cancelled, activated with
-from → to), `media.*` (uploaded,
+from → to, deleted with the version and the reason: `admin`, or `retention` with no admin for the daily
+purge), `media.*` (uploaded,
 updated, deleted) and `games.*` (created, updated, deleted, restored, duplicated, media_updated,
 runtime_config_updated, and the publication changes submitted_for_review, published, scheduled,
 schedule_cancelled, unpublished, archived, with the status before and after; disabled and enabled, with the

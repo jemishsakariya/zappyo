@@ -205,8 +205,8 @@ counts every file.
 | Script heuristics | JavaScript (`.js`, `.mjs`, `.cjs`) and HTML (`.html`, `.htm`) are searched, including `.gz` and `.br` copies after decompressing, up to 32 MB each. Rules (`security-scanning/script-heuristics.ts`): `top-navigation`, `cookie-access`, `password-field` (HTML), `obfuscation` (decoded code run with `eval`, or 50+ obfuscator-style names), `external-script` (a host outside the game's network allowlist), all **advisory**: shown to the reviewer in `scan_result`. The "always block" list is `crypto-miner` (known in-browser miners and their pools); it rejects the build with `MALWARE_DETECTED`. |
 | Malware scan | ClamAV scans the extracted files. The client (`security-scanning/clamav-client.ts`) streams each file with `INSTREAM` and has three answers: clean, infected (with the signature), or not scanned. "Not scanned" is never clean: the daemon unreachable, silent or answering something unknown is retried (`SCAN_UNAVAILABLE` once the retries are used); a file over clamd's limits (it reports `Heuristics.Limits.Exceeded…` because `AlertExceedsMax` is on, or refuses the stream) cannot pass by retrying. clamd's limits are set above the upload settings' defaults; raising the settings above them makes such builds fail, never pass. |
 
-A `REJECTED` build keeps its reason and scan result. Its upload stays in quarantine for the retention period
-so an admin can investigate, then is deleted. It can never be activated.
+A `REJECTED` build keeps its reason and scan result, which say what was found. Its upload is deleted when it
+is rejected (section 14), so the unsafe files are not kept. It can never be activated.
 
 ## 7. Finding the entry point
 
@@ -382,8 +382,11 @@ Non-HTML files do not need this call. They are served straight from storage and 
 
 - It is a per-game option (`is_cross_origin_isolated`), never global.
 - When on, every file of the build is stored with `Cross-Origin-Resource-Policy` and
-  `Cross-Origin-Embedder-Policy` headers so workers can load. Changing the option later runs the
-  `apply-build-headers` job, which rewrites the stored headers.
+  `Cross-Origin-Embedder-Policy` headers so workers can load (stored as the `isolation: on` metadata, which
+  the proxy turns into those headers; section 10). Every save of the runtime configuration queues
+  `apply-build-headers` for each build with files, which rewrites the stored headers from the manifest to
+  match the option as it is when the job runs (P2-BE-23). A build still being processed is retried, and
+  `FINALIZE` reads the option again and rewrites what `STORE` wrote if it changed meanwhile.
 - Isolation also puts requirements on the **page that embeds the game** and usually conflicts with ad
   scripts. The website handles that page mode; see
   [../frontend/game-player.md](../frontend/game-player.md). The admin panel must warn that turning it on
@@ -511,11 +514,20 @@ Every change runs under a lock on the game row, so two publishes at once cannot 
 
 ### Removing builds
 
-- The active build cannot be deleted.
-- `DELETE …/builds/{buildId}` queues `delete-build-files`. The row stays, with `files_deleted_at`, so the
-  version history is complete.
-- The `purge-inactive-builds` job keeps the newest N inactive builds per game (default 5) and deletes older
-  ones. N and the minimum age are settings.
+Built in P2-BE-23.
+
+- The active build cannot be deleted, nor a build that is `QUEUED`, `SCANNING` or `PROCESSING` (cancel it
+  first). The API and the `delete-build-files` job both check.
+- `DELETE …/builds/{buildId}` takes the game's row lock, the same lock activate takes, so a build cannot be
+  activated while it is deleted, or the reverse. In that transaction it sets `files_deleted_at`, so preview,
+  activate and retry refuse the build at once, and records `game_builds.deleted`. After the commit it
+  queues `delete-build-files`, which deletes the build's prefix, its manifest and what is left of its upload
+  in quarantine. The row stays, so the version history is complete.
+- The daily `purge-inactive-builds` does the same delete, with no admin, for the `READY` inactive builds
+  beyond the newest `keptInactiveBuilds` of each game (default 5) that are at least
+  `inactiveBuildMinAgeDays` old (default 7), both in settings group `games`. Failed and rejected builds keep
+  no stored files, so they are not counted. Games in the bin are left alone. Each run also queues the file
+  delete again for every build deleted in the last two days, so a job the queue refused is not lost.
 
 ### Emergency disable
 
@@ -629,16 +641,17 @@ Every value is validated by a Zod schema. Unknown keys are refused.
 |---|---|
 | Storage, database or ClamAV temporarily down | The job throws and BullMQ retries with exponential backoff. The saved stage means no finished work is redone. |
 | All retries used | Build is `FAILED` with `error_code` and a readable `error_message`: `SCAN_UNAVAILABLE` (ClamAV), `STORAGE_UNAVAILABLE` (storage), `PROCESSING_TIMEOUT` (the 60-minute limit) or `PROCESSING_ERROR` (anything else, such as the database or a full disk). The job stays in the failed set and is logged at `error`. A worker shutting down is not a failure: the build stays where it was and the job runs again. |
-| Admin presses Retry | `POST …/retry` queues a `FAILED` build again while the quarantined upload still exists. Its work folder was deleted when it failed, so the job starts again at `DOWNLOAD` (resuming at the saved stage only helps a job BullMQ retries itself). |
+| Admin presses Retry | `POST …/retry` queues a `FAILED` build again while the quarantined upload still exists and the build was not deleted. Its work folder was deleted when it failed, so the job starts again at `DOWNLOAD` (resuming at the saved stage only helps a job BullMQ retries itself). |
 | Invalid ZIP, missing entry point, unsupported build | `FAILED` with a clear reason. No retry until the admin changes something. |
 | Unsafe content | `REJECTED`. Final. |
 | Admin cancels | `POST …/cancel` sets `cancel_requested`. The job checks it between stages and between file batches, cleans up, and marks the build `FAILED` with `error_code = CANCELLED`. |
 | Worker crashes mid-job | BullMQ marks the job stalled and runs it again. The job is idempotent. |
-| Interrupted upload | The session stays open. The browser resumes with the parts list. |
+| Interrupted upload | The session stays open until `expiresAt`. The browser resumes with the parts list. After that, `cleanup-upload-sessions` (hourly) aborts the multipart upload, deletes what arrived and marks the session `EXPIRED`. |
+| Build left `QUEUED` | The upload succeeded but its `process-build` job could not be added (Redis down). `requeue-stuck-builds` (every 5 minutes) queues it again once the build has been `QUEUED` for 5 minutes; a build that has a job keeps it. |
 | Two builds processed at once | Allowed. Each has its own temp folder and its own storage prefix. |
-| Temp files | The work folder is deleted when the build ends `READY`, `FAILED` or `REJECTED` (cancel included). A run of the job on a build that has already ended removes any work folder a stopped run left behind, and the quarantined upload of a `READY` or `REJECTED` build. A maintenance job (P2-BE-23) removes temp folders older than a few hours in case a crash skipped that step. |
+| Temp files | The work folder is deleted when the build ends `READY`, `FAILED` or `REJECTED` (cancel included). A run of the job on a build that has already ended removes any work folder a stopped run left behind, and the quarantined upload of a `READY` or `REJECTED` build. `cleanup-temp-files` (hourly) removes work folders untouched for 6 hours whose build is not waiting or being processed, in case a crash skipped that step. |
 | Partly stored build | Its prefix is deleted when the build ends `FAILED`, `REJECTED` or cancelled. |
-| Quarantined upload | Deleted when the build ends `READY` or `REJECTED`. Kept when it ends `FAILED`, so Retry can use it; the upload cleanup (P2-BE-23) removes it when the session expires. |
+| Quarantined upload | Deleted when the build ends `READY` or `REJECTED`. Kept when it ends `FAILED`, so Retry can use it; `cleanup-upload-sessions` removes it once the session is past `expiresAt` (`sessionLifetimeHours`), as it removes any quarantine folder whose session is gone, cancelled or expired. A deleted build's upload goes with its files. |
 
 Error codes used by builds: `INVALID_ARCHIVE`, `ARCHIVE_TOO_LARGE`, `TOO_MANY_FILES`, `ZIP_BOMB_SUSPECTED`,
 `UNSAFE_PATH`, `UNSAFE_FILE_TYPE`, `MALWARE_DETECTED`, `SCAN_UNAVAILABLE`, `ENTRY_POINT_NOT_FOUND`,

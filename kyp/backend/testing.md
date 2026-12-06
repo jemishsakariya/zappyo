@@ -52,6 +52,9 @@ What we **do** replace:
   producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage tests write under their own random `uploads/{uuid}/` prefix and delete it
   afterwards. `buildTestApp()` points storage at an address nobody listens on (`UNREACHABLE_STORAGE_ENV`); a
   test that needs the real Garage passes `inject('storageEnv')` as `environment`. Tests can run in parallel and in any order.
+  The buckets are shared by every file while each has its own database, so a test never runs a job that
+  sweeps a whole bucket: it would delete the files of other files' rows, which its database does not know.
+  `cleanup-upload-sessions` is tested in its parts, on the file's own sessions (P2-BE-23).
 - `buildTestApp()` captures the jobs the app adds in `testApp.jobs` (`{ name, payload }`), so a test checks
   what was queued without Redis queues; pass `jobs` to use another producer.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.

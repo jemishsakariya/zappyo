@@ -90,8 +90,9 @@ describe('settings groups', () => {
   });
 
   it('games: trusted domains are names, lowercased, each once', () => {
-    expect(SETTINGS_DEFAULTS.games).toEqual({ trustedExternalDomains: [] });
+    expect(SETTINGS_DEFAULTS.games.trustedExternalDomains).toEqual([]);
     const parsed = GamesSettingsSchema.parse({
+      ...SETTINGS_DEFAULTS.games,
       trustedExternalDomains: [' GameZop.com ', 'html5games.com', 'play.my-games.co.uk'],
     });
     expect(parsed.trustedExternalDomains).toEqual([
@@ -111,15 +112,47 @@ describe('settings groups', () => {
       '',
     ]) {
       expect(
-        GamesSettingsSchema.safeParse({ trustedExternalDomains: [domain] }).success,
+        GamesSettingsSchema.safeParse({
+          ...SETTINGS_DEFAULTS.games,
+          trustedExternalDomains: [domain],
+        }).success,
         domain,
       ).toBe(false);
     }
     expect(
-      GamesSettingsSchema.safeParse({ trustedExternalDomains: ['a.com', 'A.com'] }).success,
+      GamesSettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS.games,
+        trustedExternalDomains: ['a.com', 'A.com'],
+      }).success,
     ).toBe(false);
-    expect(GamesSettingsSchema.safeParse({ trustedExternalDomains: [], extra: 1 }).success).toBe(
+    expect(GamesSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.games, extra: 1 }).success).toBe(
       false,
     );
+  });
+
+  it('games: keeps 5 inactive builds for 7 days by default, at least one, whole numbers', () => {
+    expect(SETTINGS_DEFAULTS.games).toMatchObject({
+      keptInactiveBuilds: 5,
+      inactiveBuildMinAgeDays: 7,
+    });
+    for (const change of [
+      { keptInactiveBuilds: 0 },
+      { keptInactiveBuilds: 51 },
+      { keptInactiveBuilds: 2.5 },
+      { inactiveBuildMinAgeDays: -1 },
+      { inactiveBuildMinAgeDays: 366 },
+    ]) {
+      expect(
+        GamesSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.games, ...change }).success,
+        JSON.stringify(change),
+      ).toBe(false);
+    }
+    expect(
+      GamesSettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS.games,
+        keptInactiveBuilds: 1,
+        inactiveBuildMinAgeDays: 0,
+      }).success,
+    ).toBe(true);
   });
 });

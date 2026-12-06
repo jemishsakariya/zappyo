@@ -57,6 +57,8 @@ export function unusedInternalApi(): InternalApi {
     publishScheduled: () => Promise.reject(new Error('This test does not call the API.')),
     queueExternalChecks: () => Promise.reject(new Error('This test does not call the API.')),
     checkExternalUrl: () => Promise.reject(new Error('This test does not call the API.')),
+    purgeInactiveBuilds: () => Promise.reject(new Error('This test does not call the API.')),
+    requeueStuckBuilds: () => Promise.reject(new Error('This test does not call the API.')),
   };
 }
 

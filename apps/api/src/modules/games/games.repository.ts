@@ -288,6 +288,8 @@ export interface GamesRepository {
     links: readonly GameMediaLink[],
   ): Promise<void>;
   findRuntimeConfig(database: Database, gameId: string): Promise<RuntimeConfigRow | null>;
+  /** The game's builds that have stored files now or will have: ready, or waiting or being processed. */
+  findBuildsWithFiles(database: Database, gameId: string): Promise<string[]>;
   createRuntimeConfig(
     transaction: Transaction,
     gameId: string,
@@ -531,6 +533,19 @@ export function createGamesRepository(): GamesRepository {
 
     async findRuntimeConfig(database, gameId) {
       return findRuntimeRow(database, gameId);
+    },
+
+    async findBuildsWithFiles(database, gameId) {
+      const builds = await database.gameBuild.findMany({
+        where: {
+          gameId,
+          status: { in: ['READY', 'QUEUED', 'SCANNING', 'PROCESSING'] },
+          filesDeletedAt: null,
+        },
+        select: { id: true },
+        orderBy: { versionNumber: 'desc' },
+      });
+      return builds.map((build) => build.id);
     },
 
     async createRuntimeConfig(transaction, gameId, fields) {
