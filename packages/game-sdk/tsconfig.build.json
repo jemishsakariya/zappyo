@@ -1,6 +1,7 @@
 {
   "extends": "@zappyo/config/tsconfig/library.json",
   "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
     "rootDir": "src",
     "outDir": "dist",
     "types": [],

@@ -60,7 +60,8 @@ panel can reuse the same player for build preview.
     progress requests to `PROGRESS`; lifecycle messages need none. `knownCapabilities` skips capabilities
     this SDK does not know, so a newer host does not break an older SDK. Unknown payload fields are
     removed, not refused, for the same reason. The `host_init` session id travels in the envelope, not the
-    payload (game-player.md section 10).
+    payload (game-player.md section 10). The package compiles with the `DOM` library, as it runs in
+    browsers (added after the first CI run failed to build it: `TextEncoder` was unknown).
   - **Tests (built):** `messages.test.ts`, 83 unit tests: a valid example of every type passes in its own
     direction; a message sent the wrong way (by its type or by its envelope) fails; wrong channel,
     non-object data, unsupported and non-integer versions, unknown types (including names of object
@@ -319,3 +320,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | Note added to P2-FE-11 by P2-BE-17: suggest SDK capabilities in the build job's `CONFIGURE` stage once the SDK script's name is fixed. |
 | 2026-12-06 | Note added to P2-FE-11 by P2-BE-19: games may load scripts only from their own origin, so the SDK ships inside the build or its host is added to `script-src`. |
 | 2026-12-06 | P2-FE-01 built: `@zappyo/game-sdk` with the version 1 message schemas, `parseMessage`, `createMessage` and the capability map, on `zod/mini` (FE-0015). Notes added to P2-FE-05 (the host keeps origin, source, session value, capability and rate limit), P2-FE-06 (test that the two capability lists match) and P2-FE-11 (use the shared functions; measure the script with `zod/mini` inside). |
+| 2026-12-06 | P2-FE-01: `@zappyo/game-sdk` now compiles with the `DOM` library; its first CI build failed without it. getting-started.md says to run `pnpm build` after adding a package or changing a `tsconfig`. |

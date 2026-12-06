@@ -70,7 +70,7 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 |---|---|
 | `pnpm dev` | Starts web, admin, API and worker together with live reload |
 | `pnpm dev --filter @zappyo/web` | Starts one app only (works for any package name) |
-| `pnpm build` | Builds everything |
+| `pnpm build` | Builds everything, as CI does. `pnpm check` type-checks with the test settings, so run this too after adding a package or changing a `tsconfig` (a package built for the browser needs `"DOM"` in `lib`) |
 | `pnpm lint` | Runs ESLint |
 | `pnpm typecheck` | Runs the TypeScript checker |
 | `pnpm format` | Formats with Prettier |
