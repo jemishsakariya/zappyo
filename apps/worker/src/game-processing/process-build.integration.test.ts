@@ -488,6 +488,36 @@ describe('process-build', { timeout: 120_000 }, () => {
     ).toMatchObject({ minMemoryMb: 2 });
   });
 
+  it('processes a failed build again after an override and a retry, as the API leaves it', async () => {
+    const build = await zipBuild('html5-no-index.zip');
+    await run(build.buildId);
+    expect(await buildRow(build.buildId)).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'ENTRY_POINT_NOT_FOUND',
+    });
+    // PATCH …/builds/{buildId} then POST …/retry (apps/api game-builds repository `requeue`).
+    await database.client.gameBuild.update({
+      where: { id: build.buildId },
+      data: {
+        entryPoint: 'game.html',
+        status: 'QUEUED',
+        processingStage: null,
+        progressPercent: 0,
+        errorCode: null,
+        errorMessage: null,
+        isCancelRequested: false,
+      },
+    });
+    await run(build.buildId);
+    expect(await buildRow(build.buildId)).toMatchObject({
+      status: 'READY',
+      entryPoint: 'game.html',
+    });
+    expect(await keysUnder('games', build.storagePrefix)).toContain(
+      `${build.storagePrefix}game.html`,
+    );
+  });
+
   it('stores JSON columns that pass the build contract', async () => {
     const build = await zipBuild('game-header-samples.zip');
     await run(build.buildId);

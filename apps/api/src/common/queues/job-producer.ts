@@ -19,9 +19,19 @@ export interface JobProducer {
   enqueue<Payload extends z.ZodType>(
     spec: JobSpec<Payload>,
     payload: z.infer<Payload>,
-    options: { requestId: string | null },
+    options: EnqueueOptions,
   ): Promise<string>;
   close(): Promise<void>;
+}
+
+export interface EnqueueOptions {
+  requestId: string | null;
+  /**
+   * A stable job id is kept by BullMQ after the job finishes (completed for 24 hours, failed for 14 days),
+   * and adding the same id again is ignored. Set this to run the work again: a finished job with the same
+   * id is removed first. A job still waiting or running is kept, so the work is never queued twice.
+   */
+  replaceFinished?: boolean;
 }
 
 export interface JobProducerOptions {
@@ -54,18 +64,25 @@ export function createJobProducer({ redisUrl, prefix, logger }: JobProducerOptio
   }
 
   return {
-    async enqueue(spec, payload, { requestId }) {
+    async enqueue(spec, payload, { requestId, replaceFinished = false }) {
       const checked = spec.payload.parse(payload);
       const data: JobEnvelope = { payload: checked, requestId };
+      const jobId = spec.jobId?.(checked);
+      const queue = queueOf(spec.queue);
       let timer: NodeJS.Timeout | undefined;
       try {
         const job = await Promise.race([
-          queueOf(spec.queue).add(spec.name, data, {
-            attempts: spec.attempts,
-            backoff: { type: spec.backoff.type, delay: spec.backoff.delayMs },
-            ...(spec.jobId === undefined ? {} : { jobId: spec.jobId(checked) }),
-            ...JOB_RETENTION,
-          }),
+          (async () => {
+            if (replaceFinished && jobId !== undefined) {
+              await removeFinishedJob(queue, jobId);
+            }
+            return queue.add(spec.name, data, {
+              attempts: spec.attempts,
+              backoff: { type: spec.backoff.type, delay: spec.backoff.delayMs },
+              ...(jobId === undefined ? {} : { jobId }),
+              ...JOB_RETENTION,
+            });
+          })(),
           new Promise<never>((_resolve, reject) => {
             timer = setTimeout(() => {
               reject(new Error('Adding the job took too long.'));
@@ -88,4 +105,15 @@ export function createJobProducer({ redisUrl, prefix, logger }: JobProducerOptio
       await Promise.all([...queues.values()].map((queue) => queue.close()));
     },
   };
+}
+
+async function removeFinishedJob(queue: Queue, jobId: string): Promise<void> {
+  const existing = await queue.getJob(jobId);
+  if (existing === undefined) {
+    return;
+  }
+  const state = await existing.getState();
+  if (state === 'completed' || state === 'failed') {
+    await existing.remove();
+  }
 }

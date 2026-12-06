@@ -174,7 +174,12 @@ Rules for repeatable jobs:
 - A job that depends on a database change is added **after** the transaction commits. Because every job
   checks state first, a job that arrives for a record that is not ready simply ends.
 - If Redis is down, the API request that needed the job fails with `503`, except for analytics events, which
-  are dropped and counted.
+  are dropped and counted, and `process-build`, whose build waits `QUEUED` for the stuck-build sweep
+  (P2-BE-23).
+- **Running the same work again.** BullMQ keeps a finished job under its stable id (completed for 24 hours,
+  failed for 14 days) and ignores a new job with that id. To run it again (a build retry), pass
+  `replaceFinished: true`: a completed or failed job with the id is removed first; a waiting or running one
+  is kept.
 
 ## 7. Graceful shutdown
 

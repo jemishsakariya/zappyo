@@ -74,6 +74,8 @@ export interface TestAppOptions {
 export interface QueuedJob {
   name: string;
   payload: unknown;
+  /** Present when the job was added with `replaceFinished`. */
+  replaceFinished?: true;
 }
 
 export interface TestApp {
@@ -125,8 +127,12 @@ export async function buildTestApp({
   };
   const queuedJobs: QueuedJob[] = [];
   const capturingJobs: JobProducer = {
-    enqueue(spec, payload) {
-      queuedJobs.push({ name: spec.name, payload });
+    enqueue(spec, payload, options) {
+      queuedJobs.push({
+        name: spec.name,
+        payload,
+        ...(options.replaceFinished === true ? { replaceFinished: true as const } : {}),
+      });
       return Promise.resolve(`${spec.name}.${String(queuedJobs.length)}`);
     },
     close: () => Promise.resolve(),

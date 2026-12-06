@@ -162,11 +162,11 @@ Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/games/{gameId}/builds` | `games.view` | Version history with size and status. | 2 |
-| GET | `/v1/admin/games/{gameId}/builds/{buildId}` | `games.view` | One build: status, stage, progress, detected engine, scan result, error log. Polled during processing. | 2 |
-| PATCH | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.upload` | Override entry point or engine; add a version note. | 2 |
-| POST | `/v1/admin/games/{gameId}/builds/{buildId}/retry` | `builds.upload` | Retry a `FAILED` build. | 2 |
-| POST | `/v1/admin/games/{gameId}/builds/{buildId}/cancel` | `builds.upload` | Cancel processing where possible. | 2 |
+| GET | `/v1/admin/games/{gameId}/builds` | `games.view` | Version history, newest version first, with size, status and the active build marked. Paginated. A game in the bin gets `404`. | 2 |
+| GET | `/v1/admin/games/{gameId}/builds/{buildId}` | `games.view` | One build: status, stage, progress, detected engine, scan result, processing log and error. Polled during processing. Stored JSON that does not match its schema is shown as empty. | 2 |
+| PATCH | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.upload` | Override the entry point (only `QUEUED` or `FAILED`: used by the next run) or the engine (also `READY`; the game's engine follows when the build is active); change the version note (any status). Needs the loaded `updatedAt` (`409 STALE_UPDATE`); a status that does not allow the change gets `409 INVALID_STATE_TRANSITION`. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/retry` | `builds.upload` | Retry a `FAILED` build while its upload is still in quarantine: it goes back to `QUEUED` with its error cleared and `process-build` is added again. `REJECTED` (final), any other status, or an upload no longer kept get `409 INVALID_STATE_TRANSITION`. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/cancel` | `builds.upload` | A `QUEUED` build ends `FAILED` / `CANCELLED` at once; a `SCANNING` or `PROCESSING` one gets `isCancelRequested`, and the worker ends it at its next check. An ended build gets `409 INVALID_STATE_TRANSITION`. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/preview-token` | `games.preview` | Short-lived private preview URL. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/activate` | `builds.activate` | Make this build the active one (new version or rollback). | 2 |
 | DELETE | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.delete` | Delete an inactive build and its files. | 2 |

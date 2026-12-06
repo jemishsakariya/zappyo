@@ -6,7 +6,7 @@ import {
   queuePrefixOf,
   stableJobId,
 } from '@zappyo/validation';
-import { Queue } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { pino } from 'pino';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
@@ -66,6 +66,51 @@ describe('the job producer', () => {
     expect(first).toBe('keyed-job.thing.42');
     expect(second).toBe(first);
     expect(await readQueue('email').getJobCounts('waiting')).toEqual({ waiting: 1 });
+  });
+
+  it('runs a finished job again only when asked to replace it', async () => {
+    const ONCE = defineJobSpec({
+      name: 'once-job',
+      queue: 'email',
+      payload: z.object({ thingId: z.string().min(1) }),
+      attempts: 1,
+      backoff: { type: 'fixed', delayMs: 1_000 },
+      timeoutMs: 1_000,
+      jobId: ({ thingId }) => stableJobId('once-job', thingId),
+    });
+    const producer = createJobProducer({ redisUrl: inject('redisUrl'), prefix, logger });
+    const queue = readQueue('email');
+    const worker = new Worker(
+      'email',
+      (job) => (job.name === 'once-job' ? Promise.reject(new Error('fails')) : Promise.resolve()),
+      { connection: { url: inject('redisUrl') }, prefix },
+    );
+    try {
+      const failed = new Promise<void>((resolve) => {
+        worker.on('failed', () => {
+          resolve();
+        });
+      });
+      const jobId = await producer.enqueue(ONCE, { thingId: 'a' }, { requestId: null });
+      await failed;
+      await worker.close();
+      expect(await (await queue.getJob(jobId))?.getState()).toBe('failed');
+
+      await producer.enqueue(ONCE, { thingId: 'a' }, { requestId: null });
+      expect(await (await queue.getJob(jobId))?.getState()).toBe('failed');
+
+      await producer.enqueue(ONCE, { thingId: 'a' }, { requestId: 'again', replaceFinished: true });
+      const replaced = await queue.getJob(jobId);
+      expect(await replaced?.getState()).toBe('waiting');
+      expect(replaced?.data).toEqual({ payload: { thingId: 'a' }, requestId: 'again' });
+
+      // A job still waiting is kept as it is.
+      await producer.enqueue(ONCE, { thingId: 'a' }, { requestId: 'third', replaceFinished: true });
+      expect((await queue.getJob(jobId))?.data).toMatchObject({ requestId: 'again' });
+    } finally {
+      await worker.close();
+      await producer.close();
+    }
   });
 
   it('refuses a payload that does not match the schema', async () => {

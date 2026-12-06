@@ -387,7 +387,7 @@ export function createUploadsService({
     try {
       await jobs.enqueue(PROCESS_BUILD, { buildId: build.id }, { requestId: context.requestId });
     } catch (error) {
-      // The build is saved as QUEUED; the stuck-build sweep (P2-BE-17) queues it again.
+      // The build is saved as QUEUED; the stuck-build sweep (P2-BE-23) queues it again.
       logger.error({ err: error, buildId: build.id }, 'process-build could not be queued');
     }
     return { uploadSessionId: session.id, buildId: build.id, mediaAssetId: null };

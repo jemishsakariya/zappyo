@@ -1,0 +1,110 @@
+/**
+ * Build routes, `/v1/admin/games/{gameId}/builds…` (kyp/backend/api-design.md, game-builds). HTTP only:
+ * the rules are in the service. Reading needs `games.view`; changing, retrying and cancelling need
+ * `builds.upload`. Preview, activate and delete come with P2-BE-19, P2-BE-20 and P2-BE-23.
+ */
+import {
+  AdminBuildSchema,
+  AdminBuildSummarySchema,
+  BuildParamsSchema,
+  dataOf,
+  GameParamsSchema,
+  listOf,
+  ListBuildsQuerySchema,
+  UpdateBuildBodySchema,
+} from '@zappyo/validation';
+
+import { requireAdminSession } from '../../common/auth/permission-guard.js';
+import type { ZappyoApp } from '../../common/http/app-types.js';
+import { requestContextOf } from '../../common/http/request-context.js';
+import type { GameBuildsService } from './game-builds.service.js';
+
+const TAGS = ['game-builds'];
+const BUILD_URL = '/v1/admin/games/:gameId/builds/:buildId';
+
+export function registerGameBuildsRoutes(
+  app: ZappyoApp,
+  { service }: { service: GameBuildsService },
+): void {
+  app.get('/v1/admin/games/:gameId/builds', {
+    config: { permission: 'games.view' },
+    schema: {
+      summary: "A game's builds, newest version first",
+      tags: TAGS,
+      params: GameParamsSchema,
+      querystring: ListBuildsQuerySchema,
+      response: { 200: listOf(AdminBuildSummarySchema) },
+    },
+    handler: async (request) => service.list(request.params.gameId, request.query),
+  });
+
+  app.get(BUILD_URL, {
+    config: { permission: 'games.view' },
+    schema: {
+      summary:
+        'One build with its stage, progress, scan result and log (polled while it is processed)',
+      tags: TAGS,
+      params: BuildParamsSchema,
+      response: { 200: dataOf(AdminBuildSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.get(request.params.gameId, request.params.buildId),
+    }),
+  });
+
+  app.patch(BUILD_URL, {
+    config: { permission: 'builds.upload' },
+    schema: {
+      summary: 'Change the entry point, the engine or the version note',
+      tags: TAGS,
+      params: BuildParamsSchema,
+      body: UpdateBuildBodySchema,
+      response: { 200: dataOf(AdminBuildSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.update(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.params.buildId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post(`${BUILD_URL}/retry`, {
+    config: { permission: 'builds.upload' },
+    schema: {
+      summary: 'Process a failed build again',
+      tags: TAGS,
+      params: BuildParamsSchema,
+      response: { 200: dataOf(AdminBuildSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.retry(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.params.buildId,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post(`${BUILD_URL}/cancel`, {
+    config: { permission: 'builds.upload' },
+    schema: {
+      summary: 'Cancel a build that is waiting or being processed',
+      tags: TAGS,
+      params: BuildParamsSchema,
+      response: { 200: dataOf(AdminBuildSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.cancel(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.params.buildId,
+        requestContextOf(request),
+      ),
+    }),
+  });
+}

@@ -514,15 +514,16 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     ended build removes what a stopped run left behind. The sweep for stuck `QUEUED` builds moved to
     P2-BE-23 and the SDK capabilities suggestion to P2-FE-11. Writing the tests found two bugs that are
     fixed: the success path deleted the stored files, and `data-width` was read as a canvas width.
-    Tests: `process-build.integration.test.ts` (59, against PostgreSQL, Garage and ClamAV: every ZIP
+    Tests: `process-build.integration.test.ts` (60, against PostgreSQL, Garage and ClamAV: every ZIP
     fixture, the header samples, a crash after each stage, a lost work folder, `STORE` sending nothing
-    twice and sending again a file whose size or isolation changed, the admin's entry point and engine,
+    twice and sending again a file whose size or isolation changed, the admin's entry point and engine, a
+    retry after an override (P2-BE-18),
     stored JSON that passes the build contract, cancel, ClamAV and storage down, shutdown, timeout, a second run, folder uploads with an infected
     file and a wrong size, stored and broken upload limits, and the CONFIGURE rules), `work-folder.test.ts`
     (11), `configure.test.ts` (10), `malware-scan.test.ts` (6) and `process-build.test.ts` (4). All 29
     mutations of the job's decisions were caught.
 
-- [ ] **P2-BE-18 — Build endpoints**
+- [x] **P2-BE-18 — Build endpoints** — Built (2026-12-06)
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
     `active_build_id`. `version_number` given under a row lock.
   - **Where:** `apps/api/src/modules/game-builds/`.
@@ -543,6 +544,18 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `is_cancel_requested`. Parse the stored JSON columns with `ProcessingLogSchema`,
     `DetectionDetailsSchema` and `ScanResultSchema`; the job's integration test checks that what it stores
     passes them.
+  - **Built:** `apps/api/src/modules/game-builds/` (repository, mapper, service, routes) with list, get,
+    `PATCH`, retry and cancel. The entry point can change only while `QUEUED` or `FAILED`; the engine also
+    on `READY`, and the game's `game_type` follows when the build is active. Retry checks the upload is
+    still in quarantine, sets `QUEUED`, clears the error and the stage, and adds `process-build` with the
+    job producer's new `replaceFinished` option (a finished job holding the stable id is removed first);
+    if the job cannot be added the build waits for the sweep. Cancel ends a `QUEUED` build at once and
+    flags a running one. New audit actions `game_builds.updated`, `game_builds.retried`,
+    `game_builds.cancelled`. Tests: `game-builds.routes.integration.test.ts` (17: order and active mark,
+    detail and unreadable JSON, 404s, every status rule for `PATCH`, retry and cancel, the game's engine,
+    stale updates, the job added with `replaceFinished`, a queue outage, permissions; 19 of 19 mutations
+    caught), `job-producer.integration.test.ts` (a failed job runs again only with `replaceFinished`) and
+    the worker test "processes a failed build again after an override and a retry, as the API leaves it".
 
 ### Preview, activate, publish
 
@@ -575,6 +588,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** activating an older build restores it instantly.
   - **Tests:** integration — activate, then activate an older build; two activations at once leave exactly
     one consistent pointer; each refusal case; the previous build's files still exist after the switch.
+  - **Plan change (P2-BE-18):** activation sets the game's `game_type` to the build's
+    `game_type_override ?? detected_game_type`, as `PATCH …/builds/{buildId}` already does for the active
+    build. Add the route to `game-builds.admin-routes.ts` and the service, beside the others.
 
 - [ ] **P2-BE-21 — Publication workflow**
   - **Do:** Status transition table; publish rules (required metadata, licence confirmation, valid active
@@ -727,3 +743,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-16 built: `gameFileHeaders` (type map, pre-compressed files by name, `.unityweb` compression by first bytes and only when sure, HTML `public, max-age=60`, `isolation: on` metadata) and `hasKnownContentType`, checked against every `gameHeaderSamples()` row. Section 10 of game-pipeline.md and storage.md updated; notes added to P2-BE-17 and P2-BE-23. |
 | 2026-12-06 | P2-BE-06 built: folder upload sessions (manifest checked whole before signing, one exact-size `PUT` per file up to 64 MiB, resume by `uploadedFiles`, complete checks every file and size). api-design.md and section 4 of game-pipeline.md updated; notes added to P2-BE-17 (folder builds skip the archive stages), P2-BE-23 (cleanup) and the admin plan (P2-AD-16). |
 | 2026-12-06 | P2-BE-17 built: the `process-build` job runs every stage in a per-build work folder (`WORKER_TEMP_DIR`), resumes at the saved stage or where a missing input is made, stores files once, writes the manifest and cleans up by outcome. New build error code `PROCESSING_ERROR`. Sections 5, 9 and 14 of game-pipeline.md, jobs-and-worker.md, deployment.md and `.env.example` updated. Notes added to P2-BE-18 (retry starts at `DOWNLOAD`; re-adding a failed job; cancel; parse the JSON columns), P2-BE-23 (the stuck `QUEUED` sweep, temp folders, kept uploads) and the frontend plan (P2-FE-11, SDK capabilities). |
+| 2026-12-06 | P2-BE-18 built: the build routes (list, get, `PATCH`, retry, cancel), the job producer's `replaceFinished` option, three `game_builds.*` audit actions. api-design.md, security.md and jobs-and-worker.md updated; note added to P2-BE-20 (activation sets the game's engine). |

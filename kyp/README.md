@@ -33,8 +33,10 @@ to build next. Code and `kyp` must always tell the same story.
 > the proxy's header test (P2-BE-16). Game folders upload file by file with their structure kept, after the
 > API checks every path and limit (P2-BE-06). The `process-build` job runs these stages in order on each
 > queued build, resuming after a crash where it stopped, and ends it `READY` with its files and headers
-> stored, or `REJECTED` / `FAILED` with a reason and nothing left behind (P2-BE-17). Next are the build
-> endpoints (P2-BE-18), then the rest of the backend, website and admin steps.
+> stored, or `REJECTED` / `FAILED` with a reason and nothing left behind (P2-BE-17). Admins can follow a
+> build's progress, correct its entry point or engine, retry a failed build and cancel one in progress
+> (P2-BE-18). Next are the private preview (P2-BE-19) and activation (P2-BE-20), then the rest of the
+> backend, website and admin steps.
 
 ---
 
