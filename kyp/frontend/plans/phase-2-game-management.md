@@ -496,7 +496,7 @@ panel can reuse the same player for build preview.
 
 ### Game SDK
 
-- [ ] **P2-FE-11 — Game SDK v1**
+- [x] **P2-FE-11 — Game SDK v1** — Built (2026-12-06)
   - **Do:** Write the SDK: `initialize`, `loadingProgress`, `gameReady`, `gameStarted`, `gamePaused`,
     `gameResumed`, `gameOver`, `requestAd`, `saveProgress`, `loadProgress`, and `on('pause' | 'resume' |
     'mute')`. Handshake with timeout and no-op mode outside Zappyo. Build it as one small script and as an
@@ -531,6 +531,42 @@ panel can reuse the same player for build preview.
     requests. So every request the SDK sends needs its own time limit, after which it resolves with the
     same answer as a refusal (`unavailable`, `ok: false`, `null`). The session id arrives in `host_init`'s
     envelope; `sdk_hello` is the only message sent without one.
+  - **Built (2026-12-06):** ([FE-0018](../decisions/FE-0018-sdk-script-ships-inside-each-build.md);
+    game-player.md section 9, "How a game gets the SDK"):
+    - `createGameSdk(options?)` in `packages/game-sdk/src/sdk.ts`, exported by the npm package, with every
+      call of the step plus `fatalError(message)` (the protocol's `fatal_error`, cut to 500 characters)
+      and `gameOver(score?)`. The handshake waits 3 seconds; outside a frame or without an answer it is in
+      no-op mode. `host_init` counts only from `window.parent` with a supported protocol version; later
+      messages go only to that origin and are read only from the parent, that origin and that session id.
+      Requests get a random 16-character id and a time limit (ads 120 s, progress 10 s) and resolve like
+      a refusal after it; a missing capability is refused without sending. Progress is clamped to 0–100;
+      a score or progress that is not finite is dropped; `saveProgress` rejects with a `RangeError` what
+      is not JSON or is over 16 KiB.
+    - The script: `src/script.ts` puts one SDK on `window.ZappyoGameSDK`; `scripts/build-sdk-script.mjs`
+      bundles it with esbuild 0.28.2 (new in the catalog) into `dist/zappyo-sdk.js`, run by the package
+      `build` after `tsc`. Measured: 33,684 bytes minified, 10,807 gzipped (mostly `zod/mini`); the limit
+      is 12 KiB gzipped.
+    - Delivery (the P2-BE-19 note): the script ships **inside each build**; the game header stays
+      `script-src 'self'`.
+    - The P2-BE-17 note: the worker's `CONFIGURE` stage suggests `LIFECYCLE` when a build loads the SDK
+      (`loadsZappyoSdk`: a `zappyo-sdk.js` file in any folder, or `sdk_hello` in the page or a script),
+      only when it creates the runtime configuration; game-pipeline.md section 9 updated.
+  - **Tests (built):** `sdk.test.ts` (27: the handshake, once only, `host_init` from another window or of
+    another protocol version ignored, no-op mode after the time limit, at once in a top-level page or
+    without a parent with every call resolving safely, calls before and during the handshake, every
+    message only to the host origin with the session id, values clamped, `requestAd` always resolves (the
+    answer, the time limit, a missing capability, an unknown ad type, before `initialize`, answers from
+    elsewhere or of the wrong type ignored), saving and loading, oversized or non-JSON data rejected,
+    pause, resume and mute and their unsubscribe); `script.test.ts` (3: builds the script into a temporary
+    folder, checks the gzipped size limit, runs it in a bare script context: only `window.ZappyoGameSDK`
+    is added, once, and a game initialises and reports progress and ready to the host);
+    `game-adapters` `sdk-and-host.test.ts` (4: the SDK and the real host messenger through two linked fake
+    windows that deliver like a browser: handshake, progress and ready; an ad request and its answer;
+    `refuseOpenRequests`; pause and mute); worker `configure.test.ts` (3 new, `loadsZappyoSdk`) and one new
+    `configureRuntime` integration test (suggested only when the row is created, never over an admin's
+    choice). `sdk.ts` is at 100% of lines and branches (new floor). Mutation check 26 of 28: the two left
+    change nothing a game can see (an unknown ad type is still refused by the capability check; a timed-out
+    request stays in the open list until a late answer).
 
 - [ ] **P2-FE-12 — SDK examples, fixtures and developer guide**
   - **Do:** Write a small real game for each of: vanilla JavaScript / HTML5 Canvas, and Phaser, each in a
@@ -543,6 +579,11 @@ panel can reuse the same player for build preview.
     asking us.
   - **Tests:** the examples are the fixtures used by P2-FE-15. A docs check: every public SDK method
     appears in the README.
+  - **Plan change (P2-FE-11):** the examples copy `packages/game-sdk/dist/zappyo-sdk.js` into their build
+    and load it with `<script src="zappyo-sdk.js">` (the file name the worker looks for); the SDK is
+    `window.ZappyoGameSDK`. Games that bundle their code may use `createGameSdk()` from the package
+    instead. The README lists every call, `fatalError` and `gameOver(score?)` included, and says how to
+    update the file. The Unity `.jslib` bridge calls `window.ZappyoGameSDK`.
 
 ### Website
 
@@ -618,6 +659,8 @@ panel can reuse the same player for build preview.
     site. The external game test saves the external host's domain in the settings group `games` first,
     then waits for the website's list to refresh (up to five minutes; start the website for that test with
     a short period, or restart it) before it loads the game.
+  - **Plan change (P2-FE-11):** the SDK fixture's build has `zappyo-sdk.js`, so its upload gets `LIFECYCLE`
+    suggested; check that in the admin's runtime configuration, not only in the player.
 
 ## Testing summary
 
@@ -673,3 +716,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-08 built: the external iframe adapter, `PlayableGame` as a union of hosted and external games, and the external frame builder (same sandbox and `allow` list). The website's `frame-src` now allows the trusted external domains, read from `GET /v1/settings` every five minutes ([FE-0016](../decisions/FE-0016-external-frame-hosts-from-public-settings.md)). Notes added to P2-FE-09 (a custom game is hosted), P2-FE-10 (the union and the new error codes), P2-FE-13 (the public resource is the union) and P2-FE-15 (save a trusted domain before the external game test); a note for P2-AD-14 in the admin plan. |
 | 2026-12-06 | P2-FE-09 built: the custom adapter, asked first. The runtime parameters are in `HostedPlayableGame` and go into the entry URL's query string for every hosted game, since every game has a runtime configuration. Notes added to P2-FE-13 (the public resource gives the runtime parameters) and P2-FE-14 (add them to the preview source). |
 | 2026-12-06 | P2-FE-10 built: the GamePlayer core as a controller without React, the `useGamePlayer` hook, the stage and fullscreen ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md)). A hidden page pauses the game; open requests are refused with the messenger's new `refuseOpenRequests()`; `PlayableGame` gained the aspect ratio and images. Notes added to P2-FE-13 (how the page uses the hook; the key; the new fields) and P2-FE-14 (the debug callbacks; the frame spec); a note for P7-FE-03 (sending a running session when the tab closes). |
+| 2026-12-06 | P2-FE-11 built: `createGameSdk` (handshake, no-op mode, requests with time limits, host events) and the one-file script `zappyo-sdk.js`, bundled with esbuild and shipped inside each game build ([FE-0018](../decisions/FE-0018-sdk-script-ships-inside-each-build.md)); size limit 12 KiB gzipped (10,807 bytes measured). `fatalError` added to the public API. The worker suggests `LIFECYCLE` for builds that load the SDK. Notes added to P2-FE-12 (copy the script; `window.ZappyoGameSDK`) and P2-FE-15 (check the suggestion). |

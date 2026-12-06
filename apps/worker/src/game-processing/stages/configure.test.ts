@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   aspectRatioOf,
+  loadsZappyoSdk,
   memoryHintMb,
   needsCrossOriginIsolation,
   suggestAspectRatio,
@@ -107,6 +108,33 @@ describe('needsCrossOriginIsolation', () => {
         ...view,
         entryHtml: null,
         scripts: [{ path: 'a.js', text: 'MySharedArrayBuffers' }],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('loadsZappyoSdk', () => {
+  const view = { paths: ['index.html', 'game.js'], entryHtml: '<html></html>', scripts: [] };
+
+  it('finds the SDK script file in any folder, whatever its case', () => {
+    expect(loadsZappyoSdk(view)).toBe(false);
+    expect(loadsZappyoSdk({ ...view, paths: ['index.html', 'zappyo-sdk.js'] })).toBe(true);
+    expect(loadsZappyoSdk({ ...view, paths: ['lib/vendor/Zappyo-SDK.js'] })).toBe(true);
+  });
+
+  it('finds the SDK bundled into the game code or the page', () => {
+    expect(
+      loadsZappyoSdk({ ...view, scripts: [{ path: 'game.js', text: 'post({type:"sdk_hello"})' }] }),
+    ).toBe(true);
+    expect(loadsZappyoSdk({ ...view, entryHtml: '<script>send("sdk_hello")</script>' })).toBe(true);
+  });
+
+  it('is not fooled by similar names', () => {
+    expect(
+      loadsZappyoSdk({
+        paths: ['my-zappyo-sdk.js', 'zappyo-sdk.js.map', 'zappyo-sdk.js/readme.txt'],
+        entryHtml: null,
+        scripts: [{ path: 'game.js', text: 'const sdk_hello_world = 1; mysdk_hello();' }],
       }),
     ).toBe(false);
   });

@@ -313,7 +313,8 @@ features. It has no dependencies and is offered as one script file and as an npm
 | `GameSDK.gameReady()` | The game has loaded and can be shown. Ends the loading state. | — |
 | `GameSDK.gameStarted()` | A round or level started. | — |
 | `GameSDK.gamePaused()` / `GameSDK.gameResumed()` | The game paused or resumed. | — |
-| `GameSDK.gameOver()` | A round ended. A natural break. | — |
+| `GameSDK.gameOver(score?)` | A round ended. A natural break. The score is optional. | — |
+| `GameSDK.fatalError(message)` | The game cannot go on; the player shows its error screen. The text is only logged, never shown, and is cut to 500 characters. | — |
 | `GameSDK.requestAd("interstitial")` | Asks for an ad at a natural break. Returns a promise that resolves when the game may continue, with a result: `shown`, `skipped`, `unavailable`. **It always resolves**, also when no ad can be shown. | `ADS_INTERSTITIAL` |
 | `GameSDK.requestAd("rewarded")` | Asks for a rewarded ad. Resolves with `rewarded: true` only when the provider confirms the reward. | `ADS_REWARDED` |
 | `GameSDK.saveProgress(data)` | Saves a small JSON value for this visitor and game. | `PROGRESS` |
@@ -323,7 +324,39 @@ The host can also send to the game: `pause` and `resume` (for example around an 
 hidden) and `mute`. The SDK exposes them as events: `GameSDK.on('pause', …)`.
 
 `loadingProgress` is an addition to the list in the original spec. It is what makes "actual loading
-progress when provided by the game" possible.
+progress when provided by the game" possible. `fatalError` is one too (P2-FE-11): it sends the protocol's
+`fatal_error` message, on which the player already shows its error screen.
+
+### How a game gets the SDK
+
+Built in P2-FE-11 ([FE-0018](./decisions/FE-0018-sdk-script-ships-inside-each-build.md)):
+
+- **The script.** `zappyo-sdk.js` is one minified file (`packages/game-sdk` `build`, made with esbuild
+  from `src/script.ts`). The developer copies it **into the game build** and loads it with
+  `<script src="zappyo-sdk.js"></script>`; the game header stays `script-src 'self'`. It defines one global,
+  `window.ZappyoGameSDK`, the `GameSDK` object of the table above. Its size limit is 12 KiB gzipped
+  (10,807 bytes when built: 33,684 minified, mostly `zod/mini`), checked by a test.
+- **The npm package.** `createGameSdk()` from `@zappyo/game-sdk` makes the same object, for games that
+  bundle their own code. A test window can be passed in (`createGameSdk({ window })`).
+- The worker suggests the `LIFECYCLE` capability for a build that has `zappyo-sdk.js` or the SDK bundled in
+  ([../backend/game-pipeline.md](../backend/game-pipeline.md) section 9).
+
+How it behaves (`packages/game-sdk/src/sdk.ts`):
+
+- `initialize()` starts the handshake once; calling it again returns the same answer. A page that is not
+  in a frame, or a host that does not answer within 3 seconds (`HANDSHAKE_TIMEOUT_MS`), means **no-op
+  mode**: it resolves with no features and nothing is ever sent.
+- Calls made before `initialize()` do nothing. Calls made while the handshake runs are sent once it is
+  done, in order.
+- Values are kept inside what the host accepts: progress is clamped to 0–100 and a number that is not
+  finite is dropped; a score that is not finite is left out.
+- A request for a capability the game lacks is refused at once, without a message. Every request has its
+  own time limit (ads 120 seconds with the ad itself, `AD_TIMEOUT_MS`; progress 10 seconds,
+  `REQUEST_TIMEOUT_MS`), after which it resolves like a refusal (`unavailable`, `false`, `null`): the host
+  drops some messages without answering (section 10).
+- `saveProgress` rejects (a `RangeError`) a value that is not JSON or is larger than 16 KiB; nothing is
+  sent.
+- `on('pause' | 'resume' | 'mute', listener)` returns a function that removes the listener.
 
 ### Capabilities
 
@@ -406,8 +439,10 @@ code fixes:
    version and nothing sensitive.
 3. The host checks the message (see below) and answers `host_init` **to the exact game origin**, with the
    session id (in the envelope), the capabilities and the protocol version it will speak.
-4. The SDK accepts `host_init` only from `window.parent`. It remembers that origin as the host and sends
-   every later message only to that origin.
+4. The SDK accepts `host_init` only from `window.parent`, with a protocol version it speaks. It remembers
+   that origin as the host and sends every later message only to that origin. It accepts later messages
+   only from `window.parent`, from that origin and with that session id; an answer counts only for the
+   open request with its id and of the right type.
 
 If the SDK gets no `host_init` within a short time, it concludes it is not running inside Zappyo and
 switches to no-op mode.

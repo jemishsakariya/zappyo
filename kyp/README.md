@@ -70,8 +70,11 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-FE-09). The player itself is built: a Play screen with the game's artwork, a loading bar, and a
 > clear screen for every problem, with Retry and Restart, fullscreen (or a full-screen fallback on
 > iPhone) and a "turn your device" prompt; the game's frame exists only after Play and is removed when the
-> player leaves the page, and the game pauses while the tab is hidden (P2-FE-10). It is not on a page
-> yet: the game page comes next (P2-FE-13).
+> player leaves the page, and the game pauses while the tab is hidden (P2-FE-10). Game makers now have the
+> Game SDK: one small file they copy into their game (or a package they bundle) that tells the player how
+> far loading is and when the game is ready, asks for ads and saves progress, and does nothing harmful when
+> the game runs outside Zappyo; uploads that include it get the basic SDK feature switched on (P2-FE-11).
+> The player is not on a page yet: the SDK examples and the game page come next (P2-FE-12, P2-FE-13).
 
 ---
 

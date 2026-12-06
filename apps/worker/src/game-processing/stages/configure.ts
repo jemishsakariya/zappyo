@@ -5,7 +5,8 @@
  * A game whose admin never saved its runtime configuration has no `game_runtime_configs` row: the stage
  * creates one with the suggestions. A game that has one keeps every value; only the memory hint is filled
  * when it is empty. Cross-origin isolation is never switched on; when a build seems to need it, the
- * processing log says so for the admin.
+ * processing log says so for the admin. A build that loads the Zappyo Game SDK gets the `LIFECYCLE`
+ * capability suggested; ads and saved progress stay for the admin to turn on.
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { GameType } from '@zappyo/validation';
@@ -87,6 +88,25 @@ export function needsCrossOriginIsolation(build: BuildView): boolean {
   );
 }
 
+/** The file name of the one-file SDK script games copy into their build (decision FE-0018). */
+export const SDK_SCRIPT_NAME = 'zappyo-sdk.js';
+
+/**
+ * Whether the build loads the Zappyo Game SDK: the script file is in it (in any folder), or a script or
+ * the entry page holds the SDK's hello message (the npm package bundled into the game's own code).
+ */
+export function loadsZappyoSdk(build: BuildView): boolean {
+  const hasScriptFile = build.paths.some(
+    (path) => path.split('/').at(-1)?.toLowerCase() === SDK_SCRIPT_NAME,
+  );
+  const hello = /\bsdk_hello\b/u;
+  return (
+    hasScriptFile ||
+    hello.test(build.entryHtml ?? '') ||
+    build.scripts.some((script) => hello.test(script.text))
+  );
+}
+
 /** Applies the suggestions; returns what it did, for the processing log. */
 export async function configureRuntime(
   database: DatabaseClient,
@@ -100,6 +120,7 @@ export async function configureRuntime(
   const notes: string[] = [];
   const aspectRatio = suggestAspectRatio(input.build.entryHtml);
   const minMemoryMb = memoryHintMb(input.gameType, input.files);
+  const usesSdk = loadsZappyoSdk(input.build);
   const existing = await database.gameRuntimeConfig.findUnique({
     where: { gameId: input.gameId },
     select: { minMemoryMb: true },
@@ -110,11 +131,16 @@ export async function configureRuntime(
         gameId: input.gameId,
         ...(aspectRatio === null ? {} : { aspectRatio }),
         minMemoryMb,
+        ...(usesSdk ? { sdkCapabilities: ['LIFECYCLE'] } : {}),
       },
     });
     notes.push(
       `Suggested the runtime configuration: aspect ratio ${aspectRatio ?? '16:9 (the default)'}${
         minMemoryMb === null ? '' : `, about ${String(minMemoryMb)} MB of memory`
+      }${
+        usesSdk
+          ? ', the LIFECYCLE SDK capability (the build loads the Zappyo SDK; ads and saved progress are for an admin to turn on)'
+          : ''
       }.`,
     );
   } else if (existing.minMemoryMb === null && minMemoryMb !== null) {

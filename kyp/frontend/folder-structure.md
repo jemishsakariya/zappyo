@@ -210,18 +210,23 @@ definition. Since P2-FE-10 it is a React package like `packages/ui` (React is a 
 ```text
 packages/game-sdk/
 ├── src/
-│   ├── sdk.ts                    The public GameSDK object
+│   ├── sdk.ts                    createGameSdk: the SDK a game calls (handshake, sending, requests, events)
+│   ├── script.ts                 Entry of the one-file script: puts one SDK on window.ZappyoGameSDK
 │   ├── messages.ts               Message envelope and every message type (shared with the host)
-│   ├── transport.ts              postMessage sending, handshake, origin checks
-│   └── index.ts
-├── examples/                     Unity WebGL, Phaser, vanilla JS, HTML5 Canvas, external iframe
-├── README.md                     Integration guide for developers
+│   └── index.ts                  The npm package: messages.ts and sdk.ts
+├── scripts/
+│   └── build-sdk-script.mjs      Bundles script.ts with esbuild into dist/zappyo-sdk.js
+├── examples/                     Unity WebGL, Phaser, vanilla JS, HTML5 Canvas, external iframe (P2-FE-12)
+├── README.md                     Integration guide for developers (P2-FE-12)
 └── package.json
 ```
 
 It has no dependencies a game developer installs and is built as one small script that a game can load with
 a `<script>` tag, and also as an npm package. Its message schemas use `zod/mini`, bundled into the script
-([FE-0015](./decisions/FE-0015-sdk-messages-on-zod-mini.md)). It imports none of our other packages.
+([FE-0015](./decisions/FE-0015-sdk-messages-on-zod-mini.md)). It imports none of our other packages. The
+package `build` runs `tsc` and then the script build; the script ships inside each game build as
+`zappyo-sdk.js` ([FE-0018](./decisions/FE-0018-sdk-script-ships-inside-each-build.md)). `src/script.ts` is
+left out of the `tsc` build, so the npm package has no side effects.
 
 ## 5. `packages/ad-providers` — ad provider adapters
 

@@ -830,6 +830,46 @@ describe('configureRuntime', () => {
     expect(notes).toEqual(['Kept the runtime configuration the admin set.']);
   });
 
+  it('suggests the LIFECYCLE capability for a build that loads the SDK, only when it creates the row', async () => {
+    const gameId = await newGame();
+    const withSdk = { ...view, paths: ['index.html', 'zappyo-sdk.js'] };
+    const notes = await configureRuntime(database.client, {
+      gameId,
+      gameType: 'HTML5',
+      files: [],
+      build: withSdk,
+    });
+    expect(
+      await database.client.gameRuntimeConfig.findUniqueOrThrow({ where: { gameId } }),
+    ).toMatchObject({ sdkCapabilities: ['LIFECYCLE'] });
+    expect(notes.join(' ')).toContain('LIFECYCLE');
+
+    const adminSet = await newGame();
+    await database.client.gameRuntimeConfig.create({
+      data: { gameId: adminSet, sdkCapabilities: [] },
+    });
+    await configureRuntime(database.client, {
+      gameId: adminSet,
+      gameType: 'HTML5',
+      files: [],
+      build: withSdk,
+    });
+    expect(
+      await database.client.gameRuntimeConfig.findUniqueOrThrow({ where: { gameId: adminSet } }),
+    ).toMatchObject({ sdkCapabilities: [] });
+
+    const withoutSdk = await newGame();
+    await configureRuntime(database.client, {
+      gameId: withoutSdk,
+      gameType: 'HTML5',
+      files: [],
+      build: view,
+    });
+    expect(
+      await database.client.gameRuntimeConfig.findUniqueOrThrow({ where: { gameId: withoutSdk } }),
+    ).toMatchObject({ sdkCapabilities: [] });
+  });
+
   it('notes, but never switches on, cross-origin isolation for SharedArrayBuffer', async () => {
     const gameId = await newGame();
     const notes = await configureRuntime(database.client, {

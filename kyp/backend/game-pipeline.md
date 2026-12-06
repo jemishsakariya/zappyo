@@ -269,7 +269,7 @@ stage did is written to the processing log.
 | Aspect ratio | The first `<canvas>` in the entry page with both `width` and `height`, reduced (`960×600` → `8:5`). When a reduced number is above 99 (`1366×768`), the nearest common shape within 3% (16:9, 4:3, 3:2, 8:5, 1:1, 21:9 and their portrait forms), else none. No canvas → the default 16:9 |
 | Memory hint | Unity: the size of the `.data` and `.wasm` files (with or without `.br`, `.gz`, `.unityweb`), in MB rounded up. Shown to the admin as a warning for mobile |
 | Cross-origin isolation | Never switched on. When `SharedArrayBuffer` appears in the entry page or its scripts (as in a Unity threads build), the processing log tells the admin, who can turn it on |
-| SDK capabilities | Not suggested yet: the SDK script's name is fixed by P2-FE-11, which adds the check |
+| SDK capabilities | `LIFECYCLE` when the build loads the Zappyo Game SDK: a file named `zappyo-sdk.js` in any folder (any letter case), or `sdk_hello` in the entry page or a script (the npm package bundled into the game) (`loadsZappyoSdk`, [FE-0018](../frontend/decisions/FE-0018-sdk-script-ships-inside-each-build.md)). Ads and saved progress are never suggested: the admin turns them on. Like the other suggestions, only when the stage creates the runtime configuration |
 | Desktop only | Never guessed. Admin decides. |
 
 ## 10. Storing the build (`STORE`) and response headers
