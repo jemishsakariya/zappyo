@@ -1,4 +1,7 @@
-/** The games module: admin game management and publication (kyp/backend/api-design.md, games). */
+/**
+ * The games module: admin game management, publication and the external URL method
+ * (kyp/backend/api-design.md, games).
+ */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 import type { Logger } from 'pino';
@@ -9,6 +12,8 @@ import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { ExternalCheckOptions } from './external-source.check.js';
+import { createExternalSourceService } from './external-source.service.js';
 import { registerGamesRoutes } from './games.admin-routes.js';
 import { registerGamesInternalRoutes } from './games.internal-routes.js';
 import { createGamesRepository } from './games.repository.js';
@@ -23,16 +28,31 @@ export interface GamesModuleDependencies {
   cache: Cache;
   jobs: JobProducer;
   logger: Logger;
-  /** `API_INTERNAL_SECRET`, sent by the worker to start the scheduled publish. */
+  /** `API_INTERNAL_SECRET`, sent by the worker to start the scheduled publish and the URL rechecks. */
   internalSecret: string;
+  /** The trusted external domains setting (settings group `games`). */
+  readTrustedDomains: () => Promise<readonly string[]>;
+  /** The website's origin, which an external game page must let frame it. */
+  webOrigin: string;
+  /** Tests only: how the external URL check connects. */
+  externalFetch?: ExternalCheckOptions['fetch'];
 }
 
 export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencies): void {
-  const { internalSecret, ...serviceDependencies } = dependencies;
-  const service = createGamesService({
-    ...serviceDependencies,
-    repository: createGamesRepository(),
+  const { internalSecret, readTrustedDomains, webOrigin, externalFetch, ...serviceDependencies } =
+    dependencies;
+  const repository = createGamesRepository();
+  const service = createGamesService({ ...serviceDependencies, repository });
+  const externalSource = createExternalSourceService({
+    database: dependencies.database,
+    repository,
+    audit: dependencies.audit,
+    clock: dependencies.clock,
+    jobs: dependencies.jobs,
+    readTrustedDomains,
+    webOrigin,
+    ...(externalFetch === undefined ? {} : { fetchOptions: externalFetch }),
   });
-  registerGamesRoutes(app, { service });
-  registerGamesInternalRoutes(app, { service, internalSecret });
+  registerGamesRoutes(app, { service, externalSource });
+  registerGamesInternalRoutes(app, { service, externalSource, internalSecret });
 }

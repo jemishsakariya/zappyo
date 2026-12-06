@@ -40,8 +40,11 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-BE-19). An admin can make any ready build the live one, or roll back to an older one, in one step that
 > two admins cannot interleave (P2-BE-20). A game can be sent for review, published, scheduled, hidden,
 > archived, or switched off in an emergency; it is published only when every requirement on the checklist is
-> met, by the button or at its scheduled time, and its pages follow each change at once (P2-BE-21). Next is
-> the external URL method (P2-BE-22), then the rest of the backend, website and admin steps.
+> met, by the button or at its scheduled time, and its pages follow each change at once (P2-BE-21). A game
+> can also be another site's page: its address is checked at once and every day (secure address, trusted
+> domain, a real web page that allows being embedded), without ever reaching our own network, and it can be
+> published only while the check passes (P2-BE-22). Next are the cleanup jobs (P2-BE-23), then the rest of
+> the backend, website and admin steps.
 
 ---
 

@@ -539,13 +539,48 @@ No files are stored. The admin gives a URL and we check it.
 |---|---|
 | Scheme | `https://` only |
 | Allowed domain | The host must be on the trusted external domains list (a setting managed by admins) |
-| Safe fetch | The worker fetches the URL with a short timeout and a size cap. It refuses private and internal addresses, also after redirects, so the check cannot be used to reach our own network. |
-| Availability | Final status must be `200` and the content type HTML |
-| Embedding | `X-Frame-Options` and `Content-Security-Policy: frame-ancestors` must allow our website. If they do not, the game cannot be used. **We never try to get around a third party's embedding rules.** |
+| Safe fetch | The API requests the URL through `safe-fetch.ts` with one 10-second deadline, reading only the status and headers. It refuses private and internal addresses, also after redirects (at most 5), so the check cannot be used to reach our own network ([security.md](./security.md) section 10). |
+| Availability | Final status must be `200` and the content type HTML (`text/html` or `application/xhtml+xml`) |
+| Embedding | `X-Frame-Options` and `Content-Security-Policy: frame-ancestors` must allow our website (`WEB_ORIGIN`). If they do not, the game cannot be used. **We never try to get around a third party's embedding rules.** |
 
-The result (`VALID`, `INVALID`, `UNREACHABLE`, reason, time) is saved on the game. A daily
-`check-external-url` job rechecks published external games. After several failures in a row the game is
-flagged in the admin panel and an admin is notified. It is not unpublished automatically.
+How the embedding headers are read (`external-source.check.ts`), as a browser reads them:
+
+- `frame-ancestors` wins when present. Every enforced policy that has it must allow us (several policies
+  arrive joined by commas). A source allows us when it is `*`, our scheme (`https:`; `http:` also matches an
+  `https` page), or our host with a matching scheme, port and `*.` wildcard; `'none'` and `'self'` never do.
+  A report-only policy changes nothing.
+- Otherwise `X-Frame-Options`: `DENY`, `SAMEORIGIN` and an `ALLOW-FROM` for another origin refuse; other
+  values are ignored, as browsers ignore them.
+
+What the result is, with the `failure` code the admin panel shows a message for:
+
+| Outcome | Status | `failure` |
+|---|---|---|
+| Passed every check | `VALID` | `null` |
+| `http://`, a user name or password, another port | `INVALID` | `NOT_HTTPS` |
+| Host not on the trusted list (also after a redirect) | `INVALID` | `DOMAIN_NOT_ALLOWED` |
+| A private or reserved address (also after a redirect) | `INVALID` | `PRIVATE_ADDRESS` |
+| More than 5 redirects | `INVALID` | `TOO_MANY_REDIRECTS` |
+| Final status not `200` | `INVALID`; `UNREACHABLE` for `5xx` and `429` | `BAD_STATUS` |
+| Not HTML | `INVALID` | `NOT_HTML` |
+| Framing refused | `INVALID` | `EMBEDDING_REFUSED` |
+| No answer in time, unknown name, TLS failure, connection refused | `UNREACHABLE` | `UNREACHABLE` |
+
+The result (`VALID`, `INVALID`, `UNREACHABLE`, reason, time) is saved on the game by
+`PUT /v1/admin/games/{gameId}/external-source`, which checks at once. Saving a new address replaces the old
+result, so an old `VALID` never covers a new address; publishing needs `VALID`
+([section 11](#11-preview-publish-versions-rollback)). A published game keeps its working address: a new address that fails is
+refused (`422 EXTERNAL_URL_INVALID`). A duplicated game keeps the address with an empty check.
+
+The daily `check-external-urls` job (05:00 UTC) has the API queue one `check-external-url` job per
+published external game; each asks the API to check that game again
+([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). A recheck saves only
+the result (not `updatedAt`, so an open edit form does not go stale), only if the address is still the one
+checked, and writes an audit entry (`games.external_check_changed`, no admin) only when the status changes.
+A failing game is not unpublished automatically. **Not built yet:** flagging a game after several failures
+in a row and notifying an admin. There is no failure counter and no staff notification yet, so this comes
+with the staff emails in Phase 6 (P6-BE-15). Until then the admin panel shows the saved status and reason,
+and the audit log lists every change.
 
 ### Candidate external game sources from the owner
 

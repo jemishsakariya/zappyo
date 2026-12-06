@@ -1,8 +1,8 @@
 /**
  * Admin game routes, `/v1/admin/games…` (kyp/backend/api-design.md, games): the table, create, the edit
  * form, the bin, duplicate, media roles, runtime configuration and publication. HTTP only: the rules are
- * in the service. Builds are the game-builds module; the external URL, bulk actions and manual order are
- * added by later steps.
+ * in the service (the external URL in `external-source.service.ts`). Builds are the game-builds module;
+ * bulk actions and manual order are added by later steps.
  */
 import {
   AdminGameListItemSchema,
@@ -11,10 +11,12 @@ import {
   dataOf,
   DisableGameBodySchema,
   EnableGameBodySchema,
+  ExternalSourceSchema,
   GameMediaListSchema,
   GameParamsSchema,
   listOf,
   ListGamesQuerySchema,
+  PutExternalSourceBodySchema,
   PutGameMediaBodySchema,
   PublishCheckSchema,
   PutRuntimeConfigBodySchema,
@@ -26,6 +28,7 @@ import {
 import { requireAdminSession } from '../../common/auth/permission-guard.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import { requestContextOf } from '../../common/http/request-context.js';
+import type { ExternalSourceService } from './external-source.service.js';
 import type { GamesService } from './games.service.js';
 
 const TAGS = ['games'];
@@ -65,7 +68,15 @@ const STATUS_ROUTES = [
   },
 ] as const;
 
-export function registerGamesRoutes(app: ZappyoApp, { service }: { service: GamesService }): void {
+export interface GamesRouteDependencies {
+  service: GamesService;
+  externalSource: Pick<ExternalSourceService, 'put'>;
+}
+
+export function registerGamesRoutes(
+  app: ZappyoApp,
+  { service, externalSource }: GamesRouteDependencies,
+): void {
   app.get('/v1/admin/games', {
     config: { permission: 'games.view' },
     schema: {
@@ -214,6 +225,26 @@ export function registerGamesRoutes(app: ZappyoApp, { service }: { service: Game
     },
     handler: async (request) => ({
       data: await service.putRuntimeConfig(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.put('/v1/admin/games/:gameId/external-source', {
+    config: { permission: 'games.edit' },
+    schema: {
+      summary:
+        "Set the external URL (Method C); it is checked at once (422 EXTERNAL_URL_INVALID keeps a published game's address)",
+      tags: TAGS,
+      params: GameParamsSchema,
+      body: PutExternalSourceBodySchema,
+      response: { 200: dataOf(ExternalSourceSchema) },
+    },
+    handler: async (request) => ({
+      data: await externalSource.put(
         requireAdminSession(request),
         request.params.gameId,
         request.body,

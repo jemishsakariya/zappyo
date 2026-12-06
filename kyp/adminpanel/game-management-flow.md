@@ -73,12 +73,24 @@ Failure cases:
 
 Failure cases:
 
-| Case | What the UI shows |
+The API answers every check with a `failure` code (`PUT …/external-source`, kyp/backend/game-pipeline.md
+section 12); the UI shows the line for that code. **Check URL** saves the address with its result, so the
+checklist and the publish checklist always show what is saved.
+
+| Case (`failure`) | What the UI shows |
 |---|---|
-| Not HTTPS | "The address must start with https://". |
-| Domain not allowed | "This domain is not on the allowed list." Admins with `settings.manage` see a link to add it. |
-| The site forbids embedding | "This site does not allow its games to be embedded. Ask the owner for an embeddable link." We never try to get around it. |
-| The page does not answer | "We could not reach this address." A **Check again** button. |
+| Not HTTPS (`NOT_HTTPS`) | "The address must start with https://". |
+| Domain not allowed (`DOMAIN_NOT_ALLOWED`) | "This domain is not on the allowed list." Admins with `settings.manage` see a link to add it. |
+| A private or internal address (`PRIVATE_ADDRESS`) | "This address points to a private network and cannot be used." |
+| Too many redirects (`TOO_MANY_REDIRECTS`) | "This address redirects too many times." |
+| Not found or an error page (`BAD_STATUS`) | The reason from the API ("The page answered 404 instead of 200."). A **Check again** button when the status is `UNREACHABLE` (a server error). |
+| Not a web page (`NOT_HTML`) | "This address does not lead to a web page." |
+| The site forbids embedding (`EMBEDDING_REFUSED`) | "This site does not allow its games to be embedded. Ask the owner for an embeddable link." We never try to get around it. |
+| The page does not answer (`UNREACHABLE`) | "We could not reach this address." A **Check again** button. |
+| A published game and a new address that fails (`422 EXTERNAL_URL_INVALID`) | "The game keeps its current address, because the new one failed: …" with the line above. Hide the game first to save an address that does not pass. |
+
+The daily recheck saves a new status for published games. The configuration tab shows the last status, its
+reason and when it was checked.
 
 ## Step 3 — Watch processing
 

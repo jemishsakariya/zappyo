@@ -8,7 +8,7 @@ import { createDatabaseClient, type DatabaseClient } from '@zappyo/database';
 import type { SendEmailPayload } from '@zappyo/validation';
 import { z } from 'zod';
 
-import { buildApp } from '../../src/app.js';
+import { buildApp, type AppDependencies } from '../../src/app.js';
 import type { RedisClient, RedisKeys } from '../../src/common/cache/redis.js';
 import type { EmailOutbox } from '../../src/common/email/index.js';
 import type { JobProducer } from '../../src/common/queues/job-producer.js';
@@ -70,6 +70,8 @@ export interface TestAppOptions {
   emailOutbox?: EmailOutbox;
   /** Replaces the capturing job producer, for example with one that fails. */
   jobs?: JobProducer;
+  /** How the external game URL check connects: a local resolver, certificate and address rule. */
+  externalFetch?: AppDependencies['externalFetch'];
 }
 
 /** A job the app added, as the capturing producer saw it. */
@@ -101,6 +103,7 @@ export async function buildTestApp({
   lockoutPolicy,
   emailOutbox,
   jobs,
+  externalFetch,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
@@ -154,6 +157,7 @@ export async function buildTestApp({
     ...(lockoutPolicy === undefined ? {} : { lockoutPolicy }),
     emailOutbox: emailOutbox ?? capturingOutbox,
     jobs: jobs ?? capturingJobs,
+    ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   return {
     app,

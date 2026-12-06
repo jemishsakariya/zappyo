@@ -6,6 +6,7 @@ import type { DatabaseClient, Transaction } from '@zappyo/database';
 import type {
   AgeClassification,
   BuildStatus,
+  ExternalCheckStatus,
   GAME_SORT_FIELDS,
   GameControl,
   GameExtraHeaders,
@@ -159,6 +160,13 @@ export interface PublicationChange {
   scheduledPublishAt: Date | null;
 }
 
+/** The external URL check columns (game-pipeline.md section 12). */
+export interface ExternalCheckFields {
+  externalCheckStatus: ExternalCheckStatus;
+  externalCheckReason: string | null;
+  externalCheckedAt: Date;
+}
+
 export type GameChange = { [Field in keyof GameFields]?: GameFields[Field] | undefined };
 
 export interface GameListFilter {
@@ -247,6 +255,25 @@ export interface GamesRepository {
     isDisabled: boolean,
     now: Date,
   ): Promise<void>;
+  /** Saves a new external URL with the result of its check. */
+  setExternalSource(
+    transaction: Transaction,
+    gameId: string,
+    change: ExternalCheckFields & { externalUrl: string },
+    now: Date,
+  ): Promise<void>;
+  /**
+   * Saves a recheck if the game still has `externalUrl` and is not in the bin; `false` when it changed
+   * meanwhile. `updatedAt` stays: a background check must not make an open edit form stale.
+   */
+  saveExternalCheck(
+    database: Database,
+    gameId: string,
+    externalUrl: string,
+    fields: ExternalCheckFields,
+  ): Promise<boolean>;
+  /** Published external games with an address, for the daily recheck. */
+  findPublishedExternalIds(database: Database): Promise<string[]>;
   /** Scheduled games whose publish time has come, oldest first. Games in the bin are left out. */
   findDueScheduled(database: Database, now: Date, limit: number): Promise<string[]>;
   softDelete(transaction: Transaction, gameId: string, now: Date): Promise<void>;
@@ -430,6 +457,38 @@ export function createGamesRepository(): GamesRepository {
         where: { id: gameId },
         data: { isDisabled, updatedAt: now },
       });
+    },
+
+    async setExternalSource(transaction, gameId, change, now) {
+      await transaction.game.update({
+        where: { id: gameId },
+        data: { ...change, updatedAt: now },
+      });
+    },
+
+    async saveExternalCheck(database, gameId, externalUrl, fields) {
+      // Raw SQL: Prisma's `@updatedAt` would move `updated_at` on any update it writes.
+      const count = await database.$executeRaw`
+        UPDATE games
+        SET external_check_status = ${fields.externalCheckStatus}::external_check_status,
+            external_check_reason = ${fields.externalCheckReason},
+            external_checked_at = ${fields.externalCheckedAt}
+        WHERE id = ${gameId}::uuid AND external_url = ${externalUrl} AND deleted_at IS NULL`;
+      return count === 1;
+    },
+
+    async findPublishedExternalIds(database) {
+      const rows = await database.game.findMany({
+        where: {
+          status: 'PUBLISHED',
+          integrationMethod: 'EXTERNAL_URL',
+          externalUrl: { not: null },
+          deletedAt: null,
+        },
+        orderBy: { id: 'asc' },
+        select: { id: true },
+      });
+      return rows.map((row) => row.id);
     },
 
     async findDueScheduled(database, now, limit) {

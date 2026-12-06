@@ -5,7 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-12-06 |
 | **Decided by** | Team (P2-BE-21 asks for "the same service function" in the API and in a worker job) |
-| **Affects** | `apps/api` (`modules/games`, `POST /internal/publish-scheduled`), `apps/worker` (`common/internal-api.ts`, `maintenance/publish-scheduled-content.job.ts`, config), [../jobs-and-worker.md](../jobs-and-worker.md), [../api-design.md](../api-design.md), [../security.md](../security.md), [../../deployment.md](../../deployment.md) |
+| **Affects** | `apps/api` (`modules/games`, `POST /internal/publish-scheduled`, `/internal/external-url-checks`), `apps/worker` (`common/internal-api.ts`, `maintenance/publish-scheduled-content.job.ts`, `maintenance/check-external-urls.job.ts`, `game-processing/check-external-url.job.ts`, config), [../jobs-and-worker.md](../jobs-and-worker.md), [../api-design.md](../api-design.md), [../security.md](../security.md), [../../deployment.md](../../deployment.md) |
 
 ## Context
 
@@ -63,6 +63,16 @@ and `API_INTERNAL_SECRET`. Both are required.
 - `API_INTERNAL_SECRET` is now known to three services (API, proxy, worker). It is rotated on all three
   together ([../../deployment.md](../../deployment.md)).
 - Phase 4 adds pages and posts to the same route and job.
+
+## Used again: the external URL recheck (P2-BE-22)
+
+The daily recheck of external game URLs follows the same decision. Checking a URL means the safe fetch
+(security.md section 10), the trusted domains setting, saving the result only if the address did not
+change meanwhile, and an audit entry when the status changes; all of that is in the API, next to the admin's
+own **Save**. So the worker's `check-external-urls` calls `POST /internal/external-url-checks`, where the API
+queues one `check-external-url` job per published external game, and each of those jobs calls
+`POST /internal/external-url-checks/{gameId}`. Outbound requests to admin-typed addresses stay in one place,
+the API's `safe-fetch.ts`; the worker makes none.
 
 ## When to revisit
 

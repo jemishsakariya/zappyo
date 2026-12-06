@@ -174,6 +174,16 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** an override of type and entry point is saved and used by the preview.
   - **Tests:** component — each URL check failure shows its message from
     [../game-management-flow.md](../game-management-flow.md); override survives reload; invalid aspect ratio rejected.
+  - **Plan change (P2-BE-22):** **Check URL** is `PUT /v1/admin/games/{gameId}/external-source` with
+    `{ externalUrl }`. It saves the address with its result and answers `{ externalUrl, externalCheckStatus,
+    externalCheckReason, externalCheckedAt, failure }`; show the line for `failure` (the table in
+    [../game-management-flow.md](../game-management-flow.md) section 2b). A published game answers
+    `422 EXTERNAL_URL_INVALID` (`details` `{ externalCheckStatus, failure }`) for a new address that fails,
+    and keeps its old one. The trusted domains list is the settings group `games`
+    (`{ trustedExternalDomains: string[] }`, `GET`/`PUT /v1/admin/settings/games`, `settings.manage`): add
+    a **Games** section to the settings screen with a list editor (one domain per row, no `https://`), and
+    the "add it" link of `DOMAIN_NOT_ALLOWED` opens it. The list is empty by default, so every external URL
+    fails until a domain is added.
 
 - [ ] **P2-AD-15 — Content tab**
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
@@ -362,3 +372,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-06: note added to P2-AD-16 on sending folders file by file (manifest first, exact-size `PUT`s, 64 MB per file). |
 | 2026-12-06 | P2-BE-19: note added to P2-AD-19 (the preview-token answer, `frame-ancestors` on the admin origin, `frame-src` for the preview hosts, refreshing before expiry). |
 | 2026-12-06 | P2-BE-20: note added to P2-AD-20 (activations are serialised, not refused; detect another admin's by `previousBuildId`). |
+| 2026-12-06 | P2-BE-22: note added to P2-AD-14 (**Check URL** saves through `PUT …/external-source`, a message per `failure` code, `422 EXTERNAL_URL_INVALID` for a published game, and a **Games** settings section for the trusted domains list). The external URL failure table in game-management-flow.md section 2b now lists every code. |

@@ -1,4 +1,6 @@
 import {
+  CHECK_EXTERNAL_URL,
+  CHECK_EXTERNAL_URLS,
   CLEANUP_EXPIRED_SESSIONS,
   DISABLE_GAME_ORIGIN,
   PUBLISH_SCHEDULED_CONTENT,
@@ -23,6 +25,12 @@ describe('job registry', () => {
   it('publishes scheduled games every minute', () => {
     const publish = SCHEDULES.find((schedule) => schedule.spec === PUBLISH_SCHEDULED_CONTENT);
     expect(publish?.pattern).toBe('* * * * *');
+  });
+
+  it('rechecks external game URLs daily at 05:00, one job per game', () => {
+    const fanOut = SCHEDULES.find((schedule) => schedule.spec === CHECK_EXTERNAL_URLS);
+    expect(fanOut?.pattern).toBe('0 5 * * *');
+    expect(JOBS.map((job) => job.spec)).toContain(CHECK_EXTERNAL_URL);
   });
 
   it('runs the purge an emergency disable queues', () => {

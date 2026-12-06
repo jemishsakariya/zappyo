@@ -55,6 +55,8 @@ export function unusedClamav(): ClamavClient {
 export function unusedInternalApi(): InternalApi {
   return {
     publishScheduled: () => Promise.reject(new Error('This test does not call the API.')),
+    queueExternalChecks: () => Promise.reject(new Error('This test does not call the API.')),
+    checkExternalUrl: () => Promise.reject(new Error('This test does not call the API.')),
   };
 }
 

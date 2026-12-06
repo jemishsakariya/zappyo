@@ -9,6 +9,7 @@ import {
   captureEmails,
   captureLogger,
   unusedClamav,
+  unusedInternalApi,
   unusedStorage,
 } from '#test/helpers/test-worker.js';
 
@@ -47,6 +48,7 @@ function run(internalApi: InternalApi) {
 
 function answering(result: ScheduledPublishResult, calls: AbortSignal[] = []): InternalApi {
   return {
+    ...unusedInternalApi(),
     publishScheduled: (signal) => {
       calls.push(signal);
       return Promise.resolve(result);
@@ -74,6 +76,7 @@ describe('publish-scheduled-content', () => {
 
   it('fails, to be retried, when the API cannot be reached', async () => {
     const { outcome } = run({
+      ...unusedInternalApi(),
       publishScheduled: () => Promise.reject(new Error('connect ECONNREFUSED')),
     });
     await expect(outcome).rejects.toThrow('ECONNREFUSED');

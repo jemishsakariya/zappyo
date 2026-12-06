@@ -259,6 +259,23 @@ export const PutGameMediaBodySchema = z.strictObject({
 
 export const GameMediaListSchema = z.object({ data: z.array(GameMediaItemSchema) });
 
+/**
+ * Why an external URL failed its check, one code per line of the admin's checklist
+ * (kyp/backend/game-pipeline.md section 12). `UNREACHABLE` and a server error leave the status
+ * `UNREACHABLE`; every other code makes it `INVALID`.
+ */
+export const EXTERNAL_CHECK_FAILURES = [
+  'NOT_HTTPS',
+  'DOMAIN_NOT_ALLOWED',
+  'PRIVATE_ADDRESS',
+  'UNREACHABLE',
+  'TOO_MANY_REDIRECTS',
+  'BAD_STATUS',
+  'NOT_HTML',
+  'EMBEDDING_REFUSED',
+] as const;
+export const ExternalCheckFailureSchema = z.enum(EXTERNAL_CHECK_FAILURES);
+
 /** `PUT /v1/admin/games/{gameId}/external-source`: Method C. The check runs straight away. */
 export const PutExternalSourceBodySchema = z.strictObject({
   externalUrl: HttpsUrlSchema,
@@ -270,6 +287,22 @@ export const ExternalSourceSchema = z.object({
   externalCheckStatus: ExternalCheckStatusSchema.nullable(),
   externalCheckReason: z.string().nullable(),
   externalCheckedAt: z.iso.datetime().nullable(),
+  /** Which check failed in this answer; `null` when the URL passed. Not stored. */
+  failure: ExternalCheckFailureSchema.nullable(),
+});
+
+/**
+ * The worker's daily recheck of external games (decision BE-0010): the fan-out asks the API to queue one
+ * `check-external-url` job per published external game, and each job asks the API to check one game.
+ */
+export const INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH = '/internal/external-url-checks';
+export function internalExternalCheckPath(gameId: string): string {
+  return `${INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH}/${encodeURIComponent(gameId)}`;
+}
+export const QueuedExternalChecksSchema = z.object({ queued: z.number().int().min(0) });
+export const ExternalRecheckResultSchema = z.object({
+  /** The status now saved; `null` when the game was not checked (not external, no URL, in the bin). */
+  externalCheckStatus: ExternalCheckStatusSchema.nullable(),
 });
 
 // ── Publication ───────────────────────────────────────────────────────────────────────────────────────
@@ -377,6 +410,9 @@ export type UpdateGameBody = z.infer<typeof UpdateGameBodySchema>;
 export type PutGameMediaBody = z.infer<typeof PutGameMediaBodySchema>;
 export type PutExternalSourceBody = z.infer<typeof PutExternalSourceBodySchema>;
 export type ExternalSource = z.infer<typeof ExternalSourceSchema>;
+export type ExternalCheckFailure = z.infer<typeof ExternalCheckFailureSchema>;
+export type QueuedExternalChecks = z.infer<typeof QueuedExternalChecksSchema>;
+export type ExternalRecheckResult = z.infer<typeof ExternalRecheckResultSchema>;
 export type PublishRequirementKey = z.infer<typeof PublishRequirementKeySchema>;
 export type PublishCheck = z.infer<typeof PublishCheckSchema>;
 export type ScheduleGameBody = z.infer<typeof ScheduleGameBodySchema>;

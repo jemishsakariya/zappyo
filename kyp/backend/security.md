@@ -163,7 +163,8 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
   from the internet, and the API also checks a shared secret header on `/internal/*`: `X-Internal-Secret`
   must equal `API_INTERNAL_SECRET` (at least 32 characters, required at startup), compared in constant time
   before anything else is read (`isInternalCaller`, `common/http/internal-caller.ts`). Without it the
-  answer is `403` (P2-BE-19). The proxy and the worker (`POST /internal/publish-scheduled`, P2-BE-21,
+  answer is `403` (P2-BE-19). The proxy and the worker (`POST /internal/publish-scheduled`, P2-BE-21, and
+  `/internal/external-url-checks`, P2-BE-22,
   [BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)) send it; all three
   services refuse to start without it.
 - Preview tokens are signed with a key derived from `ENCRYPTION_KEY` for that use only (`deriveSecret` in
@@ -190,8 +191,9 @@ from → to), `media.*` (uploaded,
 updated, deleted) and `games.*` (created, updated, deleted, restored, duplicated, media_updated,
 runtime_config_updated, and the publication changes submitted_for_review, published, scheduled,
 schedule_cancelled, unpublished, archived, with the status before and after; disabled and enabled, with the
-admin's reason). The scheduled publish writes `games.published` or `games.schedule_cancelled` with no admin
-(the system). The list of actions is `AUDIT_ACTIONS`.
+admin's reason; external_source_updated, with the URL and check result before and after). The scheduled
+publish writes `games.published` or `games.schedule_cancelled` with no admin (the system), and the daily
+external URL recheck writes `games.external_check_changed` with no admin when a game's check status changes. The list of actions is `AUDIT_ACTIONS`.
 
 | Always logged | Examples |
 |---|---|
@@ -233,9 +235,21 @@ audit rows.
 The backend makes outbound calls for: external game URL checks, SMTP, the bot-check verifier, ad provider
 APIs, the CDN purge API, and the website's revalidate endpoint.
 
-- Calls to **admin-supplied URLs** (external games) go through one safe-fetch helper: HTTPS only, host on the
-  trusted list, DNS resolved and checked against private, loopback and link-local ranges, the same check
-  after each redirect, short timeout, response size cap.
+- Calls to **admin-supplied URLs** (external games) go through one safe-fetch helper,
+  `apps/api/src/common/http/safe-fetch.ts` (built in P2-BE-22):
+  - `https://` only, no user name or password in the address, the default port only;
+  - the host on the trusted external domains list (settings group `games`), checked before any lookup;
+  - every address the name resolves to must be public: private, loopback, link-local, carrier-grade NAT,
+    multicast, documentation, benchmarking, reserved, IPv4-mapped, NAT64, 6to4 and Teredo ranges are
+    refused. The check runs inside the connection's own DNS lookup, so the address checked is the address
+    connected to (no second lookup to trick). An IP address written as the host is checked the same way;
+  - redirects are followed by hand (at most 5) and each new address passes every rule again;
+  - one 10-second deadline for the whole request, redirects included;
+  - only the status and headers are read: the body is dropped unread, so no size cap is needed (Node limits
+    headers to 16 KB);
+  - a generic `User-Agent: ZappyoEmbedCheck/1.0`, no cookies and nothing about who runs the check.
+  The tests' local HTTPS site (`test/helpers/local-https-site.ts`) is reached through test-only options
+  (`lookup`, `isAddressAllowed`, `ca`, `connectPort`) that only `buildTestApp` sets.
 - All other outbound hosts are fixed in configuration.
 
 ## 11. Dependencies and supply chain

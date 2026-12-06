@@ -47,6 +47,11 @@ export const ERROR_CODES = [
   'UPLOAD_SIZE_MISMATCH',
   /** A media asset that a game or category uses cannot be deleted; `details.usage` says where. */
   'MEDIA_IN_USE',
+  /**
+   * A published external game keeps its address: the new one failed its check. `details` has
+   * `externalCheckStatus` and `failure` (game-pipeline.md section 12).
+   */
+  'EXTERNAL_URL_INVALID',
   // 429
   'RATE_LIMITED',
   // 500

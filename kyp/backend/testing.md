@@ -30,7 +30,7 @@ What we **do** replace:
 | Website revalidate endpoint | A tiny local HTTP server that records calls |
 | Bot-check verifier | A fake that accepts a known test token |
 | Clock | Vitest fake timers, for expiry, lockout and scheduling |
-| External game URLs | A local HTTP server that returns chosen headers |
+| External game URLs | A local HTTPS site that returns chosen headers (`test/helpers/local-https-site.ts`): its certificate is made with `openssl` at test time in a temporary folder, and `buildTestApp({ externalFetch })` resolves `games.test` to it while every other private address stays refused |
 
 ## 2. Test infrastructure
 

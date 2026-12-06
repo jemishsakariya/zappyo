@@ -157,7 +157,7 @@ Admin:
 | GET | `/v1/admin/games/{gameId}/runtime-config` | `games.view` | Runtime configuration; the defaults with `updatedAt: null` while none is saved. | 2 |
 | PUT | `/v1/admin/games/{gameId}/runtime-config` | `games.edit` | Replace runtime configuration (aspect ratio, orientation, permissions, isolation, allowlists). Sends the loaded `updatedAt` (`null` for the defaults); a different one is `409 STALE_UPDATE`. | 2 |
 | PUT | `/v1/admin/games/{gameId}/media` | `games.edit` | Set icon, thumbnail, featured, banner, social image, screenshots (in the given order) and the preview from media assets. Assets must be `READY`; the preview takes a GIF until video uploads exist, the other roles a still image (`422` otherwise). | 2 |
-| PUT | `/v1/admin/games/{gameId}/external-source` | `games.edit` | Set and validate an external game URL (Method C). | 2 |
+| PUT | `/v1/admin/games/{gameId}/external-source` | `games.edit` | Set an external game URL (Method C), body `{ externalUrl }` (`https://` only, else `400`). The URL is checked at once ([game-pipeline.md](./game-pipeline.md) section 12) and saved with the result: `{ externalUrl, externalCheckStatus, externalCheckReason, externalCheckedAt, failure }`, where `failure` names the check that failed (`NOT_HTTPS`, `DOMAIN_NOT_ALLOWED`, `PRIVATE_ADDRESS`, `UNREACHABLE`, `TOO_MANY_REDIRECTS`, `BAD_STATUS`, `NOT_HTML`, `EMBEDDING_REFUSED`). A failed check is still `200`: the admin reads why. A game that is not external gets `422 BUSINESS_RULE_FAILED`. A **published** game keeps its working address: a new URL that fails gets `422 EXTERNAL_URL_INVALID` (`details` `{ externalCheckStatus, failure }`) and nothing changes. Audit `games.external_source_updated`. | 2 |
 
 ## game-builds
 
@@ -174,6 +174,8 @@ Admin:
 | GET | `/internal/preview-check` | internal | Called by the proxy for each preview request. Checks the preview token. `204` with the per-game headers, or `403`. | 2 |
 | GET | `/internal/game-origin-check` | internal | Called by the proxy for HTML documents on the game domain. Says whether the game may be served and which per-game headers to add. `204` or `403`. | 2 |
 | POST | `/internal/publish-scheduled` | internal | Called by the worker every minute: publishes the scheduled games whose time has come ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). `200` with `{ published, skipped }`, or `403`. | 2 |
+| POST | `/internal/external-url-checks` | internal | Called by the worker's daily `check-external-urls`: queues one `check-external-url` job per published external game with an address. `200` with `{ queued }`, or `403`. | 2 |
+| POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
 
 ## categories
 
@@ -483,7 +485,9 @@ version is Phase 7.
 
 Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups; Phase 2 adds
 `uploads` (P2-BE-05: archive, extracted, file-count, single-file, compression-ratio and media limits, and the
-session lifetime). Other groups are added by the phase that needs them. Phase 7 completes the list.
+session lifetime) and `games` (P2-BE-22: `trustedExternalDomains`, the trusted external domains list: up to
+200 domain names, lowercased, each once, no scheme, path, wildcard or IP address; a domain also covers its
+subdomains; empty by default, so no external URL passes until an admin adds its domain). Other groups are added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 
@@ -522,6 +526,7 @@ These are not API endpoints, but they belong to the contract between apps.
 | `GET /internal/preview-check` | Proxy → API | Check a preview token for a preview-host request. See [game-pipeline.md](./game-pipeline.md). | 2 |
 | `GET /internal/game-origin-check` | Proxy → API | Gate and per-game headers for HTML documents on the game domain. See [game-pipeline.md](./game-pipeline.md). | 2 |
 | `POST /internal/publish-scheduled` | Worker → API | Publish the scheduled games whose time has come, every minute ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
+| `POST /internal/external-url-checks` and `…/{gameId}` | Worker → API | Queue and run the daily recheck of external game URLs ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
 
 The two proxy checks are built (P2-BE-19). They follow the contract in
 [infrastructure/proxy/README.md](../../infrastructure/proxy/README.md):
@@ -533,6 +538,7 @@ The two proxy checks are built (P2-BE-19). They follow the contract in
   included, gets `403`, never `400`, because any other answer makes the proxy fail closed with `503`.
 - They are not in the API document, and no session, CSRF check or rate limit applies to them.
 
-`POST /internal/publish-scheduled` (P2-BE-21) follows the same rules: the secret first (`403` without it),
-outside `/v1/`, hidden from the API document, `Cache-Control: no-store`. The worker's
-`publish-scheduled-content` job calls it ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
+`POST /internal/publish-scheduled` (P2-BE-21) and the two `/internal/external-url-checks` routes (P2-BE-22)
+follow the same rules: the secret first (`403` without it), outside `/v1/`, hidden from the API document,
+`Cache-Control: no-store`. The worker's `publish-scheduled-content`, `check-external-urls` and
+`check-external-url` jobs call them ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).

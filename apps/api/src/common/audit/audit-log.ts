@@ -66,6 +66,8 @@ export const AUDIT_ACTIONS = [
   'games.archived',
   'games.disabled',
   'games.enabled',
+  'games.external_source_updated',
+  'games.external_check_changed',
   'game_builds.uploaded',
   'game_builds.updated',
   'game_builds.retried',

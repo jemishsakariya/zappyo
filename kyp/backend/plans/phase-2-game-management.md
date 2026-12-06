@@ -726,7 +726,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
       under the lock in `publishIfDue` each cover for the other, and `scheduledPublishAt` is only ever
       given a time by `schedule`.
 
-- [ ] **P2-BE-22 — External URL method**
+- [x] **P2-BE-22 — External URL method** — Built (2026-12-06)
   - **Do:** Safe-fetch helper (HTTPS, trusted host list setting, private-address and redirect checks,
     timeout, size cap); embedding check from response headers; `PUT …/external-source`; `check-external-url`
     job and the daily fan-out job.
@@ -749,6 +749,60 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     …/external-source` must clear `externalCheckStatus`, `externalCheckReason` and `externalCheckedAt`
     whenever the URL changes, or an old `VALID` would cover a new address. Test that a changed URL makes
     `publish-check` report `activeBuild` until the new check passes.
+  - **Built (2026-12-06):**
+    - `apps/api/src/common/http/safe-fetch.ts`: the one way to request an admin-typed address. `https://`
+      only, no credentials, port 443 only; the host passes the caller's allow check before any lookup; every
+      address the name resolves to must be public, checked inside the connection's own DNS lookup (IPv4 and
+      IPv6 special ranges, including IPv4-mapped, NAT64, 6to4 and Teredo); redirects followed by hand, at
+      most 5, each one checked again; one 10-second deadline; only the status and headers are read, the body
+      is dropped, so no size cap is needed. Generic `User-Agent: ZappyoEmbedCheck/1.0`.
+    - `modules/games/external-source.check.ts`: the trusted host match (a domain and its subdomains), the
+      CSP `frame-ancestors` and `X-Frame-Options` reading, and the result with a `failure` code
+      (game-pipeline.md section 12 lists them).
+    - `modules/games/external-source.service.ts`: `put` checks before the transaction, then saves the
+      address with its result under the game row lock (`games.external_source_updated`). A **published**
+      game keeps a working address: a new one that fails is `422 EXTERNAL_URL_INVALID` (new error code). A
+      game that is not external gets `422 BUSINESS_RULE_FAILED`.
+    - **The check runs in the API, not the worker.** The plan put the fetch in the worker job. The admin's
+      **Check URL** needs the answer at once, and the recheck needs the same rules, the trusted list and the
+      conditional save, so both run in the API and the worker starts the recheck through two internal
+      routes (decision BE-0010, section "Used again"): `POST /internal/external-url-checks` queues one
+      `check-external-url` per published external game, and `POST /internal/external-url-checks/{gameId}`
+      checks one. A recheck saves only if the address did not change during the check, never moves
+      `updatedAt` (raw SQL, as Prisma's `@updatedAt` would), and audits `games.external_check_changed` (no
+      admin) only on a change of status. Worker jobs: `maintenance/check-external-urls.job.ts` (daily 05:00
+      UTC) and `game-processing/check-external-url.job.ts`.
+    - Settings group `games` with `trustedExternalDomains` (validation: names only, lowercased, unique, at
+      most 200), empty by default. The seed creates it like every group.
+    - **Deferred:** "after several failures in a row the game is flagged and an admin is notified" needs a
+      failure counter and staff notifications, which do not exist yet. Moved to P6-BE-15 (Plan change note
+      there). A failing game is still never unpublished automatically.
+  - **Tests (built):**
+    - Unit `safe-fetch.test.ts` (12): public and private addresses (private, loopback, link-local,
+      carrier-grade NAT, documentation, multicast, IPv6 loopback, ULA, link-local, IPv4-mapped, NAT64, 6to4);
+      `http://`, credentials and another port refused; a host not on the list refused, look-alikes included;
+      private IP literals refused (also hex and decimal forms); a name resolving to a private address, or to
+      a public and a private one, refused before connecting; no lookup for a refused address.
+    - Unit `external-source.check.test.ts` (13): trusted host matching; each `frame-ancestors` source form;
+      `X-Frame-Options` `DENY`, `SAMEORIGIN`, `ALLOW-FROM`; several policies; report-only ignored.
+    - Integration `external-source.routes.integration.test.ts` (18), against a local HTTPS site whose
+      certificate is made at test time (`test/helpers/local-https-site.ts`): `200` HTML gives `VALID` with
+      one request and the generic client name; `X-Frame-Options: DENY`, `SAMEORIGIN` and a restrictive
+      `frame-ancestors` give `INVALID`; JSON, `204`, `404` and `503`; a timeout gives `UNREACHABLE` in about one
+      second; a redirect to a private, link-local, IPv6 loopback or private-IP address is refused, also to
+      `http://`, to another host, and endless redirects (stopped after the limit, counted); a host off the
+      list is never requested; `400` for
+      `http://`; `422`, `404` and `403` cases; publish only after `VALID` and a changed URL needs its own
+      check; a published game keeps its address on a failing change; the internal routes need the secret
+      (before the id); the fan-out queues published external games only; the recheck keeps `updatedAt`,
+      audits a change of status once, leaves the game published, skips a URL changed during the check, and
+      skips games that are not external, have no address, are in the bin or do not exist.
+    - Worker: `internal-api.test.ts` (the two new calls, the game id encoded in the path),
+      `check-external-urls.test.ts` (both jobs: one call, logs, retried on failure), `jobs.test.ts` (daily at
+      05:00, job registered). Validation: the `games` settings group test.
+    - Mutation check: 31 changes to the new code (address ranges, target rules, redirect re-check and
+      limit, framing rules, status and content checks, the published-game guard, the conditional save, the
+      audit on change, the fan-out filter, the internal secret and the permission); all 31 fail a test.
 
 ### Housekeeping and admin support
 
@@ -879,3 +933,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-19 built: `/internal/game-origin-check` and `/internal/preview-check` behind `API_INTERNAL_SECRET`, `POST …/preview-token`, the per-game header builder and the derived-key preview tokens. Three-browser proof through the real proxy (e2e scenario 5, browser side). Notes added to P2-BE-20, P2-BE-21, P2-BE-22 and P2-BE-23 (invalidate `game-origin:{gameKey}`; set `files_deleted_at` when deletion starts). |
 | 2026-12-06 | P2-BE-20 built: `POST …/activate` under a game row lock, with `game_builds.activated` audit entries, the game's engine following, the game-origin cache invalidated, and the game's `updatedAt` kept. Note added to P2-BE-23 (lock the game row before deleting a build). |
 | 2026-12-06 | P2-BE-21 built: the publication workflow (status table and publish requirements in `games.publish-rules.ts`, publish check, review, publish, schedule, a new `cancel-schedule` route, hide, archive, disable and enable), eight `games.*` audit actions, and the game-origin cache cleared after every change that affects it (also delete, restore and runtime config). The scheduled publish runs in the API, started every minute by the worker through `POST /internal/publish-scheduled` (decision BE-0010); the worker now needs `API_INTERNAL_URL` and `API_INTERNAL_SECRET`. `disable-game-origin` is built without a CDN to purge yet. Notes added to P2-BE-22 (a changed URL clears its check), P2-BE-23 (lock the game row in `remove`) and P2-BE-24 (bulk actions run `changeStatus` per game). |
+| 2026-12-06 | P2-BE-22 built: the external URL method. `safe-fetch.ts` (HTTPS, trusted list, public addresses checked in the connection's own lookup, redirects checked again, one deadline, headers only), the embedding check, `PUT …/external-source` (checks at once; a published game keeps a working address, `422 EXTERNAL_URL_INVALID`), settings group `games` (trusted domains), and the daily recheck run by the API and started by the worker through two internal routes (decision BE-0010 extended). Flag-and-notify after repeated failures deferred to P6-BE-15. Notes added to P2-AD-14 and P6-BE-15. |

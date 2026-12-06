@@ -1,7 +1,7 @@
 /**
  * Games: create, read, list, edit, delete and restore, duplicate, media roles and runtime configuration
- * (kyp/backend/api-design.md, games). Publication, builds, the external URL, bulk actions and manual order
- * are later steps.
+ * (kyp/backend/api-design.md, games), and publication. The external URL is `external-source.service.ts`;
+ * builds are the game-builds module; bulk actions and manual order are later steps.
  *
  * Rules:
  * - A new game is a `DRAFT` with a permanent random `gameKey` (decision 0013) and a slug from its title.

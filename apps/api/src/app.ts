@@ -6,7 +6,7 @@
 import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
-import { queuePrefixOf, UploadsSettingsSchema } from '@zappyo/validation';
+import { GamesSettingsSchema, queuePrefixOf, UploadsSettingsSchema } from '@zappyo/validation';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
@@ -43,6 +43,7 @@ import {
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { categoriesModule } from './modules/categories/index.js';
+import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
 import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
 import { healthModule } from './modules/health/index.js';
@@ -74,6 +75,11 @@ export interface AppDependencies {
   emailOutbox?: EmailOutbox;
   /** File storage. Defaults to `@zappyo/storage` with `config.storage`; the app closes the one it creates. */
   storage?: Storage;
+  /**
+   * Tests only: how the external game URL check connects (a local resolver, certificate and address rule).
+   * Production always uses the real DNS and refuses every address that is not public.
+   */
+  externalFetch?: ExternalCheckOptions['fetch'];
 }
 
 export async function buildApp({
@@ -88,6 +94,7 @@ export async function buildApp({
   jobs,
   emailOutbox,
   storage,
+  externalFetch,
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -194,6 +201,10 @@ export async function buildApp({
     jobs: jobProducer,
     logger,
     internalSecret: config.internal.secret,
+    readTrustedDomains: async () =>
+      GamesSettingsSchema.parse((await settings.getGroup('games')).values).trustedExternalDomains,
+    webOrigin: config.sites.webOrigin,
+    ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   uploadsModule(app, {
     database,

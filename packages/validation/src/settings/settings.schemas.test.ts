@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BrandingSettingsSchema,
+  GamesSettingsSchema,
   GeneralSettingsSchema,
   MaintenanceSettingsSchema,
   MediaKeySchema,
@@ -85,6 +86,40 @@ describe('settings groups', () => {
     }
     expect(UploadsSettingsSchema.safeParse({ ...valid, forbiddenFileExtensions: [] }).success).toBe(
       true,
+    );
+  });
+
+  it('games: trusted domains are names, lowercased, each once', () => {
+    expect(SETTINGS_DEFAULTS.games).toEqual({ trustedExternalDomains: [] });
+    const parsed = GamesSettingsSchema.parse({
+      trustedExternalDomains: [' GameZop.com ', 'html5games.com', 'play.my-games.co.uk'],
+    });
+    expect(parsed.trustedExternalDomains).toEqual([
+      'gamezop.com',
+      'html5games.com',
+      'play.my-games.co.uk',
+    ]);
+    for (const domain of [
+      'https://gamezop.com',
+      'gamezop.com/games',
+      'localhost',
+      '127.0.0.1',
+      '*.gamezop.com',
+      '-bad.com',
+      'bad-.com',
+      'gamezop',
+      '',
+    ]) {
+      expect(
+        GamesSettingsSchema.safeParse({ trustedExternalDomains: [domain] }).success,
+        domain,
+      ).toBe(false);
+    }
+    expect(
+      GamesSettingsSchema.safeParse({ trustedExternalDomains: ['a.com', 'A.com'] }).success,
+    ).toBe(false);
+    expect(GamesSettingsSchema.safeParse({ trustedExternalDomains: [], extra: 1 }).success).toBe(
+      false,
     );
   });
 });

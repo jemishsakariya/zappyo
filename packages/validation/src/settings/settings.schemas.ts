@@ -3,8 +3,8 @@
  * stores a group as one row of `site_settings`. To add a group: add its schema and defaults here, add it
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
- * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads`. File settings hold storage
- * keys, never URLs: the API turns them into URLs when it answers.
+ * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`. File settings
+ * hold storage keys, never URLs: the API turns them into URLs when it answers.
  */
 import { z } from 'zod';
 
@@ -107,11 +107,40 @@ export const UploadsSettingsSchema = z
     path: ['maxSingleFileBytes'],
   });
 
+/**
+ * A domain on the trusted external domains list, for example `gamezop.com`: lowercase letters, digits and
+ * hyphens in dot-separated labels, ending in a name (never an IP address). It also allows its subdomains.
+ */
+export const TrustedDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/,
+    'Use a domain name such as gamezop.com, without https:// or a path.',
+  );
+
+/** Game settings (kyp/backend/game-pipeline.md section 12). */
+export const GamesSettingsSchema = z.strictObject({
+  /**
+   * The only domains an external game (Method C) may come from. A listed domain also allows its
+   * subdomains. Empty: no external game can pass the check.
+   */
+  trustedExternalDomains: z
+    .array(TrustedDomainSchema)
+    .max(200)
+    .refine((domains) => new Set(domains).size === domains.length, {
+      message: 'Each domain may appear once.',
+    }),
+});
+
 export const SETTINGS_GROUPS = {
   general: GeneralSettingsSchema,
   branding: BrandingSettingsSchema,
   maintenance: MaintenanceSettingsSchema,
   uploads: UploadsSettingsSchema,
+  games: GamesSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -120,6 +149,7 @@ export const SETTINGS_GROUP_KEYS = [
   'branding',
   'maintenance',
   'uploads',
+  'games',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
@@ -127,6 +157,7 @@ export type GeneralSettings = z.infer<typeof GeneralSettingsSchema>;
 export type BrandingSettings = z.infer<typeof BrandingSettingsSchema>;
 export type MaintenanceSettings = z.infer<typeof MaintenanceSettingsSchema>;
 export type UploadsSettings = z.infer<typeof UploadsSettingsSchema>;
+export type GamesSettings = z.infer<typeof GamesSettingsSchema>;
 export type SettingsValues<Group extends SettingsGroupKey> = z.infer<
   (typeof SETTINGS_GROUPS)[Group]
 >;
@@ -177,6 +208,8 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     maxMediaBytes: 50 * MB,
     sessionLifetimeHours: 24,
   },
+  // Admins add the domains of the sites whose games they may embed (game-pipeline.md section 12).
+  games: { trustedExternalDomains: [] },
 };
 
 /**
@@ -189,6 +222,7 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   branding: [],
   maintenance: [],
   uploads: [],
+  games: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────

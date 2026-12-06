@@ -69,6 +69,33 @@ describe('internal API client', () => {
     });
   });
 
+  it('asks the API to queue the external URL checks', async () => {
+    const { baseUrl, seen } = await fakeApi(200, { data: { queued: 3 } });
+    const api = createInternalApi({ baseUrl, secret: SECRET });
+    expect(await api.queueExternalChecks(new AbortController().signal)).toEqual({ queued: 3 });
+    expect(seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/internal/external-url-checks',
+      headers: { 'x-internal-secret': SECRET },
+    });
+  });
+
+  it('asks the API to check one game, with its id in the path', async () => {
+    const { baseUrl, seen } = await fakeApi(200, { data: { externalCheckStatus: 'INVALID' } });
+    const api = createInternalApi({ baseUrl, secret: SECRET });
+    expect(await api.checkExternalUrl(GAME_ID, new AbortController().signal)).toEqual({
+      externalCheckStatus: 'INVALID',
+    });
+    expect(seen[0]).toMatchObject({
+      method: 'POST',
+      url: `/internal/external-url-checks/${GAME_ID}`,
+      headers: { 'x-internal-secret': SECRET },
+    });
+    // An id is encoded, so it can never reach another route.
+    await api.checkExternalUrl('../publish-scheduled', new AbortController().signal);
+    expect(seen[1]?.url).toBe('/internal/external-url-checks/..%2Fpublish-scheduled');
+  });
+
   it('fails on a refusal or an answer of the wrong shape, so the job is retried', async () => {
     const refused = await fakeApi(403, { error: { code: 'FORBIDDEN' } });
     await expect(

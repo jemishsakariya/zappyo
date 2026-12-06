@@ -81,7 +81,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 | `process-build` | `{ buildId }` | `process-build:{buildId}` | 5 / exponential from 30 s | Runs the staged pipeline in [game-pipeline.md](./game-pipeline.md). Updates `game_builds.status`, `processing_stage`, `progress_percent`, `processing_log`, results or error. Timeout 60 minutes. |
 | `apply-build-headers` | `{ buildId }` | `apply-build-headers:{buildId}` | 5 / exponential from 30 s | Rewrites stored headers of a build after its runtime config changed. Purges affected URLs from the CDN. |
 | `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | Deletes the build's prefix and manifest. Sets `files_deleted_at`. Refuses if the build is active. |
-| `check-external-url` | `{ gameId, date }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | Validates an external game URL. Updates the game's external check fields. |
+| `check-external-url` | `{ gameId, date }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks/{gameId}`) to check the game's saved URL again; the API saves the result and audits a change of status ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). Logs a failing URL as a warning. The game stays published. |
 | `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file; for a safe game ZIP it also prepares a private preview build. Nothing is published. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
 | `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | **Built** (P2-BE-21). After an emergency disable: purges the game's cached HTML from the CDN. No CDN is in front of the game hosts yet, so it checks that the game is still disabled and logs that there is nothing to purge; the purge call comes with the CDN. |
 
@@ -135,7 +135,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `purge-inactive-builds` | `{}` | repeatable | 3 | Queues `delete-build-files` for inactive builds beyond the retention count. |
 | `purge-soft-deleted` | `{}` | repeatable | 3 | Hard-deletes rows in the bin past the retention period, with their files. |
 | `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
-| `check-external-urls` | `{}` | repeatable | 3 | Queues `check-external-url` for each published external game. |
+| `check-external-urls` | `{}` | repeatable | 3 | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. |
 | `measure-storage-usage` | `{}` | repeatable | 3 | Sums bucket sizes for the dashboard. |
 | `cleanup-temp-files` | `{}` | repeatable | 3 | Removes worker temp folders left behind by crashes. |
 

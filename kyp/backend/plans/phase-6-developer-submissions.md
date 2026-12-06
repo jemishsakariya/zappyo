@@ -194,6 +194,14 @@ and requests changes, approves or rejects, with emails sent at each step. An app
   - **Done when:** every email in this phase is sent from the worker with a dedupe key.
   - **Tests:** unit — each template renders with sample data and escapes HTML in user fields. Integration
     (mail catcher) — test send arrives; SMTP failure is retried and never blocks the API request.
+  - **Plan change (P2-BE-22):** the external URL recheck asks to flag a game "after several failures in a
+    row" and notify an admin ([../game-pipeline.md](../game-pipeline.md) section 12). P2-BE-22 built the
+    daily recheck without it, because there is no failure counter and no staff notification yet. Add it
+    here, with the staff notification addresses: a `games.external_check_failures` counter (reset by a
+    `VALID` result and by a new address), set by `recheck` in `external-source.service.ts`; after 3 failed
+    daily checks in a row, a "published external game is failing" staff email (deduplicated per game and
+    day) and a flag the admin game table can filter on. Tests: the counter rises and resets; the email is
+    queued once on the third failure.
 
 - [ ] **P6-BE-16 — Retention for submissions**
   - **Do:** Maintenance job that deletes files of rejected and expired submissions after the retention
@@ -241,3 +249,4 @@ and requests changes, approves or rejects, with emails sent at each step. An app
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | P6-BE-01 also adds `games.developer_id` and `upload_sessions.submission_id`, which P2-BE-01 left out. |
+| 2026-12-06 | P2-BE-22: P6-BE-15 also adds the external URL failure counter and the staff email for a published external game that keeps failing its daily check. |
