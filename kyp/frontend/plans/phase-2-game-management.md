@@ -316,7 +316,7 @@ panel can reuse the same player for build preview.
     adapter gives no warnings. Mutation check: 12 of 12 changes caught (the first run found a redundant
     null check, replaced by `?? 0`, and a limit only tested through its own constant).
 
-- [ ] **P2-FE-08 — External iframe adapter**
+- [x] **P2-FE-08 — External iframe adapter** — Built (2026-12-06)
   - **Do:** Write the `external-iframe` adapter: uses `externalUrl`, requires HTTPS, expects the origin of
     that URL for messages, shows the error state when the frame is blocked or never loads.
   - **Where:** `packages/game-adapters/src/adapters/external-iframe.adapter.ts`.
@@ -334,6 +334,43 @@ panel can reuse the same player for build preview.
     one). `attachFrame` already expects messages from the origin of the frame's `src`, and
     is ready at `load` for a game without the SDK. Register the adapter before `hostedHtml5Adapter` and
     change the registry test that expects no adapter for external games.
+  - **Built (2026-12-06):** `PlayableGame` is now a union on `integrationMethod`: `HostedPlayableGame`
+    (`ZIP_UPLOAD`, `FOLDER_UPLOAD`, `CUSTOM`; with `buildId` and `entryPoint`) or `ExternalPlayableGame`
+    (`EXTERNAL_URL`; with `externalUrl`, no build). The frame builder gained `buildExternalUrl` (refuses,
+    with `invalid-external-url`, anything but `https` on the default port without a user name or password,
+    and the framing page's own host) and `buildExternalFrameSpec`, which shares `buildSandbox`,
+    `buildAllow`, the title and the referrer policy with hosted games, so only `src` differs.
+    `externalIframeAdapter` (`src/adapters/external-iframe.adapter.ts`) handles what `adapterNameFor`
+    sends to `external-iframe`, runs the shared checks, gives no warnings, attaches with `attachFrame`
+    (messages from the external origin) and refuses, with `not-external`, an uploaded build marked with
+    the external engine; the hosted adapters refuse an external game with `not-hosted`
+    (`buildHostedFrame`). `GAME_ADAPTERS` is now external, Unity, hosted HTML5. A frame the site refuses
+    cannot be detected from our page (another origin, and browsers fire `load` on a blocked frame): the
+    API's daily check hides such a game, and a frame that never loads ends in the timeout. **The website's
+    `frame-src`** now also allows each trusted external domain and its subdomains over `https`
+    ([FE-0016](../decisions/FE-0016-external-frame-hosts-from-public-settings.md)): `GET /v1/settings`
+    gives `trustedExternalDomains` (an older answer reads as none), and `proxy.ts` reads it through
+    `createTrustedDomainsSource` in `apps/web/lib/external-frame-sources.ts` (once per five minutes, two
+    seconds at most, the last list kept when the API fails, none before the first answer), which calls
+    `fetchTrustedDomains` in `services/trusted-domains.service.ts` (through `apiRequest`, which gained a
+    `baseUrl` option because the proxy is not a server component and cannot use `#api-base-url`); values
+    that are not plain domains are left out of the header.
+  - **Tests (built):** package — `external-iframe.adapter.test.ts` (7 tests: external games whatever the
+    engine, the shared checks and no warnings, the shared attributes, a non-`https` address refused, an
+    uploaded build with the external engine refused, messages expected from the external origin and
+    answered there, the shared attach); `frame-builder.test.ts` (13 more: an `https` address kept as it is,
+    9 refused addresses, the site's own host, the same attributes as a hosted game, forbidden sandbox
+    tokens dropped); the registry picks the external adapter whatever the engine; the hosted adapter
+    refuses an external game. 100% of lines and branches; mutation check 13 of 13. Website —
+    `external-frame-sources.test.ts` and `trusted-domains.service.test.ts` (11 tests: each domain and its
+    subdomains; header-breaking values left out; the API address given, no cache and a two-second limit; a
+    failing or wrong answer as typed errors; one request per five
+    minutes, an empty list cached too, one shared request, the last list kept when the API fails, none
+    before the first answer); mutation check 17 of 17 (the first run asked for the empty-list and
+    five-minute tests). Validation — the public settings carry the domains, an older answer reads as none.
+    API — the settings integration tests (18, run against Docker) show the domains after a save. Browser —
+    `security-headers.spec.ts` and `shell.spec.ts` in Chromium, 14 of 14 (the first run found the website's
+    data cache holding a settings answer without the field, which is why it now defaults to none).
 
 - [ ] **P2-FE-09 — Custom adapter**
   - **Do:** Write the `custom` adapter: reads the runtime config (entry path, query parameters, extra
@@ -346,6 +383,8 @@ panel can reuse the same player for build preview.
   - **Plan change (P2-FE-06):** `adapterNameFor` sends the `CUSTOM` method and the `CUSTOM` engine here.
     Add the runtime parameters to `PlayableGame`, register the adapter first in `GAME_ADAPTERS`, and change
     the registry test that expects no adapter for custom games. Give it a `warnings` function (P2-FE-07).
+  - **Plan change (P2-FE-08):** a custom game is a `HostedPlayableGame` (it has a build): build its frame
+    from `buildHostedFrame` or `buildFrameSpec` and add the query parameters to the `src`.
 
 ### Player UI
 
@@ -396,6 +435,9 @@ panel can reuse the same player for build preview.
     how the messenger above is created and disposed: `handle.messenger`). The callbacks map to the
     machine: `onReady` → `READY`, `onFatalError` → `FAILED` with `game-error`; `onProgress` drives the
     progress bar.
+  - **Plan change (P2-FE-08):** `PlayableGame` is a union on `integrationMethod` (hosted or external);
+    the player passes it through without looking inside. `buildFrame` can throw `FrameBuildError` with
+    `invalid-external-url`, `not-hosted` or `not-external` too: all mean bad data, shown as the error state.
   - **Plan change (P2-FE-07):** show `adapter.warnings(game, environment)` on the idle screen, under the
     device line, worded by the UI (`large-build-on-phone`: "This game is large and may not run well on a
     phone"). A warning never stops Play and is not a check result.
@@ -468,7 +510,8 @@ panel can reuse the same player for build preview.
     `getConfig()`, and `webOrigin` as `siteOrigin`.
   - **Plan change (P2-FE-06):** the public game resource must give every field of `PlayableGame`
     (`packages/game-adapters/src/types.ts`); map the API's names onto it in the `games` service. Since
-    P2-FE-07 that includes the memory hint (`minMemoryMb`).
+    P2-FE-07 that includes the memory hint (`minMemoryMb`). Since P2-FE-08 it is a union on
+    `integrationMethod`: an external game gives `externalUrl` and no build id or entry point.
 
 ### Admin preview support
 
@@ -506,6 +549,10 @@ panel can reuse the same player for build preview.
     and Retry works; desktop-only fixture on the phone project shows unsupported and no iframe; Fullscreen
     and exit work; the iframe has no forbidden sandbox token; a message posted from another origin changes
     nothing; the external game loads or shows the error state cleanly.
+  - **Plan change (P2-FE-08):** the seeded trusted domains list is empty, so the website frames no external
+    site. The external game test saves the external host's domain in the settings group `games` first,
+    then waits for the website's list to refresh (up to five minutes; start the website for that test with
+    a short period, or restart it) before it loads the game.
 
 ## Testing summary
 
@@ -558,3 +605,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-05 built: the host messenger (the eight checks, plus duplicate and too many open requests), the handshake, request answers, refusals for a missing capability and the rate limits. The capability-list test of P2-FE-06 is done here. Notes added to P2-FE-06 (one messenger per frame load), P2-FE-10 (lifetime, visibility pause, answering requests), P2-FE-11 (a time limit on every request) and P2-FE-14 (the debug log reads `onDrop`). |
 | 2026-12-06 | P2-FE-06 built: the adapter types, the engine-to-adapter data map, the registry and the hosted HTML5 adapter (ready on `game_ready` when the SDK said hello before `load`, otherwise on `load`). Notes added to P2-FE-07, P2-FE-08 and P2-FE-09 (register before the hosted adapter; the fields to add to `PlayableGame`), P2-FE-10 (how the player uses an adapter) and P2-FE-13 (the public resource gives `PlayableGame`). |
 | 2026-12-06 | P2-FE-07 built: the Unity WebGL adapter, registered before the hosted HTML5 adapter. The adapter interface gained `warnings` (reason codes that never stop the game); Unity warns on a phone from a 100 MB memory hint, which `PlayableGame` now carries. Notes added to P2-FE-08 and P2-FE-09 (give the adapter a `warnings` function), P2-FE-10 (show warnings on the idle screen) and P2-FE-13 (the memory hint in the public resource). |
+| 2026-12-06 | P2-FE-08 built: the external iframe adapter, `PlayableGame` as a union of hosted and external games, and the external frame builder (same sandbox and `allow` list). The website's `frame-src` now allows the trusted external domains, read from `GET /v1/settings` every five minutes ([FE-0016](../decisions/FE-0016-external-frame-hosts-from-public-settings.md)). Notes added to P2-FE-09 (a custom game is hosted), P2-FE-10 (the union and the new error codes), P2-FE-13 (the public resource is the union) and P2-FE-15 (save a trusted domain before the external game test); a note for P2-AD-14 in the admin plan. |

@@ -8,10 +8,9 @@
  * runtime config through the frame builder.
  */
 import { runChecks } from '../checks/checks.js';
-import { buildFrameSpec } from '../frame/frame-builder.js';
 import type { GameAdapter } from '../types.js';
 import { adapterNameFor } from './adapter-names.js';
-import { attachFrame } from './hosted-html5.adapter.js';
+import { attachFrame, buildHostedFrame } from './hosted-html5.adapter.js';
 
 /**
  * From this size (the `.data` and `.wasm` files, in MB) a Unity build may run out of memory on a phone:
@@ -28,6 +27,6 @@ export const unityWebglAdapter: GameAdapter = {
     environment.deviceType === 'PHONE' && (game.minMemoryMb ?? 0) >= LARGE_UNITY_BUILD_MB
       ? ['large-build-on-phone']
       : [],
-  buildFrame: (game, hosting) => buildFrameSpec(game, hosting),
+  buildFrame: buildHostedFrame,
   attach: attachFrame,
 };

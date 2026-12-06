@@ -550,7 +550,7 @@ No files are stored. The admin gives a URL and we check it.
 | Check | Rule |
 |---|---|
 | Scheme | `https://` only |
-| Allowed domain | The host must be on the trusted external domains list (a setting managed by admins) |
+| Allowed domain | The host must be on the trusted external domains list (a setting managed by admins). The website's CSP allows frames from the same list, read from `GET /v1/settings` ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md)) |
 | Safe fetch | The API requests the URL through `safe-fetch.ts` with one 10-second deadline, reading only the status and headers. It refuses private and internal addresses, also after redirects (at most 5), so the check cannot be used to reach our own network ([security.md](./security.md) section 10). |
 | Availability | Final status must be `200` and the content type HTML (`text/html` or `application/xhtml+xml`) |
 | Embedding | `X-Frame-Options` and `Content-Security-Policy: frame-ancestors` must allow our website (`WEB_ORIGIN`). If they do not, the game cannot be used. **We never try to get around a third party's embedding rules.** |

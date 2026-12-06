@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec } from '../frame/frame-builder.js';
 import { LOAD_WARNINGS, type PlayableGame } from '../types.js';
-import { PRODUCTION, SAMPLE_GAME } from './adapter.test-helpers.js';
-import { attachFrame } from './hosted-html5.adapter.js';
+import { PRODUCTION, SAMPLE_EXTERNAL_GAME, SAMPLE_GAME } from './adapter.test-helpers.js';
+import { attachFrame, buildHostedFrame } from './hosted-html5.adapter.js';
 import { LARGE_UNITY_BUILD_MB, unityWebglAdapter } from './unity-webgl.adapter.js';
 
 const UNITY_GAME: PlayableGame = { ...SAMPLE_GAME, engine: 'UNITY_WEBGL', minMemoryMb: 40 };
@@ -28,7 +28,7 @@ describe('unityWebglAdapter', () => {
     for (const engine of ['HTML5', 'PHASER', 'GODOT', 'EXTERNAL_IFRAME', 'CUSTOM'] as const) {
       expect(unityWebglAdapter.canHandle({ ...UNITY_GAME, engine })).toBe(false);
     }
-    expect(unityWebglAdapter.canHandle({ ...UNITY_GAME, integrationMethod: 'EXTERNAL_URL' })).toBe(
+    expect(unityWebglAdapter.canHandle({ ...SAMPLE_EXTERNAL_GAME, engine: 'UNITY_WEBGL' })).toBe(
       false,
     );
     expect(unityWebglAdapter.canHandle({ ...UNITY_GAME, integrationMethod: 'CUSTOM' })).toBe(false);
@@ -73,6 +73,7 @@ describe('unityWebglAdapter', () => {
   });
 
   it('builds the frame with the frame builder', () => {
+    expect(unityWebglAdapter.buildFrame).toBe(buildHostedFrame);
     expect(unityWebglAdapter.buildFrame(UNITY_GAME, PRODUCTION)).toEqual(
       buildFrameSpec(UNITY_GAME, PRODUCTION),
     );

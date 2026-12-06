@@ -15,6 +15,7 @@ describe('HomePage (placeholder)', () => {
       defaultTheme: 'dark',
       branding: { logoUrl: null, iconUrl: null, faviconUrl: null },
       maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
+      trustedExternalDomains: [],
     });
     render(await HomePage());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Zappyo');

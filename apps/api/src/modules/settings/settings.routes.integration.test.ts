@@ -275,9 +275,28 @@ describe('public settings', () => {
           faviconUrl: null,
         },
         maintenance: SETTINGS_DEFAULTS.maintenance,
+        trustedExternalDomains: [],
       },
     });
     expect(settings.branding.logoUrl).toContain('assets.zappyo.test');
+    await testApp.close();
+  });
+
+  it('shows the trusted external domains, for the website to allow framing them', async () => {
+    const testApp = await settingsApp();
+    const actor = await settingsAdmin();
+    const games = await readGroup(testApp, actor, 'games');
+    await save(testApp, actor, 'games', {
+      values: {
+        ...SETTINGS_DEFAULTS.games,
+        trustedExternalDomains: ['gamezop.com', 'example.org'],
+      },
+      updatedAt: games.updatedAt,
+    });
+
+    const { settings } = await publicSettings(testApp);
+
+    expect(settings.trustedExternalDomains).toEqual(['gamezop.com', 'example.org']);
     await testApp.close();
   });
 

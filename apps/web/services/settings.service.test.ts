@@ -9,6 +9,7 @@ const SETTINGS = {
   defaultTheme: 'dark',
   branding: { logoUrl: null, iconUrl: null, faviconUrl: null },
   maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
+  trustedExternalDomains: [],
 };
 
 afterEach(() => {

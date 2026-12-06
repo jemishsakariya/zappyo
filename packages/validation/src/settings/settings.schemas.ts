@@ -280,6 +280,12 @@ export const PublicSettingsSchema = z.object({
     message: z.string(),
     retryAfterSeconds: z.number(),
   }),
+  /**
+   * The trusted external domains (settings group `games`): the website lets its pages frame them and their
+   * subdomains (CSP `frame-src`), so external games can load. The policy header shows them anyway. An
+   * answer saved before this field existed (the website's data cache) reads as none: no external frames.
+   */
+  trustedExternalDomains: z.array(z.string()).default([]),
 });
 
 export type PublicSettings = z.infer<typeof PublicSettingsSchema>;

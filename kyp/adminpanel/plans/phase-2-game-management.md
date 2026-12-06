@@ -199,6 +199,11 @@ it — all without touching code. Categories, tags and the media library are man
     per game", "Only delete versions older than … days"). Saving the runtime configuration now rewrites the
     stored headers of every build in the background; next to the isolation switch say that the change
     reaches the game within a minute or two.
+  - **Plan change (P2-FE-08):** the website lets its pages frame the trusted domains and their subdomains,
+    reading the list from the public settings at most every five minutes
+    ([../../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md)).
+    Under the list editor, say that an added domain can take up to five minutes to work on the website,
+    and that a removed one stops being framed within five minutes.
 
 - [ ] **P2-AD-15 — Content tab**
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
@@ -403,3 +408,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-23: notes added to P2-AD-14 (the `games` settings group gains the build retention fields; a `PUT` sends the whole group; saving the runtime configuration rewrites stored headers in the background) and P2-AD-20 (delete a build: which builds offer it, `filesDeletedAt` rows in the history, the `503` case). |
 | 2026-12-06 | P2-BE-24: note added to P2-AD-09 (bulk bar: request, permission per action, per-game results; the manual order is saved as a ranked list from the list sorted by manual order). |
 | 2026-12-06 | P2-BE-25: note added to P2-AD-23 (the dashboard response, `recentBuilds` is `null` without `games.view`, links). |
+| 2026-12-06 | P2-FE-08: note added to P2-AD-14 (the website frames the trusted domains within five minutes of a change; say so under the list editor). |

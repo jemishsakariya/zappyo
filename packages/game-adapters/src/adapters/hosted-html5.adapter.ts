@@ -7,10 +7,32 @@
  * game is ready then (section 11).
  */
 import { runChecks } from '../checks/checks.js';
-import { buildFrameSpec } from '../frame/frame-builder.js';
+import {
+  buildFrameSpec,
+  FrameBuildError,
+  type FrameHosting,
+  type FrameSpec,
+} from '../frame/frame-builder.js';
 import { createHostMessenger } from '../messaging/host-messenger.js';
 import { adapterNameFor } from './adapter-names.js';
-import type { AdapterCallbacks, AttachContext, AdapterHandle, GameAdapter } from '../types.js';
+import type {
+  AdapterCallbacks,
+  AttachContext,
+  AdapterHandle,
+  GameAdapter,
+  PlayableGame,
+} from '../types.js';
+
+/**
+ * The frame of a game whose build we host. An external game here means the registry's data and the game
+ * disagree: a configuration bug, shown as the error state.
+ */
+export function buildHostedFrame(game: PlayableGame, hosting: FrameHosting): FrameSpec {
+  if (game.integrationMethod === 'EXTERNAL_URL') {
+    throw new FrameBuildError('not-hosted', 'An external game has no build to load.');
+  }
+  return buildFrameSpec(game, hosting);
+}
 
 /**
  * Follows one frame load: messages through a new host messenger, readiness from `game_ready` or `load`.
@@ -70,6 +92,6 @@ export const hostedHtml5Adapter: GameAdapter = {
   canHandle: (game) => adapterNameFor(game) === 'hosted-html5',
   checkSupport: (game, environment) => runChecks(game, environment),
   warnings: () => [],
-  buildFrame: (game, hosting) => buildFrameSpec(game, hosting),
+  buildFrame: buildHostedFrame,
   attach: attachFrame,
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SAMPLE_GAME } from './adapters/adapter.test-helpers.js';
+import { SAMPLE_EXTERNAL_GAME, SAMPLE_GAME } from './adapters/adapter.test-helpers.js';
 import { GAME_ADAPTERS, resolveAdapter } from './registry.js';
 import type { GameAdapter } from './types.js';
 
@@ -39,9 +39,15 @@ describe('resolveAdapter', () => {
     }
   });
 
+  it('loads an external game with the external iframe adapter, whatever its engine', () => {
+    expect(resolveAdapter(SAMPLE_EXTERNAL_GAME)?.name).toBe('external-iframe');
+    expect(resolveAdapter({ ...SAMPLE_EXTERNAL_GAME, engine: 'HTML5' })?.name).toBe(
+      'external-iframe',
+    );
+  });
+
   it('reports no adapter as null for a game nothing registered can load', () => {
-    // External and custom games get their adapters in later steps.
-    expect(resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'EXTERNAL_URL' })).toBeNull();
+    // Custom games get their adapter in P2-FE-09.
     expect(resolveAdapter({ ...SAMPLE_GAME, integrationMethod: 'CUSTOM' })).toBeNull();
     expect(resolveAdapter(SAMPLE_GAME, [])).toBeNull();
   });
@@ -55,8 +61,12 @@ describe('resolveAdapter', () => {
     expect(resolveAdapter(SAMPLE_GAME, adapters)?.name).toBe('external-iframe');
   });
 
-  it('asks the Unity adapter before the general one', () => {
-    expect(GAME_ADAPTERS.map((adapter) => adapter.name)).toEqual(['unity-webgl', 'hosted-html5']);
+  it('asks the special adapters before the general one', () => {
+    expect(GAME_ADAPTERS.map((adapter) => adapter.name)).toEqual([
+      'external-iframe',
+      'unity-webgl',
+      'hosted-html5',
+    ]);
   });
 
   it('registers each adapter once', () => {

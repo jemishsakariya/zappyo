@@ -15,15 +15,29 @@ import type {
   HostWindow,
 } from './messaging/host-messenger.js';
 
-/** The fields of a playable game the player reads (game-player.md section 2). */
-export interface PlayableGame extends FrameGame, GameRequirements {
-  readonly integrationMethod: IntegrationMethod;
+/** What every playable game has (game-player.md section 2). */
+interface PlayableGameBase extends Omit<FrameGame, 'buildId' | 'entryPoint'>, GameRequirements {
   /** The SDK features this game may use. */
   readonly capabilities: readonly SdkCapability[];
   readonly loadingTimeoutSeconds: number;
   /** Unity: the size of the build's `.data` and `.wasm` files in MB (the runtime config's memory hint). */
   readonly minMemoryMb: number | null;
 }
+
+/** A game whose build we host on the game domain. */
+export interface HostedPlayableGame
+  extends PlayableGameBase, Pick<FrameGame, 'buildId' | 'entryPoint'> {
+  readonly integrationMethod: Exclude<IntegrationMethod, 'EXTERNAL_URL'>;
+}
+
+/** A game on a trusted external site (Method C): a URL, no build. */
+export interface ExternalPlayableGame extends PlayableGameBase {
+  readonly integrationMethod: 'EXTERNAL_URL';
+  readonly externalUrl: string;
+}
+
+/** The fields of a playable game the player reads (game-player.md section 2). */
+export type PlayableGame = HostedPlayableGame | ExternalPlayableGame;
 
 /** Something the visitor should know before playing, which does not stop the game. */
 export const LOAD_WARNINGS = ['large-build-on-phone'] as const;

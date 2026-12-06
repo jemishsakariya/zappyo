@@ -500,7 +500,10 @@ How the settings endpoints behave (built in P1-BE-21):
   clears it and a missing name keeps it; an unknown name is `400`. An `updatedAt` that is not the stored one
   is `409 STALE_UPDATE`. An unknown group is `400` (the path is validated against the group list).
 - `GET /v1/settings` answers `{ siteName, tagline, defaultTheme, branding: { logoUrl, iconUrl, faviconUrl },
-  maintenance: { isEnabled, message, retryAfterSeconds } }`, built field by field. Media URLs are built from
+  maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built field by field.
+  `trustedExternalDomains` (from the `games` group, P2-FE-08) is what the website's `frame-src` allows
+  ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md));
+  an answer without it reads as an empty list. Media URLs are built from
   the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`.
 - **Maintenance mode:** while `maintenance.isEnabled` is on, every `/v1/*` route except `/v1/admin/*` and
   `/v1/settings` answers `503 MAINTENANCE_MODE` with the maintenance message and `Retry-After`. Health checks

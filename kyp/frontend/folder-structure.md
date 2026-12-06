@@ -84,9 +84,11 @@ apps/web/
 │   ├── settings.service.ts
 │   ├── games.service.ts
 │   ├── categories.service.ts
+│   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── config.ts                 Reads and validates environment variables once
+│   ├── external-frame-sources.ts The trusted external domains as `frame-src` sources, cached for the proxy
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             Every cache tag name, as functions, and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
@@ -102,7 +104,7 @@ apps/web/
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
 ├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)
-├── proxy.ts                      Next.js request proxy ("middleware" before Next.js 16): CSP and nonce
+├── proxy.ts                      Next.js request proxy ("middleware" before Next.js 16): CSP, nonce, frame hosts
 ├── next.config.ts                Also sets the security headers that are the same on every response
 ├── vitest.config.ts              Unit and component tests (jsdom)
 ├── playwright.config.ts          Browser tests: five projects, starts the API and a production build

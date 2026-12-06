@@ -46,6 +46,11 @@ export type ApiRequestOptions<Schema extends z.ZodType> = {
   /** For requests that create something from a form (submissions, contact messages). */
   idempotencyKey?: string;
   signal?: AbortSignal;
+  /**
+   * The API's address, instead of the one `#api-base-url` gives. Only for `proxy.ts`, which runs before
+   * any page and is not a server component.
+   */
+  baseUrl?: string;
 };
 
 /** The `fetch` options for one call: Next.js cache settings on the server, headers by method. */
@@ -74,7 +79,7 @@ export function buildApiUrl(
 
 /** Builds the `fetch` options. Pure, so the header and cache rules can be tested alone. */
 export function buildRequest(
-  options: Omit<ApiRequestOptions<z.ZodType>, 'schema' | 'query'>,
+  options: Omit<ApiRequestOptions<z.ZodType>, 'schema' | 'query' | 'baseUrl'>,
   onServer: boolean,
 ): BuiltRequest {
   const method = options.method ?? 'GET';
@@ -135,7 +140,7 @@ export async function apiRequest<Schema extends z.ZodType>(
   options: ApiRequestOptions<Schema>,
 ): Promise<z.infer<Schema>> {
   const onServer = !isBrowser();
-  const url = buildApiUrl(apiBaseUrl(), path, options.query);
+  const url = buildApiUrl(options.baseUrl ?? apiBaseUrl(), path, options.query);
 
   let response: Response;
   try {

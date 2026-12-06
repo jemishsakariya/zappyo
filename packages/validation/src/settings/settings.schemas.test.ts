@@ -6,6 +6,7 @@ import {
   GeneralSettingsSchema,
   MaintenanceSettingsSchema,
   MediaKeySchema,
+  PublicSettingsSchema,
   SETTINGS_DEFAULTS,
   SETTINGS_GROUP_KEYS,
   UploadsSettingsSchema,
@@ -154,5 +155,26 @@ describe('settings groups', () => {
         inactiveBuildMinAgeDays: 0,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('PublicSettingsSchema', () => {
+  const ANSWER = {
+    siteName: 'Zappyo',
+    tagline: 'Play.',
+    defaultTheme: 'dark',
+    branding: { logoUrl: null, iconUrl: null, faviconUrl: null },
+    maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
+  };
+
+  it('carries the trusted external domains', () => {
+    expect(
+      PublicSettingsSchema.parse({ ...ANSWER, trustedExternalDomains: ['gamezop.com'] })
+        .trustedExternalDomains,
+    ).toEqual(['gamezop.com']);
+  });
+
+  it('reads an answer saved before the domains existed as having none', () => {
+    expect(PublicSettingsSchema.parse(ANSWER).trustedExternalDomains).toEqual([]);
   });
 });

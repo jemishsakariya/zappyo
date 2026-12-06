@@ -17,6 +17,7 @@ import type { PublicUrls } from '@zappyo/storage';
 import {
   BrandingSettingsSchema,
   GeneralSettingsSchema,
+  GamesSettingsSchema,
   MaintenanceSettingsSchema,
   PublicSettingsSchema,
   type PublicSettings,
@@ -192,6 +193,7 @@ export function createSettingsService({
     const general = GeneralSettingsSchema.parse(read('general'));
     const branding = BrandingSettingsSchema.parse(read('branding'));
     const maintenance = MaintenanceSettingsSchema.parse(read('maintenance'));
+    const games = GamesSettingsSchema.parse(read('games'));
     const mediaUrl = (key: string | null): string | null =>
       key === null ? null : publicUrls.media(key);
     return {
@@ -208,6 +210,7 @@ export function createSettingsService({
         message: maintenance.message,
         retryAfterSeconds: maintenance.retryAfterSeconds,
       },
+      trustedExternalDomains: games.trustedExternalDomains,
     };
   }
 

@@ -39,6 +39,12 @@ export interface FrameHosting {
   readonly siteOrigin: string;
 }
 
+/** The fields of an external game (Method C) the frame depends on: its URL instead of a build. */
+export interface ExternalFrameGame extends Omit<FrameGame, 'gameKey' | 'buildId' | 'entryPoint'> {
+  /** The game's page on a trusted external site, checked by the API when it was saved. */
+  readonly externalUrl: string;
+}
+
 /** Everything the player needs to create the iframe. */
 export interface FrameSpec {
   readonly src: string;
@@ -61,7 +67,10 @@ export type FrameBuildErrorCode =
   | 'invalid-game-key'
   | 'invalid-build-id'
   | 'invalid-entry-point'
-  | 'same-host-as-site';
+  | 'invalid-external-url'
+  | 'same-host-as-site'
+  | 'not-hosted'
+  | 'not-external';
 
 /** The frame cannot be built safely. A configuration or data bug: the player shows its error state. */
 export class FrameBuildError extends Error {
@@ -119,13 +128,49 @@ export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
   const url = new URL(
     `${hosting.protocol}://${game.gameKey}.${gameDomain}/${game.buildId}/${entryPathOf(game.entryPoint)}`,
   );
-  // A game with `allow-same-origin` on the site's own host could read the site's storage and act as it.
+  refuseSiteHost(url, hosting);
+  return url;
+}
+
+/** A game with `allow-same-origin` on the site's own host could read the site's storage and act as it. */
+function refuseSiteHost(url: URL, hosting: Pick<FrameHosting, 'siteOrigin'>): void {
   if (url.hostname === new URL(hosting.siteOrigin).hostname) {
     throw new FrameBuildError(
       'same-host-as-site',
       'A game must never be served from the host of the page that frames it.',
     );
   }
+}
+
+/**
+ * An external game's URL (kyp/backend/game-pipeline.md section 12): `https` on the default port, without a
+ * user name or password, never on the framing page's host. The API checked the domain and the embedding
+ * rules when the URL was saved; the website's CSP allows only the trusted domains.
+ */
+export function buildExternalUrl(
+  externalUrl: string,
+  hosting: Pick<FrameHosting, 'siteOrigin'>,
+): URL {
+  let url: URL | null = null;
+  try {
+    // Not `URL.parse`: Safari before 18 does not have it.
+    url = new URL(externalUrl);
+  } catch {
+    // Left null: refused below.
+  }
+  if (
+    url === null ||
+    url.protocol !== 'https:' ||
+    url.port !== '' ||
+    url.username !== '' ||
+    url.password !== ''
+  ) {
+    throw new FrameBuildError(
+      'invalid-external-url',
+      'An external game needs an https address with no port, user name or password.',
+    );
+  }
+  refuseSiteHost(url, hosting);
   return url;
 }
 
@@ -171,12 +216,27 @@ export function buildAllow(
   return features.join('; ');
 }
 
-export function buildFrameSpec(game: FrameGame, hosting: FrameHosting): FrameSpec {
+function frameSpec(
+  src: URL,
+  game: Omit<FrameGame, 'gameKey' | 'buildId' | 'entryPoint'>,
+): FrameSpec {
   return {
-    src: buildGameUrl(game, hosting).href,
+    src: src.href,
     title: `${game.title} game`,
     sandbox: buildSandbox(game),
     allow: buildAllow(game),
     referrerPolicy: 'strict-origin-when-cross-origin',
   };
+}
+
+export function buildFrameSpec(game: FrameGame, hosting: FrameHosting): FrameSpec {
+  return frameSpec(buildGameUrl(game, hosting), game);
+}
+
+/** An external game's frame: its own URL, with exactly the sandbox and `allow` list of a hosted game. */
+export function buildExternalFrameSpec(
+  game: ExternalFrameGame,
+  hosting: Pick<FrameHosting, 'siteOrigin'>,
+): FrameSpec {
+  return frameSpec(buildExternalUrl(game.externalUrl, hosting), game);
 }

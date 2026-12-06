@@ -4,10 +4,13 @@ import { describe, expect, it } from 'vitest';
 import {
   BASE_SANDBOX_TOKENS,
   buildAllow,
+  buildExternalFrameSpec,
+  buildExternalUrl,
   buildFrameSpec,
   buildGameUrl,
   buildSandbox,
   FrameBuildError,
+  type ExternalFrameGame,
   type FrameBuildErrorCode,
   type FrameGame,
   type FrameHosting,
@@ -222,5 +225,71 @@ describe('buildAllow', () => {
   it('never gives a feature no permission names, whatever the input', () => {
     const forged: unknown = { ...GAME, permissions: ['GEOLOCATION', 'camera', 'toString'] };
     expect(Reflect.apply(buildAllow, undefined, [forged])).toBe('fullscreen; gamepad; autoplay');
+  });
+});
+
+describe('buildExternalUrl', () => {
+  const SITE = { siteOrigin: 'https://zappyo.games' };
+
+  it('keeps an https address as it is', () => {
+    expect(
+      buildExternalUrl('https://games.example.com/car-racing/play?lang=en#start', SITE).href,
+    ).toBe('https://games.example.com/car-racing/play?lang=en#start');
+  });
+
+  it.each([
+    'http://games.example.com/play',
+    'https://games.example.com:8443/play',
+    'https://player@games.example.com/play',
+    'https://:secret@games.example.com/play',
+    'javascript:alert(1)',
+    'data:text/html,<p>game</p>',
+    '//games.example.com/play',
+    'games.example.com/play',
+    '',
+  ])('refuses %j', (address) => {
+    expect(() => buildExternalUrl(address, SITE)).toThrow(
+      expect.objectContaining({ code: 'invalid-external-url' }),
+    );
+  });
+
+  it("refuses the framing page's own host", () => {
+    expect(() => buildExternalUrl('https://zappyo.games/play', SITE)).toThrow(
+      expect.objectContaining({ code: 'same-host-as-site' }),
+    );
+  });
+});
+
+describe('buildExternalFrameSpec', () => {
+  const EXTERNAL: ExternalFrameGame = {
+    title: 'Car Racing',
+    externalUrl: 'https://games.example.com/car-racing/',
+    orientation: 'LANDSCAPE',
+    isFullscreenAllowed: true,
+    permissions: ['CAMERA'],
+    sandboxFlags: ['allow-popups'],
+    isCrossOriginIsolated: false,
+  };
+
+  it('gives the external address the same attributes as a hosted game', () => {
+    const hosted = buildFrameSpec({ ...GAME, ...EXTERNAL }, PRODUCTION);
+    expect(buildExternalFrameSpec(EXTERNAL, PRODUCTION)).toEqual({
+      ...hosted,
+      src: 'https://games.example.com/car-racing/',
+    });
+    expect(hosted.sandbox).toBe(
+      'allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock allow-popups',
+    );
+  });
+
+  it('never gives an external game a forbidden sandbox token, whatever the input', () => {
+    const forged: unknown = { ...EXTERNAL, sandboxFlags: [...FORBIDDEN_TOKENS, 'allow-forms'] };
+    const spec: unknown = Reflect.apply(buildExternalFrameSpec, undefined, [forged, PRODUCTION]);
+    expect(spec).toEqual(
+      expect.objectContaining({
+        sandbox:
+          'allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock allow-forms',
+      }),
+    );
   });
 });

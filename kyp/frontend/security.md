@@ -72,7 +72,7 @@ Next.js request proxy, called "middleware" before Next.js 16).
 | `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
 | `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts. |
-| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built so far: the game domain only, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04); external game hosts come with P2-FE-08, ad hosts with their adapters. |
+| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built so far: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), and each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)); ad hosts come with their adapters. |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |
@@ -117,7 +117,10 @@ Rules:
   every problem.
 - Inline scripts we need (the theme script, JSON-LD) carry the nonce.
 - Adding a host to the CSP is a reviewed change inside a provider adapter, never an admin text field.
-- The list of allowed external game hosts comes from the API and is part of the `frame-src` builder.
+- The list of allowed external game hosts comes from the API and is part of the `frame-src` builder: the
+  proxy reads `trustedExternalDomains` from `GET /v1/settings` at most every five minutes, keeps the last
+  list when the API fails, and leaves out any value that is not a plain domain
+  (`apps/web/lib/external-frame-sources.ts` and `services/trusted-domains.service.ts`, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)).
 
 ## 4. Rich text and other content
 

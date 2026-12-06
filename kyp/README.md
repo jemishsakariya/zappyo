@@ -64,7 +64,8 @@ to build next. Code and `kyp` must always tell the same story.
 > (P2-FE-05). Plain HTML5, Phaser, Construct, Godot, PlayCanvas and Three.js builds now have the player's
 > default way to load: ready when the game says so, or when the page has loaded if it does not use the SDK
 > (P2-FE-06). Unity games have their own way to load, which refuses browsers without WebGL 2 or
-> WebAssembly and warns phone players before a large game (P2-FE-07).
+> WebAssembly and warns phone players before a large game (P2-FE-07). Games on trusted outside sites load
+> in the same sandbox, and the website now lets its pages frame exactly the sites admins trust (P2-FE-08).
 
 ---
 

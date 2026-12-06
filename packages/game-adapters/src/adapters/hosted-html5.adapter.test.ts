@@ -5,8 +5,14 @@ import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec, type FrameSpec } from '../frame/frame-builder.js';
 import type { HostDropReason } from '../messaging/host-messenger.js';
 import type { AdapterCallbacks, AttachContext, PlayableGame } from '../types.js';
-import { fakePage, gameMessage, PRODUCTION, SAMPLE_GAME } from './adapter.test-helpers.js';
-import { attachFrame, hostedHtml5Adapter } from './hosted-html5.adapter.js';
+import {
+  fakePage,
+  gameMessage,
+  PRODUCTION,
+  SAMPLE_EXTERNAL_GAME,
+  SAMPLE_GAME,
+} from './adapter.test-helpers.js';
+import { attachFrame, buildHostedFrame, hostedHtml5Adapter } from './hosted-html5.adapter.js';
 
 const SPEC: FrameSpec = buildFrameSpec(SAMPLE_GAME, PRODUCTION);
 const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
@@ -70,9 +76,7 @@ describe('hostedHtml5Adapter', () => {
 
   it('leaves Unity, external and custom games to their own adapters', () => {
     expect(hostedHtml5Adapter.canHandle({ ...SAMPLE_GAME, engine: 'UNITY_WEBGL' })).toBe(false);
-    expect(
-      hostedHtml5Adapter.canHandle({ ...SAMPLE_GAME, integrationMethod: 'EXTERNAL_URL' }),
-    ).toBe(false);
+    expect(hostedHtml5Adapter.canHandle(SAMPLE_EXTERNAL_GAME)).toBe(false);
     expect(hostedHtml5Adapter.canHandle({ ...SAMPLE_GAME, integrationMethod: 'CUSTOM' })).toBe(
       false,
     );
@@ -86,7 +90,14 @@ describe('hostedHtml5Adapter', () => {
   });
 
   it('builds the frame with the frame builder', () => {
-    expect(hostedHtml5Adapter.buildFrame(SAMPLE_GAME, PRODUCTION)).toEqual(SPEC);
+    expect(hostedHtml5Adapter.buildFrame).toBe(buildHostedFrame);
+    expect(buildHostedFrame(SAMPLE_GAME, PRODUCTION)).toEqual(SPEC);
+  });
+
+  it('refuses to build a frame for an external game', () => {
+    expect(() => buildHostedFrame(SAMPLE_EXTERNAL_GAME, PRODUCTION)).toThrow(
+      expect.objectContaining({ name: 'FrameBuildError', code: 'not-hosted' }),
+    );
   });
 
   it('gives no warnings, even for a large build on a phone', () => {

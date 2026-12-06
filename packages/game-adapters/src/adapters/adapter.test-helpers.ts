@@ -3,9 +3,9 @@ import { createMessage, type MessagePayload, type MessageType } from '@zappyo/ga
 
 import type { FrameHosting } from '../frame/frame-builder.js';
 import type { GameWindow, HostWindow, MessageEventLike } from '../messaging/host-messenger.js';
-import type { FrameElement, PlayableGame } from '../types.js';
+import type { ExternalPlayableGame, FrameElement, HostedPlayableGame } from '../types.js';
 
-export const SAMPLE_GAME: PlayableGame = {
+export const SAMPLE_GAME: HostedPlayableGame = {
   title: 'Car Racing',
   gameKey: 'g7k2m9xq4',
   buildId: '0f8b6a52-3c1d-4e7f-9a2b-5c6d7e8f9a0b',
@@ -21,6 +21,26 @@ export const SAMPLE_GAME: PlayableGame = {
   requiresKeyboard: false,
   requiresWebGL: false,
   capabilities: ['LIFECYCLE'],
+  loadingTimeoutSeconds: 60,
+  minMemoryMb: null,
+};
+
+/** The sample game on a trusted external site instead of our game domain. */
+export const SAMPLE_EXTERNAL_GAME: ExternalPlayableGame = {
+  title: 'Car Racing',
+  gameKey: 'g7k2m9xq4',
+  externalUrl: 'https://games.example.com/car-racing/play?lang=en',
+  orientation: 'ANY',
+  isFullscreenAllowed: true,
+  permissions: [],
+  sandboxFlags: [],
+  isCrossOriginIsolated: false,
+  engine: 'EXTERNAL_IFRAME',
+  integrationMethod: 'EXTERNAL_URL',
+  supportedDevices: ['DESKTOP', 'TABLET', 'PHONE'],
+  requiresKeyboard: false,
+  requiresWebGL: false,
+  capabilities: [],
   loadingTimeoutSeconds: 60,
   minMemoryMb: null,
 };
