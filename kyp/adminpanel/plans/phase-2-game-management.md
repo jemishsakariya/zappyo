@@ -371,6 +371,11 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** the suite passes in CI with real Unity WebGL, Phaser and HTML5 Canvas builds and an
     authorised external URL.
   - **Tests:** this step is the tests.
+  - **Plan change (frontend P2-FE-15, 2026-12-06):** the frontend's real-build verification is built with
+    this step, on the same harness (API, worker, game-host proxy, website): each real build uploaded,
+    processed, published and played on the website's game page to `playing` on desktop and phone (see
+    that step's test list). Record the results in [../../frontend/game-player.md](../../frontend/game-player.md)
+    section 14.
 
 ## Testing summary
 
@@ -423,3 +428,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-25: note added to P2-AD-23 (the dashboard response, `recentBuilds` is `null` without `games.view`, links). |
 | 2026-12-06 | P2-FE-08: note added to P2-AD-14 (the website frames the trusted domains within five minutes of a change; say so under the list editor). |
 | 2026-12-06 | P2-FE-14: note added to P2-AD-19 (the shared player takes the preview URL as `previewSource`; hosting, token refresh and the debug log). |
+| 2026-12-06 | P2-AD-24 also builds the frontend's real-build verification (P2-FE-15) on the same harness. |

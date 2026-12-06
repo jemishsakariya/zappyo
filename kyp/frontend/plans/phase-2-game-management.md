@@ -774,6 +774,13 @@ panel can reuse the same player for build preview.
     Canvas SDK example in it, and `apps/web/tests/support/game-state.ts` makes a published game with SQL.
     Here the game comes from a real upload, its processing and the game host instead of the SQL rows and the
     test's own `page.route` answers. Fullscreen on the real page is not tested yet.
+  - **Plan change (order, 2026-12-06):** this step needs the whole system running together: the API, the
+    worker (processing with ClamAV), the game-host proxy and the website. The admin end-to-end suite
+    (admin plan P2-AD-24) builds that harness in `tests/e2e/` (the proxy container is already there, from
+    scenario 5), and the backend's real-build step P2-BE-26 uses it too. So this step is built together with
+    P2-AD-24, after the admin screens, and its tests may live in `tests/e2e/` instead of
+    `apps/web/tests/player/`. Until then `apps/web/tests/player/sdk-examples.spec.ts` and
+    `tests/game-page.spec.ts` cover the examples in the real player and on the real page.
 
 | Level | What is covered | Tool |
 |---|---|---|
@@ -831,3 +838,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-12 built: the Star Catcher examples (Canvas and Phaser 4, each with and without the SDK), the Unity WebGL bridge, the developer guide `packages/game-sdk/README.md`, the `example-*.zip` fixtures and a browser test that plays each example in the real player controller ([FE-0019](../decisions/FE-0019-example-games-and-their-browser-check.md)). Phaser 4.2.1 added as a development dependency of `packages/game-sdk`. Notes added to P2-FE-13 (`apps/web` dependency; the test pattern) and P2-FE-15 (the fixtures; checking the Unity bridge). |
 | 2026-12-06 | P2-FE-13 built: the minimal game page `/games/{slug}` with the player (`PlayerFrame`, `PlayerActionBar`, loaded as its own file), `getGame` cached for a minute under `game:{slug}`, `noindex` until Phase 3 ([FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)). Its public resource came first as backend step P2-BE-27. Notes added to P2-FE-14 and P2-FE-15. |
 | 2026-12-06 | P2-FE-14 built: the player takes the API's preview address (`previewSource`), checked against the build's preview host, token, build and entry point, with the sandbox of public play; a refreshed address is used from the next frame; the debug log (`usePlayerDebugLog`, `PlayerDebugLogList`) ([FE-0021](../decisions/FE-0021-admin-preview-source-and-debug-log.md)). Note added to the admin plan's P2-AD-19. |
+| 2026-12-06 | P2-FE-15 is built together with the admin end-to-end suite (P2-AD-24), which starts the worker, the game-host proxy and the website; the frontend steps before it are done. |
