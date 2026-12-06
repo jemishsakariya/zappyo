@@ -51,7 +51,8 @@ to build next. Code and `kyp` must always tell the same story.
 > each other one did not, and can set the manual order of games (P2-BE-24). The admin dashboard has real
 > numbers: games per status, builds in progress and failed, and the newest builds (P2-BE-25). The backend
 > steps of Phase 2 are done except the check with real game builds (P2-BE-26), which waits for the owner's
-> builds; next are the website and admin steps.
+> builds. The website steps have started: the game and the site now share one definition of every message
+> they exchange, and each side drops a message that is not exactly right, with the reason (P2-FE-01).
 
 ---
 

@@ -1,0 +1,36 @@
+{
+  "name": "@zappyo/game-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The optional Game SDK a game adds to talk to Zappyo, and the postMessage protocol the player shares with it.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@zappyo/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

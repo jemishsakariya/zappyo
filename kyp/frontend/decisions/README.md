@@ -26,6 +26,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0012](./FE-0012-dynamic-pages-over-a-tagged-data-cache.md) | Pages render per request; API data is kept in the tagged Next.js data cache | Accepted |
 | [FE-0014](./FE-0014-danger-button-for-destructive-confirms.md) | A `danger` button look for the confirm of a destructive action | Accepted |
 | [FE-0013](./FE-0013-real-404-before-streaming.md) | A page decides "not found" before it streams; no route-level `loading.tsx` where a page can 404 | Accepted |
+| [FE-0015](./FE-0015-sdk-messages-on-zod-mini.md) | The SDK's message schemas use `zod/mini`, bundled into the SDK; `game-sdk` imports none of our packages | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

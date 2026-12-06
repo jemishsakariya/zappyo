@@ -110,7 +110,8 @@ Rules:
 1. **Apps never import from other apps.** If two apps need the same code, move it to a package.
 2. **Packages never import from apps.**
 3. **Browser apps (`web`, `admin`) never import `database` or `storage`.** They get data only through the API.
-4. **`validation` and `utilities` import nothing from our other packages.** They sit at the bottom.
+4. **`validation`, `utilities` and `game-sdk` import nothing from our other packages.** They sit at the bottom
+   (`game-sdk` because it is published to game developers, [FE-0015](./frontend/decisions/FE-0015-sdk-messages-on-zod-mini.md)).
 5. **Only `packages/storage` imports `@aws-sdk/client-s3`.** Only `packages/database` imports Prisma.
 6. A package exposes its public surface through its `src/index.ts`. Other code imports from the package
    name, never from a deep path inside it.

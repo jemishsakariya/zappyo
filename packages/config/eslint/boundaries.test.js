@@ -77,7 +77,7 @@ describe('import-boundary rules', () => {
     expect(errors).toHaveLength(1);
   });
 
-  it('allows validation or utilities to use the shared tooling config', async () => {
+  it('allows a bottom package (validation, utilities, game-sdk) to use the shared tooling config', async () => {
     const errors = await boundaryErrors(
       'bottom-package',
       "export { x } from '@zappyo/config/vitest';\n",
@@ -85,7 +85,7 @@ describe('import-boundary rules', () => {
     expect(errors).toHaveLength(0);
   });
 
-  it('refuses validation or utilities importing another Zappyo package', async () => {
+  it('refuses a bottom package (validation, utilities, game-sdk) importing another Zappyo package', async () => {
     const errors = await boundaryErrors('bottom-package', "export { x } from '@zappyo/ui';\n");
     expect(errors).toHaveLength(1);
   });

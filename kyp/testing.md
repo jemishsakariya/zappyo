@@ -185,8 +185,9 @@ As built (2026-12-05): each of those packages that exists has a `test:coverage` 
 ([backend/testing.md](./backend/testing.md) section 5). The API, worker and storage count unit and
 integration tests in one run, so they need the Docker services. `pnpm test:coverage` runs them all, and CI
 runs it in the integration job; a floor that is not met fails the run. Measured then: API 96.9%, storage
-94.5%, worker 89.2%, validation 84.3%, utilities 96.2%. `game-adapters`, `game-sdk` and `ad-providers`
-get theirs when they are created.
+94.5%, worker 89.2%, validation 84.3%, utilities 96.2%. `game-sdk` has one since P2-FE-01, with 100% of lines
+and branches required for `src/messages.ts` (the message checks; `coverageOptions` accepts a `branches`
+floor); `game-adapters` and `ad-providers` get theirs when they are created.
 
 ## 11. Reporting status honestly
 

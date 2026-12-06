@@ -129,7 +129,7 @@ will install.
 | GitHub Actions | `actions/checkout@v5`, `actions/setup-node@v5`, `actions/cache@v4`, `actions/upload-artifact@v4` | Installed (CI) | `.github/workflows/ci.yml`; the shared steps are in `.github/actions/` |
 | gitleaks | v8.30.1 (`ghcr.io/gitleaks/gitleaks:v8.30.1`) | Installed (CI) | Run as a container in the security job; config in `.gitleaks.toml` |
 | effect (override) | 3.22.6 | Installed | Not used by us: Prisma 7.10.1 pins 3.20.0, which has a high advisory (GHSA-7589-6fvf-x4pw). `overrides` in `pnpm-workspace.yaml` until Prisma ships the fix |
-| Zod | 4.6.7 | Installed | |
+| Zod | 4.6.7 | Installed | `packages/game-sdk` uses its `zod/mini` build, bundled into the SDK script (FE-0015) |
 | pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | pg by the database package, ioredis by the API and BullMQ, the S3 client only by `packages/storage` (and the services smoke test). `apps/web` and `apps/admin` have pg and ioredis as dev dependencies for their browser-test helpers only (`tests/support/`); `apps/admin` also has otpauth there, to make two-factor codes for test admins |
 | `@aws-sdk/s3-request-presigner` / `@aws-sdk/lib-storage` | 3.1185.0 / 3.1185.0 | Installed | Only in `packages/storage`: signed URLs, and streamed uploads in parts |
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |

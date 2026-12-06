@@ -12,5 +12,5 @@ export declare const baseIntegrationTestConfig: ViteUserConfig;
 export declare const allTestsInclude: string[];
 /** Coverage settings: V8, the package's source, the 80% line floor plus any stricter floors. */
 export declare function coverageOptions(
-  stricterFloors?: Record<string, { lines: number }>,
+  stricterFloors?: Record<string, { lines: number; branches?: number }>,
 ): NonNullable<NonNullable<ViteUserConfig['test']>['coverage']>;

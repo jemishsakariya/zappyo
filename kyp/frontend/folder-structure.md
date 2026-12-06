@@ -203,8 +203,9 @@ packages/game-sdk/
 └── package.json
 ```
 
-It has no dependencies and is built as one small script that a game can load with a `<script>` tag, and also
-as an npm package.
+It has no dependencies a game developer installs and is built as one small script that a game can load with
+a `<script>` tag, and also as an npm package. Its message schemas use `zod/mini`, bundled into the script
+([FE-0015](./decisions/FE-0015-sdk-messages-on-zod-mini.md)). It imports none of our other packages.
 
 ## 5. `packages/ad-providers` — ad provider adapters
 

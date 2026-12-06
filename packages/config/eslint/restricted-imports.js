@@ -75,7 +75,7 @@ export function buildRestrictedImports(kind) {
       // Tooling config (@zappyo/config) is allowed: the rule is about code that ships.
       group: ['@zappyo/*', '!@zappyo/config', '!@zappyo/config/*'],
       message:
-        'validation and utilities import nothing from our other packages (folder-structure rule 4).',
+        'validation, utilities and game-sdk import nothing from our other packages (folder-structure rule 4).',
     });
   }
   return rules;

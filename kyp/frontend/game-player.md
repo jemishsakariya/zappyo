@@ -306,7 +306,25 @@ Every message, in both directions, has this shape:
 | `requestId` | Set by the sender when it expects an answer. The answer repeats it. |
 | `payload` | An object. Its shape is defined per type by a Zod schema. |
 
-Message schemas live in `packages/game-sdk/src/messages.ts` and are imported by both sides.
+Message schemas live in `packages/game-sdk/src/messages.ts` and are imported by both sides (built in
+P2-FE-01 on `zod/mini`, [decision FE-0015](./decisions/FE-0015-sdk-messages-on-zod-mini.md)). Details the
+code fixes:
+
+- A whole message is at most 32 KiB as UTF-8 JSON (`MAX_MESSAGE_BYTES`); it is measured before it is
+  parsed. Saved progress is at most 16 KiB (`MAX_PROGRESS_BYTES`); a `fatal_error` text at most 500
+  characters.
+- `sessionId` and `requestId` are 8 to 64 letters, digits, `_` or `-`.
+- `requestId` is required on `ad_request`, `progress_save`, `progress_load` and their answers.
+- Unknown fields in a payload are dropped, not refused, so a newer SDK can add an optional field without
+  breaking an older host. `host_init` lists capabilities as plain strings; the SDK keeps those it knows.
+- `parseMessage(data, direction)` never throws. It drops a message with a reason code: `not-zappyo`,
+  `too-large`, `bad-envelope`, `unsupported-version`, `unknown-type`, `wrong-direction` (the envelope or the
+  type goes the other way), `missing-session-id`, `missing-request-id`, `bad-payload`. That covers checks 3,
+  4 and 6 below and the presence of the session id; the host does the rest.
+- `createMessage(type, payload, ids)` builds a message and checks it with the same schema, so neither side
+  sends what the other would drop.
+- `requiredCapability(message)` gives the capability a message needs: `ADS_INTERSTITIAL` or `ADS_REWARDED`
+  by `adType`, `PROGRESS` for saving and loading, none for the rest.
 
 ### Handshake
 
@@ -314,7 +332,7 @@ Message schemas live in `packages/game-sdk/src/messages.ts` and are imported by 
 2. The game calls `GameSDK.initialize()`. The SDK sends `sdk_hello` to `window.parent`. It carries the SDK
    version and nothing sensitive.
 3. The host checks the message (see below) and answers `host_init` **to the exact game origin**, with the
-   session id, the capabilities and the protocol version it will speak.
+   session id (in the envelope), the capabilities and the protocol version it will speak.
 4. The SDK accepts `host_init` only from `window.parent`. It remembers that origin as the host and sends
    every later message only to that origin.
 
@@ -326,7 +344,7 @@ switches to no-op mode.
 | Type | Direction | Payload | Answer |
 |---|---|---|---|
 | `sdk_hello` | game → host | `sdkVersion` | `host_init` |
-| `host_init` | host → game | `sessionId`, `capabilities`, `protocolVersion` | — |
+| `host_init` | host → game | `capabilities`, `protocolVersion` (the session id is the envelope's `sessionId`) | — |
 | `loading_progress` | game → host | `percent` (0–100) | — |
 | `game_ready` | game → host | — | — |
 | `game_started` | game → host | — | — |

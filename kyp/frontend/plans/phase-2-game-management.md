@@ -38,7 +38,7 @@ panel can reuse the same player for build preview.
 
 ### Protocol
 
-- [ ] **P2-FE-01 — Message envelope and schemas**
+- [x] **P2-FE-01 — Message envelope and schemas** — Built (2026-12-06)
   - **Do:** Create `@zappyo/game-sdk`. Write `messages.ts`: the envelope schema, one Zod schema per message
     type of protocol version 1, the capability list, and the map from message type to required capability.
   - **Where:** `packages/game-sdk/src/messages.ts`.
@@ -46,6 +46,30 @@ panel can reuse the same player for build preview.
   - **Done when:** both the host and the SDK can import one definition of every message.
   - **Tests:** unit — a valid example of every type passes; wrong channel, wrong version, missing session
     id, extra-large payload and unknown type fail; every type that needs a capability has one mapped.
+  - **Built (2026-12-06):** `@zappyo/game-sdk` (`packages/game-sdk/`) is a bottom package: it imports only
+    `zod/mini`, which ships inside the SDK script ([FE-0015](../decisions/FE-0015-sdk-messages-on-zod-mini.md)).
+    `messages.ts` holds the envelope (`channel: 'zappyo'`, `version`, `direction`, `type`, optional
+    `sessionId` and `requestId`, `payload`), one schema per message type of version 1 (18 types, each with
+    its direction), `SDK_CAPABILITIES`, `REQUEST_ANSWERS` (each request and its answer), `LIFECYCLE_TYPES`
+    and the limits (`MAX_MESSAGE_BYTES` 32 KB, `MAX_PROGRESS_BYTES` 16 KB, measured in UTF-8 bytes).
+    `parseMessage(data, direction)` never throws: it returns the checked message or the first reason it was
+    dropped (`not-zappyo`, `too-large`, `bad-envelope`, `unsupported-version`, `unknown-type`,
+    `wrong-direction`, `missing-session-id`, `missing-request-id`, `bad-payload`). `createMessage` builds a
+    message and checks it with the same schema, so neither side sends what the other would drop.
+    `requiredCapability` maps `ad_request` to `ADS_REWARDED` or `ADS_INTERSTITIAL` by its ad type and the
+    progress requests to `PROGRESS`; lifecycle messages need none. `knownCapabilities` skips capabilities
+    this SDK does not know, so a newer host does not break an older SDK. Unknown payload fields are
+    removed, not refused, for the same reason. The `host_init` session id travels in the envelope, not the
+    payload (game-player.md section 10).
+  - **Tests (built):** `messages.test.ts`, 83 unit tests: a valid example of every type passes in its own
+    direction; a message sent the wrong way (by its type or by its envelope) fails; wrong channel,
+    non-object data, unsupported and non-integer versions, unknown types (including names of object
+    properties such as `toString`), unsafe or short ids, missing session and request ids, a message
+    over 32 KB and progress over 16 KB (in bytes, with three-byte characters) fail with their reason; every
+    payload rule has a failing case; `createMessage` output always passes `parseMessage` and invalid input
+    throws; every request maps to an answer in the other direction; every gated type has a capability.
+    `messages.ts` has a 100% line and branch floor. Mutation check: 20 of 20 changes caught (a refine on
+    the score that Zod 4 already enforces was removed as dead code).
 
 ### Player core
 
@@ -94,6 +118,11 @@ panel can reuse the same player for build preview.
   - **Tests:** unit — one test per check that drops the message; a full handshake; `ad_request` without the
     capability is answered `unavailable`; the rate limit drops extra messages; outgoing messages never use
     `*` as the target.
+  - **Plan change (P2-FE-01):** `parseMessage` from `@zappyo/game-sdk` already does the envelope, version,
+    type, direction, session-id presence, request-id presence and payload checks, in that order, and never
+    throws. The host adds what it alone knows: origin, source window, the session id's value, the
+    capability (`requiredCapability`) and the rate limit. Send with `createMessage`, so every outgoing
+    message passes the game's own check.
 
 ### Adapters
 
@@ -107,6 +136,10 @@ panel can reuse the same player for build preview.
   - **Tests:** unit — registry picks the right adapter for each engine and integration method; no adapter
     found is reported; ready is signalled by `load` without the SDK and by `game_ready` with it; progress
     messages reach the callbacks.
+  - **Plan change (P2-FE-01):** the capability list exists twice: `SDK_CAPABILITIES` in `@zappyo/game-sdk`
+    (which may import no other package) and `SDK_CAPABILITIES` in `@zappyo/validation`. Add a unit test in
+    `@zappyo/game-adapters` that the two lists are equal, and add the `game-adapters → validation` arrow to
+    the dependency graph in [../../folder-structure.md](../../folder-structure.md).
 
 - [ ] **P2-FE-07 — Unity WebGL adapter**
   - **Do:** Write the `unity-webgl` adapter: WebGL 2 and WebAssembly checks, a phone warning for very large
@@ -178,6 +211,11 @@ panel can reuse the same player for build preview.
     - Serve it from a fixed Zappyo host and add that host to `script-src` in the header builder, with a
       test.
     Choose one here and record it in game-player.md section 9.
+  - **Plan change (P2-FE-01):** build every message with `createMessage` and read every message with
+    `parseMessage`; filter `host_init` capabilities with `knownCapabilities`. The script bundles
+    `zod/mini` ([FE-0015](../decisions/FE-0015-sdk-messages-on-zod-mini.md)), so "no dependencies" means
+    none for the game to install. Report the minified and gzipped size of the script in this step and set
+    its size limit from it.
 
 - [ ] **P2-FE-12 — SDK examples, fixtures and developer guide**
   - **Do:** Write a small real game for each of: vanilla JavaScript / HTML5 Canvas, and Phaser, each in a
@@ -280,3 +318,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-FE-04 builds the game URL from `GAME_DOMAIN_PROTOCOL` and `GAME_DOMAIN` (locally `http://{gameKey}.games.localhost:8080`), not a fixed `https://`. The preview source from the API carries its token in the path (P2-BE-19). The Phaser and HTML5 Canvas examples of P2-FE-12 are the real builds for those engines. |
 | 2026-12-06 | Note added to P2-FE-11 by P2-BE-17: suggest SDK capabilities in the build job's `CONFIGURE` stage once the SDK script's name is fixed. |
 | 2026-12-06 | Note added to P2-FE-11 by P2-BE-19: games may load scripts only from their own origin, so the SDK ships inside the build or its host is added to `script-src`. |
+| 2026-12-06 | P2-FE-01 built: `@zappyo/game-sdk` with the version 1 message schemas, `parseMessage`, `createMessage` and the capability map, on `zod/mini` (FE-0015). Notes added to P2-FE-05 (the host keeps origin, source, session value, capability and rate limit), P2-FE-06 (test that the two capability lists match) and P2-FE-11 (use the shared functions; measure the script with `zod/mini` inside). |
