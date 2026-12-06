@@ -22,8 +22,8 @@ export function proxy(request: NextRequest): NextResponse {
     nonce,
     development: webConfig.environment === 'development',
     imageSources: [webConfig.mediaOrigin],
-    // No iframe exists until the game player (P2-FE-04 adds the game domain).
-    frameSources: [],
+    // Game frames only, on their own hosts under the game domain (kyp/frontend/game-player.md section 1).
+    frameSources: [webConfig.gameFrameSource],
     reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
   });
 

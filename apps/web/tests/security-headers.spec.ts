@@ -1,10 +1,13 @@
 /**
  * P1-FE-10: every HTML response carries the security headers, the pages run under the Content Security
- * Policy without a single violation, and another site cannot frame ours.
+ * Policy without a single violation, and another site cannot frame ours. P2-FE-04: only game hosts may be
+ * framed.
  */
 import { expect, test, type Page } from '@playwright/test';
 
 const CSP_HEADER = 'content-security-policy-report-only';
+/** Game frames are the only frames allowed: one source, every host under the game domain. */
+const GAME_FRAMES_ONLY = /(^|; )frame-src https?:\/\/\*\.[a-z0-9.-]+(:\d+)?;/;
 
 /** Records every CSP violation the page reports, and every console message about the policy. */
 async function watchForViolations(page: Page): Promise<() => Promise<string[]>> {
@@ -42,7 +45,7 @@ test('HTML responses carry the security headers with the expected directives', a
     expect(policy, path).toContain("default-src 'self'");
     expect(policy, path).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/]{22}=='(;|$)/);
     expect(policy, path).toContain("frame-ancestors 'none'");
-    expect(policy, path).toContain("frame-src 'none'");
+    expect(policy, path).toMatch(GAME_FRAMES_ONLY);
     expect(policy, path).toContain("object-src 'none'");
     expect(policy, path).toContain("base-uri 'self'");
     expect(policy, path).not.toContain('unsafe-eval');

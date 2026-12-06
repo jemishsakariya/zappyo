@@ -26,6 +26,11 @@ const EnvironmentSchema = z.object({
   WEB_ENABLE_GALLERY: BooleanText,
   /** The same variable the API joins media keys to; its origin is allowed in the CSP `img-src`. */
   STORAGE_MEDIA_PUBLIC_BASE_URL: z.url(),
+  /** Games run on `{gameKey}.<GAME_DOMAIN>`; the same rule as the API and the worker (packages/storage). */
+  GAME_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9.-]+(:\d{1,5})?$/, 'must be a lowercase host name, with an optional port'),
+  GAME_DOMAIN_PROTOCOL: z.enum(['http', 'https']),
 });
 
 export interface WebConfig {
@@ -37,6 +42,11 @@ export interface WebConfig {
   readonly galleryEnabled: boolean;
   /** Scheme, host and port of the media host, e.g. `https://media.zappyo.games`. */
   readonly mediaOrigin: string;
+  /** `GAME_DOMAIN`, e.g. `play.zappyo.games` (with a port locally: `games.localhost:8080`). */
+  readonly gameDomain: string;
+  readonly gameDomainProtocol: 'http' | 'https';
+  /** The CSP `frame-src` source that matches every game host, e.g. `https://*.play.zappyo.games`. */
+  readonly gameFrameSource: string;
 }
 
 export class WebConfigError extends Error {
@@ -65,6 +75,9 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     allowIndexing: env.WEB_ALLOW_INDEXING,
     galleryEnabled: env.WEB_ENABLE_GALLERY,
     mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
+    gameDomain: env.GAME_DOMAIN,
+    gameDomainProtocol: env.GAME_DOMAIN_PROTOCOL,
+    gameFrameSource: `${env.GAME_DOMAIN_PROTOCOL}://*.${env.GAME_DOMAIN}`,
   };
 }
 

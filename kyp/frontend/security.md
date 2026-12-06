@@ -72,7 +72,7 @@ Next.js request proxy, called "middleware" before Next.js 16).
 | `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
 | `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts. |
-| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. `'none'` until the game player exists (P2-FE-04 adds the game domain). |
+| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built so far: the game domain only, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04); external game hosts come with P2-FE-08, ad hosts with their adapters. |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |

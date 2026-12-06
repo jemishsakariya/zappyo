@@ -354,7 +354,7 @@ runtime configuration (P2-BE-21). Only the proxy's own 5 seconds remain.
 | Header | Value |
 |---|---|
 | `Content-Security-Policy` | Built by `game-document-headers.ts` (below). `frame-ancestors` is the website's origin, or the admin panel's on the preview host |
-| `Permissions-Policy` | `fullscreen` (if allowed), `gamepad` and `autoplay` for the game's own origin; each game permission's features (`MOTION_SENSORS` → `accelerometer`, `gyroscope`; `MICROPHONE`; `CAMERA`; `CLIPBOARD_WRITE` → `clipboard-write`); everything else, location, payment and device access included, `()` |
+| `Permissions-Policy` | `fullscreen` (if allowed), `gamepad` and `autoplay` for the game's own origin; each game permission's features (`MOTION_SENSORS` → `accelerometer`, `gyroscope`; `MICROPHONE`; `CAMERA`; `CLIPBOARD_WRITE` → `clipboard-write`); everything else, location, payment and device access included, `()`. The feature lists are `GAME_BASE_FEATURES` and `GAME_PERMISSION_FEATURES` in `@zappyo/validation`, which the player's iframe `allow` attribute uses too |
 | `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy` | Only when cross-origin isolation is on for this game |
 | `Referrer-Policy` | `no-referrer` |
 

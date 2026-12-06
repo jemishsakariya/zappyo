@@ -171,6 +171,11 @@ Created by the player from the adapter's `FrameSpec`:
 | `loading` | Not used. The iframe does not exist until Play. |
 | `allowfullscreen` | Not used. The host makes the **container** fullscreen (section 8). |
 
+`buildFrameSpec` in `packages/game-adapters/src/frame/` builds these attributes; nothing else may. It refuses
+(`FrameBuildError`) a missing or malformed game domain, a bad game key or build id, an entry point that is
+not a plain relative path inside the build (no empty, `.` or `..` parts, back slashes or control characters;
+each part is percent-encoded), and a game whose host equals the host of the page that frames it.
+
 ### Sandbox tokens
 
 | Token | Given? | Why |
@@ -193,7 +198,7 @@ by an admin ("required browser permissions" in the game configuration).
 
 | Feature | Default | Turned on by |
 |---|---|---|
-| `fullscreen` | On | — |
+| `fullscreen` | On when the game allows fullscreen (`isFullscreenAllowed`) | — |
 | `gamepad` | On | — |
 | `autoplay` | On (the visitor has already clicked Play) | — |
 | `accelerometer`, `gyroscope` | Off | Game permission `MOTION_SENSORS` |
@@ -204,7 +209,8 @@ by an admin ("required browser permissions" in the game configuration).
 | `geolocation`, `payment`, `usb`, `bluetooth`, `midi` and everything else | Off, always | Not available |
 
 The game domain also sends its own `Permissions-Policy` and `Content-Security-Policy` headers. The iframe
-attributes and the response headers both have to allow a feature for it to work.
+attributes and the response headers both have to allow a feature for it to work, so both are built from the
+same lists in `@zappyo/validation`: `GAME_BASE_FEATURES` and `GAME_PERMISSION_FEATURES`.
 
 ## 7. Checks before loading
 

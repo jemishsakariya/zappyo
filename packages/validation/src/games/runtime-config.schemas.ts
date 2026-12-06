@@ -22,6 +22,20 @@ export const GAME_PERMISSIONS = [
 export const GamePermissionSchema = z.enum(GAME_PERMISSIONS);
 
 /**
+ * The browser features each game permission turns on: in the iframe's `allow` attribute (the player) and in
+ * the game's `Permissions-Policy` header (the API). Both must allow a feature for it to work.
+ */
+export const GAME_PERMISSION_FEATURES: Readonly<Record<GamePermission, readonly string[]>> = {
+  MOTION_SENSORS: ['accelerometer', 'gyroscope'],
+  MICROPHONE: ['microphone'],
+  CAMERA: ['camera'],
+  CLIPBOARD_WRITE: ['clipboard-write'],
+};
+
+/** Features every game gets; `fullscreen` is added only when the game allows fullscreen. */
+export const GAME_BASE_FEATURES = ['gamepad', 'autoplay'] as const;
+
+/**
  * Sandbox tokens an admin may add. `allow-scripts`, `allow-same-origin` and `allow-pointer-lock` are always
  * given; `allow-orientation-lock` follows the orientation. `allow-top-navigation` (and variants),
  * `allow-popups-to-escape-sandbox`, `allow-modals` and `allow-downloads` are never allowed.

@@ -38,6 +38,12 @@ export const GameOrientationSchema = z.enum(GAME_ORIENTATIONS);
 export const SUPPORTED_DEVICES = ['DESKTOP', 'TABLET', 'PHONE'] as const;
 export const SupportedDeviceSchema = z.enum(SUPPORTED_DEVICES);
 
+/**
+ * A game's permanent host-name key (decision 0013): the database check `games_game_key_format_check`. The
+ * player builds `{gameKey}.<GAME_DOMAIN>` from it, so it must be a safe DNS label.
+ */
+export const GAME_KEY_PATTERN = /^[a-z0-9]{4,32}$/;
+
 export const GAME_MEDIA_ROLES = [
   'ICON',
   'THUMBNAIL',

@@ -1,0 +1,226 @@
+import { GAME_PERMISSIONS, type GamePermission } from '@zappyo/validation';
+import { describe, expect, it } from 'vitest';
+
+import {
+  BASE_SANDBOX_TOKENS,
+  buildAllow,
+  buildFrameSpec,
+  buildGameUrl,
+  buildSandbox,
+  FrameBuildError,
+  type FrameBuildErrorCode,
+  type FrameGame,
+  type FrameHosting,
+} from './frame-builder.js';
+
+const BUILD_ID = '0190f0f0-0000-7000-8000-0000000000b1';
+
+const GAME: FrameGame = {
+  title: 'Car Racing',
+  gameKey: 'g7k2m9xq4',
+  buildId: BUILD_ID,
+  entryPoint: 'index.html',
+  orientation: 'ANY',
+  isFullscreenAllowed: true,
+  permissions: [],
+  sandboxFlags: [],
+  isCrossOriginIsolated: false,
+};
+
+const PRODUCTION: FrameHosting = {
+  gameDomain: 'play.zappyo.games',
+  protocol: 'https',
+  siteOrigin: 'https://zappyo.games',
+};
+
+const LOCAL: FrameHosting = {
+  gameDomain: 'games.localhost:8080',
+  protocol: 'http',
+  siteOrigin: 'http://localhost:3000',
+};
+
+/** Tokens a game may never have, whatever its data says (game-player.md section 5). */
+const FORBIDDEN_TOKENS = [
+  'allow-modals',
+  'allow-downloads',
+  'allow-top-navigation',
+  'allow-top-navigation-by-user-activation',
+  'allow-top-navigation-to-custom-protocols',
+  'allow-popups-to-escape-sandbox',
+  'allow-presentation',
+  'allow-storage-access-by-user-activation',
+];
+
+function codeOf(build: () => unknown): FrameBuildErrorCode | 'no error' {
+  try {
+    build();
+  } catch (error) {
+    if (error instanceof FrameBuildError) {
+      return error.code;
+    }
+    throw error;
+  }
+  return 'no error';
+}
+
+describe('buildFrameSpec', () => {
+  it('builds the exact frame for a sample game', () => {
+    expect(buildFrameSpec(GAME, PRODUCTION)).toEqual({
+      src: `https://g7k2m9xq4.play.zappyo.games/${BUILD_ID}/index.html`,
+      title: 'Car Racing game',
+      sandbox: 'allow-scripts allow-same-origin allow-pointer-lock',
+      allow: 'fullscreen; gamepad; autoplay',
+      referrerPolicy: 'strict-origin-when-cross-origin',
+    });
+  });
+
+  it('uses the local game domain with its port and protocol', () => {
+    expect(buildFrameSpec(GAME, LOCAL).src).toBe(
+      `http://g7k2m9xq4.games.localhost:8080/${BUILD_ID}/index.html`,
+    );
+  });
+});
+
+describe('buildGameUrl', () => {
+  it('keeps an entry point in sub-folders, encoding each part', () => {
+    const url = (entryPoint: string) => buildGameUrl({ ...GAME, entryPoint }, PRODUCTION).pathname;
+    expect(url('game/web/index.html')).toBe(`/${BUILD_ID}/game/web/index.html`);
+    expect(url('My Game/index (1).html')).toBe(`/${BUILD_ID}/My%20Game/index%20(1).html`);
+    expect(url('jeu/éte.html')).toBe(`/${BUILD_ID}/jeu/%C3%A9te.html`);
+    // Characters with a meaning in URLs stay part of the file name.
+    expect(url('a?b#c%d.html')).toBe(`/${BUILD_ID}/a%3Fb%23c%25d.html`);
+    expect(url('%2e%2e/index.html')).toBe(`/${BUILD_ID}/%252e%252e/index.html`);
+  });
+
+  it.each([
+    '',
+    '/index.html',
+    'index.html/',
+    'game//index.html',
+    '../index.html',
+    'game/../../index.html',
+    './index.html',
+    'game\\index.html',
+    'index\u0000.html',
+    'index\u007f.html',
+    'index\n.html',
+  ])('refuses the entry point %j, which could leave the build folder', (entryPoint) => {
+    expect(codeOf(() => buildGameUrl({ ...GAME, entryPoint }, PRODUCTION))).toBe(
+      'invalid-entry-point',
+    );
+  });
+
+  it('refuses to build without a game domain', () => {
+    for (const gameDomain of [undefined, '', '   ']) {
+      expect(codeOf(() => buildGameUrl(GAME, { ...PRODUCTION, gameDomain }))).toBe(
+        'missing-game-domain',
+      );
+    }
+  });
+
+  it.each(['Play.Zappyo.Games', 'play.zappyo.games/x', 'user@play.zappyo.games', 'play zappyo'])(
+    'refuses the game domain %j',
+    (gameDomain) => {
+      expect(codeOf(() => buildGameUrl(GAME, { ...PRODUCTION, gameDomain }))).toBe(
+        'invalid-game-domain',
+      );
+    },
+  );
+
+  it.each(['', 'abc', 'G7K2M9XQ4', 'g7k2-m9xq4', 'evil.com/x', 'x'.repeat(33)])(
+    'refuses the game key %j',
+    (gameKey) => {
+      expect(codeOf(() => buildGameUrl({ ...GAME, gameKey }, PRODUCTION))).toBe('invalid-game-key');
+    },
+  );
+
+  it.each(['', 'latest', '../0190f0f0', `${BUILD_ID}/..`, BUILD_ID.toUpperCase()])(
+    'refuses the build id %j',
+    (buildId) => {
+      expect(codeOf(() => buildGameUrl({ ...GAME, buildId }, PRODUCTION))).toBe('invalid-build-id');
+    },
+  );
+
+  it('refuses a game on the host of the page that frames it, whatever the port', () => {
+    // GAME_DOMAIN set to a parent of the game key's host would put the game on the site's own host.
+    const sameHost = {
+      gameDomain: 'zappyo.games',
+      protocol: 'https',
+      siteOrigin: 'https://g7k2m9xq4.zappyo.games',
+    } as const;
+    expect(codeOf(() => buildGameUrl(GAME, sameHost))).toBe('same-host-as-site');
+    const otherPort = { ...sameHost, gameDomain: 'zappyo.games:8443' };
+    expect(codeOf(() => buildGameUrl(GAME, otherPort))).toBe('same-host-as-site');
+    expect(codeOf(() => buildGameUrl(GAME, PRODUCTION))).toBe('no error');
+  });
+
+  it('gives a readable error', () => {
+    expect(() => buildGameUrl(GAME, { ...PRODUCTION, gameDomain: undefined })).toThrow(
+      new FrameBuildError('missing-game-domain', 'GAME_DOMAIN is not configured.'),
+    );
+  });
+});
+
+describe('buildSandbox', () => {
+  it('gives every game the base tokens and nothing else by default', () => {
+    expect(buildSandbox(GAME).split(' ')).toEqual([...BASE_SANDBOX_TOKENS]);
+  });
+
+  it('adds orientation lock when the game sets an orientation', () => {
+    for (const orientation of ['LANDSCAPE', 'PORTRAIT'] as const) {
+      expect(buildSandbox({ ...GAME, orientation })).toContain('allow-orientation-lock');
+    }
+    expect(buildSandbox(GAME)).not.toContain('allow-orientation-lock');
+  });
+
+  it('adds popups and forms only when granted', () => {
+    expect(buildSandbox({ ...GAME, sandboxFlags: ['allow-forms', 'allow-popups'] })).toBe(
+      'allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms',
+    );
+  });
+
+  it('never gives a forbidden token, whatever the input', () => {
+    const forged: unknown[] = [...FORBIDDEN_TOKENS, 'allow-popups allow-modals', ' allow-forms'];
+    const game: unknown = { ...GAME, orientation: 'LANDSCAPE', sandboxFlags: forged };
+    const sandbox: unknown = Reflect.apply(buildSandbox, undefined, [game]);
+    expect(sandbox).toBe(
+      'allow-scripts allow-same-origin allow-pointer-lock allow-orientation-lock',
+    );
+  });
+});
+
+describe('buildAllow', () => {
+  it('gives every game gamepad and autoplay, and fullscreen when allowed', () => {
+    expect(buildAllow(GAME)).toBe('fullscreen; gamepad; autoplay');
+    expect(buildAllow({ ...GAME, isFullscreenAllowed: false })).toBe('gamepad; autoplay');
+  });
+
+  it.each<[GamePermission, string]>([
+    ['MOTION_SENSORS', 'accelerometer; gyroscope'],
+    ['MICROPHONE', 'microphone'],
+    ['CAMERA', 'camera'],
+    ['CLIPBOARD_WRITE', 'clipboard-write'],
+  ])('adds exactly the features of %s', (permission, features) => {
+    expect(buildAllow({ ...GAME, permissions: [permission] })).toBe(
+      `fullscreen; gamepad; autoplay; ${features}`,
+    );
+  });
+
+  it('lists every permission once, in a fixed order', () => {
+    const all = buildAllow({ ...GAME, permissions: [...GAME_PERMISSIONS].reverse() });
+    expect(all).toBe(
+      'fullscreen; gamepad; autoplay; accelerometer; gyroscope; microphone; camera; clipboard-write',
+    );
+  });
+
+  it('adds cross-origin isolation only when the game turns it on', () => {
+    expect(buildAllow({ ...GAME, isCrossOriginIsolated: true })).toBe(
+      'fullscreen; gamepad; autoplay; cross-origin-isolated',
+    );
+  });
+
+  it('never gives a feature no permission names, whatever the input', () => {
+    const forged: unknown = { ...GAME, permissions: ['GEOLOCATION', 'camera', 'toString'] };
+    expect(Reflect.apply(buildAllow, undefined, [forged])).toBe('fullscreen; gamepad; autoplay');
+  });
+});

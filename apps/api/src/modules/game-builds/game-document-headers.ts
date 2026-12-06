@@ -8,7 +8,11 @@
  * limits what an uploaded game can reach. Games need `eval`, inline scripts and WebAssembly, so those are
  * allowed; the network is not. A game may contact only its own origin and the hosts an admin listed.
  */
-import type { GamePermission, RuntimeConfig } from '@zappyo/validation';
+import {
+  GAME_BASE_FEATURES,
+  GAME_PERMISSION_FEATURES,
+  type RuntimeConfig,
+} from '@zappyo/validation';
 
 /** The fields of the runtime configuration the headers depend on. */
 export type DocumentHeaderConfig = Pick<
@@ -31,14 +35,6 @@ export interface GameDocumentHeaderOptions {
   /** The one origin that may frame the game: the website, or the admin panel for a preview. */
   frameAncestor: string;
 }
-
-/** Browser features each game permission turns on (game-player.md section 6). */
-const PERMISSION_FEATURES: Readonly<Record<GamePermission, readonly string[]>> = {
-  MOTION_SENSORS: ['accelerometer', 'gyroscope'],
-  MICROPHONE: ['microphone'],
-  CAMERA: ['camera'],
-  CLIPBOARD_WRITE: ['clipboard-write'],
-};
 
 /** Features no game may use, whatever its configuration. */
 const ALWAYS_OFF_FEATURES = [
@@ -93,20 +89,19 @@ export function buildContentSecurityPolicy(
 }
 
 export function buildPermissionsPolicy(config: DocumentHeaderConfig): string {
-  const allowed = new Set(['gamepad', 'autoplay']);
+  const allowed = new Set<string>(GAME_BASE_FEATURES);
   if (config.isFullscreenAllowed) {
     allowed.add('fullscreen');
   }
   for (const permission of config.iframePermissions) {
-    for (const feature of PERMISSION_FEATURES[permission]) {
+    for (const feature of GAME_PERMISSION_FEATURES[permission]) {
       allowed.add(feature);
     }
   }
   const switchable = [
     'fullscreen',
-    'gamepad',
-    'autoplay',
-    ...Object.values(PERMISSION_FEATURES).flat(),
+    ...GAME_BASE_FEATURES,
+    ...Object.values(GAME_PERMISSION_FEATURES).flat(),
   ];
   return [
     ...switchable.map((feature) => `${feature}=${allowed.has(feature) ? '(self)' : '()'}`),

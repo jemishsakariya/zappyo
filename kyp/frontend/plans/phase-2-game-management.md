@@ -146,7 +146,7 @@ panel can reuse the same player for build preview.
     trackpad, each WebGL level, a browser that throws, a context that cannot be freed, no WebAssembly,
     offline). `src/checks/` has a 100% line and branch floor. Mutation check: 26 of 26 changes caught.
 
-- [ ] **P2-FE-04 — Frame builder**
+- [x] **P2-FE-04 — Frame builder** — Built (2026-12-06)
   - **Do:** Write the function that turns a playable game into a `FrameSpec`: URL
     (`{GAME_DOMAIN_PROTOCOL}://{gameKey}.{GAME_DOMAIN}/{buildId}/<entryPoint>`; `https` and
     `play.zappyo.games` in production, `http` and `games.localhost:8080` locally), sandbox tokens, `allow` list from the
@@ -159,6 +159,35 @@ panel can reuse the same player for build preview.
   - **Tests:** unit — exact URL for a sample game; entry points in sub-folders; forbidden sandbox tokens
     never appear, whatever the input; each permission adds exactly its feature; throws without a game
     domain; throws when the host equals the site host.
+  - **Built (2026-12-06):** `packages/game-adapters/src/frame/frame-builder.ts`. `buildFrameSpec(game,
+    hosting)` returns `src`, `title` ("{title} game"), `sandbox`, `allow` and `referrerPolicy`
+    (`strict-origin-when-cross-origin`) from a `FrameGame` (title, game key, build id, entry point,
+    orientation, fullscreen allowed, permissions, extra sandbox flags, cross-origin isolation) and a
+    `FrameHosting` (`GAME_DOMAIN`, its protocol and the framing page's origin). `buildGameUrl` refuses, with
+    a `FrameBuildError` code, a missing or malformed game domain, a game key that does not match
+    `GAME_KEY_PATTERN`, a build id that is not a lowercase UUID, an entry point the pipeline would not store
+    (empty, `.` or `..` parts, back slashes, control characters; each part is percent-encoded, so `?`, `#`
+    and `%` stay in the file name) and a game whose host equals the framing page's host, whatever the port.
+    `buildSandbox` gives the three base tokens, `allow-orientation-lock` when the game sets an orientation,
+    and only the extras in `GAME_EXTRA_SANDBOX_FLAGS`; anything else in the input is dropped. `buildAllow`
+    lists the same features as the game's `Permissions-Policy` header: `fullscreen` when the game allows
+    fullscreen, `gamepad` and `autoplay`, each permission's features, and `cross-origin-isolated` when it
+    is on. `GAME_KEY_PATTERN` (from the API) and the permission-to-feature map `GAME_PERMISSION_FEATURES`
+    with `GAME_BASE_FEATURES` (from the API's header builder) moved to `@zappyo/validation`, so the iframe
+    and the header share one definition. The website reads `GAME_DOMAIN` and `GAME_DOMAIN_PROTOCOL`
+    (`lib/config.ts`, the same rule as the API) and its CSP `frame-src` is now
+    `{protocol}://*.{GAME_DOMAIN}` (`proxy.ts`).
+  - **Tests (built):** `frame-builder.test.ts`, 44 unit tests: the exact frame of a sample game in
+    production and locally; entry points in sub-folders, with spaces, accents and URL characters; 11 entry
+    points that could leave the build folder; a missing, blank or malformed game domain; bad game keys and
+    build ids; the framing page's own host on any port; base sandbox tokens; orientation lock; popups and
+    forms only when granted; forged sandbox flags and permissions (every forbidden token, a token list in
+    one string, unknown names) never reach the attributes; each permission adds exactly its features;
+    cross-origin isolation. `src/frame/` has a 100% line and branch floor. Mutation check: 24 of 24 changes
+    caught (a redundant empty-path check found by the first run was removed). The website's config tests
+    cover the two new variables (missing, upper case, a URL instead of a host, an unknown protocol, a local
+    port), and its browser test now checks that `frame-src` allows exactly one source, the game hosts (run
+    in Chromium: 4 of 4 passed). The API's header and game-key tests pass unchanged.
 
 - [ ] **P2-FE-05 — Host messaging**
   - **Do:** Write the host side: the incoming-message validator (origin, source, envelope, session id,
@@ -214,6 +243,10 @@ panel can reuse the same player for build preview.
   - **Done when:** an authorised external game loads in the same player with the same sandbox.
   - **Tests:** unit — non-HTTPS URL refused; expected origin is the external origin; forbidden sandbox
     tokens still absent.
+  - **Plan change (P2-FE-04):** use `buildSandbox` and `buildAllow` for the attributes, so the external game
+    gets exactly the same sandbox; only `src` differs. The website's CSP `frame-src` allows only the game
+    domain so far: add the allowed external game hosts from the API to it here (frontend/security.md
+    section 3), with a test, or the frame is blocked.
 
 - [ ] **P2-FE-09 — Custom adapter**
   - **Do:** Write the `custom` adapter: reads the runtime config (entry path, query parameters, extra
@@ -249,6 +282,9 @@ panel can reuse the same player for build preview.
     - The machine has no arrow for "no adapter found" (section 4, "The registry"). Resolve the adapter
       before Play and show the error screen without starting the machine, or add the arrow to the diagram
       and the machine here, with its test.
+    - Create the iframe from `buildFrameSpec`: `src`, `title`, `sandbox`, `allow` and `referrerpolicy`, no
+      `loading` and no `allowfullscreen` (game-player.md section 5). A `FrameBuildError` means bad
+      configuration or data: show the error state and log its code.
     - Read the browser with `detectEnvironment(window)` and send the result of `runChecks`: `pass` →
       `CHECKS_PASSED`, `unsupported` → `CHECKS_FAILED` with its reason, `rotate` → `ROTATE_NEEDED`; in
       `rotate`, run the checks again when the orientation changes and send `ROTATED`.
@@ -317,6 +353,9 @@ panel can reuse the same player for build preview.
   - **Done when:** a game published from the admin panel can be opened and played on the public site.
   - **Tests:** component — the action bar buttons call the player. Playwright — see P2-FE-15; an
     unpublished slug returns 404; publishing then calling revalidation makes the page appear.
+  - **Plan change (P2-FE-04):** the website's config is server-only, and the player runs in the browser.
+    Pass `FrameHosting` from the server page as a prop: `gameDomain` and `gameDomainProtocol` from
+    `getConfig()`, and `webOrigin` as `siteOrigin`.
 
 ### Admin preview support
 
@@ -331,6 +370,9 @@ panel can reuse the same player for build preview.
   - **Tests:** unit — a preview source must be on the game domain's preview host or it is refused; the
     expected message origin follows the preview host. Component — the debug log lists state changes and
     dropped messages.
+  - **Plan change (P2-FE-04):** keep `buildSandbox` and `buildAllow` for the preview frame's attributes;
+    only `src` comes from the backend. The admin panel's CSP `frame-src` is still `'none'`: the admin step
+    that shows the preview adds the preview hosts on the preview route only (adminpanel/security.md).
 
 ### Verification with real builds
 
@@ -397,3 +439,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-01: `@zappyo/game-sdk` now compiles with the `DOM` library; its first CI build failed without it. getting-started.md says to run `pnpm build` after adding a package or changing a `tsconfig`. |
 | 2026-12-06 | P2-FE-02 built: `@zappyo/game-adapters` with the player state machine. Notes added to P2-FE-03 (narrow the reason code) and P2-FE-10 (how to run the machine, the iframe exists while loading, no-adapter and page-hidden cases). |
 | 2026-12-06 | P2-FE-03 built: the pre-load checks and `detectEnvironment`. Offline is an `unsupported` reason, not an `error` (game-player.md section 7 changed to match the state diagram). `game-adapters` imports types from `validation`. Notes added to P2-FE-06 (the arrow exists), P2-FE-07 (the shared checks cover WebGL 2 and WebAssembly) and P2-FE-10 (how to run the checks; the offline screen). |
+| 2026-12-06 | P2-FE-04 built: the frame builder; the game key rule and the permission features moved to `validation`; the website reads `GAME_DOMAIN` and frames only game hosts. Notes added to P2-FE-08 (same sandbox; add external hosts to `frame-src`), P2-FE-10 (create the iframe from `buildFrameSpec`), P2-FE-13 (pass the hosting values as a prop) and P2-FE-14 (same attributes; the admin CSP). |

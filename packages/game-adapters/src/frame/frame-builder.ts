@@ -1,0 +1,182 @@
+/**
+ * Turns a playable game into the attributes of its iframe (kyp/frontend/game-player.md sections 5 and 6).
+ * Every game frame on the website and in the admin preview gets its attributes from here, so the sandbox
+ * and permission rules live in one tested place.
+ */
+import {
+  GAME_BASE_FEATURES,
+  GAME_EXTRA_SANDBOX_FLAGS,
+  GAME_KEY_PATTERN,
+  GAME_PERMISSION_FEATURES,
+  GAME_PERMISSIONS,
+  type GameOrientation,
+  type GamePermission,
+  type GameSandboxFlag,
+} from '@zappyo/validation';
+
+/** The fields of a playable game the frame depends on. */
+export interface FrameGame {
+  readonly title: string;
+  /** The game's permanent host-name key (decision 0013). */
+  readonly gameKey: string;
+  readonly buildId: string;
+  /** The start file, relative to the build folder, for example `index.html` or `game/index.html`. */
+  readonly entryPoint: string;
+  readonly orientation: GameOrientation;
+  readonly isFullscreenAllowed: boolean;
+  readonly permissions: readonly GamePermission[];
+  readonly sandboxFlags: readonly GameSandboxFlag[];
+  readonly isCrossOriginIsolated: boolean;
+}
+
+/** Where games are hosted, from the website's configuration. */
+export interface FrameHosting {
+  /** `GAME_DOMAIN`: `play.zappyo.games` in production, `games.localhost:8080` locally. */
+  readonly gameDomain: string | undefined;
+  /** `GAME_DOMAIN_PROTOCOL`: `https` in production, `http` locally. */
+  readonly protocol: 'http' | 'https';
+  /** The origin of the page that holds the frame (the website or the admin panel). */
+  readonly siteOrigin: string;
+}
+
+/** Everything the player needs to create the iframe. */
+export interface FrameSpec {
+  readonly src: string;
+  readonly title: string;
+  readonly sandbox: string;
+  readonly allow: string;
+  readonly referrerPolicy: 'strict-origin-when-cross-origin';
+}
+
+/** Given to every game: scripts, its own storage on its own origin, and mouse-look. */
+export const BASE_SANDBOX_TOKENS = [
+  'allow-scripts',
+  'allow-same-origin',
+  'allow-pointer-lock',
+] as const;
+
+export type FrameBuildErrorCode =
+  | 'missing-game-domain'
+  | 'invalid-game-domain'
+  | 'invalid-game-key'
+  | 'invalid-build-id'
+  | 'invalid-entry-point'
+  | 'same-host-as-site';
+
+/** The frame cannot be built safely. A configuration or data bug: the player shows its error state. */
+export class FrameBuildError extends Error {
+  readonly code: FrameBuildErrorCode;
+
+  constructor(code: FrameBuildErrorCode, message: string) {
+    super(message);
+    this.name = 'FrameBuildError';
+    this.code = code;
+  }
+}
+
+/** The rule the API and the worker apply to `GAME_DOMAIN` (packages/storage config). */
+const GAME_DOMAIN_PATTERN = /^[a-z0-9.-]+(:\d{1,5})?$/;
+const BUILD_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** What `RelativeFilePathSchema` refuses in a stored path: back slashes and control characters. */
+// eslint-disable-next-line no-control-regex -- control characters are exactly what this refuses.
+const UNSAFE_PATH_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
+
+/**
+ * The entry point as URL path segments, or an error when it could leave the build folder. The rule is the
+ * pipeline's (`RelativeFilePathSchema`). Each segment is percent-encoded, so `?`, `#` and `%` in a file
+ * name stay part of the name.
+ */
+function entryPathOf(entryPoint: string): string {
+  const segments = entryPoint.split('/');
+  // An empty entry point is one empty segment, so the segment rule refuses it too.
+  const isSafe =
+    !UNSAFE_PATH_CHARACTERS.test(entryPoint) &&
+    segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+  if (!isSafe) {
+    throw new FrameBuildError(
+      'invalid-entry-point',
+      'The entry point must be a relative path inside the build folder.',
+    );
+  }
+  return segments.map((segment) => encodeURIComponent(segment)).join('/');
+}
+
+/** The game's URL: `{protocol}://{gameKey}.{GAME_DOMAIN}/{buildId}/{entryPoint}`. */
+export function buildGameUrl(game: FrameGame, hosting: FrameHosting): URL {
+  const gameDomain = hosting.gameDomain?.trim() ?? '';
+  if (gameDomain === '') {
+    throw new FrameBuildError('missing-game-domain', 'GAME_DOMAIN is not configured.');
+  }
+  if (!GAME_DOMAIN_PATTERN.test(gameDomain)) {
+    throw new FrameBuildError('invalid-game-domain', 'GAME_DOMAIN is not a lowercase host name.');
+  }
+  if (!GAME_KEY_PATTERN.test(game.gameKey)) {
+    throw new FrameBuildError('invalid-game-key', 'The game key is not a valid host name.');
+  }
+  if (!BUILD_ID_PATTERN.test(game.buildId)) {
+    throw new FrameBuildError('invalid-build-id', 'The build id is not a UUID.');
+  }
+  const url = new URL(
+    `${hosting.protocol}://${game.gameKey}.${gameDomain}/${game.buildId}/${entryPathOf(game.entryPoint)}`,
+  );
+  // A game with `allow-same-origin` on the site's own host could read the site's storage and act as it.
+  if (url.hostname === new URL(hosting.siteOrigin).hostname) {
+    throw new FrameBuildError(
+      'same-host-as-site',
+      'A game must never be served from the host of the page that frames it.',
+    );
+  }
+  return url;
+}
+
+/**
+ * The `sandbox` tokens: the base tokens, `allow-orientation-lock` when the game wants an orientation, and
+ * only the extras an admin may grant. Anything else in the input is dropped, so a forbidden token such as
+ * `allow-top-navigation` can never appear.
+ */
+export function buildSandbox(game: Pick<FrameGame, 'orientation' | 'sandboxFlags'>): string {
+  const tokens: string[] = [...BASE_SANDBOX_TOKENS];
+  if (game.orientation !== 'ANY') {
+    tokens.push('allow-orientation-lock');
+  }
+  for (const flag of GAME_EXTRA_SANDBOX_FLAGS) {
+    if (game.sandboxFlags.includes(flag)) {
+      tokens.push(flag);
+    }
+  }
+  return tokens.join(' ');
+}
+
+/**
+ * The `allow` list: the same features the game's `Permissions-Policy` header allows (the API builds it from
+ * the same data), each limited to the frame's own origin, which is the default for a feature listed
+ * without an origin.
+ */
+export function buildAllow(
+  game: Pick<FrameGame, 'isFullscreenAllowed' | 'permissions' | 'isCrossOriginIsolated'>,
+): string {
+  const features: string[] = [];
+  if (game.isFullscreenAllowed) {
+    features.push('fullscreen');
+  }
+  features.push(...GAME_BASE_FEATURES);
+  for (const permission of GAME_PERMISSIONS) {
+    if (game.permissions.includes(permission)) {
+      features.push(...GAME_PERMISSION_FEATURES[permission]);
+    }
+  }
+  if (game.isCrossOriginIsolated) {
+    features.push('cross-origin-isolated');
+  }
+  return features.join('; ');
+}
+
+export function buildFrameSpec(game: FrameGame, hosting: FrameHosting): FrameSpec {
+  return {
+    src: buildGameUrl(game, hosting).href,
+    title: `${game.title} game`,
+    sandbox: buildSandbox(game),
+    allow: buildAllow(game),
+    referrerPolicy: 'strict-origin-when-cross-origin',
+  };
+}

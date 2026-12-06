@@ -8,6 +8,8 @@ const VALID = {
   API_INTERNAL_URL: 'http://api:4000',
   REVALIDATE_SECRET: 'x'.repeat(32),
   STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://media.zappyo.games/uploads/',
+  GAME_DOMAIN: 'play.zappyo.games',
+  GAME_DOMAIN_PROTOCOL: 'https',
 };
 
 describe('parseWebConfig', () => {
@@ -20,9 +22,17 @@ describe('parseWebConfig', () => {
       allowIndexing: false,
       galleryEnabled: false,
       mediaOrigin: 'https://media.zappyo.games',
+      gameDomain: 'play.zappyo.games',
+      gameDomainProtocol: 'https',
+      gameFrameSource: 'https://*.play.zappyo.games',
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
     expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
+  });
+
+  it('keeps the port of a local game domain in the frame source', () => {
+    const local = { ...VALID, GAME_DOMAIN: 'games.localhost:8080', GAME_DOMAIN_PROTOCOL: 'http' };
+    expect(parseWebConfig(local).gameFrameSource).toBe('http://*.games.localhost:8080');
   });
 
   it.each([
@@ -33,6 +43,11 @@ describe('parseWebConfig', () => {
     ['WEB_ALLOW_INDEXING', { WEB_ALLOW_INDEXING: 'yes' }],
     ['WEB_ENABLE_GALLERY', { WEB_ENABLE_GALLERY: '1' }],
     ['STORAGE_MEDIA_PUBLIC_BASE_URL', { STORAGE_MEDIA_PUBLIC_BASE_URL: undefined }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: undefined }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: 'Play.Zappyo.Games' }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: 'https://play.zappyo.games' }],
+    ['GAME_DOMAIN_PROTOCOL', { GAME_DOMAIN_PROTOCOL: undefined }],
+    ['GAME_DOMAIN_PROTOCOL', { GAME_DOMAIN_PROTOCOL: 'ftp' }],
   ])('refuses a missing or malformed %s and names it', (name, change) => {
     const parse = () => parseWebConfig({ ...VALID, ...change });
     expect(parse).toThrow(WebConfigError);

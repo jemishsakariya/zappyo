@@ -16,6 +16,9 @@ describe('GalleryPage', () => {
       allowIndexing: true,
       galleryEnabled: false,
       mediaOrigin: 'https://media.zappyo.games',
+      gameDomain: 'play.zappyo.games',
+      gameDomainProtocol: 'https',
+      gameFrameSource: 'https://*.play.zappyo.games',
     });
     expect(() => GalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });

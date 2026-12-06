@@ -7,8 +7,6 @@ import { randomIndex } from '../../common/crypto/index.js';
 const KEY_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 /** `g` and nine random characters: 36⁹ ≈ 10¹⁴ keys, DNS-safe and lowercase (decision 0013). */
 const KEY_RANDOM_LENGTH = 9;
-/** The database check `games_game_key_format_check`. */
-export const GAME_KEY_PATTERN = /^[a-z0-9]{4,32}$/;
 
 /**
  * A new permanent game key, for example `g7k2m9xq4`. It starts with a letter and has no `-`, so it can

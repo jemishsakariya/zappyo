@@ -1,9 +1,9 @@
+import { GAME_KEY_PATTERN } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
 import {
   copySlugCandidates,
   copyTitleOf,
-  GAME_KEY_PATTERN,
   generateGameKey,
   isPrimaryCategoryValid,
   mediaKindFitsRole,
