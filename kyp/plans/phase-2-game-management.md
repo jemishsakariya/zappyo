@@ -69,7 +69,7 @@ important phase: it delivers the core promise of the platform.
     site from the admin panel locally and, after the Public Suffix List entry, in production
     ([BE-0007](../backend/decisions/BE-0007-proxy-served-game-files-and-preview-token.md) updated).
 
-- [ ] **P2-PL-02 — Test fixtures: real builds and bad archives**
+- [x] **P2-PL-02 — Test fixtures: real builds and bad archives**
   - **Do:** Collect the fixtures listed in [../testing.md](../testing.md#5-test-fixtures): a real Unity
     WebGL build (compressed and uncompressed), a Phaser game, a plain HTML5 Canvas game, a game using the
     Zappyo SDK, and the bad archives (traversal paths, ZIP bomb, symlink, no entry point, nested root,
@@ -84,6 +84,23 @@ important phase: it delivers the core promise of the platform.
   - **Done when:** every fixture is available to tests locally and in CI.
   - **Tests:** a fixture self-check test confirms each archive has the property it is meant to have (for
     example, the traversal fixture really contains a `../` entry).
+  - **Built (2026-12-06):** `tests/fixtures` is the workspace package `@zappyo/test-fixtures`. Its
+    catalogue (`src/catalogue.ts`) lists each fixture with what the pipeline must make of it (status,
+    error code and stage); `fixturePath(name)` writes the fixture into the git-ignored
+    `tests/fixtures/generated/` the first time a process asks for it (a temporary file, then a rename, so
+    parallel test workers never see half a file), and `pnpm fixtures` writes them all for a person to
+    open. The archives are written by a small ZIP writer of our own (`src/zip-writer.ts`), because ZIP
+    tools refuse to make a `../` entry, a lying size or a symlink entry; the output is the same bytes on
+    every machine. 23 fixtures: the minimal game as a ZIP, nested in a folder, without `index.html`, with
+    operating-system leftovers and as a folder tree, and every malicious and broken archive of
+    [../backend/testing.md](../backend/testing.md#3-fixtures) section 3, plus a drive-letter path and a
+    case-only duplicate. EICAR is joined from parts in the source and exists only in `generated/`; its
+    SHA-256 is checked. 25 self-check tests (`src/fixtures.test.ts`) run in `pnpm check` locally and in
+    CI; Python's `zipfile` and `unzip` were also run once over the generated archives and agreed (good
+    ones read cleanly, the symlink shows as `lrwxrwxrwx`, the encrypted, lying, truncated and non-ZIP
+    files are refused). Not here yet: the Phaser, HTML5 Canvas and SDK games come with P2-FE-12, and
+    real Unity, Godot and Construct builds wait for the owner (Blocked items), so the "script that
+    downloads the large ones" and the licence notes come with them.
 
 - [ ] **P2-PL-03 — ClamAV and local game hosts**
   - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
@@ -187,3 +204,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so scenario 15 is no longer blocked; games are served under `play.zappyo.games` (decision 0016). |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Scenarios go in `tests/e2e/scenarios/NN-<name>.spec.ts`, using `tests/e2e/fixtures/` (the admin panel's test-admin helpers through `@admin-tests/*`); `tests/e2e/playwright.config.ts` starts the API and the admin panel, so P2-PL-05 adds the website (and the local proxy) to it for the player scenarios. CI already runs every end-to-end project on every pull request, the coverage floors, the image smoke test and the secret scan; jobs get their services from `docker compose up` and `pnpm run setup`. P2-PL-03 now also extends setup, the worker readiness check and the smoke test for ClamAV. The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | **Reviewed at phase start (P2-PL-01).** Every decision this phase uses is `Accepted` (0014, 0015, 0016, BE-0004, BE-0005, BE-0007, AD-0005, AD-0006, FE-0004). Changes: previews carry their token in the URL path instead of a cookie (BE-0007 updated: locally, and in production once the Public Suffix List entry lands, the preview host is a different site from the admin panel, so a cookie inside the admin's iframe would be blocked); P2-PL-03 also serves media and sets the quarantine bucket's CORS; P2-PL-02 makes the bad archives and a minimal build itself, writes EICAR at test time, and takes the Phaser and HTML5 games from P2-FE-12, so only Unity, Godot and Construct wait for the owner. Browser uploads need a storage address browsers can reach (`STORAGE_PUBLIC_ENDPOINT`, P2-BE-05) and an upload host in production (P8-PL-04). |
+| 2026-12-06 | P2-PL-02 built: generated fixtures in the `@zappyo/test-fixtures` package with self-check tests. Added fixtures beyond the list: `evil-drive-letter.zip`, `evil-duplicate-paths-case.zip`, `html5-with-os-leftovers.zip`, `folder-upload`. Settled codes the list left open: `evil-lying-sizes.zip` → `ZIP_BOMB_SUSPECTED` at `EXTRACT`, `evil-nested-zip-only.zip` → `UNSAFE_FILE_TYPE` at `ARCHIVE_CHECK`. |

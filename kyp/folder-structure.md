@@ -6,8 +6,8 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > create empty folders "for later". Update this file whenever a folder, app or package is added, renamed or
 > removed. Checked against the repository on 2026-12-05 (end of Phase 1): everything below exists except
 > `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers`, `infrastructure/proxy`,
-> `infrastructure/backup`, `tests/load`, `tests/fixtures` and `docker-compose.prod.yml`, which come with
-> the phases that need them.
+> `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml`, which come with the phases that need
+> them. `tests/fixtures` was added on 2026-12-06 (P2-PL-02).
 
 ## Top level
 
@@ -41,7 +41,8 @@ zappyo/
 │   ├── e2e/                 Playwright scenarios across the system (workspace @zappyo/e2e):
 │   │                        scenarios/ (one file per scenario), fixtures/ (test data helpers)
 │   ├── load/                Load-test scripts (added in Phase 8)
-│   └── fixtures/            Test game builds, sample ZIPs, malicious archives
+│   └── fixtures/            Test game builds and malicious archives (workspace @zappyo/test-fixtures):
+│                            src/ makes them, generated/ (git-ignored) receives them on demand
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
 │                            commit-message check, the Docker image smoke test. Entry files at the
@@ -69,7 +70,7 @@ zappyo/
 | `kyp/frontend` | `apps/web`, `packages/ui`, `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers` |
 | `kyp/backend` | `apps/api`, `apps/worker`, `packages/database`, `packages/validation`, `packages/storage` |
 | `kyp/adminpanel` | `apps/admin` |
-| `kyp` (root) | `infrastructure/`, `tests/e2e`, `scripts/`, `packages/config`, `packages/utilities`, CI, and every rule shared by all areas |
+| `kyp` (root) | `infrastructure/`, `tests/e2e`, `tests/fixtures`, `scripts/`, `packages/config`, `packages/utilities`, CI, and every rule shared by all areas |
 
 The detailed inside of each app is described in the area docs:
 
@@ -116,6 +117,8 @@ Rules:
    through the `@zappyo/source` export condition
    ([decision 0017](./decisions/0017-internal-packages-built-with-tsc-read-from-source-in-dev.md)). Copy
    `packages/utilities` when creating a new package.
+8. **`@zappyo/test-fixtures` is for tests only.** Apps and packages list it as a `devDependency` and import
+   it only from test files.
 
 Rules 1–6 are enforced by ESLint: the shared config in `packages/config/eslint` gives each workspace a kind
 (`node-app`, `browser-app`, `package`, `bottom-package`, `storage-package`, `database-package`, `tooling`),

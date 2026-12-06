@@ -1,0 +1,30 @@
+/**
+ * Test fixtures for the game build pipeline: good builds and deliberately bad archives, generated on
+ * demand into the git-ignored `generated/` folder (kyp/backend/testing.md section 3).
+ *
+ * ```ts
+ * import { FIXTURES, fixturePath } from '@zappyo/test-fixtures';
+ * const archive = fixturePath('evil-zip-bomb.zip');
+ * expect(result.errorCode).toBe(FIXTURES['evil-zip-bomb.zip'].expected.code);
+ * ```
+ */
+export {
+  FIXTURE_NAMES,
+  FIXTURES,
+  isFixtureName,
+  type BuildErrorCode,
+  type BuildStage,
+  type ExpectedOutcome,
+  type FixtureDefinition,
+  type FixtureName,
+} from './catalogue.js';
+export {
+  EICAR_SHA256,
+  eicarTestFile,
+  fakeWindowsExecutable,
+  minimalGameFiles,
+  solidColourPng,
+} from './content.js';
+export { fixtureBytes, fixturePath, GENERATED_FOLDER, writeAllFixtures } from './generate.js';
+export { readZipDirectory, readZipEntry, type ZipDirectoryEntry } from './read-zip.js';
+export { createZip, type ZipEntry } from './zip-writer.js';

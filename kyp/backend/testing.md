@@ -68,17 +68,28 @@ What we **do** replace:
 Stored in `tests/fixtures/` (shared with end-to-end tests). Fixtures are small and, where they are
 generated, built by a script so nobody commits a hand-made mystery file.
 
+**How to use them.** `tests/fixtures` is the workspace package `@zappyo/test-fixtures` (add it as a
+`devDependency`; only test code imports it). `fixturePath('evil-zip-bomb.zip')` returns the absolute path of
+a fixture, writing it into the git-ignored `tests/fixtures/generated/` the first time a process asks;
+`fixtureBytes(name)` returns an archive's bytes without touching the disk. `FIXTURES[name].expected` says what
+the pipeline must make of it with the default limits (`status`, and for a failure `code` and `stage`), so a
+pipeline test reads its expectation from the catalogue instead of repeating it. `createZip(entries)` makes a
+one-off archive for a test that needs something the catalogue does not have. `pnpm fixtures` writes every
+fixture so a person can open them. The self-check tests in `tests/fixtures/src/fixtures.test.ts` prove each
+fixture has the property it exists for.
+
 **Good builds**
 
 | Fixture | Purpose |
 |---|---|
 | `html5-minimal.zip` | `index.html` + one script + one image. The fastest happy path. |
 | `html5-nested-root.zip` | Everything inside one top-level folder |
-| `html5-no-index.zip` | Two HTML files, no `index.html` → entry point must be chosen |
+| `html5-no-index.zip` | Two HTML files, no `index.html` → `FAILED` — `ENTRY_POINT_NOT_FOUND`; the admin chooses one |
+| `html5-with-os-leftovers.zip` | The minimal game plus `__MACOSX/` and `.DS_Store`, which are skipped silently |
 | `phaser-sample.zip` | A tiny Phaser game |
 | `unity-brotli.zip`, `unity-gzip.zip`, `unity-uncompressed.zip`, `unity-fallback.zip` | Real small Unity WebGL exports in each compression mode |
 | `godot-sample.zip`, `construct-sample.zip`, `playcanvas-sample.zip`, `threejs-sample.zip` | Engine detection and loading |
-| `folder-upload/` | A folder tree for the folder-upload path |
+| `folder-upload` | The minimal game as a folder tree, for the folder-upload path |
 | `sdk-sample.zip` | A game that includes the Zappyo SDK |
 
 Real engine builds must come from the owner or be exported by us with the real engine. **A hand-made folder
@@ -90,16 +101,16 @@ engine works.**
 | Fixture | Must be |
 |---|---|
 | `evil-path-traversal.zip` (`../../etc/passwd`) | `REJECTED` — `UNSAFE_PATH` |
-| `evil-absolute-path.zip` | `REJECTED` — `UNSAFE_PATH` |
+| `evil-absolute-path.zip`, `evil-drive-letter.zip` | `REJECTED` — `UNSAFE_PATH` |
 | `evil-backslash-path.zip` | `REJECTED` — `UNSAFE_PATH` |
 | `evil-symlink.zip` | `REJECTED` — `UNSAFE_PATH` |
 | `evil-zip-bomb.zip` (tiny file, huge output) | `REJECTED` — `ZIP_BOMB_SUSPECTED` |
-| `evil-lying-sizes.zip` (directory says small, data is large) | `REJECTED` during extraction |
+| `evil-lying-sizes.zip` (directory says 1 KB, data inflates to 4 MB) | `REJECTED` — `ZIP_BOMB_SUSPECTED`, during extraction |
 | `evil-too-many-files.zip` | `REJECTED` — `TOO_MANY_FILES` |
-| `evil-duplicate-paths.zip` | `REJECTED` — `UNSAFE_PATH` |
+| `evil-duplicate-paths.zip`, `evil-duplicate-paths-case.zip` (`js/game.js` and `JS/Game.js`) | `REJECTED` — `UNSAFE_PATH` |
 | `evil-php-inside.zip`, `evil-exe-renamed.zip` | `REJECTED` — `UNSAFE_FILE_TYPE` |
 | `evil-eicar.zip` (the harmless standard antivirus test file) | `REJECTED` — `MALWARE_DETECTED` |
-| `evil-nested-zip-only.zip` | `REJECTED` |
+| `evil-nested-zip-only.zip` | `REJECTED` — `UNSAFE_FILE_TYPE` |
 | `broken-truncated.zip`, `not-a-zip.zip`, `encrypted.zip` | `FAILED` — `INVALID_ARCHIVE` |
 | `raw-unity-project.zip` (Assets/, ProjectSettings/) | `FAILED` — `UNSUPPORTED_BUILD` with a helpful message |
 

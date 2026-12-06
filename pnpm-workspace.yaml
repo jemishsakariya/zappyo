@@ -6,6 +6,7 @@ packages:
   - packages/*
   - scripts
   - tests/e2e
+  - tests/fixtures
 
 catalog:
   # Tooling

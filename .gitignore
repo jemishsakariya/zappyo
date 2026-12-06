@@ -19,6 +19,8 @@ packages/database/src/generated/
 test-results/
 playwright-report/
 blob-report/
+# Test fixtures are generated on demand; the EICAR one must never be committed (kyp/testing.md section 5).
+tests/fixtures/generated/
 playwright/.cache/
 
 # Editors and operating systems

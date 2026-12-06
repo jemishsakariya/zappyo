@@ -1,0 +1,29 @@
+{
+  "name": "@zappyo/test-fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Game build fixtures for tests: good builds and deliberately bad archives, generated on demand (kyp/backend/testing.md section 3).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@zappyo/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "fixtures": "tsx src/write-all.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

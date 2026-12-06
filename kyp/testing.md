@@ -94,7 +94,8 @@ Real and deliberately bad inputs, kept in `tests/fixtures/`:
 Real game builds must come from the owner or be made by us from an open-source sample, with their licence
 noted next to the fixture. Fixtures stay small; large builds are downloaded by a script, not committed. The
 EICAR file is written at test time by the fixture script, never committed, so virus scanners on developer
-machines do not quarantine the repository.
+machines do not quarantine the repository. The generated fixtures, how to use them and what each must
+produce are in [backend/testing.md](./backend/testing.md#3-fixtures) section 3.
 
 ## 6. Browsers and devices
 
