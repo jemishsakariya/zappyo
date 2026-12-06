@@ -61,7 +61,9 @@ to build next. Code and `kyp` must always tell the same story.
 > and the website may frame only game hosts (P2-FE-04). The player listens only to its own game frame:
 > each message must come from the game's exact address, belong to the current play, stay within a rate
 > limit and use only features the game has, and a request for a missing feature gets a polite "no"
-> (P2-FE-05).
+> (P2-FE-05). Plain HTML5, Phaser, Construct, Godot, PlayCanvas and Three.js builds now have the player's
+> default way to load: ready when the game says so, or when the page has loaded if it does not use the SDK
+> (P2-FE-06).
 
 ---
 

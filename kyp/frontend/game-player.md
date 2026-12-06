@@ -118,44 +118,62 @@ An adapter knows how to load **one kind** of game. All adapters share one interf
 talks to that interface. Supporting a new kind of game means adding an adapter and registering it; the
 player and the game page do not change.
 
-### The interface (shape, not final code)
+### The interface
+
+Built in P2-FE-06 (`packages/game-adapters/src/types.ts`):
 
 ```ts
 /** Loads one kind of game inside the player. */
 interface GameAdapter {
-  /** Unique name, for example 'hosted-html5'. */
-  readonly name: string;
+  /** Unique name: 'hosted-html5', 'unity-webgl', 'external-iframe' or 'custom'. */
+  readonly name: AdapterName;
 
   /** True when this adapter should load the given game. */
-  canHandle(game: PlayableGame): boolean;
+  readonly canHandle: (game: PlayableGame) => boolean;
 
-  /** Says whether this browser and device can run the game, and why not. */
-  checkSupport(game: PlayableGame, environment: BrowserEnvironment): SupportResult;
+  /** Says whether this browser and device can run the game, and why not (section 7). */
+  readonly checkSupport: (game: PlayableGame, environment: BrowserEnvironment) => CheckResult;
 
-  /** Builds the iframe URL, sandbox tokens and allow list for the game. */
-  buildFrame(game: PlayableGame, session: PlaySession): FrameSpec;
+  /** Builds the iframe URL, sandbox tokens and allow list. Throws FrameBuildError when it cannot. */
+  readonly buildFrame: (game: PlayableGame, hosting: FrameHosting) => FrameSpec;
 
-  /** Starts listening to the frame and reports progress, ready and errors. Returns a way to stop. */
-  attach(frame: HTMLIFrameElement, callbacks: AdapterCallbacks): AdapterHandle;
+  /** Follows one frame load: messages, progress, ready and errors. Returns the messenger and a way to stop. */
+  readonly attach: (context: AttachContext, callbacks: AdapterCallbacks) => AdapterHandle;
 }
 ```
+
+- `PlayableGame` is the frame's fields (`FrameGame`), the checks' fields (`GameRequirements`), the
+  integration method, the SDK capabilities and the loading timeout. Later adapters add what they need
+  (`externalUrl`, runtime parameters, the memory hint).
+- `AttachContext` gives the game, the frame element, the `FrameSpec` it was built from and the page's
+  window. Messages are expected from the origin of the spec's `src`, so the same rule covers the game
+  domain, an external site and the preview host.
+- `AdapterCallbacks`: `onProgress` (only before ready), `onReady` (once per frame load), `onFatalError`
+  (the SDK's `fatal_error`, while loading or playing), `onMessage` (every message that passed the checks)
+  and `onDrop` (every dropped message, with its reason).
+- `AdapterHandle`: the frame's host messenger (section 10), to answer requests and send pause, resume and
+  mute, and `detach`, which stops listening to the frame and the page.
 
 ### The adapters
 
 | Adapter | Handles | How it knows the game is ready | Notes |
 |---|---|---|---|
-| `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK; otherwise the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
+| `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK (its `sdk_hello` arrived before the iframe `load` event); otherwise the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
 | `unity-webgl` | Hosted Unity WebGL builds | Same as above | Adds Unity-specific checks: WebGL 2, enough memory hint, a warning on phones for large builds. Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
 | `external-iframe` | Games at a trusted external HTTPS URL | The iframe `load` event | Uses `externalUrl` instead of the game domain. The URL's domain must be on the allowed list (checked by the backend when saved). We never try to get around a site that forbids embedding; if the frame is blocked, the player shows the error state. |
 | `custom` | Games with a custom runtime configuration | Depends on configuration | Reads extra options from the game's runtime config: entry path, query parameters, special sandbox or allow tokens approved by an admin. |
 
 ### The registry
 
-- `registry.ts` holds the list of adapters in order. The player asks each one `canHandle(game)` and uses
-  the first that says yes. `custom` and `external-iframe` are checked before the general ones.
+- `registry.ts` holds the list of adapters in order (`GAME_ADAPTERS`). The player asks each one
+  `canHandle(game)` and uses the first that says yes (`resolveAdapter`). `custom` and `external-iframe` are
+  checked before the general ones.
 - If no adapter can handle a game, the player shows the error state and logs it. This is treated as a bug
   in configuration.
-- The mapping from `engine` to adapter is data in the registry, not `if` statements spread in the code.
+- The mapping from `engine` to adapter is data, not `if` statements spread in the code
+  (`adapters/adapter-names.ts`): the `EXTERNAL_URL` and `CUSTOM` integration methods decide whatever the
+  engine; an uploaded build goes by its engine. Each adapter's `canHandle` compares its own name with
+  `adapterNameFor(game)`.
 
 ## 5. The iframe
 
@@ -441,7 +459,7 @@ Nothing is required from a game. Without the SDK:
 
 | Feature | Behaviour |
 |---|---|
-| Loading | Indeterminate progress bar. The iframe `load` event ends the loading state. |
+| Loading | Indeterminate progress bar. The iframe `load` event ends the loading state. A game whose SDK says hello only after its page has loaded is also shown at `load`. |
 | Timeout | Still works: if `load` does not arrive in time, the timeout state shows. |
 | Fullscreen, restart, favorites, votes, report | Work, because the host does them. |
 | In-game ads | None. Only the ad slots around the player. |

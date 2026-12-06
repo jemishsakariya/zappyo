@@ -173,7 +173,9 @@ packages/game-adapters/
 ├── src/
 │   ├── player/                   Player state machine and the React GamePlayer core
 │   ├── adapters/
-│   │   ├── hosted-html5.adapter.ts
+│   │   ├── adapter-names.ts      Which adapter each integration method and engine needs (data)
+│   │   ├── adapter.test-helpers.ts  Fake page, frame and game for the adapter tests (not built)
+│   │   ├── hosted-html5.adapter.ts  Also `attachFrame`, shared by adapters that load the same way
 │   │   ├── unity-webgl.adapter.ts
 │   │   ├── external-iframe.adapter.ts
 │   │   └── custom.adapter.ts
