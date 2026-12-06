@@ -15,6 +15,11 @@
  *   and does nothing); a build being processed gets `is_cancel_requested`, which the worker checks between
  *   stages and file batches. Anything else cannot be cancelled.
  * - Every change is audit-logged in its own transaction.
+ * - Activate (publish a version, or roll back: the same call with an older build): one transaction that locks
+ *   the game row, so two activations run one after the other and the game always has exactly one active
+ *   build (BE-0005). Only a `READY` build of this game whose files still exist. The game's engine follows
+ *   the build. After the commit, the game-origin decision is dropped from the cache so the new build's
+ *   pages are served at once. Activating the build that is already active changes nothing.
  * - Preview: only a `READY` build whose files still exist. The URL carries a signed token for 15 minutes
  *   (preview-token.ts); the proxy asks `/internal/preview-check` for every file (origin-check.service.ts).
  *   Issuing one changes nothing, so it is not audit-logged.
@@ -24,6 +29,7 @@ import { StorageError, type PublicUrls, type Storage } from '@zappyo/storage';
 import {
   PROCESS_BUILD,
   type AdminBuild,
+  type ActivateBuildResult,
   type AdminBuildSummary,
   type BuildStatus,
   type PaginationQuery,
@@ -34,6 +40,7 @@ import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
+import type { Cache } from '../../common/cache/cache.js';
 import {
   ConflictError,
   NotFoundError,
@@ -42,8 +49,10 @@ import {
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
+import type { Clock } from '../../common/time/clock.js';
 import { auditSnapshot, toAdminBuild, toAdminBuildSummary } from './game-builds.mapper.js';
 import type { BuildRow, Database, GameBuildsRepository } from './game-builds.repository.js';
+import { gameOriginCacheName } from './origin-check.service.js';
 import type { PreviewTokens } from './preview-token.js';
 
 export interface GameBuildsService {
@@ -68,6 +77,13 @@ export interface GameBuildsService {
     buildId: string,
     context: RequestContext,
   ): Promise<AdminBuild>;
+  /** Makes the build the game's active one: a new version, or a rollback to an older one. */
+  activate(
+    actor: AdminSessionContext,
+    gameId: string,
+    buildId: string,
+    context: RequestContext,
+  ): Promise<ActivateBuildResult>;
   /** A private preview URL for a `READY` build, valid for 15 minutes. */
   createPreview(actor: AdminSessionContext, gameId: string, buildId: string): Promise<PreviewToken>;
 }
@@ -81,6 +97,8 @@ export interface GameBuildsServiceDependencies {
   logger: Logger;
   publicUrls: PublicUrls;
   previewTokens: PreviewTokens;
+  cache: Cache;
+  clock: Clock;
 }
 
 const GAME_NOT_FOUND = 'This game does not exist.';
@@ -95,6 +113,16 @@ function invalidState(message: string): ConflictError {
   return new ConflictError('INVALID_STATE_TRANSITION', message);
 }
 
+/** "Activated version 3", or "Rolled back to version 2 (from version 3)" when an older one replaces it. */
+function activationSummary(version: number, previousVersion: number | null): string {
+  if (previousVersion === null) {
+    return `Activated version ${String(version)}`;
+  }
+  return version < previousVersion
+    ? `Rolled back to version ${String(version)} (from version ${String(previousVersion)})`
+    : `Activated version ${String(version)} (replacing version ${String(previousVersion)})`;
+}
+
 export function createGameBuildsService({
   database,
   repository,
@@ -104,6 +132,8 @@ export function createGameBuildsService({
   logger,
   publicUrls,
   previewTokens,
+  cache,
+  clock,
 }: GameBuildsServiceDependencies): GameBuildsService {
   async function requireGame(client: Database, gameId: string): Promise<void> {
     if (!(await repository.gameExists(client, gameId))) {
@@ -274,6 +304,62 @@ export function createGameBuildsService({
         );
         return toAdminBuild(await loadBuild(transaction, gameId, buildId));
       });
+    },
+
+    async activate(actor, gameId, buildId, context) {
+      const { result, gameKey } = await runInTransaction(database, async (transaction) => {
+        const game = await repository.lockGame(transaction, gameId);
+        if (game === null) {
+          throw new NotFoundError('NOT_FOUND', GAME_NOT_FOUND);
+        }
+        const build = await repository.findById(transaction, gameId, buildId);
+        if (build === null) {
+          throw new NotFoundError('NOT_FOUND', BUILD_NOT_FOUND);
+        }
+        if (build.status !== 'READY') {
+          throw invalidState('Only a ready build can be activated.');
+        }
+        if (build.filesDeletedAt !== null) {
+          throw invalidState("This build's files were deleted, so it cannot be activated.");
+        }
+        const previousBuildId = game.activeBuildId;
+        const activated = { gameId, activeBuildId: buildId, previousBuildId };
+        if (previousBuildId === buildId) {
+          return { result: activated, gameKey: game.gameKey };
+        }
+        const previous =
+          previousBuildId === null
+            ? null
+            : await repository.findById(transaction, gameId, previousBuildId);
+        await repository.activate(transaction, {
+          gameId,
+          buildId,
+          gameType: build.gameTypeOverride ?? build.detectedGameType,
+          gameUpdatedAt: game.updatedAt,
+          now: clock.now(),
+        });
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'game_builds.activated',
+            entityType: 'game_build',
+            entityId: buildId,
+            summary: activationSummary(build.versionNumber, previous?.versionNumber ?? null),
+            details: {
+              gameId,
+              fromBuildId: previousBuildId,
+              fromVersion: previous?.versionNumber ?? null,
+              toBuildId: buildId,
+              toVersion: build.versionNumber,
+            },
+            context,
+          },
+          transaction,
+        );
+        return { result: activated, gameKey: game.gameKey };
+      });
+      await cache.invalidate([gameOriginCacheName(gameKey)]);
+      return result;
     },
 
     async createPreview(actor, gameId, buildId) {

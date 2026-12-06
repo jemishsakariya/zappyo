@@ -182,7 +182,8 @@ never stored), `auth.two_factor.failed`, `auth.two_factor.enrolled`, `auth.two_f
 `auth.password.reset`, `auth.password.changed`, `auth.password.change_failed`, `auth.invite.accepted`, and
 the account changes `admin_users.*` (including `admin_users.invite_resent`) and `roles.*`, and from Phase 2
 the catalogue changes `categories.*` (created, updated, reordered, merged, deleted) and `tags.*` (created,
-updated, merged, deleted), `game_builds.*` (uploaded when an upload becomes a build, updated, retried, cancelled), `media.*` (uploaded,
+updated, merged, deleted), `game_builds.*` (uploaded when an upload becomes a build, updated, retried, cancelled, activated with
+from → to), `media.*` (uploaded,
 updated, deleted) and `games.*` (created, updated, deleted, restored, duplicated, media_updated,
 runtime_config_updated). The list of
 actions is `AUDIT_ACTIONS`.

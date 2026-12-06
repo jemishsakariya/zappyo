@@ -62,6 +62,7 @@ export const AUDIT_ACTIONS = [
   'game_builds.updated',
   'game_builds.retried',
   'game_builds.cancelled',
+  'game_builds.activated',
   'media.uploaded',
   'media.updated',
   'media.deleted',

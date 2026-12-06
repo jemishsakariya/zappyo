@@ -54,6 +54,8 @@ export function gameBuildsModule(app: ZappyoApp, dependencies: GameBuildsModuleD
       repository: createGameBuildsRepository(database),
       publicUrls: storage.publicUrls,
       previewTokens,
+      cache,
+      clock,
     }),
   });
 

@@ -1,9 +1,11 @@
 /**
  * Build routes, `/v1/admin/games/{gameId}/builds…` (kyp/backend/api-design.md, game-builds). HTTP only:
  * the rules are in the service. Reading needs `games.view`; changing, retrying and cancelling need
- * `builds.upload`; a preview URL needs `games.preview`. Activate and delete come with P2-BE-20 and P2-BE-23.
+ * `builds.upload`; a preview URL needs `games.preview`; activating needs `builds.activate`. Delete comes
+ * with P2-BE-23.
  */
 import {
+  ActivateBuildResultSchema,
   AdminBuildSchema,
   AdminBuildSummarySchema,
   BuildParamsSchema,
@@ -101,6 +103,24 @@ export function registerGameBuildsRoutes(
     },
     handler: async (request) => ({
       data: await service.cancel(
+        requireAdminSession(request),
+        request.params.gameId,
+        request.params.buildId,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post(`${BUILD_URL}/activate`, {
+    config: { permission: 'builds.activate' },
+    schema: {
+      summary: 'Make this build the live one: a new version, or a rollback to an older one',
+      tags: TAGS,
+      params: BuildParamsSchema,
+      response: { 200: dataOf(ActivateBuildResultSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.activate(
         requireAdminSession(request),
         request.params.gameId,
         request.params.buildId,

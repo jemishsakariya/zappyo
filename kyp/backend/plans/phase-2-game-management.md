@@ -611,7 +611,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
       - Another site cannot frame the preview.
     - The security code is added to the API's 95% coverage floors.
 
-- [ ] **P2-BE-20 — Activate and rollback**
+- [x] **P2-BE-20 — Activate and rollback** — Built (2026-12-06)
   - **Do:** `POST …/activate` as one transaction with a row lock, audit log with from → to build. Refuse
     builds that are not `READY`, belong to another game or have deleted files.
   - **Where:** `apps/api/src/modules/game-builds/activate.*`.
@@ -625,6 +625,29 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Plan change (P2-BE-19):** after the activation commits, invalidate `gameOriginCacheName(gameKey)`
     (exported by the module), so the new build's pages are served at once rather than after the cache's
     10 seconds. Test that the new build's page passes the game-origin check straight after activation.
+  - **Built (2026-12-06):** `POST …/builds/{buildId}/activate` (`builds.activate`) in
+    `game-builds.service.ts` and `game-builds.admin-routes.ts`, beside the other build actions, as the
+    P2-BE-18 note asked (not in a separate `activate.*` file).
+    - One transaction: `lockGame` (`SELECT … FOR UPDATE`), the build checks, then `activate`. That sets
+      the pointer and the game's engine (`override ?? detected`), and stamps the build's `activated_at`.
+    - The game's `updatedAt` is kept, so an admin editing the game's form at the same time gets no false
+      `STALE_UPDATE`.
+    - Audit action `game_builds.activated`, with `from` and `to` build ids and versions, and a summary
+      that says "Rolled back to version N" when an older build replaces a newer one.
+    - Activating the build that is already active changes nothing and writes no audit entry.
+    - After the commit, `game-origin:{gameKey}` is invalidated.
+    - The website's cache tags are refreshed by P3-BE-07, which wires every write path.
+  - **Tests (built):** `activate.routes.integration.test.ts` (8 tests):
+    - first activation;
+    - forward, then rollback, with both builds' files still in Garage and the history's active mark moved;
+    - the no-op;
+    - every refused status and deleted files, with the pointer unchanged;
+    - 404 cases (another game's build, unknown, in the bin);
+    - two activations at once, five rounds: the second always sees the first's result;
+    - the new build's page served at once and the old one refused;
+    - the permission.
+    12 of 13 mutations were caught, removing the row lock included. The survivor (`<` vs `<=` between two
+    version numbers) cannot happen, because versions in a game are unique.
 
 - [ ] **P2-BE-21 — Publication workflow**
   - **Do:** Status transition table; publish rules (required metadata, licence confirmation, valid active
@@ -693,6 +716,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     upload in quarantine for Retry; `cleanup-upload-sessions` deletes it when the session expires.
   - **Plan change (P2-BE-19):** the preview check refuses a build once `files_deleted_at` is set, so set it
     when deletion starts, not when it ends.
+  - **Plan change (P2-BE-20):** take the game row lock (`repository.lockGame`) before checking that a build
+    is not active and setting `files_deleted_at`. An activation holds the same lock, so a build cannot be
+    activated while it is being deleted, and the reverse. Test both orders.
   - **Tests:** integration — active build can never be deleted (API and job both refuse); retention keeps
     the newest N; expired sessions' parts are aborted; header rewrite changes stored headers and is safe to
     run twice.
@@ -789,3 +815,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-17 built: the `process-build` job runs every stage in a per-build work folder (`WORKER_TEMP_DIR`), resumes at the saved stage or where a missing input is made, stores files once, writes the manifest and cleans up by outcome. New build error code `PROCESSING_ERROR`. Sections 5, 9 and 14 of game-pipeline.md, jobs-and-worker.md, deployment.md and `.env.example` updated. Notes added to P2-BE-18 (retry starts at `DOWNLOAD`; re-adding a failed job; cancel; parse the JSON columns), P2-BE-23 (the stuck `QUEUED` sweep, temp folders, kept uploads) and the frontend plan (P2-FE-11, SDK capabilities). |
 | 2026-12-06 | P2-BE-18 built: the build routes (list, get, `PATCH`, retry, cancel), the job producer's `replaceFinished` option, three `game_builds.*` audit actions. api-design.md, security.md and jobs-and-worker.md updated; note added to P2-BE-20 (activation sets the game's engine). |
 | 2026-12-06 | P2-BE-19 built: `/internal/game-origin-check` and `/internal/preview-check` behind `API_INTERNAL_SECRET`, `POST …/preview-token`, the per-game header builder and the derived-key preview tokens. Three-browser proof through the real proxy (e2e scenario 5, browser side). Notes added to P2-BE-20, P2-BE-21, P2-BE-22 and P2-BE-23 (invalidate `game-origin:{gameKey}`; set `files_deleted_at` when deletion starts). |
+| 2026-12-06 | P2-BE-20 built: `POST …/activate` under a game row lock, with `game_builds.activated` audit entries, the game's engine following, the game-origin cache invalidated, and the game's `updatedAt` kept. Note added to P2-BE-23 (lock the game row before deleting a build). |

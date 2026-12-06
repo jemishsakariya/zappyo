@@ -55,6 +55,13 @@ mix of old and new files.
   `localStorage`) across versions and rollbacks.
 - The spec's `active-build-reference` in storage is replaced by the database column.
 
+## As built (P2-BE-20, 2026-12-06)
+
+The lock is `SELECT … FOR UPDATE` on the game row (`lockGame` in `game-builds.repository.ts`). A test
+starts two activations at once, five times over, and each time the second sees the first's result as its
+previous build. Removing the lock makes that test fail. A second activation is not refused; it simply runs
+after the first.
+
 ## When to revisit
 
 If builds must be promoted gradually (for example 10% of visitors on the new version), the pointer would

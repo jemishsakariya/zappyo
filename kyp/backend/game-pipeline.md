@@ -347,8 +347,9 @@ The API allows the page only when all of these hold:
 - The host is exactly `{gameKey}.<GAME_DOMAIN>`.
 
 The decision is cached in Redis for 10 seconds per game (`game-origin:{gameKey}`), and the proxy caches the
-answer for 5 seconds more. Until activation, publishing and disabling invalidate the Redis entry (planned
-in P2-BE-20 and P2-BE-21), a change takes up to 15 seconds to reach a game's pages.
+answer for 5 seconds more. Activation invalidates the Redis entry at once (P2-BE-20). Until publishing and
+disabling do the same (planned in P2-BE-21), those changes take up to 15 seconds to reach a game's
+pages.
 
 | Header | Value |
 |---|---|
@@ -440,11 +441,17 @@ cannot frame it (`tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`).
 
 1. Lock the game row.
 2. Check the build belongs to the game, is `READY`, and its files are not deleted.
-3. Set `games.active_build_id` and the build's `activated_at`.
-4. Write the audit log.
+3. Set `games.active_build_id`, the game's engine (the build's `game_type_override ?? detected_game_type`)
+   and the build's `activated_at`. The game's `updated_at` is kept: the pointer is not part of the game's
+   form.
+4. Write the audit log (`game_builds.activated`, from → to).
 
-After the commit: refresh the website cache tags for the game. New visitors get the new build. Visitors
-already playing keep the old build, because its files and URL still exist.
+Two activations of one game run one after the other because of the lock. The second sees the first's
+result as its previous build, so neither is refused. Activating the build that is already active changes
+nothing. After the commit, the game-origin decision is dropped from the cache, so the new build's pages
+are served at once. The website's cache tags for the game are refreshed too, wired in P3-BE-07. New
+visitors get the new build. Visitors already playing keep the old build, because its files and URL still
+exist.
 
 **Rollback is the same call with an older build id.** There is no separate mechanism.
 

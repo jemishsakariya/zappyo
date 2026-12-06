@@ -254,6 +254,12 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** the Active tag moves at once and the previous build stays in history.
   - **Tests:** component — confirm wording for forward and back; `409` when another admin activated first.
     End-to-end — spec scenarios 9 and 10.
+  - **Plan change (P2-BE-20):** two activations are not refused. They run one after the other, and each
+    answers `{ gameId, activeBuildId, previousBuildId }`. To spot another admin's activation, compare
+    `previousBuildId` with the active build the screen showed. If they differ, say which build was
+    replaced and refresh the history. Replace the `409` test with that. Activating the build that is
+    already active answers `200` with `previousBuildId` equal to it and changes nothing. A build that is
+    not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`.
 
 ### Publication
 
@@ -343,3 +349,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-07: the API refuses video uploads for now, so P2-AD-13 offers a preview GIF only. The media list (`GET /v1/admin/media`) also answers `games.edit` and `categories.manage`, so the picker works with the host form's permission. |
 | 2026-12-06 | P2-BE-06: note added to P2-AD-16 on sending folders file by file (manifest first, exact-size `PUT`s, 64 MB per file). |
 | 2026-12-06 | P2-BE-19: note added to P2-AD-19 (the preview-token answer, `frame-ancestors` on the admin origin, `frame-src` for the preview hosts, refreshing before expiry). |
+| 2026-12-06 | P2-BE-20: note added to P2-AD-20 (activations are serialised, not refused; detect another admin's by `previousBuildId`). |

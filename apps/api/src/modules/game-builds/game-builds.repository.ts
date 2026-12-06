@@ -48,6 +48,13 @@ async function findBuild(database: Database, gameId: string, buildId: string) {
 
 export type BuildRow = NonNullable<Awaited<ReturnType<typeof findBuild>>>;
 
+/** A game row read under its lock (`lockGame`). */
+export interface LockedGame {
+  gameKey: string;
+  activeBuildId: string | null;
+  updatedAt: Date;
+}
+
 export interface BuildChange {
   entryPoint?: string | null | undefined;
   gameTypeOverride?: GameType | null | undefined;
@@ -75,6 +82,26 @@ export interface GameBuildsRepository {
   cancelQueued(transaction: Transaction, buildId: string, message: string): Promise<boolean>;
   /** Asks the worker to stop a build it is processing. False if it is no longer being processed. */
   requestCancel(transaction: Transaction, buildId: string): Promise<boolean>;
+  /**
+   * Locks the game row until the transaction ends (`SELECT … FOR UPDATE`), so activations of one game run
+   * one after another. `null` for a game that does not exist or is in the bin.
+   */
+  lockGame(transaction: Transaction, gameId: string): Promise<LockedGame | null>;
+  /**
+   * Points the game at the build, sets the game's engine and the build's `activated_at`. The game's
+   * `updatedAt` is kept (`gameUpdatedAt`): the pointer is not part of the game's form, so an admin editing
+   * the game at the same time must not get a stale-update error.
+   */
+  activate(
+    transaction: Transaction,
+    change: {
+      gameId: string;
+      buildId: string;
+      gameType: GameType | null;
+      gameUpdatedAt: Date;
+      now: Date;
+    },
+  ): Promise<void>;
 }
 
 const PROCESSING: BuildStatus[] = ['SCANNING', 'PROCESSING'];
@@ -161,6 +188,25 @@ export function createGameBuildsRepository(database: DatabaseClient): GameBuilds
         data: { isCancelRequested: true },
       });
       return count === 1;
+    },
+
+    async lockGame(transaction, gameId) {
+      const rows = await transaction.$queryRaw<
+        Array<{ game_key: string; active_build_id: string | null; updated_at: Date }>
+      >`SELECT game_key, active_build_id, updated_at FROM games
+        WHERE id = ${gameId}::uuid AND deleted_at IS NULL FOR UPDATE`;
+      const row = rows[0];
+      return row === undefined
+        ? null
+        : { gameKey: row.game_key, activeBuildId: row.active_build_id, updatedAt: row.updated_at };
+    },
+
+    async activate(transaction, { gameId, buildId, gameType, gameUpdatedAt, now }) {
+      await transaction.game.update({
+        where: { id: gameId },
+        data: { activeBuildId: buildId, gameType, updatedAt: gameUpdatedAt },
+      });
+      await transaction.gameBuild.update({ where: { id: buildId }, data: { activatedAt: now } });
     },
   };
 }
