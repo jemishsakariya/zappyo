@@ -29,7 +29,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Malware scanning | ClamAV in the worker + our own ZIP checks | ZIP checks read archives with yauzl 3.4 (P2-BE-10) | Checks paths, ZIP bombs, symlinks and suspicious scripts |
 | Image processing | sharp | 0.35 (installed in the worker, P2-BE-07) | Thumbnails in WebP and AVIF |
 | Rich text editor | TipTap + DOMPurify or sanitize-html | sanitize-html 2.18 on the server (P2-BE-08) | For blog posts, website pages and game descriptions |
-| Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | | For game lists, drag-and-drop sorting and the dashboard |
+| Admin tables, forms and charts | TanStack Table, React Hook Form, Recharts, dnd-kit | dnd-kit core 6.3, sortable 10.0, utilities 3.2, not the 0.x `@dnd-kit/react` (AD-0008, P2-AD-01) | For game lists, drag-and-drop sorting and the dashboard |
 | Large uploads | Uppy with S3 multipart uploads | | Files upload in resumable chunks straight to Garage, never through the API server |
 | Email | Nodemailer | Sends through any SMTP server (Gmail/Workspace, Zoho, Brevo, SES SMTP…) | Notifications for submissions and contact forms. Sent from the BullMQ worker so a slow mail server never delays an API request |
 | Ads | AdSense + H5 Games Ads + a Google-certified consent tool | Needs Google approval | Google requires a certified consent tool for visitors in the EU and UK |

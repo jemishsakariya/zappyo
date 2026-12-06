@@ -18,6 +18,7 @@ import { ActiveTag, STATUS_LOOKS, StatusBadge, type StatusKind } from '@/compone
 import { ApiError } from '@/services/api-error';
 
 import { FormDemo } from './form-demo';
+import { SortableDemo } from './sortable-demo';
 import { TableDemo } from './table-demo';
 
 /** A failure as the API client would give it, so the request id shows. */
@@ -183,6 +184,10 @@ export function GalleryDemos(): JSX.Element {
 
       <Section title="Form">
         <FormDemo />
+      </Section>
+
+      <Section title="Drag and drop">
+        <SortableDemo />
       </Section>
 
       <Section title="Skeletons">

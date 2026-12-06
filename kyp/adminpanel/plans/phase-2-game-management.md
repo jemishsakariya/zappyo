@@ -36,7 +36,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### Shared building blocks needed in this phase
 
-- [ ] **P2-AD-01 — Sortable list and tree wrappers**
+- [x] **P2-AD-01 — Sortable list and tree wrappers** — Built (2026-12-06)
   - **Do:** Wrap dnd-kit into `SortableList` and `SortableTree` with grip handles, drop indicator, keyboard
     support and "Move up / Move down" fallbacks. Auto-save order with snap-back on failure.
   - **Where:** `components/sortable/`
@@ -44,6 +44,27 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** a list and a two-level tree can be reordered with mouse and keyboard.
   - **Tests:** component — keyboard pick up, move and drop; failed save restores the old order; screen-reader
     announcements exist.
+  - **Built (2026-12-06):** `components/sortable`: `SortableList` (`onReorder(orderedIds)`) and
+    `SortableTree` (`onMove({ id, fromParentId, parentId, orderedIds })`, `maxLevels`), the pure rules in
+    `sortable-order.ts`, the save with snap back in `use-saved-order.ts`, the grip and the row. dnd-kit core
+    6.3.1, sortable 10.0.0 and utilities 3.2.2 handle the mouse and touch; the keyboard is our own
+    ([../decisions/AD-0008-sortable-list-and-tree-on-dnd-kit-core.md](../decisions/AD-0008-sortable-list-and-tree-on-dnd-kit-core.md)).
+    The tree takes any number of levels, not two: categories nest three deep (`CATEGORY_MAX_DEPTH`). The
+    gallery shows both under "Drag and drop", with a "Fail the next save" switch.
+  - **Tests (built):** 37 unit and component tests — the rules 21 (moves within, into and out of parents at
+    two and three levels, families kept together, orphans and loops drawn at the top level in their given
+    order, the row-menu moves), the list 9 (pick up, move and drop with each announcement and the toast;
+    Escape and leaving the grip cancel; dropping in place saves nothing; a failed save snaps back with
+    grips `aria-disabled` while saving; Move up and Move down; a reload from the parent; no permission),
+    the tree 7 (nest and un-nest with the arrows, a parent moves with its children, the third level and no
+    deeper, the row-menu moves, snap back, no permission). Playwright `tests/sortable.spec.ts`, 8 tests
+    (mouse drag in the list; keyboard; tree drags right, left and to the third level; a parent dragged up
+    and down with its children hidden while dragged; failed save; axe in both themes with a row picked
+    up): 96 of 96 passed, four times each in Chromium, Firefox and WebKit. Mutation check: 26 mutations at
+    first, 22 caught; of the other four, three are caught now (one target had been mistyped, two by tests
+    added since) and one showed that our focus-restoring effect did nothing, because React already puts the
+    focus back, so it was removed. The guard against a late drag move: caught on WebKit. The three-level
+    change: 8 more, all caught (one after adding the orphan-order test).
 
 - [ ] **P2-AD-02 — Image upload widget**
   - **Do:** Build the Uppy-based image upload: drop area, required size and format shown first, preview,
@@ -85,6 +106,12 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** order and nesting changes are saved and survive a reload.
   - **Tests:** component — four states; reorder calls the API with the new order; hide/show toggles; gated by
     `categories.manage`.
+  - **Plan change (P2-AD-01):** use `SortableTree` with `maxLevels={CATEGORY_MAX_DEPTH}` (three). Its
+    `onMove` gives `{ id, fromParentId, parentId, orderedIds }`: when `parentId !== fromParentId`, first
+    `PATCH /v1/admin/categories/{id}` with `{ parentId, updatedAt }`, then `PUT /v1/admin/categories/order`
+    with `{ parentId, orderedIds }` (the complete list of that parent's children). Return the promise so a
+    failure snaps the tree back; after a failed `PUT` that followed a `PATCH`, reload the tree, because the
+    parent change was saved. Put `moveUp`, `moveDown`, `moveInto` and `moveOut` in the row menu.
 
 - [ ] **P2-AD-06 — Category form**
   - **Do:** Build the create/edit form: name, slug, parent, icon, banner, description, visibility, featured.
@@ -132,6 +159,8 @@ it — all without touching code. Categories, tags and the media library are man
     whole ranked list (up to 500): the games it lists come first, every other game after them. So reorder on
     the list sorted by `sortOrder` (drag, plus Move up / Move down), sending the shown rows in their new
     order, not one game's position from the Publication tab.
+  - **Plan change (P2-AD-01):** the manual-order view uses `SortableList` (drag, keyboard and its Move up /
+    Move down controls), and `onReorder` sends the shown rows to `PUT /v1/admin/games/order`.
 
 - [ ] **P2-AD-10 — Create game**
   - **Do:** Build `/games/new`: title, slug, integration method with one line of help each. On success open
@@ -170,6 +199,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-01, P2-AD-03, P2-AD-11
   - **Done when:** media can be set, replaced, reordered and removed.
   - **Tests:** component — screenshot reorder saves; removing an image updates the checklist.
+  - **Plan change (P2-AD-01):** order the screenshots with `SortableList`; `onReorder` saves the new order
+    and its rejected promise snaps the list back.
   - **Plan change (P2-BE-07):** the API refuses video uploads until video processing is designed, so the
     preview field takes a GIF only for now.
 
@@ -212,6 +243,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-01, P2-AD-04, P2-AD-11
   - **Done when:** content saves and renders in the viewer.
   - **Tests:** component — add, edit, reorder and remove control rows; empty rows are not saved.
+  - **Plan change (P2-AD-01):** order the control rows with `SortableList`. They save with the form, so
+    `onReorder` only updates the form's rows and resolves at once.
 
 ### Builds
 
@@ -429,3 +462,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-FE-08: note added to P2-AD-14 (the website frames the trusted domains within five minutes of a change; say so under the list editor). |
 | 2026-12-06 | P2-FE-14: note added to P2-AD-19 (the shared player takes the preview URL as `previewSource`; hosting, token refresh and the debug log). |
 | 2026-12-06 | P2-AD-24 also builds the frontend's real-build verification (P2-FE-15) on the same harness. |
+| 2026-12-06 | P2-AD-01 built: `SortableList` and `SortableTree` (AD-0008). The tree takes any number of levels, because categories nest three deep. Notes added to P2-AD-05 (the move is a `PATCH` of the parent, then the order), P2-AD-09, P2-AD-13 and P2-AD-15 (which use `SortableList`). |

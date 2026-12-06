@@ -83,6 +83,9 @@ to build next. Code and `kyp` must always tell the same story.
 > The player can also show a private preview of a build that is not published: it loads only the
 > preview address the API gives for that build, keeps the same sandbox, picks up a refreshed address
 > without reloading the game, and keeps a log of what the player and the game do (P2-FE-14).
+> The admin panel's first Phase 2 building block is in: lists and category trees that the admin reorders by
+> dragging or with the keyboard, saving each change at once and putting the old order back if the save
+> fails (P2-AD-01, AD-0008).
 
 ---
 

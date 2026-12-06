@@ -34,6 +34,7 @@ describe('the building-blocks gallery', () => {
       'Status badges',
       'Data table',
       'Form',
+      'Drag and drop',
       'Skeletons',
     ]) {
       expect(screen.getByRole('heading', { level: 2, name: section })).toBeDefined();

@@ -18,6 +18,7 @@ The rules for when to write a record, the status values and the template are in 
 | [AD-0005](./AD-0005-uploads-go-from-browser-to-storage.md) | Uploads go from the browser straight to storage with Uppy multipart | Accepted |
 | [AD-0006](./AD-0006-untrusted-game-preview-on-the-game-domain.md) | Untrusted game preview runs on the game domain with a signed token | Accepted |
 | [AD-0007](./AD-0007-tanstack-query-for-server-state.md) | Use TanStack Query for server state in the admin panel | Accepted |
+| [AD-0008](./AD-0008-sortable-list-and-tree-on-dnd-kit-core.md) | Sortable list and tree on dnd-kit core, with our own keyboard handling | Accepted |
 
 `Proposed` records are the working default. The owner should confirm them before the phase that depends on
 them starts (all of these are first used in Phase 1 or Phase 2).

@@ -209,6 +209,17 @@ Used for: categories (tree), homepage sections, collection games, navigation ite
 - The new order saves automatically after the drop, with a small "Order saved" toast. If saving fails, the
   list snaps back and shows the error.
 
+**As built (P2-AD-01, [AD-0008](./decisions/AD-0008-sortable-list-and-tree-on-dnd-kit-core.md)):**
+`SortableList` and `SortableTree` in `components/sortable`. The dragged row stays outlined where it would
+land, so it is the landing line. In a tree, each level is indented 24 pixels; dragging sideways by that
+much changes the level, an item moves with everything under it, and the tree takes `maxLevels` (three for
+categories). The grip's keys: Space or Enter picks up, up and down move, right and left change the level
+in a tree, Space drops, Escape or leaving the grip cancels. Each step is announced ("Platform, position 1
+of 1 in Shooter."). The row menu gets `moveUp`, `moveDown` and, in a tree, `moveInto` and `moveOut`, each
+`null` where the move is not possible. While saving, grips keep their focus but do nothing. A failed save
+announces "The order could not be saved" and shows the API's error. The gallery shows both under "Drag and
+drop".
+
 ## 10. Charts
 
 - Built with the shared Recharts wrappers in `components/charts`. Do not style charts per screen.

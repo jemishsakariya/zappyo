@@ -91,7 +91,9 @@ apps/admin/
 │   ├── rich-text/                  TipTap editor and the sanitised viewer
 │   ├── upload/                     Uppy wrappers: image upload, game build upload
 │   ├── pickers/                    Game picker, media picker, category picker, date-range picker
-│   ├── sortable/                   dnd-kit list and tree wrappers
+│   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
+│   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),
+│   │                               the grip and the row; screens never import dnd-kit directly
 │   ├── charts/                     Recharts wrappers with our styling
 │   ├── revisions/                  Revision list, compare and restore (pages, blog posts)
 │   ├── faq-editor/                 Ordered questions and answers (global, game, category FAQs)
