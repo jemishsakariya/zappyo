@@ -103,6 +103,19 @@ describe('roles', () => {
     await testApp.close();
   });
 
+  it('refuses a body with a key the contract does not know (kyp/backend/security.md)', async () => {
+    const testApp = await rolesApp();
+    const actor = await superAdmin();
+    const response = await send(testApp, actor, 'POST', '/v1/admin/roles', {
+      name: 'Extra key',
+      permissions: [],
+      isSystem: true,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(errorCode(response)).toBe('VALIDATION_ERROR');
+    await testApp.close();
+  });
+
   it('refuses to create a role with permissions the acting admin does not hold', async () => {
     const testApp = await rolesApp();
     const limited = await loginAsAdmin(database.client, {

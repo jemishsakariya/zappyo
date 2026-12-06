@@ -12,7 +12,7 @@ import { PermissionKeySchema } from '../permissions/permissions.js';
 /** Passwords are limited to 128 characters (kyp/backend/auth-and-permissions.md section 2). */
 export const PASSWORD_MAX_LENGTH = 128;
 
-export const AdminLoginBodySchema = z.object({
+export const AdminLoginBodySchema = z.strictObject({
   email: EmailSchema,
   password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
 });
@@ -59,7 +59,7 @@ export const AdminSessionSummarySchema = z.object({
 export const AdminSessionParamsSchema = z.object({ sessionId: IdSchema });
 
 /** `PATCH …/auth/profile`: what an admin may change about themselves on My account. */
-export const UpdateMyProfileBodySchema = z.object({ displayName: DisplayNameSchema });
+export const UpdateMyProfileBodySchema = z.strictObject({ displayName: DisplayNameSchema });
 
 /** The answer to `PATCH …/auth/profile`. */
 export const MyProfileSchema = z.object({ displayName: z.string() });
@@ -82,7 +82,7 @@ export const TotpEnrolmentSchema = z.object({
 });
 
 /** The six-digit code from the authenticator app. */
-export const TotpConfirmBodySchema = z.object({
+export const TotpConfirmBodySchema = z.strictObject({
   code: z
     .string()
     .trim()
@@ -90,7 +90,7 @@ export const TotpConfirmBodySchema = z.object({
 });
 
 /** `POST …/totp/verify`: the six-digit code, or one of the recovery codes. */
-export const TotpVerifyBodySchema = z.object({
+export const TotpVerifyBodySchema = z.strictObject({
   code: z.string().trim().min(6, 'Enter your code.').max(20),
 });
 
@@ -116,14 +116,14 @@ export const TwoFactorStatusSchema = z.object({
 });
 
 /** `POST …/totp/disable`: turning two-factor off needs the password again. */
-export const DisableTwoFactorBodySchema = z.object({
+export const DisableTwoFactorBodySchema = z.strictObject({
   password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
 });
 
 /** Shown once: the admin must save them. */
 export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 
-export const RegenerateRecoveryCodesBodySchema = z.object({
+export const RegenerateRecoveryCodesBodySchema = z.strictObject({
   password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
 });
 
@@ -139,16 +139,16 @@ export type RegenerateRecoveryCodesBody = z.infer<typeof RegenerateRecoveryCodes
 // ── Passwords ─────────────────────────────────────────────────────────────────────────────────────────
 
 /** `POST …/password/forgot`. The answer is always the same, whether the email exists or not. */
-export const ForgotPasswordBodySchema = z.object({ email: EmailSchema });
+export const ForgotPasswordBodySchema = z.strictObject({ email: EmailSchema });
 
 /** `POST …/password/reset`: the token from the reset or invite link, and the new password. */
-export const ResetPasswordBodySchema = z.object({
+export const ResetPasswordBodySchema = z.strictObject({
   token: z.string().min(20).max(200),
   password: AdminNewPasswordSchema,
 });
 
 /** `POST …/password/change`. */
-export const ChangePasswordBodySchema = z.object({
+export const ChangePasswordBodySchema = z.strictObject({
   currentPassword: z.string().min(1, 'Enter your current password.').max(PASSWORD_MAX_LENGTH),
   newPassword: AdminNewPasswordSchema,
 });

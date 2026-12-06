@@ -565,6 +565,7 @@ Garage through one package. No game features yet. Everything later phases build 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-06 | Fix after Phase 1: the 14 Phase 1 request bodies (admin auth, admin users and roles, settings) dropped unknown keys instead of refusing them, against [../security.md](../security.md) section 1. They are now strict objects; `phase-1-strict-bodies.test.ts` in `@zappyo/validation` and a roles route test check the `400`. |
 | 2026-12-05 | Definition of done complete: every test passes in CI (P1-PL-08). **Phase 1 backend is done.** Real email and the production cookie settings wait for the owner (Blocked items). |
 | 2026-12-05 | P1-BE-26 added and done for P1-AD-19: `PATCH auth/profile` (my name) and `POST auth/sessions/end-others`. My account listed both, the API did not have them. |
 | 2026-12-05 | P1-BE-25 added and done for P1-AD-17: `end-sessions` and `send-password-reset` on an admin account. The admin users screen listed both, the API did not have them. |

@@ -57,14 +57,14 @@ const RoleIdsSchema = z
   .max(MAX_ROLES_PER_ADMIN, `Choose at most ${MAX_ROLES_PER_ADMIN} roles.`);
 
 /** `POST /v1/admin/admin-users`: creates the account and sends the invite link. */
-export const CreateAdminUserBodySchema = z.object({
+export const CreateAdminUserBodySchema = z.strictObject({
   email: EmailSchema,
   displayName: DisplayNameSchema,
   roleIds: RoleIdsSchema,
 });
 
 export const UpdateAdminUserBodySchema = z
-  .object({
+  .strictObject({
     displayName: DisplayNameSchema.optional(),
     roleIds: RoleIdsSchema.optional(),
     isActive: z.boolean().optional(),
@@ -102,14 +102,14 @@ const RoleNameSchema = z
 const RoleDescriptionSchema = z.string().trim().max(300, 'Use at most 300 characters.');
 const RolePermissionsSchema = z.array(PermissionKeySchema).transform((keys) => [...new Set(keys)]);
 
-export const CreateRoleBodySchema = z.object({
+export const CreateRoleBodySchema = z.strictObject({
   name: RoleNameSchema,
   description: RoleDescriptionSchema.default(''),
   permissions: RolePermissionsSchema,
 });
 
 export const UpdateRoleBodySchema = z
-  .object({
+  .strictObject({
     name: RoleNameSchema.optional(),
     description: RoleDescriptionSchema.optional(),
     permissions: RolePermissionsSchema.optional(),

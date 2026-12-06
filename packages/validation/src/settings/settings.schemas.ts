@@ -114,7 +114,7 @@ export const SettingsGroupSchema = z.object({
  * `PUT /v1/admin/settings/{group}`. `values` is checked with the group's schema. In `secrets`, a string
  * sets a secret, `null` clears it and a missing name keeps it. `updatedAt` is the one the form loaded.
  */
-export const SaveSettingsBodySchema = z.object({
+export const SaveSettingsBodySchema = z.strictObject({
   values: z.record(z.string(), z.unknown()),
   secrets: z.record(z.string(), z.string().min(1).max(2_000).nullable()).optional(),
   updatedAt: z.iso.datetime().nullable(),
