@@ -79,6 +79,20 @@ export const UploadsSettingsSchema = z
       .max(20 * GB),
     /** Archive and per-entry compression ratio above which a ZIP is treated as a ZIP bomb. */
     maxCompressionRatio: z.number().int().min(2).max(1_000),
+    /**
+     * File types a build may never contain: server-side scripts and native programs
+     * (kyp/backend/game-pipeline.md section 6). Matched against the end of each file name, any case.
+     */
+    forbiddenFileExtensions: z
+      .array(
+        z
+          .string()
+          .regex(
+            /^\.[a-z0-9]{1,20}$/u,
+            'Use a lowercase extension that starts with a dot, like .php.',
+          ),
+      )
+      .max(200),
     /** The largest media file (image or video) an admin may upload. */
     maxMediaBytes: z.number().int().min(MB).max(GB),
     /** How long an upload may stay unfinished before it expires and its parts are deleted. */
@@ -136,6 +150,30 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     maxFileCount: 20_000,
     maxSingleFileBytes: 500 * MB,
     maxCompressionRatio: 100,
+    forbiddenFileExtensions: [
+      '.php',
+      '.phtml',
+      '.asp',
+      '.aspx',
+      '.jsp',
+      '.cgi',
+      '.pl',
+      '.py',
+      '.rb',
+      '.sh',
+      '.bat',
+      '.cmd',
+      '.ps1',
+      '.exe',
+      '.dll',
+      '.so',
+      '.dylib',
+      '.msi',
+      '.apk',
+      '.jar',
+      '.htaccess',
+      '.htpasswd',
+    ],
     maxMediaBytes: 50 * MB,
     sessionLifetimeHours: 24,
   },

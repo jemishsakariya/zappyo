@@ -169,12 +169,16 @@ An `INVALID_ARCHIVE` build ends `FAILED`; every other code here ends it `REJECTE
 
 **After extracting (`FILE_CHECK`)**
 
+`checkFiles` in `apps/worker/src/game-processing/stages/file-check.ts` fills `forbiddenFiles`,
+`unknownFileTypes` and `findings` of the scan result; each list keeps at most 500 entries, but the verdict
+counts every file.
+
 | Check | Rule |
 |---|---|
-| Forbidden file types | Server-side and native executables are refused: `.php`, `.phtml`, `.asp`, `.aspx`, `.jsp`, `.cgi`, `.pl`, `.py`, `.rb`, `.sh`, `.bat`, `.cmd`, `.ps1`, `.exe`, `.dll`, `.so`, `.dylib`, `.msi`, `.apk`, `.jar`, `.htaccess`, `.htpasswd`. The list is a setting. |
-| Magic bytes | A file whose content is an executable (PE, ELF, Mach-O) is refused whatever its name. |
-| Unknown types | Unknown extensions are allowed (custom engines need them) but listed in the scan result and served as `application/octet-stream`. |
-| Script heuristics | JavaScript and HTML are searched for suspicious patterns: forced top-level navigation, known crypto-miner code, cookie or credential harvesting, heavy obfuscation, loading scripts from hosts outside the allowlist. Findings are **advisory**: they are shown to the reviewer in `scan_result`. Only patterns on the "always block" list reject the build. |
+| Forbidden file types | Server-side and native executables are refused (`UNSAFE_FILE_TYPE`): `.php`, `.phtml`, `.asp`, `.aspx`, `.jsp`, `.cgi`, `.pl`, `.py`, `.rb`, `.sh`, `.bat`, `.cmd`, `.ps1`, `.exe`, `.dll`, `.so`, `.dylib`, `.msi`, `.apk`, `.jar`, `.htaccess`, `.htpasswd`. The list is the `uploads` setting `forbiddenFileExtensions`, matched against the end of the name in any case. |
+| Magic bytes | A file whose content is an executable is refused whatever its name (`UNSAFE_FILE_TYPE`): PE (`MZ` plus the `PE` signature the DOS header points to, so text that starts with "MZ" passes), ELF, Mach-O (both byte orders, 32 and 64 bit, and universal binaries). |
+| Unknown types | Unknown extensions are allowed (custom engines need them) but listed in the scan result and served as `application/octet-stream`. "Unknown" means the content-header map does not know the type. |
+| Script heuristics | JavaScript (`.js`, `.mjs`, `.cjs`) and HTML (`.html`, `.htm`) are searched, including `.gz` and `.br` copies after decompressing, up to 32 MB each. Rules (`security-scanning/script-heuristics.ts`): `top-navigation`, `cookie-access`, `password-field` (HTML), `obfuscation` (decoded code run with `eval`, or 50+ obfuscator-style names), `external-script` (a host outside the game's network allowlist), all **advisory**: shown to the reviewer in `scan_result`. The "always block" list is `crypto-miner` (known in-browser miners and their pools); it rejects the build with `MALWARE_DETECTED`. |
 | Malware scan | ClamAV scans the extracted files. |
 
 A `REJECTED` build keeps its reason and scan result. Its upload stays in quarantine for the retention period

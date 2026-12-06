@@ -324,7 +324,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     password, the nested root, OS leftovers, cancellation, traversal fixtures refused with nothing written
     (without the archive check), a link written as a plain file, and a duplicate never overwriting the first.
 
-- [ ] **P2-BE-12 — File checks and script heuristics**
+- [x] **P2-BE-12 — File checks and script heuristics** — Built (2026-12-06)
   - **Do:** Forbidden extensions, executable magic bytes, unknown-type listing, advisory script heuristics
     with an "always block" list. Produce the `scan_result` structure.
   - **Where:** `apps/worker/src/game-processing/stages/file-check.ts`, `security-scanning/script-heuristics.ts`.
@@ -337,6 +337,16 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     leftovers). Change the schema there if the checks need more.
   - **Plan change (P2-BE-11):** work from `extractArchive`'s `files` list (paths after the nested root is
     removed) and its folder; put its `skipped` list in the scan result's leftovers.
+  - **Built (2026-12-06):** `checkFiles(folder, files, { forbiddenFileExtensions, isKnownFileType,
+    allowedScriptHosts })` returns the scan result's `forbiddenFiles`, `unknownFileTypes` and `findings`
+    plus a `rejection` (`UNSAFE_FILE_TYPE` for forbidden types and programs, `MALWARE_DETECTED` for an
+    always-block finding) or `null`. The forbidden list is a new `uploads` setting,
+    `forbiddenFileExtensions` (defaults from section 6; stored settings without it read the default).
+    Programs are found by their first kilobyte (PE with its `PE` signature, ELF, Mach-O). Six heuristic
+    rules in `security-scanning/script-heuristics.ts`; only `crypto-miner` blocks. `.gz` and `.br` scripts
+    are searched after decompressing. Tests: 12 of `checkFiles` (both fixtures, settings-driven list, the
+    500-entry cap, advisory versus blocking, pre-compressed scripts, the allowlist), 2 of program detection,
+    18 of the heuristics (a matching and an honest sample for every rule).
 
 - [ ] **P2-BE-13 — ClamAV client**
   - **Do:** Stream files to the ClamAV daemon; distinguish clean, infected and scanner unavailable. Never
@@ -380,6 +390,9 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests:** unit — every row of the header tables in [../game-pipeline.md](../game-pipeline.md) section
     10; unknown extension is `application/octet-stream`; HTML gets the short cache lifetime; isolated builds
     get the isolation headers.
+  - **Plan change (P2-BE-12):** also export a `hasKnownContentType(path)` for `checkFiles`'
+    `isKnownFileType`, built from the same map, so "unknown" means exactly "served as
+    `application/octet-stream` because we do not know it".
   - **Plan change (P2-PL-04):** the header table also exists as data, `gameHeaderSamples()` in
     `@zappyo/test-fixtures`, which the proxy's header test serves. The unit test checks the function
     against every sample, so the worker and the proxy test can never expect different headers.
@@ -408,6 +421,10 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     `ARCHIVE_TOO_LARGE` and `UNSAFE_PATH` and `FAILED` for `INVALID_ARCHIVE` (section 5's "corrupt data").
     Pass the cancel check as an `AbortSignal`; log `strippedRoot` and `skipped`; delete the temp folder on
     every refusal. A thrown error (disk full, storage) is a recoverable failure.
+  - **Plan change (P2-BE-12):** `FILE_CHECK` calls `checkFiles` with the `uploads` setting
+    `forbiddenFileExtensions`, `hasKnownContentType` (P2-BE-16) and the game's network allowlist, then
+    ClamAV on the extracted files (P2-BE-13); the job saves `scan_result` (malware part, these lists,
+    `skippedFiles` from extraction) whether the build passes or is `REJECTED`.
 
 - [ ] **P2-BE-18 — Build endpoints**
   - **Do:** List, status (polled), override entry point or engine, retry, cancel. A new build never touches
@@ -587,3 +604,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | CI caught a slow unit test after P2-BE-07: the pixel-bomb case encoded a real 100-megapixel PNG and passed 5 s on the CI runner. The test now patches a small PNG's header to claim the size, and `processImage` refuses an image above 40 megapixels from its header with its own message before decoding (the decoder keeps `limitInputPixels`); the image tests get 20 s for AVIF encoding. |
 | 2026-12-06 | P2-BE-10 built: the archive check in the worker with yauzl (decision BE-0009) and the build path rules in `@zappyo/validation`, shared with folder uploads. Section 6 of game-pipeline.md now states the details the code settled (ratio from 1 MB, UTF-8 names, store and deflate only, file and folder clashes, empty archives). Notes added to P2-BE-06, P2-BE-11 and P2-BE-17. |
 | 2026-12-06 | P2-BE-11 built: `extractArchive` streams each file through a byte and CRC-32 counter into the job's folder, strips a single nested root, skips OS leftovers and stops lying archives at their declared size. Notes added to P2-BE-12 and P2-BE-17. |
+| 2026-12-06 | P2-BE-12 built: `checkFiles` (forbidden types from a new `uploads` setting, executables by their first bytes, unknown types, script heuristics with only crypto-miners blocking). Notes added to P2-BE-16 (`hasKnownContentType`) and P2-BE-17 (wiring and saving the scan result); the admin settings screen lists the new field. |

@@ -74,4 +74,17 @@ describe('settings groups', () => {
     ).toBe(false);
     expect(UploadsSettingsSchema.safeParse({ ...valid, extra: 1 }).success).toBe(false);
   });
+
+  it('uploads: forbidden extensions are lowercase and start with a dot', () => {
+    const valid = SETTINGS_DEFAULTS.uploads;
+    expect(valid.forbiddenFileExtensions).toContain('.php');
+    for (const extension of ['php', '.PHP', '.p h p', '']) {
+      expect(
+        UploadsSettingsSchema.safeParse({ ...valid, forbiddenFileExtensions: [extension] }).success,
+      ).toBe(false);
+    }
+    expect(UploadsSettingsSchema.safeParse({ ...valid, forbiddenFileExtensions: [] }).success).toBe(
+      true,
+    );
+  });
 });
