@@ -5,9 +5,9 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > **Status:** this is the target structure. Folders are created in the phase that first needs them — never
 > create empty folders "for later". Update this file whenever a folder, app or package is added, renamed or
 > removed. Checked against the repository on 2026-12-05 (end of Phase 1): everything below exists except
-> `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers`, `infrastructure/proxy`,
-> `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml`, which come with the phases that need
-> them. `tests/fixtures` was added on 2026-12-06 (P2-PL-02).
+> `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers`, `infrastructure/backup`,
+> `tests/load` and `docker-compose.prod.yml`, which come with the phases that need them. `tests/fixtures`
+> (P2-PL-02) and `infrastructure/proxy` (P2-PL-03) were added on 2026-12-06.
 
 ## Top level
 
@@ -32,7 +32,8 @@ zappyo/
 │
 ├── infrastructure/          Everything needed to run the system
 │   ├── docker/              Dockerfiles, one per app (web, admin, api, worker); .dockerignore is at the root
-│   ├── proxy/               Nginx reverse proxy config, including game-domain headers
+│   ├── proxy/               Nginx reverse proxy for game hosts, previews and media (workspace @zappyo/proxy):
+│   │                        nginx.conf, templates/, test/ (integration tests), README.md (API check contract)
 │   ├── garage/              Garage config for local development and CI (garage.toml)
 │   ├── postgres/init/       SQL run once by the local PostgreSQL container (creates zappyo_test)
 │   └── backup/              Database and storage backup scripts

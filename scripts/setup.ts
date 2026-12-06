@@ -1,6 +1,6 @@
 /**
  * `pnpm run setup` (P1-PL-09): prepares a fresh clone after `docker compose up -d --wait`. Waits for
- * PostgreSQL and Valkey, then generates the Prisma client, creates the storage buckets, applies the
+ * PostgreSQL, Valkey and ClamAV, then generates the Prisma client, creates the storage buckets, applies the
  * migrations and loads the seed. Safe to run again. Type `pnpm run setup`: `pnpm setup` is a pnpm command.
  */
 import { spawnSync } from 'node:child_process';
@@ -11,6 +11,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import { readSetupEnv } from './src/lib/env.js';
+import { pingClamav } from './src/setup/clamav-ping.js';
 import { SETUP_STEPS } from './src/setup/steps.js';
 import { waitFor } from './src/setup/wait-for.js';
 
@@ -48,6 +49,9 @@ await waitFor('Valkey', async () => {
     redis.disconnect();
   }
 });
+
+say('Waiting for ClamAV (it loads its virus database first, up to a minute)…');
+await waitFor('ClamAV', () => pingClamav(env.CLAMAV_HOST, env.CLAMAV_PORT), { timeoutMs: 180_000 });
 
 for (const [index, step] of SETUP_STEPS.entries()) {
   say(`\n[${String(index + 1)}/${String(SETUP_STEPS.length)}] ${step.title}`);

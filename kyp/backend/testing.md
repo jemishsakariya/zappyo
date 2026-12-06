@@ -34,8 +34,10 @@ What we **do** replace:
 
 ## 2. Test infrastructure
 
-- Integration tests use the same `docker-compose.yml` services as development: PostgreSQL, Redis and Garage
-  (ClamAV joins in Phase 2). They use the separate `zappyo_test` database (`DATABASE_TEST_URL`), which the
+- Integration tests use the same `docker-compose.yml` services as development: PostgreSQL, Redis, Garage,
+  ClamAV (since P2-PL-03; its signature database comes with the image and is not updated locally or in
+  CI) and the proxy. The proxy's own tests start a second proxy container against a stub of the API
+  checks (`infrastructure/proxy/test/`). They use the separate `zappyo_test` database (`DATABASE_TEST_URL`), which the
   PostgreSQL container creates on first start.
 - Before the suite: migrations are applied to the test database (from the migration files, never
   `db push`), and the three buckets are created by the same idempotent bootstrap as `pnpm storage:bootstrap`.

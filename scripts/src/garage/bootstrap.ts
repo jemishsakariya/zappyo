@@ -1,6 +1,7 @@
 /**
  * Prepare a fresh Garage server for Zappyo: give the node a storage role, create the three buckets and
- * the access key, and let the key use the buckets (kyp/backend/storage.md, section 2).
+ * the access key, let the key use the buckets (kyp/backend/storage.md, section 2), and turn on website
+ * access for the buckets the local proxy serves (games and media, decision 0021).
  *
  * Safe to run any number of times: each step first checks whether its work is already done.
  */
@@ -24,6 +25,7 @@ const KeyInfoSchema = z.object({
 
 const BucketInfoSchema = z.object({
   id: z.string(),
+  websiteAccess: z.boolean().default(false),
   keys: z.array(
     z.object({
       accessKeyId: z.string(),
@@ -40,6 +42,11 @@ const DEFAULT_CAPACITY_BYTES = 10 * 1024 ** 3;
 export interface GarageBootstrapOptions {
   admin: GarageAdminClient;
   bucketNames: readonly string[];
+  /**
+   * Buckets Garage's web endpoint may serve to the proxy. Each must also be in `bucketNames`. Never the
+   * quarantine bucket: its files are unchecked uploads.
+   */
+  websiteBucketNames?: readonly string[];
   key: { id: string; secret: string; name: string };
   capacityBytes?: number;
 }
@@ -50,6 +57,7 @@ export interface GarageBootstrapReport {
   keyCreated: boolean;
   bucketsCreated: string[];
   permissionsGranted: string[];
+  websiteAccessEnabled: string[];
 }
 
 function isNotFound(error: unknown): boolean {
@@ -143,17 +151,37 @@ async function ensureKeyCanUseBucket(
   return true;
 }
 
+/** Let Garage's web endpoint serve the bucket (no index or error document: the proxy decides). */
+async function ensureWebsiteAccess(admin: GarageAdminClient, bucket: BucketInfo): Promise<boolean> {
+  if (bucket.websiteAccess) {
+    return false;
+  }
+  await admin.call('UpdateBucket', {
+    query: { id: bucket.id },
+    body: { websiteAccess: { enabled: true, indexDocument: 'index.html', errorDocument: null } },
+  });
+  return true;
+}
+
 export async function bootstrapGarage({
   admin,
   bucketNames,
+  websiteBucketNames = [],
   key,
   capacityBytes = DEFAULT_CAPACITY_BYTES,
 }: GarageBootstrapOptions): Promise<GarageBootstrapReport> {
+  const unknown = websiteBucketNames.filter((name) => !bucketNames.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Website access was asked for buckets that are not created: ${unknown.join(', ')}.`,
+    );
+  }
   const report: GarageBootstrapReport = {
     layoutApplied: await ensureLayout(admin, capacityBytes),
     keyCreated: await ensureKey(admin, key),
     bucketsCreated: [],
     permissionsGranted: [],
+    websiteAccessEnabled: [],
   };
   for (const name of bucketNames) {
     const { bucket, created } = await ensureBucket(admin, name);
@@ -162,6 +190,9 @@ export async function bootstrapGarage({
     }
     if (await ensureKeyCanUseBucket(admin, bucket, key.id)) {
       report.permissionsGranted.push(name);
+    }
+    if (websiteBucketNames.includes(name) && (await ensureWebsiteAccess(admin, bucket))) {
+      report.websiteAccessEnabled.push(name);
     }
   }
   return report;

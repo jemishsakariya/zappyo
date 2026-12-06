@@ -1,0 +1,16 @@
+# Included by every location that serves a game file (zappyo.conf.template).
+proxy_set_header Host "${STORAGE_BUCKET_GAMES}.${PROXY_GARAGE_WEB_ROOT_DOMAIN}";
+proxy_set_header Cookie "";
+proxy_set_header Authorization "";
+proxy_hide_header x-amz-request-id;
+proxy_hide_header x-amz-id-2;
+proxy_hide_header x-amz-meta-isolation;
+proxy_hide_header x-amz-meta-checksum-sha256;
+# Garage's own error pages are replaced by a plain 404 (see the not-found location of each server).
+proxy_intercept_errors on;
+
+# Headers for every file on a game host (kyp/security.md section 5).
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Robots-Tag "noindex" always;
+add_header Cross-Origin-Resource-Policy $stored_corp always;
+add_header Cross-Origin-Embedder-Policy $isolation_coep always;

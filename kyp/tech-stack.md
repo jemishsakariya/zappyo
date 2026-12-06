@@ -133,7 +133,9 @@ will install.
 | `@aws-sdk/s3-request-presigner` / `@aws-sdk/lib-storage` | 3.1185.0 / 3.1185.0 | Installed | Only in `packages/storage`: signed URLs, and streamed uploads in parts |
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |
 | Valkey (Redis protocol) | 9.2 (`valkey/valkey:9.2-alpine`) | Installed (Docker) | The sheet allows Redis or Valkey |
-| Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2 |
+| Garage | v2.6.0 (`dxflrs/garage:v2.6.0`) | Installed (Docker) | Admin API v2. The web endpoint serves the games and media buckets to the proxy ([0021](./decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)) |
+| ClamAV | 1.5 (`clamav/clamav:1.5`, 1.5.5 when checked) | Installed (Docker) | The official image. Locally and in CI it uses the signature database it was built with (`CLAMAV_NO_FRESHCLAMD`); production keeps freshclam on |
+| Nginx | 1.30 (`nginx:1.30-alpine`, 1.30.8 when checked) | Installed (Docker) | The local proxy (`infrastructure/proxy/`), with `auth_request` for the API checks ([0014](./decisions/0014-nginx-as-the-reverse-proxy.md)) |
 | Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | 7.10.1 | Installed | **Prisma 8 is not stable** (latest is 8.0.0-rc.40), so the version rule picks Prisma 7 |
 | Next.js / React | 16.5.0 / 19.3.1 | Installed | `apps/web` and `apps/admin`. Telemetry is turned off by each app's `scripts/run-next.mjs` |
 | Tailwind CSS | 4.3.5 | Installed | `@tailwindcss/postcss` 4.3.5, PostCSS 8.5.34 |

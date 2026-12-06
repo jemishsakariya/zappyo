@@ -15,13 +15,16 @@ import {
   CompleteMultipartUploadCommand,
   CopyObjectCommand,
   CreateMultipartUploadCommand,
+  DeleteBucketCorsCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
+  GetBucketCorsCommand,
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   ListPartsCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -71,6 +74,15 @@ export interface ListedObject {
 }
 
 export type ObjectBody = Buffer | Uint8Array | string | Readable;
+
+/** One CORS rule of a bucket: which browser origins may send which requests to it. */
+export interface BucketCorsRule {
+  allowedOrigins: string[];
+  allowedMethods: string[];
+  allowedHeaders: string[];
+  exposeHeaders: string[];
+  maxAgeSeconds: number;
+}
 
 export interface Storage {
   /** Begin a multipart upload; returns its upload id. */
@@ -124,6 +136,13 @@ export interface Storage {
   deletePrefix(bucket: BucketName, prefix: string): Promise<number>;
   /** Every key under a prefix with its size, page by page. */
   listObjects(bucket: BucketName, prefix: string): AsyncIterable<ListedObject>;
+  /**
+   * Replace a bucket's CORS rules (for browser uploads straight to storage; `pnpm storage:bootstrap`).
+   * An empty list removes them all.
+   */
+  setBucketCors(bucket: BucketName, rules: readonly BucketCorsRule[]): Promise<void>;
+  /** A bucket's CORS rules; an empty list when it has none. */
+  getBucketCors(bucket: BucketName): Promise<BucketCorsRule[]>;
   readonly publicUrls: PublicUrls;
   /** Throws `UNAVAILABLE` (or `ACCESS_DENIED`) when a bucket cannot be reached. For `/health/ready`. */
   checkStorageHealth(timeoutMs?: number): Promise<void>;
@@ -479,6 +498,50 @@ export function createStorage(config: StorageConfig): Storage {
           ),
         ),
       );
+    },
+
+    async setBucketCors(bucket, rules) {
+      if (rules.length === 0) {
+        await run('Remove bucket CORS', () =>
+          client.send(new DeleteBucketCorsCommand({ Bucket: bucketName(bucket) })),
+        );
+        return;
+      }
+      await run('Set bucket CORS', () =>
+        client.send(
+          new PutBucketCorsCommand({
+            Bucket: bucketName(bucket),
+            CORSConfiguration: {
+              CORSRules: rules.map((rule) => ({
+                AllowedOrigins: [...rule.allowedOrigins],
+                AllowedMethods: [...rule.allowedMethods],
+                AllowedHeaders: [...rule.allowedHeaders],
+                ExposeHeaders: [...rule.exposeHeaders],
+                MaxAgeSeconds: rule.maxAgeSeconds,
+              })),
+            },
+          }),
+        ),
+      );
+    },
+
+    async getBucketCors(bucket) {
+      try {
+        const result = await client.send(new GetBucketCorsCommand({ Bucket: bucketName(bucket) }));
+        return (result.CORSRules ?? []).map((rule) => ({
+          allowedOrigins: rule.AllowedOrigins ?? [],
+          allowedMethods: rule.AllowedMethods ?? [],
+          allowedHeaders: rule.AllowedHeaders ?? [],
+          exposeHeaders: rule.ExposeHeaders ?? [],
+          maxAgeSeconds: rule.MaxAgeSeconds ?? 0,
+        }));
+      } catch (error) {
+        // S3 answers "NoSuchCORSConfiguration" for a bucket without rules.
+        if (error instanceof Error && error.name === 'NoSuchCORSConfiguration') {
+          return [];
+        }
+        throw toStorageError(error, 'Get bucket CORS');
+      }
     },
 
     close() {

@@ -48,6 +48,7 @@ services:
     ports:
       - '127.0.0.1:3900:3900' # S3 API
       - '127.0.0.1:3903:3903' # Admin API, used by the bootstrap script
+      # The web endpoint (3902) is not published: only the proxy reads it (decision 0021).
     volumes:
       - ./infrastructure/garage/garage.toml:/etc/garage.toml:ro
       - garage-meta:/var/lib/garage/meta
@@ -57,6 +58,51 @@ services:
       test: ['CMD', '/garage', 'status']
       interval: 2s
       timeout: 5s
+      retries: 30
+
+  clamav:
+    # The official image ships a signature database from its build day. Updates are off locally and in CI,
+    # so a start never depends on (or is rate-limited by) the ClamAV mirrors; EICAR is in every database.
+    # Production keeps freshclam running (kyp/backend/security.md).
+    image: clamav/clamav:1.5
+    environment:
+      CLAMAV_NO_FRESHCLAMD: 'true'
+    ports:
+      - '127.0.0.1:3310:3310'
+    healthcheck:
+      # The image's own check: clamd answers PING once its database is loaded (about half a minute).
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  proxy:
+    # Serves game hosts, preview hosts and media on port 8080, as the production proxy will
+    # (infrastructure/proxy/README.md). It asks the API on the host machine to check previews and game pages.
+    image: nginx:1.30-alpine
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/conf.d
+      PROXY_GAME_DOMAIN: games.localhost
+      PROXY_GARAGE_WEB_UPSTREAM: garage:3902
+      PROXY_GARAGE_WEB_ROOT_DOMAIN: web.garage.localhost
+      PROXY_API_UPSTREAM: host.docker.internal:${API_PORT:-4000}
+      API_INTERNAL_SECRET: ${API_INTERNAL_SECRET:?Add API_INTERNAL_SECRET to .env (see .env.example)}
+      STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
+      STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - ./infrastructure/proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/proxy/templates:/etc/nginx/templates:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/__zappyo/health']
+      interval: 2s
+      timeout: 3s
       retries: 30
 
 volumes:

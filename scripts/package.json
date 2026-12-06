@@ -15,6 +15,7 @@
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "@zappyo/config": "workspace:*",
+    "@zappyo/test-fixtures": "workspace:*",
     "eslint": "catalog:",
     "ioredis": "catalog:",
     "pg": "catalog:",
@@ -23,6 +24,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@zappyo/storage": "workspace:*",
     "zod": "catalog:"
   }
 }

@@ -20,8 +20,9 @@ Step P1-PL-08 asks for a pull-request pipeline with a dependency audit and a sec
    (with the coverage floors), browser tests (admin panel and website on Chromium, the end-to-end
    scenarios on every browser and phone, and on `main` the admin panel on Firefox and WebKit), Docker
    images (`pnpm docker:smoke`), and security.
-   Jobs that need PostgreSQL, Valkey and Garage start them from the same `docker-compose.yml` developers
-   use, through the shared step `.github/actions/services`.
+   Jobs that need the services (PostgreSQL, Valkey, Garage and, since P2-PL-03, ClamAV and the proxy)
+   start them from the same `docker-compose.yml` developers use, through the shared step
+   `.github/actions/services`.
 2. **`pnpm audit --audit-level=high`** is the dependency audit. A high or critical advisory fails CI. When
    the fix is only in a package we do not depend on directly, `overrides` in `pnpm-workspace.yaml` pins
    the fixed version, with a comment that says why and when to remove it.

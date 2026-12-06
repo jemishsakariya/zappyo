@@ -102,7 +102,14 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | Redis (Valkey) | `localhost:6379` |
 | Garage (S3 API) | `http://localhost:3900` |
 | Garage (admin API, local only) | `http://localhost:3903` |
-| Local game hosts | `http://{gameKey}.games.localhost:8080` — served by the local proxy so each game gets its own origin, like production. The proxy arrives with P2-PL-03; until then nothing answers on 8080 |
+| ClamAV (virus scanner, used by the worker) | `localhost:3310` |
+| Local game hosts | `http://{gameKey}.games.localhost:8080/{buildId}/…` — served by the local proxy (Nginx, `infrastructure/proxy/`) from Garage, so each game gets its own origin, like production. Previews: `http://preview-{gameKey}.games.localhost:8080/{token}/{buildId}/…` |
+| Media files | `http://localhost:8080/media/…` — the same proxy |
+
+The proxy asks the API (`pnpm dev`, port 4000) before it serves a game page or a preview. While the API is
+not running, those answer `503`; other game files and media are served anyway. Browsers resolve
+`*.localhost` to your own machine by themselves; command-line tools may not, so use
+`curl -H 'Host: <game>.games.localhost:8080' http://localhost:8080/…`.
 
 In development, each Next.js app forwards `/api/*` to the API, exactly as the reverse proxy does in
 production (the admin panel only while `ADMIN_API_REWRITE=true`, as in `.env.example`). Browser code always
@@ -150,6 +157,9 @@ Add an entry here whenever you lose time on a setup problem, so the next person 
 | Problem | Fix |
 |---|---|
 | `pnpm setup` prints pnpm's own setup message | Use `pnpm run setup`. `pnpm setup` is a built-in pnpm command |
+| `docker compose up` stops with "Add API_INTERNAL_SECRET to .env" | Your `.env` is older than the proxy (P2-PL-03). Copy the new variables (`API_INTERNAL_SECRET`, `CLAMAV_HOST`, `CLAMAV_PORT`) from `.env.example` |
+| Game files on port 8080 answer `404` although they are in the bucket | Garage was started before its web endpoint was configured. Run `docker compose restart garage`, then `pnpm storage:bootstrap` (it turns on website access for the games and media buckets) |
+| `pnpm run setup` waits a long time for ClamAV | Normal on the first start: clamd loads its signature database (about half a minute, longer on a slow disk). It gives up after three minutes; then look at `docker compose logs clamav` |
 | `docker compose up` says "Copy .env.example to .env first" | Run `cp .env.example .env`; Compose reads the Garage secrets from it |
 | Garage stops at start with "Address family not supported by protocol" | Your Docker has no IPv6. `infrastructure/garage/garage.toml` already binds IPv4 (`0.0.0.0`); check you did not change it |
 | `pnpm docker:smoke` or a Docker build fails with a certificate error | Your network re-signs TLS. Set `DOCKER_BUILD_EXTRA_CA` in `.env` to its certificate file; it is used for downloads only |

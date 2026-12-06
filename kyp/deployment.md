@@ -114,7 +114,10 @@ The proxy does five jobs:
    paths are for calls between our own containers only.
 
 The proxy is Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)). The header table above
-is covered by an automated test.
+is covered by an automated test. The local configuration in `infrastructure/proxy/` already does points 2
+to 5 for game hosts, preview hosts and media, reading files through Garage's web endpoint
+([decision 0021](./decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)); P8-PL-04 builds the
+production configuration from it.
 
 ## 5. Cloudflare
 

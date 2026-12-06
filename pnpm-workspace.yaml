@@ -4,6 +4,7 @@
 packages:
   - apps/*
   - packages/*
+  - infrastructure/proxy
   - scripts
   - tests/e2e
   - tests/fixtures

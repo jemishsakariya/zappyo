@@ -1,0 +1,20 @@
+{
+  "name": "@zappyo/proxy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The local reverse proxy (Nginx) for game hosts, preview hosts and media, and its integration tests.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "@zappyo/storage": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

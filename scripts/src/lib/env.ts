@@ -38,6 +38,8 @@ export type GarageEnv = z.infer<typeof GarageEnvSchema>;
 const ServicesEnvSchema = GarageEnvSchema.extend({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
+  CLAMAV_HOST: z.string().min(1).default('localhost'),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
   STORAGE_ENDPOINT: z.url(),
   STORAGE_REGION: z.string().min(1),
 });
@@ -58,7 +60,12 @@ function parseOrExplain<T>(schema: z.ZodType<T>, raw: Record<string, string | un
   );
 }
 
-const SetupEnvSchema = z.object({ DATABASE_URL: z.url(), REDIS_URL: z.url() });
+const SetupEnvSchema = z.object({
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  CLAMAV_HOST: z.string().min(1).default('localhost'),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
+});
 
 export type SetupEnv = z.infer<typeof SetupEnvSchema>;
 
@@ -70,6 +77,23 @@ export function readSetupEnv(raw = readRawEnvironment()): SetupEnv {
 /** Variables the Garage bootstrap needs. */
 export function readGarageEnv(raw = readRawEnvironment()): GarageEnv {
   return parseOrExplain(GarageEnvSchema, raw);
+}
+
+const UploadCorsEnvSchema = z.object({ ADMIN_ORIGIN: z.url(), WEB_ORIGIN: z.url() });
+
+export type UploadCorsEnv = z.infer<typeof UploadCorsEnvSchema>;
+
+/** The origins the quarantine bucket's CORS rule allows (`pnpm storage:bootstrap`). */
+export function readUploadCorsEnv(raw = readRawEnvironment()): UploadCorsEnv {
+  return parseOrExplain(UploadCorsEnvSchema, raw);
+}
+
+/**
+ * Every variable, for code that hands them to a package that checks its own (`parseStorageConfig`).
+ * Real environment first, then `.env`.
+ */
+export function readAllEnv(): Record<string, string | undefined> {
+  return readRawEnvironment();
 }
 
 /** Variables the local-services smoke test needs. */

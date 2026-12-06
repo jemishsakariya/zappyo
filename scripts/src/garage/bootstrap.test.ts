@@ -6,6 +6,7 @@ import { bootstrapGarage } from './bootstrap.js';
 interface FakeBucket {
   id: string;
   alias: string;
+  websiteAccess: boolean;
   keys: Array<{
     accessKeyId: string;
     permissions: { read: boolean; write: boolean; owner: boolean };
@@ -62,6 +63,7 @@ function createFakeGarage() {
           const bucket = {
             id: `bucket-${state.buckets.length + 1}`,
             alias: String(input.globalAlias),
+            websiteAccess: false,
             keys: [],
           };
           state.buckets.push(bucket);
@@ -75,6 +77,13 @@ function createFakeGarage() {
           });
           return Promise.resolve(bucket);
         }
+        case 'UpdateBucket': {
+          const bucket = state.buckets.find((entry) => entry.id === query.id);
+          if (bucket !== undefined) {
+            bucket.websiteAccess = readBody(input.websiteAccess).enabled === true;
+          }
+          return Promise.resolve(bucket);
+        }
         default:
           throw new Error(`The fake Garage does not know ${operation}`);
       }
@@ -84,36 +93,54 @@ function createFakeGarage() {
 }
 
 const BUCKETS = ['zappyo-quarantine', 'zappyo-games', 'zappyo-media'];
+const WEBSITE_BUCKETS = ['zappyo-games', 'zappyo-media'];
 const KEY = { id: 'GK000000000000000000000001', secret: 'a'.repeat(64), name: 'zappyo-local' };
 
 describe('bootstrapGarage', () => {
-  it('prepares an empty Garage: role, key, three buckets and permissions', async () => {
+  it('prepares an empty Garage: role, key, three buckets, permissions and website access', async () => {
     const garage = createFakeGarage();
 
-    const report = await bootstrapGarage({ admin: garage.admin, bucketNames: BUCKETS, key: KEY });
+    const report = await bootstrapGarage({
+      admin: garage.admin,
+      bucketNames: BUCKETS,
+      websiteBucketNames: WEBSITE_BUCKETS,
+      key: KEY,
+    });
 
     expect(report).toEqual({
       layoutApplied: true,
       keyCreated: true,
       bucketsCreated: BUCKETS,
       permissionsGranted: BUCKETS,
+      websiteAccessEnabled: WEBSITE_BUCKETS,
     });
     expect(garage.state.layoutVersion).toBe(1);
     expect(garage.state.buckets.map((bucket) => bucket.alias)).toEqual(BUCKETS);
+    // The quarantine bucket holds unchecked uploads: the web endpoint never serves it.
+    expect(
+      garage.state.buckets.filter((bucket) => bucket.websiteAccess).map((bucket) => bucket.alias),
+    ).toEqual(WEBSITE_BUCKETS);
   });
 
   it('changes nothing when run a second time', async () => {
     const garage = createFakeGarage();
-    await bootstrapGarage({ admin: garage.admin, bucketNames: BUCKETS, key: KEY });
+    const options = {
+      admin: garage.admin,
+      bucketNames: BUCKETS,
+      websiteBucketNames: WEBSITE_BUCKETS,
+      key: KEY,
+    };
+    await bootstrapGarage(options);
     garage.calls.length = 0;
 
-    const report = await bootstrapGarage({ admin: garage.admin, bucketNames: BUCKETS, key: KEY });
+    const report = await bootstrapGarage(options);
 
     expect(report).toEqual({
       layoutApplied: false,
       keyCreated: false,
       bucketsCreated: [],
       permissionsGranted: [],
+      websiteAccessEnabled: [],
     });
     const writes = [
       'UpdateClusterLayout',
@@ -121,6 +148,7 @@ describe('bootstrapGarage', () => {
       'ImportKey',
       'CreateBucket',
       'AllowBucketKey',
+      'UpdateBucket',
     ];
     expect(garage.calls.filter((call) => writes.includes(call))).toEqual([]);
   });
@@ -136,6 +164,19 @@ describe('bootstrapGarage', () => {
         key: { ...KEY, secret: 'b'.repeat(64) },
       }),
     ).rejects.toThrow(/different secret/);
+  });
+
+  it('refuses website access for a bucket it does not create', async () => {
+    const garage = createFakeGarage();
+
+    await expect(
+      bootstrapGarage({
+        admin: garage.admin,
+        bucketNames: BUCKETS,
+        websiteBucketNames: ['zappyo-other'],
+        key: KEY,
+      }),
+    ).rejects.toThrow(/not created: zappyo-other/);
   });
 
   it('passes on errors that are not "not found"', async () => {

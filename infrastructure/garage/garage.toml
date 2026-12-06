@@ -20,3 +20,11 @@ root_domain = ".s3.garage.localhost"
 
 [admin]
 api_bind_addr = "0.0.0.0:3903"
+
+# The web endpoint the local reverse proxy reads game and media files from (decision 0021). Only buckets
+# with website access turned on (games and media, never quarantine) answer here, and the port is not
+# published: only containers on the Compose network reach it.
+[s3_web]
+bind_addr = "0.0.0.0:3902"
+root_domain = ".web.garage.localhost"
+index = "index.html"

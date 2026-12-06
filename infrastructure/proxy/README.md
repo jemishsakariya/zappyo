@@ -1,0 +1,81 @@
+# Local reverse proxy (Nginx)
+
+The `proxy` service in `docker-compose.yml` serves, on `http://localhost:8080`, what the production proxy
+will serve (P8-PL-04 writes the production configuration from this one):
+
+| Host | Path | Served from |
+|---|---|---|
+| `{gameKey}.games.localhost:8080` | `/{buildId}/<path>` | `zappyo-games` → `games/{gameKey}/builds/{buildId}/<path>` |
+| `preview-{gameKey}.games.localhost:8080` | `/{token}/{buildId}/<path>` | The same object, after the API accepts the token |
+| `localhost:8080` | `/media/<key>` | `zappyo-media` → `media/<key>` (never an `original.*` file) |
+
+Read first: [BE-0007](../../kyp/backend/decisions/BE-0007-proxy-served-game-files-and-preview-token.md)
+(why the proxy serves game files and gates pages and previews), [decision 0021](../../kyp/decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)
+(why it reads them through Garage's web endpoint), and
+[kyp/backend/storage.md](../../kyp/backend/storage.md) section 6.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `nginx.conf` | The main configuration: logs, no compression, and the one include below |
+| `templates/zappyo.conf.template` | The three servers above. The image fills in `${...}` from the environment at start |
+| `templates/*.inc.template` | Pieces several locations share: game file headers, per-game page headers, the API check request, the error answers |
+| `test/` | Integration tests (`pnpm --filter @zappyo/proxy test:integration`) |
+
+Settings, all set in `docker-compose.yml`:
+
+| Variable | Meaning |
+|---|---|
+| `PROXY_GAME_DOMAIN` | The game domain without its port (`games.localhost`) |
+| `PROXY_GARAGE_WEB_UPSTREAM`, `PROXY_GARAGE_WEB_ROOT_DOMAIN` | Garage's web endpoint and the domain its bucket hosts end in |
+| `PROXY_API_UPSTREAM` | Where the API listens: `host.docker.internal:4000`, the API started with `pnpm dev` on your machine |
+| `API_INTERNAL_SECRET` | Sent with every check, so the API knows the call comes from the proxy |
+| `STORAGE_BUCKET_GAMES`, `STORAGE_BUCKET_MEDIA` | The bucket names |
+
+## Rules it enforces
+
+- Only `GET` and `HEAD` (anything else is `405`). `/internal/*` is `404` on every host.
+- The object key is built from the host and the path. A path with a `.` or `..` segment, an encoded `/`
+  or `\`, a raw `\`, or that ends in `/` is refused, so a request cannot leave its build folder.
+- Stored headers pass through untouched (`Content-Type`, `Content-Encoding`, `Cache-Control`); nothing is
+  compressed again. `x-amz-*` headers from storage never reach the browser.
+- Every game file gets `X-Content-Type-Options: nosniff` and `X-Robots-Tag: noindex`. A file stored with
+  the metadata flag `isolation: on` also gets `Cross-Origin-Resource-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp`.
+- **Game pages** (`.html`, `.htm`, `.xhtml` on a game host) are served only after the game-origin check
+  says yes; the answer is cached for 5 seconds per game and build. They get `Referrer-Policy: no-referrer`
+  and the headers the check returns.
+- **Preview hosts**: every request needs the preview check to accept its token. Responses are
+  `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+## The API checks (contract for P2-BE-19)
+
+The proxy calls the API with `GET`, no body and no cookies:
+
+| Check | Path | Request headers |
+|---|---|---|
+| Game page | `/internal/game-origin-check` | `X-Internal-Secret`, `X-Zappyo-Host`, `X-Zappyo-Game-Key`, `X-Zappyo-Build-Id`, `X-Zappyo-File-Path` |
+| Preview | `/internal/preview-check` | The same, plus `X-Zappyo-Preview-Token` |
+
+`X-Zappyo-File-Path` and the token are passed exactly as they appear in the URL (still percent-encoded).
+
+The API answers:
+
+| Answer | Meaning | What the browser gets |
+|---|---|---|
+| `204` (or `200`) | Serve it | The file, plus these response headers from the check when present: `X-Zappyo-Content-Security-Policy` → `Content-Security-Policy`, `X-Zappyo-Permissions-Policy` → `Permissions-Policy`, `X-Zappyo-Cross-Origin-Isolation: on` → `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` |
+| `401` or `403` | Do not serve it (bad token or secret, disabled game, build not live) | Game host: `404`. Preview host: `403` |
+| Anything else, or no answer within 5 seconds | The check failed | `503` (fails closed) |
+
+Until P2-BE-19 adds these routes, game pages and previews on the local proxy answer `503`; other game
+files and media work already.
+
+## Tests
+
+`test/proxy.integration.test.ts` starts a second proxy container from the same image, files and settings,
+on the Compose network and a free port, with a stub of the two checks (`test/support/check-service.ts`)
+instead of the API. It puts files in Garage, then checks host-to-key mapping, stored and security headers,
+pre-compressed files, ranges, missing files, path tricks, the page gate (allowed, refused, failing,
+cached, isolation), previews (no token, token in the wrong place, expired, another build, valid) and
+media. Needs `docker compose up -d --wait` and `pnpm storage:bootstrap`.

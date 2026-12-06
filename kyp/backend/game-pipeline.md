@@ -282,7 +282,7 @@ Non-HTML files do not need this call. They are served straight from storage and 
 | Purpose | URL | Caching |
 |---|---|---|
 | Published | `https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>` | Immutable, cached hard by Cloudflare |
-| Private preview | `https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>` | `no-store`, never cached by the CDN |
+| Private preview | `https://preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/<entryPoint>` | `no-store`, never cached by the CDN |
 
 Both map to the same stored files. The preview host only adds the token check.
 
@@ -293,8 +293,12 @@ Both map to the same stored files. The preview host only adds the token check.
    the build id and the admin, and nothing else.
 3. For every request on a `preview-*` host, the proxy calls `GET /internal/preview-check`. The API checks the
    signature, expiry, host and build id.
-4. The first request carries the token in the URL. The check then sets a short-lived cookie that belongs only
-   to that preview host, so the game's own asset requests pass too.
+4. The token is the first segment of the path (`/{token}/{buildId}/…`), so the game's own relative asset
+   requests carry it too; no cookie is used, because the preview host is a different site from the admin
+   panel ([BE-0007](./decisions/BE-0007-proxy-served-game-files-and-preview-token.md), updated 2026-12-06).
+   Preview responses send `Referrer-Policy: no-referrer`, so the token is never sent to other hosts. The
+   request and answer of both checks are in
+   [infrastructure/proxy/README.md](../../infrastructure/proxy/README.md).
 5. Draft builds are reachable **only** this way. The published host answers `404` for a build that was never
    activated for a published game.
 

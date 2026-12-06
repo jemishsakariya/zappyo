@@ -102,7 +102,7 @@ important phase: it delivers the core promise of the platform.
     real Unity, Godot and Construct builds wait for the owner (Blocked items), so the "script that
     downloads the large ones" and the licence notes come with them.
 
-- [ ] **P2-PL-03 — ClamAV and local game hosts**
+- [x] **P2-PL-03 — ClamAV and local game hosts**
   - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
     `{gameKey}.games.localhost:8080` serves `games/{gameKey}/builds/{buildId}/…` from the games bucket, and
     `preview-{gameKey}.games.localhost:8080` does the same only after the API confirms the preview token,
@@ -122,6 +122,25 @@ important phase: it delivers the core promise of the platform.
     token.
   - **Tests:** integration tests for host-to-key mapping, a missing file (`404`), a preview request with no
     token, an expired token and a valid token.
+  - **Built (2026-12-06):** Compose has `clamav` (`clamav/clamav:1.5` on port 3310, its bundled signature
+    database, no updates) and `proxy` (`nginx:1.30-alpine` on 8080, `infrastructure/proxy/`). The proxy
+    reads files through Garage's web endpoint, which only the games and media buckets may use and which
+    is not published ([decision 0021](../decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md));
+    it builds every key from the host and path, refuses dot segments and encoded slashes, passes the
+    stored headers through, adds nosniff and noindex, and asks the API (`auth_request`) before every game
+    page and every preview request. The contract of those two checks, request headers in and per-game
+    headers out, is in `infrastructure/proxy/README.md` for P2-BE-19; new variable `API_INTERNAL_SECRET`.
+    `pnpm storage:bootstrap` turns on website access for games and media and writes the quarantine CORS
+    rule (through new `setBucketCors`/`getBucketCors` in `packages/storage`), and `pnpm run setup` waits for
+    ClamAV (new `CLAMAV_HOST`, `CLAMAV_PORT`). Tests: 17 proxy integration tests
+    (`infrastructure/proxy/test/`) start a second proxy container against a stub of the checks and cover
+    host-to-key mapping, stored and security headers, pre-compressed files, ranges, missing files (`404`),
+    path tricks, the page gate (allowed, refused, failing, cached, isolation), previews (no token, token in
+    the wrong place, expired, another build, valid) and media; removing the preview gate makes them fail.
+    The storage integration test proves a browser preflight obeys the CORS rule; the services test proves
+    ClamAV answers `PING`, finds EICAR and passes a clean file, and that quarantine has no website access.
+    **Plan change:** the worker's `/health/ready` and `pnpm docker:smoke` get ClamAV with P2-BE-13, when
+    the worker first uses it; scan size limits (`StreamMaxLength` and the like) are set there too.
 
 - [ ] **P2-PL-04 — Automated header test for game files**
   - **Do:** Write a test that uploads small sample files of every type in the game header table (`.wasm`,
@@ -205,3 +224,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). Scenarios go in `tests/e2e/scenarios/NN-<name>.spec.ts`, using `tests/e2e/fixtures/` (the admin panel's test-admin helpers through `@admin-tests/*`); `tests/e2e/playwright.config.ts` starts the API and the admin panel, so P2-PL-05 adds the website (and the local proxy) to it for the player scenarios. CI already runs every end-to-end project on every pull request, the coverage floors, the image smoke test and the secret scan; jobs get their services from `docker compose up` and `pnpm run setup`. P2-PL-03 now also extends setup, the worker readiness check and the smoke test for ClamAV. The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | **Reviewed at phase start (P2-PL-01).** Every decision this phase uses is `Accepted` (0014, 0015, 0016, BE-0004, BE-0005, BE-0007, AD-0005, AD-0006, FE-0004). Changes: previews carry their token in the URL path instead of a cookie (BE-0007 updated: locally, and in production once the Public Suffix List entry lands, the preview host is a different site from the admin panel, so a cookie inside the admin's iframe would be blocked); P2-PL-03 also serves media and sets the quarantine bucket's CORS; P2-PL-02 makes the bad archives and a minimal build itself, writes EICAR at test time, and takes the Phaser and HTML5 games from P2-FE-12, so only Unity, Godot and Construct wait for the owner. Browser uploads need a storage address browsers can reach (`STORAGE_PUBLIC_ENDPOINT`, P2-BE-05) and an upload host in production (P8-PL-04). |
 | 2026-12-06 | P2-PL-02 built: generated fixtures in the `@zappyo/test-fixtures` package with self-check tests. Added fixtures beyond the list: `evil-drive-letter.zip`, `evil-duplicate-paths-case.zip`, `html5-with-os-leftovers.zip`, `folder-upload`. Settled codes the list left open: `evil-lying-sizes.zip` → `ZIP_BOMB_SUSPECTED` at `EXTRACT`, `evil-nested-zip-only.zip` → `UNSAFE_FILE_TYPE` at `ARCHIVE_CHECK`. |
+| 2026-12-06 | P2-PL-03 built: ClamAV and the local proxy in Compose, website access and quarantine CORS in the storage bootstrap, setup waits for ClamAV. New decision 0021 (the proxy reads files through Garage's web endpoint). The worker's readiness check and the image smoke test get ClamAV with P2-BE-13. |

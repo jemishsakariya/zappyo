@@ -1,0 +1,11 @@
+# The plain error answers every server uses (zappyo.conf.template). They have no body worth reading, so
+# nothing about storage or the API leaks into an error page.
+location = /__zappyo/not-found {
+  internal;
+  return 404;
+}
+
+location = /__zappyo/unavailable {
+  internal;
+  return 503;
+}

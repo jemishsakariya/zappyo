@@ -1,0 +1,11 @@
+# Included by the locations that ask the API whether a request may be served (BE-0007). Only the request's
+# facts are sent: no body, no cookies, and the shared secret that proves the call comes from the proxy.
+proxy_pass_request_body off;
+proxy_set_header Content-Length "";
+proxy_set_header Cookie "";
+proxy_set_header Authorization "";
+proxy_set_header X-Internal-Secret "${API_INTERNAL_SECRET}";
+proxy_set_header X-Zappyo-Game-Key $game_key;
+proxy_set_header X-Zappyo-Host $host;
+proxy_connect_timeout 2s;
+proxy_read_timeout 5s;

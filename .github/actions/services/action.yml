@@ -1,11 +1,11 @@
-# PostgreSQL, Valkey and Garage from docker-compose.yml, then `pnpm run setup` (Prisma client, storage
-# buckets, migrations, seed), exactly as kyp/getting-started.md tells a developer.
+# PostgreSQL, Valkey, Garage, ClamAV and the proxy from docker-compose.yml, then `pnpm run setup` (Prisma
+# client, storage buckets, migrations, seed), exactly as kyp/getting-started.md tells a developer.
 name: Start the local services
 description: Docker Compose services, then pnpm run setup
 runs:
   using: composite
   steps:
-    - name: Start PostgreSQL, Valkey and Garage
+    - name: Start PostgreSQL, Valkey, Garage, ClamAV and the proxy
       shell: bash
       run: docker compose up -d --wait
     - name: Set up from scratch (pnpm run setup)

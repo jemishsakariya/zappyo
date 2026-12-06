@@ -172,6 +172,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** the pipeline can scan an archive and a folder of files.
   - **Tests:** integration with the real daemon — the EICAR fixture is infected; a clean file is clean; a
     stopped daemon gives a retryable error.
+  - **Plan change (P2-PL-03):** ClamAV runs in Compose on `CLAMAV_HOST`:`CLAMAV_PORT` (in `.env.example`)
+    and the EICAR file comes from `@zappyo/test-fixtures` (`eicarTestFile()`, `fixturePath('evil-eicar.zip')`).
+    This step also adds ClamAV to the worker's `/health/ready` and to `pnpm docker:smoke`, and sets clamd's
+    size limits in `docker-compose.yml` (`CLAMD_CONF_StreamMaxLength`, `MaxScanSize`, `MaxFileSize`, which
+    default to about 100 MB) so the archive and file limits of game-pipeline.md section 6 are scanned in
+    full; a file over a limit must never pass as clean.
 
 - [ ] **P2-BE-14 — Entry point detection**
   - **Do:** The rules in [../game-pipeline.md](../game-pipeline.md) section 7, including admin override.
@@ -241,6 +247,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     passes; expired, wrong build, wrong host, wrong path position and tampered tokens fail; a draft build on the published host is
     `404`; a disabled game's HTML is refused; headers include isolation only when the option is on; requests
     without the internal secret are refused.
+  - **Plan change (P2-PL-03):** the proxy side is built. The two routes must follow the contract in
+    `infrastructure/proxy/README.md`: `GET`, the `X-Internal-Secret` header (new variable
+    `API_INTERNAL_SECRET`), the facts in `X-Zappyo-*` headers; `204` to allow with the per-game headers as
+    `X-Zappyo-Content-Security-Policy`, `X-Zappyo-Permissions-Policy` and `X-Zappyo-Cross-Origin-Isolation`;
+    `403` to refuse. The proxy turns a refused page into `404` and a failed check into `503`. Add the
+    API-backed cases to the proxy's integration tests, or an end-to-end test through the real proxy.
 
 - [ ] **P2-BE-20 — Activate and rollback**
   - **Do:** `POST …/activate` as one transaction with a row lock, audit log with from → to build. Refuse
@@ -358,3 +370,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-05 | Recorded the owner's answers of 2026-12-05: embedding permission is confirmed for all external sites, so P2-BE-22 is no longer blocked; the automatic header check still runs. |
 | 2026-12-05 | Reviewed against Phase 1 as built (P1-PL-11). The paths fit the code: new jobs are `defineJob` definitions registered in `apps/worker/src/jobs.ts`, in folders beside `maintenance/`; settings groups go in `packages/validation/src/settings/`. The coverage line in the definition of done now names the config files that enforce it. The P2-PL-01 review still runs at phase start. |
 | 2026-12-06 | Reviewed at phase start (P2-PL-01). P2-BE-05: the `uploads` settings group goes in `settings.schemas.ts` (one file holds every group); signed URLs use the new `STORAGE_PUBLIC_ENDPOINT`; parts stay under Cloudflare's request size limit. P2-BE-10 records the ZIP library in a decision (none is in tech-stack.md). P2-BE-19 carries the preview token in the URL path (BE-0007 updated). Phaser and HTML5 Canvas builds are made by us (P2-FE-12), so P2-BE-26 waits for the owner only for Unity, Godot and Construct. |
+| 2026-12-06 | P2-PL-03 built. P2-BE-13 also adds ClamAV to the worker's readiness check and the image smoke test, and sets clamd's size limits. P2-BE-19 follows the proxy's check contract in `infrastructure/proxy/README.md`. |

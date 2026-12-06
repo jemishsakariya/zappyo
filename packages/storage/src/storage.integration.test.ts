@@ -225,6 +225,42 @@ describe('signed single-file URLs', () => {
   });
 });
 
+describe('bucket CORS', () => {
+  it('sets rules a browser preflight obeys, reads them back, and removes them', async () => {
+    const before = await storage.getBucketCors('media');
+    const rule = {
+      allowedOrigins: ['http://cors-test.localhost:3001'],
+      allowedMethods: ['PUT'],
+      allowedHeaders: ['*'],
+      exposeHeaders: ['ETag'],
+      maxAgeSeconds: 600,
+    };
+    try {
+      await storage.setBucketCors('media', [rule]);
+      expect(await storage.getBucketCors('media')).toEqual([rule]);
+
+      const preflight = (origin: string): Promise<Response> =>
+        fetch(`${config.endpoint}/${config.buckets.media}/${keyOf('cors.bin')}`, {
+          method: 'OPTIONS',
+          headers: { origin, 'access-control-request-method': 'PUT' },
+        });
+      const allowed = await preflight('http://cors-test.localhost:3001');
+      expect(allowed.status).toBe(200);
+      expect(allowed.headers.get('access-control-allow-origin')).toBe(
+        'http://cors-test.localhost:3001',
+      );
+      expect(allowed.headers.get('access-control-expose-headers')?.toLowerCase()).toContain('etag');
+      // Another origin's preflight is refused, so the browser never sends the upload.
+      expect((await preflight('http://evil.localhost')).status).toBe(403);
+
+      await storage.setBucketCors('media', []);
+      expect(await storage.getBucketCors('media')).toEqual([]);
+    } finally {
+      await storage.setBucketCors('media', before);
+    }
+  });
+});
+
 describe('health', () => {
   it('passes when every bucket answers', async () => {
     await expect(storage.checkStorageHealth()).resolves.toBeUndefined();

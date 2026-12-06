@@ -222,8 +222,9 @@ which copies each object onto itself with new headers.
 - **Gap:** the isolation headers (`Cross-Origin-Resource-Policy`, `Cross-Origin-Embedder-Policy`) are not
   object headers in S3 or Garage; only the standard ones above (plus `Content-Disposition`,
   `Content-Language`, `Expires`) and metadata can be stored. The proxy therefore sets the isolation headers
-  itself, from the build's settings (or a metadata flag such as `x-amz-meta-isolation`). The exact way is
-  decided with the proxy configuration in Phase 2.
+  itself: every file of an isolated build is stored with the metadata `isolation: on`
+  (`x-amz-meta-isolation`), from which the proxy adds CORP and COEP; on pages, the game-origin check can
+  add COOP and COEP too (decided in P2-PL-03, [infrastructure/proxy/README.md](../../infrastructure/proxy/README.md)).
 
 ## 6. How the proxy serves files
 
@@ -234,7 +235,7 @@ Browser ──► Cloudflare ──► reverse proxy ──► Garage
 | Host | Request path | Storage object |
 |---|---|---|
 | `{gameKey}.<GAME_DOMAIN>` | `/{buildId}/<path>` | `zappyo-games` → `games/{gameKey}/builds/{buildId}/<path>` |
-| `preview-{gameKey}.<GAME_DOMAIN>` | `/{buildId}/<path>` | Same object, after the preview token check |
+| `preview-{gameKey}.<GAME_DOMAIN>` | `/{token}/{buildId}/<path>` | Same object, after the preview token check |
 | Assets host | `/media/…` | `zappyo-media` → `media/…` |
 
 - The proxy takes `{gameKey}` from the host name and builds the key itself. A request can never name another
@@ -244,14 +245,19 @@ Browser ──► Cloudflare ──► reverse proxy ──► Garage
 - HTML documents go through `game-origin-check` (gate plus per-game headers). Other files do not.
 - `manifests/…` and `original.*` are never reachable.
 - Range requests are supported for large media and data files.
-- The exact proxy configuration lives in `infrastructure/proxy/` and is described in
-  [../deployment.md](../deployment.md).
+- The exact proxy configuration lives in `infrastructure/proxy/` (its README holds the contract of the API
+  checks) and is described in [../deployment.md](../deployment.md). The proxy reads the files through
+  Garage's web endpoint, which serves only the games and media buckets and is never published
+  ([decision 0021](../decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)).
 
 ## 7. Local development
 
-Garage runs in Docker on port 3900 with the same three buckets, created by a setup script in
-`infrastructure/garage/`. The local proxy serves `*.localhost`-style game hosts so per-game origins behave
-like production. See [../getting-started.md](../getting-started.md).
+Garage runs in Docker on port 3900 with the same three buckets, created by `pnpm storage:bootstrap`
+(`scripts/src/garage/`). The bootstrap also turns on website access for the games and media buckets and
+gives the quarantine bucket its CORS rule (`PUT` from `ADMIN_ORIGIN` and `WEB_ORIGIN`, `ETag` exposed). The
+local proxy (`infrastructure/proxy/`, port 8080) serves `{gameKey}.games.localhost` game hosts, preview
+hosts and `/media/` from Garage's web endpoint ([decision 0021](../decisions/0021-proxy-reads-files-through-the-garage-web-endpoint.md)),
+so per-game origins behave like production. See [../getting-started.md](../getting-started.md).
 
 ## 8. Moving to another storage provider later
 

@@ -23,8 +23,10 @@ The admin panel previews a build by embedding it in a **sandboxed iframe** whose
 domain, not on the admin site:
 
 ```text
-https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/…
+https://preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…
 ```
+
+(The token is in the path since 2026-12-06; see BE-0007.)
 
 - The API issues a **short-lived signed preview token** to an admin with `games.preview`. The token is valid
   for one build and expires quickly. Without a valid token the preview address refuses to serve.

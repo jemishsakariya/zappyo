@@ -143,7 +143,7 @@ Hard rules:
 
 Uploaded games are executable content from strangers. Malware scanning helps but is never trusted alone.
 
-- The preview loads the build from `https://preview-{gameKey}.<GAME_DOMAIN>/{buildId}/…` — a different
+- The preview loads the build from `https://preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…` — a different
   origin from the admin site. The admin cookie is host-only, so **it is never sent there**, and the game
   cannot read the admin page. The preview host is the same *site* as the admin site, so a request the game
   sends to `admin.zappyo.games` would carry the admin cookie; the API refuses it with the exact `Origin`

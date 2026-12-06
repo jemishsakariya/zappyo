@@ -1,0 +1,243 @@
+# Zappyo's local hosts on port 8080 (kyp/backend/storage.md section 6):
+#
+#   {gameKey}.${PROXY_GAME_DOMAIN}                       /{buildId}/<path>          a game's files
+#   preview-{gameKey}.${PROXY_GAME_DOMAIN}               /{token}/{buildId}/<path>  a build's private preview
+#   localhost                                            /media/<key>               media files
+#
+# Files come from Garage's web endpoint (decision 0021). The object key is always built here from the host
+# and the path, so a request can never name another game's files or anything outside its build. HTML
+# documents on a game host, and every request on a preview host, are first checked by the API through
+# auth_request (BE-0007); the contract of those checks is in README.md.
+
+upstream garage_web {
+  server ${PROXY_GARAGE_WEB_UPSTREAM};
+}
+
+upstream zappyo_api {
+  server ${PROXY_API_UPSTREAM};
+}
+
+# The answer of the game-origin check is kept for a few seconds, so one page load asks the API once.
+proxy_cache_path /tmp/nginx-game-origin-cache keys_zone=game_origin:1m max_size=10m inactive=1m;
+
+# The parts of a game request, read from the raw request line. It is passed on still percent-encoded,
+# exactly as the browser sent it; Garage decodes it. Dot segments and encoded slashes are refused before
+# these are used, so the path stays inside the build's folder.
+map $request_uri $game_build_id {
+  "~^/(?<game_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[^?#]*[^/?#](\?.*)?$" $game_id;
+  default "";
+}
+map $request_uri $game_file_path {
+  "~^/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?<game_path>[^?#]*[^/?#])(\?.*)?$" $game_path;
+  default "";
+}
+map $request_uri $preview_token {
+  "~^/(?<p_token>[A-Za-z0-9_~.-]{16,1024})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^?#]*[^/?#](\?.*)?$" $p_token;
+  default "";
+}
+map $request_uri $preview_build_id {
+  "~^/[A-Za-z0-9_~.-]{16,1024}/(?<p_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[^?#]*[^/?#](\?.*)?$" $p_id;
+  default "";
+}
+map $request_uri $preview_file_path {
+  "~^/[A-Za-z0-9_~.-]{16,1024}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?<p_path>[^?#]*[^/?#])(\?.*)?$" $p_path;
+  default "";
+}
+
+# A path with a "." or ".." segment (plain or percent-encoded), an encoded "/" or "\", or a raw "\" is
+# refused on every host.
+map $request_uri $unsafe_path {
+  "~*(^|/)(\.|%2e){1,2}(/|\?|$)" 1;
+  "~*(%2f|%5c|\\\\)" 1;
+  default 0;
+}
+
+# HTML documents are the files that go through the game-origin check.
+map $game_file_path $game_file_is_html {
+  "~*\.(html?|xhtml)$" 1;
+  default 0;
+}
+
+# Cross-origin isolation (kyp/backend/game-pipeline.md section 10). Every file of an isolated build is
+# stored with the metadata flag `isolation: on`, which adds CORP and COEP; on an HTML document the API's
+# check can also turn it on, which adds COOP and COEP.
+map $upstream_http_x_amz_meta_isolation $stored_corp {
+  on same-origin;
+  default "";
+}
+map "$upstream_http_x_amz_meta_isolation:$check_isolation" $isolation_coep {
+  "~(^on:|:on$)" require-corp;
+  default "";
+}
+map $check_isolation $check_coop {
+  on same-origin;
+  default "";
+}
+
+# Public game hosts.
+server {
+  listen 8080;
+  server_name "~^(?<host_game_key>[a-z0-9]{4,32})\.(?<host_game_domain>.+)$";
+
+  # Copied before any location regex runs, which would replace the captures.
+  set $game_key $host_game_key;
+  set $game_domain $host_game_domain;
+  if ($game_domain != "${PROXY_GAME_DOMAIN}") {
+    return 404;
+  }
+  if ($request_method !~ ^(GET|HEAD)$) {
+    return 405;
+  }
+  if ($unsafe_path) {
+    return 404;
+  }
+
+  location ^~ /internal/ {
+    return 404;
+  }
+
+  location / {
+    if ($game_build_id = "") {
+      return 404;
+    }
+    if ($game_file_is_html) {
+      rewrite ^ /__zappyo/gated-file last;
+    }
+    rewrite ^ /__zappyo/file last;
+  }
+
+  location = /__zappyo/file {
+    internal;
+    include /etc/nginx/conf.d/game-file.inc;
+    error_page 403 404 =404 /__zappyo/not-found;
+    proxy_pass http://garage_web/games/$game_key/builds/$game_build_id/$game_file_path;
+  }
+
+  location = /__zappyo/gated-file {
+    internal;
+    auth_request /__zappyo/game-origin-check;
+    auth_request_set $check_csp $upstream_http_x_zappyo_content_security_policy;
+    auth_request_set $check_permissions $upstream_http_x_zappyo_permissions_policy;
+    auth_request_set $check_isolation $upstream_http_x_zappyo_cross_origin_isolation;
+    include /etc/nginx/conf.d/game-file.inc;
+    include /etc/nginx/conf.d/game-document.inc;
+    add_header Referrer-Policy "no-referrer" always;
+    # A refused check (401 or 403) becomes 404: a game that may not run looks like one that does not
+    # exist. A check that fails (the API is down or answers anything else) becomes 503.
+    error_page 401 403 404 =404 /__zappyo/not-found;
+    error_page 500 =503 /__zappyo/unavailable;
+    proxy_pass http://garage_web/games/$game_key/builds/$game_build_id/$game_file_path;
+  }
+
+  location = /__zappyo/game-origin-check {
+    internal;
+    include /etc/nginx/conf.d/api-check.inc;
+    proxy_set_header X-Zappyo-Build-Id $game_build_id;
+    proxy_set_header X-Zappyo-File-Path $game_file_path;
+    proxy_cache game_origin;
+    proxy_cache_key "$game_key/$game_build_id";
+    proxy_cache_valid 200 204 5s;
+    proxy_ignore_headers Cache-Control Expires;
+    proxy_pass http://zappyo_api/internal/game-origin-check;
+  }
+
+  include /etc/nginx/conf.d/error-locations.inc;
+}
+
+# Preview hosts: every request needs the API to accept the token in its path.
+server {
+  listen 8080;
+  server_name "~^preview-(?<host_game_key>[a-z0-9]{4,32})\.(?<host_game_domain>.+)$";
+
+  set $game_key $host_game_key;
+  set $game_domain $host_game_domain;
+  if ($game_domain != "${PROXY_GAME_DOMAIN}") {
+    return 404;
+  }
+  if ($request_method !~ ^(GET|HEAD)$) {
+    return 405;
+  }
+  if ($unsafe_path) {
+    return 404;
+  }
+
+  location ^~ /internal/ {
+    return 404;
+  }
+
+  location / {
+    if ($preview_build_id = "") {
+      return 403;
+    }
+    rewrite ^ /__zappyo/preview-file last;
+  }
+
+  location = /__zappyo/preview-file {
+    internal;
+    auth_request /__zappyo/preview-check;
+    auth_request_set $check_csp $upstream_http_x_zappyo_content_security_policy;
+    auth_request_set $check_permissions $upstream_http_x_zappyo_permissions_policy;
+    auth_request_set $check_isolation $upstream_http_x_zappyo_cross_origin_isolation;
+    include /etc/nginx/conf.d/game-file.inc;
+    include /etc/nginx/conf.d/game-document.inc;
+    # A preview is never cached, and its URL (which holds the token) is never sent to other hosts.
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-store" always;
+    add_header Referrer-Policy "no-referrer" always;
+    # A refused token stays 403, so the admin panel can tell an expired preview from a missing file.
+    error_page 404 /__zappyo/not-found;
+    error_page 500 =503 /__zappyo/unavailable;
+    proxy_pass http://garage_web/games/$game_key/builds/$preview_build_id/$preview_file_path;
+  }
+
+  location = /__zappyo/preview-check {
+    internal;
+    include /etc/nginx/conf.d/api-check.inc;
+    proxy_set_header X-Zappyo-Build-Id $preview_build_id;
+    proxy_set_header X-Zappyo-File-Path $preview_file_path;
+    proxy_set_header X-Zappyo-Preview-Token $preview_token;
+    proxy_pass http://zappyo_api/internal/preview-check;
+  }
+
+  include /etc/nginx/conf.d/error-locations.inc;
+}
+
+# Everything else on port 8080: media files on /media/, and a health check for Docker.
+server {
+  listen 8080 default_server;
+  server_name localhost;
+
+  if ($request_method !~ ^(GET|HEAD)$) {
+    return 405;
+  }
+  if ($unsafe_path) {
+    return 404;
+  }
+
+  location = /__zappyo/health {
+    access_log off;
+    return 204;
+  }
+
+  # Originals keep what the upload had (EXIF data, full size); only the processed variants are public.
+  location ~ "^/media/.*/original\.[^/]*$" {
+    return 404;
+  }
+
+  location /media/ {
+    proxy_set_header Host "${STORAGE_BUCKET_MEDIA}.${PROXY_GARAGE_WEB_ROOT_DOMAIN}";
+    proxy_hide_header x-amz-request-id;
+    proxy_hide_header x-amz-id-2;
+    add_header X-Content-Type-Options "nosniff" always;
+    proxy_intercept_errors on;
+    error_page 403 404 =404 /__zappyo/not-found;
+    # No URI here: the request line goes to Garage exactly as it came.
+    proxy_pass http://garage_web;
+  }
+
+  include /etc/nginx/conf.d/error-locations.inc;
+
+  location / {
+    return 404;
+  }
+}
