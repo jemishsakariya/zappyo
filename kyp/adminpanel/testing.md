@@ -51,7 +51,7 @@ They render one building block or screen and act like a user.
 | Build status panel | Each status shows the right text and buttons; polling stops at a final status |
 | Game build upload | Limits are shown before choosing; a too-large or non-ZIP file is refused before upload |
 | Publish checklist | Publish is disabled while a required line is missing |
-| Rich-text viewer | Script tags and event-handler attributes never reach the DOM |
+| Rich-text editor and viewer | Pasted script tags and event-handler attributes never reach the DOM or the value; the viewer cleans stored HTML again and renders nothing on the server; the link dialog refuses anything but web, `mailto:` and site-path addresses; the toolbar is one tab stop with arrow keys, and Escape leaves the text (`components/rich-text/*.test.tsx`; the editor is found through the `editor` property TipTap puts on its element) |
 | Each feature screen | The four states, and that buttons are gated by permission |
 
 Rule: **a component test never checks implementation details** (state variables, class names). It checks
@@ -79,12 +79,13 @@ They prove whole journeys with real services.
   `setTheme` and `axeViolations` for the accessibility scans. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development
   and tests have no mail server.
-- **Four rules keep the tests the same on every browser** (learned when Firefox and WebKit first ran,
-  P1-PL-11, and with the media tests, P2-AD-03):
+- **Five rules keep the tests the same on every browser** (learned when Firefox and WebKit first ran,
+  P1-PL-11, with the media tests, P2-AD-03, and with the rich-text editor, P2-AD-04):
   - Build axe scans with `AxeBuilder` from `tests/support/axe.ts`, never from `@axe-core/playwright`
-    directly. On Firefox it removes ARIA element reflection (`ariaLabelledByElements` and the like)
-    before the scan, because reading it crashes Playwright's Firefox 159; axe then reads the `aria-*`
-    attributes and runs every rule.
+    directly. It first waits up to five seconds for the page's `<title>`, which Next.js streams after the
+    content (Firefox reported `document-title` on a page that has one). On Firefox it removes ARIA element
+    reflection (`ariaLabelledByElements` and the like) before the scan, because reading it crashes
+    Playwright's Firefox 159; axe then reads the `aria-*` attributes and runs every rule.
   - Before typing on a page that was just loaded (not reached by a click inside the panel), call
     `waitForHydration(field)` from `tests/support/hydration.ts`. Text typed before React hydrates stays
     in the box but never reaches the form, which WebKit shows often.
@@ -96,6 +97,13 @@ They prove whole journeys with real services.
     may catch only the first file chooser of a page: choose a second file on a freshly loaded page.
   - After a search, wait for its result before clicking a row (`searchAdminUsers()` in
     `tests/support/admin-users-list.ts` does both for the admin users table).
+  - In the rich-text editor, wait for focus to come back to the text after a toolbar click before typing
+    (TipTap focuses a frame later, and Chromium dropped the first letters). To paste, call the editor's
+    own `view.pasteHTML` through the element's `editor` property: Firefox ignores data given to a made-up
+    paste event. A browser reports refusing pasted event handlers and styles while the editor reads them in
+    a detached document that keeps the page's CSP; those reports are expected, any other is a failure.
+- `tests/support/media-library.ts` uploads an image through the media library (`openLibrary`,
+  `uploadInLibrary`, `uniqueName`, `mediaIdOf`) for any test that needs a library file.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
   re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both.

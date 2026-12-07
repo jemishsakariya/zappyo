@@ -5,6 +5,7 @@ import type { AdminUser, PermissionKey, Role } from '@zappyo/validation';
 import type { ReactNode } from 'react';
 
 import { Toaster } from '@/components/feedback/toaster';
+import { PanelConfigProvider } from '@/components/providers/panel-config';
 import { SessionProvider } from '@/components/providers/session-provider';
 import type { ListResult } from '@/services/api-client';
 import { createQueryClient } from '@/services/query-client';
@@ -74,7 +75,10 @@ export function pageOf<Item>(items: Item[]): ListResult<Item> {
   };
 }
 
-/** Renders inside the providers of the panel: query cache (no retries), session and toasts. */
+/** The media host of the samples (test/media-samples.ts). */
+export const TEST_PANEL_CONFIG = { mediaBaseUrl: 'https://assets.example.test' };
+
+/** Renders inside the providers of the panel: config, query cache (no retries), session and toasts. */
 export function renderInPanel(
   children: ReactNode,
   { permissions = ['admin-users.manage'] }: { permissions?: readonly PermissionKey[] } = {},
@@ -82,12 +86,14 @@ export function renderInPanel(
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   render(
-    <QueryClientProvider client={client}>
-      <SessionProvider session={sampleSession({ permissions: [...permissions] })}>
-        {children}
-        <Toaster />
-      </SessionProvider>
-    </QueryClientProvider>,
+    <PanelConfigProvider config={TEST_PANEL_CONFIG}>
+      <QueryClientProvider client={client}>
+        <SessionProvider session={sampleSession({ permissions: [...permissions] })}>
+          {children}
+          <Toaster />
+        </SessionProvider>
+      </QueryClientProvider>
+    </PanelConfigProvider>,
   );
   return userEvent.setup();
 }

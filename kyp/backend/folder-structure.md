@@ -28,7 +28,8 @@ apps/api/
 │   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
-│   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field
+│   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
+│   │   │                          from @zappyo/validation's rich-text rules (shared with the admin panel)
 │   │   ├── media/                 Media variant keys to URLs on the assets host, for every module that shows media
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
@@ -224,6 +225,8 @@ packages/validation/
 │   │   ├── runtime-config.schemas.ts  Runtime config with its allowlists
 │   │   └── games.schemas.test.ts
 │   ├── game-builds/               Build shapes, build error codes, the proxy's internal check headers, build path rules (build-paths.ts)
+│   ├── rich-text/                 rich-text-rules.ts: the rich-text allowlist (tags, attributes, link and image addresses),
+│   │                              shared by the API sanitiser and the admin editor and viewer (AD-0010)
 │   ├── …                          One folder per API module, same names as apps/api/src/modules
 │   ├── permissions/               PERMISSIONS, SYSTEM_ROLES, PermissionKey: the one permission list
 │   ├── jobs/                      Job payload schemas, one file per queue

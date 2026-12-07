@@ -125,8 +125,15 @@ Use the spacing scale from the design system. These are the admin defaults:
   - Each tab is its own route and saves on its own.
   - A tab with errors or missing required data shows a small warning dot.
   - A tab is only shown from the phase that builds it. No empty tabs.
-- Rich text fields use the shared TipTap editor with a fixed, small toolbar (headings, bold, italic, lists,
-  link, image, table where the content type allows). No raw HTML mode.
+- Rich text fields use the shared TipTap editor with a fixed, small toolbar (headings 2–4, bold, italic,
+  bulleted and numbered lists, link, image, table where the content type allows). No raw HTML mode.
+  - The toolbar is one tab stop: the arrow keys, Home and End move between its buttons, and toggles say
+    whether they are on (`aria-pressed`). In the text, Tab moves between list items and table cells, so
+    **Escape** moves from the text to the toolbar (a hidden hint says so); Shift+Tab from there leaves.
+  - The link dialog takes a web address, an email link (`mailto:`) or a path on our site (`/games/…`), and
+    refuses anything else with a message. It also removes a link.
+  - The image button opens the media picker (images only); the image keeps the file's alt text and size.
+  - Focus returns to the toolbar button when the link dialog or the picker closes.
 
 ## 6. Status badges
 

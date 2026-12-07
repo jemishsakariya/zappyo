@@ -31,7 +31,10 @@ model and the project-wide rules. Read that first.
 - Images are kept only from the assets host under `/media/` (the media library).
 - Built in P2-BE-08: `createHtmlSanitizer()` in `apps/api/src/common/html/sanitize.ts` (sanitize-html,
   [decision 0015](../decisions/0015-sanitize-html-for-rich-text.md)) holds the allowlist; `buildApp` creates
-  one and passes it to every module that writes HTML (categories today).
+  one and passes it to every module that writes HTML (categories today). Since P2-AD-04 the rules
+  themselves (tags, attributes, link and image addresses) live in `@zappyo/validation`
+  (`src/rich-text/rich-text-rules.ts`), shared with the admin editor and viewer
+  ([AD-0010](../adminpanel/decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md)).
 - The sanitised HTML is what the API returns. The website can render it without sanitising again, but must
   never render unsanitised editor JSON as HTML.
 - No CMS field accepts raw third-party JavaScript. Ad and analytics tags are configured only through their

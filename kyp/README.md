@@ -95,6 +95,10 @@ to build next. Code and `kyp` must always tell the same story.
 > filters, an upload button, and a details panel to write a title and alt text, see where the image is
 > used, and delete it while nothing uses it. Forms get a media field with a picker that lists ready
 > images and can upload a new one (P2-AD-03).
+> Forms can now hold rich text: a TipTap editor with a small toolbar (headings, bold, italic, lists, links,
+> images from the media library, tables where allowed), and one viewer that cleans stored text again in the
+> browser before showing it. The editor, the viewer and the API's sanitiser use one shared set of rules, so
+> a link the editor accepts is one the server keeps (P2-AD-04, AD-0010).
 
 ---
 

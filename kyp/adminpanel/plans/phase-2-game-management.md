@@ -194,7 +194,7 @@ it — all without touching code. Categories, tags and the media library are man
     open check: Radix already unmounts a closed dialog) and were removed; four in the cache code are
     caught by the new queries test, as is the mistyped one: 6 of 6 on the rerun.
 
-- [ ] **P2-AD-04 — Rich-text editor and viewer**
+- [x] **P2-AD-04 — Rich-text editor and viewer** — Built (2026-12-07)
   - **Do:** Build `RichTextField` on TipTap with the fixed toolbar (headings, bold, italic, lists, link,
     image from the media library, table as an option) and the single sanitised viewer. No raw HTML mode. The
     ESLint rule that forbids `dangerouslySetInnerHTML` already exists (`packages/config/eslint/react.js`):
@@ -207,7 +207,72 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-03):** the toolbar's image button opens `MediaPickerDialog` from
     `components/pickers/media-picker.tsx` with `kind="IMAGE"`; its `onPick` gives a `MediaAssetSummary`
     (`id`, `url`, `altText`, size). Pass `returnFocusTo` so focus goes back to the toolbar button.
-
+  - **Plan change (while building):** the link dialog accepts what the server keeps, not only http(s): a
+    web address, a `mailto:` link or a path on our site (`/games/…`); `javascript:`, `data:`, `ftp:`, `//host`
+    and the like are refused. The rules now live once in `@zappyo/validation` for the server, the editor and
+    the viewer (AD-0010). Tab moves between list items and table cells, so Escape moves from the text to
+    the toolbar (no keyboard trap).
+  - **Built (2026-12-07):** the rich-text rules moved into `packages/validation/src/rich-text/rich-text-rules.ts`
+    (allowed tags and attributes, tags removed with their content, `parseRichTextLink`,
+    `isRichTextImageSource`, `isRichTextNumber`; `URL` is declared for that file, as the package is built
+    without DOM or Node types); the API sanitiser (`apps/api/src/common/html/sanitize.ts`) imports them
+    with no change of behaviour. `apps/admin/components/rich-text/`: `RichTextField` (label, hint or error,
+    `required`, `readOnly`, `tables`; the editor loads with `next/dynamic`, `ssr: false`, behind a
+    skeleton), `RichTextEditor` (TipTap 3.35 with `injectCSS: false` for the CSP and `immediatelyRender:
+    false`; a named multi-line text box with the field's state; the value is the HTML without trailing
+    empty paragraphs, '' when empty; a value set by the form shows without a change event; Escape moves
+    to the toolbar, with a hidden hint), `rich-text-extensions.ts` (StarterKit with headings 2–4 and its
+    link off; our link keeps only `href`, cleaned by the shared rule, and `title`, with no `target` or
+    `rel`; our image is read from pasted HTML only when it is a media library file; `TableKit` only with
+    `tables`), `RichTextToolbar` (one tab stop, arrow keys, Home and End; `aria-pressed` on the toggles),
+    `LinkDialog` (refuses with a message, Remove link, focus back to the Link button), and the image button
+    on `MediaPickerDialog` with `kind="IMAGE"` (alt text, width and height from the file).
+    `RichTextViewer` cleans with DOMPurify 3.5 (`sanitize-rich-text.ts`: the shared rules, a per-tag hook,
+    `rel="noopener noreferrer"` on web links, images that fail the rule removed) and renders nothing on the
+    server, where `sanitizeRichText` throws. It gets the media base URL from the new
+    `components/providers/panel-config.tsx`, filled from `STORAGE_MEDIA_PUBLIC_BASE_URL` in the panel
+    layout (`AdminEnv.mediaBaseUrl`). The ESLint `dangerouslySetInnerHTML` rule allows
+    `rich-text-viewer.tsx`, and its test helper now fails on a parse error. `styles/globals.css` styles
+    `.rich-text` and holds the ProseMirror rules TipTap no longer injects. The gallery shows the editor, a
+    live preview in the viewer and the HTML as text. Catalogue: `@tiptap/react`, `@tiptap/pm`,
+    `@tiptap/starter-kit`, `@tiptap/extension-image`, `@tiptap/extension-link`, `@tiptap/extension-table`
+    3.35.1 and `dompurify` 3.5.1 (`pnpm audit --prod`: no known vulnerabilities). Decision
+    [AD-0010](../decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md). The browser
+    tests' `AxeBuilder` now waits for the streamed `<title>`, and the media upload helpers moved to
+    `tests/support/media-library.ts`.
+  - **Tests (built):** unit — `packages/validation/src/rich-text/rich-text-rules.test.ts` 30; the API
+    sanitiser's 36 pass unchanged; `lib/env.test.ts` 14 (the media base URL); ESLint config 29 (the viewer
+    may use `dangerouslySetInnerHTML`). Component — `components/rich-text/sanitize-rich-text.test.ts` 24
+    (attacks: scripts, event attributes, styles, frames, forms, SVG, `javascript:`, `data:` and `//host`
+    links, foreign and `data:` images, `..`, attributes of other tags, form fields with their text; allowed
+    content kept; refuses to run without a browser), `rich-text-editor.test.tsx` 22 (the value and ''
+    when empty; pasted scripts, event attributes, frames, styles, foreign images and `target` never reach
+    the page or the value; one tab stop with arrows, Home and End, the clicked button becomes the stop;
+    Escape from a table cell to the toolbar; formatting with `aria-pressed`; no table button or pasted
+    table without `tables`; six refused link addresses, the message cleared on typing; three saved ones
+    with focus back on Link; edit and remove a link; a pasted link keeps its title; the picked image with
+    alt text and size; a value from the form without a change event; read only; lock and unlock without a
+    change), `rich-text-field.test.tsx` 5 (named by the label, described by the hint and the Escape hint;
+    no hint paragraph without a hint; the HTML saved through `AppForm`; the schema error tied to the text
+    box; read only), `rich-text-viewer.test.tsx` 3 (allowed HTML shown; attacks cleaned, web links get
+    `rel`; nothing on the server), the gallery page 2. Admin total: 518 (`pnpm check`: 55 of 55 tasks).
+    Playwright `tests/rich-text.spec.ts`, 4 tests: text written with the toolbar and keyboard (heading,
+    bold, list, a web link and a site link through the dialog, a library image through the picker) is
+    saved as a category description through the API and comes back the same, apart from the `rel` the
+    server adds and `<img … />`; the viewer shows it with the image loaded and no CSP violation; pasted
+    attacks never run (no dialog) or reach the value, and the browser reports only its refusal of the
+    pasted handlers and style; the toolbar's keyboard use and Escape from a table; axe on the editor, the
+    viewer and the link dialog with its error in both themes. With the gallery spec: 99 of 99, three times
+    each in Chromium, Firefox and WebKit. The media, gallery, accessibility, security-header and upload
+    specs: 107 of 108 in the three browsers, the one failure a Firefox `document-title` report before the
+    streamed title, fixed in `AxeBuilder` (media spec 15 of 15 in Firefox after it). The whole admin browser
+    suite in Chromium: 115 of 115. Mutation check: 57 mutations; the first run was misleading because one
+    editor test depended on the order of the tests (TipTap focuses a frame later), which was fixed. Rerun:
+    47 of 56 caught; four survivors were code with no effect and were removed (the link's `target` and
+    `rel` overrides, the empty check before trimming, a second trim in the link dialog, the field's error
+    check before the hint), and new tests catch the rest (pasted tables without `tables`, locking, the
+    message cleared on typing, attributes of other tags, form fields, no browser, a link's title, no hint):
+    the final set of 53 is caught in full.
 ### Categories and tags
 
 - [ ] **P2-AD-05 — Categories tree**
@@ -238,6 +303,9 @@ it — all without touching code. Categories, tags and the media library are man
     `GET /v1/admin/media/{id}` needs `media.manage`, which a category editor may not have. So this step
     also adds `icon` and `banner` (`MediaAssetSummary` or `null`) to the admin category resource, as games
     already have for their media, with an API test; the form sends the ids.
+  - **Plan change (P2-AD-04):** the description is a `RichTextField` (no tables) from `components/rich-text`;
+    it gives '' when empty, which the schema's default already allows. Show it elsewhere only with
+    `RichTextViewer`.
 
 - [ ] **P2-AD-07 — Delete and merge categories**
   - **Do:** Delete with confirm. If the category has games or children, show the reason and offer "Move games
@@ -308,6 +376,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** all fields save and reload correctly.
   - **Tests:** component — exactly one primary category; slug-change warning on published games; stale-update
     dialog on `409`.
+  - **Plan change (P2-AD-04):** the long description is a `RichTextField`; the short description stays
+    plain text.
 
 - [ ] **P2-AD-13 — Media tab**
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
@@ -365,6 +435,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Tests:** component — add, edit, reorder and remove control rows; empty rows are not saved.
   - **Plan change (P2-AD-01):** order the control rows with `SortableList`. They save with the form, so
     `onReorder` only updates the form's rows and resolves at once.
+  - **Plan change (P2-AD-04):** each rich field is a `RichTextField` (`tables` for the extra content), and
+    "renders in the viewer" means `RichTextViewer`. A form page needs no provider of its own: the panel
+    layout already has `PanelConfigProvider`.
 
 ### Builds
 
@@ -591,3 +664,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-BE-28: note added to P2-AD-02 (the upload limits come from `GET /v1/admin/upload-limits`). |
 | 2026-12-06 | P2-AD-02 built: the image upload widget on our own upload client instead of Uppy (AD-0009), the admin CSP's media and upload origins, the worker in the admin browser tests, the test origins in the storage CORS rule. Notes added to P2-AD-03 (reuse the media calls and keys) and P2-AD-16 (`uploadFile`, no Uppy). |
 | 2026-12-06 | P2-AD-03 built: the media library at `/media`, the details panel, `MediaPickerDialog` and `MediaField`; the media calls moved to `components/media`; `useLocalTableState` for lists inside dialogs; `clickUntil` for Firefox in the browser tests; `/media` in the role matrix. Notes added to P2-AD-04 (the image button uses the picker), P2-AD-06 (the category resource gains `icon` and `banner` summaries) and P2-AD-13 (`MediaField` per image). |
+| 2026-12-07 | P2-AD-04 built: `RichTextField` on TipTap with the fixed toolbar, the link dialog and the media picker for images, and `RichTextViewer` on DOMPurify, both on the rich-text rules now shared with the API sanitiser in `@zappyo/validation` (AD-0010); `PanelConfigProvider` for the media base URL; Escape leaves the text for the toolbar. The link dialog accepts web, `mailto:` and site-path addresses (plan change). Notes added to P2-AD-06, P2-AD-12 and P2-AD-15 (use `RichTextField` and `RichTextViewer`). |

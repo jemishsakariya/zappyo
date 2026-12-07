@@ -8,9 +8,14 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 import { zappyoPlugin } from './design-tokens-rule.js';
 
-/** The only files that may render HTML from a string (kyp/frontend/security.md section 4). */
+/**
+ * The only files that may render HTML from a string (kyp/frontend/security.md section 4,
+ * kyp/adminpanel/security.md section 7): the website's and the admin panel's rich-text viewers, which clean
+ * it first, JSON-LD, and the fixed before-paint scripts.
+ */
 export const INNER_HTML_FILES = [
   '**/rich-text.tsx',
+  '**/rich-text-viewer.tsx',
   '**/json-ld.tsx',
   '**/theme-script.tsx',
   '**/sidebar-script.tsx',

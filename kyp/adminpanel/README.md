@@ -17,7 +17,7 @@ submissions, analytics and settings.
 |---|---|
 | **Code** | `apps/admin` (package `@zappyo/admin`) |
 | **Runs on** | Its own subdomain, for example `admin.<site domain>`. Dev port `3001`. |
-| **Built with** | Next.js 16, React 19, Tailwind v4, shadcn/ui from `packages/ui`, TanStack Table, React Hook Form + shared Zod schemas, Recharts, dnd-kit, TipTap, our own upload client (AD-0009) |
+| **Built with** | Next.js 16, React 19, Tailwind v4, shadcn/ui from `packages/ui`, TanStack Table, React Hook Form + shared Zod schemas, Recharts, dnd-kit, TipTap with a DOMPurify viewer (AD-0010), our own upload client (AD-0009) |
 | **Talks to** | Only the API, at the same origin under `/api/*`. Never the database. Never storage directly, except browser uploads through signed URLs the API issues. |
 | **Indexed by search engines** | Never. |
 

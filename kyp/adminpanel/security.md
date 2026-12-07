@@ -128,14 +128,14 @@ names.
 | Images submitted by outsiders | Shown only after the server has re-encoded them. Never loaded from an outside URL. |
 | File names and paths from a ZIP | Plain text in a monospace list. Never used to build a link or a path on the client. |
 | Processing and scan logs | Plain text in a `<pre>` block. |
-| Rich text written by admins (pages, posts, descriptions) | Rendered only through the one sanitised viewer component. |
+| Rich text written by admins (pages, posts, descriptions) | Rendered only through the one sanitised viewer, `RichTextViewer` (`components/rich-text`), which cleans it again with DOMPurify on the rules the server uses ([AD-0010](./decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md)). It renders nothing on the server. |
 | Emails to developers | Built from server-side templates. Admin-typed text is inserted as text, not HTML. |
 
 Hard rules:
 
-- `dangerouslySetInnerHTML` is allowed only in the sanitised rich-text viewer and the before-paint theme
-  script (`theme-script.tsx`, a fixed string with no outside input). An ESLint rule forbids it everywhere
-  else.
+- `dangerouslySetInnerHTML` is allowed only in the sanitised rich-text viewer (`rich-text-viewer.tsx`) and
+  the before-paint theme script (`theme-script.tsx`, a fixed string with no outside input). An ESLint rule
+  forbids it everywhere else.
 - Rich text is sanitised on the server before it is stored **and** in the viewer before it is shown.
 - Never build HTML strings in feature code.
 
@@ -167,7 +167,10 @@ Uploaded games are executable content from strangers. Malware scanning helps but
 
 - There is **no "custom HTML", "custom script" or "head code" field** anywhere in the admin panel.
 - The rich text editor has no raw HTML mode. Its allowed elements are a fixed list (headings, paragraphs,
-  lists, links, images from the media library, tables, emphasis). Embeds are limited to an allowlist if ever
+  lists, links, images from the media library, tables, emphasis), the same list the server keeps
+  (`@zappyo/validation`, `rich-text-rules.ts`). Pasted HTML is read only through those elements, so scripts,
+  styles, frames and event attributes never enter the document. Links may be `http`, `https`, `mailto` or a
+  path on our site; images only files of our media library. Embeds are limited to an allowlist if ever
   added, by a decision record.
 - Ad providers are configured through **typed fields** (publisher id, unit id, format, switches). Each field
   is validated against a pattern by the shared schema. The reviewed provider adapter builds the actual ad

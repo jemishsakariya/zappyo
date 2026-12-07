@@ -128,7 +128,9 @@ Rules:
   again before they are sent. The website still treats them as untrusted.
 - Rich text is rendered through **one** component (`RichText`), which sanitises once more with an
   allow-list (headings, paragraphs, lists, links, images, tables, basic formatting). No `<script>`,
-  `<iframe>`, `<object>`, event attributes, inline styles or `javascript:` links survive.
+  `<iframe>`, `<object>`, event attributes, inline styles or `javascript:` links survive. The allow-list is
+  the shared one in `@zappyo/validation` (`rich-text-rules.ts`), which the API sanitiser and the admin
+  viewer already use ([AD-0010](../adminpanel/decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md)).
 - `dangerouslySetInnerHTML` is allowed in exactly four files: `rich-text.tsx` (after sanitising),
   `json-ld.tsx` (see below), and `theme-script.tsx` and `sidebar-script.tsx` (fixed scripts that run before
   first paint; a `<script>`'s text cannot be passed as React children without breaking it). ESLint forbids

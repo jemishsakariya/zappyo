@@ -20,6 +20,7 @@ import { ApiError } from '@/services/api-error';
 import { FormDemo } from './form-demo';
 import { ImageUploadDemo } from './image-upload-demo';
 import { MediaPickerDemo } from './media-picker-demo';
+import { RichTextDemo } from './rich-text-demo';
 import { SortableDemo } from './sortable-demo';
 import { TableDemo } from './table-demo';
 
@@ -198,6 +199,10 @@ export function GalleryDemos(): JSX.Element {
 
       <Section title="Media picker">
         <MediaPickerDemo />
+      </Section>
+
+      <Section title="Rich text">
+        <RichTextDemo />
       </Section>
 
       <Section title="Skeletons">

@@ -79,7 +79,9 @@ apps/admin/
 │
 ├── components/                     Building blocks used by MANY features (admin only)
 │   ├── providers/                  App-wide providers: the server-state cache (QueryProvider), the
-│   │                               signed-in admin (SessionProvider, useAdminSession)
+│   │                               signed-in admin (SessionProvider, useAdminSession), the panel's
+│   │                               public settings from the server (PanelConfigProvider: the media base
+│   │                               URL, for the rich-text image rule)
 │   ├── permissions/                <Can permission="…">
 │   ├── layout/                     Shell, sidebar (state, saved choice, before-paint script), top bar,
 │   │                               breadcrumbs, page header, the sign-in card
@@ -88,7 +90,10 @@ apps/admin/
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
 │   │                               states, confirm dialog, stale-update dialog
 │   ├── status-badge/               One badge that knows every status value
-│   ├── rich-text/                  TipTap editor and the sanitised viewer
+│   ├── rich-text/                  RichTextField (loads the TipTap editor lazily), the editor, its toolbar
+│   │                               and link dialog, the extensions (rich-text-extensions.ts), and the one
+│   │                               sanitised viewer, RichTextViewer (DOMPurify: sanitize-rich-text.ts),
+│   │                               AD-0010
 │   ├── upload/                     Image upload (P2-AD-02) and game build upload widgets, and their calls
 │   │                               (image-upload.api.ts: the upload limits, the upload, the wait until
 │   │                               processed; image-upload.queries.ts: the limits)

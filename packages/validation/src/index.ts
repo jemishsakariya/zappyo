@@ -17,3 +17,4 @@ export * from './game-builds/game-builds.schemas.js';
 export * from './game-builds/build-paths.js';
 export * from './uploads/uploads.schemas.js';
 export * from './analytics/dashboard.schemas.js';
+export * from './rich-text/rich-text-rules.js';

@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PanelConfigProvider } from '@/components/providers/panel-config';
+import { TEST_PANEL_CONFIG } from '@/test/admin-users-samples';
+
 import GalleryPage from './page';
 
 const env = vi.hoisted(() => ({ galleryEnabled: false }));
@@ -24,7 +27,11 @@ describe('the building-blocks gallery', () => {
 
   it('shows every block when it is enabled', () => {
     env.galleryEnabled = true;
-    render(<QueryClientProvider client={new QueryClient()}>{GalleryPage()}</QueryClientProvider>);
+    render(
+      <PanelConfigProvider config={TEST_PANEL_CONFIG}>
+        <QueryClientProvider client={new QueryClient()}>{GalleryPage()}</QueryClientProvider>
+      </PanelConfigProvider>,
+    );
     expect(screen.getByRole('heading', { level: 1, name: 'Building blocks' })).toBeDefined();
     for (const section of [
       'Toasts',
@@ -37,6 +44,7 @@ describe('the building-blocks gallery', () => {
       'Drag and drop',
       'Image upload',
       'Media picker',
+      'Rich text',
       'Skeletons',
     ]) {
       expect(screen.getByRole('heading', { level: 2, name: section })).toBeDefined();

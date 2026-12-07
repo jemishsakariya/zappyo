@@ -44,7 +44,8 @@ Rich text is cleaned with **sanitize-html**, on the server, every time it is sav
 - No script, style, iframe or event-handler attribute can ever be saved through a rich-text field. Ads and
   embeds therefore cannot be added through content — they go through their own reviewed modules.
 - If we ever need to clean HTML in the browser as well, DOMPurify can be added there without changing this
-  decision.
+  decision. The admin viewer does so ([AD-0010](../adminpanel/decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md)),
+  and the allow-list now lives in `@zappyo/validation` (`rich-text-rules.ts`) so both use the same rules.
 
 ## When to revisit
 

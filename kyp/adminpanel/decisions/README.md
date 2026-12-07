@@ -20,6 +20,7 @@ The rules for when to write a record, the status values and the template are in 
 | [AD-0007](./AD-0007-tanstack-query-for-server-state.md) | Use TanStack Query for server state in the admin panel | Accepted |
 | [AD-0008](./AD-0008-sortable-list-and-tree-on-dnd-kit-core.md) | Sortable list and tree on dnd-kit core, with our own keyboard handling | Accepted |
 | [AD-0009](./AD-0009-our-own-upload-client-instead-of-uppy.md) | Our own small upload client instead of Uppy | Accepted |
+| [AD-0010](./AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md) | TipTap editor and DOMPurify viewer, on rich-text rules shared with the server | Accepted |
 
 `Proposed` records are the working default. The owner should confirm them before the phase that depends on
 them starts (all of these are first used in Phase 1 or Phase 2).

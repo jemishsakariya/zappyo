@@ -107,8 +107,10 @@ Rules:
    Never write a second set of validation rules in the admin app, and never call `useForm` directly.
 2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
    `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `SwitchField`, `CheckboxField`,
-   `DateTimeField`, and later `RichTextField`, …) and `MediaField` from `components/pickers`, grouped with `FormSection`. They handle
-   the label, "(required)", hint, error text and accessibility wiring.
+   `DateTimeField`, …), `MediaField` from `components/pickers` and `RichTextField` from
+   `components/rich-text` (pass `tables` where the content type allows tables), grouped with `FormSection`.
+   They handle the label, "(required)", hint, error text and accessibility wiring. Show stored rich text
+   only with `RichTextViewer` from the same folder.
 3. **Save feedback is always the same:**
 
    | Moment | What the user sees |
@@ -208,7 +210,7 @@ Every screen and every panel that loads data must build all four:
   `waitUntilProcessed` (`components/upload/image-upload.api.ts`), which pauses with the abortable `waitFor`
   of `services/upload-client.ts` and stops at a final status, on cancel or after a time limit.
 - **Heavy parts are loaded on demand:** TipTap and Recharts are imported lazily on the screens that need
-  them. (Uploads use our own small client, not Uppy: [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md).)
+  them (`RichTextField` loads the editor with `next/dynamic`; never import `rich-text-editor.tsx` directly). (Uploads use our own small client, not Uppy: [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md).)
 - **No third-party scripts** are ever added to the admin app. See [security.md](./security.md).
 - **Submitted or uploaded text** is rendered as plain text unless it passed the sanitiser. Never use
   `dangerouslySetInnerHTML` outside the one sanitised rich-text viewer.

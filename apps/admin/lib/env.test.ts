@@ -8,7 +8,7 @@ const VALID = {
   API_INTERNAL_URL: 'http://api:4000/',
   STORAGE_ENDPOINT: 'http://garage:3900',
   STORAGE_PUBLIC_ENDPOINT: 'https://upload.zappyo.games/',
-  STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games/media',
+  STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
 };
 
 describe('parseAdminEnv', () => {
@@ -21,7 +21,12 @@ describe('parseAdminEnv', () => {
       galleryEnabled: false,
       storageUploadOrigin: 'https://upload.zappyo.games',
       mediaOrigin: 'https://assets.zappyo.games',
+      mediaBaseUrl: 'https://assets.zappyo.games',
     });
+    expect(
+      parseAdminEnv({ ...VALID, STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://cdn.zappyo.games/assets/' })
+        .mediaBaseUrl,
+    ).toBe('https://cdn.zappyo.games/assets');
     expect(parseAdminEnv({ ...VALID, ADMIN_API_REWRITE: 'true' }).apiRewrite).toBe(true);
     expect(parseAdminEnv({ ...VALID, ADMIN_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
   });

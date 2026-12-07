@@ -44,6 +44,8 @@ export interface AdminEnv {
   readonly storageUploadOrigin: string;
   /** The origin processed images are served from (`img-src`). */
   readonly mediaOrigin: string;
+  /** The media base address, without a trailing slash: rich-text images must be under `{mediaBaseUrl}/media/`. */
+  readonly mediaBaseUrl: string;
 }
 
 export class AdminEnvError extends Error {
@@ -76,6 +78,7 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
         : env.STORAGE_PUBLIC_ENDPOINT,
     ).origin,
     mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
+    mediaBaseUrl: env.STORAGE_MEDIA_PUBLIC_BASE_URL.replace(/\/+$/, ''),
   };
 }
 

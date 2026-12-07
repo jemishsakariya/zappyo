@@ -25,7 +25,14 @@ async function ruleIds(code, fileName = 'component.tsx') {
     }),
   });
   const [result] = await eslint.lintText(code, { filePath: path.join(fixturesDir, fileName) });
-  return (result?.messages ?? []).map((message) => message.ruleId);
+  const messages = result?.messages ?? [];
+  // A message without a rule is a parse error (a file name the fixtures' tsconfig does not hold), which
+  // would make "not.toContain" pass for nothing.
+  const fatal = messages.find((message) => message.ruleId === null);
+  if (fatal !== undefined) {
+    throw new Error(`${fileName} could not be linted: ${fatal.message}`);
+  }
+  return messages.map((message) => message.ruleId);
 }
 
 describe('React lint rules', () => {
@@ -57,6 +64,7 @@ describe('React lint rules', () => {
     expect(await ruleIds(code)).toContain('no-restricted-syntax');
     expect(await ruleIds(code, 'theme-script.tsx')).not.toContain('no-restricted-syntax');
     expect(await ruleIds(code, 'sidebar-script.tsx')).not.toContain('no-restricted-syntax');
+    expect(await ruleIds(code, 'rich-text-viewer.tsx')).not.toContain('no-restricted-syntax');
   });
 
   it('still refuses an enum in a React file', async () => {

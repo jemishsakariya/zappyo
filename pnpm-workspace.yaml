@@ -77,6 +77,14 @@ catalog:
   '@dnd-kit/sortable': 10.0.0
   '@dnd-kit/utilities': 3.2.2
   qrcode: 1.5.4
+  # Rich text (P2-AD-04, AD-0010): the TipTap editor, and DOMPurify for the viewer in the browser
+  '@tiptap/react': 3.35.1
+  '@tiptap/pm': 3.35.1
+  '@tiptap/starter-kit': 3.35.1
+  '@tiptap/extension-image': 3.35.1
+  '@tiptap/extension-link': 3.35.1
+  '@tiptap/extension-table': 3.35.1
+  dompurify: 3.5.1
   '@types/qrcode': 1.5.6
   server-only: 0.0.1
   # Frontend tooling
