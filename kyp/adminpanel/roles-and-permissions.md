@@ -68,6 +68,11 @@ Notes:
   `media.manage`, `games.edit` or `categories.manage` (`MEDIA_LIST_PERMISSIONS` in the API). A new form
   with a picker and another permission adds that permission there. Managing the library needs
   `media.manage`, and so does the picker's "Upload a new image", which is hidden without it (P2-AD-03).
+- The **category tree** (`GET /v1/admin/categories`) is read with `categories.manage` or `games.view`
+  (`CATEGORY_TREE_PERMISSIONS` in the API): the game table's category filter and the editor's category
+  picker need it. Every other category route still needs `categories.manage` (P2-AD-09).
+- The game table's **bulk actions** show only those the admin may do: publish, hide and archive with
+  `games.publish`, delete with `games.delete`; **Change the order** needs `games.edit` (P2-AD-09).
 - Screens that mix reading and changing (the game editor) open with the view permission and show fields
   read-only when the edit permission is missing.
 

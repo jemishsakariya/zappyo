@@ -1,5 +1,14 @@
 import type { PermissionKey } from '@zappyo/validation';
-import { FolderTree, House, Image, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
+import {
+  FolderTree,
+  Gamepad2,
+  House,
+  Image,
+  ShieldCheck,
+  Tags,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { can } from './permissions';
 import { routes } from './routes';
@@ -42,6 +51,14 @@ export const NAVIGATION: readonly NavigationGroup[] = [
   {
     title: 'Catalogue',
     items: [
+      {
+        label: 'Games',
+        href: routes.games(),
+        icon: Gamepad2,
+        permission: 'games.view',
+        description:
+          'Find a game, publish, hide or archive many at once, and set the manual order.',
+      },
       {
         label: 'Categories',
         href: routes.categories(),

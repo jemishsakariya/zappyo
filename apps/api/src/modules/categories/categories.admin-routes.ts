@@ -26,14 +26,15 @@ export function registerCategoriesRoutes(
   app: ZappyoApp,
   { service }: { service: CategoriesService },
 ): void {
+  // Read by the category screens and by the games list and editor: the service checks the permission.
   app.get('/v1/admin/categories', {
-    config: { permission: PERMISSION },
+    config: { permission: 'authenticated' },
     schema: {
       summary: 'Every category, in tree order',
       tags: TAGS,
       response: { 200: AdminCategoryTreeSchema },
     },
-    handler: async () => ({ data: await service.tree() }),
+    handler: async (request) => ({ data: await service.tree(requireAdminSession(request)) }),
   });
 
   app.post('/v1/admin/categories', {

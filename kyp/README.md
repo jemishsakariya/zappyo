@@ -111,7 +111,13 @@ to build next. Code and `kyp` must always tell the same story.
 > subcategories says to move them first (P2-AD-07). Tags are managed at `/tags`: a table searched by name
 > or slug and sorted by name, published games or date, with create and edit in a dialog (a slug another tag
 > uses shows on the slug field), merge into another tag found by a search in the dialog (every game keeps
-> the target once; the admin types the name) and delete (P2-AD-08). The games list comes next.
+> the target once; the admin types the name) and delete (P2-AD-08). Games are listed at `/games`: icon,
+> title, status, type, primary category, developer, active and newest build, plays and dates, searched,
+> filtered by status, type, category and newest build, sorted and paged by the API with the state in the
+> URL. Selected games are published, hidden, archived or deleted at once, each button only for an admin
+> who may; a refused game is listed with its reason (what a game not ready is missing). Change the order
+> places the first 100 games by drag, keyboard or Move up / Move down, each move saved at once. Every role
+> reads the category tree now, for the filter (P2-AD-09). Creating a game comes next.
 
 ---
 

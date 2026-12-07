@@ -118,6 +118,11 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     to read them one by one. The repository reads the two media rows with the category; the mapper builds
     the URLs with `publicUrls`. One more integration test: create, read, the tree and a change all give
     both summaries, and `null` without them (categories: 20 integration tests, all passing).
+  - **Changed (P2-AD-09, 2026-12-07):** `GET /v1/admin/categories` (the tree) is read with
+    `categories.manage` or `games.view` (`CATEGORY_TREE_PERMISSIONS`; the route is `authenticated` and
+    `tree` checks), for the game table's category filter and the editor's category picker. The other routes
+    still need `categories.manage`. Test added: a `games.view` admin reads the tree and is refused one
+    category, create and delete (categories: 21 integration tests, all passing).
 
 - [x] **P2-BE-04 — Tags module** — Built (2026-12-06)
   - **Do:** Admin CRUD, search, merge, delete. Maintain `games_count`.
@@ -295,6 +300,8 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     mappers; `common/crypto` gains `randomIndex()`. Tests: 7 unit tests of `games.rules.ts`; 11 integration
     tests cover the list above, plus media role rules (GIF preview, not ready, unknown), the media library
     refusing to delete a used icon, runtime-config allowlists, and read-only `games.view`.
+  - **Changed (P2-AD-09, 2026-12-07):** each game-list row (`AdminGameListItem`) gains `createdAt`, for the
+    table's Created column; the list test checks it against the database (games: 11 route tests passing).
 
 ### Pipeline building blocks (worker)
 
@@ -1160,3 +1167,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-27 added and built at P2-FE-13: `GET /v1/games/{slug}`, the minimal public game resource with the player's `play` object, moved forward from Phase 3 ([BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow this resource) and P3-BE-07 (the website's cached copy). |
 | 2026-12-06 | P2-BE-28 added and built for P2-AD-02: `GET /v1/admin/upload-limits` gives uploaders the five upload limits without `settings.manage`. |
 | 2026-12-07 | P2-BE-03 changed for P2-AD-06: the admin category resource gains `icon` and `banner` media summaries with their public URLs. |
+| 2026-12-07 | P2-BE-03 and P2-BE-09 changed for P2-AD-09: the admin category tree is read with `categories.manage` or `games.view`; game-list rows gain `createdAt`. |

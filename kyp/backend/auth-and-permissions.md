@@ -333,8 +333,9 @@ app.post('/v1/admin/games/:gameId/publish', {
 - Routes any logged-in admin may use (own session, own password) set `config: { permission: 'authenticated' }`.
   This is a deliberate marker, not a missing value. A route whose permission depends on the request, or that
   accepts one of several permissions, also uses it, and its service checks the real permission: upload
-  sessions (`builds.upload` or `media.manage` by purpose) and the media list (`media.manage`, `games.edit`
-  or `categories.manage`, for the media picker).
+  sessions (`builds.upload` or `media.manage` by purpose), the media list (`media.manage`, `games.edit`
+  or `categories.manage`, for the media picker) and the admin category tree (`categories.manage` or
+  `games.view`, for the game table's filter and the editor's category picker).
 - Two more markers: `'any-session'` for routes a session still waiting for the two-factor code may call
   (session read, logout, `POST …/totp/verify`) and `'public'` for routes with no session at all (login, forgot and
   reset password). Without a session the guard answers `401 UNAUTHENTICATED`; a session that has not passed

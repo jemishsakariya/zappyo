@@ -355,6 +355,15 @@ describe('the game table', () => {
       latestBuildStatus: null,
     });
     expect(list.data[2]?.latestBuildStatus).toBe('FAILED');
+    // Each row carries when the game was created, for the Created column (P2-AD-09).
+    const created = await database.client.game.findMany({
+      where: { title: { endsWith: marker } },
+      select: { title: true, createdAt: true },
+      orderBy: { title: 'asc' },
+    });
+    expect(list.data.map((item) => item.createdAt)).toEqual(
+      created.map((game) => game.createdAt.toISOString()),
+    );
     const badSort = await send(testApp, actor, 'GET', '/v1/admin/games?sort=gameKey');
     expect(badSort.statusCode).toBe(400);
     await testApp.close();

@@ -513,7 +513,7 @@ describe('delete', () => {
 });
 
 describe('permissions', () => {
-  it('refuses every route to an admin without categories.manage', async () => {
+  it('refuses every route to an admin without categories.manage or games.view', async () => {
     const { testApp, actor } = await setUp();
     const category = await createCategory(testApp, actor);
     const viewer = await loginAsAdmin(database.client, { permissions: ['dashboard.view'] });
@@ -539,6 +539,37 @@ describe('permissions', () => {
       expect(response.statusCode).toBe(403);
     }
     expect((await tree(testApp, actor)).map((entry) => entry.id)).toContain(category.id);
+    await testApp.close();
+  });
+  it('lets an admin with games.view read the tree, and nothing more', async () => {
+    const { testApp, actor } = await setUp();
+    const category = await createCategory(testApp, actor);
+    const gamesViewer = await loginAsAdmin(database.client, {
+      permissions: ['dashboard.view', 'games.view'],
+    });
+    const read = await send(testApp, gamesViewer, 'GET', '/v1/admin/categories');
+    expect(read.statusCode).toBe(200);
+    expect(AdminCategoryTreeSchema.parse(read.json()).data.map((entry) => entry.id)).toContain(
+      category.id,
+    );
+    const attempts = [
+      send(testApp, gamesViewer, 'GET', `/v1/admin/categories/${category.id}`),
+      send(testApp, gamesViewer, 'POST', '/v1/admin/categories', { name: 'Nope' }),
+      send(testApp, gamesViewer, 'DELETE', `/v1/admin/categories/${category.id}`),
+    ];
+    for (const response of await Promise.all(attempts)) {
+      expect(response.statusCode).toBe(403);
+    }
+    await testApp.close();
+  });
+
+  it('lets an admin with categories.manage but not games.view read the tree', async () => {
+    const { testApp } = await setUp();
+    const manager = await loginAsAdmin(database.client, {
+      permissions: ['dashboard.view', 'categories.manage'],
+    });
+    const read = await send(testApp, manager, 'GET', '/v1/admin/categories');
+    expect(read.statusCode).toBe(200);
     await testApp.close();
   });
 });

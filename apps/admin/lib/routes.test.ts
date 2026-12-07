@@ -12,4 +12,9 @@ describe('routes', () => {
     expect(routes.loginTwoFactor('/account')).toBe('/login/two-factor?next=%2Faccount');
     expect(routes.accountTwoFactor()).toBe('/account/two-factor');
   });
+
+  it('builds the game paths with the id made safe for the path', () => {
+    expect(routes.games()).toBe('/games');
+    expect(routes.game('a/b')).toBe('/games/a%2Fb');
+  });
 });

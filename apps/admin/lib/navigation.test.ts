@@ -60,7 +60,7 @@ describe('visibleNavigation', () => {
     expect(visibleNavigation(GROUPS, [])).toEqual([]);
   });
 
-  it('gives each item to its permission: system items to admin-users.manage, Media to media.manage, Categories to categories.manage, Tags to tags.manage', () => {
+  it('gives each item to its permission: system items to admin-users.manage, Media to media.manage, Categories to categories.manage, Tags to tags.manage, Games to games.view', () => {
     const labels = (permissions: Parameters<typeof visibleNavigation>[1]): string[] =>
       visibleNavigation(NAVIGATION, permissions).flatMap((group) =>
         group.items.map((item) => item.label),
@@ -74,12 +74,10 @@ describe('visibleNavigation', () => {
     expect(labels(['dashboard.view', 'media.manage'])).toEqual(['Dashboard', 'Media']);
     expect(labels(['dashboard.view', 'categories.manage'])).toEqual(['Dashboard', 'Categories']);
     expect(labels(['dashboard.view', 'tags.manage'])).toEqual(['Dashboard', 'Tags']);
-    expect(labels(['dashboard.view', 'categories.manage', 'tags.manage', 'media.manage'])).toEqual([
-      'Dashboard',
-      'Categories',
-      'Tags',
-      'Media',
-    ]);
+    expect(labels(['dashboard.view', 'games.view'])).toEqual(['Dashboard', 'Games']);
+    expect(
+      labels(['dashboard.view', 'categories.manage', 'tags.manage', 'media.manage', 'games.view']),
+    ).toEqual(['Dashboard', 'Games', 'Categories', 'Tags', 'Media']);
   });
 });
 

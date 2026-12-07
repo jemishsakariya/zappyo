@@ -123,6 +123,7 @@ export function toAdminGameListItem(row: GameListRow, publicUrls: Urls): AdminGa
     sortOrder: row.sortOrder,
     playsCount: Number(row.playsCount),
     publishedAt: isoOrNull(row.publishedAt),
+    createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: isoOrNull(row.deletedAt),
   };

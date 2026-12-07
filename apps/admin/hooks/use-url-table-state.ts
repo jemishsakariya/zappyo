@@ -49,10 +49,15 @@ export function tableStateOf<Schema extends ListQuerySchema>(
   const values: Readonly<Record<string, unknown>> = params;
   const filterKeys = filterKeysOf(schema);
 
+  // A filter with a default (the games list's `deleted: 'exclude'`) is set only when it differs from it.
+  const defaults: Readonly<Record<string, unknown>> = parseTableQuery(
+    schema,
+    new URLSearchParams(),
+  );
   const filters: Record<string, string> = {};
   for (const key of filterKeys) {
     const value = values[key];
-    if (value !== undefined && value !== null) {
+    if (value !== undefined && value !== null && value !== defaults[key]) {
       filters[key] = urlValueText(value);
     }
   }

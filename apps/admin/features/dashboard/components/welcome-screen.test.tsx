@@ -40,12 +40,27 @@ describe('WelcomeScreen', () => {
       <WelcomeScreen
         session={sampleSession({
           roles: [{ key: 'reader', name: 'Reader' }],
-          permissions: ['dashboard.view', 'games.view'],
+          permissions: ['dashboard.view'],
         })}
       />,
     );
     expect(shortcutLinks()).toEqual([{ name: 'My account', href: '/account' }]);
     expect(screen.queryByRole('link', { name: /Admin users/ })).toBeNull();
+  });
+
+  it('shows an admin who may view games the Games shortcut', () => {
+    render(
+      <WelcomeScreen
+        session={sampleSession({
+          roles: [{ key: 'reader', name: 'Reader' }],
+          permissions: ['dashboard.view', 'games.view'],
+        })}
+      />,
+    );
+    expect(shortcutLinks()).toEqual([
+      { name: 'Games', href: '/games' },
+      { name: 'My account', href: '/account' },
+    ]);
   });
 
   it('shows no invented numbers', () => {

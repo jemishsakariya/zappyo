@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { ListMediaQuerySchema } from '@zappyo/validation';
+import { ListGamesQuerySchema, ListMediaQuerySchema } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
 import { useLocalTableState } from './use-local-table-state';
@@ -15,6 +15,16 @@ describe('useLocalTableState', () => {
     expect(result.current.params).toMatchObject({ page: 2, status: 'READY' });
     expect(result.current.filters).toEqual({ status: 'READY' });
     expect(result.current.isFiltered).toBe(true);
+  });
+
+  it('does not count a filter left at its default as set', () => {
+    const plain = renderHook(() => useLocalTableState(ListGamesQuerySchema));
+    expect(plain.result.current.params.deleted).toBe('exclude');
+    expect(plain.result.current.filters).toEqual({});
+    expect(plain.result.current.isFiltered).toBe(false);
+    const bin = renderHook(() => useLocalTableState(ListGamesQuerySchema, 'deleted=only'));
+    expect(bin.result.current.filters).toEqual({ deleted: 'only' });
+    expect(bin.result.current.isFiltered).toBe(true);
   });
 
   it('keeps search, filters and page in the component, back on page 1 after a new search', () => {

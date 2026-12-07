@@ -1,0 +1,179 @@
+'use client';
+
+import {
+  BUILD_STATUSES,
+  GAME_STATUSES,
+  GAME_TYPES,
+  ListGamesQuerySchema,
+  type AdminGameListItem,
+} from '@zappyo/validation';
+import { ArrowLeft, Gamepad2, ListOrdered } from 'lucide-react';
+import { useRef, useState, type JSX } from 'react';
+
+import { Button } from '@zappyo/ui';
+
+import {
+  DataTable,
+  type BulkAction,
+  type DataTableFilter,
+  type RowAction,
+} from '@/components/data-table';
+import { toast } from '@/components/feedback/toast-store';
+import { PageHeader } from '@/components/layout/page-header';
+import { useAdminSession } from '@/components/providers/session-provider';
+import { STATUS_LOOKS } from '@/components/status-badge';
+import { useCan } from '@/hooks/use-can';
+import { useUrlTableState } from '@/hooks/use-url-table-state';
+import { can } from '@/lib/permissions';
+import { routes } from '@/lib/routes';
+
+import { useBulkGames, useGameCategories, useGames } from '../api/games.queries';
+import { GAME_BULK_ACTIONS, bulkOutcome, outcomeText, type BulkOutcome } from '../lib/bulk-actions';
+import { GAME_TYPE_LABELS, categoryFilterOptions } from '../lib/game-labels';
+import { BulkResultsDialog } from './bulk-results-dialog';
+import { GameOrderEditor } from './game-order-editor';
+import { GAME_COLUMNS } from './games.columns';
+
+const STATUS_FILTER: DataTableFilter = {
+  key: 'status',
+  label: 'Status',
+  options: GAME_STATUSES.map((status) => ({
+    value: status,
+    label: STATUS_LOOKS.game[status].label,
+  })),
+};
+
+const TYPE_FILTER: DataTableFilter = {
+  key: 'gameType',
+  label: 'Type',
+  options: GAME_TYPES.map((type) => ({ value: type, label: GAME_TYPE_LABELS[type] })),
+};
+
+const BUILD_FILTER: DataTableFilter = {
+  key: 'buildStatus',
+  label: 'Newest build',
+  options: BUILD_STATUSES.map((status) => ({
+    value: status,
+    label: STATUS_LOOKS.build[status].label,
+  })),
+};
+
+/** Each game's row menu: open it in the editor. */
+function rowActions(game: AdminGameListItem): RowAction[] {
+  return [{ label: 'Open', href: routes.game(game.id) }];
+}
+
+/**
+ * The game table: filtered by status, type, category and newest build, searched, sorted and paged by the
+ * API with its state in the URL. Selected games can be published, hidden, archived or deleted at once, as
+ * far as the admin may; a refused game is listed with its reason.
+ */
+function GamesTable({ headingRef }: { headingRef: { current: HTMLElement | null } }): JSX.Element {
+  const state = useUrlTableState(ListGamesQuerySchema);
+  const query = useGames(state.params);
+  const categories = useGameCategories();
+  const { permissions } = useAdminSession();
+  const bulk = useBulkGames();
+  const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
+
+  const filters: DataTableFilter[] = [STATUS_FILTER, TYPE_FILTER];
+  if (categories.isSuccess) {
+    filters.push({
+      key: 'categoryId',
+      label: 'Category',
+      options: categoryFilterOptions(categories.data),
+    });
+  }
+  filters.push(BUILD_FILTER);
+
+  const bulkActions: BulkAction<AdminGameListItem>[] = GAME_BULK_ACTIONS.filter((spec) =>
+    can(permissions, spec.permission),
+  ).map((spec) => ({
+    label: spec.label,
+    destructive: spec.destructive,
+    confirm: (rows) => spec.confirm(rows.length),
+    onAction: async (rows) => {
+      const results = await bulk.mutateAsync({
+        action: spec.action,
+        gameIds: rows.map((game) => game.id),
+      });
+      const done = bulkOutcome(spec, rows, results);
+      if (done.failures.length === 0) {
+        toast.success(outcomeText(done));
+      } else {
+        setOutcome(done);
+      }
+    },
+  }));
+
+  return (
+    <>
+      <DataTable
+        label="Games"
+        subject="the games"
+        columns={GAME_COLUMNS}
+        query={query}
+        state={state}
+        getRowId={(game) => game.id}
+        getRowLabel={(game) => game.title}
+        searchLabel="Search by title, slug or game key"
+        filters={filters}
+        rowActions={rowActions}
+        bulkActions={bulkActions}
+        fallbackFocusTo={headingRef}
+        emptyIcon={<Gamepad2 />}
+        emptyTitle="No games yet"
+        emptyHint="Games you create appear here, with their builds and where each one stands."
+      />
+      {outcome === null ? null : (
+        <BulkResultsDialog
+          outcome={outcome}
+          focusAfter={headingRef}
+          onClose={() => {
+            setOutcome(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * `/games` (kyp/adminpanel/screens.md): the game table, and for an admin who may edit games, the manual
+ * order the website lists them in.
+ */
+export function GamesScreen(): JSX.Element {
+  const mayOrder = useCan('games.edit');
+  const [ordering, setOrdering] = useState(false);
+  // Gets focus when the row or the bulk bar that had it is gone.
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={ordering ? 'Game order' : 'Games'}
+        headingRef={heading}
+        description={
+          ordering
+            ? 'Drag a game, or use its buttons, to change where the website lists it. Each move saves at once.'
+            : 'Every game, with its builds and where it stands. Select games to change many at once.'
+        }
+        actions={
+          mayOrder ? (
+            <Button
+              variant="soft"
+              onClick={() => {
+                setOrdering(!ordering);
+                heading.current?.focus();
+              }}
+            >
+              {ordering ? <ArrowLeft aria-hidden="true" /> : <ListOrdered aria-hidden="true" />}
+              {ordering ? 'Back to the table' : 'Change the order'}
+            </Button>
+          ) : null
+        }
+      />
+      {ordering ? <GameOrderEditor /> : <GamesTable headingRef={heading} />}
+    </div>
+  );
+}

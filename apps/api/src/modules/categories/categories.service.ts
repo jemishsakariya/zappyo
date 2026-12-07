@@ -37,6 +37,7 @@ import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
   BusinessRuleError,
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '../../common/errors/index.js';
@@ -57,9 +58,15 @@ import {
   type TreeProblem,
 } from './categories.rules.js';
 
+/**
+ * The permissions that may read the tree: its own, and `games.view`, as the games list filters by category
+ * and the game editor chooses them (P2-AD-09).
+ */
+export const CATEGORY_TREE_PERMISSIONS = ['categories.manage', 'games.view'] as const;
+
 export interface CategoriesService {
-  /** Every category in tree order. */
-  tree(): Promise<AdminCategory[]>;
+  /** Every category in tree order, for an admin with one of `CATEGORY_TREE_PERMISSIONS`. */
+  tree(actor: AdminSessionContext): Promise<AdminCategory[]>;
   get(categoryId: string): Promise<AdminCategory>;
   create(
     actor: AdminSessionContext,
@@ -210,7 +217,10 @@ export function createCategoriesService({
   }
 
   return {
-    async tree() {
+    async tree(actor) {
+      if (!CATEGORY_TREE_PERMISSIONS.some((permission) => actor.permissions.includes(permission))) {
+        throw new ForbiddenError('FORBIDDEN', 'You do not have permission to do this.');
+      }
       return presentTree(database);
     },
 

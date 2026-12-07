@@ -23,8 +23,14 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
     page.getByRole('heading', { level: 1, name: `Welcome, ${admin.displayName}` }),
   ).toBeVisible();
   await expect(page.getByText('Your role: Super Admin.')).toBeVisible();
-  await expect(shortcuts(page)).toHaveCount(6);
+  await expect(shortcuts(page)).toHaveCount(7);
 
+  await page
+    .getByRole('region', { name: 'Where to go' })
+    .getByRole('link', { name: /^Games/ })
+    .click();
+  await expect(page).toHaveURL(/\/games$/);
+  await page.goBack();
   await page
     .getByRole('region', { name: 'Where to go' })
     .getByRole('link', { name: /^Categories/ })
@@ -56,17 +62,21 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
 });
 
-test('an admin who cannot manage admins sees only My account', async ({ page, context }) => {
+test('an admin who cannot manage admins sees only Games and My account', async ({
+  page,
+  context,
+}) => {
   await signInThroughApi(context, await createTestAdmin({ roles: ['analytics-viewer'] }));
   await page.goto('/');
-  await expect(shortcuts(page)).toHaveCount(1);
-  await expect(shortcuts(page)).toHaveText(/My account/);
+  await expect(shortcuts(page)).toHaveCount(2);
+  await expect(shortcuts(page).nth(0)).toHaveText(/Games/);
+  await expect(shortcuts(page).nth(1)).toHaveText(/My account/);
 });
 
 test('the dashboard passes axe in both themes', async ({ page, context }) => {
   await signInThroughApi(context, await createTestAdmin());
   await page.goto('/');
-  await expect(shortcuts(page)).toHaveCount(6);
+  await expect(shortcuts(page)).toHaveCount(7);
   for (const theme of ['dark', 'light']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;

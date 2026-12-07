@@ -176,7 +176,8 @@ One Playwright test file (`apps/admin/tests/role-matrix.spec.ts`) signs in once 
 a table of expectations. The table is data written by hand, so adding a screen means adding a row. Phase 1
 covers its own routes and API reads; Phase 2 adds each screen as it is built (`/media` and the media list,
 P2-AD-03; `/categories` and the category list, P2-AD-05; `/categories/new`, P2-AD-06; `/tags` and the tag
-list, P2-AD-08); Phase 8 grows it to every route.
+list, P2-AD-08; `/games`, the game list and the category tree every role reads with `games.view`,
+P2-AD-09); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

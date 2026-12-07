@@ -137,7 +137,7 @@ Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. | 2 |
+| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. Each row (`AdminGameListItem`) has `createdAt` and `updatedAt`. | 2 |
 | POST | `/v1/admin/games` | `games.create` | Create a draft game with a new permanent `gameKey` and a slug from the title (`409 SLUG_TAKEN` if used). `201`. | 2 |
 | GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form, also for a game in the bin. | 2 |
 | PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change the Basic and Content fields, categories (the primary one must be among them) and tags. Sends `updatedAt` to detect stale edits. HTML is sanitised; content fields move `contentUpdatedAt`. | 2 |
@@ -186,7 +186,7 @@ Admin:
 |---|---|---|---|---|
 | GET | `/v1/categories` | public | Visible categories with game counts (tree). | 3 |
 | GET | `/v1/categories/{slug}` | public | One category: description, banner, FAQs, SEO data. | 3 |
-| GET | `/v1/admin/categories` | `categories.manage` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. | 2 |
+| GET | `/v1/admin/categories` | `categories.manage` or `games.view` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. `games.view` reads it too, for the game table's category filter and the game editor's category picker (`CATEGORY_TREE_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. `descriptionHtml` is sanitised on save, here and on change (backend security.md section 1). | 2 |
 | GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. Like every admin category answer, it gives the icon and banner as media summaries (`icon`, `banner`: id, public URL, size, alt text, or `null`) next to their ids. | 2 |
 | PATCH | `/v1/admin/categories/{categoryId}` | `categories.manage` | Edit, move under another parent (`CATEGORY_TOO_DEEP` beyond three levels, `CATEGORY_CYCLE` under its own subcategory), toggle visibility or featured. | 2 |

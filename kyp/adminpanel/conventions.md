@@ -54,7 +54,9 @@ Rules:
    closes).
 3. The query parameters match the API rules in [../api-design.md](../api-design.md) exactly, so the URL state
    can be passed straight to the list endpoint after validation.
-4. Changing a filter or the search text resets `page` to 1. Search input is debounced (300 ms).
+4. Changing a filter or the search text resets `page` to 1. Search input is debounced (300 ms). A filter
+   with a default in the schema (the games' `deleted=exclude`) counts as set, with a chip and "No games match
+   these filters", only when it differs from that default.
 5. Columns are defined in `<feature>.columns.tsx` as `DataTableColumn<Row>[]`. A column says: header, how to
    render the cell, the API sort field if it can be sorted, alignment, the width below which it hides, and
    its place in the phone card (`title`, `status`, `field`, `hidden`).

@@ -529,7 +529,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### Games list and creation
 
-- [ ] **P2-AD-09 — Games list**
+- [x] **P2-AD-09 — Games list** — Built (2026-12-07)
   - **Do:** Build `/games` with columns: icon, title, type, categories, developer, active build version,
     processing status, publication status, plays, created, updated, row actions. Filters: status, type,
     category, processing status. Search. Bulk actions: publish, hide, archive, delete — each gated.
@@ -553,6 +553,45 @@ it — all without touching code. Categories, tags and the media library are man
     `fallbackFocusTo`, so focus has somewhere to go after a row's delete removes it. Build the columns once
     (`useMemo`) when a cell holds a button that opens a dialog, or the cell is drawn again and the button
     loses focus. Browser tests that need tagged games pass `tagIds` to `createTestGame`.
+  - **Built (2026-12-07):** `/games` (`games.view`) with `GamesScreen`: the table (`GAME_COLUMNS`: icon,
+    title with its address and a link to `routes.game(id)`, status with "Disabled", type, primary category,
+    developer, active build, newest build, plays, created, updated; sorts by title, plays, created and
+    updated), filters for status, type, category (each by its path, shown once the category tree loads) and
+    newest build, and the search, all in the URL. The bulk bar offers publish, hide and archive
+    (`games.publish`) and delete (`games.delete`), archive and delete in the danger colour; all done is a
+    toast ("2 games hidden"), anything refused opens `BulkResultsDialog` ("1 of 3 games published", each
+    refused game with its reason and, for `GAME_NOT_READY`, what is missing), and focus then goes to the page
+    heading. "Change the order" (`games.edit`) swaps the table for `GameOrderEditor`: the first 100 games by
+    `sortOrder` in a `SortableList` with Move up / Move down, each move sending the shown list to
+    `PUT /games/order`. Plan changes: the category column shows the primary category (the list gives only
+    that one); set category is left for P2-AD-12's category picker; the API category tree is read with
+    `games.view` too (P2-BE-03 note), and list rows gain `createdAt` (P2-BE-09 note); `useUrlTableState`
+    counts a filter as set only when it differs from its schema default (`deleted=exclude`). Games item first
+    under Catalogue, and its dashboard shortcut for every role.
+  - **Tests (built):** component — `games-screen.test.tsx` (17): loading then every column, the error state
+    with the request id, the empty state; filters and chips from the URL, category paths and type and build
+    labels, a new request per filter with the shown rows kept while it loads; sort by plays and title; no
+    category filter while the tree fails; row Open; bulk buttons by permission (publish only, delete only,
+    view only) with the danger colour; hide with a confirm, the toast and a reload; a partial publish listing
+    each reason, focus to the heading after Done; delete with focus to the heading; the order (gated by
+    `games.edit`, focus to its heading, the first 100 by `sortOrder`, a move saving the whole list and
+    reloading, the error state and Try again, "the first 100 of 101", a failed save snapping back).
+    `game-labels.test.ts` (4), `bulk-actions.test.ts` (3), `games.api.test.ts` (3), the page test (2), the
+    routes, navigation and table-state hook tests, the welcome screen's Games shortcut. API — the category
+    tree for a `games.view` admin and for a `categories.manage` admin (categories: 22 integration tests),
+    `createdAt` in the list (games: 11). `pnpm check` 55 of 55 (admin 638 tests); the new and changed admin
+    test files three times in shuffled order (146 of 146 each). Browser — `tests/games.spec.ts` (3): filter
+    in the URL, open a game and Back to the same filtered page; a bulk publish of drafts not ready showing
+    the results dialog with "Missing:", focus on the heading and the games still drafts; axe on the filtered
+    table and the dialog. Three times each in Chromium, Firefox and WebKit: 27 of 27. The whole admin
+    browser suite in Chromium: 131 of 131 (role matrix: `/games`, the game list and the category tree for
+    every role; the dashboard's Games shortcut). No tag or category left behind. Mutation check: 82
+    mutations (screen, columns, labels, bulk actions, results dialog, order editor, query hooks, API calls,
+    page gate, navigation, routes, the filter-default rule, the API tree permission and route, the mapper's
+    `createdAt`); 73 caught at first. The survivors (focus after a bulk delete, the danger colour, the icon's
+    empty alt, the title sort, Try again in the order editor, keeping rows while loading, reloading after an
+    order save, a cache key per filter, the tree route open to `categories.manage` alone) are caught by the
+    tests added for them: 82 of 82.
 
 - [ ] **P2-AD-10 — Create game**
   - **Do:** Build `/games/new`: title, slug, integration method with one line of help each. On success open
@@ -561,6 +600,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-09; backend create endpoint.
   - **Done when:** a draft game is created and the editor opens.
   - **Tests:** component — duplicate slug error with suggestion; method choice decides the landing tab.
+  - **Plan change (P2-AD-09):** put a "New game" button (`games.create`) in the `/games` page header next to
+    Change the order, and the empty state's action. The table's title links and row Open go to
+    `routes.game(id)` (`/games/<id>`), which is a not-found page until P2-AD-11.
 
 ### Game editor
 
@@ -573,6 +615,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** switching tabs with unsaved changes asks first; a missing game shows not-found.
   - **Tests:** component — warning dots follow the checklist data; guard on tab switch; read-only mode
     without `games.edit`.
+  - **Plan change (P2-AD-09):** `routes.game(gameId)` gives `/games/<id>`; the shell opens there (or
+    redirects to the first tab), as the game table links to it. Back from the editor returns to the table
+    with its filters, which live in the URL.
 
 - [ ] **P2-AD-12 — Basic tab**
   - **Do:** Form for title, slug, short and long description, developer name and website, publisher, release
@@ -589,6 +634,11 @@ it — all without touching code. Categories, tags and the media library are man
     (`TargetTagSearch` in `features/tags/components/merge-tag-dialog.tsx`: a search box debounced by
     `SEARCH_DEBOUNCE_MS`, `GET /tags?q=…&pageSize=11`, and "more match" from `meta.total`). Move it to
     `components/pickers/` with its own call to the tag list, as features do not import each other's insides.
+  - **Plan change (P2-AD-09):** `GET /v1/admin/categories` (the tree) is read with `categories.manage` or
+    `games.view`, so the category picker works for a game manager without `categories.manage`.
+    `categoryFilterOptions` in `features/games/lib/game-labels.ts` already labels each category by its path
+    ("Racing / Karts"). The game table's bulk "Set category" (`SET_CATEGORY`, `games.edit`) needs a category
+    choice in the bulk bar: add it with this picker.
 
 - [ ] **P2-AD-13 — Media tab**
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
@@ -883,3 +933,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-07 | P2-AD-06 built: the category form at `/categories/new` and `/categories/[categoryId]` (name, slug, parent limited to where it fits, icon and banner, description, shown, featured; a taken slug on the slug field); Edit in the row menu and New category on the tree; `MediaFormField` and the conflict code in `conflictAsFieldError`; the API's category resource gains `icon` and `banner`. Browser tests now delete the categories they make (`tests/support/categories.ts`) and type into the editor with `typeInEditor`. Notes added to P2-AD-07 and P2-AD-13. |
 | 2026-12-07 | P2-AD-07 built: merge and delete from the categories tree's row menu, with the receiving category chosen in the dialog, typed confirmation for a merge, and the reason when subcategories block either; `ConfirmDialog` fields, `confirmDisabled` and `fallbackFocusTo`, the opener passed to `RowAction.onSelect`, `PageHeader` `headingRef`; `lib/category-choices.ts`; `tests/support/games.ts`. Note added to P2-AD-08. |
 | 2026-12-07 | P2-AD-08 built: `/tags` with the tags table, create and edit in `TagDialog`, `MergeTagDialog` with a tag search, delete from the row menu; `DataTable` `fallbackFocusTo`; `routes.tags()`, the Tags sidebar item and dashboard shortcut; `tests/support/tags.ts` and `createTestGame` `tagIds`. Notes added to P2-AD-09 and P2-AD-12. |
+| 2026-12-07 | P2-AD-09 built: `/games` with the game table (filters, search, sorts in the URL), the bulk bar gated per action with `BulkResultsDialog` for refused games, and `GameOrderEditor` for the manual order; `routes.games()` and `routes.game(id)`, the Games sidebar item and dashboard shortcut; the API category tree read with `games.view`, list rows with `createdAt`; `useUrlTableState` ignores filters at their default. Notes added to P2-AD-10, P2-AD-11 and P2-AD-12. |

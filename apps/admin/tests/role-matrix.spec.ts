@@ -49,6 +49,9 @@ const CATEGORY_MANAGERS: readonly RoleKey[] = [
   'seo-manager',
 ];
 
+/** The roles with `games.view` (P2-AD-09): every built-in role. */
+const GAME_VIEWERS: readonly RoleKey[] = ROLES;
+
 /** The roles with `tags.manage` (P2-AD-08): the same as the category managers. */
 const TAG_MANAGERS: readonly RoleKey[] = CATEGORY_MANAGERS;
 
@@ -69,6 +72,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/categories', allowed: CATEGORY_MANAGERS },
   { route: '/categories/new', allowed: CATEGORY_MANAGERS },
   { route: '/tags', allowed: TAG_MANAGERS },
+  { route: '/games', allowed: GAME_VIEWERS },
 ];
 
 /** Admin API reads behind the same permissions: the API is the real gate, not the screens. */
@@ -82,7 +86,9 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/permissions', allowed: MANAGERS },
   // The media picker's list: media.manage, games.edit or categories.manage (P2-BE-07, P2-AD-03).
   { route: '/api/v1/admin/media', allowed: [...MEDIA_MANAGERS, 'seo-manager'] },
-  { route: '/api/v1/admin/categories', allowed: CATEGORY_MANAGERS },
+  // The category tree: categories.manage or games.view, for the games list and editor (P2-AD-09).
+  { route: '/api/v1/admin/categories', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/games', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/tags', allowed: TAG_MANAGERS },
 ];
 
@@ -90,6 +96,7 @@ const API_ROUTES: readonly MatrixRow[] = [
 function sidebarOf(role: RoleKey): string[] {
   return [
     'Dashboard',
+    ...(GAME_VIEWERS.includes(role) ? ['Games'] : []),
     ...(CATEGORY_MANAGERS.includes(role) ? ['Categories'] : []),
     ...(TAG_MANAGERS.includes(role) ? ['Tags'] : []),
     ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),

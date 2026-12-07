@@ -157,6 +157,7 @@ export const AdminGameListItemSchema = z.object({
   sortOrder: z.number().int(),
   playsCount: z.number().int().min(0),
   publishedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   deletedAt: z.iso.datetime().nullable(),
 });
