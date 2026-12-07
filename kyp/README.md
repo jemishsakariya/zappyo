@@ -108,7 +108,10 @@ to build next. Code and `kyp` must always tell the same story.
 > rich-text description, shown on the website and featured; a slug another category uses shows on the slug
 > field (P2-AD-06). A category is merged into another (its games move there; the admin types its name) or
 > deleted (its games move to the category the admin picks) from the tree's row menu; one with
-> subcategories says to move them first (P2-AD-07). Tags come next.
+> subcategories says to move them first (P2-AD-07). Tags are managed at `/tags`: a table searched by name
+> or slug and sorted by name, published games or date, with create and edit in a dialog (a slug another tag
+> uses shows on the slug field), merge into another tag found by a search in the dialog (every game keeps
+> the target once; the admin types the name) and delete (P2-AD-08). The games list comes next.
 
 ---
 

@@ -478,7 +478,7 @@ it — all without touching code. Categories, tags and the media library are man
     the opener not passed by `DataTable`) and one more (the receiving field shown despite subcategories)
     are caught by the tests added for them: 36 of 36.
 
-- [ ] **P2-AD-08 — Tags**
+- [x] **P2-AD-08 — Tags** — Built (2026-12-07)
   - **Do:** Build `/tags`: table with game counts, create and edit in a dialog, merge duplicates, delete.
   - **Where:** `features/tags/`, `app/(panel)/tags/`
   - **Depends on:** Phase 1 building blocks; backend tags endpoints.
@@ -489,6 +489,43 @@ it — all without touching code. Categories, tags and the media library are man
     confirmation, `returnFocusTo` from `RowAction.onSelect(opener)` and `fallbackFocusTo` on the page
     heading (`PageHeader` `headingRef`). Browser tests that need games make them with
     `tests/support/games.ts`.
+  - **Built (2026-12-07):** `/tags` (`app/(panel)/tags/page.tsx`, gated by `tags.manage`) shows
+    `features/tags/components/tags-screen.tsx`: a `DataTable` with the URL state of `ListTagsQuerySchema`
+    (search by name or slug; sort by name, published games or created date), the name a button that opens
+    the edit dialog, its `/tag/<slug>` address, a Visible/Hidden badge, the published games and the created
+    date. `tag-dialog.tsx` creates and edits in a dialog with the usual form (name, slug that follows the name
+    until edited, description, shown on the website); a taken slug lands on the slug field; the save sends
+    the `updatedAt` of the version the dialog opened with, and a stale save reloads the page of tags and opens
+    the dialog afresh on the latest version. Closing with unsaved changes asks first. `merge-tag-dialog.tsx`
+    finds the target with a search in the dialog (debounced by `SEARCH_DEBOUNCE_MS`, `pageSize` 11, never the
+    tag itself, "More tags match" from `meta.total`), keeps the confirm off until a tag is chosen and the name
+    typed, and says what happens to the games. Delete is a row action with `DataTable`'s confirm. Focus goes
+    back to the opener, or to the page heading when its row is gone: `DataTable` gained `fallbackFocusTo`
+    for its confirm dialogs, and the columns are built once (`useMemo`) so the name button keeps focus.
+    `routes.tags()`; a Tags item under Catalogue (after Categories) and its dashboard shortcut;
+    `tests/support/tags.ts`; `createTestGame` takes `tagIds`.
+  - **Tests (built):** component — `tags-screen.test.tsx` (20): the four states (loading, error with the
+    request id, empty with New tag, rows) plus no-match search and sort; create with a slug from the name,
+    focus back to New tag; a taken slug on the slug field with the dialog open; edit from the name with the
+    loaded `updatedAt` and focus back; focus to the heading when the saved tag left the page; the stale
+    reload; a background refetch not changing the version saved against; asking before closing a changed
+    dialog; merge (search, the source never offered, typed name and choice both needed, the call, toast and
+    focus to the heading), "no other tag matches", ten shown of more, a refused merge; the row menu order and
+    danger style; delete with focus to the heading. `tags.api.test.ts` (3), the page test (2), the navigation
+    test (Tags to `tags.manage`, its place after Categories), a `DataTable` test for `fallbackFocusTo`.
+    `pnpm check` 55 of 55 (admin 606 tests); each new test file three times in shuffled order. Browser —
+    `tests/tags.spec.ts` (4): create, a refused taken slug, rename and reload; merge giving each game the
+    target once; delete taking the tag off its game, with focus on the heading; axe on the table, the edit
+    dialog and the filled merge dialog. Three times each in Chromium, Firefox and WebKit: 36 of 36; again
+    after the last change with the dashboard spec: 21 of 21; the whole admin browser suite in Chromium:
+    128 of 128 (role matrix rows `/tags` and `GET /api/v1/admin/tags`, the dashboard's sixth shortcut), with
+    no tag, category or game left behind. Mutation check: 43 mutations (screen, both dialogs, columns, query
+    hooks, API calls, page gate, navigation, `DataTable`); 34 caught at first. The survivors (merge not in
+    the danger group, a stale reload without fetching, the new-tag dialog not returning focus, "more match"
+    and the ten-row limit when eleven others fill the page, the confirm on with only the name typed, saving
+    against a newer background version, the description not sent) are caught by the tests added for them;
+    one more was equivalent (`loadedAt === null` when `tag` is set), so the dialog now keeps the tag it
+    opened with instead: 43 of 43.
 
 ### Games list and creation
 
@@ -512,6 +549,10 @@ it — all without touching code. Categories, tags and the media library are man
     order, not one game's position from the Publication tab.
   - **Plan change (P2-AD-01):** the manual-order view uses `SortableList` (drag, keyboard and its Move up /
     Move down controls), and `onReorder` sends the shown rows to `PUT /v1/admin/games/order`.
+  - **Plan change (P2-AD-08):** pass the page heading (`PageHeader` `headingRef`) to `DataTable` as
+    `fallbackFocusTo`, so focus has somewhere to go after a row's delete removes it. Build the columns once
+    (`useMemo`) when a cell holds a button that opens a dialog, or the cell is drawn again and the button
+    loses focus. Browser tests that need tagged games pass `tagIds` to `createTestGame`.
 
 - [ ] **P2-AD-10 — Create game**
   - **Do:** Build `/games/new`: title, slug, integration method with one line of help each. On success open
@@ -544,6 +585,10 @@ it — all without touching code. Categories, tags and the media library are man
     dialog on `409`.
   - **Plan change (P2-AD-04):** the long description is a `RichTextField`; the short description stays
     plain text.
+  - **Plan change (P2-AD-08):** the tags field can grow out of the merge dialog's tag search
+    (`TargetTagSearch` in `features/tags/components/merge-tag-dialog.tsx`: a search box debounced by
+    `SEARCH_DEBOUNCE_MS`, `GET /tags?q=…&pageSize=11`, and "more match" from `meta.total`). Move it to
+    `components/pickers/` with its own call to the tag list, as features do not import each other's insides.
 
 - [ ] **P2-AD-13 — Media tab**
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
@@ -837,3 +882,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-07 | P2-AD-05 built: the categories tree at `/categories` (`features/categories/`): reorder and nest by dragging, the keyboard or the row menu, each move saved at once (`PATCH` of the parent when it changes, then `PUT` of the order) and the tree reloaded after any failure; hide, show and feature from the row menu; Visible and Hidden looks in the status badge; Categories in the sidebar, the dashboard and the role matrix. Edit and New category moved to P2-AD-06, merge and delete to P2-AD-07 (plan change); notes added to both. |
 | 2026-12-07 | P2-AD-06 built: the category form at `/categories/new` and `/categories/[categoryId]` (name, slug, parent limited to where it fits, icon and banner, description, shown, featured; a taken slug on the slug field); Edit in the row menu and New category on the tree; `MediaFormField` and the conflict code in `conflictAsFieldError`; the API's category resource gains `icon` and `banner`. Browser tests now delete the categories they make (`tests/support/categories.ts`) and type into the editor with `typeInEditor`. Notes added to P2-AD-07 and P2-AD-13. |
 | 2026-12-07 | P2-AD-07 built: merge and delete from the categories tree's row menu, with the receiving category chosen in the dialog, typed confirmation for a merge, and the reason when subcategories block either; `ConfirmDialog` fields, `confirmDisabled` and `fallbackFocusTo`, the opener passed to `RowAction.onSelect`, `PageHeader` `headingRef`; `lib/category-choices.ts`; `tests/support/games.ts`. Note added to P2-AD-08. |
+| 2026-12-07 | P2-AD-08 built: `/tags` with the tags table, create and edit in `TagDialog`, `MergeTagDialog` with a tag search, delete from the row menu; `DataTable` `fallbackFocusTo`; `routes.tags()`, the Tags sidebar item and dashboard shortcut; `tests/support/tags.ts` and `createTestGame` `tagIds`. Notes added to P2-AD-09 and P2-AD-12. |

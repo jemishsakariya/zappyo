@@ -164,6 +164,7 @@ Rules:
 7. Focus goes back to the button that opened the dialog. A dialog opened from a row menu gets that
    button from `RowAction.onSelect(opener)` and passes it as `returnFocusTo`; when the action removed the
    row, `fallbackFocusTo` takes focus instead (the page heading, through `PageHeader`'s `headingRef`).
+   `DataTable` takes `fallbackFocusTo` too, for the confirm dialogs of its row actions (a deleted row).
 8. Every destructive action is recorded in the audit log by the API. The UI does not need to do anything
    extra, but it must send the reason when the API asks for one.
 

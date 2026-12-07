@@ -11,7 +11,7 @@ import {
   type RowSelectionState,
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, SearchX } from 'lucide-react';
-import { useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 
 import { Button, EmptyState, cn } from '@zappyo/ui';
 
@@ -61,6 +61,11 @@ type DataTableProps<Row extends RowData> = {
   /** For example a "New category" button, when the admin may create one. */
   emptyAction?: ReactNode;
   emptyIcon?: ReactNode;
+  /**
+   * Where focus goes after a confirmed action when the button it came from is gone (a deleted row): the
+   * page heading.
+   */
+  fallbackFocusTo?: RefObject<HTMLElement | null>;
 };
 
 /** An action waiting for its confirm dialog, and the button focus returns to afterwards. */
@@ -125,6 +130,7 @@ export function DataTable<Row extends RowData>({
   emptyHint,
   emptyAction,
   emptyIcon,
+  fallbackFocusTo,
 }: DataTableProps<Row>): JSX.Element {
   const narrow = useNarrowScreen();
   const selectable = bulkActions.length > 0;
@@ -447,6 +453,7 @@ export function DataTable<Row extends RowData>({
             }
           }}
           returnFocusTo={returnFocus}
+          {...(fallbackFocusTo === undefined ? {} : { fallbackFocusTo })}
           title={pending.spec.title}
           description={pending.spec.description}
           confirmLabel={pending.spec.confirmLabel}

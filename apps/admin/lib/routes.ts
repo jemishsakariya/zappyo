@@ -23,6 +23,7 @@ export const routes = {
   categories: (): string => '/categories',
   newCategory: (): string => '/categories/new',
   category: (categoryId: string): string => `/categories/${encodeURIComponent(categoryId)}`,
+  tags: (): string => '/tags',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

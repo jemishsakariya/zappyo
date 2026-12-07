@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PaginationQuerySchema } from '@zappyo/validation';
 import Link from 'next/link';
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -78,39 +78,56 @@ let answer: (params: GameListQuery) => Promise<ListResult<Game>>;
 type ScreenOptions = {
   rowActions?: (game: Game) => readonly RowAction[];
   bulkActions?: readonly BulkAction<Game>[];
+  /** Draws a focusable heading and passes it as `fallbackFocusTo`. */
+  withHeading?: boolean;
 };
 
-function GamesScreen({ rowActions, bulkActions }: ScreenOptions): JSX.Element {
+/** Loads the shown page again, as a feature's mutation would. */
+let reload: () => Promise<unknown> = () => Promise.resolve();
+
+function GamesScreen({ rowActions, bulkActions, withHeading = false }: ScreenOptions): JSX.Element {
   const state = useUrlTableState(GameListQuerySchema);
   const query = useQuery({
     queryKey: ['games', state.params],
     queryFn: () => answer(state.params),
   });
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    reload = () => query.refetch();
+  });
   return (
-    <DataTable
-      label="Games"
-      subject="the games"
-      columns={COLUMNS}
-      query={query}
-      state={state}
-      getRowId={(game) => game.id}
-      getRowLabel={(game) => game.title}
-      searchLabel="Search games"
-      filters={[
-        {
-          key: 'status',
-          label: 'Status',
-          options: [
-            { value: 'DRAFT', label: 'Draft' },
-            { value: 'PUBLISHED', label: 'Published' },
-          ],
-        },
-      ]}
-      emptyTitle="No games yet"
-      emptyHint="Add the first game to start the catalogue."
-      {...(rowActions === undefined ? {} : { rowActions })}
-      {...(bulkActions === undefined ? {} : { bulkActions })}
-    />
+    <>
+      {withHeading ? (
+        <h1 ref={heading} tabIndex={-1}>
+          Games
+        </h1>
+      ) : null}
+      <DataTable
+        label="Games"
+        subject="the games"
+        columns={COLUMNS}
+        query={query}
+        state={state}
+        getRowId={(game) => game.id}
+        getRowLabel={(game) => game.title}
+        searchLabel="Search games"
+        filters={[
+          {
+            key: 'status',
+            label: 'Status',
+            options: [
+              { value: 'DRAFT', label: 'Draft' },
+              { value: 'PUBLISHED', label: 'Published' },
+            ],
+          },
+        ]}
+        emptyTitle="No games yet"
+        emptyHint="Add the first game to start the catalogue."
+        {...(rowActions === undefined ? {} : { rowActions })}
+        {...(bulkActions === undefined ? {} : { bulkActions })}
+        {...(withHeading ? { fallbackFocusTo: heading } : {})}
+      />
+    </>
   );
 }
 
@@ -366,6 +383,45 @@ describe('row actions and the keyboard', () => {
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Actions for Game 02' }),
       );
+    });
+  });
+
+  it('sends focus to fallbackFocusTo when the confirmed action removed the row', async () => {
+    const removed = new Set<string>();
+    answer = (params) => {
+      const page = listGames(params);
+      return Promise.resolve({ ...page, data: page.data.filter((game) => !removed.has(game.id)) });
+    };
+    const user = renderScreen('/games', {
+      withHeading: true,
+      rowActions: (game) => [
+        {
+          label: 'Delete',
+          destructive: true,
+          confirm: {
+            title: `Delete ${game.title}?`,
+            description: 'Gone.',
+            confirmLabel: 'Delete game',
+          },
+          onSelect: async () => {
+            removed.add(game.id);
+            await reload();
+          },
+        },
+      ],
+    });
+    await rowsShown();
+    await user.click(screen.getByRole('button', { name: 'Actions for Game 02' }));
+    await user.click(
+      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Delete' }),
+    );
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete Game 02?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete game' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Actions for Game 02' })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Games' }));
     });
   });
 

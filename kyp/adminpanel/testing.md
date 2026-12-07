@@ -113,7 +113,11 @@ They prove whole journeys with real services.
 - `tests/support/games.ts` makes draft games in chosen categories through the API (`createTestGame(page,
   title, categoryIds)`, the first category primary), reads them back (`readTestGame`) and moves them to the
   bin after the test (`test.afterEach(deleteTestGames)`, declared before `deleteTestCategories`, since a
-  category with games cannot be deleted without a target) (P2-AD-07).
+  category with games cannot be deleted without a target) (P2-AD-07). An optional fourth argument gives
+  the game tags (`createTestGame(page, title, categoryIds, tagIds)`) (P2-AD-08).
+- `tests/support/tags.ts` makes tags through the API (`createTestTag(page, name)`), finds one a test made
+  in the panel by its name (`findTestTag`, which also remembers it) and deletes them after the test
+  (`test.afterEach(deleteTestTags)`, declared after `deleteTestGames`) (P2-AD-08).
 - `tests/support/media-library.ts` uploads an image through the media library (`openLibrary`,
   `uploadInLibrary`, `uniqueName`, `mediaIdOf`) for any test that needs a library file.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
@@ -171,7 +175,8 @@ Permissions are tested at three levels so a mistake in one is caught by another.
 One Playwright test file (`apps/admin/tests/role-matrix.spec.ts`) signs in once per built-in role and checks
 a table of expectations. The table is data written by hand, so adding a screen means adding a row. Phase 1
 covers its own routes and API reads; Phase 2 adds each screen as it is built (`/media` and the media list,
-P2-AD-03; `/categories` and the category list, P2-AD-05; `/categories/new`, P2-AD-06); Phase 8 grows it to every route.
+P2-AD-03; `/categories` and the category list, P2-AD-05; `/categories/new`, P2-AD-06; `/tags` and the tag
+list, P2-AD-08); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

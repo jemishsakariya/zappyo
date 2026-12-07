@@ -1,6 +1,6 @@
 /**
  * Games in browser tests: creating a draft game through the API as the signed-in admin, putting it in
- * categories, reading it back, and moving it to the bin after the test
+ * categories and tags, reading it back, and moving it to the bin after the test
  * (`test.afterEach(deleteTestGames)`, declared before `deleteTestCategories`: a category with games
  * cannot be deleted without a target).
  */
@@ -16,6 +16,7 @@ const GameSchema = z.object({
     updatedAt: z.string(),
     primaryCategoryId: z.string().nullable(),
     categories: z.array(z.object({ id: z.string(), name: z.string() })),
+    tags: z.array(z.object({ id: z.string(), name: z.string() })),
   }),
 });
 
@@ -24,11 +25,12 @@ export type TestGame = z.infer<typeof GameSchema>['data'];
 /** The ids of the games each page's test made, to move to the bin when the test ends. */
 const madeBy = new WeakMap<Page, Set<string>>();
 
-/** Creates a draft game and puts it in these categories, the first one primary. */
+/** Creates a draft game and puts it in these categories, the first one primary, with these tags. */
 export async function createTestGame(
   page: Page,
   title: string,
   categoryIds: readonly string[],
+  tagIds: readonly string[] = [],
 ): Promise<TestGame> {
   const headers = { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) };
   const created = await page.request.post('/api/v1/admin/games', {
@@ -46,6 +48,7 @@ export async function createTestGame(
     data: {
       categoryIds,
       primaryCategoryId: categoryIds[0] ?? null,
+      tagIds,
       updatedAt: game.updatedAt,
     },
   });
