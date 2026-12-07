@@ -188,7 +188,7 @@ Admin:
 | GET | `/v1/categories/{slug}` | public | One category: description, banner, FAQs, SEO data. | 3 |
 | GET | `/v1/admin/categories` | `categories.manage` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. `descriptionHtml` is sanitised on save, here and on change (backend security.md section 1). | 2 |
-| GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. | 2 |
+| GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. Like every admin category answer, it gives the icon and banner as media summaries (`icon`, `banner`: id, public URL, size, alt text, or `null`) next to their ids. | 2 |
 | PATCH | `/v1/admin/categories/{categoryId}` | `categories.manage` | Edit, move under another parent (`CATEGORY_TOO_DEEP` beyond three levels, `CATEGORY_CYCLE` under its own subcategory), toggle visibility or featured. | 2 |
 | PUT | `/v1/admin/categories/order` | `categories.manage` | Save order within a parent. | 2 |
 | POST | `/v1/admin/categories/{categoryId}/merge` | `categories.manage` | Merge into another category: its games move there and it is deleted (`CATEGORY_HAS_CHILDREN` while it has subcategories). The redirect is added from P4-BE-03. | 2 |

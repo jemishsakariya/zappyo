@@ -107,10 +107,13 @@ Rules:
    Never write a second set of validation rules in the admin app, and never call `useForm` directly.
 2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
    `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `SwitchField`, `CheckboxField`,
-   `DateTimeField`, …), `MediaField` from `components/pickers` and `RichTextField` from
-   `components/rich-text` (pass `tables` where the content type allows tables), grouped with `FormSection`.
-   They handle the label, "(required)", hint, error text and accessibility wiring. Show stored rich text
-   only with `RichTextViewer` from the same folder.
+   `DateTimeField`, `MediaFormField`, …) and `RichTextField` from `components/rich-text` (pass `tables`
+   where the content type allows tables), grouped with `FormSection`. They handle the label,
+   "(required)", hint, error text and accessibility wiring. Show stored rich text only with
+   `RichTextViewer` from the same folder. `MediaFormField` is `MediaField` (`components/pickers`) inside a
+   form: its value is the chosen file's `MediaAssetSummary` or `null`, so the form can show it, and the
+   save sends its `id`. A conflict the API reports for one field (`409 ALREADY_EXISTS`, `409 SLUG_TAKEN`)
+   goes on that field with `conflictAsFieldError(error, field, code)` inside `onSave`.
 3. **Save feedback is always the same:**
 
    | Moment | What the user sees |

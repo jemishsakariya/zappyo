@@ -1,22 +1,37 @@
 'use client';
 
 import { CATEGORY_MAX_DEPTH, type AdminCategory } from '@zappyo/validation';
-import { FolderTree } from 'lucide-react';
+import { FolderPlus, FolderTree } from 'lucide-react';
 import type { JSX } from 'react';
 
-import { EmptyState, Skeleton } from '@zappyo/ui';
+import Link from 'next/link';
+
+import { Button, EmptyState, Skeleton } from '@zappyo/ui';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { LoadingRegion } from '@/components/feedback/skeletons';
 import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
 import { SortableTree } from '@/components/sortable';
+import { routes } from '@/lib/routes';
 
 import { useCategoryTree, useMoveCategory, useUpdateCategory } from '../api/categories.queries';
 
 import { CategoryRow } from './category-row';
 
 const NO_CATEGORIES: readonly AdminCategory[] = [];
+
+/** The link to the empty form, in the page header and in the empty state. */
+function NewCategoryLink({ size }: { size?: 'lg' }): JSX.Element {
+  return (
+    <Button asChild variant="accent" size={size}>
+      <Link href={routes.newCategory()}>
+        <FolderPlus aria-hidden="true" />
+        New category
+      </Link>
+    </Button>
+  );
+}
 
 /** The tree while it loads: a few rows, some indented. */
 function CategoryTreeSkeleton(): JSX.Element {
@@ -32,7 +47,7 @@ function CategoryTreeSkeleton(): JSX.Element {
 }
 
 /**
- * `/categories` (kyp/adminpanel/screens.md): the category tree. Drag a row, or use its menu, to reorder
+ * `/categories` (kyp/adminpanel/screens.md): the category tree, with New category and Edit. Drag a row, or use its menu, to reorder
  * and nest categories (up to `CATEGORY_MAX_DEPTH` levels); each move saves at once. The menu also shows or
  * hides a category and features it.
  */
@@ -72,6 +87,7 @@ export function CategoriesScreen(): JSX.Element {
       <PageHeader
         title="Categories"
         description="Drag a category, or use its menu, to change the order and to nest it under another (up to three levels). Each move saves at once."
+        actions={<NewCategoryLink />}
       />
       {tree.isPending ? <CategoryTreeSkeleton /> : null}
       {tree.isError ? (
@@ -85,7 +101,8 @@ export function CategoriesScreen(): JSX.Element {
         <EmptyState
           icon={<FolderTree />}
           title="No categories yet"
-          description="Categories group the games on the website. None have been added yet."
+          description="Categories group the games on the website. Add the first one."
+          action={<NewCategoryLink size="lg" />}
         />
       ) : null}
       {tree.isSuccess && categories.length > 0 ? (

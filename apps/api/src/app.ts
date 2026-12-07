@@ -190,7 +190,13 @@ export async function buildApp({
     adminOrigin: config.sites.adminOrigin,
     clock,
   });
-  categoriesModule(app, { database, audit, clock, sanitizeHtml });
+  categoriesModule(app, {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    publicUrls: fileStorage.publicUrls,
+  });
   tagsModule(app, { database, audit, clock });
   analyticsModule(app, { database });
   gamesModule(app, {

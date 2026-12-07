@@ -49,6 +49,31 @@ describe('readableValue and changesAsText', () => {
     [['ios', 'android'], 'ios, android'],
     [[], '(empty)'],
     ['Car Racing', 'Car Racing'],
+    [
+      {
+        id: '01900000-0000-7000-8000-000000000001',
+        kind: 'IMAGE',
+        status: 'READY',
+        url: 'https://assets.example.test/a.webp',
+        width: 10,
+        height: 10,
+        altText: 'A red car',
+      },
+      'Image: A red car',
+    ],
+    [
+      {
+        id: '01900000-0000-7000-8000-000000000001',
+        kind: 'IMAGE',
+        status: 'READY',
+        url: null,
+        width: null,
+        height: null,
+        altText: '',
+      },
+      'An image',
+    ],
+    [{ other: 1 }, '{"other":1}'],
   ])('shows %j as %j', (value, text) => {
     expect(readableValue(value)).toBe(text);
   });
@@ -105,5 +130,26 @@ describe('conflictAsFieldError', () => {
   it('leaves any other error alone', () => {
     const other = new Error('network');
     expect(conflictAsFieldError(other, 'name')).toBe(other);
+  });
+
+  it('takes another conflict code, such as SLUG_TAKEN, and then leaves ALREADY_EXISTS alone', () => {
+    const taken = new ApiError({
+      status: 409,
+      code: 'SLUG_TAKEN',
+      message: 'Another category already uses this slug.',
+      requestId: 'req-4',
+    });
+    expect(conflictAsFieldError(taken, 'slug', 'SLUG_TAKEN')).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [{ path: 'body.slug', message: 'Another category already uses this slug.' }],
+    });
+    expect(conflictAsFieldError(taken, 'slug')).toBe(taken);
+    const exists = new ApiError({
+      status: 409,
+      code: 'ALREADY_EXISTS',
+      message: 'Taken.',
+      requestId: 'req-5',
+    });
+    expect(conflictAsFieldError(exists, 'slug', 'SLUG_TAKEN')).toBe(exists);
   });
 });

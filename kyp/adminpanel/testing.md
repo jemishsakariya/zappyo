@@ -102,6 +102,14 @@ They prove whole journeys with real services.
     own `view.pasteHTML` through the element's `editor` property: Firefox ignores data given to a made-up
     paste event. A browser reports refusing pasted event handlers and styles while the editor reads them in
     a detached document that keeps the page's CSP; those reports are expected, any other is a failure.
+    Type into the editor with `typeInEditor(page, text)` from `tests/support/rich-text-typing.ts`, which
+    pauses briefly between keys: Firefox, driven at full speed, lost the key after a space now and then
+    ("Jump over" arrived as "Jumpver") (P2-AD-06).
+- `tests/support/categories.ts` makes the categories a test needs through the API
+  (`createTestCategory(page, body)`, or `trackTestCategory(page, id)` for one made through the form) and
+  deletes them again with `test.afterEach(deleteTestCategories)`, subcategories first. The browser tests
+  share one database, and the API allows at most 500 categories, so a spec that leaves its categories
+  behind soon makes every later create fail with `422` (P2-AD-06).
 - `tests/support/media-library.ts` uploads an image through the media library (`openLibrary`,
   `uploadInLibrary`, `uniqueName`, `mediaIdOf`) for any test that needs a library file.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
@@ -159,7 +167,7 @@ Permissions are tested at three levels so a mistake in one is caught by another.
 One Playwright test file (`apps/admin/tests/role-matrix.spec.ts`) signs in once per built-in role and checks
 a table of expectations. The table is data written by hand, so adding a screen means adding a row. Phase 1
 covers its own routes and API reads; Phase 2 adds each screen as it is built (`/media` and the media list,
-P2-AD-03; `/categories` and the category list, P2-AD-05); Phase 8 grows it to every route.
+P2-AD-03; `/categories` and the category list, P2-AD-05; `/categories/new`, P2-AD-06); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 
@@ -194,6 +202,8 @@ Extra cases:
 - Each end-to-end run starts from a clean database with a seed: one Super Admin, one admin per built-in role
   (two-factor on with a known test secret where a test needs it), a few categories.
 - Tests create what they need through the UI or the API. They do not depend on each other's leftovers.
+- Tests delete what a limit counts. Locally the browser tests reuse one database run after run, so data
+  with a cap (categories: 500) is removed after each test (`tests/support/categories.ts`).
 - Two-factor codes in tests are generated from the seeded secret, never bypassed with a "test mode" switch
   in production code.
 - Test archives for security cases (path traversal, ZIP bomb, symlink, fake malware test file) live in

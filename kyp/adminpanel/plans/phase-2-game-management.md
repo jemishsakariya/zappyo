@@ -332,7 +332,7 @@ it — all without touching code. Categories, tags and the media library are man
     36 caught at first, the survivor (the returned tree not put in the cache) caught by the reorder test
     once its returned tree holds a category added meanwhile: 37 of 37.
 
-- [ ] **P2-AD-06 — Category form**
+- [x] **P2-AD-06 — Category form** — Built (2026-12-07)
   - **Do:** Build the create/edit form: name, slug, parent, icon, banner, description, visibility, featured.
     Slug follows the name until edited.
   - **Where:** `features/categories/components/category-form.tsx`, `app/(panel)/categories/[categoryId]/`
@@ -352,6 +352,64 @@ it — all without touching code. Categories, tags and the media library are man
     a new `routes.category(id)`) and a **New category** button in the page header of `categories-screen.tsx`, and
     give the empty state that button. Add the `useCategory` and `useSaveCategory` hooks to
     `api/categories.queries.ts` next to `categoryKeys`; after saving, invalidate `categoryKeys.tree()`.
+  - **Plan change (while building):** one save hook was not enough: `useCreateCategory` (the new
+    category goes in its detail cache, the tree loads again) and the existing `useUpdateCategory` (the
+    detail cache gets the saved category; the tree row is replaced in place, or the tree loads again when
+    the parent changed). An edit sends `parentId` only when it changed, because a sent parent moves the
+    category to the end of that parent's list. Images go through a new shared `MediaFormField`, and
+    `conflictAsFieldError` takes the conflict code (`SLUG_TAKEN` here). The browser tests share one
+    database and never deleted their categories, so locally they reached the API's 500-category limit and
+    every create failed with `422`: `tests/support/categories.ts` now creates test categories and deletes
+    them after each test, and the specs that make categories use it (tree, form, media, rich text).
+  - **Built (2026-12-07):** API — the admin category resource gains `icon` and `banner` media summaries
+    (backend P2-BE-03 note). Shared — `components/form/media-form-field.tsx` (`MediaFormField`: `MediaField`
+    in a form, the value a `MediaAssetSummary` or `null`; choosing or removing marks the field touched);
+    `readableValue` shows a chosen image as "Image: <alt text>" in the stale-update dialog;
+    `conflictAsFieldError(error, field, code)`. `routes.newCategory()` and `routes.category(id)`.
+    Feature — `api/categories.api.ts` `getCategory` and `createCategory`; `api/categories.queries.ts`
+    `categoryKeys.detail`, `useCategory`, `useFetchLatestCategory`, `useCreateCategory`;
+    `lib/parent-options.ts` (`subtreeIds`, `subtreeLevels`, `categoryPath`, `parentOptions`: never the
+    category or its subcategories, and only where it and its subcategories fit in three levels, each shown
+    as "Action / Shooter"); `components/category-form.tsx` (`CategoryFormSchema` from the shared create
+    schema; sections Details — name, slug following the name with `/category/` before it, parent,
+    description — Images — icon, banner — and On the website — shown, featured; create opens the new
+    category, edit saves with the loaded `updatedAt` and offers Reload latest after a stale update);
+    `components/category-form-screen.tsx` (`NewCategoryScreen`; `EditCategoryScreen` with loading, a
+    "does not exist" header for a missing or malformed id, load error with Try again, and the name, slug
+    and a Visible or Hidden badge in the header). The tree's row menu starts with **Edit**, and the page
+    header and the empty state have a **New category** link. Pages `app/(panel)/categories/new/page.tsx`
+    and `app/(panel)/categories/[categoryId]/page.tsx` ask for `categories.manage`, with breadcrumbs.
+  - **Tests (built):** API integration — the icon and banner summaries on create, read, the tree and a change,
+    `null` without them (categories 20, media 7: 27 of 27). Unit — `lib/parent-options.test.ts` 6 (the
+    subtree, its levels, the path, no self or subcategory as parent, nothing that would go past three
+    levels, every category above the last level for a new one); `components/form/form-helpers.test.ts`
+    3 more (an image as "Image: <alt>" or "An image"; another conflict code); `api/categories.api.test.ts`
+    4 (one more: read one, create one). Component — `components/form/media-form-field.test.tsx` 1 (the
+    chosen file shows; removing it shows the schema error at once and marks the form changed);
+    `components/category-form-screen.test.tsx` 13: the slug follows the name, field errors, create sends
+    the body and opens the new category; a slug that is not a slug is refused before sending; a slug
+    another category uses shows on the slug field (create and edit); parents by path; the parents fail to
+    load and Try again; the edit form never offers the category or its subcategories; a save sends the
+    loaded `updatedAt` and the parent only when it changed; a removed icon is sent as `null`; a missing
+    category; a load error with Try again, then a Hidden badge; after a stale update **Load the latest
+    version** refills the form; a newer version arriving in the background does not change the
+    `updatedAt` the save sends. `categories-screen.test.tsx` 12 (the menu with Edit, two New
+    category links in the empty state); page tests 6 (both new pages gated by `categories.manage` before
+    anything is drawn). Admin total: 564 (`pnpm check`: 55 of 55 tasks); the new and changed
+    test files pass three shuffled runs. Playwright `tests/category-form.spec.ts`, 3 tests: a
+    category made under a parent with an icon from the library, a description and Featured shows under
+    its parent in the tree, is edited from the row menu, and keeps the change, icon, description and
+    parent after a reload; a taken slug shows on the slug field; axe on the empty and the filled form.
+    Three times each in Chromium, Firefox and WebKit with the rich-text spec: 63 of 63; the tree spec
+    three times in each: 27 of 27; tree, form, media, rich text and the role matrix once in each: 71 of 72,
+    the one failure a key Firefox lost while the rich-text spec typed into the editor at full speed
+    (P2-AD-04's test, twice in a row), now typed with `typeInEditor` (testing.md); the whole admin browser
+    suite in Chromium: 121 of 121, with no category left behind. `/categories/new` joined the role matrix:
+    it and the form spec in the three browsers, 36 of 36. Mutation check: 31 mutations (form, screen,
+    parent options, `MediaFormField`, helpers, API calls, the API mapper); 25 caught at first. The six
+    survivors (a later save sending the cached instead of the loaded `updatedAt`, Reload latest not
+    refilling the form, the header badge always Visible, `MediaFormField` without its touch or its error,
+    create sent with the wrong method) are caught by the tests added for them: 31 of 31.
 
 - [ ] **P2-AD-07 — Delete and merge categories**
   - **Do:** Delete with confirm. If the category has games or children, show the reason and offer "Move games
@@ -365,6 +423,13 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-05):** add **Merge…** and **Delete…** (destructive) to the row menu of
     `components/category-row.tsx`, and reload `categoryKeys.tree()` after either. The row already shows
     `allGamesCount`, which tells the admin when a delete will need a target.
+  - **Plan change (P2-AD-06):** the row menu now starts with **Edit**; put **Merge…** and **Delete…** last.
+    `categories.api.ts` has `getCategory` and `createCategory`, and `categories.queries.ts` has
+    `categoryKeys.detail(id)`; after a merge or delete, remove the source's detail from the cache too. The
+    form's `parentOptions(tree, editedId)` (`lib/parent-options.ts`, with `categoryPath` for "Action /
+    Shooter") gives a merge or move target list; a merge target is any other category (the API refuses
+    the source's own subcategories with `CATEGORY_CYCLE`). Browser tests make their categories with
+    `createTestCategory` from `tests/support/categories.ts` and delete them after each test.
 
 - [ ] **P2-AD-08 — Tags**
   - **Do:** Build `/tags`: table with game counts, create and edit in a dialog, merge duplicates, delete.
@@ -442,6 +507,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-03):** each single image is a `MediaField` (`label`, `hint` with the required
     size, `value` and `onChange` with a `MediaAssetSummary`, `readOnly` without `games.edit`, `error`).
     The game resource already gives a summary per media item. Screenshots add with `MediaPickerDialog`.
+  - **Plan change (P2-AD-06):** inside an `AppForm`, use `MediaFormField` from `components/form` (built for
+    the category form): its value is the `MediaAssetSummary` or `null`, choosing or removing a file marks
+    the form changed, and the save sends `value?.id ?? null`.
 
 - [ ] **P2-AD-14 — Game configuration tab**
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
@@ -715,3 +783,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-AD-03 built: the media library at `/media`, the details panel, `MediaPickerDialog` and `MediaField`; the media calls moved to `components/media`; `useLocalTableState` for lists inside dialogs; `clickUntil` for Firefox in the browser tests; `/media` in the role matrix. Notes added to P2-AD-04 (the image button uses the picker), P2-AD-06 (the category resource gains `icon` and `banner` summaries) and P2-AD-13 (`MediaField` per image). |
 | 2026-12-07 | P2-AD-04 built: `RichTextField` on TipTap with the fixed toolbar, the link dialog and the media picker for images, and `RichTextViewer` on DOMPurify, both on the rich-text rules now shared with the API sanitiser in `@zappyo/validation` (AD-0010); `PanelConfigProvider` for the media base URL; Escape leaves the text for the toolbar. The link dialog accepts web, `mailto:` and site-path addresses (plan change). Notes added to P2-AD-06, P2-AD-12 and P2-AD-15 (use `RichTextField` and `RichTextViewer`). |
 | 2026-12-07 | P2-AD-05 built: the categories tree at `/categories` (`features/categories/`): reorder and nest by dragging, the keyboard or the row menu, each move saved at once (`PATCH` of the parent when it changes, then `PUT` of the order) and the tree reloaded after any failure; hide, show and feature from the row menu; Visible and Hidden looks in the status badge; Categories in the sidebar, the dashboard and the role matrix. Edit and New category moved to P2-AD-06, merge and delete to P2-AD-07 (plan change); notes added to both. |
+| 2026-12-07 | P2-AD-06 built: the category form at `/categories/new` and `/categories/[categoryId]` (name, slug, parent limited to where it fits, icon and banner, description, shown, featured; a taken slug on the slug field); Edit in the row menu and New category on the tree; `MediaFormField` and the conflict code in `conflictAsFieldError`; the API's category resource gains `icon` and `banner`. Browser tests now delete the categories they make (`tests/support/categories.ts`) and type into the editor with `typeInEditor`. Notes added to P2-AD-07 and P2-AD-13. |

@@ -1,5 +1,6 @@
 /** The categories module: the category tree of the catalogue (kyp/backend/api-design.md, categories). */
 import type { DatabaseClient } from '@zappyo/database';
+import type { PublicUrls } from '@zappyo/storage';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
@@ -14,11 +15,12 @@ export interface CategoriesModuleDependencies {
   audit: AuditLog;
   clock: Clock;
   sanitizeHtml: SanitizeHtml;
+  publicUrls: Pick<PublicUrls, 'media'>;
 }
 
 export function categoriesModule(
   app: ZappyoApp,
-  { database, audit, clock, sanitizeHtml }: CategoriesModuleDependencies,
+  { database, audit, clock, sanitizeHtml, publicUrls }: CategoriesModuleDependencies,
 ): void {
   registerCategoriesRoutes(app, {
     service: createCategoriesService({
@@ -27,6 +29,7 @@ export function categoriesModule(
       audit,
       clock,
       sanitizeHtml,
+      publicUrls,
     }),
   });
 }

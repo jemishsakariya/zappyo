@@ -13,6 +13,8 @@ export function sampleCategory(overrides: Partial<AdminCategory> = {}): AdminCat
     descriptionHtml: '',
     iconMediaId: null,
     bannerMediaId: null,
+    icon: null,
+    banner: null,
     colorHue: null,
     isVisible: true,
     isFeatured: false,

@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-07 |
 
 ## Goal
 
@@ -112,6 +112,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     slug `409`, stale `409`, moves, `404` and the `403` of all seven routes. Still open, by plan: the
     description is stored as sent until the sanitiser exists (P2-BE-08), and merge and delete add their
     redirect once redirects exist (P4-BE-03).
+  - **Changed (2026-12-07, for P2-AD-06):** the admin category resource also has `icon` and `banner`, each a
+    `MediaAssetSummary` (id, kind, status, public URL, size, alt text) or `null`, as games have for their
+    media: the category form shows the chosen images, and a category editor may not have `media.manage`
+    to read them one by one. The repository reads the two media rows with the category; the mapper builds
+    the URLs with `publicUrls`. One more integration test: create, read, the tree and a change all give
+    both summaries, and `null` without them (categories: 20 integration tests, all passing).
 
 - [x] **P2-BE-04 — Tags module** — Built (2026-12-06)
   - **Do:** Admin CRUD, search, merge, delete. Maintain `games_count`.
@@ -1153,3 +1159,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-25 built: `GET /v1/admin/dashboard` in the new analytics module (games per status, builds in progress and failed, and the five newest builds for admins with `games.view`, for P2-AD-23), leaving out the bin and deleted builds. The contract moved to `analytics/dashboard.schemas.ts`. The admin route guard now sends `Cache-Control: no-store` on every admin answer, as caching.md requires. api-design, caching and folder-structure updated; note added to the admin plan (P2-AD-23). |
 | 2026-12-06 | P2-BE-27 added and built at P2-FE-13: `GET /v1/games/{slug}`, the minimal public game resource with the player's `play` object, moved forward from Phase 3 ([BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow this resource) and P3-BE-07 (the website's cached copy). |
 | 2026-12-06 | P2-BE-28 added and built for P2-AD-02: `GET /v1/admin/upload-limits` gives uploaders the five upload limits without `settings.manage`. |
+| 2026-12-07 | P2-BE-03 changed for P2-AD-06: the admin category resource gains `icon` and `banner` media summaries with their public URLs. |

@@ -12,14 +12,17 @@ import { z } from 'zod';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
+import { createTestCategory, deleteTestCategories } from './support/categories';
+import { typeInEditor } from './support/rich-text-typing';
 import { watchForViolations } from './support/csp-watch';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil } from './support/hydration';
 import { openLibrary, uniqueName, uploadInLibrary } from './support/media-library';
-import { ADMIN_TEST_ORIGIN } from './support/test-servers';
 
 test.beforeEach(async ({ context }) => {
   await signInThroughApi(context, await createTestAdmin());
 });
+
+test.afterEach(deleteTestCategories);
 
 /** Opens the gallery and waits for the lazily loaded editor. */
 async function openEditor(page: Page): Promise<{ demo: Locator; editor: Locator }> {
@@ -30,7 +33,7 @@ async function openEditor(page: Page): Promise<{ demo: Locator; editor: Locator 
   // The editor is ready once typing changes the value.
   await expect(async () => {
     await editor.click();
-    await page.keyboard.type('x');
+    await typeInEditor(page, 'x');
     await expect(demo.getByTestId('rich-text-value')).toHaveText('<p>x</p>', { timeout: 1_000 });
   }).toPass();
   await page.keyboard.press('Backspace');
@@ -69,13 +72,6 @@ const PASTED_ATTACK =
   '<iframe src="javascript:alert(5)"></iframe><svg onload="alert(6)"></svg>' +
   '<style>body{display:none}</style><a href="https://example.com" target="_blank">good</a>';
 
-async function csrfToken(page: Page): Promise<string> {
-  const session = z
-    .object({ data: z.object({ csrfToken: z.string() }) })
-    .parse(await (await page.request.get('/api/v1/admin/auth/session')).json());
-  return session.data.csrfToken;
-}
-
 test('text written in the editor round-trips through the API and shows in the viewer', async ({
   page,
 }) => {
@@ -88,29 +84,29 @@ test('text written in the editor round-trips through the API and shows in the vi
     .parse(await (await page.request.get(`/api/v1/admin/media/${imageId}`)).json()).data;
 
   const { demo, editor } = await openEditor(page);
-  await page.keyboard.type('Rules');
+  await typeInEditor(page, 'Rules');
   await format(demo, editor, 'Heading 2');
   await expect(toolbarButton(demo, 'Heading 2')).toHaveAttribute('aria-pressed', 'true');
   await editor.press('End');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('Jump over the ');
+  await typeInEditor(page, 'Jump over the ');
   await page.keyboard.press('ControlOrMeta+b');
-  await page.keyboard.type('rocks');
+  await typeInEditor(page, 'rocks');
   await page.keyboard.press('ControlOrMeta+b');
-  await page.keyboard.type('.');
+  await typeInEditor(page, '.');
   await page.keyboard.press('Enter');
   await format(demo, editor, 'Bulleted list');
-  await page.keyboard.type('Arrows move');
+  await typeInEditor(page, 'Arrows move');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('Space jumps');
+  await typeInEditor(page, 'Space jumps');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('Read the guide');
+  await typeInEditor(page, 'Read the guide');
   await linkLine(page, demo, 'https://example.com/guide');
   // Back in the text, the link still selected: on to the end of the line.
   await editor.press('End');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('All games');
+  await typeInEditor(page, 'All games');
   await linkLine(page, demo, '/games');
   await editor.press('End');
 
@@ -132,12 +128,10 @@ test('text written in the editor round-trips through the API and shows in the vi
   await expect(demo.getByTestId('rich-text-value')).toHaveText(written);
 
   // Saved as a category description, through the API as the panel would send it.
-  const created = await page.request.post('/api/v1/admin/categories', {
-    headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) },
-    data: { name: `Rich text ${randomBytes(3).toString('hex')}`, descriptionHtml: written },
+  const { id } = await createTestCategory(page, {
+    name: `Rich text ${randomBytes(3).toString('hex')}`,
+    descriptionHtml: written,
   });
-  expect(created.status()).toBe(201);
-  const { id } = z.object({ data: z.object({ id: z.string() }) }).parse(await created.json()).data;
   const stored = z
     .object({ data: z.object({ descriptionHtml: z.string() }) })
     .parse(await (await page.request.get(`/api/v1/admin/categories/${id}`)).json())
@@ -215,7 +209,7 @@ test('the toolbar is one tab stop, the arrow keys move through it, and Escape le
   page,
 }) => {
   const { demo, editor } = await openEditor(page);
-  await page.keyboard.type('Play');
+  await typeInEditor(page, 'Play');
   await editor.press('Shift+Tab');
   await expect(toolbarButton(demo, 'Heading 2')).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -252,11 +246,11 @@ test('the editor, the viewer and the link dialog pass axe in both themes', async
       localStorage.setItem('zappyo:admin-theme:v1', value);
     }, theme);
     const { demo, editor } = await openEditor(page);
-    await page.keyboard.type('Rules');
+    await typeInEditor(page, 'Rules');
     await format(demo, editor, 'Heading 2');
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    await page.keyboard.type('Read the guide');
+    await typeInEditor(page, 'Read the guide');
     await linkLine(page, demo, 'https://example.com/guide');
     const block = await new AxeBuilder({ page }).include('#rich-text-demo').analyze();
     expect(block.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);

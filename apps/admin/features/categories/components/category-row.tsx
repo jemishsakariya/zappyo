@@ -8,6 +8,7 @@ import { RowActionsMenu } from '@/components/data-table/row-actions-menu';
 import type { RowAction } from '@/components/data-table';
 import type { SortableTreeItemControls } from '@/components/sortable';
 import { StatusBadge } from '@/components/status-badge';
+import { routes } from '@/lib/routes';
 
 type CategoryRowProps = {
   category: AdminCategory;
@@ -25,7 +26,7 @@ export function gamesCountText({ gamesCount, allGamesCount }: AdminCategory): st
   return gamesCount === allGamesCount ? total : `${total}, ${gamesCount} published`;
 }
 
-/** The row menu's actions: show or hide, feature, then the moves the tree allows from here. */
+/** The row menu's actions: edit, show or hide, feature, then the moves the tree allows from here. */
 function categoryActions(
   category: AdminCategory,
   controls: SortableTreeItemControls,
@@ -35,6 +36,7 @@ function categoryActions(
   }: Pick<CategoryRowProps, 'onToggleVisible' | 'onToggleFeatured'>,
 ): RowAction[] {
   const actions: RowAction[] = [
+    { label: 'Edit', href: routes.category(category.id) },
     {
       label: category.isVisible ? 'Hide' : 'Show',
       onSelect: () => {

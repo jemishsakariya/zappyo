@@ -64,6 +64,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/system/roles/:role', allowed: MANAGERS },
   { route: '/media', allowed: MEDIA_MANAGERS },
   { route: '/categories', allowed: CATEGORY_MANAGERS },
+  { route: '/categories/new', allowed: CATEGORY_MANAGERS },
 ];
 
 /** Admin API reads behind the same permissions: the API is the real gate, not the screens. */

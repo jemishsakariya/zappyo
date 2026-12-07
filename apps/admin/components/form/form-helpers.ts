@@ -1,8 +1,8 @@
-import { ValidationIssueSchema } from '@zappyo/validation';
+import { MediaAssetSummarySchema, ValidationIssueSchema } from '@zappyo/validation';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
-import { ApiError, isApiError } from '@/services/api-error';
+import { ApiError, isApiError, type ApiErrorCode } from '@/services/api-error';
 
 /*
  * The plain logic behind the form building blocks (kyp/adminpanel/conventions.md section 3), kept out of
@@ -60,6 +60,10 @@ export function readableValue(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'bigint') {
     return value.toString();
   }
+  const image = MediaAssetSummarySchema.safeParse(value);
+  if (image.success) {
+    return image.data.altText === '' ? 'An image' : `Image: ${image.data.altText}`;
+  }
   if (Array.isArray(value)) {
     return value.length === 0 ? '(empty)' : value.map(readableValue).join(', ');
   }
@@ -114,11 +118,16 @@ export function fieldId(name: string): string {
 }
 
 /**
- * The API answers a name or email that is already used with `409 ALREADY_EXISTS`. That belongs on one
- * field, so it is passed on as a field error the form places there. Any other error is left as it is.
+ * The API answers a name or email that is already used with `409 ALREADY_EXISTS` (a slug with
+ * `409 SLUG_TAKEN`). That belongs on one field, so it is passed on as a field error the form places there.
+ * Any other error is left as it is.
  */
-export function conflictAsFieldError(error: unknown, field: string): unknown {
-  if (!isApiError(error, 'ALREADY_EXISTS')) {
+export function conflictAsFieldError(
+  error: unknown,
+  field: string,
+  code: ApiErrorCode = 'ALREADY_EXISTS',
+): unknown {
+  if (!isApiError(error, code)) {
     return error;
   }
   return new ApiError({

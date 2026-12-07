@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { IdSchema } from '../common/ids.js';
 import { SlugSchema } from '../common/slug.js';
 import { LoadedUpdatedAtSchema, atLeastOneChange } from '../common/updates.js';
+import { MediaAssetSummarySchema } from '../media/media.schemas.js';
 
 /** Categories nest at most three levels deep (database-design.md section 5). */
 export const CATEGORY_MAX_DEPTH = 3;
@@ -37,6 +38,10 @@ export const AdminCategorySchema = z.object({
   descriptionHtml: z.string(),
   iconMediaId: IdSchema.nullable(),
   bannerMediaId: IdSchema.nullable(),
+  /** The icon as the form shows it; a category editor may not have `media.manage` to read it alone. */
+  icon: MediaAssetSummarySchema.nullable(),
+  /** The banner, likewise. */
+  banner: MediaAssetSummarySchema.nullable(),
   colorHue: ColorHueSchema.nullable(),
   isVisible: z.boolean(),
   isFeatured: z.boolean(),

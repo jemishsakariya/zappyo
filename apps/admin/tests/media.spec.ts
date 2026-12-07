@@ -8,32 +8,26 @@
 import { randomBytes } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
-import { z } from 'zod';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
+import { createTestCategory, deleteTestCategories } from './support/categories';
 import { watchForViolations } from './support/csp-watch';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
 import { openLibrary, uniqueName, uploadInLibrary } from './support/media-library';
-import { ADMIN_TEST_ORIGIN } from './support/test-servers';
 
 /** Creates a category whose icon is this file, through the API as the signed-in admin. */
 async function createCategoryWithIcon(page: Page, iconMediaId: string): Promise<string> {
-  const session = z
-    .object({ data: z.object({ csrfToken: z.string() }) })
-    .parse(await (await page.request.get('/api/v1/admin/auth/session')).json());
   const name = `Media test ${randomBytes(3).toString('hex')}`;
-  const response = await page.request.post('/api/v1/admin/categories', {
-    headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': session.data.csrfToken },
-    data: { name, iconMediaId },
-  });
-  expect(response.status()).toBe(201);
+  await createTestCategory(page, { name, iconMediaId });
   return name;
 }
 
 test.beforeEach(async ({ context }) => {
   await signInThroughApi(context, await createTestAdmin());
 });
+
+test.afterEach(deleteTestCategories);
 
 test('an uploaded image opens its details, takes a title and alt text, and shows in the grid', async ({
   page,

@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AdminUser, PermissionKey, Role } from '@zappyo/validation';
@@ -81,9 +81,15 @@ export const TEST_PANEL_CONFIG = { mediaBaseUrl: 'https://assets.example.test' }
 /** Renders inside the providers of the panel: config, query cache (no retries), session and toasts. */
 export function renderInPanel(
   children: ReactNode,
-  { permissions = ['admin-users.manage'] }: { permissions?: readonly PermissionKey[] } = {},
+  {
+    permissions = ['admin-users.manage'],
+    client = createQueryClient(),
+  }: {
+    permissions?: readonly PermissionKey[];
+    /** Pass one to reach the cache from the test, as a background refetch would. */
+    client?: QueryClient;
+  } = {},
 ): ReturnType<typeof userEvent.setup> {
-  const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   render(
     <PanelConfigProvider config={TEST_PANEL_CONFIG}>

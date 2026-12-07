@@ -4,6 +4,8 @@
  */
 import type { DatabaseClient, Transaction } from '@zappyo/database';
 
+import type { MediaAssetUrlFields } from '../../common/media/media-urls.js';
+
 export type Database = DatabaseClient | Transaction;
 
 export interface CategoryRow {
@@ -24,6 +26,8 @@ export interface CategoryRow {
   updatedAt: Date;
   /** Links to games that are not in the bin, of any status. */
   _count: { games: number };
+  iconMedia: MediaAssetUrlFields | null;
+  bannerMedia: MediaAssetUrlFields | null;
 }
 
 export interface CategoryFields {
@@ -72,6 +76,17 @@ export interface CategoriesRepository {
   lockTree(transaction: Transaction): Promise<void>;
 }
 
+/** The media columns that become an asset summary with URLs (`toMediaAssetSummary`). */
+const ASSET_URL_SELECT = {
+  id: true,
+  kind: true,
+  status: true,
+  width: true,
+  height: true,
+  altText: true,
+  variants: true,
+} as const;
+
 const CATEGORY_SELECT = {
   id: true,
   slug: true,
@@ -89,6 +104,8 @@ const CATEGORY_SELECT = {
   createdAt: true,
   updatedAt: true,
   _count: { select: { games: { where: { game: { deletedAt: null } } } } },
+  iconMedia: { select: ASSET_URL_SELECT },
+  bannerMedia: { select: ASSET_URL_SELECT },
 } as const;
 
 /** The fields of a change that are set; Prisma's types do not accept `undefined` for them. */

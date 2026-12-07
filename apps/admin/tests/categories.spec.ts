@@ -7,14 +7,11 @@
 import { randomBytes } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
-import { z } from 'zod';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
+import { createTestCategory, deleteTestCategories } from './support/categories';
 import { waitForHydration } from './support/hydration';
-import { ADMIN_TEST_ORIGIN } from './support/test-servers';
-
-const CreatedSchema = z.object({ data: z.object({ id: z.string() }) });
 
 /** A test's own categories: a top-level parent, an optional group under it, and three children. */
 type Family = { parent: string; group: string | null; children: [string, string, string] };
@@ -25,17 +22,9 @@ type Family = { parent: string; group: string | null; children: [string, string,
  * categories at the same time, and an order of the top level would be out of date.
  */
 async function createFamily(page: Page, { withGroup = false } = {}): Promise<Family> {
-  const session = z
-    .object({ data: z.object({ csrfToken: z.string() }) })
-    .parse(await (await page.request.get('/api/v1/admin/auth/session')).json());
   const suffix = randomBytes(3).toString('hex');
   async function create(name: string, parentId: string | null): Promise<string> {
-    const response = await page.request.post('/api/v1/admin/categories', {
-      headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': session.data.csrfToken },
-      data: { name, parentId },
-    });
-    expect(response.status()).toBe(201);
-    return CreatedSchema.parse(await response.json()).data.id;
+    return (await createTestCategory(page, { name, parentId })).id;
   }
   const parent = `Tree ${suffix}`;
   const parentId = await create(parent, null);
@@ -98,6 +87,8 @@ async function moveWithKeys(page: Page, name: string, key: string): Promise<void
 test.beforeEach(async ({ context }) => {
   await signInThroughApi(context, await createTestAdmin());
 });
+
+test.afterEach(deleteTestCategories);
 
 test('reordering and nesting with the keyboard save, and survive a reload', async ({ page }) => {
   const family = await createFamily(page);

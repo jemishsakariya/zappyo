@@ -102,7 +102,11 @@ to build next. Code and `kyp` must always tell the same story.
 > The categories tree is in the panel at `/categories`: every category with its visibility, featured flag
 > and game count, reordered and nested up to three levels by dragging, the keyboard or the row menu, each
 > move saved at once and still there after a reload; the row menu also hides, shows and features a
-> category (P2-AD-05). The category form, merge and delete come next.
+> category (P2-AD-05). A category is created and changed in its own form at `/categories/new` and
+> `/categories/<id>`: name, slug (it follows the name until edited), parent (never itself or one of its own
+> subcategories, and only where three levels still fit), icon and banner from the media library, a
+> rich-text description, shown on the website and featured; a slug another category uses shows on the slug
+> field (P2-AD-06). Merge and delete come next.
 
 ---
 

@@ -21,6 +21,7 @@ import {
   type DatabaseClient,
   type Transaction,
 } from '@zappyo/database';
+import type { PublicUrls } from '@zappyo/storage';
 import { createSlug } from '@zappyo/utilities';
 import {
   CATEGORY_MAX_COUNT,
@@ -99,6 +100,8 @@ export interface CategoriesServiceDependencies {
   clock: Clock;
   /** The rich-text sanitiser (`common/html/sanitize.ts`). */
   sanitizeHtml: SanitizeHtml;
+  /** Turns the icon and banner keys into URLs on the assets host. */
+  publicUrls: Pick<PublicUrls, 'media'>;
 }
 
 const NOT_FOUND_MESSAGE = 'This category does not exist.';
@@ -128,6 +131,7 @@ export function createCategoriesService({
   audit,
   clock,
   sanitizeHtml,
+  publicUrls,
 }: CategoriesServiceDependencies): CategoriesService {
   async function loadCategory(client: Database, categoryId: string): Promise<CategoryRow> {
     const category = await repository.findById(client, categoryId);
@@ -141,12 +145,12 @@ export function createCategoriesService({
   async function present(client: Database, category: CategoryRow): Promise<AdminCategory> {
     const all = await repository.listAll(client);
     const entry = inTreeOrder(all).find(({ node }) => node.id === category.id);
-    return toAdminCategory(category, entry?.depth ?? 1);
+    return toAdminCategory(category, entry?.depth ?? 1, publicUrls);
   }
 
   async function presentTree(client: Database): Promise<AdminCategory[]> {
     return inTreeOrder(await repository.listAll(client)).map(({ node, depth }) =>
-      toAdminCategory(node, depth),
+      toAdminCategory(node, depth, publicUrls),
     );
   }
 

@@ -11,12 +11,20 @@ import { useCallback } from 'react';
 
 import type { TreeMove } from '@/components/sortable';
 
-import { listCategories, reorderCategories, updateCategory } from './categories.api';
+import {
+  type NewCategoryBody,
+  createCategory,
+  getCategory,
+  listCategories,
+  reorderCategories,
+  updateCategory,
+} from './categories.api';
 
 /** Cache keys of the categories (kyp/adminpanel/conventions.md section 1). */
 export const categoryKeys = {
   all: ['categories'] as const,
   tree: () => [...categoryKeys.all, 'tree'] as const,
+  detail: (categoryId: string) => [...categoryKeys.all, 'detail', categoryId] as const,
 };
 
 /** Every category, flat in tree order. */
@@ -24,6 +32,40 @@ export function useCategoryTree(): UseQueryResult<AdminCategory[]> {
   return useQuery({
     queryKey: categoryKeys.tree(),
     queryFn: ({ signal }) => listCategories(signal),
+  });
+}
+
+/** One category, for its form. */
+export function useCategory(categoryId: string): UseQueryResult<AdminCategory> {
+  return useQuery({
+    queryKey: categoryKeys.detail(categoryId),
+    queryFn: ({ signal }) => getCategory(categoryId, signal),
+  });
+}
+
+/** Reads the latest version of a category, past the cache: after a stale update. */
+export function useFetchLatestCategory(): (categoryId: string) => Promise<AdminCategory> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (categoryId: string) =>
+      queryClient.fetchQuery({
+        queryKey: categoryKeys.detail(categoryId),
+        queryFn: ({ signal }) => getCategory(categoryId, signal),
+        staleTime: 0,
+      }),
+    [queryClient],
+  );
+}
+
+/** Creates a category; the tree loads again, as the new one has a place in it. */
+export function useCreateCategory(): UseMutationResult<AdminCategory, Error, NewCategoryBody> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => createCategory(body),
+    onSuccess: async (created) => {
+      queryClient.setQueryData(categoryKeys.detail(created.id), created);
+      await queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
+    },
   });
 }
 
@@ -35,7 +77,8 @@ function replaceInTree(queryClient: QueryClient, saved: AdminCategory): void {
 }
 
 /**
- * Changes some fields of one category (show or hide, feature). The saved category goes into the tree. On
+ * Changes some fields of one category (the form, or show, hide and feature in the tree). The saved
+ * category goes into its cache and the tree; a new parent moves it, so then the tree loads again. On
  * failure the tree loads again: the error may be that someone else changed it (`409 STALE_UPDATE`).
  */
 export function useUpdateCategory(): UseMutationResult<
@@ -46,8 +89,13 @@ export function useUpdateCategory(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ categoryId, body }) => updateCategory(categoryId, body),
-    onSuccess: (saved) => {
-      replaceInTree(queryClient, saved);
+    onSuccess: async (saved, { body }) => {
+      queryClient.setQueryData(categoryKeys.detail(saved.id), saved);
+      if (body.parentId === undefined) {
+        replaceInTree(queryClient, saved);
+      } else {
+        await queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
+      }
     },
     onError: async () => {
       await queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });

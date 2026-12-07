@@ -108,6 +108,11 @@ describe('the categories tree: its states', () => {
     api.listCategories.mockResolvedValue([]);
     renderScreen();
     expect(await screen.findByRole('heading', { name: 'No categories yet' })).toBeDefined();
+    const links = screen.getAllByRole('link', { name: 'New category' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/categories/new',
+      '/categories/new',
+    ]);
     expect(screen.queryByRole('list', { name: 'Categories' })).toBeNull();
   });
 
@@ -254,11 +259,14 @@ describe('the categories tree: moving categories', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Action' }));
     const first = await screen.findByRole('menu');
-    expect(
-      within(first)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Hide', 'Stop featuring', 'Move down']);
+    const items = within(first).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Edit',
+      'Hide',
+      'Stop featuring',
+      'Move down',
+    ]);
+    expect(items[0]?.getAttribute('href')).toBe('/categories/action');
     await user.keyboard('{Escape}');
 
     await pickFromMenu(user, 'Racing', 'Move under the category above');

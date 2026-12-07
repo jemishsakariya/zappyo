@@ -10,4 +10,5 @@ export {
 export { conflictAsFieldError } from './form-helpers';
 export { FormSection } from './form-section';
 export { DateTimeField, SlugField, TextareaField } from './long-fields';
+export { MediaFormField } from './media-form-field';
 export { NumberField, SecretField, TextField } from './text-fields';

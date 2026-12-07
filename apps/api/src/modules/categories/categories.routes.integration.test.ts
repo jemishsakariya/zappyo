@@ -226,6 +226,63 @@ describe('create, read and change', () => {
     await testApp.close();
   });
 
+  it('shows the icon and banner as media summaries with their URLs, and null without them', async () => {
+    const { testApp, actor } = await setUp();
+    const prefix = `media/${unique()}/`;
+    const icon = await database.client.mediaAsset.create({
+      data: {
+        kind: 'IMAGE',
+        status: 'READY',
+        storagePrefix: prefix,
+        originalFileName: 'icon.png',
+        mimeType: 'image/png',
+        sizeBytes: 100n,
+        checksumSha256: '0'.repeat(64),
+        width: 512,
+        height: 512,
+        altText: 'A red car',
+        variants: [
+          { format: 'webp', width: 256, height: 256, sizeBytes: 10, key: `${prefix}256.webp` },
+          { format: 'webp', width: 512, height: 512, sizeBytes: 20, key: `${prefix}512.webp` },
+        ],
+      },
+    });
+    const created = await send(testApp, actor, 'POST', '/v1/admin/categories', {
+      name: `Icon ${unique()}`,
+      iconMediaId: icon.id,
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const category = CategoryBody.parse(created.json()).data;
+    const expected = {
+      id: icon.id,
+      kind: 'IMAGE',
+      status: 'READY',
+      url: `https://assets.zappyo.test/${prefix}512.webp`,
+      width: 512,
+      height: 512,
+      altText: 'A red car',
+    };
+    expect(category.icon).toEqual(expected);
+    expect(category.banner).toBeNull();
+
+    const read = await send(testApp, actor, 'GET', `/v1/admin/categories/${category.id}`);
+    expect(CategoryBody.parse(read.json()).data.icon).toEqual(expected);
+    expect((await tree(testApp, actor)).find((item) => item.id === category.id)?.icon).toEqual(
+      expected,
+    );
+
+    const changed = await send(testApp, actor, 'PATCH', `/v1/admin/categories/${category.id}`, {
+      iconMediaId: null,
+      bannerMediaId: icon.id,
+      updatedAt: category.updatedAt,
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    const saved = CategoryBody.parse(changed.json()).data;
+    expect(saved.icon).toBeNull();
+    expect(saved.banner).toEqual(expected);
+    await testApp.close();
+  });
+
   it('answers 404 for a category that does not exist', async () => {
     const { testApp, actor } = await setUp();
     const response = await send(
