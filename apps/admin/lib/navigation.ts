@@ -1,5 +1,5 @@
 import type { PermissionKey } from '@zappyo/validation';
-import { House, Image, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+import { FolderTree, House, Image, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 
 import { can } from './permissions';
 import { routes } from './routes';
@@ -42,6 +42,13 @@ export const NAVIGATION: readonly NavigationGroup[] = [
   {
     title: 'Catalogue',
     items: [
+      {
+        label: 'Categories',
+        href: routes.categories(),
+        icon: FolderTree,
+        permission: 'categories.manage',
+        description: 'Order and nest the categories, hide them or feature them.',
+      },
       {
         label: 'Media',
         href: routes.media(),

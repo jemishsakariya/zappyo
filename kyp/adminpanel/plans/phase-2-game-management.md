@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-07 |
 
 ## Goal
 
@@ -273,9 +273,10 @@ it — all without touching code. Categories, tags and the media library are man
     check before the hint), and new tests catch the rest (pasted tables without `tables`, locking, the
     message cleared on typing, attributes of other tags, form fields, no browser, a link's title, no hint):
     the final set of 53 is caught in full.
+
 ### Categories and tags
 
-- [ ] **P2-AD-05 — Categories tree**
+- [x] **P2-AD-05 — Categories tree** — Built (2026-12-07)
   - **Do:** Build `/categories` as a tree with drag to reorder and to nest, showing visibility, featured flag
     and game count. Row actions: edit, show/hide, feature, merge, delete.
   - **Where:** `features/categories/`, `app/(panel)/categories/`
@@ -289,6 +290,47 @@ it — all without touching code. Categories, tags and the media library are man
     with `{ parentId, orderedIds }` (the complete list of that parent's children). Return the promise so a
     failure snaps the tree back; after a failed `PUT` that followed a `PATCH`, reload the tree, because the
     parent change was saved. Put `moveUp`, `moveDown`, `moveInto` and `moveOut` in the row menu.
+  - **Plan change (while building):** the row actions that need a form or a dialog — edit (and a **New
+    category** button), merge and delete — are added with the steps that build them (P2-AD-06, P2-AD-07),
+    so the menu never offers an action that goes nowhere. After any failed move or change the tree loads
+    again, not only after a `PUT` that followed a `PATCH`: an order is refused when the tree on the screen
+    is out of date ("List every subcategory of this parent exactly once"), and the reload brings it up to
+    date.
+  - **Built (2026-12-07):** `features/categories/` with `api/categories.api.ts` (`listCategories`,
+    `updateCategory`, `reorderCategories`; the tree is read and returned as a list of `AdminCategory` in
+    tree order), `api/categories.queries.ts` (`categoryKeys`, `useCategoryTree`, `useUpdateCategory` — the
+    saved category replaces its row, a failure reloads the tree — and `useMoveCategory` — `PATCH` the new
+    parent with the loaded `updatedAt` only when the parent changes, then `PUT` the order, put the returned
+    tree in the cache; on any failure reload the tree and reject so the tree snaps back with the error),
+    `components/categories-screen.tsx` (page header, loading skeleton, load error with Try again, empty
+    state, and `SortableTree` with `maxLevels={CATEGORY_MAX_DEPTH}`, locked while a change saves; success
+    and error toasts for show, hide, feature and stop featuring) and `components/category-row.tsx` (name and
+    `/slug`, a Featured mark, a Visible or Hidden badge, "12 games, 9 published", and the row menu: Hide or
+    Show, Feature or Stop featuring, then the moves the tree allows from that row). The page
+    `app/(panel)/categories/page.tsx` asks for `categories.manage`. `routes.categories()`; a **Categories**
+    item in the sidebar's Catalogue group and on the dashboard; `visibility` looks (Visible, Hidden) in the
+    status badge map (ui-ux.md section 6). The categories screen sits in the role matrix.
+  - **Tests (built):** unit — `api/categories.api.test.ts` 3 (paths, methods and the tree schema);
+    `lib/navigation.test.ts` (Categories for `categories.manage`). Component —
+    `components/categories-screen.test.tsx` 12: loading, then the tree with visibility, the featured mark,
+    game counts and slugs; empty; load error and Try again; a sibling reorder is one `PUT` with the new
+    order and the returned tree is shown; a new parent is `PATCH` (with the loaded `updatedAt`) then `PUT`;
+    a failed `PUT` after a `PATCH` snaps back and reloads; a refused `PATCH` sends no order, snaps back and
+    reloads; the menu offers only the moves the row can make and **Move under the category above** saves;
+    hide and show; feature and stop featuring; a refused change reports the error and reloads; the game
+    count text. `app/(panel)/categories/page.test.tsx` 2: gated by `categories.manage` before anything is
+    drawn. Admin total: 535 (`pnpm check`: 55 of 55 tasks); the new files pass three shuffled runs.
+    Playwright `tests/categories.spec.ts`, 3 tests, each on its own categories made through the API:
+    a keyboard reorder and a keyboard nest to the third level are still there after a reload; the row menu
+    moves a category out of its group, hides it and features it, all still there after a reload; axe on the
+    tree. 27 of 27, three times each in Chromium, Firefox and WebKit. A first Firefox run failed when the
+    test moved a category to the top level while other tests were adding top-level categories: the API
+    rightly refused the out-of-date order and the screen snapped back and reloaded, so the test now moves
+    only inside its own group. The role matrix (with `/categories` and `GET /v1/admin/categories`) and the
+    dashboard spec (five shortcuts) pass in the three browsers; the whole admin browser suite in Chromium
+    116 of 118 before the dashboard spec was updated, then that spec 9 of 9. Mutation check: 37 mutations;
+    36 caught at first, the survivor (the returned tree not put in the cache) caught by the reorder test
+    once its returned tree holds a category added meanwhile: 37 of 37.
 
 - [ ] **P2-AD-06 — Category form**
   - **Do:** Build the create/edit form: name, slug, parent, icon, banner, description, visibility, featured.
@@ -306,6 +348,10 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-04):** the description is a `RichTextField` (no tables) from `components/rich-text`;
     it gives '' when empty, which the schema's default already allows. Show it elsewhere only with
     `RichTextViewer`.
+  - **Plan change (P2-AD-05):** add **Edit** to the row menu of `components/category-row.tsx` (a link to
+    a new `routes.category(id)`) and a **New category** button in the page header of `categories-screen.tsx`, and
+    give the empty state that button. Add the `useCategory` and `useSaveCategory` hooks to
+    `api/categories.queries.ts` next to `categoryKeys`; after saving, invalidate `categoryKeys.tree()`.
 
 - [ ] **P2-AD-07 — Delete and merge categories**
   - **Do:** Delete with confirm. If the category has games or children, show the reason and offer "Move games
@@ -316,6 +362,9 @@ it — all without touching code. Categories, tags and the media library are man
     refused with a helpful path forward.
   - **Tests:** component — blocked-delete message; merge requires typed confirmation; end-to-end — merge keeps
     every game reachable under the target.
+  - **Plan change (P2-AD-05):** add **Merge…** and **Delete…** (destructive) to the row menu of
+    `components/category-row.tsx`, and reload `categoryKeys.tree()` after either. The row already shows
+    `allGamesCount`, which tells the admin when a delete will need a target.
 
 - [ ] **P2-AD-08 — Tags**
   - **Do:** Build `/tags`: table with game counts, create and edit in a dialog, merge duplicates, delete.
@@ -665,3 +714,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-06 | P2-AD-02 built: the image upload widget on our own upload client instead of Uppy (AD-0009), the admin CSP's media and upload origins, the worker in the admin browser tests, the test origins in the storage CORS rule. Notes added to P2-AD-03 (reuse the media calls and keys) and P2-AD-16 (`uploadFile`, no Uppy). |
 | 2026-12-06 | P2-AD-03 built: the media library at `/media`, the details panel, `MediaPickerDialog` and `MediaField`; the media calls moved to `components/media`; `useLocalTableState` for lists inside dialogs; `clickUntil` for Firefox in the browser tests; `/media` in the role matrix. Notes added to P2-AD-04 (the image button uses the picker), P2-AD-06 (the category resource gains `icon` and `banner` summaries) and P2-AD-13 (`MediaField` per image). |
 | 2026-12-07 | P2-AD-04 built: `RichTextField` on TipTap with the fixed toolbar, the link dialog and the media picker for images, and `RichTextViewer` on DOMPurify, both on the rich-text rules now shared with the API sanitiser in `@zappyo/validation` (AD-0010); `PanelConfigProvider` for the media base URL; Escape leaves the text for the toolbar. The link dialog accepts web, `mailto:` and site-path addresses (plan change). Notes added to P2-AD-06, P2-AD-12 and P2-AD-15 (use `RichTextField` and `RichTextViewer`). |
+| 2026-12-07 | P2-AD-05 built: the categories tree at `/categories` (`features/categories/`): reorder and nest by dragging, the keyboard or the row menu, each move saved at once (`PATCH` of the parent when it changes, then `PUT` of the order) and the tree reloaded after any failure; hide, show and feature from the row menu; Visible and Hidden looks in the status badge; Categories in the sidebar, the dashboard and the role matrix. Edit and New category moved to P2-AD-06, merge and delete to P2-AD-07 (plan change); notes added to both. |

@@ -176,6 +176,8 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Media | `FAILED` | Failed | danger |
 | Two-factor | `ON` | On | success |
 | Two-factor | `OFF` | Off | neutral |
+| Visibility (categories) | `VISIBLE` | Visible | success |
+| Visibility (categories) | `HIDDEN` | Hidden | warning |
 
 The build that is live also carries an extra **Active** tag (solid accent). It is a tag, not a status.
 

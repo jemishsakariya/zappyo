@@ -56,7 +56,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 
 | Route | Purpose | Permission | Main components | Phase |
 |---|---|---|---|---|
-| `/categories` | Category tree. Drag to reorder and to nest. Shows visibility, featured flag and game count. Actions: edit, hide, feature, merge, delete. | `categories.manage` | `SortableTree`, `MergeCategoriesDialog` | 2 |
+| `/categories` | Category tree. Drag to reorder and to nest (or Move up, Move down, Move under the category above, Move out one level in the row menu); each move saves at once. Shows visibility, featured flag and game count. Actions: edit, hide, feature, merge, delete. The tree, show/hide, feature and the moves are built (P2-AD-05); edit and New category come with P2-AD-06, merge and delete with P2-AD-07. | `categories.manage` | `SortableTree`, `CategoryRow`, `MergeCategoriesDialog` | 2 |
 | `/categories/new`, `/categories/[categoryId]` | Category form: name, slug, parent, icon, banner, description, visibility, featured. Phase 4 adds SEO fields and category FAQs. | `categories.manage` | `CategoryForm`, `MediaField`, `SeoFieldsCard`, `FaqEditor` | 2, 4 |
 | `/tags` | Tags table with game counts. Create and edit in a dialog. Merge duplicate tags. Delete. Phase 4 adds SEO fields and an index/noindex switch. | `tags.manage` | `DataTable`, `TagDialog`, `MergeTagsDialog` | 2, 4 |
 | `/collections` | Curated collections table. | `collections.manage` | `DataTable` | 3 |

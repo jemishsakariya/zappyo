@@ -159,7 +159,7 @@ Permissions are tested at three levels so a mistake in one is caught by another.
 One Playwright test file (`apps/admin/tests/role-matrix.spec.ts`) signs in once per built-in role and checks
 a table of expectations. The table is data written by hand, so adding a screen means adding a row. Phase 1
 covers its own routes and API reads; Phase 2 adds each screen as it is built (`/media` and the media list,
-P2-AD-03); Phase 8 grows it to every route.
+P2-AD-03; `/categories` and the category list, P2-AD-05); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

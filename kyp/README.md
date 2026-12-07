@@ -99,6 +99,10 @@ to build next. Code and `kyp` must always tell the same story.
 > images from the media library, tables where allowed), and one viewer that cleans stored text again in the
 > browser before showing it. The editor, the viewer and the API's sanitiser use one shared set of rules, so
 > a link the editor accepts is one the server keeps (P2-AD-04, AD-0010).
+> The categories tree is in the panel at `/categories`: every category with its visibility, featured flag
+> and game count, reordered and nested up to three levels by dragging, the keyboard or the row menu, each
+> move saved at once and still there after a reload; the row menu also hides, shows and features a
+> category (P2-AD-05). The category form, merge and delete come next.
 
 ---
 

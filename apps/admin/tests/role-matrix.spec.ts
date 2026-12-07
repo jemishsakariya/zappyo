@@ -41,6 +41,14 @@ const MEDIA_MANAGERS: readonly RoleKey[] = [
   'advertising-manager',
 ];
 
+/** The roles with `categories.manage` (P2-AD-05). */
+const CATEGORY_MANAGERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'seo-manager',
+];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -55,6 +63,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/system/roles/new', allowed: MANAGERS },
   { route: '/system/roles/:role', allowed: MANAGERS },
   { route: '/media', allowed: MEDIA_MANAGERS },
+  { route: '/categories', allowed: CATEGORY_MANAGERS },
 ];
 
 /** Admin API reads behind the same permissions: the API is the real gate, not the screens. */
@@ -68,12 +77,14 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/permissions', allowed: MANAGERS },
   // The media picker's list: media.manage, games.edit or categories.manage (P2-BE-07, P2-AD-03).
   { route: '/api/v1/admin/media', allowed: [...MEDIA_MANAGERS, 'seo-manager'] },
+  { route: '/api/v1/admin/categories', allowed: CATEGORY_MANAGERS },
 ];
 
 /** The sidebar of each role: every built-in role sees the dashboard. */
 function sidebarOf(role: RoleKey): string[] {
   return [
     'Dashboard',
+    ...(CATEGORY_MANAGERS.includes(role) ? ['Categories'] : []),
     ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
   ];

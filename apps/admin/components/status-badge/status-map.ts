@@ -78,6 +78,12 @@ export const TWO_FACTOR_LOOKS: Record<'ON' | 'OFF', StatusLook> = {
   OFF: { label: 'Off', tone: 'neutral' },
 };
 
+/** Whether a category is shown on the website (the categories tree, P2-AD-05). */
+export const VISIBILITY_LOOKS: Record<'VISIBLE' | 'HIDDEN', StatusLook> = {
+  VISIBLE: { label: 'Visible', tone: 'success' },
+  HIDDEN: { label: 'Hidden', tone: 'warning' },
+};
+
 export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
@@ -86,6 +92,7 @@ export const STATUS_LOOKS = {
   adminUser: ADMIN_USER_STATUS_LOOKS,
   media: MEDIA_STATUS_LOOKS,
   twoFactor: TWO_FACTOR_LOOKS,
+  visibility: VISIBILITY_LOOKS,
 } as const;
 
 export type StatusKind = keyof typeof STATUS_LOOKS;
