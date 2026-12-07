@@ -44,7 +44,7 @@ They render one building block or screen and act like a user.
 | Form building blocks | Field errors show next to the field; Save is disabled until dirty; server validation errors land on the right fields |
 | Unsaved-changes guard | Leaving a dirty form asks first; a clean form does not |
 | Stale-update dialog | A `409 STALE_UPDATE` opens the dialog and never overwrites silently |
-| `ConfirmDialog` | The named action runs only after confirm; typed confirmation is enforced for high-impact actions |
+| `ConfirmDialog` | The named action runs only after confirm; typed confirmation is enforced for high-impact actions; fields inside it and `confirmDisabled` keep the action off until they allow it; focus returns to the opener, or to the fallback once the opener is gone |
 | `StatusBadge` | Renders text and tone for each kind and value |
 | `Can` and sidebar | Hidden without the permission, shown with it |
 | Login and two-factor forms | Error messages for wrong password, wrong code, rate limit; code input submits at six digits |
@@ -110,6 +110,10 @@ They prove whole journeys with real services.
   deletes them again with `test.afterEach(deleteTestCategories)`, subcategories first. The browser tests
   share one database, and the API allows at most 500 categories, so a spec that leaves its categories
   behind soon makes every later create fail with `422` (P2-AD-06).
+- `tests/support/games.ts` makes draft games in chosen categories through the API (`createTestGame(page,
+  title, categoryIds)`, the first category primary), reads them back (`readTestGame`) and moves them to the
+  bin after the test (`test.afterEach(deleteTestGames)`, declared before `deleteTestCategories`, since a
+  category with games cannot be deleted without a target) (P2-AD-07).
 - `tests/support/media-library.ts` uploads an image through the media library (`openLibrary`,
   `uploadInLibrary`, `uniqueName`, `mediaIdOf`) for any test that needs a library file.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository

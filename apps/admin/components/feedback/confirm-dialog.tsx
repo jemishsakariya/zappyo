@@ -1,6 +1,14 @@
 'use client';
 
-import { useId, useRef, useState, type JSX, type ReactElement, type RefObject } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type JSX,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 import {
   Button,
@@ -28,6 +36,10 @@ type ConfirmDialogProps = {
    * must type before the confirm button works.
    */
   typedConfirmation?: string;
+  /** Fields the action needs, above the typed confirmation: the category that receives the games. */
+  children?: ReactNode;
+  /** Keeps the confirm button off until those fields are filled in, or while the action is not allowed. */
+  confirmDisabled?: boolean;
   /**
    * Runs the action. The dialog stays open with a busy button until it ends; it closes on success and shows
    * the reason on failure, so the admin can try again or cancel.
@@ -40,11 +52,14 @@ type ConfirmDialogProps = {
   onOpenChange?: (open: boolean) => void;
   /** Controlled use: where focus goes on close (the menu button, for example). */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Where focus goes instead when that element is gone: its row was deleted by the action. */
+  fallbackFocusTo?: RefObject<HTMLElement | null>;
 };
 
 /**
  * The one confirm dialog of the panel (kyp/adminpanel/conventions.md section 4, ui-ux.md section 8): the
- * question, what happens, Cancel and the named action. Optional typed confirmation.
+ * question, what happens, Cancel and the named action. Optional fields the action needs, and typed
+ * confirmation.
  */
 export function ConfirmDialog({
   title,
@@ -52,11 +67,14 @@ export function ConfirmDialog({
   confirmLabel,
   tone = 'default',
   typedConfirmation,
+  children,
+  confirmDisabled = false,
   onConfirm,
   trigger,
   open: controlledOpen,
   onOpenChange,
   returnFocusTo,
+  fallbackFocusTo,
 }: ConfirmDialogProps): JSX.Element {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlledOpen ?? ownOpen;
@@ -82,7 +100,7 @@ export function ConfirmDialog({
   const typedOk = typedConfirmation === undefined || typed === typedConfirmation;
 
   async function confirm(): Promise<void> {
-    if (!typedOk || running.current) {
+    if (!typedOk || confirmDisabled || running.current) {
       return;
     }
     running.current = true;
@@ -112,9 +130,13 @@ export function ConfirmDialog({
         role="alertdialog"
         className="max-w-110"
         onCloseAutoFocus={(event) => {
-          if (returnFocusTo?.current) {
+          const target =
+            returnFocusTo?.current?.isConnected === true
+              ? returnFocusTo.current
+              : fallbackFocusTo?.current;
+          if (target) {
             event.preventDefault();
-            returnFocusTo.current.focus();
+            target.focus();
           }
         }}
       >
@@ -125,6 +147,7 @@ export function ConfirmDialog({
             void confirm();
           }}
         >
+          {children}
           {typedConfirmation === undefined ? null : (
             <Field htmlFor={typedId} label={`Type "${typedConfirmation}" to confirm`}>
               <Input
@@ -152,7 +175,7 @@ export function ConfirmDialog({
             <Button
               type="submit"
               variant={tone === 'danger' ? 'danger' : 'solid'}
-              disabled={!typedOk || busy}
+              disabled={!typedOk || confirmDisabled || busy}
               aria-describedby={failure === null ? undefined : failureId}
             >
               {busy ? 'Working…' : confirmLabel}

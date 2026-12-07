@@ -188,7 +188,7 @@ export function DataTable<Row extends RowData>({
   function runRowAction(action: RowAction, trigger: HTMLElement | null): void {
     const run = action.onSelect;
     if (run !== undefined) {
-      ask(action.confirm, run, trigger);
+      ask(action.confirm, () => run(trigger), trigger);
     }
   }
 

@@ -368,7 +368,7 @@ it — all without touching code. Categories, tags and the media library are man
     `conflictAsFieldError(error, field, code)`. `routes.newCategory()` and `routes.category(id)`.
     Feature — `api/categories.api.ts` `getCategory` and `createCategory`; `api/categories.queries.ts`
     `categoryKeys.detail`, `useCategory`, `useFetchLatestCategory`, `useCreateCategory`;
-    `lib/parent-options.ts` (`subtreeIds`, `subtreeLevels`, `categoryPath`, `parentOptions`: never the
+    `lib/parent-options.ts` (renamed `lib/category-choices.ts` in P2-AD-07) (`subtreeIds`, `subtreeLevels`, `categoryPath`, `parentOptions`: never the
     category or its subcategories, and only where it and its subcategories fit in three levels, each shown
     as "Action / Shooter"); `components/category-form.tsx` (`CategoryFormSchema` from the shared create
     schema; sections Details — name, slug following the name with `/category/` before it, parent,
@@ -411,7 +411,7 @@ it — all without touching code. Categories, tags and the media library are man
     refilling the form, the header badge always Visible, `MediaFormField` without its touch or its error,
     create sent with the wrong method) are caught by the tests added for them: 31 of 31.
 
-- [ ] **P2-AD-07 — Delete and merge categories**
+- [x] **P2-AD-07 — Delete and merge categories** — Built (2026-12-07)
   - **Do:** Delete with confirm. If the category has games or children, show the reason and offer "Move games
     to…" or Merge. Merge dialog: pick the target, show what will move, typed confirmation.
   - **Where:** `features/categories/components/`
@@ -430,6 +430,53 @@ it — all without touching code. Categories, tags and the media library are man
     Shooter") gives a merge or move target list; a merge target is any other category (the API refuses
     the source's own subcategories with `CATEGORY_CYCLE`). Browser tests make their categories with
     `createTestCategory` from `tests/support/categories.ts` and delete them after each test.
+  - **Plan change (while building):** shared pieces grew for this. `ConfirmDialog` takes `children` (the
+    fields the action needs) and `confirmDisabled`, and `fallbackFocusTo` for when the button that opened it
+    is gone; `RowAction.onSelect` receives that button (`opener`), so a row's own dialog can give focus back
+    to it; `PageHeader` takes `headingRef`, which makes the `h1` focusable. Only the merge asks for the
+    name typed, as conventions.md section 4 asks for merges; a delete is soft, and its games go to a
+    category the admin picks. `lib/parent-options.ts` became `lib/category-choices.ts`, with
+    `childCount` and `receivingOptions` beside the parent choices.
+  - **Built (2026-12-07):** `api/categories.api.ts` `deleteCategory(id, targetCategoryId)` (the target as the
+    query parameter, left out when `null`) and `mergeCategory(id, { targetCategoryId })`;
+    `api/categories.queries.ts` `useDeleteCategory` and `useMergeCategory` (the source's detail leaves the
+    cache, a merge puts the returned target there, and the tree loads again after success or refusal);
+    `components/receiving-category-select.tsx` (every other category by path, never the source or its
+    subcategories); `components/delete-category-dialog.tsx` (no games: a plain confirm; games: "Move its
+    games to" must be chosen; subcategories: the reason, no field and no confirm) and
+    `components/merge-category-dialog.tsx` (the target, then "3 games move to 'Shooter' (a game already
+    there is kept once). 'Puzzle' is deleted.", and the category's name typed). **Merge into another
+    category…** and **Delete…** close the row menu after a divider in the danger colour. The dialog reads
+    the category from the tree as loaded, so after a refusal (`CATEGORY_HAS_GAMES`,
+    `CATEGORY_HAS_CHILDREN`) the reason shows and the dialog follows the reloaded counts. Success toasts:
+    "Puzzle deleted; its games moved to Racing", "Puzzle merged into Shooter". Focus goes back to the row's
+    menu button on Cancel and to the page heading after a delete or merge.
+  - **Tests (built):** unit — `lib/category-choices.test.ts` 8 (2 more: direct subcategories counted; the
+    receiving categories never hold the source or its subcategories); `api/categories.api.test.ts` 6 (delete
+    with and without a target, merge). Component — `components/category-removal.test.tsx` 13: a plain delete
+    asks first, deletes, reloads the tree and toasts; a delete with games lists every other category by path
+    and confirms only once one is chosen, sending it; even one game asks; subcategories block the delete
+    (with and without games: no field, confirm off); the deleted category leaves the cache and focus goes to
+    the heading; a refused delete shows the API reason and the dialog follows the reloaded tree (now with
+    games, it asks where they go); Cancel gives focus back to the row menu; a merge shows what moves, needs
+    the target and the typed name, and merges; the target goes in the cache and the source leaves it; a
+    merge refused because of a new subcategory turns blocked; no games to move says so; subcategories block
+    a merge. `categories-screen.test.tsx` 12 (merge and delete last, in the danger colour);
+    `confirm-dialog.test.tsx` 10 (2 more: fields with `confirmDisabled`, also against a submitted form; the
+    fallback takes focus when the opener is gone); `data-table.test.tsx` (an action gets the menu button
+    it was chosen from). Admin total: 583 (`pnpm check`: 55 of 55 tasks); the changed test files pass three
+    shuffled runs. Playwright `tests/category-removal.spec.ts`, 3 tests on their own categories and games
+    made through the API (`tests/support/games.ts`): a merge with a game only in the source and one in both
+    leaves each game in the target once, as its primary category, and the source gone after a reload; a
+    delete with a game moves it to the chosen category; axe on the filled merge dialog. Three times each in
+    Chromium, Firefox and WebKit with the tree spec: 54 of 54 before the focus fallback; after it, the
+    removal spec three times in each: 27 of 27; the whole admin browser suite in Chromium: 124 of 124, with no
+    category or game left behind. Mutation check: 36 mutations (dialogs, select, row, screen, choices,
+    hooks, API calls, `ConfirmDialog`, `DataTable`, `PageHeader`); 25 of the first 33 caught at first. The
+    survivors (a single game not asking, the subcategory rule hidden behind the games rule in both
+    dialogs, merge not in the danger group, the cache left alone after delete and merge, a gone opener,
+    the opener not passed by `DataTable`) and one more (the receiving field shown despite subcategories)
+    are caught by the tests added for them: 36 of 36.
 
 - [ ] **P2-AD-08 — Tags**
   - **Do:** Build `/tags`: table with game counts, create and edit in a dialog, merge duplicates, delete.
@@ -437,6 +484,11 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** Phase 1 building blocks; backend tags endpoints.
   - **Done when:** tags can be created, renamed, merged and deleted.
   - **Tests:** component — four states, duplicate name error, merge confirmation.
+  - **Plan change (P2-AD-07):** the merge dialog can follow `components/merge-category-dialog.tsx`:
+    `ConfirmDialog` with the target select as `children`, `confirmDisabled` until one is chosen, typed
+    confirmation, `returnFocusTo` from `RowAction.onSelect(opener)` and `fallbackFocusTo` on the page
+    heading (`PageHeader` `headingRef`). Browser tests that need games make them with
+    `tests/support/games.ts`.
 
 ### Games list and creation
 
@@ -784,3 +836,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-07 | P2-AD-04 built: `RichTextField` on TipTap with the fixed toolbar, the link dialog and the media picker for images, and `RichTextViewer` on DOMPurify, both on the rich-text rules now shared with the API sanitiser in `@zappyo/validation` (AD-0010); `PanelConfigProvider` for the media base URL; Escape leaves the text for the toolbar. The link dialog accepts web, `mailto:` and site-path addresses (plan change). Notes added to P2-AD-06, P2-AD-12 and P2-AD-15 (use `RichTextField` and `RichTextViewer`). |
 | 2026-12-07 | P2-AD-05 built: the categories tree at `/categories` (`features/categories/`): reorder and nest by dragging, the keyboard or the row menu, each move saved at once (`PATCH` of the parent when it changes, then `PUT` of the order) and the tree reloaded after any failure; hide, show and feature from the row menu; Visible and Hidden looks in the status badge; Categories in the sidebar, the dashboard and the role matrix. Edit and New category moved to P2-AD-06, merge and delete to P2-AD-07 (plan change); notes added to both. |
 | 2026-12-07 | P2-AD-06 built: the category form at `/categories/new` and `/categories/[categoryId]` (name, slug, parent limited to where it fits, icon and banner, description, shown, featured; a taken slug on the slug field); Edit in the row menu and New category on the tree; `MediaFormField` and the conflict code in `conflictAsFieldError`; the API's category resource gains `icon` and `banner`. Browser tests now delete the categories they make (`tests/support/categories.ts`) and type into the editor with `typeInEditor`. Notes added to P2-AD-07 and P2-AD-13. |
+| 2026-12-07 | P2-AD-07 built: merge and delete from the categories tree's row menu, with the receiving category chosen in the dialog, typed confirmation for a merge, and the reason when subcategories block either; `ConfirmDialog` fields, `confirmDisabled` and `fallbackFocusTo`, the opener passed to `RowAction.onSelect`, `PageHeader` `headingRef`; `lib/category-choices.ts`; `tests/support/games.ts`. Note added to P2-AD-08. |

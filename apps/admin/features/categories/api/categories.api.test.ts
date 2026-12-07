@@ -5,8 +5,10 @@ import { sampleCategory } from '@/test/category-samples';
 
 import {
   createCategory,
+  deleteCategory,
   getCategory,
   listCategories,
+  mergeCategory,
   reorderCategories,
   updateCategory,
 } from './categories.api';
@@ -16,6 +18,7 @@ const client = vi.hoisted(() => ({
   send: vi.fn<
     (method: string, path: string, schema: z.ZodType, options: unknown) => Promise<unknown>
   >(),
+  sendWithoutData: vi.fn<(method: string, path: string, options: unknown) => Promise<void>>(),
 }));
 vi.mock('@/services/api-client', () => ({ apiClient: client }));
 
@@ -71,5 +74,23 @@ describe('the category calls', () => {
     const schema = client.send.mock.calls[0]?.[2];
     expect(schema?.safeParse([]).success).toBe(true);
     expect(schema?.safeParse({ data: [] }).success).toBe(false);
+  });
+
+  it('delete a category, sending the receiving category only when there is one', async () => {
+    await deleteCategory('a/b', null);
+    expect(client.sendWithoutData).toHaveBeenCalledWith('DELETE', '/categories/a%2Fb', {
+      query: { targetCategoryId: null },
+    });
+    await deleteCategory('a', 'b');
+    expect(client.sendWithoutData).toHaveBeenLastCalledWith('DELETE', '/categories/a', {
+      query: { targetCategoryId: 'b' },
+    });
+  });
+
+  it('merge a category into another and read back the target', async () => {
+    await mergeCategory('a/b', { targetCategoryId: 'c' });
+    expect(client.send).toHaveBeenCalledWith('POST', '/categories/a%2Fb/merge', expect.anything(), {
+      body: { targetCategoryId: 'c' },
+    });
   });
 });

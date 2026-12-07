@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState, type JSX } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -182,5 +182,107 @@ describe('ConfirmDialog', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More' }));
+  });
+
+  it('shows the fields the action needs, and confirms only once they allow it', async () => {
+    const onConfirm = vi.fn();
+    function WithTarget(): JSX.Element {
+      const [target, setTarget] = useState('');
+      return (
+        <ConfirmDialog
+          trigger={<Button>Delete</Button>}
+          title="Delete 'Action'?"
+          description="Its games move to the category you choose."
+          confirmLabel="Delete category"
+          tone="danger"
+          confirmDisabled={target === ''}
+          onConfirm={onConfirm}
+        >
+          <label>
+            Move its games to
+            <select
+              value={target}
+              onChange={(event) => {
+                setTarget(event.target.value);
+              }}
+            >
+              <option value="">Choose a category</option>
+              <option value="puzzle">Puzzle</option>
+            </select>
+          </label>
+        </ConfirmDialog>
+      );
+    }
+    render(<WithTarget />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const confirmButton = screen.getByRole('button', { name: 'Delete category' });
+    expect(confirmButton).toHaveProperty('disabled', true);
+    // Submitting the form (Enter) does not get past it either.
+    const form = confirmButton.closest('form');
+    expect(form).not.toBeNull();
+    if (form !== null) {
+      fireEvent.submit(form);
+    }
+    expect(onConfirm).not.toHaveBeenCalled();
+    await user.selectOptions(screen.getByLabelText('Move its games to'), 'Puzzle');
+    expect(confirmButton).toHaveProperty('disabled', false);
+    await user.click(confirmButton);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives focus to the fallback when the element to return to is gone', async () => {
+    function GoneOpener(): JSX.Element {
+      const [open, setOpen] = useState(false);
+      const [shown, setShown] = useState(true);
+      // Kept once drawn, as a screen keeps the menu button that opened a dialog.
+      const [row, setRow] = useState<HTMLButtonElement | null>(null);
+      const heading = useRef<HTMLHeadingElement>(null);
+      return (
+        <>
+          <h1 ref={heading} tabIndex={-1}>
+            Categories
+          </h1>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          {shown ? (
+            <button
+              ref={(element) => {
+                if (element !== null) {
+                  setRow(element);
+                }
+              }}
+              type="button"
+            >
+              Row menu
+            </button>
+          ) : null}
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            // A plain object, as a screen passes it: it keeps the element after its row is gone.
+            returnFocusTo={{ current: row }}
+            fallbackFocusTo={heading}
+            title="Delete 'Puzzle'?"
+            description="It is removed."
+            confirmLabel="Delete category"
+            onConfirm={() => {
+              setShown(false);
+            }}
+          />
+        </>
+      );
+    }
+    render(<GoneOpener />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: 'Delete category' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+    expect(screen.queryByRole('button', { name: 'Row menu' })).toBeNull();
+    // Not lost on the page: on the heading.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Categories' }));
   });
 });

@@ -2,6 +2,7 @@ import {
   AdminCategorySchema,
   type AdminCategory,
   type CreateCategoryBodySchema,
+  type MergeCategoryBody,
   type ReorderCategoriesBody,
   type UpdateCategoryBody,
 } from '@zappyo/validation';
@@ -54,4 +55,20 @@ export function updateCategory(
 /** `PUT /categories/order`: the children of one parent in their new order. Returns the whole tree. */
 export function reorderCategories(body: ReorderCategoriesBody): Promise<AdminCategory[]> {
   return apiClient.send('PUT', '/categories/order', CategoryTreeSchema, { body });
+}
+
+/**
+ * `DELETE /categories/:categoryId`: soft-deletes the category. One with games needs `targetCategoryId`,
+ * the category that receives them (`422 CATEGORY_HAS_GAMES` otherwise); one with subcategories is refused
+ * (`422 CATEGORY_HAS_CHILDREN`).
+ */
+export function deleteCategory(categoryId: string, targetCategoryId: string | null): Promise<void> {
+  return apiClient.sendWithoutData('DELETE', categoryPath(categoryId), {
+    query: { targetCategoryId },
+  });
+}
+
+/** `POST /categories/:categoryId/merge`: moves every game to the target, deletes the category, returns the target. */
+export function mergeCategory(categoryId: string, body: MergeCategoryBody): Promise<AdminCategory> {
+  return apiClient.send('POST', `${categoryPath(categoryId)}/merge`, AdminCategorySchema, { body });
 }

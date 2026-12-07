@@ -2,7 +2,7 @@
 
 import { CATEGORY_MAX_DEPTH, type AdminCategory } from '@zappyo/validation';
 import { FolderPlus, FolderTree } from 'lucide-react';
-import type { JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 
 import Link from 'next/link';
 
@@ -18,8 +18,29 @@ import { routes } from '@/lib/routes';
 import { useCategoryTree, useMoveCategory, useUpdateCategory } from '../api/categories.queries';
 
 import { CategoryRow } from './category-row';
+import { DeleteCategoryDialog, type CategoryDialogProps } from './delete-category-dialog';
+import { MergeCategoryDialog } from './merge-category-dialog';
 
 const NO_CATEGORIES: readonly AdminCategory[] = [];
+
+/** The open merge or delete dialog: which category, and the menu button that opened it. */
+type Removal = {
+  kind: 'merge' | 'delete';
+  categoryId: string;
+  opener: HTMLElement | null;
+};
+
+/** The merge or the delete dialog. */
+function RemovalDialog({
+  kind,
+  ...props
+}: CategoryDialogProps & { kind: Removal['kind'] }): JSX.Element {
+  return kind === 'merge' ? (
+    <MergeCategoryDialog {...props} />
+  ) : (
+    <DeleteCategoryDialog {...props} />
+  );
+}
 
 /** The link to the empty form, in the page header and in the empty state. */
 function NewCategoryLink({ size }: { size?: 'lg' }): JSX.Element {
@@ -49,13 +70,19 @@ function CategoryTreeSkeleton(): JSX.Element {
 /**
  * `/categories` (kyp/adminpanel/screens.md): the category tree, with New category and Edit. Drag a row, or use its menu, to reorder
  * and nest categories (up to `CATEGORY_MAX_DEPTH` levels); each move saves at once. The menu also shows or
- * hides a category and features it.
+ * hides a category, features it, merges it into another and deletes it.
  */
 export function CategoriesScreen(): JSX.Element {
   const tree = useCategoryTree();
   const categories = tree.data ?? NO_CATEGORIES;
   const saveMove = useMoveCategory(categories);
   const update = useUpdateCategory();
+  const [removal, setRemoval] = useState<Removal | null>(null);
+  // Focus goes to the heading after a delete or merge, as the row it came from is gone.
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Read from the tree as it is now: a refusal reloads it, with the counts someone else changed.
+  const removing =
+    removal === null ? undefined : categories.find((item) => item.id === removal.categoryId);
 
   function toggle(category: AdminCategory, change: 'isVisible' | 'isFeatured'): void {
     const value = !category[change];
@@ -86,6 +113,7 @@ export function CategoriesScreen(): JSX.Element {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Categories"
+        headingRef={heading}
         description="Drag a category, or use its menu, to change the order and to nest it under another (up to three levels). Each move saves at once."
         actions={<NewCategoryLink />}
       />
@@ -123,8 +151,26 @@ export function CategoriesScreen(): JSX.Element {
               onToggleFeatured={(item) => {
                 toggle(item, 'isFeatured');
               }}
+              onMerge={(item, opener) => {
+                setRemoval({ kind: 'merge', categoryId: item.id, opener });
+              }}
+              onDelete={(item, opener) => {
+                setRemoval({ kind: 'delete', categoryId: item.id, opener });
+              }}
             />
           )}
+        />
+      ) : null}
+      {removal !== null && removing !== undefined ? (
+        <RemovalDialog
+          kind={removal.kind}
+          category={removing}
+          tree={categories}
+          returnFocusTo={{ current: removal.opener }}
+          fallbackFocusTo={heading}
+          onClose={() => {
+            setRemoval(null);
+          }}
         />
       ) : null}
     </div>

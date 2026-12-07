@@ -158,7 +158,13 @@ Rules:
 5. Things that cannot be undone say so in the dialog: "This cannot be undone."
 6. If the API refuses (for example, a category still has games), show the reason and the way forward
    ("Move its 12 games to another category first"), not just "Error".
-7. Every destructive action is recorded in the audit log by the API. The UI does not need to do anything
+   When the action needs a choice (the category that receives the games), put the field inside the
+   `ConfirmDialog` (`children`) and keep the confirm button off with `confirmDisabled` until it is made, or
+   while something blocks the action (a category with subcategories says so and offers no confirm).
+7. Focus goes back to the button that opened the dialog. A dialog opened from a row menu gets that
+   button from `RowAction.onSelect(opener)` and passes it as `returnFocusTo`; when the action removed the
+   row, `fallbackFocusTo` takes focus instead (the page heading, through `PageHeader`'s `headingRef`).
+8. Every destructive action is recorded in the audit log by the API. The UI does not need to do anything
    extra, but it must send the reason when the API asks for one.
 
 ## 5. Permission gating

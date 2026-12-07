@@ -18,22 +18,36 @@ type CategoryRowProps = {
   onToggleVisible: (category: AdminCategory) => void;
   /** Features the category, or stops featuring it; the screen reports the result. */
   onToggleFeatured: (category: AdminCategory) => void;
+  /** Opens the merge dialog; `opener` is the row's menu button, for focus to come back to. */
+  onMerge: (category: AdminCategory, opener: HTMLElement | null) => void;
+  /** Opens the delete dialog. */
+  onDelete: (category: AdminCategory, opener: HTMLElement | null) => void;
 };
+
+/** "1 game", "12 games". */
+export function gamesText(count: number): string {
+  return `${count} ${count === 1 ? 'game' : 'games'}`;
+}
 
 /** "12 games", with the published count when some are not live: "12 games, 9 published". */
 export function gamesCountText({ gamesCount, allGamesCount }: AdminCategory): string {
-  const total = `${allGamesCount} ${allGamesCount === 1 ? 'game' : 'games'}`;
+  const total = gamesText(allGamesCount);
   return gamesCount === allGamesCount ? total : `${total}, ${gamesCount} published`;
 }
 
-/** The row menu's actions: edit, show or hide, feature, then the moves the tree allows from here. */
+/**
+ * The row menu's actions: edit, show or hide, feature, then the moves the tree allows from here, and last,
+ * after a divider, merge and delete.
+ */
 function categoryActions(
   category: AdminCategory,
   controls: SortableTreeItemControls,
   {
     onToggleVisible,
     onToggleFeatured,
-  }: Pick<CategoryRowProps, 'onToggleVisible' | 'onToggleFeatured'>,
+    onMerge,
+    onDelete,
+  }: Pick<CategoryRowProps, 'onToggleVisible' | 'onToggleFeatured' | 'onMerge' | 'onDelete'>,
 ): RowAction[] {
   const actions: RowAction[] = [
     { label: 'Edit', href: routes.category(category.id) },
@@ -61,6 +75,22 @@ function categoryActions(
       actions.push({ label, onSelect: move });
     }
   }
+  actions.push(
+    {
+      label: 'Merge into another category…',
+      destructive: true,
+      onSelect: (opener) => {
+        onMerge(category, opener);
+      },
+    },
+    {
+      label: 'Delete…',
+      destructive: true,
+      onSelect: (opener) => {
+        onDelete(category, opener);
+      },
+    },
+  );
   return actions;
 }
 
@@ -70,6 +100,8 @@ export function CategoryRow({
   controls,
   onToggleVisible,
   onToggleFeatured,
+  onMerge,
+  onDelete,
 }: CategoryRowProps): JSX.Element {
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
@@ -88,9 +120,14 @@ export function CategoryRow({
         <span className="text-body-sm text-mute tabular-nums">{gamesCountText(category)}</span>
         <RowActionsMenu
           rowLabel={category.name}
-          actions={categoryActions(category, controls, { onToggleVisible, onToggleFeatured })}
-          onRun={(action) => {
-            void action.onSelect?.();
+          actions={categoryActions(category, controls, {
+            onToggleVisible,
+            onToggleFeatured,
+            onMerge,
+            onDelete,
+          })}
+          onRun={(action, trigger) => {
+            void action.onSelect?.(trigger);
           }}
         />
       </div>

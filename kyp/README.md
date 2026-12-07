@@ -106,7 +106,9 @@ to build next. Code and `kyp` must always tell the same story.
 > `/categories/<id>`: name, slug (it follows the name until edited), parent (never itself or one of its own
 > subcategories, and only where three levels still fit), icon and banner from the media library, a
 > rich-text description, shown on the website and featured; a slug another category uses shows on the slug
-> field (P2-AD-06). Merge and delete come next.
+> field (P2-AD-06). A category is merged into another (its games move there; the admin types its name) or
+> deleted (its games move to the category the admin picks) from the tree's row menu; one with
+> subcategories says to move them first (P2-AD-07). Tags come next.
 
 ---
 

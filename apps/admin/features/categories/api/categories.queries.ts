@@ -14,8 +14,10 @@ import type { TreeMove } from '@/components/sortable';
 import {
   type NewCategoryBody,
   createCategory,
+  deleteCategory,
   getCategory,
   listCategories,
+  mergeCategory,
   reorderCategories,
   updateCategory,
 } from './categories.api';
@@ -135,4 +137,45 @@ export function useMoveCategory(
     },
     [categories, queryClient],
   );
+}
+
+/**
+ * Deletes a category, moving its games to `targetCategoryId` when it has some. Afterwards, or after a
+ * refusal (someone may have added games or subcategories meanwhile), the tree loads again.
+ */
+export function useDeleteCategory(): UseMutationResult<
+  void,
+  Error,
+  { categoryId: string; targetCategoryId: string | null }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, targetCategoryId }) => deleteCategory(categoryId, targetCategoryId),
+    onSuccess: (_nothing, { categoryId }) => {
+      queryClient.removeQueries({ queryKey: categoryKeys.detail(categoryId) });
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
+    },
+  });
+}
+
+/** Merges a category into another: its games move there and it is deleted. The tree loads again. */
+export function useMergeCategory(): UseMutationResult<
+  AdminCategory,
+  Error,
+  { categoryId: string; targetCategoryId: string }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, targetCategoryId }) =>
+      mergeCategory(categoryId, { targetCategoryId }),
+    onSuccess: (target, { categoryId }) => {
+      queryClient.removeQueries({ queryKey: categoryKeys.detail(categoryId) });
+      queryClient.setQueryData(categoryKeys.detail(target.id), target);
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
+    },
+  });
 }

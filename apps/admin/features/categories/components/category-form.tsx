@@ -34,7 +34,7 @@ import {
   useFetchLatestCategory,
   useUpdateCategory,
 } from '../api/categories.queries';
-import { parentOptions } from '../lib/parent-options';
+import { parentOptions } from '../lib/category-choices';
 
 /**
  * The fields of the form: the create body's, with the slug always filled in (it follows the name), and the

@@ -322,13 +322,15 @@ describe('selection and the bulk bar', () => {
 });
 
 describe('row actions and the keyboard', () => {
-  const remove = vi.fn<(id: string) => void>();
+  const remove = vi.fn<(id: string, opener: HTMLElement | null) => void>();
   const actions = (game: Game): RowAction[] => [
     { label: 'Open', href: `/games/${game.id}` },
     {
       label: 'Delete',
       destructive: true,
-      onSelect: () => remove(game.id),
+      onSelect: (opener) => {
+        remove(game.id, opener);
+      },
       confirm: {
         title: `Delete ${game.title}?`,
         description: 'This cannot be undone.',
@@ -355,7 +357,11 @@ describe('row actions and the keyboard', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Game 02?' });
     expect(remove).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Delete game' }));
-    expect(remove).toHaveBeenCalledWith('game-2');
+    // The action gets the menu button it came from, for a dialog of its own.
+    expect(remove).toHaveBeenCalledWith(
+      'game-2',
+      screen.getByRole('button', { name: 'Actions for Game 02' }),
+    );
     await waitFor(() => {
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Actions for Game 02' }),

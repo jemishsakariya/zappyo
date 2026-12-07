@@ -265,8 +265,16 @@ describe('the categories tree: moving categories', () => {
       'Hide',
       'Stop featuring',
       'Move down',
+      'Merge into another category…',
+      'Delete…',
     ]);
     expect(items[0]?.getAttribute('href')).toBe('/categories/action');
+    // Merge and delete come last, after a divider, in the danger colour.
+    expect(items.slice(-2).map((item) => item.classList.contains('text-danger'))).toEqual([
+      true,
+      true,
+    ]);
+    expect(items[3]?.classList.contains('text-danger')).toBe(false);
     await user.keyboard('{Escape}');
 
     await pickFromMenu(user, 'Racing', 'Move under the category above');

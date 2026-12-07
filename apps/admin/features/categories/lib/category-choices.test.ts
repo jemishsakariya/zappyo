@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { sampleCategory } from '@/test/category-samples';
 
-import { categoryPath, parentOptions, subtreeIds, subtreeLevels } from './parent-options';
+import {
+  categoryPath,
+  childCount,
+  parentOptions,
+  receivingOptions,
+  subtreeIds,
+  subtreeLevels,
+} from './category-choices';
 
 /**
  * Action (Shooter (Sniper), Platform), Puzzle, Racing (Cars). Sniper is on the third and last level.
@@ -67,5 +74,31 @@ describe('parentOptions', () => {
     expect(values('action')).toEqual([]);
     // A category without subcategories goes anywhere above the last level, but not under itself.
     expect(values('cars')).toEqual(['action', 'shooter', 'platform', 'puzzle', 'racing']);
+  });
+});
+
+describe('the categories that can take over the games', () => {
+  it('counts only the subcategories directly under a category', () => {
+    expect(childCount(TREE, 'action')).toBe(2);
+    expect(childCount(TREE, 'shooter')).toBe(1);
+    expect(childCount(TREE, 'puzzle')).toBe(0);
+  });
+
+  it('offers every other category at any level, never the category or its subcategories', () => {
+    expect(receivingOptions(TREE, 'puzzle')).toEqual([
+      { value: 'action', label: 'Action' },
+      { value: 'shooter', label: 'Action / Shooter' },
+      { value: 'sniper', label: 'Action / Shooter / Sniper' },
+      { value: 'platform', label: 'Action / Platform' },
+      { value: 'racing', label: 'Racing' },
+      { value: 'cars', label: 'Racing / Cars' },
+    ]);
+    expect(receivingOptions(TREE, 'shooter').map((option) => option.value)).toEqual([
+      'action',
+      'platform',
+      'puzzle',
+      'racing',
+      'cars',
+    ]);
   });
 });

@@ -180,7 +180,7 @@ features/categories/
 │   ├── categories.columns.tsx      Column definitions
 │   ├── category-form.tsx           Create and edit form
 │   ├── category-form-screen.tsx    The create/edit screen
-│   └── merge-categories-dialog.tsx Feature-specific dialogs
+│   └── merge-category-dialog.tsx   Feature-specific dialogs
 ├── hooks/                          Feature-only hooks (optional)
 ├── lib/                            Feature-only pure helpers, tested on their own (optional)
 ├── categories.constants.ts         Feature-only constants (optional)

@@ -1,0 +1,75 @@
+/**
+ * Games in browser tests: creating a draft game through the API as the signed-in admin, putting it in
+ * categories, reading it back, and moving it to the bin after the test
+ * (`test.afterEach(deleteTestGames)`, declared before `deleteTestCategories`: a category with games
+ * cannot be deleted without a target).
+ */
+import { expect, type Page } from '@playwright/test';
+import { z } from 'zod';
+
+import { csrfToken } from './categories';
+import { ADMIN_TEST_ORIGIN } from './test-servers';
+
+const GameSchema = z.object({
+  data: z.object({
+    id: z.string(),
+    updatedAt: z.string(),
+    primaryCategoryId: z.string().nullable(),
+    categories: z.array(z.object({ id: z.string(), name: z.string() })),
+  }),
+});
+
+export type TestGame = z.infer<typeof GameSchema>['data'];
+
+/** The ids of the games each page's test made, to move to the bin when the test ends. */
+const madeBy = new WeakMap<Page, Set<string>>();
+
+/** Creates a draft game and puts it in these categories, the first one primary. */
+export async function createTestGame(
+  page: Page,
+  title: string,
+  categoryIds: readonly string[],
+): Promise<TestGame> {
+  const headers = { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) };
+  const created = await page.request.post('/api/v1/admin/games', {
+    headers,
+    data: { title, integrationMethod: 'ZIP_UPLOAD' },
+  });
+  expect(created.status()).toBe(201);
+  const game = GameSchema.parse(await created.json()).data;
+  const ids = madeBy.get(page) ?? new Set<string>();
+  ids.add(game.id);
+  madeBy.set(page, ids);
+
+  const changed = await page.request.patch(`/api/v1/admin/games/${game.id}`, {
+    headers,
+    data: {
+      categoryIds,
+      primaryCategoryId: categoryIds[0] ?? null,
+      updatedAt: game.updatedAt,
+    },
+  });
+  expect(changed.status()).toBe(200);
+  return GameSchema.parse(await changed.json()).data;
+}
+
+/** Reads a game as the admin panel sees it. */
+export async function readTestGame(page: Page, gameId: string): Promise<TestGame> {
+  const response = await page.request.get(`/api/v1/admin/games/${gameId}`);
+  expect(response.status()).toBe(200);
+  return GameSchema.parse(await response.json()).data;
+}
+
+/** Moves the games the test made to the bin. */
+export async function deleteTestGames({ page }: { page: Page }): Promise<void> {
+  const ids = madeBy.get(page);
+  if (ids === undefined || ids.size === 0) {
+    return;
+  }
+  const headers = { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) };
+  for (const id of [...ids]) {
+    const response = await page.request.delete(`/api/v1/admin/games/${id}`, { headers });
+    expect([204, 404], `moving game ${id} to the bin`).toContain(response.status());
+    ids.delete(id);
+  }
+}

@@ -3,8 +3,9 @@ import { CATEGORY_MAX_DEPTH, type AdminCategory } from '@zappyo/validation';
 import type { FieldOption } from '@/components/form';
 
 /*
- * The parents the category form offers (kyp/adminpanel/screens.md, category form). The API refuses the
- * rest too (`CATEGORY_CYCLE`, `CATEGORY_TOO_DEEP`); the form does not offer them at all.
+ * The categories a choice may offer (kyp/adminpanel/screens.md): the parents in the category form, and the
+ * categories that can take over another's games on delete or merge. The API refuses the rest too
+ * (`CATEGORY_CYCLE`, `CATEGORY_TOO_DEEP`); the panel does not offer them at all.
  */
 
 type TreeCategory = Pick<AdminCategory, 'id' | 'name' | 'parentId' | 'depth'>;
@@ -60,5 +61,21 @@ export function parentOptions(
   return tree
     .filter((category) => !excluded.has(category.id))
     .filter((category) => category.depth + levels <= CATEGORY_MAX_DEPTH)
+    .map((category) => ({ value: category.id, label: categoryPath(tree, category.id) }));
+}
+
+/** How many subcategories sit directly under the category. */
+export function childCount(tree: readonly TreeCategory[], categoryId: string): number {
+  return tree.filter((category) => category.parentId === categoryId).length;
+}
+
+/**
+ * The categories that can receive another's games (on delete or merge), in tree order and by path: any
+ * category except it and its own subcategories, at any level.
+ */
+export function receivingOptions(tree: readonly TreeCategory[], sourceId: string): FieldOption[] {
+  const excluded = subtreeIds(tree, sourceId);
+  return tree
+    .filter((category) => !excluded.has(category.id))
     .map((category) => ({ value: category.id, label: categoryPath(tree, category.id) }));
 }

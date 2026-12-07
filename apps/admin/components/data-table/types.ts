@@ -44,8 +44,11 @@ export type RowAction = {
   label: string;
   /** A link (`Open`), or … */
   href?: string;
-  /** … an action. A rejected promise shows its reason in the confirm dialog or as an error toast. */
-  onSelect?: () => Promise<void> | void;
+  /**
+   * … an action. A rejected promise shows its reason in the confirm dialog or as an error toast. It gets
+   * the menu button it was chosen from, for a dialog of its own to give focus back to.
+   */
+  onSelect?: (opener: HTMLElement | null) => Promise<void> | void;
   /** Destructive actions sit at the bottom, after a divider, in the danger colour. */
   destructive?: boolean;
   /** Ask first. Destructive actions should always ask. */
