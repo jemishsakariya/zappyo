@@ -7,6 +7,7 @@ import { DEFAULT_RUNTIME_CONFIG } from '@zappyo/validation';
 import { sampleAdminGame, sampleGame } from '@/test/game-samples';
 
 import {
+  changeGameStatus,
   createGame,
   findGameSlugs,
   getGame,
@@ -17,6 +18,8 @@ import {
   orderGames,
   runBulkGames,
   putExternalSource,
+  scheduleGame,
+  setGameDisabled,
   putGameMedia,
   putRuntimeConfig,
   updateGame,
@@ -240,5 +243,46 @@ describe('the game calls', () => {
       expect.anything(),
       { body },
     );
+  });
+
+  it.each(['submit-for-review', 'publish', 'cancel-schedule', 'unpublish', 'archive'] as const)(
+    'changes the status with %s, reading the whole game back',
+    async (change) => {
+      client.send.mockResolvedValueOnce(sampleAdminGame());
+      await changeGameStatus('a/b', change);
+      expect(client.send).toHaveBeenLastCalledWith(
+        'POST',
+        `/games/a%2Fb/${change}`,
+        expect.anything(),
+        {},
+      );
+      const schema = client.send.mock.calls[0]?.[2];
+      expect(schema?.safeParse(sampleAdminGame()).success).toBe(true);
+    },
+  );
+
+  it('schedules with the time, and switches the game off and on with the reason', async () => {
+    await scheduleGame(ID, '2030-01-02T10:00:00.000Z');
+    expect(client.send).toHaveBeenLastCalledWith(
+      'POST',
+      `/games/${ID}/schedule`,
+      expect.anything(),
+      {
+        body: { publishAt: '2030-01-02T10:00:00.000Z' },
+      },
+    );
+    await setGameDisabled(ID, true, 'Broken on phones');
+    expect(client.send).toHaveBeenLastCalledWith(
+      'POST',
+      `/games/${ID}/disable`,
+      expect.anything(),
+      {
+        body: { reason: 'Broken on phones' },
+      },
+    );
+    await setGameDisabled(ID, false, 'Fixed');
+    expect(client.send).toHaveBeenLastCalledWith('POST', `/games/${ID}/enable`, expect.anything(), {
+      body: { reason: 'Fixed' },
+    });
   });
 });

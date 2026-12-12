@@ -112,3 +112,94 @@ export async function deleteTestGames({ page }: { page: Page }): Promise<void> {
     ids.delete(id);
   }
 }
+
+/** Runs one statement on the test database. */
+async function runSql(sql: string, values: readonly unknown[]): Promise<number> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    return (await client.query(sql, [...values])).rowCount ?? 0;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Gives a draft test game (made with a primary category) every publish requirement but something to play,
+ * through the API as the admin: the descriptions, the licence and its confirmation, the devices, the player
+ * settings saved once, and `imageId` as icon and thumbnail. `external` also switches it to an external
+ * address, marked as checked straight in PostgreSQL so no outside site is asked.
+ */
+export async function fillPublishRequirements(
+  page: Page,
+  gameId: string,
+  imageId: string,
+  { external }: { external: boolean },
+): Promise<void> {
+  const headers = { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) };
+  const loaded = await readTestGame(page, gameId);
+  const fields = await page.request.patch(`/api/v1/admin/games/${gameId}`, {
+    headers,
+    data: {
+      shortDescription: 'A short race around the block.',
+      longDescriptionHtml: '<p>Race the clock around the block.</p>',
+      licenseInfo: 'Made for the tests of this project.',
+      isLicenseConfirmed: true,
+      supportedDevices: ['DESKTOP', 'PHONE'],
+      ...(external ? { integrationMethod: 'EXTERNAL_URL' } : {}),
+      updatedAt: loaded.updatedAt,
+    },
+  });
+  expect(fields.status()).toBe(200);
+  const afterFields = GameSchema.parse(await fields.json()).data;
+
+  const media = await page.request.put(`/api/v1/admin/games/${gameId}/media`, {
+    headers,
+    data: {
+      updatedAt: afterFields.updatedAt,
+      items: [
+        { role: 'ICON', mediaAssetId: imageId },
+        { role: 'THUMBNAIL', mediaAssetId: imageId },
+      ],
+    },
+  });
+  expect(media.status()).toBe(200);
+
+  const config = await page.request.get(`/api/v1/admin/games/${gameId}/runtime-config`);
+  expect(config.status()).toBe(200);
+  const saved = await page.request.put(`/api/v1/admin/games/${gameId}/runtime-config`, {
+    headers,
+    data: z.object({ data: z.record(z.string(), z.unknown()) }).parse(await config.json()).data,
+  });
+  expect(saved.status()).toBe(200);
+
+  if (external) {
+    expect(
+      await runSql(
+        `update games
+            set external_url = 'https://games.example.test/ready/', external_check_status = 'VALID',
+                external_checked_at = now()
+          where id = $1`,
+        [gameId],
+      ),
+    ).toBe(1);
+  }
+}
+
+/** What `GET …/publish-check` says the game still misses. */
+export async function missingForPublish(page: Page, gameId: string): Promise<string[]> {
+  const check = await page.request.get(`/api/v1/admin/games/${gameId}/publish-check`);
+  expect(check.status()).toBe(200);
+  return z.object({ data: z.object({ missing: z.array(z.string()) }) }).parse(await check.json())
+    .data.missing;
+}
+
+/** A draft test game that meets every publish requirement, playing a checked external address. */
+export async function makeTestGameReady(
+  page: Page,
+  gameId: string,
+  imageId: string,
+): Promise<void> {
+  await fillPublishRequirements(page, gameId, imageId, { external: true });
+  expect(await missingForPublish(page, gameId)).toEqual([]);
+}

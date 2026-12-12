@@ -54,7 +54,9 @@ apps/admin/
 │   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu,
 │   │                               sign-out and My account (api/, components/, hooks/, lib/)
 │   ├── dashboard/
-│   ├── games/
+│   ├── games/                      The game table, create form, editor shell and tabs; the Publication tab
+│   │                               (P2-AD-21: publish-checklist, status-actions, schedule-dialog,
+│   │                               lib/publication.ts)
 │   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)
 │   │                               and private preview (P2-AD-19: BuildPreview, GamePreviewFrame);
 │   │                               activate, roll back, delete (P2-AD-20: lib/build-actions.ts)

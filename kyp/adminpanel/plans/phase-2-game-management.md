@@ -1340,7 +1340,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### Publication
 
-- [ ] **P2-AD-21 — Publish checklist and status actions**
+- [x] **P2-AD-21 — Publish checklist and status actions** — Built (2026-12-12)
   - **Do:** Build the Publication tab: checklist with links to the tab that fixes each line; actions Publish,
     Schedule (date-time in local time with zone shown), Cancel schedule, Send for review, Hide, Archive, each
     with the confirm text from [../game-management-flow.md](../game-management-flow.md). Handle
@@ -1370,6 +1370,48 @@ it — all without touching code. Categories, tags and the media library are man
     (published, not in the bin; `WEB_ORIGIN` as `webOrigin` in `PanelConfig`). Each checklist line links to
     `routes.gameTab(id, requirementTab(key, game.integrationMethod))`, and `usePublishCheck(id)` is the
     query to refresh. Every action answers the whole game: put it in `gameKeys.detail(id)`.
+  - **Plan change (built):**
+    - The tab opens with `games.view` (as every editor tab) and shows the checklist to every viewer; each
+      action asks its own permission, and with none the tab says which is missing. The flow doc's
+      "Needs: `games.publish`" for Step 6 now says so.
+    - The recommended hints are how to play, controls and a screenshot; the meta title and description
+      join them with the SEO tab (Phase 4), as the game has no meta fields yet.
+    - A `422` or `409` closes the dialog and is said above the checklist (`role="alert"`): the `422`'s
+      `details` go into the cached publish check and mark its lines until the next action that goes
+      through; a `409` reads the game again and uses the API's words when the game was disabled
+      meanwhile. Any other failure stays in the dialog.
+    - Schedule checks for a future time before sending (the API checks again); on a scheduled game it is
+      titled "Change when … is published?" and starts from the chosen time.
+    - Featured toggle and homepage placement stay for Phase 3; duplicate and delete come with P2-AD-22. On
+      the games list, Hide and Archive remain bulk actions (P2-AD-09) and the row menu stays Open.
+    - End-to-end scenarios 7 (publish) and 11 (hide, the admin half) are built with this step, as 9 and 10
+      were with P2-AD-20; the admin helper `makeTestGameReady` gives a game every requirement through the
+      API, with an external address marked checked in PostgreSQL.
+  - **Built (2026-12-12):** `changeGameStatus`, `scheduleGame`, `setGameDisabled` and `useGamePublication`;
+    `lib/publication.ts` (`checklistLines`, `recommendedHints`, `offeredActions`, `permissionOf`,
+    `goLiveBlockedReason`, the confirm texts, labels, toasts and `statusLine`); `PublishChecklist`,
+    `StatusActions` (with the reason dialog for Disable and Enable), `ScheduleDialog` and
+    `GamePublicationTab`; the page `[gameId]/publication/page.tsx` (`games.view`), `publication` in
+    `BUILT_TABS`. Browser helpers `fillPublishRequirements`, `missingForPublish` and `makeTestGameReady`
+    (`apps/admin/tests/support/games.ts`), `tests/e2e/fixtures/publication.ts`, scenarios 7 and 11; the
+    Publication route in the role matrix.
+  - **Tests (built):** unit `publication.test.ts` 18 (the seven lines and their tabs, an external game's
+    line, refused lines, the hints, the actions from each status, Enable for a disabled game, nothing in the
+    bin, Send for review with `games.edit` alone, the blocked reasons, the confirm texts, the status line);
+    the API calls 6 (each status change, schedule, the switch both ways); the tab 24 (missing lines linked
+    and Publish off with its reason, the hints, a failed checklist, the actions for four statuses and two permission sets and the bin, Publish updating
+    the header, four more actions with their dialogs, a `422` marking its line with its link kept, then
+    cleared by the next action, a `409` read again, a `409` for a disabled game, a `503` kept in the dialog,
+    the future-time rule, Schedule sending the ISO time and its toast, moving a scheduled time, Disable with
+    a required reason, Enable); the editor shell, tab and page tests updated. Admin 1108 → 1158; `pnpm
+    check` 55/55; the games, app and feedback tests three times in shuffled order, 308 passed each time.
+    Browser `game-publication.spec.ts` (3: a new game's checklist with axe and a link to the Media tab;
+    a ready game through Publish, Hide, Schedule, Cancel schedule, Disable, Enable and Archive with axe on
+    each kind of dialog; a game that stopped being ready refused by the server with the line marked) passes
+    in Chromium, Firefox and WebKit (9 of 9); the role matrix passes; `game-editor.spec.ts` now counts six
+    tabs, and the full Chromium suite passes (171). End-to-end scenarios 7 and 11 pass on
+    the five projects (10 of 10), and the whole scenario suite passes (65 of 65). Mutation: 32 changes; 30 caught at first, and the two that lived (the
+    mark kept after a later success, the Fix link hidden on a marked line) now have tests, so 32 of 32.
 
 - [ ] **P2-AD-22 — Duplicate, trash and restore**
   - **Do:** Duplicate (new draft without builds). Soft delete with Undo toast. `/games/trash` with Restore and
@@ -1579,3 +1621,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-18 built: the version history on the Builds tab (`BuildHistoryTable`: version with the Active tag and note, status or Files deleted, size, uploaded by, date, Open; the page in the URL; read again while a build on it is on its way), the status panel reading the newest build alone, and the live-game note on the upload. Preview, Activate and Delete move to P2-AD-19 and P2-AD-20 with their tests (plan change). |
 | 2026-12-12 | P2-AD-19 built: the private preview at `/games/[gameId]/builds/[buildId]/preview` (`BuildPreview`, `GamePreviewFrame` on the shared player, the address renewed a minute before it ends, three widths, Reload, Fullscreen, Player events), Preview on the ready card and in the row menu, the game hosts in `frame-src` on that route only, and the screen always loaded in full (AD-0011). Plan changes: `*.GAME_DOMAIN` as the CSP source, `commonGamePlay` moved to `@zappyo/validation`, a draft with no devices previewed on all, no phone-landscape width. Scenario 5 now covers the panel's own screen. |
 | 2026-12-12 | P2-AD-20 built: Activate (a newer version or a rollback, worded as such) and Delete (files only) in the version history's row menu with confirm dialogs; the Active tag moves at once and the game's Active build line follows; an activation by another admin in the meantime is named; a `503` on delete keeps the dialog to try again. The end-to-end config starts the worker; scenarios 9 and 10 added. |
+| 2026-12-12 | P2-AD-21 built: the Publication tab with the publish checklist (each missing line linked to its tab, recommended hints), only the status changes the status and permissions allow, Publish and Schedule off until ready and enabled, Schedule in the admin's time zone, the emergency Disable and Enable with a reason; a `422` marks the missing lines, a `409` reads the game again. End-to-end scenarios 7 and 11 added; `makeTestGameReady` for browser tests. |

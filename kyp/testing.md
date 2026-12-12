@@ -117,7 +117,10 @@ for `*.games.localhost` to that container with their own Host header (scenario 5
 the config also starts the worker (status port 4102), so a scenario can upload a real build through the
 admin panel and wait for it to be processed; `tests/e2e/fixtures/game-builds.ts` holds the build helpers
 (upload a ready version, Activate from the history, mark a game published in PostgreSQL, the build the
-public game resource plays). Scenarios 9 and 10 use them. `pnpm test:e2e` runs every project; CI runs them
+public game resource plays). Scenarios 9 and 10 use them. Since P2-AD-21, `tests/e2e/fixtures/publication.ts`
+gives a game every publish requirement through the API (`fillPublishRequirements` and `makeTestGameReady`
+from the admin helpers), runs the Publication tab's actions and reads the public game resource's status;
+scenarios 7 (publish a game with a real build) and 11 (hide, publish again, archive; the admin half) use it. `pnpm test:e2e` runs every project; CI runs them
 on every pull request.
 
 ## 7. Other kinds of checks

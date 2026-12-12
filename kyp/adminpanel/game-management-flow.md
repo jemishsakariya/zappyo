@@ -309,7 +309,8 @@ one does not make the other stale.
 
 ## Step 6 — The publish checklist
 
-**Screen:** `/games/[gameId]/publication` · **Needs:** `games.publish`
+**Screen:** `/games/[gameId]/publication` · **Needs:** `games.view` to see the checklist; each action its own
+permission (Step 7)
 
 The Publication tab shows a checklist. Each line is green when satisfied or links to the tab that fixes it.
 **Publish stays disabled until every required line is green.** The API checks the same rules again and
@@ -327,6 +328,14 @@ answers `422 GAME_NOT_READY` with the missing items if the UI and the server eve
 
 Recommended, shown as amber hints, not blocking: how to play, controls, at least one screenshot, meta title
 and description.
+
+**Built (P2-AD-21).** The lines come from `GET …/publish-check` (`lib/publication.ts`, `checklistLines`); a
+missing line says "Missing" and links "Fix on the Media tab" (the tab of `requirementTab`), a met one says
+"Done". For an external game the build line reads "A game address that passed the check" and links to Game
+configuration. The recommended hints are how to play, controls and a screenshot, each with an "Add on the …
+tab" link; the meta title and description join them with the SEO tab (Phase 4). Publish and Schedule are
+disabled with the reason under them ("Complete every required line of the checklist first.") while the
+check is loading, failed or not ready.
 
 ## Step 7 — Publish
 
@@ -349,6 +358,20 @@ Which actions the API allows from each status is the table in
 [../backend/game-pipeline.md](../backend/game-pipeline.md) section 11, "Status changes". A scheduled game
 whose time comes while something required is missing, or while it is disabled, goes back to `DRAFT`; the
 audit log says why.
+
+**Built (P2-AD-21).** The tab offers only the actions the status table allows and the admin may take, in
+this order: Publish, Schedule, Cancel schedule, Send for review (`games.edit`), Hide, Archive, then Disable
+or Enable (`games.publish` for all but Send for review); a game in the bin gets none, and the tab says why
+when there is none. A status line says where the game stands ("Scheduled: it will be published on …",
+"Published: visible to everyone. First published on …"). **Schedule** asks for the date and time in a
+`datetime-local` field with "Your time zone: …" under it, refuses a time that is not in the future before
+sending, and on a scheduled game is titled "Change when 'Car Racing' is published?" starting from the
+chosen time; the toast says "Publish scheduled for …". Each action answers the whole game, which replaces
+the cached one, so the header's status and View on site follow. A `422` closes the dialog, puts the
+`details` in the checklist, marks the lines it named and says "Publishing was refused: the game is not
+ready. The lines marked below are missing."; a `409` reads the game again and says the sentence above, or
+the API's own words when the game was disabled meanwhile (Publish is then off and **Enable** offered). Any
+other failure stays in the dialog to try again.
 
 ## Step 8 — Upload a new version
 
@@ -436,6 +459,14 @@ the files of version 2 again?", for that case.
 | **Duplicate** | `games.create` | A new `DRAFT` copy of the details, without builds. | No confirm needed. |
 
 After Hide or Archive, the public page for the game answers "not found", and the sitemap no longer lists it.
+
+**Built (P2-AD-21).** Hide and Archive are on the Publication tab with the texts above (Hide adds "You can
+publish it again later.", Archive is in the danger colour); on the games list they are bulk actions
+(P2-AD-09), and the row menu stays Open. The emergency switch sits with them: **Disable** ("Disable 'Car
+Racing' now?", the danger colour) and **Enable** ("Enable 'Car Racing' again?") each ask for a reason, which
+goes to the audit log; the header says "Disabled" beside the status. Scenario 11 checks that the public game
+resource answers `404` at once after Hide and Archive. Delete, Delete forever and Duplicate come with
+P2-AD-22.
 
 ## What the admin never has to do
 

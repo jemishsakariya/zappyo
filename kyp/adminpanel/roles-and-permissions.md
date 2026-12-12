@@ -31,9 +31,9 @@ permission again on the server.
 | `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2; the Phase 1 welcome page opens for every signed-in admin, as sign-in lands there) | — |
 | `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
 | `games.create` | — | `/games/new` | New game, Duplicate, Convert submission to draft (with `submissions.review`) |
-| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; SEO tab save (also allowed by `seo.manage`) |
+| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; Send for review (P2-AD-21, the API's rule); SEO tab save (also allowed by `seo.manage`) |
 | `games.delete` | — | `/games/trash` | Move to Trash, Restore, Delete forever, bulk delete |
-| `games.publish` | — | — | Publish, Schedule, Send for review, Hide, Archive, featured toggle, homepage placement, "Hide game" in the reports inbox, bulk publish and hide |
+| `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, featured toggle, homepage placement, "Hide game" in the reports inbox, bulk publish and hide |
 | `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
 | `builds.upload` | — | — | Upload ZIP or folder, Pause/Resume/Cancel, Retry a failed build or job |
 | `builds.activate` | — | — | Activate a build (publish a version or roll back) |
@@ -76,6 +76,9 @@ Notes:
   makes no tag request. Every other tag route still needs `tags.manage` (P2-AD-12).
 - The game table's **bulk actions** show only those the admin may do: publish, hide and archive with
   `games.publish`, delete with `games.delete`; **Change the order** needs `games.edit` (P2-AD-09).
+- The **Publication tab** opens with `games.view` and shows the checklist to every viewer. Its actions show
+  only with their permission: Send for review with `games.edit`, every other status change and the
+  disable switch with `games.publish`; with neither, the tab says so (P2-AD-21).
 - Screens that mix reading and changing (the game editor) open with the view permission and show fields
   read-only when the edit permission is missing.
 

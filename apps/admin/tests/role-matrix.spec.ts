@@ -90,6 +90,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: `/games/${UNKNOWN_ID}/basic`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/media`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/configuration`, allowed: GAME_VIEWERS },
+  { route: `/games/${UNKNOWN_ID}/publication`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/builds`, allowed: GAME_VIEWERS },
 ];
 

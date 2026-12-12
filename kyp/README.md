@@ -155,8 +155,12 @@ to build next. Code and `kyp` must always tell the same story.
 > list. It is the only admin screen allowed to frame the game hosts, so it always loads in full (P2-AD-19,
 > AD-0011). From the history's menu a version is made live, an older one with a rollback warning, and an
 > inactive version's files are deleted while it stays listed; the Active tag moves at once, and an
-> activation by another admin in the meantime is named (P2-AD-20). The publication checklist and status
-> actions come next (P2-AD-21).
+> activation by another admin in the meantime is named (P2-AD-20). The Publication tab shows the publish
+> checklist, each missing line linked to the tab that fixes it, and only the status changes the game's
+> status allows: Publish and Schedule (in the admin's time zone) stay off until every line is done, then
+> Cancel schedule, Send for review, Hide, Archive and the emergency Disable and Enable with a reason; a
+> publish the server refuses marks the missing lines (P2-AD-21). Duplicate, trash and restore come next
+> (P2-AD-22).
 
 ---
 

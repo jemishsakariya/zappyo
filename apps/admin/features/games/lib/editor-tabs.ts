@@ -24,6 +24,7 @@ export const BUILT_TABS: ReadonlySet<GameEditorTab> = new Set<GameEditorTab>([
   'media',
   'configuration',
   'content',
+  'publication',
   'builds',
 ]);
 

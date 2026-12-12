@@ -150,3 +150,41 @@ export function putExternalSource(
     body,
   });
 }
+
+/** The status changes that take no body (kyp/backend/game-pipeline.md section 11, "Status changes"). */
+export type GameStatusChange =
+  'submit-for-review' | 'publish' | 'cancel-schedule' | 'unpublish' | 'archive';
+
+/**
+ * `POST /games/{id}/{change}`: Send for review (`games.edit`), Publish, Cancel schedule, Hide (`unpublish`)
+ * and Archive (`games.publish`). Answers the whole game. A change the status does not allow is
+ * `409 INVALID_STATE_TRANSITION`; a publish of a game that misses something is `422 GAME_NOT_READY` with
+ * the publish check in `details`.
+ */
+export function changeGameStatus(gameId: string, change: GameStatusChange): Promise<AdminGame> {
+  return apiClient.send('POST', `${gamePath(gameId)}/${change}`, AdminGameSchema, {});
+}
+
+/** `POST /games/{id}/schedule` (`games.publish`): publish at a time in the future, or move that time. */
+export function scheduleGame(gameId: string, publishAt: string): Promise<AdminGame> {
+  return apiClient.send('POST', `${gamePath(gameId)}/schedule`, AdminGameSchema, {
+    body: { publishAt },
+  });
+}
+
+/**
+ * `POST /games/{id}/disable` or `…/enable` (`games.publish`): the emergency switch, with the reason for the
+ * audit log. Answers the whole game.
+ */
+export function setGameDisabled(
+  gameId: string,
+  isDisabled: boolean,
+  reason: string,
+): Promise<AdminGame> {
+  return apiClient.send(
+    'POST',
+    `${gamePath(gameId)}/${isDisabled ? 'disable' : 'enable'}`,
+    AdminGameSchema,
+    { body: { reason } },
+  );
+}

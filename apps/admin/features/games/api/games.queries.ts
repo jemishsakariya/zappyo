@@ -28,6 +28,7 @@ import {
 import type { ListResult } from '@/services/api-client';
 
 import {
+  changeGameStatus,
   createGame,
   getGame,
   getPublishCheck,
@@ -39,7 +40,10 @@ import {
   putGameMedia,
   putRuntimeConfig,
   runBulkGames,
+  scheduleGame,
+  setGameDisabled,
   updateGame,
+  type GameStatusChange,
 } from './games.api';
 
 /** Cache keys of the games (kyp/adminpanel/conventions.md section 1). */
@@ -231,5 +235,37 @@ export function useCheckExternalUrl(): UseMutationResult<
         queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
       ]);
     },
+  });
+}
+
+/** One action of the Publication tab, with what it sends. */
+export type PublicationRequest =
+  | { action: GameStatusChange }
+  | { action: 'schedule'; publishAt: string }
+  | { action: 'disable' | 'enable'; reason: string };
+
+function runPublication(gameId: string, request: PublicationRequest): Promise<AdminGame> {
+  switch (request.action) {
+    case 'schedule':
+      return scheduleGame(gameId, request.publishAt);
+    case 'disable':
+    case 'enable':
+      return setGameDisabled(gameId, request.action === 'disable', request.reason);
+    default:
+      return changeGameStatus(gameId, request.action);
+  }
+}
+
+/**
+ * A status change or the disable switch. Each answers the whole game: it replaces the cached one (the
+ * header's status follows), and the checklist and the game lists load again.
+ */
+export function useGamePublication(
+  gameId: string,
+): UseMutationResult<AdminGame, Error, PublicationRequest> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request) => runPublication(gameId, request),
+    onSuccess: (saved) => showSavedGame(queryClient, saved),
   });
 }
