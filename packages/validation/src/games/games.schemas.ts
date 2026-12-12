@@ -77,6 +77,8 @@ export const ActiveBuildRefSchema = z.object({
   id: IdSchema,
   versionNumber: z.number().int().min(1),
   entryPoint: z.string().nullable(),
+  /** What the engine detectors found in this build; the game's `gameType` is it unless overridden. */
+  detectedGameType: GameTypeSchema.nullable(),
   activatedAt: z.iso.datetime().nullable(),
 });
 
@@ -216,7 +218,10 @@ export const UpdateGameBodySchema = z
     additionalContentHtml: GameHtmlSchema.optional(),
     controls: GameControlsSchema.optional(),
     integrationMethod: IntegrationMethodSchema.optional(),
-    /** The engine as the admin sets it; builds also carry their own override. */
+    /**
+     * The engine as the admin sets it. With an active build it is that build's override too (`null`: the
+     * detected engine), so activating the build again keeps it.
+     */
     gameType: GameTypeSchema.nullable().optional(),
     categoryIds: uniqueIds(MAX_CATEGORIES_PER_GAME).optional(),
     primaryCategoryId: IdSchema.nullable().optional(),
@@ -281,9 +286,13 @@ export const EXTERNAL_CHECK_FAILURES = [
 ] as const;
 export const ExternalCheckFailureSchema = z.enum(EXTERNAL_CHECK_FAILURES);
 
-/** `PUT /v1/admin/games/{gameId}/external-source`: Method C. The check runs straight away. */
+/**
+ * `PUT /v1/admin/games/{gameId}/external-source`: Method C. The check runs straight away. It is a game
+ * edit, so it sends the game's `updatedAt` it loaded (`409 STALE_UPDATE` when the game changed since).
+ */
 export const PutExternalSourceBodySchema = z.strictObject({
   externalUrl: HttpsUrlSchema,
+  updatedAt: LoadedUpdatedAtSchema,
 });
 
 export const ExternalSourceSchema = z.object({
@@ -294,6 +303,8 @@ export const ExternalSourceSchema = z.object({
   externalCheckedAt: z.iso.datetime().nullable(),
   /** Which check failed in this answer; `null` when the URL passed. Not stored. */
   failure: ExternalCheckFailureSchema.nullable(),
+  /** The game's new version: the next edit sends it. */
+  updatedAt: z.iso.datetime(),
 });
 
 /**

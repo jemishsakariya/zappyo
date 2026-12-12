@@ -2,6 +2,8 @@ import type { z } from 'zod';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sampleCategory } from '@/test/category-samples';
+import { DEFAULT_RUNTIME_CONFIG } from '@zappyo/validation';
+
 import { sampleAdminGame, sampleGame } from '@/test/game-samples';
 
 import {
@@ -9,11 +11,14 @@ import {
   findGameSlugs,
   getGame,
   getPublishCheck,
+  getRuntimeConfig,
   listGameCategories,
   listGames,
   orderGames,
   runBulkGames,
+  putExternalSource,
   putGameMedia,
+  putRuntimeConfig,
   updateGame,
 } from './games.api';
 
@@ -162,5 +167,78 @@ describe('the game calls', () => {
     expect(client.send).toHaveBeenLastCalledWith('PATCH', '/games/a%2Fb', expect.anything(), {
       body,
     });
+  });
+  it('read the player settings with GET, the defaults (no version) allowed', async () => {
+    const signal = new AbortController().signal;
+    await getRuntimeConfig(ID, signal);
+    expect(client.get).toHaveBeenCalledWith(`/games/${ID}/runtime-config`, expect.anything(), {
+      signal,
+    });
+    const schema = client.get.mock.calls[0]?.[1];
+    expect(schema?.safeParse({ ...DEFAULT_RUNTIME_CONFIG, updatedAt: null }).success).toBe(true);
+    expect(schema?.safeParse(DEFAULT_RUNTIME_CONFIG).success).toBe(false);
+    await getRuntimeConfig('a/b');
+    expect(client.get).toHaveBeenLastCalledWith(
+      '/games/a%2Fb/runtime-config',
+      expect.anything(),
+      {},
+    );
+  });
+
+  it('save the player settings with PUT, the answer checked as settings', async () => {
+    const body = { ...DEFAULT_RUNTIME_CONFIG, updatedAt: null };
+    await putRuntimeConfig(ID, body);
+    expect(client.send).toHaveBeenCalledWith(
+      'PUT',
+      `/games/${ID}/runtime-config`,
+      expect.anything(),
+      { body },
+    );
+    const schema = client.send.mock.calls[0]?.[2];
+    expect(
+      schema?.safeParse({ ...DEFAULT_RUNTIME_CONFIG, updatedAt: '2026-12-01T10:00:00.000Z' })
+        .success,
+    ).toBe(true);
+    expect(schema?.safeParse(sampleAdminGame()).success).toBe(false);
+    await putRuntimeConfig('a/b', body);
+    expect(client.send).toHaveBeenLastCalledWith(
+      'PUT',
+      '/games/a%2Fb/runtime-config',
+      expect.anything(),
+      { body },
+    );
+  });
+
+  it('check an external address with PUT, the answer carrying the game’s new version', async () => {
+    const body = {
+      externalUrl: 'https://games.example/play',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    await putExternalSource(ID, body);
+    expect(client.send).toHaveBeenCalledWith(
+      'PUT',
+      `/games/${ID}/external-source`,
+      expect.anything(),
+      { body },
+    );
+    const schema = client.send.mock.calls[0]?.[2];
+    const answer = {
+      externalUrl: body.externalUrl,
+      externalCheckStatus: 'VALID',
+      externalCheckReason: null,
+      externalCheckedAt: '2026-12-01T10:00:01.000Z',
+      failure: null,
+      updatedAt: '2026-12-01T10:00:01.000Z',
+    };
+    expect(schema?.safeParse(answer).success).toBe(true);
+    const { updatedAt: _dropped, ...withoutVersion } = answer;
+    expect(schema?.safeParse(withoutVersion).success).toBe(false);
+    await putExternalSource('a/b', body);
+    expect(client.send).toHaveBeenLastCalledWith(
+      'PUT',
+      '/games/a%2Fb/external-source',
+      expect.anything(),
+      { body },
+    );
   });
 });

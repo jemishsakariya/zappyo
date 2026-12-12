@@ -3,16 +3,22 @@ import {
   AdminGameListItemSchema,
   AdminGameSchema,
   BulkGameResultSchema,
+  ExternalSourceSchema,
   PublishCheckSchema,
+  RuntimeConfigSchema,
   type AdminCategory,
   type AdminGame,
   type AdminGameListItem,
   type BulkGameResult,
   type BulkGamesBody,
   type CreateGameBody,
+  type ExternalSource,
   type ListGamesQuery,
   type PublishCheck,
+  type PutExternalSourceBody,
   type PutGameMediaBody,
+  type PutRuntimeConfigBody,
+  type RuntimeConfig,
   type UpdateGameBody,
 } from '@zappyo/validation';
 import { z } from 'zod';
@@ -111,5 +117,36 @@ export function putGameMedia(gameId: string, body: PutGameMediaBody): Promise<Ad
 export function getPublishCheck(gameId: string, signal?: AbortSignal): Promise<PublishCheck> {
   return apiClient.get(`${gamePath(gameId)}/publish-check`, PublishCheckSchema, {
     ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/** `GET /games/{id}/runtime-config` (`games.view`): the player settings, or the defaults while none is saved. */
+export function getRuntimeConfig(gameId: string, signal?: AbortSignal): Promise<RuntimeConfig> {
+  return apiClient.get(`${gamePath(gameId)}/runtime-config`, RuntimeConfigSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/**
+ * `PUT /games/{id}/runtime-config` (`games.edit`): the whole player configuration, checked against the
+ * configuration's own `updatedAt` (`null` while the form showed the defaults).
+ */
+export function putRuntimeConfig(
+  gameId: string,
+  body: PutRuntimeConfigBody,
+): Promise<RuntimeConfig> {
+  return apiClient.send('PUT', `${gamePath(gameId)}/runtime-config`, RuntimeConfigSchema, { body });
+}
+
+/**
+ * `PUT /games/{id}/external-source` (`games.edit`): checks an external game's address at once and saves it
+ * with the result. A game edit: it sends the game's `updatedAt` and answers the new one.
+ */
+export function putExternalSource(
+  gameId: string,
+  body: PutExternalSourceBody,
+): Promise<ExternalSource> {
+  return apiClient.send('PUT', `${gamePath(gameId)}/external-source`, ExternalSourceSchema, {
+    body,
   });
 }

@@ -54,6 +54,7 @@ import {
   type OrderGamesBody,
   type PutGameMediaBody,
   type GameStatus,
+  type GameType,
   type PublishCheck,
   type PutRuntimeConfigBody,
   type RuntimeConfig,
@@ -192,6 +193,22 @@ const COPY_SLUG_ATTEMPTS = 20;
 const SCHEDULED_BATCH = 50;
 const DISABLED_MESSAGE = 'This game is disabled. Enable it before publishing it.';
 const NOT_READY_MESSAGE = 'This game is not ready to publish.';
+const METHOD_LOCKED_MESSAGE =
+  'A published or scheduled game keeps how it is added. Hide it or cancel the schedule first.';
+/** While a game is live or about to be, changing how it is added would break its page. */
+const METHOD_LOCKED_STATUSES: readonly GameStatus[] = ['PUBLISHED', 'SCHEDULED'];
+
+/**
+ * The engine a `gameType` edit gives the game and its active build: the build overrides its detected
+ * engine only when the chosen one differs, and no choice (`null`) means the detected one.
+ */
+export function engineEdit(
+  gameType: GameType | null,
+  detected: GameType | null,
+): { gameType: GameType | null; gameTypeOverride: GameType | null } {
+  const chosen = gameType ?? detected;
+  return { gameType: chosen, gameTypeOverride: chosen === detected ? null : chosen };
+}
 
 /** Why each action is refused when the status table does not allow it. */
 const REFUSED_MESSAGES: { readonly [Action in PublicationAction]: string } = {
@@ -684,10 +701,25 @@ export function createGamesService({
     async update(actor, gameId, body, context) {
       const { updatedAt, categoryIds, tagIds, releasedAt, ...fields } = body;
       return runInTransaction(database, async (transaction) => {
-        const before = await loadGame(transaction, gameId);
+        // An engine edit also writes the active build, so it waits for an activation in progress.
+        const before =
+          fields.gameType === undefined
+            ? await loadGame(transaction, gameId)
+            : await lockAndLoad(transaction, gameId);
         if (updatedAt !== before.updatedAt.toISOString()) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
         }
+        if (
+          fields.integrationMethod !== undefined &&
+          fields.integrationMethod !== before.integrationMethod &&
+          METHOD_LOCKED_STATUSES.includes(before.status)
+        ) {
+          throw new ConflictError('INVALID_STATE_TRANSITION', METHOD_LOCKED_MESSAGE);
+        }
+        const engine =
+          fields.gameType === undefined || before.activeBuild === null
+            ? null
+            : engineEdit(fields.gameType, before.activeBuild.detectedGameType);
         const oldCategoryIds = before.categories.map((link) => link.category.id);
         const oldTagIds = before.tags.map((link) => link.tag.id);
         const newCategoryIds = categoryIds ?? oldCategoryIds;
@@ -722,6 +754,7 @@ export function createGamesService({
             }),
           ),
           ...(releasedAt === undefined ? {} : { releasedAt: dateOf(releasedAt) }),
+          ...(engine === null ? {} : { gameType: engine.gameType }),
           ...(CONTENT_FIELDS.some((field) => fields[field] !== undefined)
             ? { contentUpdatedAt: now }
             : {}),
@@ -731,6 +764,13 @@ export function createGamesService({
         );
         if (!saved) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+        }
+        if (engine !== null && before.activeBuild !== null) {
+          await repository.setBuildEngine(
+            transaction,
+            before.activeBuild.id,
+            engine.gameTypeOverride,
+          );
         }
         if (categoryIds !== undefined) {
           await repository.replaceCategories(transaction, gameId, categoryIds);

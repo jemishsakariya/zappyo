@@ -80,7 +80,7 @@ checklist and the publish checklist always show what is saved.
 | Case (`failure`) | What the UI shows |
 |---|---|
 | Not HTTPS (`NOT_HTTPS`) | "The address must start with https://". |
-| Domain not allowed (`DOMAIN_NOT_ALLOWED`) | "This domain is not on the allowed list." Admins with `settings.manage` see a link to add it. |
+| Domain not allowed (`DOMAIN_NOT_ALLOWED`) | "This domain is not on the allowed list." Admins with `settings.manage` see a link to add it (with the Games settings, P2-AD-26). |
 | A private or internal address (`PRIVATE_ADDRESS`) | "This address points to a private network and cannot be used." |
 | Too many redirects (`TOO_MANY_REDIRECTS`) | "This address redirects too many times." |
 | Not found or an error page (`BAD_STATUS`) | The reason from the API ("The page answered 404 instead of 200."). A **Check again** button when the status is `UNREACHABLE` (a server error). |
@@ -91,6 +91,9 @@ checklist and the publish checklist always show what is saved.
 
 The daily recheck saves a new status for published games. The configuration tab shows the last status, its
 reason and when it was checked.
+
+Checking an address is an edit of the game, like a save on any tab: it sends the game's `updatedAt`, and an
+address checked from an older version opens the stale-update dialog without asking the remote site.
 
 ## Step 3 — Watch processing
 
@@ -127,7 +130,10 @@ Failure cases and their messages:
 | Storage problem | `FAILED` | "We could not store the files. Try again." The request id is shown for support. |
 | Engine not recognised | `READY` | Detection shows "Unknown — treated as HTML5". The admin can choose the game type by hand on the Game configuration tab. |
 
-Detection is advice, not a verdict. The admin can always override the game type and the entry point.
+Detection is advice, not a verdict. The admin can always choose another engine on the Game configuration
+tab. The entry point is chosen while a build is processed: a `FAILED` build without one gets its
+**Set entry point** field on the build's page (P2-AD-17); a `READY` build keeps its entry point, and another
+start file means uploading a new version.
 
 ## Step 4 — Preview privately
 
@@ -164,7 +170,7 @@ Failure cases:
 |---|---|---|
 | Basic | Title, slug, descriptions, developer, publisher, release date, language, categories (one primary), tags, age classification, licensing | 2 |
 | Media | Icon, thumbnail, featured image, banner, screenshots, preview GIF or video | 2 |
-| Game configuration | Game type override, entry point, aspect ratio, devices, orientation, fullscreen, permissions, runtime settings, SDK capabilities, loading timeout | 2 |
+| Game configuration | How the game is added, supported devices, the engine (with the active version and its entry point shown), an external game's address, and the player settings: aspect ratio, orientation, fullscreen, keyboard needed, loading timeout, memory, permissions, SDK capabilities, isolation, servers the game may use, start parameters | 2 |
 | Content | How to play, controls, features, tips, FAQs | 2 (FAQs in 4) |
 | SEO | Meta title and description, canonical, social sharing, index switch, search preview | 4 |
 | Advertising | Ads on or off for this game, in-game ad settings | 5 |
@@ -191,6 +197,24 @@ chooses them with the media picker.
 The social sharing image is the seventh role. The SEO tab (Phase 4) sets it; the Media tab keeps it as it
 is. One save sends every image at once (`PUT …/media`), with the game's `updatedAt`: images are part of the
 game's version, so a save made from an older version opens the stale-update dialog, as on the Basic tab.
+
+### The Game configuration tab
+
+Three parts, each saving on its own (P2-AD-14):
+
+- **Game setup** — how the game is added, its supported devices and, for an uploaded game with an active
+  version, its engine (`PATCH /games/{id}`). The engine list starts with "The engine found in the version";
+  choosing another also sets it on the active version, so the preview and a later rollback keep it. A
+  published or scheduled game keeps how it is added (the choice is disabled with the reason).
+- **Game address** — only for an external game: the address with **Check URL** and its checklist
+  (section 2b).
+- **Player settings** — how the player runs the game (`PUT …/runtime-config`, with its own `updatedAt`).
+  Until it is saved once the form shows the defaults and says so; saving them confirms the orientation the
+  publish checklist asks for. Servers and start parameters are written one per line, and a wrong line is
+  named by its number.
+
+The game setup and the address are both edits of the game, so they share the version the tab loaded: saving
+one does not make the other stale.
 
 ## Step 6 — The publish checklist
 

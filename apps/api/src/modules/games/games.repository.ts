@@ -44,6 +44,7 @@ async function findDetail(database: Database, gameId: string, withDeleted: boole
           id: true,
           versionNumber: true,
           entryPoint: true,
+          detectedGameType: true,
           activatedAt: true,
           status: true,
           filesDeletedAt: true,
@@ -228,6 +229,12 @@ export interface GamesRepository {
     readUpdatedAt: Date,
     now: Date,
   ): Promise<boolean>;
+  /** Sets a build's engine override (`null`: its detected engine). */
+  setBuildEngine(
+    transaction: Transaction,
+    buildId: string,
+    gameTypeOverride: GameType | null,
+  ): Promise<void>;
   /** The ids of these categories (or tags) that exist and are not deleted. */
   existingCategoryIds(database: Database, categoryIds: readonly string[]): Promise<string[]>;
   existingTagIds(database: Database, tagIds: readonly string[]): Promise<string[]>;
@@ -408,6 +415,10 @@ export function createGamesRepository(): GamesRepository {
         data: { ...definedFieldsOf(change), updatedAt: now },
       });
       return count === 1;
+    },
+
+    async setBuildEngine(transaction, buildId, gameTypeOverride) {
+      await transaction.gameBuild.update({ where: { id: buildId }, data: { gameTypeOverride } });
     },
 
     async existingCategoryIds(database, categoryIds) {

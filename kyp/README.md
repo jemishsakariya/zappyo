@@ -122,15 +122,21 @@ to build next. Code and `kyp` must always tell the same story.
 > game uses shows on the slug field with a free one to try, and the new draft opens on its Builds tab, or
 > Game configuration for an external URL (P2-AD-10). A game opens in the editor at `/games/<id>`: its
 > title, address, status and View on site (once published) above a tab bar where each tab is its own
-> address, with a warning dot on a tab that misses what publishing needs. Game configuration and Builds
-> are plain summaries for now; the editor is read only, and says why, without Edit games or for a game in
+> address, with a warning dot on a tab that misses what publishing needs. Builds is a plain summary for
+> now; the editor is read only, and says why, without Edit games or for a game in
 > the bin (P2-AD-11). The Basic tab, now the first one, edits the title, slug, descriptions,
 > categories (one primary, chosen by path), tags (found by a search), developer, release, language, age
 > classification and licensing; a published game warns before its slug changes, and a save made from an
 > older version opens the stale-update dialog (P2-AD-12). The Media tab chooses the icon, thumbnail,
 > featured image, banner, preview GIF and screenshots (added, removed and reordered) from the media library,
 > says the size each needs and warns about a smaller image; its save sends every image with the game's
-> version (P2-AD-13). The Game configuration tab comes next.
+> version (P2-AD-13). The Game configuration tab has three parts that save on their own: the game setup
+> (how the game is added, kept as it is while published or scheduled; supported devices; the active
+> version and the engine, which also sets the version's engine), an external game's address with Check URL
+> and a line per check, and the player settings (screen, loading, permissions, servers and start
+> parameters one per line, the defaults until saved once). Checking an address is a game edit with its
+> version, like any save (P2-AD-14). The Games settings (trusted external domains, build retention) come
+> next (P2-AD-26).
 
 ---
 

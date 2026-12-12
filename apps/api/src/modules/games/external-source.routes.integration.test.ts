@@ -137,13 +137,18 @@ function unique(): string {
   return randomBytes(5).toString('hex');
 }
 
-function putSource(gameId: string, externalUrl: string, actor = admin) {
+/** Sends the address with the game's current version (`updatedAt`), unless the test gives another. */
+async function putSource(gameId: string, externalUrl: string, actor = admin, updatedAt?: string) {
+  const loaded =
+    updatedAt ??
+    (await database.client.game.findUnique({ where: { id: gameId } }))?.updatedAt.toISOString() ??
+    new Date().toISOString();
   return testApp.app.inject({
     method: 'PUT',
     url: `/v1/admin/games/${gameId}/external-source`,
     cookies: actor.cookies,
     headers: actor.writeHeaders,
-    payload: { externalUrl },
+    payload: { externalUrl, updatedAt: loaded },
   });
 }
 
@@ -255,6 +260,7 @@ describe('PUT /v1/admin/games/:gameId/external-source', () => {
       externalCheckReason: null,
       externalCheckedAt: clock.now().toISOString(),
       failure: null,
+      updatedAt: clock.now().toISOString(),
     });
     // One request, with a generic client name and nothing about who runs the check.
     expect(site.received.length).toBe(before + 1);
@@ -270,6 +276,38 @@ describe('PUT /v1/admin/games/:gameId/external-source', () => {
       before: { externalUrl: null, externalCheckStatus: null },
       after: { externalUrl: 'https://games.test/ok', externalCheckStatus: 'VALID' },
     });
+  });
+
+  it('refuses a check sent from an older version of the game, and changes nothing', async () => {
+    const game = await createGame();
+    const loaded = game.updatedAt.toISOString();
+    await savedSource(game.id, site.url('/ok'));
+    const before = site.received.length;
+    const stale = await putSource(game.id, site.url('/ok-2'), admin, loaded);
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_UPDATE');
+    expect((await gameRow(game.id)).externalUrl).toBe('https://games.test/ok');
+    // The remote site is not asked at all.
+    expect(site.received.length).toBe(before);
+  });
+
+  it('refuses the save when the game was changed while its address was being checked', async () => {
+    const game = await createGame();
+    const loaded = game.updatedAt.toISOString();
+    // The site answers only after someone else has saved the game.
+    answers.set('/edited-meanwhile', (response) => {
+      void database.client.game
+        .update({ where: { id: game.id }, data: { publisher: 'Someone Else' } })
+        .then(() => {
+          html()(response);
+        });
+    });
+    const stale = await putSource(game.id, site.url('/edited-meanwhile'), admin, loaded);
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_UPDATE');
+    const row = await gameRow(game.id);
+    expect(row.externalUrl).toBeNull();
+    expect(row.externalCheckStatus).toBeNull();
   });
 
   it('accepts a frame-ancestors that names our website', async () => {

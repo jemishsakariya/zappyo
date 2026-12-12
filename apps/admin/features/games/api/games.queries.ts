@@ -6,8 +6,12 @@ import type {
   BulkGamesBody,
   CreateGameBody,
   ListGamesQuery,
+  ExternalSource,
   PublishCheck,
+  PutExternalSourceBody,
   PutGameMediaBody,
+  PutRuntimeConfigBody,
+  RuntimeConfig,
   UpdateGameBody,
 } from '@zappyo/validation';
 import { useCallback } from 'react';
@@ -29,8 +33,11 @@ import {
   getPublishCheck,
   listGameCategories,
   listGames,
+  getRuntimeConfig,
   orderGames,
+  putExternalSource,
   putGameMedia,
+  putRuntimeConfig,
   runBulkGames,
   updateGame,
 } from './games.api';
@@ -44,6 +51,7 @@ export const gameKeys = {
   /** One game, and what hangs on it (its publish check): invalidating it refreshes both. */
   detail: (gameId: string) => [...gameKeys.all, 'detail', gameId] as const,
   publishCheck: (gameId: string) => [...gameKeys.detail(gameId), 'publish-check'] as const,
+  runtimeConfig: (gameId: string) => [...gameKeys.detail(gameId), 'runtime-config'] as const,
 };
 
 /** One page of the game table; the previous page stays on screen while the next loads. */
@@ -161,5 +169,67 @@ export function useSaveGameMedia(): UseMutationResult<
   return useMutation({
     mutationFn: ({ gameId, body }) => putGameMedia(gameId, body),
     onSuccess: (saved) => showSavedGame(queryClient, saved),
+  });
+}
+
+/** The game's player settings (the defaults while none is saved). */
+export function useRuntimeConfig(gameId: string): UseQueryResult<RuntimeConfig> {
+  return useQuery({
+    queryKey: gameKeys.runtimeConfig(gameId),
+    queryFn: ({ signal }) => getRuntimeConfig(gameId, signal),
+  });
+}
+
+/** Reads the player settings again, whatever the cache holds: to reload the latest after a stale save. */
+export function useFetchLatestRuntimeConfig(): (gameId: string) => Promise<RuntimeConfig> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (gameId: string) =>
+      queryClient.fetchQuery({
+        queryKey: gameKeys.runtimeConfig(gameId),
+        queryFn: ({ signal }) => getRuntimeConfig(gameId, signal),
+        staleTime: 0,
+      }),
+    [queryClient],
+  );
+}
+
+/**
+ * Saves the player settings. The first save is what makes the orientation count as set, so the publish
+ * checklist loads again.
+ */
+export function useSaveRuntimeConfig(): UseMutationResult<
+  RuntimeConfig,
+  Error,
+  { gameId: string; body: PutRuntimeConfigBody }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, body }) => putRuntimeConfig(gameId, body),
+    onSuccess: async (saved, { gameId }) => {
+      queryClient.setQueryData(gameKeys.runtimeConfig(gameId), saved);
+      await queryClient.invalidateQueries({ queryKey: gameKeys.publishCheck(gameId) });
+    },
+  });
+}
+
+/**
+ * Checks and saves an external game's address. Whatever the result, the address and its check are saved,
+ * so the game (its check and version) and the publish checklist load again.
+ */
+export function useCheckExternalUrl(): UseMutationResult<
+  ExternalSource,
+  Error,
+  { gameId: string; body: PutExternalSourceBody }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, body }) => putExternalSource(gameId, body),
+    onSuccess: async (_source, { gameId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: gameKeys.detail(gameId) }),
+        queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
+      ]);
+    },
   });
 }

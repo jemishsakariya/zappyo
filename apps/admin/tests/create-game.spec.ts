@@ -58,9 +58,10 @@ test('an external game is created as a draft and opens on its Game configuration
   const gameId = gameIdIn(page.url());
   trackTestGame(page, gameId);
   await expect(page.getByRole('heading', { level: 1, name: `Outside Game ${id}` })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Game configuration' })).toContainText(
-    'External URL',
-  );
+  await expect(
+    page.getByRole('form', { name: 'Game setup' }).getByRole('radio', { name: /External URL/ }),
+  ).toBeChecked();
+  await expect(page.getByRole('form', { name: 'Game address' })).toBeVisible();
   const game = await readTestGame(page, gameId);
   expect(game).toMatchObject({
     slug: `outside-game-${id}`,

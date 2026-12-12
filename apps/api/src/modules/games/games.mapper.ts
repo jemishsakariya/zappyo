@@ -62,6 +62,7 @@ export function toAdminGame(row: GameRow, publicUrls: Urls): AdminGame {
             id: row.activeBuild.id,
             versionNumber: row.activeBuild.versionNumber,
             entryPoint: row.activeBuild.entryPoint,
+            detectedGameType: row.activeBuild.detectedGameType,
             activatedAt: isoOrNull(row.activeBuild.activatedAt),
           },
     externalUrl: row.externalUrl,

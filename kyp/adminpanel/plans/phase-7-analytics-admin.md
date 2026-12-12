@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 6 done. Backend Phase 7 (analytics aggregation and report endpoints, audit log endpoint, settings and feature flags, job and storage status endpoints). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-12 |
 
 ## Goal
 
@@ -119,6 +119,10 @@ except secrets that belong to the server.
   - **Tests:** component — one test per group for validation; secrets are write-only; maintenance mode needs
     typed confirmation. End-to-end — change the site name and see it on the public site; lower the upload
     limit and see the upload widget refuse a larger file.
+  - **Plan change (admin P2-AD-26, 2026-12-12):** the screen starts in Phase 2 with its **Games** group
+    (trusted external domains, build retention) at `/system/settings/games` and the settings
+    sub-navigation. Add the other groups beside it; "Storage retention (inactive builds …)" is already
+    there.
 
 - [ ] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,
@@ -194,3 +198,4 @@ except secrets that belong to the server.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-12 | P7-AD-07: the settings screen starts in Phase 2 with the Games group (admin P2-AD-26). |

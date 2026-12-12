@@ -55,7 +55,7 @@ const CASES: ContractCase[] = [
   {
     name: 'external source',
     schema: PutExternalSourceBodySchema,
-    valid: { externalUrl: 'https://games.example/play/1' },
+    valid: { externalUrl: 'https://games.example/play/1', updatedAt: LOADED_AT },
     longField: 'externalUrl',
   },
   { name: 'schedule', schema: ScheduleGameBodySchema, valid: { publishAt: LOADED_AT } },
@@ -101,9 +101,16 @@ describe('game contracts', () => {
       UpdateGameBodySchema.safeParse({ ...base, supportedDevices: ['PHONE', 'PHONE'] }).success,
     ).toBe(false);
     expect(UpdateGameBodySchema.safeParse({ ...base, language: 'English' }).success).toBe(false);
-    expect(PutExternalSourceBodySchema.safeParse({ externalUrl: 'http://a.example' }).success).toBe(
-      false,
-    );
+    expect(
+      PutExternalSourceBodySchema.safeParse({
+        externalUrl: 'http://a.example',
+        updatedAt: LOADED_AT,
+      }).success,
+    ).toBe(false);
+    // An external address is a game edit: without the version it was loaded at, it is refused.
+    expect(
+      PutExternalSourceBodySchema.safeParse({ externalUrl: 'https://a.example' }).success,
+    ).toBe(false);
   });
 
   it('allows one asset per single role and up to 20 screenshots', () => {

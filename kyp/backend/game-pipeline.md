@@ -579,7 +579,9 @@ What the result is, with the `failure` code the admin panel shows a message for:
 | No answer in time, unknown name, TLS failure, connection refused | `UNREACHABLE` | `UNREACHABLE` |
 
 The result (`VALID`, `INVALID`, `UNREACHABLE`, reason, time) is saved on the game by
-`PUT /v1/admin/games/{gameId}/external-source`, which checks at once. Saving a new address replaces the old
+`PUT /v1/admin/games/{gameId}/external-source`, which checks at once. It is a game edit: it sends the
+`updatedAt` the admin loaded, a stale one is refused before the remote site is asked (`409 STALE_UPDATE`),
+and the answer gives the game's new `updatedAt`. Saving a new address replaces the old
 result, so an old `VALID` never covers a new address; publishing needs `VALID`
 ([section 11](#11-preview-publish-versions-rollback)). A published game keeps its working address: a new address that fails is
 refused (`422 EXTERNAL_URL_INVALID`). A duplicated game keeps the address with an empty check.

@@ -206,6 +206,78 @@ describe('create, read and edit', () => {
     await testApp.close();
   });
 
+  it('sets the engine on the active build too, and keeps a live game’s method', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame(testApp, actor);
+    const build = await database.client.gameBuild.create({
+      data: {
+        gameId: game.id,
+        versionNumber: 1,
+        status: 'READY',
+        storagePrefix: '',
+        entryPoint: 'index.html',
+        detectedGameType: 'PHASER',
+      },
+    });
+    await database.client.game.update({
+      where: { id: game.id },
+      data: { activeBuildId: build.id, gameType: 'PHASER' },
+    });
+    const loaded = GameBody.parse(
+      (await send(testApp, actor, 'GET', `/v1/admin/games/${game.id}`)).json(),
+    ).data;
+    expect(loaded.activeBuild).toMatchObject({
+      id: build.id,
+      entryPoint: 'index.html',
+      detectedGameType: 'PHASER',
+    });
+    const override = async () =>
+      (await database.client.gameBuild.findUniqueOrThrow({ where: { id: build.id } }))
+        .gameTypeOverride;
+
+    const godot = await patch(testApp, actor, loaded, { gameType: 'GODOT' });
+    expect(godot.gameType).toBe('GODOT');
+    expect(await override()).toBe('GODOT');
+    // The detected engine, chosen or by no choice, clears the override.
+    const detected = await patch(testApp, actor, godot, { gameType: 'PHASER' });
+    expect(detected.gameType).toBe('PHASER');
+    expect(await override()).toBeNull();
+    const again = await patch(testApp, actor, detected, { gameType: 'GODOT' });
+    const cleared = await patch(testApp, actor, again, { gameType: null });
+    expect(cleared.gameType).toBe('PHASER');
+    expect(await override()).toBeNull();
+
+    // A draft may change how it is added; a published or scheduled game may not.
+    const external = await patch(testApp, actor, cleared, { integrationMethod: 'EXTERNAL_URL' });
+    expect(external.integrationMethod).toBe('EXTERNAL_URL');
+    for (const status of ['PUBLISHED', 'SCHEDULED'] as const) {
+      const live = await database.client.game.update({
+        where: { id: game.id },
+        data: {
+          status,
+          externalUrl: 'https://example.com/game',
+          ...(status === 'PUBLISHED'
+            ? { publishedAt: new Date(), scheduledPublishAt: null }
+            : { publishedAt: null, scheduledPublishAt: new Date(Date.now() + 86_400_000) }),
+        },
+        select: { updatedAt: true },
+      });
+      const refused = await send(testApp, actor, 'PATCH', `/v1/admin/games/${game.id}`, {
+        integrationMethod: 'ZIP_UPLOAD',
+        updatedAt: live.updatedAt.toISOString(),
+      });
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(errorCode(refused)).toBe('INVALID_STATE_TRANSITION');
+      // Sending the method it already has is no change.
+      const same = await send(testApp, actor, 'PATCH', `/v1/admin/games/${game.id}`, {
+        integrationMethod: 'EXTERNAL_URL',
+        supportedDevices: ['DESKTOP'],
+        updatedAt: live.updatedAt.toISOString(),
+      });
+      expect(same.statusCode, same.body).toBe(200);
+    }
+  });
+
   it('refuses a slug another game uses', async () => {
     const { testApp, actor } = await setUp();
     const first = await createGame(testApp, actor);

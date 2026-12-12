@@ -3,7 +3,8 @@
  *
  * - `put` checks the address straight away (`external-source.check.ts`) and saves it with the result. A
  *   new address replaces the old check, so an old `VALID` never covers a new address, and publishing needs
- *   the new check to pass (`games.publish-rules.ts`).
+ *   the new check to pass (`games.publish-rules.ts`). It is a game edit: it checks the `updatedAt` the
+ *   admin loaded (`409 STALE_UPDATE`), moves it, and answers the new one.
  * - A published game keeps the address that works: a new address that fails its check is refused
  *   (`422 EXTERNAL_URL_INVALID`) and nothing changes. Hide the game first to save a broken address.
  * - The daily recheck (decision BE-0010): the worker asks `queueRechecks` to add one `check-external-url`
@@ -23,7 +24,7 @@ import {
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
-import { BusinessRuleError, NotFoundError } from '../../common/errors/index.js';
+import { BusinessRuleError, ConflictError, NotFoundError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -62,6 +63,7 @@ export interface ExternalSourceServiceDependencies {
 }
 
 const NOT_FOUND_MESSAGE = 'Game not found.';
+const STALE_MESSAGE = 'Someone else changed this game. Reload and try again.';
 
 function externalSourceOf(game: GameRow, result: ExternalCheckResult | null): ExternalSource {
   return {
@@ -70,6 +72,7 @@ function externalSourceOf(game: GameRow, result: ExternalCheckResult | null): Ex
     externalCheckReason: game.externalCheckReason,
     externalCheckedAt: game.externalCheckedAt?.toISOString() ?? null,
     failure: result?.failure ?? null,
+    updatedAt: game.updatedAt.toISOString(),
   };
 }
 
@@ -115,7 +118,11 @@ export function createExternalSourceService({
 
   return {
     async put(actor, gameId, body, context) {
-      await findExternalGame(gameId);
+      const loaded = await findExternalGame(gameId);
+      // Compared again under the lock: this first look only spares the remote site a stale request.
+      if (body.updatedAt !== loaded.updatedAt.toISOString()) {
+        throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+      }
       const result = await check(body.externalUrl);
       return runInTransaction(database, async (transaction) => {
         if (!(await repository.lock(transaction, gameId))) {
@@ -124,6 +131,9 @@ export function createExternalSourceService({
         const game = await repository.findById(transaction, gameId);
         if (game === null) {
           throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+        }
+        if (body.updatedAt !== game.updatedAt.toISOString()) {
+          throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
         }
         const isNewAddress = game.externalUrl !== body.externalUrl;
         if (game.status === 'PUBLISHED' && isNewAddress && result.status !== 'VALID') {

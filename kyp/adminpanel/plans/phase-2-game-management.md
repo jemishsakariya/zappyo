@@ -844,7 +844,7 @@ it — all without touching code. Categories, tags and the media library are man
     row, the screenshot picker asking for images only). Shuffled runs of the touched tests 198 of 198,
     three times.
 
-- [ ] **P2-AD-14 — Game configuration tab**
+- [x] **P2-AD-14 — Game configuration tab** — Built (2026-12-12)
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
     from the HTML files found in the active build), aspect ratio, supported devices, orientation, fullscreen,
     required browser permissions, runtime configuration, SDK capabilities, loading timeout. For external URL
@@ -884,6 +884,68 @@ it — all without touching code. Categories, tags and the media library are man
     `UpdateGameBodySchema.shape`, maps an empty optional box to `null` before the shared schema checks it,
     and sends every field of the tab with the loaded `updatedAt`; `AppForm`'s `readOnly` drops the Save bar
     for a viewer. A value the stale dialog cannot name by itself is named with `AppForm`'s `valueText`.
+  - **Plan change (built):** the entry point is shown, not edited: the API changes a build's `entryPoint`
+    only while it is `QUEUED` or `FAILED`, so a failed build's **Set entry point** moves to P2-AD-17 (note
+    there), and a ready build keeps its start file (upload a new version for another). "Done when" becomes:
+    the engine choice is saved, reaches the active build, and survives a reload. The engine goes through
+    `PATCH /games` `gameType`, which the API now also writes to the active build's `gameTypeOverride`, so
+    the preview and a later activation keep it (backend P2-BE-09 note). A published or scheduled game
+    keeps its integration method (`409 INVALID_STATE_TRANSITION`; the choice is disabled with the reason).
+    **Check URL** is a game edit with `updatedAt` (backend P2-BE-22 note), so the tab's two game forms
+    share one version. The trusted domains and build retention editor is the new P2-AD-26 (the settings
+    screen's first group), which also adds the `DOMAIN_NOT_ALLOWED` "add it" link.
+  - **Built (2026-12-12):** `/games/[gameId]/configuration` (`games.view`) is `GameConfigurationTab`
+    (`features/games/components/game-configuration-form.tsx`) in place of `GameConfigurationSummary`, with
+    three `AppForm`s that save on their own. **Game setup** (`PATCH /games/{id}`): how the game is added
+    (`RadioField`, read only for a published or scheduled game with the reason), supported devices and,
+    for an uploaded game, the active version (version, entry point with "Chosen when the version was
+    processed. To use another file, upload a new version.", engine found) and the **Engine** select whose
+    empty choice is "The engine found in the version (Phaser)" (`gameType: null`); without an active
+    version a line links to the Builds tab and no engine is sent. **Game address** (external games,
+    `external-url-check.tsx`): **Check URL** saves through `putExternalSource` with the shared version and
+    shows the four check lines (passed, failed with the message for the `failure` code from
+    `EXTERNAL_FAILURE_MESSAGES`, not checked), "This game can be embedded." on a pass, the saved status
+    with date and reason otherwise ("Not checked yet."), **Check again** for an `UNREACHABLE` address, and
+    a published game's `422 EXTERNAL_URL_INVALID` on the field ("The game keeps its current address,
+    because the new one failed: …"). **Player settings** (`PUT …/runtime-config` with its own
+    `updatedAt`): Screen (aspect ratio, orientation, fullscreen, "Needs a keyboard (desktop only)"), Loading
+    (time limit 5–600, memory), Permissions (browser features, extra frame permissions, SDK features,
+    isolation with "reaches the game within a minute or two"), Network (four host lists) and Start
+    parameters, one per line (`HostLinesSchema`, `ParameterLinesSchema` in
+    `features/games/lib/game-configuration.ts`, naming the wrong line); "These are the defaults. Save them
+    once…" until the first save, which also refreshes the publish checklist (the orientation dot). A load
+    error offers Try again. The API calls `getRuntimeConfig`, `putRuntimeConfig`, `putExternalSource` and
+    the hooks `useRuntimeConfig`, `useFetchLatestRuntimeConfig`, `useSaveRuntimeConfig`,
+    `useCheckExternalUrl` (`gameKeys.runtimeConfig`).
+  - **Tests (built):** component — `game-configuration-form.test.tsx` (29): the setup shown, saved (devices
+    and engine, then back to the found engine, from the saved version) and the engine shown as chosen;
+    no engine without an active version or for an external game; the method kept for a published or
+    scheduled game; the stale dialog and a save from the latest version; the player settings saved from
+    the defaults with the exact body, the dot gone and the next save from the saved version; a wrong aspect
+    ratio, a host with `https://` and a time limit over 600 shown and not sent; saved settings shown, the
+    stale dialog naming the browser features and a save after Load the latest version; Try again after a
+    load error; the address shown with its last check, never checked, refused; a check with its four lines
+    and a later setup save from the new version, and the reverse; one test per `failure` code (8); Check
+    again only for `UNREACHABLE` and not read only; the `422` on the field; the stale dialog with a check
+    from the latest version; read only without `games.edit`; `checkLinesOf` and
+    `refusedAddressAsFieldError`. `game-configuration.test.ts` (10): lines, hosts (lowercased, the wrong or
+    repeated line named, 20 at most), parameters (empty values and `=`, names, 200 characters, repeats, 20
+    at most), the form values and body round trip, the aspect ratio, time and memory limits, the failure
+    text. `games.api.test.ts` (3 new). The page test and `game-tab-summaries.test.tsx` updated. Admin unit
+    tests 764 → 802; `pnpm check` 55 of 55; validation 317, API unit 349. API integration (games, 86 of
+    86): the engine reaching the active build's override and back, a live game's method kept, the stale
+    external-source check before the request, and a change made during the check refused under the lock.
+    Browser — `tests/game-configuration.spec.ts` (5): setup and player settings saved and the same after a
+    reload, the dot gone; wrong values shown on their fields with nothing saved; an external address
+    checked line by line (the trusted list is empty in tests, so the domain line fails without a request)
+    and a setup save after it; the player settings' stale dialog; read only for an analytics viewer; axe on
+    each. `create-game.spec.ts` and `game-editor.spec.ts` now look at the forms. Three browsers ×3 for the
+    configuration and create-game specs 63 of 63; full Chromium suite 150 of 150. Mutation: 72 changes to
+    the new code (admin forms, helpers, calls and cache; API engine sync, method lock, both stale checks,
+    mapper; schema): 71 fail a test after tests were added for the 12 first survivors; the one left (the
+    address form taking the game's cached version instead of the shared one) is equivalent, because every
+    save puts the new version in the cache before the next save can start. Shuffled runs of the touched
+    tests 198 of 198, three times.
 
 - [ ] **P2-AD-15 — Content tab**
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
@@ -903,6 +965,8 @@ it — all without touching code. Categories, tags and the media library are man
     field of the tab saved with the loaded `updatedAt`, `readOnly={!canEdit}` on `AppForm` and each field,
     `useFetchLatestGame` for the stale reload). Name the controls rows for the stale dialog with
     `valueText` ("Space: Jump").
+  - **Plan change (P2-AD-14):** a tab may hold more than one `AppForm`; when two of them edit the game,
+    give them one `updatedAt` state, as `GameConfigurationTab` does.
   - **Plan change (P2-AD-13):** `MediaListFormField` (`components/form/media-list-form-field.tsx`) is a list
     that saves with its form: rows in a `SortableList` whose `onReorder` only changes the field, Move up,
     Move down and Remove buttons per row, focus on the add button after a Remove, and a plain list when
@@ -949,6 +1013,13 @@ it — all without touching code. Categories, tags and the media library are man
     message and the right buttons.
   - **Tests:** unit — final-status helper; component — one test per status and per failure message; `REJECTED`
     never offers Retry; polling stops at final statuses.
+  - **Plan change (P2-AD-14):** the entry point is chosen here, not on the Game configuration tab: the API
+    lets a build's `entryPoint` change only while it is `QUEUED` or `FAILED` (`PATCH …/builds/{buildId}`),
+    so the "No HTML entry file found" card offers **Set entry point** (a choice among the HTML files found)
+    and then Retry. The Game configuration tab only shows the active build's entry point, and links to the
+    Builds tab while no version is active. The engine is chosen on that tab (`PATCH /games` `gameType`,
+    which also sets the active build's `gameTypeOverride`); this page shows the detected engine and any
+    override.
 
 - [ ] **P2-AD-18 — Build history**
   - **Do:** Build the version history table on the Builds tab: version, status, size, uploaded by, date,
@@ -1089,6 +1160,33 @@ it — all without touching code. Categories, tags and the media library are man
   - **Note (P2-AD-12):** added because the game table's bulk bar (P2-AD-09) can only confirm, not ask for
     a value, and the Basic tab did not need it.
 
+### Settings
+
+- [ ] **P2-AD-26 — Games settings: trusted external domains and build retention**
+  - **Do:** Build the first group of the settings screen, `/system/settings/games` (`settings.manage`): the
+    trusted external domains as a list editor (one domain per row, no `https://`, lowercased, no repeats,
+    at most 200) with a line saying an added domain can take up to five minutes to work on the website and a
+    removed one stops being framed within five minutes; "Inactive versions kept per game"
+    (`keptInactiveBuilds`, 1–50) and "Only delete versions older than … days"
+    (`inactiveBuildMinAgeDays`, 0–365). `GET`/`PUT /v1/admin/settings/games`: a `PUT` replaces the whole
+    group, so the form sends every field it read, with the group's `updatedAt` for the stale check. Add
+    the System › Settings sidebar item and the route to the role matrix. The `DOMAIN_NOT_ALLOWED` line on
+    the Game configuration tab gains "Add it to the trusted domains" for an admin with `settings.manage`,
+    opening this screen.
+  - **Where:** `features/settings/` (the group form and its schema), `app/(panel)/system/settings/games/`,
+    `features/games/components/external-url-check.tsx` (the link).
+  - **Depends on:** P2-AD-14; backend settings group `games` (P2-BE-22, P2-BE-23).
+  - **Done when:** an admin adds a domain, and an external game on it then passes **Check URL**; the
+    retention numbers save and come back after a reload.
+  - **Tests:** component — a domain with `https://` or a path refused on its row; repeats refused; the
+    numbers' limits; the body sends every field with `updatedAt`; stale dialog; read only without
+    `settings.manage` (and the route hidden); the add-it link only with `settings.manage`. Browser — add a
+    domain, check an address on it (the local HTTPS test site, as the API tests use, or the failure line
+    changing from the domain to the next check), remove it again; axe; role matrix.
+  - **Note (P2-AD-14):** added because P2-BE-22 asked for a Games settings section that the Game
+    configuration tab cannot hold, and the settings screen (P7-AD-07) is Phase 7: this step builds its
+    first group and the `SettingsNav` it will grow from. Phase 7 adds the other groups.
+
 ### End-to-end
 
 - [ ] **P2-AD-24 — Phase 2 end-to-end suite**
@@ -1174,3 +1272,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-12 built: the Basic tab, now the first tab of the game editor, with every Basic field, `CategoryPicker` (one primary, by path) and `TagInput` (debounced search) as form fields, the published slug warning, the stale dialog naming categories and tags, and read only without `games.edit` or in the bin; `AppForm` `readOnly` and `valueText`. The tag list API is read with `games.edit` too (P2-BE-04 note). P2-AD-25 (bulk Set category) added. Notes added to P2-AD-13 to P2-AD-15 and P4-AD-04. |
 | 2026-12-12 | Admin unit and component tests may take 15 seconds each (`testTimeout` in `apps/admin/vitest.config.ts`), as CI ran the 101-game order test past the 5-second default; the one-off limit on the Basic save test is gone. `kyp/adminpanel/testing.md` says why and keeps tests fast. |
 | 2026-12-12 | P2-AD-13 built: the Media tab, with each image's shape and advised size, a warning (not a refusal) for a smaller image, ordered screenshots in the new `MediaListFormField`, the preview GIF, and the social image kept for the SEO tab; the screenshot order saves with the form. The media `PUT` now checks `updatedAt` and answers the whole game (P2-BE-09 note). Notes added to P2-AD-15, P3-FE-12 and P4-AD-02. |
+| 2026-12-12 | P2-AD-14 built: the Game configuration tab with Game setup (method, locked while published or scheduled; devices; active version and engine), Game address (Check URL with a line per check, Check again, the refused address on the field) and Player settings (the runtime configuration, hosts and parameters one per line); the engine is synced to the active build and the external-source `PUT` is stale-checked (backend P2-BE-09 and P2-BE-22 notes). The entry point stays read only (plan change); a failed build's Set entry point moves to P2-AD-17. P2-AD-26 (Games settings: trusted domains, build retention) added, starting the Phase 7 settings screen (P7-AD-07 note). Note added to P2-AD-15. |

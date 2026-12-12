@@ -77,9 +77,9 @@ test.describe('with games.edit', () => {
     await expect(page).toHaveURL(`/games/${game.id}/configuration`);
     await expect(configuration).toHaveAttribute('aria-current', 'page');
     await expect(trail(page).getByText('Game configuration', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Game configuration' })).toContainText(
-      'ZIP upload',
-    );
+    await expect(
+      page.getByRole('form', { name: 'Game setup' }).getByRole('radio', { name: /ZIP upload/ }),
+    ).toBeChecked();
     await expectNoAxeViolations(page);
 
     await builds.click();

@@ -313,6 +313,14 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     (`AdminGame`), so the Media tab shows the new version at once. Duplicating a game still copies the media
     without this check (it makes a new game). The media route test covers the stale save and the moved
     version (games: 11 route tests passing).
+  - **Changed (P2-AD-14, 2026-12-12):** the Game configuration tab saves through `PATCH /games/{id}`. With
+    an active build, `gameType` is also written to that build's `gameTypeOverride` (`null` when it equals the
+    build's `detectedGameType`; `gameType: null` means the detected engine), under the game lock, so a later
+    activation of the same build keeps the choice (`engineEdit` in `games.service.ts`,
+    `setBuildEngine` in the repository). The game's `activeBuild` gives `detectedGameType`. A published or
+    scheduled game refuses a change of `integrationMethod` with `409 INVALID_STATE_TRANSITION` (sending the
+    same method is fine). Route test "sets the engine on the active build too, and keeps a live game's
+    method" (games: 12 route tests passing).
 
 ### Pipeline building blocks (worker)
 
@@ -828,6 +836,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     - Mutation check: 31 changes to the new code (address ranges, target rules, redirect re-check and
       limit, framing rules, status and content checks, the published-game guard, the conditional save, the
       audit on change, the fan-out filter, the internal secret and the permission); all 31 fail a test.
+  - **Changed (P2-AD-14, 2026-12-12):** `PUT …/external-source` is a game edit like the other tabs' saves:
+    the body is `{ externalUrl, updatedAt }`, a stale `updatedAt` is refused (`409 STALE_UPDATE`) before the
+    remote site is asked and again under the lock, the save moves `updatedAt`, and the answer adds the new
+    `updatedAt` (`ExternalSourceSchema`), so the tab's other form can save after it without a conflict. The
+    daily recheck still never moves `updatedAt`. Integration: the external source tests send the loaded
+    version, and a new test checks a stale body is refused without a request to the site (19 passing).
 
 ### Housekeeping and admin support
 
@@ -1181,3 +1195,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-07 | P2-BE-03 and P2-BE-09 changed for P2-AD-09: the admin category tree is read with `categories.manage` or `games.view`; game-list rows gain `createdAt`. |
 | 2026-12-12 | P2-BE-04 changed for P2-AD-12: the admin tag list is read with `tags.manage` or `games.edit`, for the Basic tab's tag input. |
 | 2026-12-12 | P2-BE-09 changed for P2-AD-13: `PUT …/media` sends the loaded `updatedAt` (`409 STALE_UPDATE`), moves it, and answers the whole game. |
+| 2026-12-12 | P2-BE-09 and P2-BE-22 changed for P2-AD-14: an engine chosen with `PATCH /games` is also the active build's override; a published or scheduled game keeps its integration method; the game's `activeBuild` gives `detectedGameType`; `PUT …/external-source` sends and answers the game's `updatedAt` (stale-checked before the remote request). |

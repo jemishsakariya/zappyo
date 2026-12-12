@@ -1,7 +1,7 @@
 import { isValidElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GameConfigurationSummary } from '@/features/games';
+import { GameConfigurationTab } from '@/features/games';
 
 import GameConfigurationPage, { metadata } from './page';
 
@@ -20,7 +20,7 @@ describe('the /games/[gameId]/configuration page', () => {
   it('draws the tab', async () => {
     permissions.requirePermission.mockResolvedValueOnce(undefined);
     const page = await GameConfigurationPage();
-    expect(isValidElement(page) && page.type === GameConfigurationSummary).toBe(true);
+    expect(isValidElement(page) && page.type === GameConfigurationTab).toBe(true);
     expect(metadata.title).toBe('Game configuration');
   });
 });
