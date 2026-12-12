@@ -24,5 +24,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '.next/**', 'tests/**'],
     environment: 'jsdom',
     setupFiles: ['test/setup.ts'],
+    // Component tests click through whole screens in jsdom. On the shared CI machine they run about eight
+    // times slower than on a laptop, so a test of 600 ms here can pass 5 s there (kyp/adminpanel/testing.md).
+    testTimeout: 15_000,
   },
 });

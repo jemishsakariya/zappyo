@@ -340,8 +340,7 @@ describe('the Basic tab', () => {
     // The game table shows the change the next time it is opened.
     expect(client.getQueryState(LIST_KEY)?.isInvalidated).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
-    // It fills in every field of the tab: on a busy CI machine that takes several seconds.
-  }, 15_000);
+  });
 
   it('makes the next save from the version it saved', async () => {
     api.updateGame.mockImplementation((_gameId, body) =>

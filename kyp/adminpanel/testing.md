@@ -57,6 +57,12 @@ They render one building block or screen and act like a user.
 Rule: **a component test never checks implementation details** (state variables, class names). It checks
 what a user can see and do.
 
+**Time limit.** Admin unit and component tests may take up to 15 seconds each (`testTimeout` in
+`apps/admin/vitest.config.ts`), not Vitest's default of 5. A component test clicks through a whole screen in
+jsdom, and on the shared CI machine that runs about eight times slower than on a laptop: a 600 ms test here
+took over 5 s there. Keep tests fast anyway. A test that is slow locally (over about a second) should fill
+long text by pasting, not typing, and should be split when it checks two separate behaviours.
+
 ### End-to-end tests
 
 They prove whole journeys with real services.
