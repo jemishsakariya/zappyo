@@ -1039,6 +1039,19 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Done when:** every engine we claim to support has a dated row in the table.
   - **Tests:** integration — one pipeline test per real fixture asserting status, detected engine, entry
     point and stored headers. Playing in a browser is covered by the end-to-end scenarios in P2-PL-05.
+  - **Plan change (built in parts, 2026-12-12):** our own HTML5 Canvas and Phaser builds (P2-FE-12) are
+    verified now; the Unity WebGL modes, Godot, Construct, PlayCanvas and Three.js wait for the owner's builds
+    (root README open question 3). The step is ticked only after them.
+  - **Built, part 1 (2026-12-12):** the worker's pipeline test for the four `example-*.zip` builds now also
+    checks every stored file's content type and cache rule against the table in section 10 of
+    [../game-pipeline.md](../game-pipeline.md) (HTML at 60 seconds; scripts, styles and images immutable; no
+    content encoding), and the file count. With the end-to-end tests (admin scenarios 13 and 14 and
+    `tests/e2e/real-builds/`, frontend P2-FE-15) the Phaser and HTML5 Canvas rows of section 15 are filled,
+    dated 2026-12-12; the other rows say which build is missing. The detected engines (HTML5, Phaser) were
+    right, so no detector signal changed. The example builds hold no compressed files, so double compression
+    and WebAssembly streaming are checked with the Unity builds.
+  - **Tests (built, part 1):** the four example tests pass (`process-build.integration.test.ts`). Checked
+    against a real fault: SVG files stored as `application/octet-stream` fail all four.
 
 ### Public game page
 
@@ -1231,3 +1244,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-12 | P2-BE-09 changed for P2-AD-13: `PUT …/media` sends the loaded `updatedAt` (`409 STALE_UPDATE`), moves it, and answers the whole game. |
 | 2026-12-12 | P2-BE-09 and P2-BE-22 changed for P2-AD-14: an engine chosen with `PATCH /games` is also the active build's override; a published or scheduled game keeps its integration method; the game's `activeBuild` gives `detectedGameType`; `PUT …/external-source` sends and answers the game's `updatedAt` (stale-checked before the remote request). |
 | 2026-12-12 | P2-BE-29 added and built for P2-AD-22: `POST /v1/admin/games/{gameId}/delete-forever` and the `delete-game-files` job, queued inside the transaction before the row is deleted ([BE-0012](../decisions/BE-0012-delete-forever-queues-the-file-job-first.md)); `delayMs` for the job producer; `storageKeys.gamePrefix`. |
+| 2026-12-12 | P2-BE-26 part 1: the example builds' pipeline test checks every stored file's headers; the Phaser and HTML5 Canvas rows of game-pipeline.md section 15 are verified and dated, the other engines are recorded as waiting for the owner's builds. |

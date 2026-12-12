@@ -310,18 +310,38 @@ describe('process-build', { timeout: 120_000 }, () => {
     expect(quarantine).toHaveLength(expected.status === 'REJECTED' ? 0 : 1);
   });
 
+  /** The stored headers of the example builds' file types (kyp/backend/game-pipeline.md section 10). */
+  const EXAMPLE_FILE_HEADERS: Record<string, { contentType: string; cacheControl: string }> = {
+    '.html': { contentType: 'text/html; charset=utf-8', cacheControl: 'public, max-age=60' },
+    '.js': { contentType: 'text/javascript', cacheControl: 'public, max-age=31536000, immutable' },
+    '.css': { contentType: 'text/css', cacheControl: 'public, max-age=31536000, immutable' },
+    '.svg': { contentType: 'image/svg+xml', cacheControl: 'public, max-age=31536000, immutable' },
+  };
+
+  // P2-BE-26: our real HTML5 Canvas and Phaser builds (P2-FE-12), each file stored with its headers.
   it.each([
-    ['example-canvas-sdk.zip', 'HTML5', ['LIFECYCLE']],
-    ['example-canvas-plain.zip', 'HTML5', []],
-    ['example-phaser-sdk.zip', 'PHASER', ['LIFECYCLE']],
-    ['example-phaser-plain.zip', 'PHASER', []],
+    ['example-canvas-sdk.zip', 'HTML5', ['LIFECYCLE'], 6],
+    ['example-canvas-plain.zip', 'HTML5', [], 5],
+    ['example-phaser-sdk.zip', 'PHASER', ['LIFECYCLE'], 7],
+    ['example-phaser-plain.zip', 'PHASER', [], 6],
   ] as const)(
-    'detects the engine of %s and suggests its runtime configuration',
-    async (name, gameType, sdkCapabilities) => {
+    'detects the engine of %s, stores its files with their headers and suggests its runtime configuration',
+    async (name, gameType, sdkCapabilities, fileCount) => {
       const build = await zipBuild(name);
       await run(build.buildId);
       await expectReady(build);
       expect((await buildRow(build.buildId)).detectedGameType).toBe(gameType);
+      const stored = await keysUnder('games', build.storagePrefix);
+      expect(stored).toHaveLength(fileCount);
+      for (const key of stored) {
+        const extension = key.slice(key.lastIndexOf('.'));
+        const info = await storage.headObject('games', key);
+        expect({ key, contentType: info?.contentType, cacheControl: info?.cacheControl }).toEqual({
+          key,
+          ...EXAMPLE_FILE_HEADERS[extension],
+        });
+        expect(info?.contentEncoding ?? null).toBeNull();
+      }
       const runtime = await database.client.gameRuntimeConfig.findUniqueOrThrow({
         where: { gameId: build.gameId },
       });

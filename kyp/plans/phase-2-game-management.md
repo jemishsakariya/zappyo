@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-12 |
 
 ## Goal
 
@@ -176,6 +176,10 @@ important phase: it delivers the core promise of the platform.
   - **Done when:** all listed scenarios pass in CI on desktop browsers; player-related scenarios also pass
     on mobile viewports.
   - **Tests:** the scenarios themselves.
+  - **Status (2026-12-12):** built in the admin plan's P2-AD-24 and the frontend's P2-FE-15, on the harness
+    in `tests/e2e/`. Scenarios 2, 4, 5, 6, 7, 9, 10, 11, 13, 14, 21 and 22 pass on the desktop and phone
+    projects, and the real Canvas and Phaser builds play on the website's game page. Scenario 3 (a real
+    Unity ZIP) and 15 (an external game) wait for the owner's Unity build and an external address.
 
 - [ ] **P2-PL-06 — Engine verification record**
   - **Do:** For each engine in the spec, run a real representative build through upload, processing,
@@ -190,6 +194,11 @@ important phase: it delivers the core promise of the platform.
     each real build, also check that the detected engine and its evidence are right, and correct the
     signals in `apps/worker/src/game-processing/engine-detection/detectors/` and section 8 of
     game-pipeline.md where they are not.
+  - **Status (2026-12-12):** the record is section 15 of
+    [../backend/game-pipeline.md](../backend/game-pipeline.md). HTML5 Canvas and Phaser are `Verified` with
+    our example builds (detected engines right). Unity WebGL, Godot, Construct, PlayCanvas, Three.js and the
+    external game are `Blocked — no build available` until the owner sends them; the step stays open while
+    those are expected.
 
 - [ ] **P2-PL-07 — Phase review and kyp update**
   - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
@@ -244,3 +253,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-06 | P2-PL-03 built: ClamAV and the local proxy in Compose, website access and quarantine CORS in the storage bootstrap, setup waits for ClamAV. New decision 0021 (the proxy reads files through Garage's web endpoint). The worker's readiness check and the image smoke test get ClamAV with P2-BE-13. |
 | 2026-12-06 | P2-PL-04 built: the game header table is data in `@zappyo/test-fixtures` (`gameHeaderSamples()`), checked through the proxy by `infrastructure/proxy/test/game-headers.integration.test.ts`, which can also run against staging and production. P2-BE-16 tests its header function against the same table. |
 | 2026-12-06 | Note added to P2-PL-06 by P2-BE-15: check each real build's detected engine and correct the detector signals where they are wrong. |
+| 2026-12-12 | Status notes on P2-PL-05 and P2-PL-06: the scenarios and the real-build record are done for everything that needs nothing from the owner; Unity, the other engines and the external game wait for the owner's builds and address. |

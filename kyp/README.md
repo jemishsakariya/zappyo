@@ -309,7 +309,7 @@ The numbers stay fixed so that plans can refer to them; gaps are questions alrea
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 3 | **Game builds for testing:** Unity WebGL, Phaser, plain HTML5 Canvas, Godot, Construct. The owner will send them later. | Phase 2 |
+| 3 | **Game builds for testing:** Unity WebGL (Brotli, Gzip and uncompressed), Godot, Construct, and an external game address that may be embedded. The owner will send them later. Phaser and HTML5 Canvas are covered by our own example builds (verified 2026-12-12). | Phase 2 |
 | 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
 | 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
 | 7 | **Hosting.** Not decided. The owner will choose after the platform is built. | Phase 8 |

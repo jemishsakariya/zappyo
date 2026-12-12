@@ -3,8 +3,9 @@
 How a game goes from an admin's computer to a player's browser: upload → quarantine → scan → validate and
 extract → detect → store → preview → publish → roll back. This is the most important part of the backend.
 
-> **Status:** planned. Built in Phase 2. Nothing here is verified until it runs against **real** builds
-> (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct). Record each verification in the Phase 2 plan.
+> **Status:** built in Phase 2. Verified end to end with real HTML5 Canvas and Phaser builds (2026-12-12,
+> section 15). Unity WebGL, Godot, Construct, PlayCanvas, Three.js and an external game wait for real builds
+> and an address from the owner; nothing about them is verified until they run.
 
 Related docs: [storage.md](./storage.md), [jobs-and-worker.md](./jobs-and-worker.md),
 [security.md](./security.md), [../frontend/game-player.md](../frontend/game-player.md) (how the browser loads
@@ -668,14 +669,14 @@ Fill this in during Phase 2. Do not tick a row without running a real build end 
 
 | Engine / case | Uploaded | Processed | Previewed | Played on the game domain | Date | Notes |
 |---|---|---|---|---|---|---|
-| Unity WebGL, Brotli | | | | | | |
-| Unity WebGL, Gzip | | | | | | |
-| Unity WebGL, uncompressed | | | | | | |
-| Unity WebGL, decompression fallback (`.unityweb`) | | | | | | |
-| Phaser | | | | | | |
-| HTML5 Canvas | | | | | | |
-| Godot Web | | | | | | |
-| Construct | | | | | | |
-| PlayCanvas | | | | | | |
-| Three.js | | | | | | |
-| External iframe URL | | | | | | |
+| Unity WebGL, Brotli | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Unity WebGL, Gzip | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Unity WebGL, uncompressed | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Unity WebGL, decompression fallback (`.unityweb`) | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Phaser | Yes | Yes | Yes | Yes | 2026-12-12 | Our Phaser 4 examples (P2-FE-12). `example-phaser-sdk.zip`: uploaded in the admin panel, processed (ClamAV included), detected as Phaser, previewed through the game host (scenario 13) and played on the public game page in Desktop Chromium, Firefox and WebKit and Phone Chromium and WebKit (`tests/e2e/real-builds/game-page.spec.ts`). Both Phaser examples: status, engine, entry point and every file's stored headers in the worker's pipeline test |
+| HTML5 Canvas | Yes | Yes | Yes | Yes | 2026-12-12 | Our Canvas examples (P2-FE-12). `example-canvas-plain.zip` previewed through the game host (scenario 14); `example-canvas-sdk.zip` and `example-canvas-plain.zip` played on the public game page in the five browser projects, with SDK progress, the time limit and fullscreen (`tests/e2e/real-builds/game-page.spec.ts`). Both: status, engine, entry point and every file's stored headers in the worker's pipeline test |
+| Godot Web | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Construct | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| PlayCanvas | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Three.js | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| External iframe URL | — | — | — | — | — | Blocked — no address available: waiting for an authorised external game address the API's check can reach (admin plan P2-AD-24, part C) |
