@@ -164,7 +164,9 @@ to build next. Code and `kyp` must always tell the same story.
 > publish the server refuses marks the missing lines (P2-AD-21). A game is duplicated (the draft copy opens)
 > or moved to the bin from the games list's row menu or the Publication tab, with Undo in the toast; the Bin
 > (`/games/trash`) restores a game or deletes it forever once its title is typed, and a game in the bin opens
-> read only with Restore (P2-AD-22). The dashboard's game and build cards come next (P2-AD-23).
+> read only with Restore (P2-AD-22). The dashboard shows admins with `dashboard.view` the games by status, each
+> number opening the games list filtered by it, the builds in progress and failed, and the latest builds, each
+> opening its build page (P2-AD-23). Bulk Set category comes next (P2-AD-25).
 
 ---
 

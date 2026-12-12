@@ -63,6 +63,18 @@ describe('WelcomeScreen', () => {
     ]);
   });
 
+  it('shows the numbers it is given under the greeting, before the shortcuts', () => {
+    render(
+      <WelcomeScreen
+        session={sampleSession({ permissions: ['dashboard.view'] })}
+        numbers={<p>The numbers</p>}
+      />,
+    );
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('Welcome, Ada')).toBeLessThan(text.indexOf('The numbers'));
+    expect(text.indexOf('The numbers')).toBeLessThan(text.indexOf('Where to go'));
+  });
+
   it('shows no invented numbers', () => {
     render(<WelcomeScreen session={sampleSession({ permissions: ['admin-users.manage'] })} />);
     expect(document.body.textContent).not.toMatch(/\d/);

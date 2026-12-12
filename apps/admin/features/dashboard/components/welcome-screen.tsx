@@ -1,7 +1,7 @@
 import type { AdminCurrentSession } from '@zappyo/validation';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import { PageHeader } from '@/components/layout/page-header';
 
@@ -16,11 +16,17 @@ export function rolesSentence(roles: readonly { name: string }[]): string {
   return roles.length === 1 ? `Your role: ${names}.` : `Your roles: ${names}.`;
 }
 
+type WelcomeScreenProps = {
+  session: AdminCurrentSession;
+  /** The dashboard's numbers, shown under the greeting; the page passes them only with `dashboard.view`. */
+  numbers?: ReactNode;
+};
+
 /**
- * `/` in Phase 1 (kyp/adminpanel/screens.md): a greeting, the admin's roles and a card for each section
- * they may open. No numbers yet: they come with the sections that make them (Phase 2 onwards).
+ * `/` (kyp/adminpanel/screens.md): a greeting, the admin's roles, the numbers the admin may see (games and
+ * builds from Phase 2) and a card for each section they may open.
  */
-export function WelcomeScreen({ session }: { session: AdminCurrentSession }): JSX.Element {
+export function WelcomeScreen({ session, numbers }: WelcomeScreenProps): JSX.Element {
   const shortcuts = shortcutsFor(session.permissions);
   return (
     <div className="flex flex-col gap-6">
@@ -28,6 +34,7 @@ export function WelcomeScreen({ session }: { session: AdminCurrentSession }): JS
         title={`Welcome, ${session.admin.displayName}`}
         description={rolesSentence(session.roles)}
       />
+      {numbers}
       <section aria-labelledby="shortcuts-title" className="flex flex-col gap-3">
         <h2 id="shortcuts-title" className="text-title-small">
           Where to go

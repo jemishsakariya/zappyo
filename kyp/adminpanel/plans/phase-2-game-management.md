@@ -1456,7 +1456,7 @@ it — all without touching code. Categories, tags and the media library are man
     12); the role matrix has the Bin and passes (9 of 9), and the full Chromium suite passes (175).
     Mutation: 25 changes, 25 caught.
 
-- [ ] **P2-AD-23 — Dashboard additions**
+- [x] **P2-AD-23 — Dashboard additions** — Built (2026-12-12)
   - **Do:** Add real cards to the dashboard: games by status and the latest builds with their status.
   - **Where:** `features/dashboard/`
   - **Depends on:** P2-AD-09, P2-AD-17; backend counts endpoint.
@@ -1468,6 +1468,34 @@ it — all without touching code. Categories, tags and the media library are man
     title, version and status). `recentBuilds` is `null` for an admin without `games.view`: hide that card
     then, rather than showing it empty. There is no list of builds across games to link the build numbers
     to yet; link each recent build to its game's Builds tab.
+  - **Plan change (built):** the numbers sit on the welcome page, in a **Games and builds** section between
+    the greeting and the shortcuts, and only with `dashboard.view` (the page itself stays open to every
+    signed-in admin). Each recent build links to its own build page (inside the Builds tab, which stays
+    marked) rather than to the tab, so the admin lands on that version's steps and log. The in-progress and
+    failed numbers are not links, as the note above says. The four states are loading shapes, the failure
+    with Try again, the cards, and "No games yet" (with New game for `games.create`) when there is no game
+    and no build.
+  - **Built (2026-12-12):** `getDashboard` and `useDashboard` (read again each time the page opens);
+    `lib/dashboard-cards.ts` (every status in the workflow's order with its label, number and the games
+    list filtered by it; the total; when there is nothing to count); `DashboardNumbers` with the three cards
+    **Games by status** ("4 games outside the bin.", each line a link named by the status and its number),
+    **Builds** (In progress, Failed in the danger colour when above 0) and **Latest builds** (game title,
+    version, time and status badge; hidden when `recentBuilds` is `null`; "No builds yet."); the `/` page
+    passes it to `WelcomeScreen` only with `dashboard.view`.
+  - **Tests (built):** unit `dashboard-cards.test.ts` (3: the statuses in order with their links; each link
+    is read by the games list as that status filter; the total and the empty check), the call (1); component
+    `dashboard-numbers.test.tsx` (9: loading; the status lines and links; the build numbers; the latest builds
+    linked to their pages; "No builds yet." and "1 game"; hidden without `games.view`; the empty state with
+    and without New game; a failure with its request id, then Try again), `welcome-screen.test.tsx` 1 more
+    (the numbers between the greeting and the shortcuts), the `/` page (2: the numbers only with
+    `dashboard.view`). All admin unit and component tests pass (1202 in 147 files) and `pnpm check` passes.
+    Browser `dashboard.spec.ts` 2 more (5): the Draft, Published and Archived numbers each match the total
+    of the games list the link opens (read again until both agree, as other tests add games meanwhile); a
+    new upload is listed among the latest builds and opens its build page, with no axe findings; the three
+    earlier tests and the axe check in both themes still pass with the numbers shown. Chromium 5 of 5,
+    Firefox and WebKit 10 of 10; the role matrix checks the section and `GET /dashboard` for every role
+    (9 of 9), and the full Chromium suite passes (177). Mutation: 23 changes; 22 caught at first, and
+    the one that lived ("1 games") now has a test, so 23 of 23.
 
 - [ ] **P2-AD-25 — Bulk Set category**
   - **Do:** Add **Set category** (`games.edit`) to the game table's bulk bar: a dialog with the category
@@ -1657,3 +1685,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-21 built: the Publication tab with the publish checklist (each missing line linked to its tab, recommended hints), only the status changes the status and permissions allow, Publish and Schedule off until ready and enabled, Schedule in the admin's time zone, the emergency Disable and Enable with a reason; a `422` marks the missing lines, a `409` reads the game again. End-to-end scenarios 7 and 11 added; `makeTestGameReady` for browser tests. |
 | 2026-12-12 | P2-BE-29: note added to P2-AD-22 (the Delete forever endpoint and its refusals). |
 | 2026-12-12 | P2-AD-22 built: Duplicate (opens the copy) and Move to bin (asked first, Undo in the toast) in the games list's row menu and the Publication tab's Copy or remove section; the Bin at `/games/trash` with Restore and Delete forever (title typed); Restore in the editor's read-only line (plan change: the panel's word is bin). The flaky build-upload leave-guard test now waits for the guard. |
+| 2026-12-12 | P2-AD-23 built: the Games and builds section on `/` for `dashboard.view` (games by status linked to the filtered list, builds in progress and failed, the latest builds linked to their pages and hidden without `games.view`), with loading, failure and empty states (plan change: a recent build links to its own page). |

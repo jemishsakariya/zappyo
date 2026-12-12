@@ -53,7 +53,8 @@ apps/admin/
 ├── features/                       One folder per feature. This is where the real work lives.
 │   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu,
 │   │                               sign-out and My account (api/, components/, hooks/, lib/)
-│   ├── dashboard/
+│   ├── dashboard/                  The welcome page and its shortcuts; the games and builds numbers
+│   │                               (P2-AD-23: api/, dashboard-numbers, lib/dashboard-cards.ts)
 │   ├── games/                      The game table, create form, editor shell and tabs; the Publication tab
 │   │                               (P2-AD-21: publish-checklist, status-actions, schedule-dialog,
 │   │                               lib/publication.ts); duplicate and the bin (P2-AD-22: games-bin-screen,

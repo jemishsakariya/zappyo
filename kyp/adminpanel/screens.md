@@ -31,7 +31,7 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 
 | Route | Purpose | Permission | Main components | Phase |
 |---|---|---|---|---|
-| `/` | Phase 1 (built, P1-AD-20): welcome page with the admin's roles and a shortcut card for each section they may open; it opens for every signed-in admin, as it is where sign-in lands. Phase 7: full dashboard — totals (games by status, pending submissions, categories, launches, active users), popular games, recent activity, processing jobs, failed uploads, storage usage, ad performance and revenue where provider data exists. Date-range filter and charts. | Signed in (Phase 1); `dashboard.view` for the numbers | `WelcomeScreen`, `StatCard`, `DateRangePicker`, `LineChartCard`, `RecentActivityList`, `JobsSummary` | 1, 7 |
+| `/` | Phase 1 (built, P1-AD-20): welcome page with the admin's roles and a shortcut card for each section they may open; it opens for every signed-in admin, as it is where sign-in lands. Built (P2-AD-23): with `dashboard.view`, a **Games and builds** section under the greeting: **Games by status** (every status with its number, the total outside the bin, each line linked to `/games?status=…`), **Builds** (in progress and failed) and **Latest builds** (the five newest, each linked to its build page; hidden without `games.view`); loading shapes, a failure with Try again, and "No games yet" (with New game for `games.create`) when there is nothing to count. Phase 7: full dashboard — totals (games by status, pending submissions, categories, launches, active users), popular games, recent activity, processing jobs, failed uploads, storage usage, ad performance and revenue where provider data exists. Date-range filter and charts. | Signed in (Phase 1); `dashboard.view` for the numbers | `WelcomeScreen`, `DashboardNumbers`, `StatCard`, `DateRangePicker`, `LineChartCard`, `RecentActivityList`, `JobsSummary` | 1, 7 |
 
 ## Catalogue — Games
 
@@ -148,7 +148,7 @@ is used in. Managing the library itself needs `media.manage`.
 
 | Screen | Phase that creates it | Later additions |
 |---|---|---|
-| Dashboard `/` | 1 (welcome page) | 2: game counts and recent builds · 6: pending submissions · 7: full dashboard |
+| Dashboard `/` | 1 (welcome page) | 2: game counts and recent builds (built, P2-AD-23) · 6: pending submissions · 7: full dashboard |
 | Game editor | 2 (Basic, Media, Game configuration, Content, Publication, Builds) | 3: featured and homepage placement · 4: SEO tab and FAQs · 5: Advertising tab · 7: Analytics tab |
 | Category editor | 2 | 4: SEO fields and FAQs |
 | Tags | 2 | 4: SEO fields and index switch |

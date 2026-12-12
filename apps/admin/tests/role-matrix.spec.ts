@@ -114,6 +114,8 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/games', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/tags', allowed: TAG_MANAGERS },
   { route: '/api/v1/admin/settings/games', allowed: SETTINGS_MANAGERS },
+  // The dashboard's numbers: dashboard.view, which every built-in role has (P2-AD-23).
+  { route: '/api/v1/admin/dashboard', allowed: 'everyone' },
 ];
 
 /** The sidebar of each role: every built-in role sees the dashboard. */
@@ -163,6 +165,8 @@ for (const role of ROLES) {
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(
       sidebarOf(role),
     );
+    // Every built-in role has dashboard.view, so each sees the games and builds numbers (P2-AD-23).
+    await expect(page.getByRole('heading', { level: 2, name: 'Games and builds' })).toBeVisible();
 
     for (const row of PANEL_ROUTES) {
       const route = fill(row.route);

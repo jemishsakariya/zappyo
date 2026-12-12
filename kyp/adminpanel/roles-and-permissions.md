@@ -28,7 +28,7 @@ permission again on the server.
 
 | Permission | Sidebar items | Routes | Buttons and actions |
 |---|---|---|---|
-| `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2; the Phase 1 welcome page opens for every signed-in admin, as sign-in lands there) | — |
+| `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2: games by status, builds, and the latest builds with `games.view` too, P2-AD-23; the welcome page itself opens for every signed-in admin, as sign-in lands there) | — |
 | `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
 | `games.create` | — | `/games/new` | New game, Duplicate (row menu and Publication tab, P2-AD-22), Convert submission to draft (with `submissions.review`) |
 | `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; Send for review (P2-AD-21, the API's rule); SEO tab save (also allowed by `seo.manage`) |
