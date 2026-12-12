@@ -184,7 +184,8 @@ above:
   ends `FAILED` with `CANCELLED`, which can be retried.
 - `READY`: "This version is ready." with the engine (the detected one, the one chosen by hand marked "(chosen
   by hand)", or "Unknown — treated as HTML5"), start file, files and size, and **View the build's
-  details**. **Preview** comes with P2-AD-19 and **Activate** with P2-AD-20.
+  details**. With `games.preview` and its files kept, **Preview** opens Step 4 (P2-AD-19); **Activate**
+  comes with P2-AD-20.
 - `FAILED` and `REJECTED`: the advice for the error code (the messages above), then "Reason:" and the
   worker's own message, which names the file or the limit. **Retry** is offered only where trying again can
   help: the scanner, storage, the time limit, an unexpected error, a cancel. Any other failure, and every
@@ -228,6 +229,29 @@ Failure cases:
 | Assets fail to load (wrong paths, wrong file types) | The failing requests are listed in the event panel. |
 | The browser has no WebGL | The player's "not supported on this device" message. |
 | The build is not `READY` | The preview is not offered. The button is disabled with the reason. |
+
+**Built (P2-AD-19).** The screen sits under the editor's tabs, with the trail ending in "Preview" and a
+**Build details** link back. It shows "Preview of version N", a **Private preview** tag and a note that the
+game is untrusted and runs on its own address. It asks the API for the private address
+(`POST …/preview-token`) and plays the build in the shared player (`useGamePlayer` with
+`GamePlayerStage`, the address as `previewSource`), as the website will play it once live: the game's player
+settings (`commonGamePlay`, shared with the API), this build's engine (the one chosen by hand first). A new
+draft with no devices chosen yet is previewed as playable on every device.
+
+- **Devices:** Desktop, Tablet (820 px) and Phone (390 px) widths. Phone landscape is left out: the frame
+  keeps the game's own shape, so it adds nothing over the phone width.
+- **Reload** starts a fresh player; **Fullscreen** where the game allows it. The **Player events** list
+  (with **Clear**) shows what the player and the game did.
+- **Address renewal:** a new address is asked for one minute before the old one ends (never sooner than
+  five seconds apart); a running game keeps its frame and the next Reload or Retry uses the new one. If the
+  renewal fails: "The private address could not be renewed. The game keeps running until {time}; reload the
+  page to get a new address."
+- **Not offered:** a build that is not `READY`, has no start file or whose files were deleted says why, and
+  asks for no address. The Preview link appears only where it can work.
+- **Loaded in full:** the screen is the only one that may frame the game hosts, and a page's security
+  policy belongs to the loaded document, so every link to it is a plain link and the screen reloads itself
+  when it was reached inside the app (Back after the trail, for example), showing "Opening the preview…"
+  meanwhile ([AD-0011](./decisions/AD-0011-build-preview-loaded-in-full.md)).
 
 ## Step 5 — Fill in the details
 
@@ -343,8 +367,8 @@ page is in the address). Each version links to its page and carries its note; a 
 deleted says "Files deleted" in place of its status. While a build on the page is on its way, the page is
 read again every five seconds; a finished upload and a build that ends on the status panel refresh it at
 once. The upload on a published game says "The live version keeps running while a new one is uploaded
-and processed." The row menu has **Open**; **Preview** comes with P2-AD-19, **Activate** and **Delete**
-with P2-AD-20.
+and processed." The row menu has **Open**, and **Preview** for a ready version whose files are kept, with
+`games.preview` (P2-AD-19); **Activate** and **Delete** come with P2-AD-20.
 
 ## Step 9 — Activate (publish the new version)
 

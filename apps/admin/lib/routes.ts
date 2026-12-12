@@ -34,6 +34,9 @@ export const routes = {
     `/games/${encodeURIComponent(gameId)}/${tab}`,
   gameBuild: (gameId: string, buildId: string): string =>
     `/games/${encodeURIComponent(gameId)}/builds/${encodeURIComponent(buildId)}`,
+  /** The private preview of a build; reach it with a full page load (`isBuildPreviewPath`). */
+  gameBuildPreview: (gameId: string, buildId: string): string =>
+    `/games/${encodeURIComponent(gameId)}/builds/${encodeURIComponent(buildId)}/preview`,
   categories: (): string => '/categories',
   newCategory: (): string => '/categories/new',
   category: (categoryId: string): string => `/categories/${encodeURIComponent(categoryId)}`,
@@ -49,3 +52,14 @@ export const routes = {
   settings: (): string => '/system/settings',
   settingsGroup: (group: SettingsGroup): string => `/system/settings/${group}`,
 };
+
+const BUILD_PREVIEW_PATH = /^\/games\/[^/]+\/builds\/[^/]+\/preview\/?$/;
+
+/**
+ * Whether the address is a build's private preview: the only page whose Content Security Policy lets it
+ * frame the game hosts (kyp/adminpanel/security.md section 8). The policy belongs to the document, so the
+ * preview must be loaded in full, never reached by a client-side route change.
+ */
+export function isBuildPreviewPath(pathname: string): boolean {
+  return BUILD_PREVIEW_PATH.test(pathname);
+}

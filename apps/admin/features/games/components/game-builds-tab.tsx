@@ -45,6 +45,7 @@ export function GameBuildsTab(): JSX.Element {
   const { game } = useGameEditor();
   const queryClient = useQueryClient();
   const mayUpload = useCan('builds.upload');
+  const mayPreview = useCan('games.preview');
   const unavailable = uploadUnavailableReason(
     game.deletedAt !== null,
     game.integrationMethod === 'EXTERNAL_URL',
@@ -89,6 +90,7 @@ export function GameBuildsTab(): JSX.Element {
             canChange={unavailable === null}
             onFinished={refreshGame}
             detailsHref={routes.gameBuild(game.id, newest.id)}
+            canPreview={mayPreview}
           />
         )}
         <div id="build-upload">
@@ -110,7 +112,7 @@ export function GameBuildsTab(): JSX.Element {
         title="Version history"
         description="Every build of the game, newest first. The Active tag marks the version players get."
       >
-        <BuildHistoryTable gameId={game.id} />
+        <BuildHistoryTable gameId={game.id} canPreview={mayPreview} />
       </FormSection>
     </div>
   );

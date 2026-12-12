@@ -30,9 +30,11 @@ vi.mock('../api/builds.api', () => api);
 
 const BUILD_ID = sampleAdminBuild().id;
 const DETAILS = `/games/${BUILD_GAME_ID}/builds/${BUILD_ID}`;
+const DELETED_AT = '2026-12-11T09:00:00.000Z';
 
 type Options = {
   canChange?: boolean;
+  canPreview?: boolean;
   onFinished?: (build: AdminBuild) => void;
   detailsHref?: string | null;
   client?: QueryClient;
@@ -40,6 +42,7 @@ type Options = {
 
 function renderPanel({
   canChange = true,
+  canPreview,
   onFinished,
   detailsHref = DETAILS,
   client = new QueryClient(),
@@ -50,6 +53,7 @@ function renderPanel({
       buildId={BUILD_ID}
       canChange={canChange}
       detailsHref={detailsHref}
+      {...(canPreview === undefined ? {} : { canPreview })}
       {...(onFinished === undefined ? {} : { onFinished })}
     />,
     { client },
@@ -161,6 +165,41 @@ describe('the build status panel', () => {
     expect(textOf(within(steps()).getAllByRole('listitem').at(-1))).toContain('Ready (done)');
     expect(within(steps()).queryByRole('listitem', { current: 'step' })).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('offers Preview on a ready build to an admin who may preview, as a full page load', async () => {
+    api.getBuild.mockResolvedValue(sampleAdminBuild());
+    renderPanel({ canPreview: true });
+    const preview = await screen.findByRole('link', { name: 'Preview' });
+    expect(attributeOf(preview, 'href')).toBe(`${DETAILS}/preview`);
+    expect(preview.tagName).toBe('A');
+  });
+
+  it.each([
+    ['may not preview', sampleAdminBuild(), false],
+    [
+      'has a build whose files were deleted',
+      sampleAdminBuild({ filesDeletedAt: DELETED_AT }),
+      true,
+    ],
+    ['has a build with no start file', sampleAdminBuild({ entryPoint: null }), true],
+  ])('offers no Preview when the admin %s', async (_case, build, canPreview) => {
+    api.getBuild.mockResolvedValue(build);
+    renderPanel({ canPreview });
+    await screen.findByText('This version is ready.');
+    expect(screen.queryByRole('link', { name: 'Preview' })).toBeNull();
+  });
+
+  it('offers no Preview by default, or on a failed build', async () => {
+    api.getBuild.mockResolvedValueOnce(sampleAdminBuild());
+    renderPanel();
+    await screen.findByText('This version is ready.');
+    expect(screen.queryByRole('link', { name: 'Preview' })).toBeNull();
+    cleanup();
+    api.getBuild.mockResolvedValueOnce(failed('PROCESSING_ERROR'));
+    renderPanel({ canPreview: true });
+    await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByRole('link', { name: 'Preview' })).toBeNull();
   });
 
   it('names an engine chosen by hand, or an unknown one, and missing facts', async () => {

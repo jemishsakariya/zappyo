@@ -1,4 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type {
   AdminBuild,
   AdminBuildSummary,
@@ -180,6 +181,34 @@ describe('the Builds tab', () => {
     expect(
       attributeOf(within(panel).getByRole('link', { name: 'View the build’s details' }), 'href'),
     ).toBe(`/games/${game.id}/builds/${newest.id}`);
+  });
+
+  it('offers Preview on the newest ready build and in the history with games.preview', async () => {
+    const game = sampleAdminGame();
+    const ready = sampleAdminBuild();
+    builds.listBuilds.mockResolvedValue(history(ready));
+    builds.getBuild.mockResolvedValue(ready);
+    const region = await renderTab(game, ['games.view', 'games.preview']);
+    const panel = await within(region).findByRole('region', { name: 'Version 1' });
+    const preview = `/games/${game.id}/builds/${ready.id}/preview`;
+    expect(attributeOf(await within(panel).findByRole('link', { name: 'Preview' }), 'href')).toBe(
+      preview,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Version 1' }));
+    expect(attributeOf(screen.getByRole('menuitem', { name: 'Preview' }), 'href')).toBe(preview);
+  });
+
+  it('offers no Preview without games.preview', async () => {
+    const ready = sampleAdminBuild();
+    builds.listBuilds.mockResolvedValue(history(ready));
+    builds.getBuild.mockResolvedValue(ready);
+    const region = await renderTab(sampleAdminGame());
+    await within(region).findByText('This version is ready.');
+    expect(screen.queryByRole('link', { name: 'Preview' })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Version 1' }));
+    expect(screen.queryByRole('menuitem', { name: 'Preview' })).toBeNull();
   });
 
   it('follows the new build once an upload is complete', async () => {

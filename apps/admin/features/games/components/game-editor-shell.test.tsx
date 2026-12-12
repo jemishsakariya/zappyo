@@ -149,6 +149,18 @@ describe('the game editor shell', () => {
     expect(within(trail).getByText('Build details').closest('a')).toBeNull();
   });
 
+  it('on a build’s preview, calls the last crumb Preview', async () => {
+    memoryRouter.reset(`/games/${GAME.id}/builds/build-7/preview`);
+    renderShell();
+    await screen.findByRole('heading', { level: 1, name: 'Car Racing' });
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Builds' }).getAttribute('href')).toBe(
+      `/games/${GAME.id}/builds`,
+    );
+    expect(within(trail).getByText('Preview').closest('a')).toBeNull();
+    expect(within(trail).queryByText('Build details')).toBeNull();
+  });
+
   it('names only the game in the trail on an address without a tab', async () => {
     memoryRouter.reset(`/games/${GAME.id}`);
     renderShell();

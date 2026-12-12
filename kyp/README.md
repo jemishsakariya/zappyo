@@ -149,8 +149,11 @@ to build next. Code and `kyp` must always tell the same story.
 > Set the start file when none was found) or a rejected one (no Retry, Upload a different build). Each
 > build has its page with the detection, the safety checks and the whole log (P2-AD-17). Below it, the
 > version history lists every build newest first, with its status, size, who uploaded it, when, and the
-> Active tag, and follows new uploads without a reload (P2-AD-18). The private preview comes next
-> (P2-AD-19).
+> Active tag, and follows new uploads without a reload (P2-AD-18). A ready build can be played privately
+> from its card or the history's menu: the shared game player on a private address on the game domain,
+> renewed before it ends, with Desktop, Tablet and Phone widths, Reload, Fullscreen and the player's event
+> list. It is the only admin screen allowed to frame the game hosts, so it always loads in full (P2-AD-19,
+> AD-0011). Activating, rolling back and deleting builds come next (P2-AD-20).
 
 ---
 

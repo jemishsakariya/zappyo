@@ -7,14 +7,14 @@
  * 2. The request's CSP nonce and Content Security Policy (kyp/adminpanel/security.md section 4). Next.js
  *    reads the policy from the request headers and puts the nonce on its own scripts; the root layout
  *    reads `x-nonce` for ours. HSTS too, as it depends on `ADMIN_ORIGIN`. The headers that never change
- *    are set in `next.config.ts`.
+ *    are set in `next.config.ts`. Only a build's preview page may frame the game hosts.
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { getEnv } from '@/lib/env';
 import { isPublicPath } from '@/lib/public-paths';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/request-path';
-import { routes } from '@/lib/routes';
+import { isBuildPreviewPath, routes } from '@/lib/routes';
 import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
@@ -44,6 +44,7 @@ export function proxy(request: NextRequest): NextResponse {
     secureOrigin: isSecureOrigin(env.adminOrigin),
     storageUploadOrigin: env.storageUploadOrigin,
     mediaOrigin: env.mediaOrigin,
+    frameSources: isBuildPreviewPath(request.nextUrl.pathname) ? [env.gameFrameSource] : [],
   });
 
   const requestHeaders = new Headers(request.headers);

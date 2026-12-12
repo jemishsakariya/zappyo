@@ -1,8 +1,15 @@
 import type { z } from 'zod';
-import { AdminBuildSchema, AdminBuildSummarySchema } from '@zappyo/validation';
+import { AdminBuildSchema, AdminBuildSummarySchema, PreviewTokenSchema } from '@zappyo/validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cancelBuild, getBuild, listBuilds, retryBuild, updateBuild } from './builds.api';
+import {
+  cancelBuild,
+  createPreviewToken,
+  getBuild,
+  listBuilds,
+  retryBuild,
+  updateBuild,
+} from './builds.api';
 
 const client = vi.hoisted(() => ({
   get: vi.fn<(path: string, schema: z.ZodType, options: unknown) => Promise<unknown>>(),
@@ -78,6 +85,16 @@ describe('the build calls', () => {
       'POST',
       '/games/game%2F1/builds/build%3F2/cancel',
       AdminBuildSchema,
+      {},
+    );
+  });
+
+  it('ask for a private preview address with POST', async () => {
+    await createPreviewToken(GAME, BUILD);
+    expect(client.send).toHaveBeenCalledWith(
+      'POST',
+      '/games/game%2F1/builds/build%3F2/preview-token',
+      PreviewTokenSchema,
       {},
     );
   });

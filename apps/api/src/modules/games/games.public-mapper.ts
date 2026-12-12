@@ -5,6 +5,7 @@
  */
 import type { PublicUrls } from '@zappyo/storage';
 import {
+  commonGamePlay,
   DEFAULT_RUNTIME_CONFIG,
   GamePermissionSchema,
   GameSandboxFlagSchema,
@@ -12,10 +13,7 @@ import {
   SdkCapabilitySchema,
   SupportedDeviceSchema,
   type GamePlay,
-  type GameType,
-  type IntegrationMethod,
   type PublicGame,
-  type SupportedDevice,
 } from '@zappyo/validation';
 import type { z } from 'zod';
 
@@ -24,31 +22,12 @@ import type { PublicGameRow } from './games.public-repository.js';
 
 type Urls = Pick<PublicUrls, 'media'>;
 
-/** Engines that cannot draw without WebGL. Phaser and plain HTML5 games can fall back to a 2D canvas. */
-export const ENGINES_NEEDING_WEBGL: readonly GameType[] = [
-  'UNITY_WEBGL',
-  'GODOT',
-  'PLAYCANVAS',
-  'THREEJS',
-];
-
 /** The values of a stored list that match the schema; anything else is left out. */
 function valuesOf<Value>(values: readonly string[], schema: z.ZodType<Value>): Value[] {
   return values.flatMap((value) => {
     const parsed = schema.safeParse(value);
     return parsed.success ? [parsed.data] : [];
   });
-}
-
-/** The engine; a game whose type was never detected plays as its method's usual kind. */
-export function engineOf(gameType: GameType | null, method: IntegrationMethod): GameType {
-  if (gameType !== null) {
-    return gameType;
-  }
-  if (method === 'EXTERNAL_URL') {
-    return 'EXTERNAL_IFRAME';
-  }
-  return method === 'CUSTOM' ? 'CUSTOM' : 'HTML5';
 }
 
 function imageUrlOf(row: PublicGameRow, role: string, publicUrls: Urls): string | null {
@@ -59,27 +38,19 @@ function imageUrlOf(row: PublicGameRow, role: string, publicUrls: Urls): string 
 /** How to play the game, or `null` when it has nothing to play (no ready build with files, no URL). */
 export function toGamePlay(row: PublicGameRow): GamePlay | null {
   const runtime = row.runtimeConfig ?? DEFAULT_RUNTIME_CONFIG;
-  const devices = valuesOf<SupportedDevice>(row.supportedDevices, SupportedDeviceSchema);
-  const engine = engineOf(row.gameType, row.integrationMethod);
   const parameters = RuntimeParametersSchema.safeParse(runtime.runtimeParameters);
-  const common = {
+  const common = commonGamePlay({
     gameKey: row.gameKey,
-    engine,
-    aspectRatio: runtime.aspectRatio,
-    orientation: runtime.orientation,
-    supportedDevices: runtime.isDesktopOnly
-      ? devices.filter((device) => device === 'DESKTOP')
-      : devices,
-    isFullscreenAllowed: runtime.isFullscreenAllowed,
-    requiresKeyboard: runtime.isDesktopOnly,
-    requiresWebGL: ENGINES_NEEDING_WEBGL.includes(engine),
-    permissions: valuesOf(runtime.iframePermissions, GamePermissionSchema),
-    sandboxFlags: valuesOf(runtime.sandboxFlags, GameSandboxFlagSchema),
-    isCrossOriginIsolated: runtime.isCrossOriginIsolated,
-    capabilities: valuesOf(runtime.sdkCapabilities, SdkCapabilitySchema),
-    loadingTimeoutSeconds: runtime.loadingTimeoutSeconds,
-    minMemoryMb: runtime.minMemoryMb,
-  };
+    gameType: row.gameType,
+    integrationMethod: row.integrationMethod,
+    supportedDevices: valuesOf(row.supportedDevices, SupportedDeviceSchema),
+    runtime: {
+      ...runtime,
+      iframePermissions: valuesOf(runtime.iframePermissions, GamePermissionSchema),
+      sandboxFlags: valuesOf(runtime.sandboxFlags, GameSandboxFlagSchema),
+      sdkCapabilities: valuesOf(runtime.sdkCapabilities, SdkCapabilitySchema),
+    },
+  });
 
   if (row.integrationMethod === 'EXTERNAL_URL') {
     return row.externalUrl === null

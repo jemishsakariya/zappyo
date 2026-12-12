@@ -6,7 +6,7 @@ import { Check, CircleX } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 
-import { Button, cn } from '@zappyo/ui';
+import { Button, buttonVariants, cn } from '@zappyo/ui';
 
 import { toast } from '@/components/feedback/toast-store';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
@@ -22,6 +22,7 @@ import {
   useRetryBuild,
   useSetEntryPointAndRetry,
 } from '../api/builds.queries';
+import { isPreviewable } from '../lib/build-preview';
 import {
   BUILD_STEPS,
   canRetry,
@@ -48,6 +49,8 @@ export type BuildStatusPanelProps = {
   detailsHref: string | null;
   /** The level of the "Version N" heading: 3 inside the Builds section, 2 as the build page's first part. */
   headingLevel?: 2 | 3;
+  /** Whether the admin may preview builds (`games.preview`): a Preview link on a ready build's card. */
+  canPreview?: boolean;
 };
 
 export function BuildStatusPanel({
@@ -57,6 +60,7 @@ export function BuildStatusPanel({
   onFinished,
   detailsHref,
   headingLevel = 3,
+  canPreview = false,
 }: BuildStatusPanelProps): JSX.Element {
   const query = useBuild(gameId, buildId);
   const queryClient = useQueryClient();
@@ -106,7 +110,13 @@ export function BuildStatusPanel({
       </div>
       <BuildSteps build={build} />
       {isFinalStatus(build.status) ? (
-        <FinalCard build={build} gameId={gameId} canChange={canChange} detailsHref={detailsHref} />
+        <FinalCard
+          build={build}
+          gameId={gameId}
+          canChange={canChange}
+          canPreview={canPreview}
+          detailsHref={detailsHref}
+        />
       ) : (
         <Working build={build} gameId={gameId} canChange={canChange} />
       )}
@@ -228,11 +238,13 @@ function FinalCard({
   build,
   gameId,
   canChange,
+  canPreview,
   detailsHref,
 }: {
   build: AdminBuild;
   gameId: string;
   canChange: boolean;
+  canPreview: boolean;
   detailsHref: string | null;
 }): JSX.Element {
   if (build.status === 'READY') {
@@ -249,11 +261,22 @@ function FinalCard({
           <dt className="text-mute">Size</dt>
           <dd>{build.totalSizeBytes === null ? '—' : formatFileSize(build.totalSizeBytes)}</dd>
         </dl>
-        {detailsHref === null ? null : (
-          <Link href={detailsHref} className="text-body-sm text-acc underline underline-offset-2">
-            View the build’s details
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-4">
+          {canPreview && isPreviewable(build) ? (
+            // A full page load: the preview page's security policy is the only one that allows the frame.
+            <a
+              href={routes.gameBuildPreview(gameId, build.id)}
+              className={buttonVariants({ size: 'sm', variant: 'solid' })}
+            >
+              Preview
+            </a>
+          ) : null}
+          {detailsHref === null ? null : (
+            <Link href={detailsHref} className="text-body-sm text-acc underline underline-offset-2">
+              View the build’s details
+            </Link>
+          )}
+        </div>
       </div>
     );
   }

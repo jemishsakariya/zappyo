@@ -50,6 +50,20 @@ async function renderPage(
   await screen.findByText('This build could not be processed.');
 }
 
+async function renderReady(permissions: readonly PermissionKey[]): Promise<void> {
+  const game = sampleAdminGame();
+  api.getGame.mockResolvedValue(game);
+  renderInPanel(
+    <BreadcrumbsProvider>
+      <GameEditorShell gameId={game.id}>
+        <GameBuildDetailTab buildId={FAILED.id} />
+      </GameEditorShell>
+    </BreadcrumbsProvider>,
+    { permissions },
+  );
+  await screen.findByText('This version is ready.');
+}
+
 beforeEach(() => {
   memoryRouter.reset(`/games/g/builds/${FAILED.id}`);
   api.getGame.mockReset();
@@ -68,6 +82,20 @@ describe('the build detail page in the game editor', () => {
   it('offers no change without the Upload builds permission', async () => {
     await renderPage(sampleAdminGame(), ['games.view', 'games.edit']);
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('offers Preview of a ready build with the preview permission', async () => {
+    builds.getBuild.mockResolvedValue(sampleAdminBuild({ id: FAILED.id }));
+    await renderReady(['games.view', 'games.preview']);
+    expect(screen.getByRole('link', { name: 'Preview' }).getAttribute('href')).toBe(
+      `/games/${sampleAdminGame().id}/builds/${FAILED.id}/preview`,
+    );
+  });
+
+  it('offers no Preview without the preview permission', async () => {
+    builds.getBuild.mockResolvedValue(sampleAdminBuild({ id: FAILED.id }));
+    await renderReady(['games.view', 'builds.upload']);
+    expect(screen.queryByRole('link', { name: 'Preview' })).toBeNull();
   });
 
   it('offers no change for a game in the bin', async () => {

@@ -27,6 +27,11 @@ export type ContentSecurityPolicyOptions = {
   readonly storageUploadOrigin: string;
   /** The origin processed media is served from. */
   readonly mediaOrigin: string;
+  /**
+   * The sources this page may frame: the game hosts on the build preview route, nothing anywhere else
+   * (security.md section 8). Empty or missing gives `frame-src 'none'`.
+   */
+  readonly frameSources?: readonly string[];
 };
 
 /**
@@ -36,11 +41,12 @@ export type ContentSecurityPolicyOptions = {
  * - Styles: `<style>` and `<link>` need our origin or the nonce. `style` *attributes* are allowed because
  *   React and Radix set positions and sizes as `style="…"`, which cannot carry a nonce and cannot run code.
  * - Images: our origin, `data:` and `blob:` (the preview of a file before it is uploaded), and the media
- *   host. Requests: our origin and the storage upload host, which only accepts signed `PUT`s. Phase 2 adds
- *   the game domain to `frame-src` on the preview route only.
+ *   host. Requests: our origin and the storage upload host, which only accepts signed `PUT`s.
+ * - Frames: none, except the game hosts on the build preview route (`frameSources`).
  */
 export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions): string {
   const nonce = `'nonce-${options.nonce}'`;
+  const frameSources = options.frameSources ?? [];
   const scriptSources = ["'self'", nonce];
   // A nonce in the list makes browsers ignore 'unsafe-inline', so development drops it for styles.
   let styleSources = ["'self'", nonce];
@@ -57,7 +63,7 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
     ['img-src', "'self'", 'data:', 'blob:', options.mediaOrigin],
     ['font-src', "'self'"],
     ['connect-src', "'self'", options.storageUploadOrigin],
-    ['frame-src', "'none'"],
+    ['frame-src', ...(frameSources.length === 0 ? ["'none'"] : frameSources)],
     ['frame-ancestors', "'none'"],
     ['base-uri', "'none'"],
     ['form-action', "'self'"],

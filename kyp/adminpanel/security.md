@@ -68,7 +68,7 @@ The policy that shipped in Phase 1:
 | `img-src` | `'self'`, `data:`, `blob:`, the media host | Upload previews. The media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`) since P2-AD-02 |
 | `font-src` | `'self'` | Self-hosted fonts |
 | `connect-src` | `'self'`, the storage upload host | API calls, and the direct multipart uploads: the origin of `STORAGE_PUBLIC_ENDPOINT`, or of `STORAGE_ENDPOINT` when that is empty, since P2-AD-02 |
-| `frame-src` | `'none'` | **Phase 2** allows the game domain (preview subdomains) on the preview route only |
+| `frame-src` | `'none'` | On the build preview route only (`/games/{id}/builds/{id}/preview`), the game hosts: `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-AD-19). CSP has no `preview-*` pattern, so the source is every game host; the game's own `frame-ancestors` already limits framing to the admin origin. `proxy.ts` picks the list by path (`isBuildPreviewPath`) |
 | `frame-ancestors` | `'none'` | The panel can never be framed |
 | `base-uri` | `'none'` | No base tag tricks |
 | `form-action` | `'self'` | Forms post only to us |
@@ -161,7 +161,18 @@ Uploaded games are executable content from strangers. Malware scanning helps but
   is the expected preview origin and its source is the preview frame, and validates its shape with the
   shared schema. It never sends session data, tokens or admin information to the game.
 - The preview screen is the **only** admin route whose CSP allows a frame, and only from the game domain.
+  The policy belongs to the document, so the preview must be a page the browser loaded in full: every link
+  to it is a plain `<a>` (the row menu's `fullPageLoad`), and the screen reloads itself in full when it was
+  reached by a client-side route change, for example Back after the breadcrumb (`useFullPageLoad`). Until
+  then it shows "Opening the preview…" and frames nothing. Built in P2-AD-19
+  ([AD-0011](./decisions/AD-0011-build-preview-loaded-in-full.md)).
 - Admins are told on screen that the preview is untrusted content.
+- **Tested (P2-AD-19).** End-to-end scenario 5 opens the panel's preview screen signed in and plays a build
+  through the real proxy: no request to the game host carries a cookie. A `POST` from the game to the admin
+  API, with the admin cookie attached, is refused `403 CSRF_FAILED` (the session is accepted, the origin is
+  not: Chromium sends the game's origin, Firefox and WebKit `null` because the game's documents have no
+  referrer). The browser already stops that call first: the game's own `connect-src` allows only its
+  network allowlist, so the test switches the game's policy off to reach the API.
 
 ## 9. No unrestricted script injection through CMS or ad fields
 

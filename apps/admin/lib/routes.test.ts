@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { routes } from './routes';
+import { isBuildPreviewPath, routes } from './routes';
 
 describe('routes', () => {
   it('builds the sign-in paths with an encoded page to return to', () => {
@@ -19,6 +19,22 @@ describe('routes', () => {
     expect(routes.newGame()).toBe('/games/new');
     expect(routes.gameTab('a/b', 'builds')).toBe('/games/a%2Fb/builds');
     expect(routes.gameBuild('a/b', 'c?d')).toBe('/games/a%2Fb/builds/c%3Fd');
+    expect(routes.gameBuildPreview('a/b', 'c?d')).toBe('/games/a%2Fb/builds/c%3Fd/preview');
+  });
+
+  it('knows a build preview address, and nothing else, as one', () => {
+    expect(isBuildPreviewPath(routes.gameBuildPreview('g1', 'b1'))).toBe(true);
+    expect(isBuildPreviewPath('/games/g1/builds/b1/preview/')).toBe(true);
+    for (const path of [
+      routes.gameBuild('g1', 'b1'),
+      '/games/g1/builds/preview',
+      '/games/g1/builds/b1/preview/x',
+      '/games/g1/builds/b1/previews',
+      '/x/games/g1/builds/b1/preview',
+      '/games//builds/b1/preview',
+    ]) {
+      expect(isBuildPreviewPath(path)).toBe(false);
+    }
   });
 
   it('builds the settings paths, the screen and each group', () => {

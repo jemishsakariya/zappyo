@@ -10,6 +10,8 @@ const VALID = {
   STORAGE_ENDPOINT: 'http://garage:3900',
   STORAGE_PUBLIC_ENDPOINT: 'https://upload.zappyo.games/',
   STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
+  GAME_DOMAIN: 'play.zappyo.games',
+  GAME_DOMAIN_PROTOCOL: 'https',
 };
 
 describe('parseAdminEnv', () => {
@@ -24,6 +26,9 @@ describe('parseAdminEnv', () => {
       storageUploadOrigin: 'https://upload.zappyo.games',
       mediaOrigin: 'https://assets.zappyo.games',
       mediaBaseUrl: 'https://assets.zappyo.games',
+      gameDomain: 'play.zappyo.games',
+      gameDomainProtocol: 'https',
+      gameFrameSource: 'https://*.play.zappyo.games',
     });
     expect(
       parseAdminEnv({ ...VALID, STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://cdn.zappyo.games/assets/' })
@@ -39,6 +44,11 @@ describe('parseAdminEnv', () => {
         'http://garage:3900',
       );
     }
+  });
+
+  it('frames games from every host of a local game domain with its port', () => {
+    const local = { ...VALID, GAME_DOMAIN: 'games.localhost:8080', GAME_DOMAIN_PROTOCOL: 'http' };
+    expect(parseAdminEnv(local).gameFrameSource).toBe('http://*.games.localhost:8080');
   });
 
   it('defaults to development when NODE_ENV is not set', () => {
@@ -58,6 +68,11 @@ describe('parseAdminEnv', () => {
     ['STORAGE_ENDPOINT', { STORAGE_ENDPOINT: undefined }],
     ['STORAGE_PUBLIC_ENDPOINT', { STORAGE_PUBLIC_ENDPOINT: 'ftp://upload.zappyo.games' }],
     ['STORAGE_MEDIA_PUBLIC_BASE_URL', { STORAGE_MEDIA_PUBLIC_BASE_URL: undefined }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: undefined }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: 'Play.Zappyo.Games' }],
+    ['GAME_DOMAIN', { GAME_DOMAIN: 'https://play.zappyo.games' }],
+    ['GAME_DOMAIN_PROTOCOL', { GAME_DOMAIN_PROTOCOL: undefined }],
+    ['GAME_DOMAIN_PROTOCOL', { GAME_DOMAIN_PROTOCOL: 'ftp' }],
   ])('refuses a missing or malformed %s and names it', (name, change) => {
     const parse = () => parseAdminEnv({ ...VALID, ...change });
     expect(parse).toThrow(AdminEnvError);

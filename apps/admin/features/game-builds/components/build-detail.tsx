@@ -156,9 +156,16 @@ export type BuildDetailProps = {
   buildId: string;
   /** Whether the admin may retry or set the start file. */
   canChange: boolean;
+  /** Whether the admin may preview builds (`games.preview`). */
+  canPreview: boolean;
 };
 
-export function BuildDetail({ gameId, buildId, canChange }: BuildDetailProps): JSX.Element {
+export function BuildDetail({
+  gameId,
+  buildId,
+  canChange,
+  canPreview,
+}: BuildDetailProps): JSX.Element {
   const query = useBuild(gameId, buildId);
   const build = query.data;
   const back = (
@@ -188,6 +195,7 @@ export function BuildDetail({ gameId, buildId, canChange }: BuildDetailProps): J
         gameId={gameId}
         buildId={buildId}
         canChange={canChange}
+        canPreview={canPreview}
         detailsHref={null}
         headingLevel={2}
       />

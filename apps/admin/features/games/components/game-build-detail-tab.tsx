@@ -11,11 +11,13 @@ import { useGameEditor } from './game-editor-shell';
 export function GameBuildDetailTab({ buildId }: { buildId: string }): JSX.Element {
   const { game } = useGameEditor();
   const mayUpload = useCan('builds.upload');
+  const mayPreview = useCan('games.preview');
   return (
     <BuildDetail
       gameId={game.id}
       buildId={buildId}
       canChange={game.deletedAt === null && mayUpload}
+      canPreview={mayPreview}
     />
   );
 }

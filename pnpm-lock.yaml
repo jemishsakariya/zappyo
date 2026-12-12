@@ -317,6 +317,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: 'catalog:'
         version: 3.35.1
+      '@zappyo/game-adapters':
+        specifier: workspace:*
+        version: link:../../packages/game-adapters
       '@zappyo/ui':
         specifier: workspace:*
         version: link:../../packages/ui

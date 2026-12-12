@@ -22,7 +22,12 @@ const BUILD_ID = sampleAdminBuild().id;
 function renderDetail(build: AdminBuild, canChange = true): ReturnType<typeof renderInPanel> {
   api.getBuild.mockResolvedValue(build);
   return renderInPanel(
-    <BuildDetail gameId={BUILD_GAME_ID} buildId={BUILD_ID} canChange={canChange} />,
+    <BuildDetail
+      gameId={BUILD_GAME_ID}
+      buildId={BUILD_ID}
+      canChange={canChange}
+      canPreview={false}
+    />,
   );
 }
 
@@ -216,7 +221,9 @@ describe('the build detail', () => {
 
   it('says when the build cannot be loaded, with the way back', async () => {
     api.getBuild.mockRejectedValue(new Error('offline'));
-    renderInPanel(<BuildDetail gameId={BUILD_GAME_ID} buildId={BUILD_ID} canChange />);
+    renderInPanel(
+      <BuildDetail gameId={BUILD_GAME_ID} buildId={BUILD_ID} canChange canPreview={false} />,
+    );
     expect(await screen.findByText('We could not load this build')).toBeTruthy();
     expect(screen.getAllByText('We could not load this build')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'All builds' })).toBeTruthy();

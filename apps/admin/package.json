@@ -28,6 +28,7 @@
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
     "@tiptap/starter-kit": "catalog:",
+    "@zappyo/game-adapters": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",

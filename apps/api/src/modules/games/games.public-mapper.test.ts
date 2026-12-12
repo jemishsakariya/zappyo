@@ -1,7 +1,7 @@
 import { PublicGameSchema } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
-import { engineOf, toGamePlay, toPublicGame } from './games.public-mapper.js';
+import { toGamePlay, toPublicGame } from './games.public-mapper.js';
 import type { PublicGameRow } from './games.public-repository.js';
 
 const BUILD_ID = '0190f0f0-0000-7000-8000-000000000001';
@@ -175,11 +175,7 @@ describe('the public game mapper', () => {
   });
 
   it('plays a game whose type was never detected as its method usually is', () => {
-    expect(engineOf(null, 'ZIP_UPLOAD')).toBe('HTML5');
-    expect(engineOf(null, 'FOLDER_UPLOAD')).toBe('HTML5');
-    expect(engineOf(null, 'CUSTOM')).toBe('CUSTOM');
-    expect(engineOf(null, 'EXTERNAL_URL')).toBe('EXTERNAL_IFRAME');
-    expect(engineOf('GODOT', 'ZIP_UPLOAD')).toBe('GODOT');
+    expect(toGamePlay(row({ gameType: null }))?.engine).toBe('HTML5');
   });
 
   it('uses the default configuration for a game that never saved one', () => {

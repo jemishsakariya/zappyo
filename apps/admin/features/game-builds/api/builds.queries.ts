@@ -6,13 +6,26 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { AdminBuild, AdminBuildSummary, PaginationQuery } from '@zappyo/validation';
+import type {
+  AdminBuild,
+  AdminBuildSummary,
+  PaginationQuery,
+  PreviewToken,
+} from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
 
+import { previewRefreshDelay } from '../lib/build-preview';
 import { BUILD_POLL_MS, HISTORY_POLL_MS, isFinalStatus } from '../lib/build-status';
 
-import { cancelBuild, getBuild, listBuilds, retryBuild, updateBuild } from './builds.api';
+import {
+  cancelBuild,
+  createPreviewToken,
+  getBuild,
+  listBuilds,
+  retryBuild,
+  updateBuild,
+} from './builds.api';
 
 /** Cache keys of the builds (kyp/adminpanel/conventions.md section 1). */
 export const buildKeys = {
@@ -24,6 +37,8 @@ export const buildKeys = {
       : ([...buildKeys.all, 'list', gameId, params] as const),
   detail: (gameId: string, buildId: string) =>
     [...buildKeys.all, 'detail', gameId, buildId] as const,
+  preview: (gameId: string, buildId: string) =>
+    [...buildKeys.all, 'preview', gameId, buildId] as const,
 };
 
 /** The newest build, which the status panel follows. */
@@ -64,6 +79,33 @@ export function useBuild(gameId: string, buildId: string): UseQueryResult<AdminB
     refetchInterval: (query) => {
       const build = query.state.data;
       return build !== undefined && isFinalStatus(build.status) ? false : BUILD_POLL_MS;
+    },
+  });
+}
+
+/**
+ * The build's private preview address. A new one is asked for a minute before the current one ends, even
+ * while the tab is in the background, so a Restart never meets an ended address. Each preview screen asks
+ * for its own (nothing is kept after it closes), and a refused one is not asked again by itself.
+ */
+export function usePreviewAddress(
+  gameId: string,
+  buildId: string,
+  enabled: boolean,
+): UseQueryResult<PreviewToken> {
+  return useQuery({
+    queryKey: buildKeys.preview(gameId, buildId),
+    queryFn: () => createPreviewToken(gameId, buildId),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchIntervalInBackground: true,
+    refetchInterval: (query) => {
+      const token = query.state.data;
+      return token === undefined ? false : previewRefreshDelay(token.expiresAt, Date.now());
     },
   });
 }

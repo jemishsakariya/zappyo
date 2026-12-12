@@ -65,7 +65,7 @@ afterEach(() => {
 describe('the version history', () => {
   it('lists every version with its status, size, uploader and date, the live one tagged', async () => {
     api.listBuilds.mockResolvedValue(pageOf([V2, V1]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByRole('link', { name: 'Version 2' });
     expect(api.listBuilds).toHaveBeenCalledWith(
       BUILD_GAME_ID,
@@ -87,7 +87,7 @@ describe('the version history', () => {
 
   it('shows what is not known yet about a build on its way', async () => {
     api.listBuilds.mockResolvedValue(pageOf([V3]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByRole('link', { name: 'Version 3' });
     expect(cellsOf('Version 3').slice(0, 5)).toEqual([
       'Version 3',
@@ -101,7 +101,7 @@ describe('the version history', () => {
   it('reads the page in the address', async () => {
     memoryRouter.reset(`/games/${BUILD_GAME_ID}/builds?page=2`);
     api.listBuilds.mockResolvedValue(pageOf([V1]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByRole('link', { name: 'Version 1' });
     expect(api.listBuilds).toHaveBeenCalledWith(
       BUILD_GAME_ID,
@@ -117,7 +117,7 @@ describe('the version history', () => {
         meta: { page: 1, pageSize: 24, total: 25, totalPages: 2 },
       })
       .mockReturnValue(new Promise(() => undefined));
-    const user = renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    const user = renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByRole('link', { name: 'Version 2' });
     await user.click(
       within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('button', {
@@ -137,14 +137,14 @@ describe('the version history', () => {
 
   it('shows a note only for a version that has one', async () => {
     api.listBuilds.mockResolvedValue(pageOf([V1]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     const link = await screen.findByRole('link', { name: 'Version 1' });
     expect(link.closest('td')?.querySelectorAll('span.text-meta')).toHaveLength(0);
   });
 
   it('opens a version from its row menu', async () => {
     api.listBuilds.mockResolvedValue(pageOf([V2]));
-    const user = renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    const user = renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByRole('link', { name: 'Version 2' });
     await user.click(screen.getByRole('button', { name: 'Actions for Version 2' }));
     expect(attributeOf(screen.getByRole('menuitem', { name: 'Open' }), 'href')).toBe(
@@ -152,12 +152,41 @@ describe('the version history', () => {
     );
   });
 
+  it('offers Preview, as a full page load, for a ready version with its files', async () => {
+    api.listBuilds.mockResolvedValue(pageOf([V2]));
+    const user = renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview />);
+    await screen.findByRole('link', { name: 'Version 2' });
+    await user.click(screen.getByRole('button', { name: 'Actions for Version 2' }));
+    const preview = screen.getByRole('menuitem', { name: 'Preview' });
+    expect(attributeOf(preview, 'href')).toBe(`/games/${BUILD_GAME_ID}/builds/${V2.id}/preview`);
+    // A plain link: the preview's security policy comes with a page load, not a route change.
+    expect(preview.tagName).toBe('A');
+  });
+
+  it.each([
+    ['a version on its way', V3, true],
+    ['a version whose files were deleted', V1, true],
+    ['a failed version', { ...V2, status: 'FAILED' as const }, true],
+    ['a version without a start file', { ...V2, entryPoint: null }, true],
+    ['a ready version, for an admin who may not preview', V2, false],
+  ])('offers no Preview for %s', async (_case, build, canPreview) => {
+    api.listBuilds.mockResolvedValue(pageOf([build]));
+    const name = `Version ${String(build.versionNumber)}`;
+    const user = renderInPanel(
+      <BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={canPreview} />,
+    );
+    await screen.findByRole('link', { name });
+    await user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+    expect(screen.getByRole('menuitem', { name: 'Open' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Preview' })).toBeNull();
+  });
+
   it('reads the page again while a build on it is on its way, and stops once all have ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     api.listBuilds
       .mockResolvedValueOnce(pageOf([V3, V2]))
       .mockResolvedValue(pageOf([{ ...V3, status: 'READY' }, V2]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByText('Processing');
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(api.listBuilds).toHaveBeenCalledOnce();
@@ -171,7 +200,7 @@ describe('the version history', () => {
   it('does not read a page again when every build on it has ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     api.listBuilds.mockResolvedValue(pageOf([V2, V1]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     await screen.findByRole('link', { name: 'Version 2' });
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(api.listBuilds).toHaveBeenCalledOnce();
@@ -179,7 +208,7 @@ describe('the version history', () => {
 
   it('says when there is no version yet', async () => {
     api.listBuilds.mockResolvedValue(pageOf([]));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     expect(await screen.findByText('No versions yet')).toBeTruthy();
     expect(
       screen.getByText('Each uploaded build becomes a version here, newest first.'),
@@ -188,7 +217,7 @@ describe('the version history', () => {
 
   it('says when the history cannot be loaded', async () => {
     api.listBuilds.mockRejectedValue(new Error('offline'));
-    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} />);
+    renderInPanel(<BuildHistoryTable gameId={BUILD_GAME_ID} canPreview={false} />);
     expect(await screen.findByText('We could not load the version history')).toBeTruthy();
   });
 });

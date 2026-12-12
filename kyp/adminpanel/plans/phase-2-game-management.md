@@ -1201,7 +1201,7 @@ it — all without touching code. Categories, tags and the media library are man
     in P2-AD-24. Mutation: 22 changes, 20 caught at first; the kept previous page and the note condition
     got tests, then 22/22.
 
-- [ ] **P2-AD-19 — Private preview**
+- [x] **P2-AD-19 — Private preview** — Built (2026-12-12)
   - **Do:** Build the preview screen: fetch a preview URL (the token is in its path, P2-BE-19), render the
     sandboxed frame on the preview address through the shared game player, device switcher, fullscreen, reload, token refresh, player event
     panel, "Private preview" banner. Allow the frame source in the CSP for this route only.
@@ -1238,6 +1238,49 @@ it — all without touching code. Categories, tags and the media library are man
       or Retry uses the new URL. "Reload" is the player's Restart (or a new React `key` for a fresh player).
     - Player event panel: `usePlayerDebugLog()`; spread `log.events` into the player and draw
       `<PlayerDebugLogList entries={log.entries} />`, with `log.clear` for a Clear button.
+  - **Plan change (built):**
+    - The CSP source is `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}`: CSP has no `preview-*` pattern (a
+      wildcard stands only for whole labels). The game's own `frame-ancestors` keeps framing to the admin
+      origin. `proxy.ts` gives it to the preview path only (`isBuildPreviewPath`).
+    - A policy belongs to the loaded document, so the preview is always loaded in full: its links are plain
+      `<a>` (`RowAction.fullPageLoad` for the row menu) and `useFullPageLoad` reloads a preview reached by a
+      route change, showing "Opening the preview…" until then
+      ([AD-0011](../decisions/AD-0011-build-preview-loaded-in-full.md)).
+    - The player's settings come from `commonGamePlay` in `@zappyo/validation`, moved there from the API's
+      public mapper so the preview and the website read them the same way (`engineOf` and
+      `ENGINES_NEEDING_WEBGL` moved with it). The engine is the build's (the hand-chosen one first).
+    - A draft with no devices chosen yet is previewed as playable on every device (publishing still needs
+      one); without this a new game's first build could not be previewed.
+    - Three widths (Desktop, Tablet 820 px, Phone 390 px); phone landscape is left out, as the frame keeps
+      the game's own shape.
+    - The screen sits under the editor's tabs (`GameBuildPreviewTab` in `features/games`; the trail ends
+      "Preview"), like the build's detail page.
+  - **Built (2026-12-12):** `lib/build-preview.ts` (`isPreviewable`, `previewRefreshDelay`: one minute
+    before `expiresAt`, never under five seconds; `toPreviewGame`), `createPreviewToken` and
+    `usePreviewAddress` (no retry, no refetch on focus, renewed on the timer even in a background tab),
+    `GamePreviewFrame` (`useGamePlayer` + `GamePlayerStage`, Reload as a new key, Fullscreen, device
+    radios, **Player events** with Clear), `BuildPreview` (back link, "Preview of version N", **Private
+    preview** tag, untrusted note, each waiting and failure state, the renewal-failure alert), the page
+    (`games.preview`, hosting from the server's configuration), **Preview** on the ready card and in the
+    history's row menu (`games.preview`, ready, files kept, a start file), `GAME_DOMAIN` and
+    `GAME_DOMAIN_PROTOCOL` in the admin configuration, `@zappyo/game-adapters` as a dependency.
+  - **Tests (built):** unit and component: `commonGamePlay` 9; `build-preview` (previewable rules, refresh
+    delay, the preview game); `GamePreviewFrame` 6 (wrong-origin messages dropped, `invalid-preview-source`
+    refused, the renewed address used by the next frame, widths, Fullscreen, Clear); `BuildPreview` 10
+    (each state, the renewal on the timer, the renewal failure); `useFullPageLoad` 3; the card, the row menu
+    (`RowActionsMenu`: a full-page-load action is a plain link), the tabs, the trail, the page guard, env,
+    routes and the frame policy. Admin 1020 → 1077, validation 317 → 326, API 349 (the moved test
+    replaced); `pnpm check` 55/55; the touched admin folders three times in shuffled order, 516 passed each
+    time, and 517 after the row-menu test. Browser `tests/game-build-preview.spec.ts` (Preview from the card: a full load, the preview's
+    policy frames the game hosts and the build page's does not, Play, no cookie to the game host, sandbox,
+    Phone width, axe on the panel, Reload, no CSP report; from the row menu, then the trail and Back: the
+    page loads itself in full and plays): 6/6 in Chromium, Firefox and WebKit; full Chromium suite 168
+    passed. End-to-end scenario 5 adds
+    the panel's own screen through the real proxy (no cookie reaches the game host; the game's `POST` to
+    the admin API with the admin cookie attached gets `403 CSRF_FAILED`, with the game's own policy switched
+    off to reach the API): 30/30 on the five projects. The scenario now removes the games and files it seeds
+    (it left them behind before). Mutation: 34 changes; 32 caught at first, the row
+    menu's plain link got its test, and the `proxy.ts` path check is caught by the browser spec: 34/34.
 
 - [ ] **P2-AD-20 — Activate, roll back and delete builds**
   - **Do:** Activate with confirm (worded as publish-version or rollback depending on the build's age);
@@ -1503,3 +1546,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-16 built: the Builds tab (`GameBuildsTab`) with the build upload (`GameBuildUpload`): the limits first, a ZIP (chosen or dropped) or a whole folder (without OS leftovers) checked before sending, straight to storage with progress, speed and time left, Pause and Resume from what storage holds, carrying on by itself after a dropped connection, Cancel deleting the session, the leave-page guard. The upload client gained resuming; the folder client sends file by file. Plan change: the tab lives in `features/games`; the upload starts on choosing; Cancel has no confirm. |
 | 2026-12-12 | P2-AD-17 built: `features/game-builds` with the build status panel (steps, the stage in words, progress, Stop processing, the ready, failed and rejected cards with Retry only where it can help, Set the start file, Upload a different build, Show log), polling every two seconds until a final status; the newest build's panel on the Builds tab; the build's page `/games/[gameId]/builds/[buildId]` inside the game editor (About this build, Detection, Safety checks, Log). Stop processing added to the step (plan change); the engine names moved to `lib/game-type-labels.ts`. |
 | 2026-12-12 | P2-AD-18 built: the version history on the Builds tab (`BuildHistoryTable`: version with the Active tag and note, status or Files deleted, size, uploaded by, date, Open; the page in the URL; read again while a build on it is on its way), the status panel reading the newest build alone, and the live-game note on the upload. Preview, Activate and Delete move to P2-AD-19 and P2-AD-20 with their tests (plan change). |
+| 2026-12-12 | P2-AD-19 built: the private preview at `/games/[gameId]/builds/[buildId]/preview` (`BuildPreview`, `GamePreviewFrame` on the shared player, the address renewed a minute before it ends, three widths, Reload, Fullscreen, Player events), Preview on the ready card and in the row menu, the game hosts in `frame-src` on that route only, and the screen always loaded in full (AD-0011). Plan changes: `*.GAME_DOMAIN` as the CSP source, `commonGamePlay` moved to `@zappyo/validation`, a draft with no devices previewed on all, no phone-landscape width. Scenario 5 now covers the panel's own screen. |

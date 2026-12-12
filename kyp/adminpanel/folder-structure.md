@@ -55,7 +55,8 @@ apps/admin/
 │   │                               sign-out and My account (api/, components/, hooks/, lib/)
 │   ├── dashboard/
 │   ├── games/
-│   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17) and version history (P2-AD-18)
+│   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)
+│   │                               and private preview (P2-AD-19: BuildPreview, GamePreviewFrame)
 │   ├── categories/
 │   ├── tags/
 │   ├── collections/
@@ -120,7 +121,8 @@ apps/admin/
 │
 ├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard,
 │                                   useLocalTableState: the same list state kept in a component, for
-│                                   lists inside dialogs such as the media picker)
+│                                   lists inside dialogs such as the media picker; useFullPageLoad: a page
+│                                   with its own security policy loads itself in full, AD-0011)
 │
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)

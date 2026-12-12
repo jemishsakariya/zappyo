@@ -15,6 +15,7 @@ import { ADMIN_TEST_ORIGIN } from './test-servers';
 const GameSchema = z.object({
   data: z.object({
     id: z.string(),
+    gameKey: z.string(),
     updatedAt: z.string(),
     slug: z.string(),
     status: z.string(),

@@ -45,6 +45,11 @@ export type RowAction = {
   /** A link (`Open`), or … */
   href?: string;
   /**
+   * Load the link's page in full instead of a client-side route change: for a page with a security
+   * policy of its own (a build's preview), as the policy belongs to the loaded document.
+   */
+  fullPageLoad?: boolean;
+  /**
    * … an action. A rejected promise shows its reason in the confirm dialog or as an error toast. It gets
    * the menu button it was chosen from, for a dialog of its own to give focus back to.
    */

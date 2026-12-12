@@ -65,6 +65,20 @@ describe('buildContentSecurityPolicy', () => {
     expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
   });
 
+  it('frames only the sources it is given, and nothing by default', () => {
+    expect(directives(buildContentSecurityPolicy(PRODUCTION)).get('frame-src')).toEqual(["'none'"]);
+    expect(
+      directives(buildContentSecurityPolicy({ ...PRODUCTION, frameSources: [] })).get('frame-src'),
+    ).toEqual(["'none'"]);
+    const preview = buildContentSecurityPolicy({
+      ...PRODUCTION,
+      frameSources: ['https://*.play.zappyo.games'],
+    });
+    expect(directives(preview).get('frame-src')).toEqual(['https://*.play.zappyo.games']);
+    // The panel itself still may not be framed by anyone.
+    expect(directives(preview).get('frame-ancestors')).toEqual(["'none'"]);
+  });
+
   it('upgrades insecure requests only on an HTTPS origin', () => {
     const policy = buildContentSecurityPolicy({ ...PRODUCTION, secureOrigin: false });
     expect(policy).not.toContain('upgrade-insecure-requests');

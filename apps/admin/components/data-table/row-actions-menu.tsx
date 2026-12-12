@@ -35,7 +35,11 @@ export function RowActionsMenu({
     if (action.href !== undefined) {
       return (
         <MenuItem key={action.label} asChild>
-          <Link href={action.href}>{action.label}</Link>
+          {action.fullPageLoad === true ? (
+            <a href={action.href}>{action.label}</a>
+          ) : (
+            <Link href={action.href}>{action.label}</Link>
+          )}
         </MenuItem>
       );
     }

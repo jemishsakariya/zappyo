@@ -430,7 +430,9 @@ Admin cookies are host-only, so they never reach the game domain, and a request 
 the admin site is refused by the `Origin` check and the CSRF token, so the game cannot act as the admin. P2-BE-19
 proved in Chromium, Firefox and WebKit, on desktop and phone, that a preview with the token in its path
 plays inside the admin's iframe. It also proved that its relative assets load and that another site
-cannot frame it (`tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`).
+cannot frame it (`tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`). P2-AD-19 added the admin panel's own preview
+screen to that scenario: no request to the game host carries a cookie, and a `POST` from the game to the
+admin API, with the admin cookie attached on purpose, is refused `403 CSRF_FAILED`.
 
 ### Versions
 

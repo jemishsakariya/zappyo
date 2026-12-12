@@ -1,9 +1,11 @@
 import {
   AdminBuildSchema,
   AdminBuildSummarySchema,
+  PreviewTokenSchema,
   type AdminBuild,
   type AdminBuildSummary,
   type PaginationQuery,
+  type PreviewToken,
   type UpdateBuildBody,
 } from '@zappyo/validation';
 
@@ -62,4 +64,17 @@ export function retryBuild(gameId: string, buildId: string): Promise<AdminBuild>
 /** `POST …/builds/{buildId}/cancel` (`builds.upload`): a queued build ends at once, a running one soon. */
 export function cancelBuild(gameId: string, buildId: string): Promise<AdminBuild> {
   return apiClient.send('POST', `${buildPath(gameId, buildId)}/cancel`, AdminBuildSchema, {});
+}
+
+/**
+ * `POST …/builds/{buildId}/preview-token` (`games.preview`): the build's private preview address, valid
+ * for 15 minutes. `409` for a build that is not `READY` or whose files were deleted.
+ */
+export function createPreviewToken(gameId: string, buildId: string): Promise<PreviewToken> {
+  return apiClient.send(
+    'POST',
+    `${buildPath(gameId, buildId)}/preview-token`,
+    PreviewTokenSchema,
+    {},
+  );
 }

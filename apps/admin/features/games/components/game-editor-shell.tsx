@@ -15,7 +15,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
 import { useCan } from '@/hooks/use-can';
-import { routes, type GameEditorTab } from '@/lib/routes';
+import { isBuildPreviewPath, routes, type GameEditorTab } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
 import { useGame, usePublishCheck } from '../api/games.queries';
@@ -108,8 +108,10 @@ function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
 }
 
 /** "Games / Car Racing / Builds" in the top bar. */
-/** The breadcrumb of a page inside a tab; only the Builds tab has one (a build's details). */
-const INSIDE_TAB_LABEL = 'Build details';
+/** The breadcrumb of a page inside a tab; only the Builds tab has them (a build's details, its preview). */
+function insideTabLabel(pathname: string): string {
+  return isBuildPreviewPath(pathname) ? 'Preview' : 'Build details';
+}
 
 function EditorBreadcrumbs({
   game,
@@ -118,8 +120,8 @@ function EditorBreadcrumbs({
 }: {
   game: AdminGame;
   tab: GameEditorTab | null;
-  /** On a page inside the tab, the tab's crumb links back to it. */
-  insideTab: boolean;
+  /** On a page inside the tab, its label; the tab's crumb then links back to the tab. */
+  insideTab: string | null;
 }): JSX.Element {
   const label = EDITOR_TABS.find((spec) => spec.tab === tab)?.label;
   const items = useMemo(() => {
@@ -127,12 +129,8 @@ function EditorBreadcrumbs({
     if (label === undefined || tab === null) {
       return [{ label: game.title }];
     }
-    if (insideTab) {
-      return [
-        gameCrumb,
-        { label, href: routes.gameTab(game.id, tab) },
-        { label: INSIDE_TAB_LABEL },
-      ];
+    if (insideTab !== null) {
+      return [gameCrumb, { label, href: routes.gameTab(game.id, tab) }, { label: insideTab }];
     }
     return [gameCrumb, { label }];
   }, [game.id, game.title, label, tab, insideTab]);
@@ -228,7 +226,7 @@ export function GameEditorShell({
       <EditorBreadcrumbs
         game={game}
         tab={tabOfPath(pathname)}
-        insideTab={isPageInsideTab(pathname)}
+        insideTab={isPageInsideTab(pathname) ? insideTabLabel(pathname) : null}
       />
       <EditorHeader game={game} />
       {reason === null ? null : (

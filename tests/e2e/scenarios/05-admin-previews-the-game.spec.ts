@@ -8,13 +8,13 @@
  * Browsers cannot reach `preview-{gameKey}.games.localhost:8080` here (that port is the developer's own
  * proxy, which asks the development API), so the test forwards those requests to the test proxy with the
  * same Host header and hands its answer back unchanged: the browser enforces the proxy's real headers.
- * The admin page that frames the game is served on the admin panel's origin, as the preview screen will be.
- * P2-AD-19 completes the scenario with the panel's own screen.
+ * The first tests frame the game from a small page served on the admin panel's origin; the last ones open
+ * the panel's own preview screen (P2-AD-19), signed in, and play the build there.
  */
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Frame, type Page, type Request, type Route } from '@playwright/test';
 import { startProxyContainer, type ProxyContainer } from '@proxy-tests/proxy-container';
 import { createStorage, parseStorageConfig, storageKeys, type Storage } from '@zappyo/storage';
 import pg from 'pg';
@@ -24,6 +24,7 @@ import {
   API_TEST_PORT,
   API_TEST_URL,
   createTestAdmin,
+  signInThroughApi,
   type TestAdmin,
 } from '../fixtures/admin-accounts';
 
@@ -107,6 +108,9 @@ interface SeededBuild {
   buildId: string;
 }
 
+/** The builds this worker seeded, removed again after its tests. */
+const seededBuilds: SeededBuild[] = [];
+
 /** A draft game with one READY build, as upload and processing leave it, with its files in Garage. */
 async function seedDraftBuild(storage: Storage): Promise<SeededBuild> {
   const gameKey = `e2e${randomBytes(4).toString('hex')}`;
@@ -126,6 +130,7 @@ async function seedDraftBuild(storage: Storage): Promise<SeededBuild> {
       [gameId, `games/${gameKey}/builds/`],
     );
     seeded = { gameId, gameKey, buildId: build.rows[0]?.id ?? '' };
+    seededBuilds.push(seeded);
   } finally {
     await client.end();
   }
@@ -231,6 +236,32 @@ async function routeGameHostsToProxy(page: Page, proxy: ProxyContainer): Promise
   return served;
 }
 
+/** Every request the page sends to a game host, to check what went with it. */
+function watchGameHostRequests(page: Page): Request[] {
+  const requests: Request[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname.endsWith('.games.localhost')) {
+      requests.push(request);
+    }
+  });
+  return requests;
+}
+
+/** Opens the panel's preview screen for the build and presses Play. Returns the game's frame. */
+async function playInPreviewScreen(page: Page, build: SeededBuild): Promise<Frame> {
+  await page.goto(`/games/${build.gameId}/builds/${build.buildId}/preview`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Preview of version 1' })).toBeVisible();
+  await page.getByRole('button', { name: /^Play / }).click();
+  await expect(page.getByRole('list', { name: 'Player events' })).toContainText('Ready after', {
+    timeout: 15_000,
+  });
+  const frame = page.frames().find((candidate) => candidate.url().includes('.games.localhost'));
+  if (frame === undefined) {
+    throw new Error('The preview did not frame the game host.');
+  }
+  return frame;
+}
+
 /** Opens a page on `origin` that frames the preview. */
 async function openFramingPage(page: Page, origin: string, previewUrl: string): Promise<void> {
   const pageUrl = `${origin}/e2e/build-preview`;
@@ -262,7 +293,25 @@ test.beforeAll(async () => {
   admin = await createTestAdmin();
 });
 
-test.afterAll(() => {
+/** Removes the seeded games (their builds go with them) and their files. */
+async function removeSeededBuilds(): Promise<void> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    await client.query('delete from games where id = any($1::uuid[])', [
+      seededBuilds.map((build) => build.gameId),
+    ]);
+  } finally {
+    await client.end();
+  }
+  for (const build of seededBuilds) {
+    await storage.deletePrefix('games', storageKeys.buildPrefix(build.gameKey, build.buildId));
+  }
+  seededBuilds.length = 0;
+}
+
+test.afterAll(async () => {
+  await removeSeededBuilds();
   proxy.stop();
   storage.close();
 });
@@ -338,4 +387,76 @@ test('no other site may frame the preview', async ({ page }) => {
   // The game would report within a second; its document was served, but the browser refused to frame it.
   await page.waitForTimeout(3_000);
   await expect(page.locator('#result')).toBeEmpty();
+});
+
+test("the panel's preview screen plays the build, and no admin cookie goes to the game host", async ({
+  page,
+  context,
+}) => {
+  const build = await seedDraftBuild(storage);
+  await signInThroughApi(context, admin);
+  const served = await routeGameHostsToProxy(page, proxy);
+  const gameHostRequests = watchGameHostRequests(page);
+
+  const frame = await playInPreviewScreen(page, build);
+
+  // The page came through the real proxy and its token check, and the game loaded its own asset.
+  expect(new URL(frame.url()).hostname).toBe(`preview-${build.gameKey}.games.localhost`);
+  await expect.poll(() => served.some((url) => url.endsWith('/assets/level.json'))).toBe(true);
+  expect(gameHostRequests.length).toBeGreaterThan(1);
+  for (const request of gameHostRequests) {
+    expect(await request.headerValue('cookie')).toBeNull();
+  }
+});
+
+test.describe("with the game's own security policy switched off", () => {
+  // The game's policy already stops it calling a host outside its allowlist (first test). Switched off
+  // here, the call leaves the browser, so the test can check the API's own refusal behind it.
+  test.use({ bypassCSP: true });
+
+  test('the admin API refuses a call from the previewed game, even with the admin cookie', async ({
+    page,
+    context,
+  }) => {
+    const build = await seedDraftBuild(storage);
+    await signInThroughApi(context, admin);
+    const adminCookie = (await context.cookies(ADMIN_TEST_ORIGIN)).find(
+      (cookie) => cookie.name === 'zappyo_admin',
+    );
+    expect(adminCookie).toBeDefined();
+    await routeGameHostsToProxy(page, proxy);
+    const frame = await playInPreviewScreen(page, build);
+    const gameOrigin = new URL(frame.url()).origin;
+
+    // The browser keeps the admin cookie from a game host's request (another site); the test attaches it,
+    // as if it had not, and records the API's answer.
+    const answers: Array<{ origin: string | undefined; status: number; body: string }> = [];
+    await page.route(`${ADMIN_TEST_ORIGIN}/api/v1/admin/**`, async (route) => {
+      if (route.request().frame() !== frame) {
+        await route.continue();
+        return;
+      }
+      const headers = await route.request().allHeaders();
+      const answer = await route.fetch({
+        headers: { ...headers, cookie: `${adminCookie?.name ?? ''}=${adminCookie?.value ?? ''}` },
+      });
+      answers.push({ origin: headers.origin, status: answer.status(), body: await answer.text() });
+      await route.fulfill({ response: answer });
+    });
+
+    const target = `${ADMIN_TEST_ORIGIN}/api/v1/admin/games/${build.gameId}/builds/${build.buildId}/preview-token`;
+    await frame.evaluate(async (url) => {
+      await fetch(url, { method: 'POST', mode: 'no-cors', credentials: 'include' }).catch(
+        () => undefined,
+      );
+    }, target);
+
+    await expect.poll(() => answers.length).toBe(1);
+    // Chromium names the game's origin; Firefox and WebKit send `null`, as the game's documents have no
+    // referrer. Either way it is not the admin origin. A 403 rather than a 401: the session was accepted,
+    // and the request refused for its origin.
+    expect([gameOrigin, 'null']).toContain(answers[0]?.origin);
+    expect(answers[0]?.status).toBe(403);
+    expect(answers[0]?.body).toContain('CSRF_FAILED');
+  });
 });

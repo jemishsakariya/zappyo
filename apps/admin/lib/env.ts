@@ -34,6 +34,14 @@ const EnvironmentSchema = z.object({
   STORAGE_PUBLIC_ENDPOINT: z.union([z.literal(''), HttpUrl]).optional(),
   /** Where processed media is served from (`img-src`). */
   STORAGE_MEDIA_PUBLIC_BASE_URL: HttpUrl,
+  /**
+   * Games run on `{gameKey}.<GAME_DOMAIN>` and previews on `preview-{gameKey}.<GAME_DOMAIN>`; the same rule
+   * as the API and the website (packages/storage). The preview's frame (`frame-src` on its route only).
+   */
+  GAME_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9.-]+(:\d{1,5})?$/, 'must be a lowercase host name, with an optional port'),
+  GAME_DOMAIN_PROTOCOL: z.enum(['http', 'https']),
 });
 
 export interface AdminEnv {
@@ -50,6 +58,11 @@ export interface AdminEnv {
   readonly mediaOrigin: string;
   /** The media base address, without a trailing slash: rich-text images must be under `{mediaBaseUrl}/media/`. */
   readonly mediaBaseUrl: string;
+  /** `GAME_DOMAIN`, e.g. `play.zappyo.games` (with a port locally: `games.localhost:8080`). */
+  readonly gameDomain: string;
+  readonly gameDomainProtocol: 'http' | 'https';
+  /** The CSP `frame-src` source that matches every game host, e.g. `https://*.play.zappyo.games`. */
+  readonly gameFrameSource: string;
 }
 
 export class AdminEnvError extends Error {
@@ -84,6 +97,9 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
     ).origin,
     mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
     mediaBaseUrl: env.STORAGE_MEDIA_PUBLIC_BASE_URL.replace(/\/+$/, ''),
+    gameDomain: env.GAME_DOMAIN,
+    gameDomainProtocol: env.GAME_DOMAIN_PROTOCOL,
+    gameFrameSource: `${env.GAME_DOMAIN_PROTOCOL}://*.${env.GAME_DOMAIN}`,
   };
 }
 
