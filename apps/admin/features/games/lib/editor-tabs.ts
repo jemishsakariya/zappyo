@@ -20,6 +20,7 @@ export const EDITOR_TABS: readonly EditorTabSpec[] = [
  * empty). Each step that builds a tab adds it here.
  */
 export const BUILT_TABS: ReadonlySet<GameEditorTab> = new Set<GameEditorTab>([
+  'basic',
   'configuration',
   'builds',
 ]);

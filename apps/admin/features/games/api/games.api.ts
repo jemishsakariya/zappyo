@@ -12,6 +12,7 @@ import {
   type CreateGameBody,
   type ListGamesQuery,
   type PublishCheck,
+  type UpdateGameBody,
 } from '@zappyo/validation';
 import { z } from 'zod';
 
@@ -87,6 +88,14 @@ export function getGame(gameId: string, signal?: AbortSignal): Promise<AdminGame
   return apiClient.get(gamePath(gameId), AdminGameSchema, {
     ...(signal === undefined ? {} : { signal }),
   });
+}
+
+/**
+ * `PATCH /games/{id}` (`games.edit`): the fields sent change, checked against the `updatedAt` the form
+ * loaded (`409 STALE_UPDATE` when someone saved in between). Answers the whole game.
+ */
+export function updateGame(gameId: string, body: UpdateGameBody): Promise<AdminGame> {
+  return apiClient.send('PATCH', gamePath(gameId), AdminGameSchema, { body });
 }
 
 /** `GET /games/{id}/publish-check` (`games.view`): what is still missing before the game can go live. */

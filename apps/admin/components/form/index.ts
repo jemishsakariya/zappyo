@@ -1,5 +1,6 @@
 /** The form building blocks (kyp/adminpanel/conventions.md section 3, decision AD-0004). */
 export { AppForm, useAppForm } from './app-form';
+export { CategoryField, TagField } from './catalogue-fields';
 export {
   CheckboxField,
   MultiSelectField,

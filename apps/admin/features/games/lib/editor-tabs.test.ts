@@ -27,10 +27,11 @@ describe('the game editor tabs', () => {
 
   it('shows only the tabs built so far, and opens on the first of them', () => {
     expect(shownTabs()).toEqual([
+      { tab: 'basic', label: 'Basic' },
       { tab: 'configuration', label: 'Game configuration' },
       { tab: 'builds', label: 'Builds' },
     ]);
-    expect(firstTab()).toBe('configuration');
+    expect(firstTab()).toBe('basic');
   });
 
   it('puts each publish requirement on the tab where it is filled in', () => {

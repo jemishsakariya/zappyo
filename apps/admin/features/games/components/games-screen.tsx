@@ -21,6 +21,7 @@ import {
 } from '@/components/data-table';
 import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
+import { categoryPathOptions } from '@/components/pickers/catalogue';
 import { useAdminSession } from '@/components/providers/session-provider';
 import { STATUS_LOOKS } from '@/components/status-badge';
 import { useCan } from '@/hooks/use-can';
@@ -30,7 +31,7 @@ import { routes } from '@/lib/routes';
 
 import { useBulkGames, useGameCategories, useGames } from '../api/games.queries';
 import { GAME_BULK_ACTIONS, bulkOutcome, outcomeText, type BulkOutcome } from '../lib/bulk-actions';
-import { GAME_TYPE_LABELS, categoryFilterOptions } from '../lib/game-labels';
+import { GAME_TYPE_LABELS } from '../lib/game-labels';
 import { BulkResultsDialog } from './bulk-results-dialog';
 import { GameOrderEditor } from './game-order-editor';
 import { GAME_COLUMNS } from './games.columns';
@@ -100,7 +101,7 @@ function GamesTable({
     filters.push({
       key: 'categoryId',
       label: 'Category',
-      options: categoryFilterOptions(categories.data),
+      options: categoryPathOptions(categories.data),
     });
   }
   filters.push(BUILD_FILTER);

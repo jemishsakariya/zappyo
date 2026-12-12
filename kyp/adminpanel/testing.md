@@ -181,7 +181,7 @@ covers its own routes and API reads; Phase 2 adds each screen as it is built (`/
 P2-AD-03; `/categories` and the category list, P2-AD-05; `/categories/new`, P2-AD-06; `/tags` and the tag
 list, P2-AD-08; `/games`, the game list and the category tree every role reads with `games.view`,
 P2-AD-09; `/games/new`, P2-AD-10; the editor's Game configuration and Builds tabs of a game that does not
-exist, P2-AD-11); Phase 8 grows it to every route.
+exist, P2-AD-11; its Basic tab, P2-AD-12); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 3 done. Backend Phase 4 (SEO metadata, redirects, robots, sitemap, reports, CMS pages and revisions, blog, FAQs, navigation). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-12 |
 
 ## Goal
 
@@ -74,6 +74,12 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** a manual redirect works on the public site; a slug change creates an automatic one that
     appears in the table.
   - **Tests:** component — loop and chain warnings; paths must start with `/`; gated by `redirects.manage`.
+  - **Plan change (P2-AD-12):** until redirects exist, `SlugField`'s `isPublished` warning says honestly
+    that links to the old address stop working ("This is live on the website. Saving a new slug moves it
+    to a new address, and links to the old address stop working.", `components/form/long-fields.tsx`).
+    Once a slug change makes an automatic redirect, change it to say the old address will redirect, as
+    conventions.md section 3 rule 6 asks, and update the tests that read it (`game-basic-form.test.tsx`,
+    `tests/game-basic.spec.ts`).
 
 - [ ] **P4-AD-05 — Robots, indexing rules and sitemap status**
   - **Do:** Build `/seo/robots`: plain-text robots editor with validation and a live preview of the final
@@ -232,3 +238,4 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-12 | Note added to P4-AD-04 (P2-AD-12): change the published-slug warning once slug changes make redirects. |

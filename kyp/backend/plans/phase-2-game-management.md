@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-12 |
 
 ## Goal
 
@@ -137,6 +137,11 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     needs a tag. 8 integration tests: the list above, plus search and sort, stale `409`, a merge into
     itself or a missing tag (`400`), the second delete (`404`) and the `403` of all five routes. The merge
     redirect waits for P4-BE-03.
+  - **Changed (P2-AD-12, 2026-12-12):** `GET /v1/admin/tags` (list and search) is read with `tags.manage`
+    or `games.edit` (`TAG_LIST_PERMISSIONS`; the route is `authenticated` and `list` checks), for the tag
+    input of the game editor's Basic tab. Every other tag route still needs `tags.manage`. Test added: a
+    `games.edit` admin lists and searches the tags and is refused create, edit, merge and delete, and a
+    `games.view` admin is refused the list (tags: 9 integration tests, all passing).
 
 ### Uploads and media
 
@@ -1168,3 +1173,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-06 | P2-BE-28 added and built for P2-AD-02: `GET /v1/admin/upload-limits` gives uploaders the five upload limits without `settings.manage`. |
 | 2026-12-07 | P2-BE-03 changed for P2-AD-06: the admin category resource gains `icon` and `banner` media summaries with their public URLs. |
 | 2026-12-07 | P2-BE-03 and P2-BE-09 changed for P2-AD-09: the admin category tree is read with `categories.manage` or `games.view`; game-list rows gain `createdAt`. |
+| 2026-12-12 | P2-BE-04 changed for P2-AD-12: the admin tag list is read with `tags.manage` or `games.edit`, for the Basic tab's tag input. |

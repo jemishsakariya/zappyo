@@ -73,6 +73,7 @@ describe('readableValue and changesAsText', () => {
       },
       'An image',
     ],
+    [[{ id: 'a', slug: 'puzzle', name: 'Puzzle' }], 'Puzzle'],
     [{ other: 1 }, '{"other":1}'],
   ])('shows %j as %j', (value, text) => {
     expect(readableValue(value)).toBe(text);

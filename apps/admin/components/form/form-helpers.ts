@@ -67,18 +67,26 @@ export function readableValue(value: unknown): string {
   if (Array.isArray(value)) {
     return value.length === 0 ? '(empty)' : value.map(readableValue).join(', ');
   }
+  // A chosen item by its name: a tag (`{ id, slug, name }`).
+  if (typeof value === 'object' && 'name' in value && typeof value.name === 'string') {
+    return value.name;
+  }
   return JSON.stringify(value);
 }
+
+/** Writes a field's value for people, or `undefined` to leave it to `readableValue`. */
+export type ValueText = (name: string, value: unknown) => string | undefined;
 
 /** The fields the admin changed, with their labels and new values, for the stale-update dialog. */
 export function changedFields<Values extends FieldValues, Output extends FieldValues>(
   form: UseFormReturn<Values, unknown, Output>,
   labels: Readonly<Record<string, string>>,
+  valueText?: ValueText,
 ): ChangedField[] {
   const values: Record<string, unknown> = form.getValues();
   return Object.keys(form.formState.dirtyFields).map((name) => ({
     label: labels[name] ?? name,
-    value: readableValue(values[name]),
+    value: valueText?.(name, values[name]) ?? readableValue(values[name]),
   }));
 }
 

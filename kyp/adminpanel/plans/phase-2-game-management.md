@@ -700,7 +700,7 @@ it — all without touching code. Categories, tags and the media library are man
     always plain text); the other (View on site for any game not in the bin) is caught by the draft check
     added for it: 50 of 50. The panel layout passing `mediaBaseUrl` as `webOrigin` fails the browser test.
 
-- [ ] **P2-AD-12 — Basic tab**
+- [x] **P2-AD-12 — Basic tab** — Built (2026-12-12)
   - **Do:** Form for title, slug, short and long description, developer name and website, publisher, release
     date, language, categories with a primary, tags, age classification, licensing information and the
     distribution-rights confirmation. Warn when changing the slug of a published game.
@@ -725,6 +725,58 @@ it — all without touching code. Categories, tags and the media library are man
     `/games/<id>` and the title crumb open it: update the tests that expect `/configuration` there
     (`editor-tabs.test.ts`, `[gameId]/page.test.tsx`, `game-editor.spec.ts`, `games.spec.ts`). A new game
     still opens on Builds or Game configuration (`landingTab`). the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
+  - **Built (2026-12-12):** `/games/[gameId]/basic` (`games.view`) with `GameBasicTab` and `GameBasicForm`,
+    now the first tab (`basic` in `BUILT_TABS`), so `/games/<id>` and the title crumb open it. Five
+    sections: Title and address (title; `SlugField` following the title, with the published warning);
+    Descriptions (short as a textarea, long as `RichTextField`); Categories and tags; Developer and release
+    (developer, website, publisher, release date as a date input, language, age classification as a
+    select: All ages, Made for children, Teen, Mature); Licensing (information and the distribution-rights
+    checkbox). The schema takes each field from `UpdateGameBodySchema.shape`; an empty website or release
+    date is sent as `null`, the language is trimmed first, and the categories must have their primary among
+    them ("Choose the primary category."). The save sends every field of the tab with the loaded
+    `updatedAt` (`updateGame`, `PATCH /games/{id}`); `useUpdateGame` puts the answer in
+    `gameKeys.detail(id)` and marks the publish check and the game lists out of date; `SLUG_TAKEN` shows on
+    the slug field; Load the latest version reads the game again with `useFetchLatestGame` (`staleTime: 0`).
+    New shared pieces: `CategoryPicker` (`components/pickers/category-picker.tsx`: the chosen categories
+    by path with a "Primary category" radio and Remove, an "Add a category" select; the first added is
+    primary, and removing the primary promotes the next; names from the game until the tree loads),
+    `TagInput` (`tag-input.tsx`: chosen tags as chips with Remove, a debounced "Find a tag to add" search
+    showing ten matches and "More tags match"), their calls in `catalogue.ts` and `catalogue.queries.ts`
+    (`categoryPathOptions` moved there from `game-labels.ts`), and `CategoryField` and `TagField` in
+    `components/form/catalogue-fields.tsx`. `AppForm` gains `readOnly` (no Save bar, no `Ctrl/Cmd + S`)
+    and `valueText` (the stale dialog names the categories by path, "Racing / Karts (primary)");
+    `readableValue` names chosen items by `name`; `FieldMessage` and `messageIdOf` moved to
+    `components/form/field-message.tsx`; `TextField` takes `type="date"`. Plan changes: the tag list API
+    is read with `tags.manage` or `games.edit` (P2-BE-04 note), so a custom role with only `games.edit`
+    can tag games; the `SlugField` warning says the old address stops working until redirects exist (note
+    added to P4-AD-04); the game table's bulk Set category needs a choice the bulk bar cannot show yet, so
+    it is a step of its own (P2-AD-25).
+  - **Tests (built):** component — `game-basic-form.test.tsx` (12): every field shown; every field saved
+    with the exact body, then the form, the header (from the cache) and the warning dots following, the
+    game lists marked out of date, and the next save made from the saved `updatedAt`; an http website and
+    a broken language refused; categories with no primary refused until one is chosen; the slug warning
+    on a published game only while the slug differs, never on a draft; `SLUG_TAKEN` on the slug field; the
+    stale dialog on `409` listing the categories by path and the tags by name, Load the latest version
+    reading the game again although it is fresh, then saving from it; read only without `games.edit`
+    (every box read only, the select and checkbox off, no Save, no adding or removing, no tag request) and
+    in the bin; the schema's primary rule; `categoriesText`. `category-picker.test.tsx` (10):
+    `withCategory` and `withoutCategory`; adding by path with the first primary and each offered once;
+    exactly one primary through switches and removals; full and nothing-left prompts; names from the game
+    before the tree loads and "A category that no longer exists"; the load error with Try again; read
+    only; hint and error. `tag-input.test.tsx` (9): debounced, trimmed search and adding; removing; ten
+    matches and "More tags match"; the last matches kept while the next search loads; no match; the load
+    error; full; read only with no request; the hint. `catalogue.test.ts` (3), `field-message.test.tsx`
+    (2), the page (2), and one each in `app-form.test.tsx` (read only), `form-helpers.test.ts` and
+    `games.api.test.ts` (`updateGame`); `editor-tabs.test.ts`, `[gameId]/page.test.tsx` and the shell test
+    updated for Basic first. Admin unit tests 697 → 737; `pnpm check` 55 of 55. API: the tags integration
+    test for `games.edit` (9 of 9). Browser — `tests/game-basic.spec.ts` (4): every field saved and the
+    same after a reload (checked through the API too), the published slug warning, the stale dialog after
+    a change made through the API, read only for an analytics viewer; axe on each. Three browsers ×3:
+    36 of 36. `game-editor.spec.ts`, `games.spec.ts` and the role matrix (`/games/<unknown>/basic`)
+    updated: editor, games and create specs 30 of 30 in three browsers; full Chromium suite 142 of 142.
+    Mutation: 75 of 75 killed, after four tests added for the first survivors (the schema's primary rule,
+    a game with no release date, `messageIdOf` with no hint, and `staleTime: 0` with a fresh cache).
+    Shuffled runs of the touched tests 171 of 171, three times.
 
 - [ ] **P2-AD-13 — Media tab**
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
@@ -745,6 +797,9 @@ it — all without touching code. Categories, tags and the media library are man
     the form changed, and the save sends `value?.id ?? null`.
   - **Plan change (P2-AD-11):** add `media` to `BUILT_TABS` with a page at `[gameId]/media/page.tsx`;
     the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
+  - **Plan change (P2-AD-12):** follow `GameBasicForm`: pass `readOnly={!canEdit}` to `AppForm` (it drops
+    the Save bar) and to each field, save with `useUpdateGame` (or the tab's own route) and the loaded
+    `updatedAt`, and reload with `useFetchLatestGame`. `MediaFormField` already takes `readOnly`.
 
 - [ ] **P2-AD-14 — Game configuration tab**
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
@@ -782,6 +837,10 @@ it — all without touching code. Categories, tags and the media library are man
     replace it with the form on the same page. An external game's checked address is what its
     `activeBuild` publish line asks for, so its warning dot is on this tab (`requirementTab`).
     the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
+  - **Plan change (P2-AD-12):** follow `GameBasicForm`: its schema takes each field from
+    `UpdateGameBodySchema.shape`, maps an empty optional box to `null` before the shared schema checks it,
+    and sends every field of the tab with the loaded `updatedAt`; `AppForm`'s `readOnly` drops the Save bar
+    for a viewer. A value the stale dialog cannot name by itself is named with `AppForm`'s `valueText`.
 
 - [ ] **P2-AD-15 — Content tab**
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
@@ -797,6 +856,10 @@ it — all without touching code. Categories, tags and the media library are man
     layout already has `PanelConfigProvider`.
   - **Plan change (P2-AD-11):** add `content` to `BUILT_TABS` with a page at `[gameId]/content/page.tsx`;
     the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
+  - **Plan change (P2-AD-12):** follow `GameBasicForm` (schema from `UpdateGameBodySchema.shape`, every
+    field of the tab saved with the loaded `updatedAt`, `readOnly={!canEdit}` on `AppForm` and each field,
+    `useFetchLatestGame` for the stale reload). Name the controls rows for the stale dialog with
+    `valueText` ("Space: Jump").
 
 ### Builds
 
@@ -961,6 +1024,24 @@ it — all without touching code. Categories, tags and the media library are man
     then, rather than showing it empty. There is no list of builds across games to link the build numbers
     to yet; link each recent build to its game's Builds tab.
 
+- [ ] **P2-AD-25 — Bulk Set category**
+  - **Do:** Add **Set category** (`games.edit`) to the game table's bulk bar: a dialog with the category
+    choice (each category by its path, `categoryPathOptions` and `useCategoryTreeChoices` from
+    `components/pickers/`) and a line saying the category becomes each game's primary category and is
+    added to its categories; then `POST /v1/admin/games/bulk` with `{ action: 'SET_CATEGORY', gameIds,
+    categoryId }`, the toast or `BulkResultsDialog` as for the other bulk actions.
+  - **Where:** `features/games/components/set-category-dialog.tsx`, `games-screen.tsx`,
+    `lib/bulk-actions.ts`; `DataTable` bulk actions gain a way to open a dialog of their own (today they
+    only confirm).
+  - **Depends on:** P2-AD-09, P2-AD-12.
+  - **Done when:** an admin with `games.edit` sets the primary category of several games at once, and a
+    game the API refuses is listed with its reason.
+  - **Tests:** component — the action shows only with `games.edit`; the dialog needs a category before it
+    sends; the body sent; all done is a toast, a refusal opens the results dialog. Browser — two games set
+    to a new category, their category column changing.
+  - **Note (P2-AD-12):** added because the game table's bulk bar (P2-AD-09) can only confirm, not ask for
+    a value, and the Basic tab did not need it.
+
 ### End-to-end
 
 - [ ] **P2-AD-24 — Phase 2 end-to-end suite**
@@ -1043,3 +1124,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-07 | P2-AD-09 built: `/games` with the game table (filters, search, sorts in the URL), the bulk bar gated per action with `BulkResultsDialog` for refused games, and `GameOrderEditor` for the manual order; `routes.games()` and `routes.game(id)`, the Games sidebar item and dashboard shortcut; the API category tree read with `games.view`, list rows with `createdAt`; `useUrlTableState` ignores filters at their default. Notes added to P2-AD-10, P2-AD-11 and P2-AD-12. |
 | 2026-12-12 | P2-AD-10 built: `/games/new` with `NewGameScreen` (title, slug, integration method as the new `RadioField`), a taken slug shown with a free one to try (worked out in the admin, as the API sends none), the new draft opening on `routes.gameTab()` (Builds, or Game configuration for an external URL); New game on `/games`. Note added to P2-AD-11 (tab routes, `sampleAdminGame`). |
 | 2026-12-12 | P2-AD-11 built: the game editor shell at `/games/[gameId]` (header with status and View on site from the new admin `WEB_ORIGIN`, a tab bar of routes with warning dots from `publish-check`, read only without `games.edit` or in the bin, not-found); Game configuration and Builds as read-only summaries until their steps (plan change). Notes added to P2-AD-12 to P2-AD-16, P2-AD-21 and P2-AD-22. |
+| 2026-12-12 | P2-AD-12 built: the Basic tab, now the first tab of the game editor, with every Basic field, `CategoryPicker` (one primary, by path) and `TagInput` (debounced search) as form fields, the published slug warning, the stale dialog naming categories and tags, and read only without `games.edit` or in the bin; `AppForm` `readOnly` and `valueText`. The tag list API is read with `games.edit` too (P2-BE-04 note). P2-AD-25 (bulk Set category) added. Notes added to P2-AD-13 to P2-AD-15 and P4-AD-04. |

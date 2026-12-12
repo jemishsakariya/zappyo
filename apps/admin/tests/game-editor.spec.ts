@@ -40,7 +40,7 @@ test.describe('with games.edit', () => {
     const game = await createTestGame(page, `Editor Game ${id}`, []);
 
     await page.goto(`/games/${game.id}`);
-    await expect(page).toHaveURL(`/games/${game.id}/configuration`);
+    await expect(page).toHaveURL(`/games/${game.id}/basic`);
     await expect(page.getByRole('heading', { level: 1, name: `Editor Game ${id}` })).toBeVisible();
     await waitForHydration(page.getByRole('main'));
     await expect(page.getByText(`/games/${game.slug}`, { exact: true })).toBeVisible();
@@ -48,20 +48,30 @@ test.describe('with games.edit', () => {
     await expect(page.getByRole('link', { name: /View on site/ })).toHaveCount(0);
     await expect(page.getByText(/read only|Edit games permission|in the bin/)).toHaveCount(0);
 
-    // A new draft misses its devices, orientation and build: both tabs carry the dot.
+    // A new draft misses its descriptions, devices, orientation and build: every tab carries the dot.
+    const basic = tabBar(page).getByRole('link', {
+      name: 'Basic (missing required information)',
+    });
     const configuration = tabBar(page).getByRole('link', {
       name: 'Game configuration (missing required information)',
     });
     const builds = tabBar(page).getByRole('link', {
       name: 'Builds (missing required information)',
     });
-    await expect(configuration).toHaveAttribute('aria-current', 'page');
+    await expect(basic).toHaveAttribute('aria-current', 'page');
+    await expect(configuration).not.toHaveAttribute('aria-current', 'page');
     await expect(builds).not.toHaveAttribute('aria-current', 'page');
     await expect(trail(page).getByRole('link', { name: 'Games', exact: true })).toHaveAttribute(
       'href',
       '/games',
     );
     await expect(trail(page).getByRole('link', { name: `Editor Game ${id}` })).toBeVisible();
+    await expect(trail(page).getByText('Basic', { exact: true })).toBeVisible();
+    await expect(page.getByRole('form', { name: 'Basic' })).toBeVisible();
+
+    await configuration.click();
+    await expect(page).toHaveURL(`/games/${game.id}/configuration`);
+    await expect(configuration).toHaveAttribute('aria-current', 'page');
     await expect(trail(page).getByText('Game configuration', { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Game configuration' })).toContainText(
       'ZIP upload',
@@ -133,13 +143,13 @@ test('without games.edit the editor shows the game read only and says why', asyn
   await signInThroughApi(context, await createTestAdmin({ roles: ['analytics-viewer'] }));
 
   await page.goto(`/games/${game.id}`);
-  await expect(page).toHaveURL(`/games/${game.id}/configuration`);
+  await expect(page).toHaveURL(`/games/${game.id}/basic`);
   await expect(
     page.getByText(
       'You can look at this game but not change it: that needs the Edit games permission.',
     ),
   ).toBeVisible();
-  await expect(tabBar(page).getByRole('link')).toHaveCount(2);
+  await expect(tabBar(page).getByRole('link')).toHaveCount(3);
   await expectNoAxeViolations(page);
 
   // The super admin bins it after the test.

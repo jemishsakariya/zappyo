@@ -139,6 +139,8 @@ Rules:
    **reload** (lose their changes) or **copy their changes** and reload. Never overwrite silently.
 6. Slugs are generated from the title until the user edits the slug by hand. After the item is published,
    changing a slug shows a warning that a redirect will be created.
+   **As built (P2-AD-12):** redirects come in Phase 4, so until then `SlugField`'s `isPublished` warning
+   says the old address stops working; P4-AD-04 changes the text.
 7. Create and edit use the **same form component** with a `mode` prop. Do not build two forms.
 8. Long forms are split into sections, or into tabs for the game editor. Each tab saves on its own.
    **As built (P2-AD-11):** a game editor tab is a page under `app/(panel)/games/[gameId]/<tab>/`, inside
@@ -147,8 +149,20 @@ Rules:
    fields read only when `canEdit` is false, and after a save puts the returned game in
    `gameKeys.detail(id)` and marks `gameKeys.publishCheck(id)` out of date. The warning dots come from
    `GET …/publish-check` through `requirementTab`: change that map when a requirement moves to another tab.
+   **As built (P2-AD-12):** the Basic tab (`GameBasicForm`) is the pattern for the next tabs: its schema
+   takes each field from `UpdateGameBodySchema.shape`, an empty optional box is mapped to `null` before the
+   shared schema checks it, the save sends every field of the tab with the `updatedAt` it loaded, and
+   `onReloadLatest` reads the game again (`useFetchLatestGame`).
 9. Fields the user may not edit (no permission) are shown read-only, not hidden, so the screen still makes
-   sense.
+   sense. **As built (P2-AD-12):** every field takes `readOnly`, and `AppForm`'s `readOnly` drops the Save
+   bar and `Ctrl/Cmd + S`. Pickers that would read a list only to add to it (the tag search) are not
+   drawn read only, so a viewer makes no request it may be refused.
+10. **Choosing catalogue items in a form.** `CategoryField` (`CategoryPicker`: categories by their path,
+    one primary, the first added primary and the next one promoted when the primary is removed) and
+    `TagField` (`TagInput`: a debounced tag search, the chosen tags as removable chips) live in
+    `components/form/catalogue-fields.tsx`, over the pickers and their own calls in `components/pickers/`
+    (P2-AD-12). A value the stale-update dialog cannot name by itself is named with `AppForm`'s
+    `valueText`; chosen items with a `name` (tags) are named already.
 
 ## 4. The destructive-action pattern
 

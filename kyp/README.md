@@ -124,7 +124,10 @@ to build next. Code and `kyp` must always tell the same story.
 > title, address, status and View on site (once published) above a tab bar where each tab is its own
 > address, with a warning dot on a tab that misses what publishing needs. Game configuration and Builds
 > are plain summaries for now; the editor is read only, and says why, without Edit games or for a game in
-> the bin (P2-AD-11). The Basic tab comes next.
+> the bin (P2-AD-11). The Basic tab, now the first one, edits the title, slug, descriptions,
+> categories (one primary, chosen by path), tags (found by a search), developer, release, language, age
+> classification and licensing; a published game warns before its slug changes, and a save made from an
+> older version opens the stale-update dialog (P2-AD-12). The Media tab comes next.
 
 ---
 

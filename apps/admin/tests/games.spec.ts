@@ -58,7 +58,7 @@ test('a filter stays in the URL: open a game, press Back, and the same filtered 
     .getByRole('link', { name: `In category ${id}` })
     .click();
   // The game's address opens the editor on its first tab.
-  await expect(page).toHaveURL(/\/games\/[0-9a-f-]{36}\/configuration$/);
+  await expect(page).toHaveURL(/\/games\/[0-9a-f-]{36}\/basic$/);
   await expect(page.getByRole('heading', { level: 1, name: `In category ${id}` })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`categoryId=${category.id}`));

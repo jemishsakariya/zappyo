@@ -267,4 +267,34 @@ describe('permissions', () => {
     }
     await testApp.close();
   });
+
+  it('lets an admin with games.edit list and search the tags, and nothing more', async () => {
+    const { testApp, actor } = await setUp();
+    const tag = await createTag(testApp, actor);
+    const editor = await loginAsAdmin(database.client, {
+      permissions: ['games.view', 'games.edit'],
+    });
+
+    const listed = await send(testApp, editor, 'GET', `/v1/admin/tags?q=${tag.slug}`);
+    expect(listed.statusCode).toBe(200);
+    expect(TagList.parse(listed.json()).data.map((item) => item.id)).toEqual([tag.id]);
+    const other = await createTag(testApp, actor);
+
+    const attempts = [
+      send(testApp, editor, 'POST', '/v1/admin/tags', { name: 'Nope' }),
+      send(testApp, editor, 'PATCH', `/v1/admin/tags/${tag.id}`, {
+        name: 'Nope',
+        updatedAt: tag.updatedAt,
+      }),
+      send(testApp, editor, 'POST', `/v1/admin/tags/${tag.id}/merge`, { targetTagId: other.id }),
+      send(testApp, editor, 'DELETE', `/v1/admin/tags/${tag.id}`),
+    ];
+    for (const response of await Promise.all(attempts)) {
+      expect(response.statusCode).toBe(403);
+    }
+    // games.view alone does not list them.
+    const viewer = await loginAsAdmin(database.client, { permissions: ['games.view'] });
+    expect((await send(testApp, viewer, 'GET', '/v1/admin/tags')).statusCode).toBe(403);
+    await testApp.close();
+  });
 });

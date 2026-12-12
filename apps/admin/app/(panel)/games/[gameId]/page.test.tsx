@@ -26,6 +26,6 @@ describe('the /games/[gameId] page', () => {
 
   it('opens the editor on its first tab', async () => {
     permissions.requirePermission.mockResolvedValueOnce(undefined);
-    await expect(GamePage({ params })).rejects.toThrow('NEXT_REDIRECT /games/game-1/configuration');
+    await expect(GamePage({ params })).rejects.toThrow('NEXT_REDIRECT /games/game-1/basic');
   });
 });

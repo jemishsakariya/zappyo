@@ -71,6 +71,9 @@ Notes:
 - The **category tree** (`GET /v1/admin/categories`) is read with `categories.manage` or `games.view`
   (`CATEGORY_TREE_PERMISSIONS` in the API): the game table's category filter and the editor's category
   picker need it. Every other category route still needs `categories.manage` (P2-AD-09).
+- The **tag list** (`GET /v1/admin/tags`) is read with `tags.manage` or `games.edit` (`TAG_LIST_PERMISSIONS`
+  in the API): the Basic tab's tag input searches it. A viewer sees a game's tags from the game itself and
+  makes no tag request. Every other tag route still needs `tags.manage` (P2-AD-12).
 - The game table's **bulk actions** show only those the admin may do: publish, hide and archive with
   `games.publish`, delete with `games.delete`; **Change the order** needs `games.edit` (P2-AD-09).
 - Screens that mix reading and changing (the game editor) open with the view permission and show fields

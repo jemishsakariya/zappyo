@@ -200,7 +200,7 @@ Admin:
 |---|---|---|---|---|
 | GET | `/v1/tags` | public | Visible tags with counts. | 3 |
 | GET | `/v1/tags/{slug}` | public | One tag. | 3 |
-| GET | `/v1/admin/tags` | `tags.manage` | List and search tags (`q` matches name or slug; `sort` by `name`, `gamesCount` or `createdAt`). | 2 |
+| GET | `/v1/admin/tags` | `tags.manage` or `games.edit` | List and search tags (`q` matches name or slug; `sort` by `name`, `gamesCount` or `createdAt`). `games.edit` reads it too, for the game editor's tag input (`TAG_LIST_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/tags` | `tags.manage` | Create. | 2 |
 | PATCH | `/v1/admin/tags/{tagId}` | `tags.manage` | Edit. | 2 |
 | POST | `/v1/admin/tags/{tagId}/merge` | `tags.manage` | Merge into another tag: each game keeps the target once and this tag is deleted. The redirect is added from P4-BE-03. | 2 |

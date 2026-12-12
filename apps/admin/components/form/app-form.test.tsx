@@ -27,7 +27,13 @@ const save = vi.fn<(values: GameValues) => Promise<GameValues | undefined>>();
 const cancel = vi.fn<() => void>();
 const reloadLatest = vi.fn<() => Promise<void>>();
 
-function GameForm({ defaults = EMPTY }: { defaults?: GameValues }): JSX.Element {
+function GameForm({
+  defaults = EMPTY,
+  readOnly,
+}: {
+  defaults?: GameValues;
+  readOnly?: boolean;
+}): JSX.Element {
   const form = useAppForm(GameSchema, defaults);
   return (
     <AppForm
@@ -38,6 +44,7 @@ function GameForm({ defaults = EMPTY }: { defaults?: GameValues }): JSX.Element 
       onCancel={cancel}
       onReloadLatest={reloadLatest}
       fieldLabels={{ title: 'Title', slug: 'Address', isFeatured: 'Featured' }}
+      readOnly={readOnly}
     >
       <TextField<GameValues> name="title" label="Title" required />
       <SlugField<GameValues> name="slug" label="Address" sourceName="title" />
@@ -253,5 +260,21 @@ describe('the fields', () => {
     render(<GameForm />);
     await user.type(screen.getByLabelText('Summary'), 'Fast cars!!');
     expect(screen.getByText('11 of 10 characters').className).toContain('text-warning');
+  });
+
+  it('offers no Save, Cancel or Ctrl/Cmd + S when read only', async () => {
+    const user = userEvent.setup();
+    render(<GameForm readOnly />);
+    expect(screen.getByRole('form', { name: 'Game' })).toBeDefined();
+    // The fields of this test form are left editable, to show the form itself will not save.
+    await user.type(screen.getByLabelText('Title (required)'), 'Car Racing');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    const pressed = fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(pressed).toBe(false);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(save).not.toHaveBeenCalled();
   });
 });

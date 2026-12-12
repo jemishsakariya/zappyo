@@ -7,7 +7,9 @@ import type {
   CreateGameBody,
   ListGamesQuery,
   PublishCheck,
+  UpdateGameBody,
 } from '@zappyo/validation';
+import { useCallback } from 'react';
 import {
   keepPreviousData,
   useMutation,
@@ -27,6 +29,7 @@ import {
   listGames,
   orderGames,
   runBulkGames,
+  updateGame,
 } from './games.api';
 
 /** Cache keys of the games (kyp/adminpanel/conventions.md section 1). */
@@ -103,5 +106,41 @@ export function usePublishCheck(gameId: string): UseQueryResult<PublishCheck> {
   return useQuery({
     queryKey: gameKeys.publishCheck(gameId),
     queryFn: ({ signal }) => getPublishCheck(gameId, signal),
+  });
+}
+
+/** Reads the game again, whatever the cache holds: after a stale save, to reload the latest version. */
+export function useFetchLatestGame(): (gameId: string) => Promise<AdminGame> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (gameId: string) =>
+      queryClient.fetchQuery({
+        queryKey: gameKeys.detail(gameId),
+        queryFn: ({ signal }) => getGame(gameId, signal),
+        staleTime: 0,
+      }),
+    [queryClient],
+  );
+}
+
+/**
+ * Saves fields of a game. The saved game replaces the cached one (the editor's header follows), and the
+ * publish checklist and the game lists load again, as both may have changed.
+ */
+export function useUpdateGame(): UseMutationResult<
+  AdminGame,
+  Error,
+  { gameId: string; body: UpdateGameBody }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, body }) => updateGame(gameId, body),
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(gameKeys.detail(saved.id), saved);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: gameKeys.publishCheck(saved.id) }),
+        queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
+      ]);
+    },
   });
 }

@@ -23,15 +23,27 @@ import {
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
-import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../common/errors/index.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
 import { auditSnapshot, toAdminTag } from './tags.mapper.js';
 import type { Database, TagRow, TagsRepository } from './tags.repository.js';
 
+/**
+ * The permissions that may list and search the tags: their own, and `games.edit`, as the game editor's
+ * tags field searches them (P2-AD-12).
+ */
+export const TAG_LIST_PERMISSIONS = ['tags.manage', 'games.edit'] as const;
+
 export interface TagsService {
-  list(query: ListTagsQuery): Promise<Page<AdminTag>>;
+  /** A page of tags, for an admin with one of `TAG_LIST_PERMISSIONS`. */
+  list(actor: AdminSessionContext, query: ListTagsQuery): Promise<Page<AdminTag>>;
   create(
     actor: AdminSessionContext,
     body: CreateTagBody,
@@ -90,7 +102,10 @@ export function createTagsService({
   }
 
   return {
-    async list(query) {
+    async list(actor, query) {
+      if (!TAG_LIST_PERMISSIONS.some((permission) => actor.permissions.includes(permission))) {
+        throw new ForbiddenError('FORBIDDEN', 'You do not have permission to do this.');
+      }
       return paginate(query, async (window) => {
         const { items, total } = await repository.list(
           { q: query.q, sort: parseSort(query.sort, TAG_SORT_FIELDS) },

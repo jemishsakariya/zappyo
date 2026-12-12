@@ -3,8 +3,9 @@
 import type { JSX } from 'react';
 import { Controller, useFormContext, type FieldValues } from 'react-hook-form';
 
-import { Field, Select, cn, errorId, hintId } from '@zappyo/ui';
+import { Field, Select, cn, hintId } from '@zappyo/ui';
 
+import { FieldMessage } from './field-message';
 import { labelText, useField, type BaseFieldProps } from './use-field';
 
 export type FieldOption = { value: string; label: string };
@@ -270,31 +271,4 @@ export function SwitchField<Values extends FieldValues>({
       }}
     />
   );
-}
-
-/** The error or hint under a field that does not use `<Field>` (its label is beside the control). */
-function FieldMessage({
-  id,
-  error,
-  hint,
-}: {
-  id: string;
-  error: string | undefined;
-  hint: string | undefined;
-}): JSX.Element | null {
-  if (error !== undefined) {
-    return (
-      <p id={errorId(id)} className="text-meta text-danger">
-        {error}
-      </p>
-    );
-  }
-  if (hint !== undefined) {
-    return (
-      <p id={hintId(id)} className="text-meta text-mute">
-        {hint}
-      </p>
-    );
-  }
-  return null;
 }

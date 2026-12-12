@@ -1,6 +1,7 @@
 /**
  * Tag routes, `/v1/admin/tags…` (kyp/backend/api-design.md, tags). HTTP only: the rules are in the
- * service. Every route needs `tags.manage`.
+ * service. Every route needs `tags.manage`; the list also answers an admin with `games.edit`, which the
+ * service checks (`TAG_LIST_PERMISSIONS`).
  */
 import {
   AdminTagSchema,
@@ -22,15 +23,16 @@ const TAGS = ['tags'];
 const PERMISSION = 'tags.manage';
 
 export function registerTagsRoutes(app: ZappyoApp, { service }: { service: TagsService }): void {
+  // Read by the tags screen and by the game editor's tags field: the service checks the permission.
   app.get('/v1/admin/tags', {
-    config: { permission: PERMISSION },
+    config: { permission: 'authenticated' },
     schema: {
       summary: 'List and search tags',
       tags: TAGS,
       querystring: ListTagsQuerySchema,
       response: { 200: listOf(AdminTagSchema) },
     },
-    handler: async (request) => service.list(request.query),
+    handler: async (request) => service.list(requireAdminSession(request), request.query),
   });
 
   app.post('/v1/admin/tags', {

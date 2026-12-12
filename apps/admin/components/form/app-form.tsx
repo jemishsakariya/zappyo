@@ -20,7 +20,13 @@ import { isApiError } from '@/services/api-error';
 
 import { FormActionBar } from './form-action-bar';
 import { FormErrorBanner } from './form-error-banner';
-import { applyServerErrors, changedFields, changesAsText, type ChangedField } from './form-helpers';
+import {
+  applyServerErrors,
+  changedFields,
+  changesAsText,
+  type ChangedField,
+  type ValueText,
+} from './form-helpers';
 
 /**
  * A form for a shared schema (decision 0006): React Hook Form with the Zod resolver. Errors show after a
@@ -53,11 +59,18 @@ type AppFormProps<Input extends FieldValues, Output extends FieldValues> = {
   onCancel?: (() => void) | undefined;
   /** Field labels for the "your changes" list of the stale-update dialog. */
   fieldLabels?: Readonly<Record<string, string>> | undefined;
+  /** Writes a value for that list when `readableValue` cannot (ids that need names). */
+  valueText?: ValueText | undefined;
   /**
    * Loads the latest version after a stale update and resets the form to it. Without it the page is
    * loaded again.
    */
   onReloadLatest?: (() => void | Promise<void>) | undefined;
+  /**
+   * Shown to an admin who may not change it (conventions.md section 3, rule 9): no Save bar, and
+   * `Ctrl/Cmd + S` does nothing. The fields take their own `readOnly`.
+   */
+  readOnly?: boolean | undefined;
   children: ReactNode;
   className?: string | undefined;
 };
@@ -76,7 +89,9 @@ export function AppForm<Input extends FieldValues, Output extends FieldValues>({
   savedMessage = 'Saved',
   onCancel,
   fieldLabels = {},
+  valueText,
   onReloadLatest,
+  readOnly = false,
   children,
   className,
 }: AppFormProps<Input, Output>): JSX.Element {
@@ -93,7 +108,7 @@ export function AppForm<Input extends FieldValues, Output extends FieldValues>({
       toast.success(savedMessage);
     } catch (error) {
       if (isApiError(error, 'STALE_UPDATE')) {
-        setStaleChanges(changedFields(form, fieldLabels));
+        setStaleChanges(changedFields(form, fieldLabels, valueText));
         return;
       }
       if (isApiError(error, 'VALIDATION_ERROR') && applyServerErrors(form, error.details)) {
@@ -115,7 +130,7 @@ export function AppForm<Input extends FieldValues, Output extends FieldValues>({
         return;
       }
       event.preventDefault();
-      if (formState.isDirty && !formState.isSubmitting) {
+      if (!readOnly && formState.isDirty && !formState.isSubmitting) {
         void latestSubmit.current();
       }
     }
@@ -123,7 +138,7 @@ export function AppForm<Input extends FieldValues, Output extends FieldValues>({
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [formState]);
+  }, [formState, readOnly]);
 
   async function reloadLatest(): Promise<void> {
     guard.release();
@@ -147,20 +162,22 @@ export function AppForm<Input extends FieldValues, Output extends FieldValues>({
       >
         {failure === null ? null : <FormErrorBanner error={failure} />}
         {children}
-        <FormActionBar
-          isDirty={isDirty}
-          isSaving={isSubmitting}
-          saveLabel={saveLabel}
-          onCancel={
-            onCancel === undefined
-              ? undefined
-              : () => {
-                  if (guard.confirmLeave()) {
-                    onCancel();
+        {readOnly ? null : (
+          <FormActionBar
+            isDirty={isDirty}
+            isSaving={isSubmitting}
+            saveLabel={saveLabel}
+            onCancel={
+              onCancel === undefined
+                ? undefined
+                : () => {
+                    if (guard.confirmLeave()) {
+                      onCancel();
+                    }
                   }
-                }
-          }
-        />
+            }
+          />
+        )}
       </form>
       <StaleUpdateDialog
         open={staleChanges !== null}

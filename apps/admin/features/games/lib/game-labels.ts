@@ -1,5 +1,4 @@
 import type {
-  AdminCategory,
   BulkGameResult,
   ExternalCheckStatus,
   GameType,
@@ -70,22 +69,6 @@ export function playsText(count: number): string {
 /** "1 game", "12 games". */
 export function gamesText(count: number): string {
   return `${count} ${count === 1 ? 'game' : 'games'}`;
-}
-
-/**
- * The category filter's choices: every category by its path ("Action / Shooter"), in tree order. The tree
- * comes in tree order with each parent before its subcategories.
- */
-export function categoryFilterOptions(
-  tree: readonly AdminCategory[],
-): Array<{ value: string; label: string }> {
-  const paths = new Map<string, string>();
-  return tree.map((category) => {
-    const parent = category.parentId === null ? undefined : paths.get(category.parentId);
-    const path = parent === undefined ? category.name : `${parent} / ${category.name}`;
-    paths.set(category.id, path);
-    return { value: category.id, label: path };
-  });
 }
 
 /** Why one game of a bulk action was refused, with what is missing when it is not ready to publish. */

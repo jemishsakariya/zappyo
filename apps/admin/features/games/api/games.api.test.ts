@@ -13,6 +13,7 @@ import {
   listGames,
   orderGames,
   runBulkGames,
+  updateGame,
 } from './games.api';
 
 const client = vi.hoisted(() => ({
@@ -129,5 +130,18 @@ describe('the game calls', () => {
       expect.anything(),
       {},
     );
+  });
+
+  it('save the Basic fields with PATCH, the answer checked as a whole game', async () => {
+    const body = { title: 'Car Racing 2', updatedAt: '2026-12-01T10:00:00.000Z' };
+    await updateGame(ID, body);
+    expect(client.send).toHaveBeenCalledWith('PATCH', `/games/${ID}`, expect.anything(), { body });
+    const schema = client.send.mock.calls[0]?.[2];
+    expect(schema?.safeParse(sampleAdminGame()).success).toBe(true);
+    expect(schema?.safeParse(sampleGame({ id: ID })).success).toBe(false);
+    await updateGame('a/b', body);
+    expect(client.send).toHaveBeenLastCalledWith('PATCH', '/games/a%2Fb', expect.anything(), {
+      body,
+    });
   });
 });

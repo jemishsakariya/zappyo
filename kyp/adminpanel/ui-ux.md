@@ -131,6 +131,11 @@ Use the spacing scale from the design system. These are the admin defaults:
     and Builds are plain summaries until their steps, because a new game opens on one of them. The header
     has the title, `/games/<slug>`, the status badge, "Disabled" in the danger colour, and View on site
     (a new tab) while the game is published. Read only shows one line under the header saying why.
+  - **As built (P2-AD-12):** Basic is the first tab, so `/games/<id>` opens it. Its sections are Title
+    and address, Descriptions, Categories and tags, Developer and release, and Licensing. Categories are
+    a list of paths ("Racing / Karts") with a "Primary category" radio and Remove on each, and an "Add a
+    category" select; tags are chips with Remove and a "Find a tag to add" search whose matches are
+    buttons. Read only, the fields show their values with no Save bar, no Remove and no adding.
 - Rich text fields use the shared TipTap editor with a fixed, small toolbar (headings 2–4, bold, italic,
   bulleted and numbered lists, link, image, table where the content type allows). No raw HTML mode.
   - The toolbar is one tab stop: the arrow keys, Home and End move between its buttons, and toggles say

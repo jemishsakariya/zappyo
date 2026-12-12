@@ -130,7 +130,10 @@ type SlugFieldProps<Values extends FieldValues> = BaseFieldProps<Values> & {
   sourceName: Path<Values>;
   /** Shown before the field: the start of the public address, such as `/games/`. */
   prefix?: string | undefined;
-  /** The item is live: changing its slug shows that a redirect will be made from the old address. */
+  /**
+   * The item is live: a changed slug shows that saving moves it to a new address and links to the old one
+   * stop working (until Phase 4 makes slug changes redirect).
+   */
   isPublished?: boolean | undefined;
 };
 
@@ -211,7 +214,8 @@ export function SlugField<Values extends FieldValues>({
       </div>
       {isPublished === true && fieldState.isDirty ? (
         <p className="text-meta text-warning">
-          This page is live. Saving a new address makes the old one redirect to it.
+          This is live on the website. Saving a new slug moves it to a new address, and links to the
+          old address stop working.
         </p>
       ) : null}
     </Field>

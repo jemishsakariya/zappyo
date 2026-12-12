@@ -30,7 +30,7 @@ import {
 
 /** Categories one game may have; the bulk "set category" action keeps to it too. */
 export const MAX_CATEGORIES_PER_GAME = 10;
-const MAX_TAGS_PER_GAME = 30;
+export const MAX_TAGS_PER_GAME = 30;
 const MAX_CONTROLS = 30;
 export const MAX_SCREENSHOTS_PER_GAME = 20;
 /** Bulk actions and manual ordering take at most this many games at once. */

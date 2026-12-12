@@ -83,6 +83,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/games', allowed: GAME_VIEWERS },
   { route: '/games/new', allowed: GAME_CREATORS },
   // The editor's tabs (P2-AD-11): a game that does not exist still shows the editor's not-found heading.
+  { route: `/games/${UNKNOWN_ID}/basic`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/configuration`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/builds`, allowed: GAME_VIEWERS },
 ];

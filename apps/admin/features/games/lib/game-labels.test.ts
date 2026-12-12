@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sampleCategory } from '@/test/category-samples';
-
-import { bulkFailureText, categoryFilterOptions, gamesText, playsText } from './game-labels';
+import { bulkFailureText, gamesText, playsText } from './game-labels';
 
 describe('the game labels', () => {
   it('count plays and games in words, with thousands grouped', () => {
@@ -11,22 +9,6 @@ describe('the game labels', () => {
     expect(playsText(12_045)).toBe('12,045 plays');
     expect(gamesText(1)).toBe('1 game');
     expect(gamesText(2)).toBe('2 games');
-  });
-
-  it('name each category by its path, in tree order', () => {
-    expect(
-      categoryFilterOptions([
-        sampleCategory({ id: 'action', name: 'Action' }),
-        sampleCategory({ id: 'shooter', name: 'Shooter', parentId: 'action', depth: 2 }),
-        sampleCategory({ id: 'arena', name: 'Arena', parentId: 'shooter', depth: 3 }),
-        sampleCategory({ id: 'puzzle', name: 'Puzzle' }),
-      ]),
-    ).toEqual([
-      { value: 'action', label: 'Action' },
-      { value: 'shooter', label: 'Action / Shooter' },
-      { value: 'arena', label: 'Action / Shooter / Arena' },
-      { value: 'puzzle', label: 'Puzzle' },
-    ]);
   });
 });
 

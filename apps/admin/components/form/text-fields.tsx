@@ -9,7 +9,8 @@ import { Field, IconButton, Input } from '@zappyo/ui';
 import { labelText, useField, type BaseFieldProps } from './use-field';
 
 type TextFieldProps<Values extends FieldValues> = BaseFieldProps<Values> & {
-  type?: 'text' | 'email' | 'url' | undefined;
+  /** `date` gives the browser's date picker; its value is `YYYY-MM-DD`, or empty. */
+  type?: 'text' | 'email' | 'url' | 'date' | undefined;
   autoComplete?: string | undefined;
   placeholder?: string | undefined;
 };
