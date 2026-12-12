@@ -159,7 +159,9 @@ log, manage every global setting and switch features on and off.
 - [ ] **P7-BE-12 — Retention jobs**
   - **Do:** `purge-old-analytics-events` (drop partitions past retention, never before that date's rollup is
     final), `purge-soft-deleted` (hard delete binned rows and their files after retention). Periods from
-    settings.
+    settings. A binned game is deleted through the games service's `deleteForever` (P2-BE-29), which queues
+    `delete-game-files` before deleting the row
+    ([BE-0012](../decisions/BE-0012-delete-forever-queues-the-file-job-first.md)).
   - **Where:** `apps/worker/src/maintenance/`.
   - **Depends on:** P7-BE-05, P7-BE-10.
   - **Done when:** the data-retention table in [../database-design.md](../database-design.md) is fully implemented.

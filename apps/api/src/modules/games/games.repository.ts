@@ -23,6 +23,17 @@ import type { PageWindow } from '../../common/http/paginate.js';
 
 export type Database = DatabaseClient | Transaction;
 
+/** Builds the worker may still be reading: a game with one is not deleted forever. */
+const BUSY_BUILD_STATUSES: readonly BuildStatus[] = ['QUEUED', 'SCANNING', 'PROCESSING'];
+
+export interface DeleteForeverFacts {
+  buildIds: string[];
+  /** Builds waiting or being processed. */
+  busyBuilds: number;
+  /** Upload sessions still open: their files may still arrive. */
+  openUploads: number;
+}
+
 const ASSET_URL_SELECT = {
   id: true,
   kind: true,
@@ -295,6 +306,18 @@ export interface GamesRepository {
   findDueScheduled(database: Database, now: Date, limit: number): Promise<string[]>;
   softDelete(transaction: Transaction, gameId: string, now: Date): Promise<void>;
   restore(transaction: Transaction, gameId: string, now: Date): Promise<void>;
+  /**
+   * Locks the game row whether or not it is in the bin, for the rest of the transaction. `missing` when no
+   * such game exists.
+   */
+  lockForDeleteForever(
+    transaction: Transaction,
+    gameId: string,
+  ): Promise<'missing' | 'in-use' | 'in-bin'>;
+  /** What deleting a game forever needs to know: its builds, and the work still running for it. */
+  deleteForeverFacts(transaction: Transaction, gameId: string): Promise<DeleteForeverFacts>;
+  /** Deletes the game row; its builds, media links, catalogue links and uploads go with it (cascade). */
+  deleteForever(transaction: Transaction, gameId: string): Promise<void>;
   mediaAssets(
     database: Database,
     mediaAssetIds: readonly string[],
@@ -559,6 +582,36 @@ export function createGamesRepository(): GamesRepository {
         where: { id: gameId },
         data: { deletedAt: null, updatedAt: now },
       });
+    },
+
+    async lockForDeleteForever(transaction, gameId) {
+      const rows = await transaction.$queryRaw<Array<{ deleted_at: Date | null }>>`
+        SELECT deleted_at FROM games WHERE id = ${gameId}::uuid FOR UPDATE`;
+      const [row] = rows;
+      if (row === undefined) {
+        return 'missing';
+      }
+      return row.deleted_at === null ? 'in-use' : 'in-bin';
+    },
+
+    async deleteForeverFacts(transaction, gameId) {
+      const builds = await transaction.gameBuild.findMany({
+        where: { gameId },
+        select: { id: true, status: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const openUploads = await transaction.uploadSession.count({
+        where: { gameId, status: 'OPEN' },
+      });
+      return {
+        buildIds: builds.map((build) => build.id),
+        busyBuilds: builds.filter((build) => BUSY_BUILD_STATUSES.includes(build.status)).length,
+        openUploads,
+      };
+    },
+
+    async deleteForever(transaction, gameId) {
+      await transaction.game.delete({ where: { id: gameId } });
     },
 
     async mediaAssets(database, mediaAssetIds) {

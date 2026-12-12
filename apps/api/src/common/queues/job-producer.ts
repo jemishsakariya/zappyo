@@ -32,6 +32,11 @@ export interface EnqueueOptions {
    * id is removed first. A job still waiting or running is kept, so the work is never queued twice.
    */
   replaceFinished?: boolean;
+  /**
+   * Waits this long before the job may run. For a job added inside a transaction, so the worker does not
+   * read the rows before the commit (decision BE-0012).
+   */
+  delayMs?: number;
 }
 
 export interface JobProducerOptions {
@@ -64,7 +69,7 @@ export function createJobProducer({ redisUrl, prefix, logger }: JobProducerOptio
   }
 
   return {
-    async enqueue(spec, payload, { requestId, replaceFinished = false }) {
+    async enqueue(spec, payload, { requestId, replaceFinished = false, delayMs }) {
       const checked = spec.payload.parse(payload);
       const data: JobEnvelope = { payload: checked, requestId };
       const jobId = spec.jobId?.(checked);
@@ -80,6 +85,7 @@ export function createJobProducer({ redisUrl, prefix, logger }: JobProducerOptio
               attempts: spec.attempts,
               backoff: { type: spec.backoff.type, delay: spec.backoff.delayMs },
               ...(jobId === undefined ? {} : { jobId }),
+              ...(delayMs === undefined ? {} : { delay: delayMs }),
               ...JOB_RETENTION,
             });
           })(),

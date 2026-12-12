@@ -1422,6 +1422,10 @@ it — all without touching code. Categories, tags and the media library are man
   - **Tests:** component — Undo restores; typed confirmation enforced; gated by `games.delete`.
   - **Plan change (P2-AD-11):** the editor opens a game in the bin read only ("This game is in the bin, so
     it cannot be changed. Restore it first."). Offer Restore there too, or link to `/games/trash`.
+  - **Plan change (P2-BE-29):** Delete forever is `POST /v1/admin/games/{gameId}/delete-forever`
+    (`games.delete`, `204`). It is refused with `409 INVALID_STATE_TRANSITION` while a build is uploading or
+    being processed (show the API's message) and with `503` when the cleanup cannot be queued (nothing is
+    deleted; try again).
 
 - [ ] **P2-AD-23 — Dashboard additions**
   - **Do:** Add real cards to the dashboard: games by status and the latest builds with their status.
@@ -1622,3 +1626,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-19 built: the private preview at `/games/[gameId]/builds/[buildId]/preview` (`BuildPreview`, `GamePreviewFrame` on the shared player, the address renewed a minute before it ends, three widths, Reload, Fullscreen, Player events), Preview on the ready card and in the row menu, the game hosts in `frame-src` on that route only, and the screen always loaded in full (AD-0011). Plan changes: `*.GAME_DOMAIN` as the CSP source, `commonGamePlay` moved to `@zappyo/validation`, a draft with no devices previewed on all, no phone-landscape width. Scenario 5 now covers the panel's own screen. |
 | 2026-12-12 | P2-AD-20 built: Activate (a newer version or a rollback, worded as such) and Delete (files only) in the version history's row menu with confirm dialogs; the Active tag moves at once and the game's Active build line follows; an activation by another admin in the meantime is named; a `503` on delete keeps the dialog to try again. The end-to-end config starts the worker; scenarios 9 and 10 added. |
 | 2026-12-12 | P2-AD-21 built: the Publication tab with the publish checklist (each missing line linked to its tab, recommended hints), only the status changes the status and permissions allow, Publish and Schedule off until ready and enabled, Schedule in the admin's time zone, the emergency Disable and Enable with a reason; a `422` marks the missing lines, a `409` reads the game again. End-to-end scenarios 7 and 11 added; `makeTestGameReady` for browser tests. |
+| 2026-12-12 | P2-BE-29: note added to P2-AD-22 (the Delete forever endpoint and its refusals). |

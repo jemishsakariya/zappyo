@@ -15,6 +15,7 @@ import { sendEmailJob } from './email/send-email.job.js';
 import { applyBuildHeadersJob } from './game-processing/apply-build-headers.job.js';
 import { checkExternalUrlJob } from './game-processing/check-external-url.job.js';
 import { deleteBuildFilesJob } from './game-processing/delete-build-files.job.js';
+import { deleteGameFilesJob } from './game-processing/delete-game-files.job.js';
 import { disableGameOriginJob } from './game-processing/disable-game-origin.job.js';
 import { processBuildJob } from './game-processing/process-build.job.js';
 import { checkExternalUrlsJob } from './maintenance/check-external-urls.job.js';
@@ -38,6 +39,7 @@ export const JOBS: readonly JobDefinition[] = [
   checkExternalUrlsJob,
   checkExternalUrlJob,
   deleteBuildFilesJob,
+  deleteGameFilesJob,
   applyBuildHeadersJob,
   purgeInactiveBuildsJob,
   requeueStuckBuildsJob,

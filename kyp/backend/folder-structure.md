@@ -135,6 +135,7 @@ apps/worker/
 │   │   ├── apply-build-headers.job.ts      After a runtime config save: the stored headers follow the isolation setting
 │   │   ├── disable-game-origin.job.ts      After an emergency disable: purges the game's HTML from the CDN
 │   │   ├── delete-build-files.job.ts       Deletes a deleted build's files, manifest and upload; never the live build's
+│   │   ├── delete-game-files.job.ts        Deletes a game deleted forever: its folder and manifests, once the row is gone
 │   │   └── check-external-url.job.ts       Asks the API to check one external game URL again (BE-0010)
 │   │
 │   ├── security-scanning/

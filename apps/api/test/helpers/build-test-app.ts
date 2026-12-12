@@ -80,6 +80,8 @@ export interface QueuedJob {
   payload: unknown;
   /** Present when the job was added with `replaceFinished`. */
   replaceFinished?: true;
+  /** Present when the job was added with a delay. */
+  delayMs?: number;
 }
 
 export interface TestApp {
@@ -138,6 +140,7 @@ export async function buildTestApp({
         name: spec.name,
         payload,
         ...(options.replaceFinished === true ? { replaceFinished: true as const } : {}),
+        ...(options.delayMs === undefined ? {} : { delayMs: options.delayMs }),
       });
       return Promise.resolve(`${spec.name}.${String(queuedJobs.length)}`);
     },

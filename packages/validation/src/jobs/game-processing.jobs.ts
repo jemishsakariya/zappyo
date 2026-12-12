@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { CalendarDateSchema } from '../common/formats.js';
 import { IdSchema } from '../common/ids.js';
+import { GAME_KEY_PATTERN } from '../games/game-enums.js';
 import { defineJobSpec, stableJobId } from './job-spec.js';
 
 const SECOND_MS = 1_000;
@@ -42,6 +43,28 @@ export const DELETE_BUILD_FILES = defineJobSpec({
   backoff: { type: 'exponential', delayMs: MINUTE_MS },
   timeoutMs: 30 * MINUTE_MS,
   jobId: (payload) => stableJobId('delete-build-files', payload.buildId),
+});
+
+/** A game has at most this many builds to name in `delete-game-files` (far more than any game keeps). */
+export const MAX_BUILDS_PER_DELETED_GAME = 10_000;
+
+/**
+ * Deletes every stored file of a game deleted forever (P2-BE-29): the game's folder in the games bucket
+ * and the manifest of each build. The row is gone when it runs, so the payload names the game key and the
+ * build ids it needs. It waits while the game still exists (decision BE-0012).
+ */
+export const DELETE_GAME_FILES = defineJobSpec({
+  name: 'delete-game-files',
+  queue: 'game-processing',
+  payload: z.strictObject({
+    gameId: IdSchema,
+    gameKey: z.string().regex(GAME_KEY_PATTERN),
+    buildIds: z.array(IdSchema).max(MAX_BUILDS_PER_DELETED_GAME),
+  }),
+  attempts: 8,
+  backoff: { type: 'exponential', delayMs: MINUTE_MS },
+  timeoutMs: 30 * MINUTE_MS,
+  jobId: (payload) => stableJobId('delete-game-files', payload.gameId),
 });
 
 /** Checks an external game URL once a day at most: the date is part of the job id. */

@@ -1,6 +1,7 @@
 /**
  * P2-BE-23: the build housekeeping jobs against a real database and the local Garage: `delete-build-files`,
- * `apply-build-headers`, `cleanup-upload-sessions` and `cleanup-temp-files`. Each test makes its own game,
+ * `apply-build-headers`, `cleanup-upload-sessions` and `cleanup-temp-files`; and `delete-game-files`
+ * (P2-BE-29). Each test makes its own game,
  * builds and uploads.
  *
  * The quarantine bucket is shared with the other test files, which run at the same time against databases
@@ -37,6 +38,7 @@ import {
 import { applyBuildHeadersJob } from './apply-build-headers.job.js';
 import { HTML_CACHE, IMMUTABLE_CACHE } from './content-headers/index.js';
 import { deleteBuildFilesJob } from './delete-build-files.job.js';
+import { deleteGameFilesJob } from './delete-game-files.job.js';
 import { manifestOf, writeManifest } from './stages/finalize.js';
 import { workFolderOf } from './work-folder.js';
 
@@ -291,6 +293,94 @@ describe('delete-build-files', () => {
       context,
     );
     expect(lines.some((line) => String(line.msg).includes('no longer exists'))).toBe(true);
+  });
+});
+
+describe('delete-game-files', () => {
+  async function gameWithTwoBuilds() {
+    const game = await createGame();
+    const first = await createStoredBuild(game, { versionNumber: 1 });
+    const second = await createStoredBuild(game, { versionNumber: 2 });
+    const payload = {
+      gameId: game.id,
+      gameKey: game.gameKey,
+      buildIds: [first.buildId, second.buildId],
+    };
+    return { game, builds: [first, second], payload };
+  }
+
+  it('keeps every file while the game row exists, and tries again later', async () => {
+    const { game, builds, payload } = await gameWithTwoBuilds();
+
+    await expect(
+      runJob(deleteGameFilesJob, 'delete-game-files', payload, contextOf().context),
+    ).rejects.toThrow(/still exists/u);
+
+    expect(await keysUnder('games', `games/${game.gameKey}/`)).toHaveLength(2 * FILES.length);
+    for (const build of builds) {
+      expect(
+        await storage.headObject('games', storageKeys.buildManifest(build.buildId)),
+      ).not.toBeNull();
+    }
+  });
+
+  it('deletes the game folder and every manifest once the row is gone; other games keep theirs', async () => {
+    const { game, builds, payload } = await gameWithTwoBuilds();
+    // A game whose key starts with the same letters: the folder ends with `/`.
+    const neighbour = await database.client.game.create({
+      data: {
+        gameKey: `${game.gameKey}x`,
+        slug: `game-${game.gameKey}x`,
+        title: 'Neighbour',
+        integrationMethod: 'ZIP_UPLOAD',
+      },
+    });
+    const kept = await createStoredBuild(neighbour);
+    await database.client.game.delete({ where: { id: game.id } });
+    const { context, lines } = contextOf();
+
+    await runJob(deleteGameFilesJob, 'delete-game-files', payload, context);
+
+    expect(await keysUnder('games', `games/${game.gameKey}/`)).toEqual([]);
+    for (const build of builds) {
+      expect(
+        await storage.headObject('games', storageKeys.buildManifest(build.buildId)),
+      ).toBeNull();
+    }
+    expect(lines.some((line) => line.msg === 'game files deleted')).toBe(true);
+    expect(await keysUnder('games', kept.storagePrefix)).toHaveLength(FILES.length);
+    expect(
+      await storage.headObject('games', storageKeys.buildManifest(kept.buildId)),
+    ).not.toBeNull();
+
+    // The uploads went with the row, so the upload cleanup now deletes their folders.
+    const uploads = new Set(builds.map((build) => build.uploadId));
+    expect(await removeUnusedUploads(contextOf().context, uploads, new Date())).toBe(2);
+    for (const build of builds) {
+      expect(await keysUnder('quarantine', `uploads/${build.uploadId}/`)).toEqual([]);
+    }
+
+    // Running it again is harmless.
+    await runJob(deleteGameFilesJob, 'delete-game-files', payload, contextOf().context);
+  });
+
+  it('keeps the files when another game now has the same key', async () => {
+    const { game, payload } = await gameWithTwoBuilds();
+    await database.client.game.delete({ where: { id: game.id } });
+    await database.client.game.create({
+      data: {
+        gameKey: game.gameKey,
+        slug: `again-${game.gameKey}`,
+        title: 'Same key',
+        integrationMethod: 'ZIP_UPLOAD',
+      },
+    });
+    const { context, lines } = contextOf();
+
+    await runJob(deleteGameFilesJob, 'delete-game-files', payload, context);
+
+    expect(await keysUnder('games', `games/${game.gameKey}/`)).toHaveLength(2 * FILES.length);
+    expect(lines.find((line) => line.level === 'error')?.msg).toMatch(/another game/u);
   });
 });
 

@@ -25,6 +25,7 @@ describe('storage keys', () => {
       `games/g7k2m9xq/builds/${ID}/index.html`,
     );
     expect(storageKeys.buildPrefix('g7k2m9xq', ID)).toBe(`games/g7k2m9xq/builds/${ID}/`);
+    expect(storageKeys.gamePrefix('g7k2m9xq')).toBe('games/g7k2m9xq/');
     expect(storageKeys.buildManifest(ID)).toBe(`manifests/${ID}.json`);
     expect(storageKeys.mediaVariant(ID, new Date('2026-12-31T23:30:00Z'), 'w640', 'webp')).toBe(
       `media/2026/12/${ID}/w640.webp`,
@@ -65,6 +66,8 @@ describe('storage keys', () => {
     expect(codeOf(() => storageKeys.uploadFilesPrefix('../x'))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.buildPrefix('preview-abc', ID))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.buildPrefix('ABC123', ID))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.gamePrefix(''))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.gamePrefix('abc/../x'))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.buildManifest(ID.toUpperCase()))).toBe('INVALID_KEY');
     expect(codeOf(() => storageKeys.mediaVariant(ID, new Date(), 'photo', 'webp'))).toBe(
       'INVALID_KEY',

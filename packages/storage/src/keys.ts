@@ -94,7 +94,12 @@ export const storageKeys = {
 
   /** `games/{gameKey}/builds/{buildId}/`, ending in `/` so it never matches a longer build id. */
   buildPrefix(gameKey: string, buildId: string): string {
-    return `games/${checkGameKey(gameKey)}/builds/${checkUuid(buildId, 'The build id')}/`;
+    return `${storageKeys.gamePrefix(gameKey)}builds/${checkUuid(buildId, 'The build id')}/`;
+  },
+
+  /** `games/{gameKey}/`: every build of one game, ending in `/` so it never matches a longer key. */
+  gamePrefix(gameKey: string): string {
+    return `games/${checkGameKey(gameKey)}/`;
   },
 
   /** `manifests/{buildId}.json` in games. Never served. */

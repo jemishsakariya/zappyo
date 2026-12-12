@@ -198,6 +198,23 @@ export function registerGamesRoutes(
     }),
   });
 
+  app.post('/v1/admin/games/:gameId/delete-forever', {
+    config: { permission: 'games.delete' },
+    schema: {
+      summary: 'Delete a game in the bin forever, with its builds and files',
+      tags: TAGS,
+      params: GameParamsSchema,
+    },
+    handler: async (request, reply) => {
+      await service.deleteForever(
+        requireAdminSession(request),
+        request.params.gameId,
+        requestContextOf(request),
+      );
+      return reply.code(204).send();
+    },
+  });
+
   app.post('/v1/admin/games/:gameId/duplicate', {
     config: { permission: 'games.create' },
     schema: {

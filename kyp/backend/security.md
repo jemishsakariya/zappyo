@@ -192,7 +192,8 @@ the catalogue changes `categories.*` (created, updated, reordered, merged, delet
 updated, merged, deleted), `game_builds.*` (uploaded when an upload becomes a build, updated, retried, cancelled, activated with
 from → to, deleted with the version and the reason: `admin`, or `retention` with no admin for the daily
 purge), `media.*` (uploaded,
-updated, deleted) and `games.*` (created, updated, deleted, restored, duplicated, media_updated,
+updated, deleted) and `games.*` (created, updated, deleted, restored, deleted_forever with the title, slug,
+game key, status and number of builds, duplicated, media_updated,
 runtime_config_updated, and the publication changes submitted_for_review, published, scheduled,
 schedule_cancelled, unpublished, archived, with the status before and after; disabled and enabled, with the
 admin's reason; external_source_updated, with the URL and check result before and after; reordered, with

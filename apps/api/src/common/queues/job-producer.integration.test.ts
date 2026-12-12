@@ -57,6 +57,24 @@ describe('the job producer', () => {
     });
   });
 
+  it('holds a job back for the delay it was given, and adds none without one', async () => {
+    const producer = createJobProducer({ redisUrl: inject('redisUrl'), prefix, logger });
+    const delayed = await producer.enqueue(
+      KEYED,
+      { thingId: 'later' },
+      { requestId: null, delayMs: 15_000 },
+    );
+    const plain = await producer.enqueue(KEYED, { thingId: 'now' }, { requestId: null });
+    await producer.close();
+
+    const queue = readQueue('email');
+    const held = await queue.getJob(delayed);
+    expect(held?.opts.delay).toBe(15_000);
+    expect(await held?.getState()).toBe('delayed');
+    expect((await queue.getJob(plain))?.opts.delay ?? 0).toBe(0);
+    await queue.obliterate({ force: true });
+  });
+
   it('uses the stable job id, so the same work is queued once', async () => {
     const producer = createJobProducer({ redisUrl: inject('redisUrl'), prefix, logger });
     const first = await producer.enqueue(KEYED, { thingId: '42' }, { requestId: null });

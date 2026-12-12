@@ -4,6 +4,7 @@ import {
   APPLY_BUILD_HEADERS,
   CHECK_EXTERNAL_URL,
   DELETE_BUILD_FILES,
+  DELETE_GAME_FILES,
   DELETE_MEDIA_FILES,
   DISABLE_GAME_ORIGIN,
   PROCESS_BUILD,
@@ -22,6 +23,24 @@ describe('Phase 2 job specs', () => {
       expect(spec.payload.safeParse({ mediaAssetId: ID }).success, spec.name).toBe(true);
     }
     expect(DISABLE_GAME_ORIGIN.payload.safeParse({ gameId: 'not-an-id' }).success).toBe(false);
+  });
+
+  it('names the game key and builds of a game deleted forever, and nothing that could leave its folder', () => {
+    const payload = { gameId: ID, gameKey: 'g7k2m9xq', buildIds: [ID] };
+    expect(DELETE_GAME_FILES.payload.safeParse(payload).success).toBe(true);
+    expect(DELETE_GAME_FILES.payload.safeParse({ ...payload, buildIds: [] }).success).toBe(true);
+    for (const gameKey of ['', 'G7K2', 'g7/..', 'preview-abc']) {
+      expect(DELETE_GAME_FILES.payload.safeParse({ ...payload, gameKey }).success, gameKey).toBe(
+        false,
+      );
+    }
+    expect(DELETE_GAME_FILES.payload.safeParse({ ...payload, buildIds: ['x'] }).success).toBe(
+      false,
+    );
+    expect(DELETE_GAME_FILES.payload.safeParse({ ...payload, prefix: 'games/' }).success).toBe(
+      false,
+    );
+    expect(DELETE_GAME_FILES.jobId?.(payload)).toBe(`delete-game-files.${ID}`);
   });
 
   it('give one job id per piece of work, without colons', () => {

@@ -487,6 +487,190 @@ describe('the bin', () => {
   });
 });
 
+describe('delete forever', () => {
+  async function binnedGameWithBuild(testApp: TestApp, actor: SignedInAdmin) {
+    const game = await createGame(testApp, actor);
+    const asset = await createAsset();
+    expect(
+      (
+        await send(testApp, actor, 'PUT', `/v1/admin/games/${game.id}/media`, {
+          items: [{ role: 'ICON', mediaAssetId: asset.id }],
+          updatedAt: game.updatedAt,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const session = await database.client.uploadSession.create({
+      data: {
+        purpose: 'GAME_BUILD',
+        kind: 'ZIP',
+        status: 'COMPLETED',
+        gameId: game.id,
+        storageKey: '',
+        fileName: 'game.zip',
+        declaredSizeBytes: 3n,
+        expiresAt: new Date(Date.now() + 3_600_000),
+        completedAt: new Date(),
+      },
+    });
+    const build = await database.client.gameBuild.create({
+      data: {
+        gameId: game.id,
+        versionNumber: 1,
+        status: 'READY',
+        uploadSessionId: session.id,
+        storagePrefix: `games/${game.gameKey}/builds/x/`,
+        entryPoint: 'index.html',
+      },
+    });
+    await database.client.game.update({
+      where: { id: game.id },
+      data: { activeBuildId: build.id },
+    });
+    await database.client.gameRuntimeConfig.create({ data: { gameId: game.id } });
+    const tag = await createTag();
+    await database.client.gameTag.create({ data: { gameId: game.id, tagId: tag.id } });
+    expect((await send(testApp, actor, 'DELETE', `/v1/admin/games/${game.id}`)).statusCode).toBe(
+      204,
+    );
+    return { game, build, session, asset, tag };
+  }
+
+  it('deletes a game in the bin with everything it owns, queues its files for removal and audits it', async () => {
+    const { testApp, actor } = await setUp();
+    const { game, build, session, asset, tag } = await binnedGameWithBuild(testApp, actor);
+    const jobsBefore = testApp.jobs.length;
+
+    const response = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/games/${game.id}/delete-forever`,
+    );
+
+    expect(response.statusCode, response.body).toBe(204);
+    expect(await database.client.game.count({ where: { id: game.id } })).toBe(0);
+    expect(await database.client.gameBuild.count({ where: { id: build.id } })).toBe(0);
+    expect(await database.client.uploadSession.count({ where: { id: session.id } })).toBe(0);
+    expect(await database.client.gameMedia.count({ where: { gameId: game.id } })).toBe(0);
+    expect(await database.client.gameRuntimeConfig.count({ where: { gameId: game.id } })).toBe(0);
+    expect(await database.client.gameTag.count({ where: { gameId: game.id } })).toBe(0);
+    expect(await database.client.tag.count({ where: { id: tag.id } })).toBe(1);
+    // The media library keeps the image: other games and pages may use it.
+    expect(await database.client.mediaAsset.count({ where: { id: asset.id } })).toBe(1);
+    expect(testApp.jobs.slice(jobsBefore)).toEqual([
+      {
+        name: 'delete-game-files',
+        payload: { gameId: game.id, gameKey: game.gameKey, buildIds: [build.id] },
+        replaceFinished: true,
+        delayMs: 15_000,
+      },
+    ]);
+    const entry = await database.client.auditLog.findFirstOrThrow({
+      where: { action: 'games.deleted_forever', entityId: game.id },
+    });
+    expect(entry.details).toMatchObject({
+      before: { title: game.title, slug: game.slug, gameKey: game.gameKey, builds: 1 },
+    });
+
+    const again = await send(testApp, actor, 'POST', `/v1/admin/games/${game.id}/delete-forever`);
+    expect(again.statusCode).toBe(404);
+    await testApp.close();
+  });
+
+  it('refuses a game that is not in the bin, or one with a build or upload still running', async () => {
+    const { testApp, actor } = await setUp();
+    const live = await createGame(testApp, actor);
+    const notInBin = await send(
+      testApp,
+      actor,
+      'POST',
+      `/v1/admin/games/${live.id}/delete-forever`,
+    );
+    expect(notInBin.statusCode).toBe(409);
+    expect(ErrorBodySchema.parse(notInBin.json()).error).toMatchObject({
+      code: 'INVALID_STATE_TRANSITION',
+      message: 'Only a game in the bin can be deleted forever. Move it to the bin first.',
+    });
+
+    const { game, build } = await binnedGameWithBuild(testApp, actor);
+    await database.client.gameBuild.update({
+      where: { id: build.id },
+      data: { status: 'PROCESSING' },
+    });
+    const busy = await send(testApp, actor, 'POST', `/v1/admin/games/${game.id}/delete-forever`);
+    expect(busy.statusCode).toBe(409);
+    expect(ErrorBodySchema.parse(busy.json()).error.message).toMatch(
+      /still uploading or being processed/u,
+    );
+
+    await database.client.gameBuild.update({ where: { id: build.id }, data: { status: 'FAILED' } });
+    const upload = await database.client.uploadSession.create({
+      data: {
+        purpose: 'GAME_BUILD',
+        kind: 'ZIP',
+        gameId: game.id,
+        storageKey: '',
+        fileName: 'next.zip',
+        declaredSizeBytes: 3n,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+    expect(
+      (await send(testApp, actor, 'POST', `/v1/admin/games/${game.id}/delete-forever`)).statusCode,
+    ).toBe(409);
+
+    await database.client.uploadSession.update({
+      where: { id: upload.id },
+      data: { status: 'EXPIRED' },
+    });
+    const unknown = await send(
+      testApp,
+      actor,
+      'POST',
+      '/v1/admin/games/0190f0f0-0000-7000-8000-0000000000ff/delete-forever',
+    );
+    expect(unknown.statusCode).toBe(404);
+    expect(testApp.jobs.filter((job) => job.name === 'delete-game-files')).toEqual([]);
+    expect(
+      (await send(testApp, actor, 'POST', `/v1/admin/games/${game.id}/delete-forever`)).statusCode,
+    ).toBe(204);
+    await testApp.close();
+  });
+
+  it('deletes nothing and answers 503 when the job cannot be queued', async () => {
+    const { testApp, actor } = await setUp();
+    const { game, build } = await binnedGameWithBuild(testApp, actor);
+    const failingApp = await buildTestApp({
+      database: database.client,
+      redis,
+      jobs: {
+        enqueue: () => Promise.reject(new Error('Redis is down')),
+        close: () => Promise.resolve(),
+      },
+    });
+    try {
+      const response = await send(
+        failingApp,
+        actor,
+        'POST',
+        `/v1/admin/games/${game.id}/delete-forever`,
+      );
+      expect(response.statusCode).toBe(503);
+      expect(errorCode(response)).toBe('SERVICE_UNAVAILABLE');
+      expect(await database.client.game.count({ where: { id: game.id } })).toBe(1);
+      expect(await database.client.gameBuild.count({ where: { id: build.id } })).toBe(1);
+      expect(
+        await database.client.auditLog.count({
+          where: { action: 'games.deleted_forever', entityId: game.id },
+        }),
+      ).toBe(0);
+    } finally {
+      await failingApp.close();
+    }
+    await testApp.close();
+  });
+});
+
 describe('duplicate', () => {
   it('copies the fields, catalogue, media and runtime config, with a new key and no builds', async () => {
     const { testApp, actor } = await setUp();
@@ -682,12 +866,13 @@ describe('permissions', () => {
       send(testApp, viewer, 'PATCH', base, { title: 'x', updatedAt: game.updatedAt }),
       send(testApp, viewer, 'DELETE', base),
       send(testApp, viewer, 'POST', `${base}/restore`),
+      send(testApp, viewer, 'POST', `${base}/delete-forever`),
       send(testApp, viewer, 'POST', `${base}/duplicate`),
       send(testApp, viewer, 'PUT', `${base}/media`, { items: [], updatedAt: game.updatedAt }),
       send(testApp, viewer, 'PUT', `${base}/runtime-config`, {}),
     ]);
     expect(writes.map((response) => response.statusCode)).toEqual([
-      403, 403, 403, 403, 403, 403, 403,
+      403, 403, 403, 403, 403, 403, 403, 403,
     ]);
 
     const nobody = await loginAsAdmin(database.client, { permissions: ['tags.manage'] });

@@ -1118,6 +1118,40 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     field in the service's answer) cannot reach the browser, because the route's response schema strips
     any field it does not list.
 
+- [x] **P2-BE-29 — Delete a game forever** — Built (2026-12-12)
+  - **Do:** `POST /v1/admin/games/{gameId}/delete-forever` (`games.delete`, `204`) deletes a game in the bin
+    for good. Under a lock on the game row: `404` for an unknown game; `409 INVALID_STATE_TRANSITION` if the
+    game is not in the bin, a build is `QUEUED`, `SCANNING` or `PROCESSING`, or an upload session is still
+    `OPEN`. Then, in the same transaction, it queues `delete-game-files` (`{ gameId, gameKey, buildIds }`,
+    15-second delay, replacing a finished job of the same game) and only then deletes the row: builds,
+    runtime configuration, media and catalogue links and upload sessions go by `ON DELETE CASCADE`; the media
+    library keeps its images. A job that cannot be queued gives `503 SERVICE_UNAVAILABLE` and nothing is
+    deleted. Audited as `games.deleted_forever`. The game-origin cache is cleared after the commit. The new
+    worker job deletes `games/{gameKey}/` and each build's manifest once the row is gone, and throws (to be
+    tried again) while the row exists ([BE-0012](../decisions/BE-0012-delete-forever-queues-the-file-job-first.md)).
+  - **Where:** `apps/api/src/modules/games/games.admin-routes.ts`, `games.service.ts` (`deleteForever`),
+    `games.repository.ts` (`lockForDeleteForever`, `deleteForeverFacts`, `deleteForever`);
+    `apps/api/src/common/queues/job-producer.ts` (`delayMs`); `apps/worker/src/game-processing/
+    delete-game-files.job.ts`, `apps/worker/src/jobs.ts`; `packages/validation/src/jobs/game-processing.jobs.ts`
+    (`DELETE_GAME_FILES`); `packages/storage/src/keys.ts` (`gamePrefix`).
+  - **Depends on:** P2-BE-09, P2-BE-23.
+  - **Done when:** the admin's bin (P2-AD-22) can delete a game forever and no file of it stays in storage.
+  - **Tests:** unit — the job payload refuses a game key that could leave its folder; `gamePrefix` checks the
+    key. Integration (API) — success removes the rows (the media asset and tag stay), queues the job with
+    the delay and audits; `404` unknown and after delete; `409` not in the bin, a build in progress, an
+    open upload; `503` deletes nothing; `games.view` gets `403`. Integration (worker) — files kept while the
+    game exists; removed after, another game's files untouched; files kept when another game has the key.
+  - **Why now:** P2-AD-22's bin offers "Delete forever" with typed confirmation, and no endpoint did it.
+  - **Built (2026-12-12):** as above. The job producer gains `delayMs` (BullMQ `delay`) and the test app's
+    capturing producer records it. Upload folders are left to `cleanup-upload-sessions`, which already
+    deletes the folder of a session that no longer exists (the worker test proves it for a deleted game).
+    P7-BE-12's `purge-soft-deleted` is noted to use the same service call.
+  - **Tests (built):** `games.routes.integration.test.ts` (3 new, 15 in the file, and the permissions test
+    covers the new route); `job-producer.integration.test.ts` (1 new: a delayed job is `delayed` with its
+    delay); `build-housekeeping.integration.test.ts` (3 new, 17 in the file); `keys.test.ts` (`gamePrefix`
+    and two refused keys); `phase-2-jobs.test.ts` (1 new). Mutation check: 20 changes, 19 caught; the
+    survivor (skipping the `missing` check) is equivalent, because loading the game then answers `404` too.
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -1196,3 +1230,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-12 | P2-BE-04 changed for P2-AD-12: the admin tag list is read with `tags.manage` or `games.edit`, for the Basic tab's tag input. |
 | 2026-12-12 | P2-BE-09 changed for P2-AD-13: `PUT …/media` sends the loaded `updatedAt` (`409 STALE_UPDATE`), moves it, and answers the whole game. |
 | 2026-12-12 | P2-BE-09 and P2-BE-22 changed for P2-AD-14: an engine chosen with `PATCH /games` is also the active build's override; a published or scheduled game keeps its integration method; the game's `activeBuild` gives `detectedGameType`; `PUT …/external-source` sends and answers the game's `updatedAt` (stale-checked before the remote request). |
+| 2026-12-12 | P2-BE-29 added and built for P2-AD-22: `POST /v1/admin/games/{gameId}/delete-forever` and the `delete-game-files` job, queued inside the transaction before the row is deleted ([BE-0012](../decisions/BE-0012-delete-forever-queues-the-file-job-first.md)); `delayMs` for the job producer; `storageKeys.gamePrefix`. |

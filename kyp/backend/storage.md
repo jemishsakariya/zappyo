@@ -145,6 +145,7 @@ These are the functions `@zappyo/storage` exposes. Other code never calls the S3
 | `keys.uploadFile(uploadSessionId, relativePath)` | Key of one file of a folder upload |
 | `keys.buildFile(gameKey, buildId, relativePath)` | Key of one file of a build |
 | `keys.buildPrefix(gameKey, buildId)` | Prefix of a whole build |
+| `keys.gamePrefix(gameKey)` | Prefix of every build of a game (for "Delete forever") |
 | `keys.buildManifest(buildId)` | Key of a build's manifest |
 | `keys.mediaVariant(assetId, createdAt, variant, ext)` | Key of one media variant |
 | `startMultipartUpload(bucket, key, options)` | Begin a multipart upload; returns the upload id |
@@ -319,6 +320,7 @@ The runbook lives in [../deployment.md](../deployment.md).
 |---|---|
 | `cleanup-upload-sessions` | Hourly. Expired open sessions: their multipart parts (aborted) and what arrived. Quarantine folders `uploads/{sessionId}/` nothing will read again: the session is gone, cancelled or expired, or completed past `expiresAt` with no build waiting or being processed. **Built** (P2-BE-23). |
 | `delete-build-files` | A deleted build's prefix `games/{gameKey}/builds/{buildId}/`, its manifest and its quarantine upload; never the live build's. A failed or rejected build's stored files are deleted by `process-build` when it ends. **Built** (P2-BE-23). |
+| `delete-game-files` | A game deleted forever: its whole prefix `games/{gameKey}/` and each build's manifest, once the game row is gone; its uploads are then removed by `cleanup-upload-sessions`. **Built** (P2-BE-29, [BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). |
 | `purge-inactive-builds` | Daily. Starts `delete-build-files` for inactive builds beyond the retention settings (settings group `games`). **Built** (P2-BE-23). |
 | `cleanup-temp-files` | Hourly. Work folders on the worker's own disk left by a crash (not storage). **Built** (P2-BE-23). |
 | `delete-media-files` | Variants of hard-deleted media assets. **Built** (P2-BE-07). |

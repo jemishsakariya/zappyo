@@ -28,6 +28,10 @@
  *   brings the stored headers in line with the isolation setting (P2-BE-23).
  * - "Set category" (a bulk action, P2-BE-24) adds a category to a game and makes it the primary one, under
  *   the game row lock, keeping to the 10-category limit (`422 BUSINESS_RULE_FAILED` past it).
+ * - "Delete forever" (P2-BE-29) takes only a game in the bin with no build waiting or being processed and
+ *   no upload still open. It queues `delete-game-files` first and then deletes the row in the same
+ *   transaction: if the job cannot be queued nothing is deleted (`503`), so files are never left behind
+ *   without a job to remove them (decision BE-0012).
  * - The manual order (P2-BE-24) ranks the listed games first, in list order; every other game comes after
  *   them. One save at a time; it does not move any game's `updatedAt`.
  */
@@ -42,6 +46,7 @@ import type { Logger } from 'pino';
 import { createSlug } from '@zappyo/utilities';
 import {
   APPLY_BUILD_HEADERS,
+  DELETE_GAME_FILES,
   DISABLE_GAME_ORIGIN,
   GAME_SORT_FIELDS,
   MAX_CATEGORIES_PER_GAME,
@@ -69,6 +74,7 @@ import {
   BusinessRuleError,
   ConflictError,
   NotFoundError,
+  ServiceUnavailableError,
   ValidationError,
 } from '../../common/errors/index.js';
 import type { Cache } from '../../common/cache/cache.js';
@@ -117,6 +123,7 @@ export interface GamesService {
   ): Promise<AdminGame>;
   remove(actor: AdminSessionContext, gameId: string, context: RequestContext): Promise<void>;
   restore(actor: AdminSessionContext, gameId: string, context: RequestContext): Promise<AdminGame>;
+  deleteForever(actor: AdminSessionContext, gameId: string, context: RequestContext): Promise<void>;
   duplicate(
     actor: AdminSessionContext,
     gameId: string,
@@ -191,6 +198,11 @@ const GAME_KEY_ATTEMPTS = 5;
 const COPY_SLUG_ATTEMPTS = 20;
 /** Scheduled games published per run; the rest wait for the next minute. */
 const SCHEDULED_BATCH = 50;
+/**
+ * `delete-game-files` is added inside the transaction that deletes the game, so it waits this long: by
+ * then the commit has happened (decision BE-0012). A job that still finds the game tries again later.
+ */
+const DELETE_GAME_FILES_DELAY_MS = 15_000;
 const DISABLED_MESSAGE = 'This game is disabled. Enable it before publishing it.';
 const NOT_READY_MESSAGE = 'This game is not ready to publish.';
 const METHOD_LOCKED_MESSAGE =
@@ -941,6 +953,69 @@ export function createGamesService({
       });
       await refreshGameOrigin(restored.gameKey);
       return present(restored);
+    },
+
+    async deleteForever(actor, gameId, context) {
+      const gameKey = await runInTransaction(database, async (transaction) => {
+        const state = await repository.lockForDeleteForever(transaction, gameId);
+        if (state === 'missing') {
+          throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+        }
+        if (state === 'in-use') {
+          throw new ConflictError(
+            'INVALID_STATE_TRANSITION',
+            'Only a game in the bin can be deleted forever. Move it to the bin first.',
+          );
+        }
+        const game = await loadGame(transaction, gameId, { withDeleted: true });
+        const facts = await repository.deleteForeverFacts(transaction, gameId);
+        if (facts.busyBuilds > 0 || facts.openUploads > 0) {
+          throw new ConflictError(
+            'INVALID_STATE_TRANSITION',
+            'A build of this game is still uploading or being processed. Wait for it to end, then try again.',
+          );
+        }
+        try {
+          await jobs.enqueue(
+            DELETE_GAME_FILES,
+            { gameId, gameKey: game.gameKey, buildIds: facts.buildIds },
+            {
+              requestId: context.requestId,
+              replaceFinished: true,
+              delayMs: DELETE_GAME_FILES_DELAY_MS,
+            },
+          );
+        } catch (error) {
+          logger.error({ err: error, gameId }, 'delete-game-files could not be queued');
+          throw new ServiceUnavailableError(
+            'SERVICE_UNAVAILABLE',
+            'The game could not be deleted right now. Nothing was changed. Try again in a moment.',
+          );
+        }
+        await repository.deleteForever(transaction, gameId);
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'games.deleted_forever',
+            entityType: 'game',
+            entityId: gameId,
+            summary: `Deleted game ${game.title} forever`,
+            details: {
+              before: {
+                title: game.title,
+                slug: game.slug,
+                gameKey: game.gameKey,
+                status: game.status,
+                builds: facts.buildIds.length,
+              },
+            },
+            context,
+          },
+          transaction,
+        );
+        return game.gameKey;
+      });
+      await refreshGameOrigin(gameKey);
     },
 
     async duplicate(actor, gameId, context) {

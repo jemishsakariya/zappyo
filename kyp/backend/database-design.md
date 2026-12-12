@@ -335,7 +335,7 @@ All periods are settings, with these defaults.
 | Open upload sessions that were never completed | `uploads.sessionLifetimeHours` (24 hours) | Abort the multipart upload, delete files, mark `EXPIRED` (`cleanup-upload-sessions`, hourly) |
 | Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
 | Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
-| Soft-deleted rows | 30 days | Hard delete (games also delete their builds' files) |
+| Soft-deleted rows | 30 days | Hard delete (games also delete their builds' files). An admin can delete a game in the bin forever sooner (P2-BE-29): the row goes with its builds, links and uploads by `ON DELETE CASCADE`, and `delete-game-files` removes the files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)) |
 | Rejected submissions and their files | 90 days | Delete files, keep a minimal record |
 | Contact messages and game reports | 2 years | Delete |
 | Audit logs | Kept (at least 2 years) | — |

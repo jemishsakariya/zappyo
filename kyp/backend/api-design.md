@@ -11,7 +11,7 @@ this file is the map and must list every route.
 > `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03), every admin `tags` row (P2-BE-04), every
 > `uploads` row for game ZIP and media uploads (P2-BE-05, P2-BE-07; folders in P2-BE-06; the limits in P2-BE-28) and every `media` row
 > (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
-> duplicate, `PUT …/media` and both runtime-config rows. Every other row is planned. When you
+> delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows. Every other row is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -153,6 +153,7 @@ Admin:
 | POST | `/v1/admin/games/{gameId}/duplicate` | `games.create` | Copy a game as a new draft with its categories, tags, media and runtime config, without builds, with a new `gameKey` and a `…-copy` slug. `201`. | 2 |
 | DELETE | `/v1/admin/games/{gameId}` | `games.delete` | Move to the bin (soft delete). `204`. | 2 |
 | POST | `/v1/admin/games/{gameId}/restore` | `games.delete` | Undo a soft delete. `409 SLUG_TAKEN` if another game took the slug meanwhile; `409 INVALID_STATE_TRANSITION` if the game is not in the bin. | 2 |
+| POST | `/v1/admin/games/{gameId}/delete-forever` | `games.delete` | Delete a game in the bin for good: its row, builds, runtime configuration, media and catalogue links and uploads; the media library keeps its images. Queues `delete-game-files` for the stored files first ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). `204`. `409 INVALID_STATE_TRANSITION` if the game is not in the bin, or a build is waiting or being processed, or an upload is still open; `503 SERVICE_UNAVAILABLE` (nothing deleted) if the job cannot be queued. Audited as `games.deleted_forever`. | 2 |
 | POST | `/v1/admin/games/bulk` | per action | Bulk publish, unpublish (hide), archive (`games.publish`), delete (`games.delete`), set category (`games.edit`; adds it and makes it primary). Up to 100 games. Without the action's permission the whole request is `403`; set category with a category that does not exist is `400`. Otherwise `200` with a result per game in request order (`isSuccess`, and `error` with the code, message and details the one-game route would give, e.g. `GAME_NOT_READY` with `missing`). Each game runs in its own transaction, so a refused game is left as it was and the others go on. | 2 |
 | PUT | `/v1/admin/games/order` | `games.edit` | Save the manual order (`sort_order`, the list's `sortOrder` sort): the listed games (up to 500, not in the bin, else `400` and nothing saved) take positions 0, 1, 2…; every other game takes the next number, after them. One save at a time; no game's `updatedAt` moves. `204`. | 2 |
 | GET | `/v1/admin/games/{gameId}/runtime-config` | `games.view` | Runtime configuration; the defaults with `updatedAt: null` while none is saved. | 2 |
