@@ -221,11 +221,11 @@ important phase: it delivers the core promise of the platform.
 
 - [ ] All steps in this plan and the three area plans are ticked.
 - [ ] An admin can take a real Unity WebGL ZIP from upload to published and playing, without touching code.
-- [ ] Uploading a new version does not interrupt the live one; rollback is instant.
-- [ ] A traversal archive, a ZIP bomb, a symlink archive and the EICAR file are all rejected, with a clear message.
-- [ ] Draft and preview builds cannot be opened without a valid token.
-- [ ] The header test passes for every Unity file type.
-- [ ] The engine verification table is filled in honestly.
+- [x] Uploading a new version does not interrupt the live one; rollback is instant. (Scenarios 9 and 10, 2026-12-12.)
+- [x] A traversal archive, a ZIP bomb, a symlink archive and the EICAR file are all rejected, with a clear message. (Scenario 22 on the five browser projects, 2026-12-12.)
+- [x] Draft and preview builds cannot be opened without a valid token. (Scenario 21, 2026-12-12.)
+- [x] The header test passes for every Unity file type. (P2-PL-04 with the header samples, 2026-12-06; checked again with the owner's Unity build in P2-BE-26.)
+- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15, 2026-12-12: Canvas and Phaser verified, the rest blocked on the owner's builds.)
 
 ## Docs to update when this plan is finished
 
@@ -254,3 +254,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-06 | P2-PL-04 built: the game header table is data in `@zappyo/test-fixtures` (`gameHeaderSamples()`), checked through the proxy by `infrastructure/proxy/test/game-headers.integration.test.ts`, which can also run against staging and production. P2-BE-16 tests its header function against the same table. |
 | 2026-12-06 | Note added to P2-PL-06 by P2-BE-15: check each real build's detected engine and correct the detector signals where they are wrong. |
 | 2026-12-12 | Status notes on P2-PL-05 and P2-PL-06: the scenarios and the real-build record are done for everything that needs nothing from the owner; Unity, the other engines and the external game wait for the owner's builds and address. |
+| 2026-12-12 | Exit criteria ticked where proven: new version and rollback (scenarios 9, 10), the four malicious archives including the symlink (scenario 22), draft and preview protection (scenario 21), the header test (P2-PL-04), an honest engine table. The real Unity build and the ticked steps wait for the owner. |

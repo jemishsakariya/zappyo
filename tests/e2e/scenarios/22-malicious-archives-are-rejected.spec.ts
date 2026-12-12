@@ -1,7 +1,7 @@
 /**
  * Scenario 22, "Malicious archive extraction is prevented" (kyp/testing.md section 4; the checks are
  * kyp/backend/game-pipeline.md sections 4 to 6, the admin side P2-AD-17). Archives that try to write
- * outside the build folder, expand far beyond their size, carry a server script or hold a file the virus
+ * outside the build folder (by a path or a symbolic link), expand far beyond their size, carry a server script or hold a file the virus
  * scanner knows are uploaded from the Builds tab like any other build. Each is rejected with a clear
  * message and no Retry, its API status is `REJECTED` with the reason, and nothing of it reaches the games
  * bucket.
@@ -37,6 +37,11 @@ async function onlyBuild(
 const CASES: ReadonlyArray<{ fixture: FixtureName; code: string; message: string }> = [
   {
     fixture: 'evil-path-traversal.zip',
+    code: 'UNSAFE_PATH',
+    message: 'The archive contains unsafe content.',
+  },
+  {
+    fixture: 'evil-symlink.zip',
     code: 'UNSAFE_PATH',
     message: 'The archive contains unsafe content.',
   },
