@@ -7,6 +7,8 @@ import { sampleAdminGame, sampleGame } from '@/test/game-samples';
 import {
   createGame,
   findGameSlugs,
+  getGame,
+  getPublishCheck,
   listGameCategories,
   listGames,
   orderGames,
@@ -102,5 +104,30 @@ describe('the game calls', () => {
     expect(client.list).toHaveBeenCalledWith('/games', expect.anything(), {
       query: { q: 'car-racing', page: 1, pageSize: 100, sort: 'title', deleted: 'exclude' },
     });
+  });
+
+  it('read one whole game and its publish checklist, the id made safe for the path', async () => {
+    const signal = new AbortController().signal;
+    await getGame(ID, signal);
+    expect(client.get).toHaveBeenCalledWith(`/games/${ID}`, expect.anything(), { signal });
+    const gameSchema = client.get.mock.calls[0]?.[1];
+    expect(gameSchema?.safeParse(sampleAdminGame()).success).toBe(true);
+    expect(gameSchema?.safeParse(sampleGame({ id: ID })).success).toBe(false);
+    await getGame('a/b');
+    expect(client.get).toHaveBeenLastCalledWith('/games/a%2Fb', expect.anything(), {});
+
+    await getPublishCheck(ID, signal);
+    expect(client.get).toHaveBeenLastCalledWith(`/games/${ID}/publish-check`, expect.anything(), {
+      signal,
+    });
+    const checkSchema = client.get.mock.lastCall?.[1];
+    expect(checkSchema?.safeParse({ isReady: false, missing: ['icon'] }).success).toBe(true);
+    expect(checkSchema?.safeParse({ isReady: false, missing: ['colour'] }).success).toBe(false);
+    await getPublishCheck('a/b');
+    expect(client.get).toHaveBeenLastCalledWith(
+      '/games/a%2Fb/publish-check',
+      expect.anything(),
+      {},
+    );
   });
 });

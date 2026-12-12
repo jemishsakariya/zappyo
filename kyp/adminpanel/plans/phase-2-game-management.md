@@ -641,7 +641,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### Game editor
 
-- [ ] **P2-AD-11 — Game editor shell**
+- [x] **P2-AD-11 — Game editor shell** — Built (2026-12-12)
   - **Do:** Build the editor layout: header with title, status badge, "View on site" when published, tab bar
     with each tab as its own route, warning dot on tabs with missing required data, per-tab unsaved guard.
     Only tabs built so far are shown.
@@ -658,6 +658,47 @@ it — all without touching code. Categories, tags and the media library are man
     opens on `builds` (or `configuration` for an external URL), so those two need a page, even a plain one,
     as soon as the shell exists. `sampleAdminGame` in `test/game-samples.ts` is a whole new draft for the
     editor's tests.
+  - **Built (2026-12-12):** `GameEditorShell` (`features/games/components/game-editor-shell.tsx`) in
+    `app/(panel)/games/[gameId]/layout.tsx` (`games.view`) reads the game (`useGame`, `GET /games/{id}`,
+    also one in the bin) and gives each tab `useGameEditor()` = `{ game, canEdit }`. The header: title,
+    `/games/<slug>`, status badge, "Disabled", and View on site (`${webOrigin}/games/<slug>`, a new tab) while
+    published and not in the bin; the admin reads `WEB_ORIGIN` as `webOrigin` in `PanelConfig` (`lib/env.ts`,
+    `.env.example`). The tab bar is a "Game sections" navigation of links (`routes.gameTab`), the open one
+    `aria-current="page"`; a tab that misses something `GET …/publish-check` lists has a drawn dot and
+    "(missing required information)" in its name (`usePublishCheck`; no dots while the check loads or if it
+    fails). `features/games/lib/editor-tabs.ts`: `EDITOR_TABS`, `BUILT_TABS` (the tabs shown),
+    `firstTab()`, `REQUIREMENT_TABS` and `requirementTab` (an external game's `activeBuild` line is on Game
+    configuration), `tabsMissingData`, `tabOfPath`. Read only, with one line saying why, without
+    `games.edit` or for a game in the bin. Breadcrumbs `Games / <title> / <tab>`. A missing or malformed id
+    shows "This game does not exist"; another failure shows Try again. `/games/<id>` redirects to the first
+    tab shown. **Plan change:** the shell shows Game configuration and Builds now, as read-only summaries
+    (`game-tab-summaries.tsx`: method, engine, external address and check, devices; the active build's
+    version), because a new game opens on one of them; P2-AD-14 and P2-AD-16 to P2-AD-18 replace them. The
+    unsaved-changes question on a tab switch is `AppForm`'s guard, which asks on any panel link.
+  - **Tests (built):** component — `game-editor-shell.test.tsx` (16): header, address, status, the built
+    tabs with the open one marked and the trail; the open tab after a switch; only the game in the trail on
+    an address without a tab; dots on the tabs the checklist names, an external game's build line on Game
+    configuration, no dots when the check fails; a tab switch with unsaved changes asks first (and not
+    without); read only without `games.edit` and for a game in the bin; View on site only while published
+    and not in the bin (opens a new tab, `noopener noreferrer`), never for a draft; not-found for a missing
+    and a malformed id; Try again; loading; a tab outside the shell refused. `game-tab-summaries.test.tsx`
+    (6), `editor-tabs.test.ts` (5), the two API calls (1 more), the layout, redirect and tab page gates (8),
+    `env.test.ts` (`WEB_ORIGIN` read as an origin, missing or not http refused). `pnpm check` 55 of 55
+    (admin 697 tests); the games, routes, form, layout and env tests three times in shuffled order (240 of
+    240 each). Browser — `tests/game-editor.spec.ts` (5): a game's address opens Game configuration with its
+    header, both tabs dotted and the trail, Builds one click away, Back returns, axe on both; a published
+    game's View on site at `WEB_ORIGIN` in a new tab (`markTestGamePublished` in `tests/support/games.ts`);
+    read only for a game in the bin; not-found for an unknown and a malformed id; read only, with the
+    reason, for an analytics viewer. Three times each in Chromium, Firefox and WebKit: 45 of 45.
+    `games.spec.ts` (a game opens on `/configuration`, Back returns to the filtered table) and
+    `create-game.spec.ts` (the new game shown in the editor) with the editor spec, three times in each: 81
+    of 81. Role matrix rows for both tabs of an unknown game (every role has `games.view`), three times in
+    each browser. The whole admin browser suite in Chromium: 137 of 137 (run before the published-game test
+    was added). No game, tag or category left behind. Mutation check: 51 mutations (tabs, dots, read-only
+    reasons, header, View on site, trail, not-found, summaries, labels, API calls, query hooks, page gates,
+    `WEB_ORIGIN`); 49 caught at first. One is equivalent (an address on the only crumb: the last crumb is
+    always plain text); the other (View on site for any game not in the bin) is caught by the draft check
+    added for it: 50 of 50. The panel layout passing `mediaBaseUrl` as `webOrigin` fails the browser test.
 
 - [ ] **P2-AD-12 — Basic tab**
   - **Do:** Form for title, slug, short and long description, developer name and website, publisher, release
@@ -679,6 +720,11 @@ it — all without touching code. Categories, tags and the media library are man
     `categoryFilterOptions` in `features/games/lib/game-labels.ts` already labels each category by its path
     ("Racing / Karts"). The game table's bulk "Set category" (`SET_CATEGORY`, `games.edit`) needs a category
     choice in the bulk bar: add it with this picker.
+  - **Plan change (P2-AD-11):** add `basic` to `BUILT_TABS` in `features/games/lib/editor-tabs.ts` and a
+    page at `app/(panel)/games/[gameId]/basic/page.tsx` (`games.view`). Basic then comes first, so
+    `/games/<id>` and the title crumb open it: update the tests that expect `/configuration` there
+    (`editor-tabs.test.ts`, `[gameId]/page.test.tsx`, `game-editor.spec.ts`, `games.spec.ts`). A new game
+    still opens on Builds or Game configuration (`landingTab`). the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
 
 - [ ] **P2-AD-13 — Media tab**
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
@@ -697,6 +743,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-06):** inside an `AppForm`, use `MediaFormField` from `components/form` (built for
     the category form): its value is the `MediaAssetSummary` or `null`, choosing or removing a file marks
     the form changed, and the save sends `value?.id ?? null`.
+  - **Plan change (P2-AD-11):** add `media` to `BUILT_TABS` with a page at `[gameId]/media/page.tsx`;
+    the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
 
 - [ ] **P2-AD-14 — Game configuration tab**
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
@@ -729,6 +777,11 @@ it — all without touching code. Categories, tags and the media library are man
     ([../../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md)).
     Under the list editor, say that an added domain can take up to five minutes to work on the website,
     and that a removed one stops being framed within five minutes.
+  - **Plan change (P2-AD-11):** the tab exists as `GameConfigurationSummary` (method, engine, external
+    address and its check, supported devices) in `features/games/components/game-tab-summaries.tsx`;
+    replace it with the form on the same page. An external game's checked address is what its
+    `activeBuild` publish line asks for, so its warning dot is on this tab (`requirementTab`).
+    the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
 
 - [ ] **P2-AD-15 — Content tab**
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
@@ -742,6 +795,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-04):** each rich field is a `RichTextField` (`tables` for the extra content), and
     "renders in the viewer" means `RichTextViewer`. A form page needs no provider of its own: the panel
     layout already has `PanelConfigProvider`.
+  - **Plan change (P2-AD-11):** add `content` to `BUILT_TABS` with a page at `[gameId]/content/page.tsx`;
+    the tab reads its game with `useGameEditor()` (`{ game, canEdit }`; `canEdit` is false without `games.edit` and for a game in the bin: show the fields read only, with no Save). After a save, put the returned `AdminGame` in `gameKeys.detail(id)` and mark `gameKeys.publishCheck(id)` out of date, so the header and the warning dots follow. The unsaved-changes question on a tab switch comes with `AppForm`.
 
 ### Builds
 
@@ -767,6 +822,11 @@ it — all without touching code. Categories, tags and the media library are man
     Leave out OS leftovers (`.DS_Store`, `Thumbs.db`) before sending. A file over 64 MB cannot go in a
     folder upload: say so before starting and suggest a ZIP. Show the API's path and limit messages as
     they come.
+  - **Plan change (P2-AD-11):** the Builds tab exists as `GameBuildsSummary` (the active build's version)
+    in `features/games/components/game-tab-summaries.tsx`, at `[gameId]/builds/page.tsx`. Put the upload
+    there; P2-AD-17 and P2-AD-18 add the status panel and history, and the summary goes. A tab reads its
+    game with `useGameEditor()`; after a build is activated, refresh `gameKeys.detail(id)` and
+    `gameKeys.publishCheck(id)`.
 
 - [ ] **P2-AD-17 — Build status panel and build detail**
   - **Do:** Build the status panel (steps, current step text, progress, final cards for `READY`, `FAILED`,
@@ -872,6 +932,11 @@ it — all without touching code. Categories, tags and the media library are man
     - A disabled game cannot be published or scheduled: `409` with "This game is disabled. Enable it before
       publishing it." `isReady` does not include the disable switch; read `isDisabled` from the game.
     - Every action answers the whole game (`AdminGame`); replace the cached game with it.
+  - **Plan change (P2-AD-11):** add `publication` to `BUILT_TABS` with a page at
+    `[gameId]/publication/page.tsx`. The header already shows the status badge, "Disabled" and View on site
+    (published, not in the bin; `WEB_ORIGIN` as `webOrigin` in `PanelConfig`). Each checklist line links to
+    `routes.gameTab(id, requirementTab(key, game.integrationMethod))`, and `usePublishCheck(id)` is the
+    query to refresh. Every action answers the whole game: put it in `gameKeys.detail(id)`.
 
 - [ ] **P2-AD-22 — Duplicate, trash and restore**
   - **Do:** Duplicate (new draft without builds). Soft delete with Undo toast. `/games/trash` with Restore and
@@ -880,6 +945,8 @@ it — all without touching code. Categories, tags and the media library are man
   - **Depends on:** P2-AD-09; backend duplicate, delete and restore endpoints.
   - **Done when:** a deleted game can be restored with its builds; Delete forever removes it.
   - **Tests:** component — Undo restores; typed confirmation enforced; gated by `games.delete`.
+  - **Plan change (P2-AD-11):** the editor opens a game in the bin read only ("This game is in the bin, so
+    it cannot be changed. Restore it first."). Offer Restore there too, or link to `/games/trash`.
 
 - [ ] **P2-AD-23 — Dashboard additions**
   - **Do:** Add real cards to the dashboard: games by status and the latest builds with their status.
@@ -975,3 +1042,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-07 | P2-AD-08 built: `/tags` with the tags table, create and edit in `TagDialog`, `MergeTagDialog` with a tag search, delete from the row menu; `DataTable` `fallbackFocusTo`; `routes.tags()`, the Tags sidebar item and dashboard shortcut; `tests/support/tags.ts` and `createTestGame` `tagIds`. Notes added to P2-AD-09 and P2-AD-12. |
 | 2026-12-07 | P2-AD-09 built: `/games` with the game table (filters, search, sorts in the URL), the bulk bar gated per action with `BulkResultsDialog` for refused games, and `GameOrderEditor` for the manual order; `routes.games()` and `routes.game(id)`, the Games sidebar item and dashboard shortcut; the API category tree read with `games.view`, list rows with `createdAt`; `useUrlTableState` ignores filters at their default. Notes added to P2-AD-10, P2-AD-11 and P2-AD-12. |
 | 2026-12-12 | P2-AD-10 built: `/games/new` with `NewGameScreen` (title, slug, integration method as the new `RadioField`), a taken slug shown with a free one to try (worked out in the admin, as the API sends none), the new draft opening on `routes.gameTab()` (Builds, or Game configuration for an external URL); New game on `/games`. Note added to P2-AD-11 (tab routes, `sampleAdminGame`). |
+| 2026-12-12 | P2-AD-11 built: the game editor shell at `/games/[gameId]` (header with status and View on site from the new admin `WEB_ORIGIN`, a tab bar of routes with warning dots from `publish-check`, read only without `games.edit` or in the bin, not-found); Game configuration and Builds as read-only summaries until their steps (plan change). Notes added to P2-AD-12 to P2-AD-16, P2-AD-21 and P2-AD-22. |

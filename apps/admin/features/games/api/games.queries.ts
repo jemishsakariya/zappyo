@@ -6,6 +6,7 @@ import type {
   BulkGamesBody,
   CreateGameBody,
   ListGamesQuery,
+  PublishCheck,
 } from '@zappyo/validation';
 import {
   keepPreviousData,
@@ -18,7 +19,15 @@ import {
 
 import type { ListResult } from '@/services/api-client';
 
-import { createGame, listGameCategories, listGames, orderGames, runBulkGames } from './games.api';
+import {
+  createGame,
+  getGame,
+  getPublishCheck,
+  listGameCategories,
+  listGames,
+  orderGames,
+  runBulkGames,
+} from './games.api';
 
 /** Cache keys of the games (kyp/adminpanel/conventions.md section 1). */
 export const gameKeys = {
@@ -26,6 +35,9 @@ export const gameKeys = {
   lists: () => [...gameKeys.all, 'list'] as const,
   list: (params: ListGamesQuery) => [...gameKeys.lists(), params] as const,
   categories: () => [...gameKeys.all, 'categories'] as const,
+  /** One game, and what hangs on it (its publish check): invalidating it refreshes both. */
+  detail: (gameId: string) => [...gameKeys.all, 'detail', gameId] as const,
+  publishCheck: (gameId: string) => [...gameKeys.detail(gameId), 'publish-check'] as const,
 };
 
 /** One page of the game table; the previous page stays on screen while the next loads. */
@@ -75,5 +87,21 @@ export function useCreateGame(): UseMutationResult<AdminGame, Error, CreateGameB
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
     },
+  });
+}
+
+/** One whole game, for the editor. */
+export function useGame(gameId: string): UseQueryResult<AdminGame> {
+  return useQuery({
+    queryKey: gameKeys.detail(gameId),
+    queryFn: ({ signal }) => getGame(gameId, signal),
+  });
+}
+
+/** What the game still misses before it can go live: the editor's warning dots. */
+export function usePublishCheck(gameId: string): UseQueryResult<PublishCheck> {
+  return useQuery({
+    queryKey: gameKeys.publishCheck(gameId),
+    queryFn: ({ signal }) => getPublishCheck(gameId, signal),
   });
 }

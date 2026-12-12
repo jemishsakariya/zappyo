@@ -76,7 +76,10 @@ export function pageOf<Item>(items: Item[]): ListResult<Item> {
 }
 
 /** The media host of the samples (test/media-samples.ts). */
-export const TEST_PANEL_CONFIG = { mediaBaseUrl: 'https://assets.example.test' };
+export const TEST_PANEL_CONFIG = {
+  mediaBaseUrl: 'https://assets.example.test',
+  webOrigin: 'https://site.example.test',
+};
 
 /** Renders inside the providers of the panel: config, query cache (no retries), session and toasts. */
 export function renderInPanel(

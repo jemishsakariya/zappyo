@@ -114,7 +114,10 @@ They prove whole journeys with real services.
   title, categoryIds)`, the first category primary), reads them back (`readTestGame`) and moves them to the
   bin after the test (`test.afterEach(deleteTestGames)`, declared before `deleteTestCategories`, since a
   category with games cannot be deleted without a target) (P2-AD-07). An optional fourth argument gives
-  the game tags (`createTestGame(page, title, categoryIds, tagIds)`) (P2-AD-08).
+  the game tags (`createTestGame(page, title, categoryIds, tagIds)`) (P2-AD-08). A game a test makes in the
+  panel is binned too once `trackTestGame(page, id)` knows it (P2-AD-10). `markTestGamePublished(id)`
+  makes a test game a published external game straight in PostgreSQL, for screens that only show a
+  published game's state; the API publishes only a game that meets every requirement (P2-AD-11).
 - `tests/support/tags.ts` makes tags through the API (`createTestTag(page, name)`), finds one a test made
   in the panel by its name (`findTestTag`, which also remembers it) and deletes them after the test
   (`test.afterEach(deleteTestTags)`, declared after `deleteTestGames`) (P2-AD-08).
@@ -177,7 +180,8 @@ a table of expectations. The table is data written by hand, so adding a screen m
 covers its own routes and API reads; Phase 2 adds each screen as it is built (`/media` and the media list,
 P2-AD-03; `/categories` and the category list, P2-AD-05; `/categories/new`, P2-AD-06; `/tags` and the tag
 list, P2-AD-08; `/games`, the game list and the category tree every role reads with `games.view`,
-P2-AD-09; `/games/new`, P2-AD-10); Phase 8 grows it to every route.
+P2-AD-09; `/games/new`, P2-AD-10; the editor's Game configuration and Builds tabs of a game that does not
+exist, P2-AD-11); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 

@@ -141,6 +141,12 @@ Rules:
    changing a slug shows a warning that a redirect will be created.
 7. Create and edit use the **same form component** with a `mode` prop. Do not build two forms.
 8. Long forms are split into sections, or into tabs for the game editor. Each tab saves on its own.
+   **As built (P2-AD-11):** a game editor tab is a page under `app/(panel)/games/[gameId]/<tab>/`, inside
+   `GameEditorShell` (the layout), and is listed in `BUILT_TABS` (`features/games/lib/editor-tabs.ts`)
+   from the step that builds it. It reads its game with `useGameEditor()` (`{ game, canEdit }`), shows its
+   fields read only when `canEdit` is false, and after a save puts the returned game in
+   `gameKeys.detail(id)` and marks `gameKeys.publishCheck(id)` out of date. The warning dots come from
+   `GET …/publish-check` through `requirementTab`: change that map when a requirement moves to another tab.
 9. Fields the user may not edit (no permission) are shown read-only, not hidden, so the screen still makes
    sense.
 

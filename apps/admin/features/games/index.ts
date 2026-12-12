@@ -1,6 +1,9 @@
 /**
- * Games: the game table with its filters, bulk actions and manual order (P2-AD-09), and the create form
- * (P2-AD-10).
+ * Games: the game table with its filters, bulk actions and manual order (P2-AD-09), the create form
+ * (P2-AD-10), and the game editor's shell with its first tabs (P2-AD-11).
  */
 export { NewGameScreen } from './components/create-game-form';
+export { GameEditorShell, useGameEditor } from './components/game-editor-shell';
+export { GameBuildsSummary, GameConfigurationSummary } from './components/game-tab-summaries';
 export { GamesScreen } from './components/games-screen';
+export { firstTab } from './lib/editor-tabs';

@@ -125,6 +125,12 @@ Use the spacing scale from the design system. These are the admin defaults:
   - Each tab is its own route and saves on its own.
   - A tab with errors or missing required data shows a small warning dot.
   - A tab is only shown from the phase that builds it. No empty tabs.
+  - **As built (P2-AD-11):** tabs are links in a "Game sections" navigation, the open one marked
+    `aria-current="page"` and underlined in the accent; the warning dot is drawn only, and the link's name
+    adds "(missing required information)". A tab is shown from the step that builds it; Game configuration
+    and Builds are plain summaries until their steps, because a new game opens on one of them. The header
+    has the title, `/games/<slug>`, the status badge, "Disabled" in the danger colour, and View on site
+    (a new tab) while the game is published. Read only shows one line under the header saying why.
 - Rich text fields use the shared TipTap editor with a fixed, small toolbar (headings 2–4, bold, italic,
   bulleted and numbered lists, link, image, table where the content type allows). No raw HTML mode.
   - The toolbar is one tab stop: the arrow keys, Home and End move between its buttons, and toggles say

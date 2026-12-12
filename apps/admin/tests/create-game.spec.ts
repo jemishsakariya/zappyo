@@ -1,7 +1,7 @@
 /**
  * P2-AD-10: creating a game in a real browser, against the real API. New game on the table opens the form;
  * the slug follows the title; an external game opens on its Game configuration tab and a ZIP game on its
- * Builds tab (the editor's tabs come in P2-AD-11, so the test checks the address). A slug another game uses
+ * Builds tab, where the editor shows the new game (P2-AD-11). A slug another game uses
  * is refused on the slug field with a free one to try. axe passes on the form, with and without the error.
  */
 import { randomBytes } from 'node:crypto';
@@ -57,6 +57,10 @@ test('an external game is created as a draft and opens on its Game configuration
   await expect(page).toHaveURL(/\/games\/[0-9a-f-]{36}\/configuration$/);
   const gameId = gameIdIn(page.url());
   trackTestGame(page, gameId);
+  await expect(page.getByRole('heading', { level: 1, name: `Outside Game ${id}` })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Game configuration' })).toContainText(
+    'External URL',
+  );
   const game = await readTestGame(page, gameId);
   expect(game).toMatchObject({
     slug: `outside-game-${id}`,
@@ -87,6 +91,8 @@ test('a taken slug is refused on the slug field with a free one, which then work
   await expect(page).toHaveURL(/\/games\/[0-9a-f-]{36}\/builds$/);
   const gameId = gameIdIn(page.url());
   trackTestGame(page, gameId);
+  await expect(page.getByRole('heading', { level: 1, name: `Taken ${id}` })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Builds' })).toContainText('None yet');
   const game = await readTestGame(page, gameId);
   expect(game).toMatchObject({ slug: `taken-${id}-2`, integrationMethod: 'ZIP_UPLOAD' });
 });

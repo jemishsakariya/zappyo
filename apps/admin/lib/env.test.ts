@@ -5,6 +5,7 @@ import { AdminEnvError, parseAdminEnv } from './env';
 const VALID = {
   NODE_ENV: 'production',
   ADMIN_ORIGIN: 'https://admin.zappyo.games/',
+  WEB_ORIGIN: 'https://zappyo.games/',
   API_INTERNAL_URL: 'http://api:4000/',
   STORAGE_ENDPOINT: 'http://garage:3900',
   STORAGE_PUBLIC_ENDPOINT: 'https://upload.zappyo.games/',
@@ -16,6 +17,7 @@ describe('parseAdminEnv', () => {
     expect(parseAdminEnv(VALID)).toEqual({
       environment: 'production',
       adminOrigin: 'https://admin.zappyo.games',
+      webOrigin: 'https://zappyo.games',
       apiInternalUrl: 'http://api:4000',
       apiRewrite: false,
       galleryEnabled: false,
@@ -46,6 +48,8 @@ describe('parseAdminEnv', () => {
   it.each([
     ['ADMIN_ORIGIN', { ADMIN_ORIGIN: undefined }],
     ['ADMIN_ORIGIN', { ADMIN_ORIGIN: 'admin.zappyo.games' }],
+    ['WEB_ORIGIN', { WEB_ORIGIN: undefined }],
+    ['WEB_ORIGIN', { WEB_ORIGIN: 'ftp://zappyo.games' }],
     ['API_INTERNAL_URL', { API_INTERNAL_URL: undefined }],
     ['API_INTERNAL_URL', { API_INTERNAL_URL: 'not a url' }],
     ['NODE_ENV', { NODE_ENV: 'staging' }],

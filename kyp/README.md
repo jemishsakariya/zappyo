@@ -120,7 +120,11 @@ to build next. Code and `kyp` must always tell the same story.
 > reads the category tree now, for the filter (P2-AD-09). New game opens `/games/new`: title, slug (it
 > follows the title) and one of the four ways a game is added, each explained in a line; a slug another
 > game uses shows on the slug field with a free one to try, and the new draft opens on its Builds tab, or
-> Game configuration for an external URL (P2-AD-10). The game editor comes next.
+> Game configuration for an external URL (P2-AD-10). A game opens in the editor at `/games/<id>`: its
+> title, address, status and View on site (once published) above a tab bar where each tab is its own
+> address, with a warning dot on a tab that misses what publishing needs. Game configuration and Builds
+> are plain summaries for now; the editor is read only, and says why, without Edit games or for a game in
+> the bin (P2-AD-11). The Basic tab comes next.
 
 ---
 

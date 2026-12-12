@@ -1,8 +1,11 @@
 import type {
   AdminCategory,
   BulkGameResult,
+  ExternalCheckStatus,
   GameType,
+  IntegrationMethod,
   PublishRequirementKey,
+  SupportedDevice,
 } from '@zappyo/validation';
 
 /*
@@ -20,6 +23,27 @@ export const GAME_TYPE_LABELS: Record<GameType, string> = {
   THREEJS: 'Three.js',
   EXTERNAL_IFRAME: 'External URL',
   CUSTOM: 'Custom',
+};
+
+/** How the game was added, as the create form names it. */
+export const INTEGRATION_METHOD_LABELS: Record<IntegrationMethod, string> = {
+  ZIP_UPLOAD: 'ZIP upload',
+  FOLDER_UPLOAD: 'Folder upload',
+  EXTERNAL_URL: 'External URL',
+  CUSTOM: 'Custom configuration',
+};
+
+export const SUPPORTED_DEVICE_LABELS: Record<SupportedDevice, string> = {
+  DESKTOP: 'Desktop',
+  TABLET: 'Tablet',
+  PHONE: 'Phone',
+};
+
+/** The result of the external URL check (kyp/backend/game-pipeline.md section 12). */
+export const EXTERNAL_CHECK_LABELS: Record<ExternalCheckStatus, string> = {
+  VALID: 'Passed',
+  INVALID: 'Refused',
+  UNREACHABLE: 'Could not be reached',
 };
 
 /** What each publish requirement asks for, as a short noun phrase: "Missing: icon, thumbnail". */

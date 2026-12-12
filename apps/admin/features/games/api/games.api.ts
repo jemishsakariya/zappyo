@@ -3,6 +3,7 @@ import {
   AdminGameListItemSchema,
   AdminGameSchema,
   BulkGameResultSchema,
+  PublishCheckSchema,
   type AdminCategory,
   type AdminGame,
   type AdminGameListItem,
@@ -10,6 +11,7 @@ import {
   type BulkGamesBody,
   type CreateGameBody,
   type ListGamesQuery,
+  type PublishCheck,
 } from '@zappyo/validation';
 import { z } from 'zod';
 
@@ -73,4 +75,23 @@ export async function findGameSlugs(text: string): Promise<Set<string>> {
     query: { q: text, page: 1, pageSize: 100, sort: 'title', deleted: 'exclude' },
   });
   return new Set(page.data.map((game) => game.slug));
+}
+
+/** The path of one game, with its id made safe for the path. */
+function gamePath(gameId: string): string {
+  return `/games/${encodeURIComponent(gameId)}`;
+}
+
+/** `GET /games/{id}` (`games.view`): the whole game, also one in the bin. */
+export function getGame(gameId: string, signal?: AbortSignal): Promise<AdminGame> {
+  return apiClient.get(gamePath(gameId), AdminGameSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/** `GET /games/{id}/publish-check` (`games.view`): what is still missing before the game can go live. */
+export function getPublishCheck(gameId: string, signal?: AbortSignal): Promise<PublishCheck> {
+  return apiClient.get(`${gamePath(gameId)}/publish-check`, PublishCheckSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
 }

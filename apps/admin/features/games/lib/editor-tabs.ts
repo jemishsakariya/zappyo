@@ -1,0 +1,80 @@
+import type { IntegrationMethod, PublishRequirementKey } from '@zappyo/validation';
+
+import type { GameEditorTab } from '@/lib/routes';
+
+/** One tab of the game editor (kyp/adminpanel/screens.md, `/games/[gameId]/…`). */
+export type EditorTabSpec = { tab: GameEditorTab; label: string };
+
+/** Every tab, in the order of the tab bar. */
+export const EDITOR_TABS: readonly EditorTabSpec[] = [
+  { tab: 'basic', label: 'Basic' },
+  { tab: 'media', label: 'Media' },
+  { tab: 'configuration', label: 'Game configuration' },
+  { tab: 'content', label: 'Content' },
+  { tab: 'publication', label: 'Publication' },
+  { tab: 'builds', label: 'Builds' },
+];
+
+/**
+ * The tabs built so far (kyp/adminpanel/ui-ux.md section 5: a tab shows from the step that builds it, never
+ * empty). Each step that builds a tab adds it here.
+ */
+export const BUILT_TABS: ReadonlySet<GameEditorTab> = new Set<GameEditorTab>([
+  'configuration',
+  'builds',
+]);
+
+/** The tabs the tab bar shows, in order. */
+export function shownTabs(): EditorTabSpec[] {
+  return EDITOR_TABS.filter((spec) => BUILT_TABS.has(spec.tab));
+}
+
+/** Where `/games/<id>` opens: the first tab shown. */
+export function firstTab(): GameEditorTab {
+  const [first] = shownTabs();
+  if (first === undefined) {
+    throw new Error('The game editor shows no tab.');
+  }
+  return first.tab;
+}
+
+/** The tab where each publish requirement is filled in (kyp/backend/game-pipeline.md, "Publish requirements"). */
+export const REQUIREMENT_TABS: Readonly<Record<PublishRequirementKey, GameEditorTab>> = {
+  title: 'basic',
+  slug: 'basic',
+  shortDescription: 'basic',
+  longDescription: 'basic',
+  primaryCategory: 'basic',
+  licenseInfo: 'basic',
+  licenseConfirmed: 'basic',
+  icon: 'media',
+  thumbnail: 'media',
+  supportedDevices: 'configuration',
+  orientation: 'configuration',
+  activeBuild: 'builds',
+};
+
+/** The tab where a requirement is filled in: an external game meets `activeBuild` with its checked URL. */
+export function requirementTab(
+  key: PublishRequirementKey,
+  method: IntegrationMethod,
+): GameEditorTab {
+  if (key === 'activeBuild' && method === 'EXTERNAL_URL') {
+    return 'configuration';
+  }
+  return REQUIREMENT_TABS[key];
+}
+
+/** The tabs that hold something the game still misses before it can go live: they get a warning dot. */
+export function tabsMissingData(
+  missing: readonly PublishRequirementKey[],
+  method: IntegrationMethod,
+): Set<GameEditorTab> {
+  return new Set(missing.map((key) => requirementTab(key, method)));
+}
+
+/** The tab an editor address shows (`/games/<id>/builds` → `builds`), or `null` for another address. */
+export function tabOfPath(pathname: string): GameEditorTab | null {
+  const last = pathname.split('/').at(-1);
+  return EDITOR_TABS.find((spec) => spec.tab === last)?.tab ?? null;
+}

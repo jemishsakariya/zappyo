@@ -6,6 +6,8 @@ import { createContext, use, type JSX, type ReactNode } from 'react';
 export type PanelConfig = {
   /** Where media files are served from (`STORAGE_MEDIA_PUBLIC_BASE_URL`): rich-text images must be under it. */
   mediaBaseUrl: string;
+  /** The website's origin (`WEB_ORIGIN`), for "View on site". */
+  webOrigin: string;
 };
 
 const PanelConfigContext = createContext<PanelConfig | null>(null);

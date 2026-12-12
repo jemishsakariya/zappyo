@@ -18,6 +18,8 @@ const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** The public origin of the admin panel, for absolute links. */
   ADMIN_ORIGIN: z.url(),
+  /** The public origin of the website: "View on site" links to a published game there. */
+  WEB_ORIGIN: HttpUrl,
   /** How the admin panel's server reaches the API over the private network (the session check). */
   API_INTERNAL_URL: z.url(),
   /** Development and tests only: the app itself forwards `/api/*` to the API (read by next.config.ts). */
@@ -37,6 +39,8 @@ const EnvironmentSchema = z.object({
 export interface AdminEnv {
   readonly environment: 'development' | 'test' | 'production';
   readonly adminOrigin: string;
+  /** The website's origin, without a trailing slash. */
+  readonly webOrigin: string;
   readonly apiInternalUrl: string;
   readonly apiRewrite: boolean;
   readonly galleryEnabled: boolean;
@@ -69,6 +73,7 @@ export function parseAdminEnv(environment: Record<string, string | undefined>): 
   return {
     environment: env.NODE_ENV,
     adminOrigin: env.ADMIN_ORIGIN.replace(/\/$/, ''),
+    webOrigin: new URL(env.WEB_ORIGIN).origin,
     apiInternalUrl: env.API_INTERNAL_URL.replace(/\/$/, ''),
     apiRewrite: env.ADMIN_API_REWRITE,
     galleryEnabled: env.ADMIN_ENABLE_GALLERY,

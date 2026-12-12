@@ -1,0 +1,218 @@
+'use client';
+
+import type { AdminGame } from '@zappyo/validation';
+import { ExternalLink, Lock } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { createContext, use, useMemo, type JSX, type ReactNode } from 'react';
+
+import { Button, cn } from '@zappyo/ui';
+
+import { LoadErrorState } from '@/components/feedback/load-error-state';
+import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
+import { PageBreadcrumbs } from '@/components/layout/breadcrumbs';
+import { PageHeader } from '@/components/layout/page-header';
+import { usePanelConfig } from '@/components/providers/panel-config';
+import { StatusBadge } from '@/components/status-badge';
+import { useCan } from '@/hooks/use-can';
+import { routes, type GameEditorTab } from '@/lib/routes';
+import { isApiError } from '@/services/api-error';
+
+import { useGame, usePublishCheck } from '../api/games.queries';
+import { EDITOR_TABS, firstTab, shownTabs, tabOfPath, tabsMissingData } from '../lib/editor-tabs';
+
+/** What every tab of the editor gets from the shell. */
+export type GameEditorValue = {
+  readonly game: AdminGame;
+  /** False without `games.edit`, and for a game in the bin: the tab shows its data and saves nothing. */
+  readonly canEdit: boolean;
+};
+
+const GameEditorContext = createContext<GameEditorValue | null>(null);
+
+/** The game the editor shows, for a tab inside `GameEditorShell`. */
+export function useGameEditor(): GameEditorValue {
+  const value = use(GameEditorContext);
+  if (value === null) {
+    throw new Error('A game editor tab must be inside GameEditorShell.');
+  }
+  return value;
+}
+
+/** Why the tabs save nothing, or `null` when they can. */
+function readOnlyReason(game: AdminGame, mayEdit: boolean): string | null {
+  if (game.deletedAt !== null) {
+    return 'This game is in the bin, so it cannot be changed. Restore it first.';
+  }
+  if (!mayEdit) {
+    return 'You can look at this game but not change it: that needs the Edit games permission.';
+  }
+  return null;
+}
+
+/** The tab bar: one link per tab, the open one marked, a dot on tabs that miss what publishing needs. */
+function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
+  const pathname = usePathname();
+  const current = tabOfPath(pathname);
+  const check = usePublishCheck(game.id);
+  // Without the checklist (still loading or failed) the tabs show no dot rather than a wrong one.
+  const flagged =
+    check.data === undefined
+      ? new Set<GameEditorTab>()
+      : tabsMissingData(check.data.missing, game.integrationMethod);
+
+  return (
+    <nav aria-label="Game sections" className="border-b border-line">
+      <ul className="-mb-px flex flex-wrap gap-1">
+        {shownTabs().map(({ tab, label }) => {
+          const isCurrent = tab === current;
+          const isFlagged = flagged.has(tab);
+          return (
+            <li key={tab}>
+              <Link
+                href={routes.gameTab(game.id, tab)}
+                aria-current={isCurrent ? 'page' : undefined}
+                // The dot is drawn only; the name says it (and starts with the visible words).
+                aria-label={isFlagged ? `${label} (missing required information)` : undefined}
+                className={cn(
+                  'inline-flex h-10 items-center gap-2 border-b-2 px-3 text-body-sm font-medium',
+                  isCurrent
+                    ? 'border-acc text-ink'
+                    : 'border-transparent text-mute hover:border-line hover:text-ink',
+                )}
+              >
+                {label}
+                {isFlagged ? (
+                  <span
+                    aria-hidden="true"
+                    data-testid={`missing-dot-${tab}`}
+                    className="size-2 rounded-full bg-warning"
+                  />
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** "Games / Car Racing / Builds" in the top bar. */
+function EditorBreadcrumbs({
+  game,
+  tab,
+}: {
+  game: AdminGame;
+  tab: GameEditorTab | null;
+}): JSX.Element {
+  const label = EDITOR_TABS.find((spec) => spec.tab === tab)?.label;
+  const items = useMemo(
+    () =>
+      label === undefined
+        ? [{ label: game.title }]
+        : [{ label: game.title, href: routes.gameTab(game.id, firstTab()) }, { label }],
+    [game.id, game.title, label],
+  );
+  return <PageBreadcrumbs items={items} />;
+}
+
+/** The header: title, address, status, and "View on site" once the game is live. */
+function EditorHeader({ game }: { game: AdminGame }): JSX.Element {
+  const { webOrigin } = usePanelConfig();
+  return (
+    <PageHeader
+      title={game.title}
+      description={`/games/${game.slug}`}
+      status={
+        <>
+          <StatusBadge kind="game" status={game.status} />
+          {game.isDisabled ? <span className="text-meta text-danger">Disabled</span> : null}
+        </>
+      }
+      actions={
+        game.status === 'PUBLISHED' && game.deletedAt === null ? (
+          <Button asChild variant="soft">
+            <a
+              href={`${webOrigin}/games/${game.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View on site (opens in a new tab)"
+            >
+              <ExternalLink aria-hidden="true" />
+              View on site
+            </a>
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/**
+ * `/games/[gameId]/…`: the game editor around its tabs (kyp/adminpanel/ui-ux.md section 5). Each tab is its
+ * own route and its own form; a tab's form asks before a tab switch drops its changes (`AppForm`'s guard).
+ */
+export function GameEditorShell({
+  gameId,
+  children,
+}: {
+  gameId: string;
+  children: ReactNode;
+}): JSX.Element {
+  const query = useGame(gameId);
+  const mayEdit = useCan('games.edit');
+  const pathname = usePathname();
+  const value = useMemo(
+    () =>
+      query.data === undefined
+        ? null
+        : { game: query.data, canEdit: readOnlyReason(query.data, mayEdit) === null },
+    [query.data, mayEdit],
+  );
+
+  if (query.isPending) {
+    return (
+      <LoadingRegion label="Loading the game">
+        <PageHeaderSkeleton />
+        <FormSkeleton fields={4} />
+      </LoadingRegion>
+    );
+  }
+  if (query.isError || value === null) {
+    // A malformed id in the address is refused as invalid: for the admin it is the same missing page.
+    if (isApiError(query.error, 'NOT_FOUND') || isApiError(query.error, 'VALIDATION_ERROR')) {
+      return (
+        <PageHeader
+          title="This game does not exist"
+          description="It may have been deleted for good. Go back to the games."
+        />
+      );
+    }
+    return (
+      <LoadErrorState
+        subject="this game"
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        titleLevel={1}
+      />
+    );
+  }
+
+  const { game } = value;
+  const reason = readOnlyReason(game, mayEdit);
+  return (
+    <div className="flex flex-col gap-6">
+      <EditorBreadcrumbs game={game} tab={tabOfPath(pathname)} />
+      <EditorHeader game={game} />
+      {reason === null ? null : (
+        <p className="flex items-center gap-2 rounded-md border border-line bg-surf2 px-4 py-3 text-body-sm">
+          <Lock aria-hidden="true" className="size-4 shrink-0 text-mute" />
+          {reason}
+        </p>
+      )}
+      <EditorTabBar game={game} />
+      <GameEditorContext value={value}>{children}</GameEditorContext>
+    </div>
+  );
+}

@@ -1,0 +1,65 @@
+import { PUBLISH_REQUIREMENT_KEYS } from '@zappyo/validation';
+import { describe, expect, it } from 'vitest';
+
+import {
+  EDITOR_TABS,
+  REQUIREMENT_TABS,
+  firstTab,
+  requirementTab,
+  shownTabs,
+  tabOfPath,
+  tabsMissingData,
+} from './editor-tabs';
+
+const ID = '01900000-0000-7000-8000-0000000000b1';
+
+describe('the game editor tabs', () => {
+  it('lists every tab once, in the order of the tab bar', () => {
+    expect(EDITOR_TABS.map((spec) => spec.label)).toEqual([
+      'Basic',
+      'Media',
+      'Game configuration',
+      'Content',
+      'Publication',
+      'Builds',
+    ]);
+  });
+
+  it('shows only the tabs built so far, and opens on the first of them', () => {
+    expect(shownTabs()).toEqual([
+      { tab: 'configuration', label: 'Game configuration' },
+      { tab: 'builds', label: 'Builds' },
+    ]);
+    expect(firstTab()).toBe('configuration');
+  });
+
+  it('puts each publish requirement on the tab where it is filled in', () => {
+    expect(Object.keys(REQUIREMENT_TABS).sort()).toEqual([...PUBLISH_REQUIREMENT_KEYS].sort());
+    expect(tabsMissingData(['title', 'licenseConfirmed'], 'ZIP_UPLOAD')).toEqual(
+      new Set(['basic']),
+    );
+    expect(tabsMissingData(['icon', 'thumbnail'], 'ZIP_UPLOAD')).toEqual(new Set(['media']));
+    expect(tabsMissingData(['orientation', 'supportedDevices'], 'CUSTOM')).toEqual(
+      new Set(['configuration']),
+    );
+    expect(tabsMissingData([], 'ZIP_UPLOAD')).toEqual(new Set());
+  });
+
+  it('asks for a build on Builds, and for an external game’s checked address on Game configuration', () => {
+    expect(requirementTab('activeBuild', 'ZIP_UPLOAD')).toBe('builds');
+    expect(requirementTab('activeBuild', 'FOLDER_UPLOAD')).toBe('builds');
+    expect(requirementTab('activeBuild', 'CUSTOM')).toBe('builds');
+    expect(requirementTab('activeBuild', 'EXTERNAL_URL')).toBe('configuration');
+    expect(requirementTab('icon', 'EXTERNAL_URL')).toBe('media');
+    expect(tabsMissingData(['activeBuild', 'title'], 'EXTERNAL_URL')).toEqual(
+      new Set(['configuration', 'basic']),
+    );
+  });
+
+  it('reads the tab from an editor address', () => {
+    expect(tabOfPath(`/games/${ID}/builds`)).toBe('builds');
+    expect(tabOfPath(`/games/${ID}/configuration`)).toBe('configuration');
+    expect(tabOfPath(`/games/${ID}`)).toBeNull();
+    expect(tabOfPath(`/games/${ID}/history`)).toBeNull();
+  });
+});

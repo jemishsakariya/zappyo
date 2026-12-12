@@ -5,9 +5,11 @@
  * cannot be deleted without a target).
  */
 import { expect, type Page } from '@playwright/test';
+import pg from 'pg';
 import { z } from 'zod';
 
 import { csrfToken } from './categories';
+import { requiredEnv } from './test-env';
 import { ADMIN_TEST_ORIGIN } from './test-servers';
 
 const GameSchema = z.object({
@@ -62,6 +64,28 @@ export function trackTestGame(page: Page, gameId: string): void {
   const ids = madeBy.get(page) ?? new Set<string>();
   ids.add(gameId);
   madeBy.set(page, ids);
+}
+
+/**
+ * Marks a test game published straight in PostgreSQL, as an external game whose address passed its check
+ * (a published game needs something to play: `games_published_is_playable_check`). The API publishes only
+ * a game that meets every publish requirement; screens that only show a published game's state use this.
+ */
+export async function markTestGamePublished(gameId: string): Promise<void> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    const updated = await client.query(
+      `update games
+          set status = 'PUBLISHED', published_at = now(), integration_method = 'EXTERNAL_URL',
+              external_url = 'https://games.example.test/live/', external_check_status = 'VALID'
+        where id = $1`,
+      [gameId],
+    );
+    expect(updated.rowCount).toBe(1);
+  } finally {
+    await client.end();
+  }
 }
 
 /** Reads a game as the admin panel sees it. */

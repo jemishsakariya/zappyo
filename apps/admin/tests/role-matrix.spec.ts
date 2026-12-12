@@ -82,6 +82,9 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/tags', allowed: TAG_MANAGERS },
   { route: '/games', allowed: GAME_VIEWERS },
   { route: '/games/new', allowed: GAME_CREATORS },
+  // The editor's tabs (P2-AD-11): a game that does not exist still shows the editor's not-found heading.
+  { route: `/games/${UNKNOWN_ID}/configuration`, allowed: GAME_VIEWERS },
+  { route: `/games/${UNKNOWN_ID}/builds`, allowed: GAME_VIEWERS },
 ];
 
 /** Admin API reads behind the same permissions: the API is the real gate, not the screens. */

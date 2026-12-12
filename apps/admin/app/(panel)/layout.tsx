@@ -21,7 +21,9 @@ type PanelLayoutProps = {
 export default async function PanelLayout({ children }: PanelLayoutProps): Promise<JSX.Element> {
   const session = await requireAdminSession();
   return (
-    <PanelConfigProvider config={{ mediaBaseUrl: getEnv().mediaBaseUrl }}>
+    <PanelConfigProvider
+      config={{ mediaBaseUrl: getEnv().mediaBaseUrl, webOrigin: getEnv().webOrigin }}
+    >
       <SessionProvider session={session}>
         <PanelShell
           topBarEnd={
