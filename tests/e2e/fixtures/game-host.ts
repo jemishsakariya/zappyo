@@ -71,15 +71,35 @@ export function isGameHost(url: URL): boolean {
   return url.hostname.endsWith('.games.localhost');
 }
 
+export interface RouteOptions {
+  /** Holds back the answers for paths that match, so a test can watch a game load step by step. */
+  slowPaths?: RegExp;
+  /** Never answers paths that match: a game waiting for one of them never finishes loading. */
+  heldPaths?: RegExp;
+}
+
+/** How long a slow path's answer is held back. */
+const SLOW_ANSWER_MS = 400;
+
 /**
  * Sends the page's requests for game hosts to the test proxy. Returns the URLs it served with `200`, so a
  * test can tell a file was delivered even when the browser then refuses to use it.
  */
-export async function routeGameHostsToProxy(page: Page, proxy: ProxyContainer): Promise<string[]> {
+export async function routeGameHostsToProxy(
+  page: Page,
+  proxy: ProxyContainer,
+  { slowPaths, heldPaths }: RouteOptions = {},
+): Promise<string[]> {
   const served: string[] = [];
   await page.route(isGameHost, async (route: Route) => {
     const url = route.request().url();
+    if (heldPaths?.test(new URL(url).pathname) === true) {
+      return;
+    }
     const answer = await askProxy(proxy, new URL(url));
+    if (slowPaths?.test(new URL(url).pathname) === true) {
+      await new Promise((resolve) => setTimeout(resolve, SLOW_ANSWER_MS));
+    }
     await route.fulfill({ status: answer.status, headers: answer.headers, body: answer.body });
     if (answer.status === 200) {
       served.push(url);

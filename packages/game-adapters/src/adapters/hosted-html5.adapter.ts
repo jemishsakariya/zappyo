@@ -3,8 +3,10 @@
  * Godot, PlayCanvas, Three.js; kyp/frontend/game-player.md section 4).
  *
  * When is the game ready? With the SDK, when it sends `game_ready`. Without it, when the frame's `load`
- * event fires. A game counts as using the SDK once its `sdk_hello` has arrived; if `load` comes first, the
- * game is ready then (section 11).
+ * event fires. A game counts as using the SDK once its `sdk_hello` has arrived. The hello is sent before
+ * `load`, but a browser may deliver it to us just after `load` (WebKit does, by a few milliseconds), so
+ * after `load` we wait `SDK_HELLO_GRACE_MS` for a late hello before the game is ready without the SDK
+ * (section 11; decision FE-0022).
  */
 import { runChecks } from '../checks/checks.js';
 import {
@@ -22,6 +24,12 @@ import type {
   GameAdapter,
   PlayableGame,
 } from '../types.js';
+
+/**
+ * How long after the frame's `load` a late `sdk_hello` still counts as "this game uses the SDK". A game
+ * without the SDK is ready this much later than its `load`.
+ */
+export const SDK_HELLO_GRACE_MS = 500;
 
 /**
  * The frame of a game whose build we host. An external game here means the registry's data and the game
@@ -71,16 +79,24 @@ export function attachFrame(context: AttachContext, callbacks: AdapterCallbacks)
     ...(callbacks.onDrop === undefined ? {} : { onDrop: callbacks.onDrop }),
   });
 
+  // After `load`, a hello still on its way gets a moment to arrive before we decide there is no SDK.
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
   function onLoad(): void {
-    if (!usesSdk) {
-      becomeReady();
+    if (usesSdk || graceTimer !== undefined) {
+      return;
     }
+    graceTimer = setTimeout(() => {
+      if (!usesSdk) {
+        becomeReady();
+      }
+    }, SDK_HELLO_GRACE_MS);
   }
   frame.addEventListener('load', onLoad);
 
   return {
     messenger,
     detach: () => {
+      clearTimeout(graceTimer);
       frame.removeEventListener('load', onLoad);
       messenger.dispose();
     },

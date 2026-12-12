@@ -1671,6 +1671,14 @@ it — all without touching code. Categories, tags and the media library are man
     WebKit (27 of 27). Checked against real faults: serving a draft game's build (scenario 21), no SDK
     suggestion from the worker (13) and a long description no longer required (6) each fail their scenario,
     3 of 3.
+  - **Built, part B (2026-12-12):** the website joins the harness: `tests/e2e/playwright.config.ts` builds
+    and starts it on port 3102 after the admin panel (against the test API, which gets `WEB_ORIGIN`), and
+    `tests/e2e/real-builds/game-page.spec.ts` with `fixtures/website.ts` plays the uploaded Canvas, Phaser
+    and SDK example builds, a never-ready build and a desktop-only game on the real game page through the
+    game host: the website half of scenarios 13 and 14 and the frontend's P2-FE-15, part 1 (its notes list
+    the checks). `fixtures/game-host.ts` gains slow and never-answered paths.
+  - **Tests (built, part B):** the whole suite (scenarios and real builds) passes on all five projects
+    (140 of 140 runs: 115 of the scenarios and 25 of the real builds, on Desktop Chromium, Firefox and WebKit, Phone Chromium and WebKit). They found a real fault: in WebKit an SDK game was shown before it was ready (fixed in the player, frontend [FE-0022](../../frontend/decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)). Checked against real faults: 4 of 4 caught (listed in the frontend plan's P2-FE-15).
 
 ## Testing summary
 
@@ -1753,3 +1761,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-23 built: the Games and builds section on `/` for `dashboard.view` (games by status linked to the filtered list, builds in progress and failed, the latest builds linked to their pages and hidden without `games.view`), with loading, failure and empty states (plan change: a recent build links to its own page). |
 | 2026-12-12 | P2-AD-25 built: Set category in the game table's bulk bar (`games.edit`) with its own dialog (the categories by path, off until one is chosen), the toast or the results dialog for refused games; a `DataTable` bulk action may resolve `false` to keep the selection (plan change: the dialog is the confirm dialog with the select inside). |
 | 2026-12-12 | P2-AD-24 part A built: scenarios 2, 4, 6, 13 and 14 (admin halves), 21 and 22, the game-host and integration helpers, and the role matrix's game, build and category rows. Part B (the website and P2-FE-15) is next; part C (Unity, the external address) waits for the owner. |
+| 2026-12-12 | P2-AD-24 part B built: the website joins the end-to-end harness and plays the uploaded real builds (frontend P2-FE-15, part 1), which is also the website half of scenarios 13 and 14. Part C (Unity, the external address) waits for the owner. |

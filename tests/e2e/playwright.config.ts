@@ -1,9 +1,9 @@
 /**
  * The end-to-end scenarios (kyp/testing.md sections 4 and 6). They start the system the way the admin
- * panel's own browser tests do: the API on its test port and a production build of the admin panel, both
- * against the Docker services prepared by `pnpm run setup`. The website joins when the first scenario that
- * crosses to it arrives (scenario 8, Phase 3). Every scenario runs on desktop Chromium, Firefox and WebKit,
- * and on a phone with Chromium and WebKit.
+ * panel's own browser tests do: the API on its test port, the worker and a production build of the admin
+ * panel, all against the Docker services prepared by `pnpm run setup`, and a production build of the
+ * website on its own test port (P2-AD-24, for the real builds played on the game page, P2-FE-15). Every
+ * scenario runs on desktop Chromium, Firefox and WebKit, and on a phone with Chromium and WebKit.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -19,6 +19,7 @@ import {
   API_TEST_PORT,
   API_TEST_URL,
 } from './fixtures/admin-accounts';
+import { WEB_TEST_ORIGIN, WEB_TEST_PORT } from './fixtures/website';
 
 const rootEnvFile = path.join(import.meta.dirname, '../../.env');
 if (existsSync(rootEnvFile)) {
@@ -37,8 +38,9 @@ const chromiumLaunch =
 const desktop = { viewport: { width: 1440, height: 900 } };
 
 export default defineConfig({
-  testDir: 'scenarios',
-  testMatch: '**/*.spec.ts',
+  // The numbered scenarios, and the real builds played on the website (P2-FE-15).
+  testDir: '.',
+  testMatch: ['scenarios/**/*.spec.ts', 'real-builds/**/*.spec.ts'],
   fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,
@@ -60,7 +62,12 @@ export default defineConfig({
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../../apps/api',
       url: `${API_TEST_URL}/health/live`,
-      env: { API_PORT: String(API_TEST_PORT), ADMIN_ORIGIN: ADMIN_TEST_ORIGIN },
+      // WEB_ORIGIN: the only page a published game's host lets frame it (`frame-ancestors`).
+      env: {
+        API_PORT: String(API_TEST_PORT),
+        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+        WEB_ORIGIN: WEB_TEST_ORIGIN,
+      },
       reuseExistingServer: !isCi,
       timeout: 60_000,
     },
@@ -87,6 +94,15 @@ export default defineConfig({
         ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
         API_INTERNAL_URL: API_TEST_URL,
       },
+      reuseExistingServer: !isCi,
+      timeout: 240_000,
+    },
+    {
+      // The website, built here against the test API (its /api forwarding address is fixed at build time).
+      command: `pnpm exec turbo run build --filter="@zappyo/web^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(WEB_TEST_PORT)}`,
+      cwd: '../../apps/web',
+      url: `${WEB_TEST_ORIGIN}/internal/health`,
+      env: { API_INTERNAL_URL: API_TEST_URL, WEB_ORIGIN: WEB_TEST_ORIGIN },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

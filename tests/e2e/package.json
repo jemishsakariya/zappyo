@@ -16,6 +16,7 @@
     "@zappyo/config": "workspace:*",
     "@zappyo/storage": "workspace:*",
     "@zappyo/test-fixtures": "workspace:*",
+    "@zappyo/validation": "workspace:*",
     "eslint": "catalog:",
     "ioredis": "catalog:",
     "otpauth": "catalog:",

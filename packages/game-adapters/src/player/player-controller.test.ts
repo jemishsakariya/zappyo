@@ -1,5 +1,5 @@
 import { parseMessage } from '@zappyo/game-sdk';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   fakePage,
@@ -9,7 +9,7 @@ import {
   SAMPLE_GAME,
   type FakePage,
 } from '../adapters/adapter.test-helpers.js';
-import { hostedHtml5Adapter } from '../adapters/hosted-html5.adapter.js';
+import { hostedHtml5Adapter, SDK_HELLO_GRACE_MS } from '../adapters/hosted-html5.adapter.js';
 import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec } from '../frame/frame-builder.js';
 import type { HostDropReason } from '../messaging/host-messenger.js';
@@ -22,6 +22,21 @@ import {
 } from './player-controller.js';
 import type { PlayerEvent } from './player-machine.js';
 import { DESKTOP, manualClock, PHONE } from './player.test-helpers.js';
+
+// The hosted adapter waits a moment after `load` for a late SDK hello; these tests run that wait at once.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The frame loads, and the game sent no hello: the grace period passes. */
+function loadWithoutSdk(page: { load: () => void }): void {
+  page.load();
+  vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
+}
 
 const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
 
@@ -232,7 +247,7 @@ describe('createPlayerController', () => {
     it('is ready on load for a game without the SDK', () => {
       const { controller, page, state, events } = setUp();
       playToLoading(controller, page);
-      page.load();
+      loadWithoutSdk(page);
       expect(state()).toBe('playing');
       expect(events.at(-1)?.type).toBe('ready');
     });
@@ -321,7 +336,7 @@ describe('createPlayerController', () => {
       expect(page.listenerCount()).toBe(2);
       stop();
       expect(page.listenerCount()).toBe(0);
-      page.load();
+      loadWithoutSdk(page);
       expect(controller.getView().snapshot.state).toBe('loading');
     });
 
@@ -335,7 +350,7 @@ describe('createPlayerController', () => {
       stopOld();
       expect(page.listenerCount()).toBe(1);
       expect(next.listenerCount()).toBe(1);
-      next.load();
+      loadWithoutSdk(next);
       expect(state()).toBe('playing');
     });
 
@@ -355,7 +370,7 @@ describe('createPlayerController', () => {
     it('replaces the frame on Restart', () => {
       const { controller, page, state } = setUp();
       playToLoading(controller, page);
-      page.load();
+      loadWithoutSdk(page);
       const playingKey = controller.getView().frameKey;
       controller.restart();
       expect(state()).toBe('loading');
@@ -367,7 +382,7 @@ describe('createPlayerController', () => {
     it('ends the play session and stops following the frame', () => {
       const { controller, page, events } = setUp();
       playToLoading(controller, page);
-      page.load();
+      loadWithoutSdk(page);
       controller.stop();
       expect(events.at(-1)).toMatchObject({ type: 'session-end', cause: 'leave' });
       expect(page.listenerCount()).toBe(0);
@@ -388,7 +403,7 @@ describe('createPlayerController', () => {
       expect(controller.getView().frameKey).not.toBe(firstKey);
       controller.play();
       controller.attachFrame(page.frame);
-      page.load();
+      loadWithoutSdk(page);
       expect(state()).toBe('playing');
     });
 
@@ -460,7 +475,7 @@ describe('createPlayerController', () => {
     it('keeps the running game on its address and gives the next frame the new one', () => {
       const { controller, page, state } = setUp({ previewSource: FIRST });
       playToLoading(controller, page);
-      page.load();
+      loadWithoutSdk(page);
       expect(state()).toBe('playing');
       controller.setPreviewSource(SECOND);
       expect(controller.getView().frameSpec?.src).toBe(FIRST);
@@ -473,7 +488,7 @@ describe('createPlayerController', () => {
     it('turns a refused new address into a problem and stops following the frame', () => {
       const { controller, page, problems } = setUp({ previewSource: FIRST });
       playToLoading(controller, page);
-      page.load();
+      loadWithoutSdk(page);
       controller.setPreviewSource('https://example.com/');
       expect(controller.getView().problem).toBe('invalid-preview-source');
       expect(controller.getView().frameSpec).toBeNull();

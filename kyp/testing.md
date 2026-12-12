@@ -124,7 +124,11 @@ scenarios 7 (publish a game with a real build) and 11 (hide, publish again, arch
 Since P2-AD-24, `tests/e2e/fixtures/game-host.ts` holds the game-host helpers (start the proxy container,
 ask it for a URL, route the browser's game-host requests to it, play a build in the panel's preview), and
 `fixtures/integrations.ts` the admin half of scenarios 13 and 14; scenarios 2, 4, 6, 13, 14 (admin halves),
-21 and 22 use them. `pnpm test:e2e` runs every project; CI runs them on every pull request.
+21 and 22 use them. Since P2-AD-24 part B the config also builds and starts the website on port 3102 (the
+API gets `WEB_ORIGIN` for it), and `tests/e2e/real-builds/` plays real uploaded builds on the website's game
+page (frontend P2-FE-15); `tests/e2e/fixtures/website.ts` publishes a real build (upload, process, make
+live, publish, refresh the website's cache) and finds the page's Play button and game frame.
+`pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks
 

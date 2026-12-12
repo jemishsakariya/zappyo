@@ -192,7 +192,7 @@ interface GameAdapter {
 
 | Adapter | Handles | How it knows the game is ready | Notes |
 |---|---|---|---|
-| `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK (its `sdk_hello` arrived before the iframe `load` event); otherwise the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
+| `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK (its `sdk_hello` arrived before the iframe `load` event, or within half a second after it: WebKit delivers it a few milliseconds late, [FE-0022](./decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)); otherwise half a second after the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
 | `unity-webgl` | Hosted Unity WebGL builds | Same as above (without the SDK, Unity's page is ready at `load` and Unity then shows its own loading bar) | Unity-specific checks (WebGL 2, WebAssembly) are in the shared checks; the adapter adds a warning on phones when the memory hint is at least 100 MB (`LARGE_UNITY_BUILD_MB`). Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
 | `external-iframe` | Games at a trusted external HTTPS URL | The iframe `load` event, or `game_ready` if the site's game uses the SDK | Uses `externalUrl` instead of the game domain (`buildExternalFrameSpec`: `https` on the default port, no user name or password), with exactly the sandbox and `allow` list of a hosted game. The URL's domain must be on the trusted list (checked by the backend when saved and every day), and the website's `frame-src` allows only the trusted domains ([FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)). We never try to get around a site that forbids embedding. A blocked frame cannot be seen from our page (browsers fire `load` on it too): the daily check hides the game, and a frame that never loads ends in the timeout state. |
 | `custom` | Games with the custom integration method or the custom game type (Method D) | Same as `hosted-html5` | Loads like a hosted build and is asked first. Its options come from the runtime config, which the frame builder reads for **every** hosted game: the entry point, the runtime parameters (the URL's query string, each name and value encoded) and the sandbox tokens and features on the fixed allowlists, so no configuration can add a forbidden token. |
@@ -403,7 +403,7 @@ in plain JavaScript / HTML5 Canvas and in Phaser 4, each with and without the SD
 `example-phaser-sdk.zip` and `example-phaser-plain.zip` are those builds. A browser test runs all four inside
 the real player controller (`apps/web/tests/player/sdk-examples.spec.ts`). Two rules the examples show:
 call `initialize()` before the page's `load` event (otherwise the player treats the game as one without
-the SDK), and in Phaser set `autoFocus: false` (a frame may not take the focus by itself).
+the SDK; it waits only half a second after `load` for a hello that is still on its way), and in Phaser set `autoFocus: false` (a frame may not take the focus by itself).
 
 ## 10. The `postMessage` protocol
 
@@ -548,7 +548,7 @@ Nothing is required from a game. Without the SDK:
 
 | Feature | Behaviour |
 |---|---|
-| Loading | Indeterminate progress bar. The iframe `load` event ends the loading state. A game whose SDK says hello only after its page has loaded is also shown at `load`. |
+| Loading | Indeterminate progress bar. The iframe `load` event ends the loading state, half a second later: the player waits that long for an SDK hello still on its way ([FE-0022](./decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)). A game whose SDK says hello only after that wait is shown then. |
 | Timeout | Still works: if `load` does not arrive in time, the timeout state shows. |
 | Fullscreen, restart, favorites, votes, report | Work, because the host does them. |
 | In-game ads | None. Only the ad slots around the player. |
@@ -601,10 +601,10 @@ automated browser test. Update this table when a test is added. Until then the h
 
 | Engine or type | Adapter | Verified with a real build? | Test |
 |---|---|---|---|
-| HTML5 Canvas / plain JavaScript | `hosted-html5` | Not yet | Planned in P2-FE-15 with `example-canvas-*.zip`. The builds already play inside the player controller in a browser (P2-FE-12), served by the test, not uploaded |
-| Phaser | `hosted-html5` | Not yet | Planned in P2-FE-15 with `example-phaser-*.zip`. The builds already play inside the player controller in a browser (P2-FE-12), served by the test, not uploaded |
-| Unity WebGL (compressed and uncompressed) | `unity-webgl` | Not yet | Planned in P2-FE-15 |
-| External iframe | `external-iframe` | Not yet | Planned in P2-FE-15 |
+| HTML5 Canvas / plain JavaScript | `hosted-html5` | Yes (2026-12-12) | `tests/e2e/real-builds/game-page.spec.ts` (P2-FE-15): `example-canvas-sdk.zip` and `example-canvas-plain.zip` uploaded, processed, published and played on the real game page from the game host, on desktop and phone Chromium, Firefox and WebKit |
+| Phaser | `hosted-html5` | Yes (2026-12-12) | `tests/e2e/real-builds/game-page.spec.ts` (P2-FE-15): `example-phaser-sdk.zip` uploaded, processed, published and played the same way |
+| Unity WebGL (compressed and uncompressed) | `unity-webgl` | Not yet | Planned in P2-FE-15; waits for a real Unity WebGL build from the owner |
+| External iframe | `external-iframe` | Not yet | Planned in P2-FE-15; waits for an authorised external URL from the owner |
 | Construct | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
 | Godot | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
 | PlayCanvas | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |

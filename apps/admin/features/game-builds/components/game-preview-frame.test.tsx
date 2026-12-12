@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { FrameHosting, HostedPlayableGame } from '@zappyo/game-adapters';
+import {
+  SDK_HELLO_GRACE_MS,
+  type FrameHosting,
+  type HostedPlayableGame,
+} from '@zappyo/game-adapters';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { attributeOf, textOf } from '@/test/dom-text';
@@ -99,6 +103,22 @@ async function play(): Promise<ReturnType<typeof userEvent.setup>> {
   return user;
 }
 
+/**
+ * The frame loads, and the game sent no hello: the player's short wait for a late hello passes (fake
+ * timers only around the load, since userEvent needs real ones).
+ */
+function loadWithoutSdk(frame: HTMLIFrameElement): void {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.load(frame);
+    act(() => {
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe('the preview player', () => {
   it("loads the API's preview address in the shared player's sandboxed frame", async () => {
     render(<GamePreviewFrame game={GAME} hosting={HOSTING} previewSource={FIRST} />);
@@ -107,7 +127,7 @@ describe('the preview player', () => {
     const frame = onlyFrame();
     expect(attributeOf(frame, 'src')).toBe(FIRST);
     expect(attributeOf(frame, 'sandbox')).not.toContain('allow-top-navigation');
-    fireEvent.load(frame);
+    loadWithoutSdk(frame);
     expect(logLines().some((line) => line.includes('Ready after'))).toBe(true);
   });
 
@@ -155,7 +175,7 @@ describe('the preview player', () => {
     );
     const user = await play();
     const playing = onlyFrame();
-    fireEvent.load(playing);
+    loadWithoutSdk(playing);
     const second = previewOf('second-token-abcdefgh');
     rerender(<GamePreviewFrame game={GAME} hosting={HOSTING} previewSource={second} />);
     expect(onlyFrame()).toBe(playing);

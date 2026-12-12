@@ -34,7 +34,7 @@ sections 9 and 10.
    const sdk = window.ZappyoGameSDK;
 
    // Start this at once, before your page has finished loading. If the player hears nothing from the
-   // SDK before the page's load event, it treats the game as one without the SDK.
+   // SDK by half a second after the page's load event, it treats the game as one without the SDK.
    const features = await sdk.initialize();
 
    sdk.loadingProgress(40); // 0 to 100, as your game loads

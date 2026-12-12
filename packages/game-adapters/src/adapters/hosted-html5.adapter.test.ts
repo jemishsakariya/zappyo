@@ -1,5 +1,5 @@
 import { parseMessage } from '@zappyo/game-sdk';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec, type FrameSpec } from '../frame/frame-builder.js';
@@ -12,7 +12,12 @@ import {
   SAMPLE_EXTERNAL_GAME,
   SAMPLE_GAME,
 } from './adapter.test-helpers.js';
-import { attachFrame, buildHostedFrame, hostedHtml5Adapter } from './hosted-html5.adapter.js';
+import {
+  attachFrame,
+  buildHostedFrame,
+  hostedHtml5Adapter,
+  SDK_HELLO_GRACE_MS,
+} from './hosted-html5.adapter.js';
 
 const SPEC: FrameSpec = buildFrameSpec(SAMPLE_GAME, PRODUCTION);
 const ORIGIN = 'https://g7k2m9xq4.play.zappyo.games';
@@ -115,12 +120,25 @@ describe('hostedHtml5Adapter', () => {
 });
 
 describe('attachFrame', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   describe('a game without the SDK', () => {
-    it('is ready when the frame loads, once', () => {
+    it('is ready once, a short wait for a late hello after the frame loads', () => {
       const page = setUp();
+      page.load();
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS - 1);
       expect(page.reported).toEqual([]);
       page.load();
+      vi.advanceTimersByTime(1);
+      expect(page.reported).toEqual(['ready']);
       page.load();
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
       expect(page.reported).toEqual(['ready']);
     });
   });
@@ -144,9 +162,22 @@ describe('attachFrame', () => {
       expect(page.reported).toEqual(['sdk_hello', 'ready', 'game_ready']);
     });
 
-    it('is ready at load when its hello comes only after the frame loaded', () => {
+    it('waits for game_ready when its hello arrives just after the frame loaded', () => {
+      // WebKit delivers a hello sent before `load` a few milliseconds after it.
       const page = setUp();
       page.load();
+      vi.advanceTimersByTime(5);
+      page.hello();
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS * 10);
+      expect(page.reported).toEqual(['sdk_hello']);
+      page.ready();
+      expect(page.reported).toEqual(['sdk_hello', 'ready', 'game_ready']);
+    });
+
+    it('is ready without it when its hello comes only after the wait', () => {
+      const page = setUp();
+      page.load();
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
       page.hello();
       page.ready();
       expect(page.reported).toEqual(['ready', 'sdk_hello', 'game_ready']);
@@ -246,6 +277,7 @@ describe('attachFrame', () => {
       );
       page.post({ channel: 'someone-else' }, ORIGIN);
       page.load();
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
       expect(ready).toEqual(['ready']);
     });
 
@@ -289,6 +321,14 @@ describe('attachFrame', () => {
       page.hello();
       expect(page.reported).toEqual([]);
       expect(page.handle.messenger.send('host_mute', { muted: true })).toBe(false);
+    });
+
+    it('cancels the wait for a late hello', () => {
+      const page = setUp();
+      page.load();
+      page.handle.detach();
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
+      expect(page.reported).toEqual([]);
     });
   });
 });

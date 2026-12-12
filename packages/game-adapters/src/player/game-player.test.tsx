@@ -6,6 +6,7 @@ import { StrictMode, type JSX } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCTION, SAMPLE_GAME } from '../adapters/adapter.test-helpers.js';
+import { SDK_HELLO_GRACE_MS } from '../adapters/hosted-html5.adapter.js';
 import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec } from '../frame/frame-builder.js';
 import type { PlayableGame } from '../types.js';
@@ -14,6 +15,22 @@ import { GamePlayerStage, parseAspectRatio } from './game-player-stage.js';
 import type { PlayerEvent } from './player-machine.js';
 import { DESKTOP, manualClock, PHONE } from './player.test-helpers.js';
 import { useGamePlayer } from './use-game-player.js';
+
+// The hosted adapter waits a moment after the frame's `load` for a late SDK hello (FE-0022). The tests
+// run that wait at once on fake timers, only around the load: the player's own clock is the test's
+// `manualClock`, and userEvent needs real timers.
+/** The frame loads, and the game sent no hello: the wait passes. */
+function loadWithoutSdk(frame: HTMLIFrameElement): void {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.load(frame);
+    act(() => {
+      vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 afterEach(() => {
   cleanup();
@@ -176,7 +193,7 @@ describe('GamePlayer', () => {
       const { user, frames, events } = setUp();
       await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
       const frame = onlyFrame(frames());
-      fireEvent.load(frame);
+      loadWithoutSdk(frame);
       expect(screen.queryByRole('status')).toBeNull();
       expect(document.activeElement).toBe(frame);
       expect(events.map((event) => event.type)).toEqual(['play-click', 'load-start', 'ready']);
@@ -192,7 +209,7 @@ describe('GamePlayer', () => {
         onSessionEnd: (event) => calls.push(`session-end ${event.cause}`),
       });
       await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
-      fireEvent.load(onlyFrame(frames()));
+      loadWithoutSdk(onlyFrame(frames()));
       await user.click(screen.getByRole('button', { name: 'Restart' }));
       advance(TIMEOUT_MS);
       expect(calls).toEqual([
@@ -260,7 +277,7 @@ describe('GamePlayer', () => {
       expect(restart.disabled).toBe(true);
       await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
       const first = onlyFrame(frames());
-      fireEvent.load(first);
+      loadWithoutSdk(first);
       expect(restart.disabled).toBe(false);
 
       await user.click(restart);
@@ -348,7 +365,7 @@ describe('GamePlayer', () => {
         onSessionEnd: (event) => sessions.push(event.cause),
       });
       await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
-      fireEvent.load(onlyFrame(frames()));
+      loadWithoutSdk(onlyFrame(frames()));
       unmount();
       expect(container.querySelectorAll('iframe')).toHaveLength(0);
       expect(document.querySelectorAll('iframe')).toHaveLength(0);
@@ -406,7 +423,7 @@ describe('GamePlayer', () => {
     expect(document.activeElement).toBe(document.body);
     await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
     const frame = onlyFrame(document.querySelectorAll('iframe'));
-    fireEvent.load(frame);
+    loadWithoutSdk(frame);
     expect(document.activeElement).toBe(frame);
   });
 
@@ -444,7 +461,7 @@ describe('GamePlayer', () => {
       await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
       const playing = onlyFrame(frames());
       expect(playing.getAttribute('src')).toBe(first);
-      fireEvent.load(playing);
+      loadWithoutSdk(playing);
 
       rerender(
         <Page
@@ -468,7 +485,7 @@ describe('GamePlayer', () => {
     const restart = screen.getByRole('button', { name: 'Restart' });
     restart.removeAttribute('disabled');
     restart.focus();
-    fireEvent.load(onlyFrame(frames()));
+    loadWithoutSdk(onlyFrame(frames()));
     expect(document.activeElement).toBe(restart);
   });
 });

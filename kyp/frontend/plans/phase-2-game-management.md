@@ -284,6 +284,9 @@ panel can reuse the same player for build preview.
     run found that the local-origin test passed with a fixed origin; it now checks the answer's target).
   - **Plan change (P2-FE-06):** the fake page, frame and sample game for adapter tests are in
     `src/adapters/adapter.test-helpers.ts` (not built); reuse them in P2-FE-07 to P2-FE-09.
+  - **Changed by P2-FE-15 (2026-12-12):** a hello that arrives within half a second after `load` still
+    counts: WebKit delivers it just after `load`
+    ([FE-0022](../decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)).
 
 - [x] **P2-FE-07 — Unity WebGL adapter** — Built (2026-12-06)
   - **Do:** Write the `unity-webgl` adapter: WebGL 2 and WebAssembly checks, a phone warning for very large
@@ -781,6 +784,43 @@ panel can reuse the same player for build preview.
     P2-AD-24, after the admin screens, and its tests may live in `tests/e2e/` instead of
     `apps/web/tests/player/`. Until then `apps/web/tests/player/sdk-examples.spec.ts` and
     `tests/game-page.spec.ts` cover the examples in the real player and on the real page.
+  - **Plan change (built in parts, 2026-12-12):** the HTML5 Canvas, Phaser, SDK, never-ready and
+    desktop-only builds need nothing from the owner, so they are built now, in `tests/e2e/real-builds/`
+    (the e2e harness now starts the website too). The Unity builds and the external game wait for the
+    owner's Unity WebGL build and an authorised external URL; the step is ticked only after them.
+  - **Built (part 1, 2026-12-12):** `tests/e2e/real-builds/game-page.spec.ts` and
+    `tests/e2e/fixtures/website.ts`. Each test uploads a real `example-*.zip` through the admin panel, lets
+    the worker process it (ClamAV included), makes it live, publishes the game and refreshes the website's
+    cache for it, then opens the real game page on the website (port 3102). The game host is the proxy
+    container (`tests/e2e/fixtures/game-host.ts`); its `slowPaths` option holds answers for 400 ms so the
+    progress bar can be seen moving, and `heldPaths` never answers, so a build never becomes ready.
+    `playwright.config.ts` starts the website after the admin panel and gives the API `WEB_ORIGIN`.
+  - **Tests (built, part 1; Desktop Chromium, Firefox and WebKit, Phone Chromium and WebKit):**
+    - Canvas SDK example: no iframe and no request to the game host before Play; the progress bar shows a
+      value between 0 and 100; the game reaches `ready` (`playing`); the iframe has the base sandbox tokens
+      and none of the forbidden ones; Fullscreen and Exit fullscreen work.
+    - Phaser SDK example and the Canvas example without the SDK reach `ready`.
+    - Never ready (Canvas SDK with its assets held, loading time limit 5 s): a `game_ready` posted from the
+      page's own origin changes nothing; the timeout message shows, Restart is disabled, and Retry loads
+      `index.html` again and times out again.
+    - Desktop-only (Canvas example, desktop only): the page says "Desktop only · keyboard required"; on a
+      phone Play shows "This game does not run on this device." with no iframe and no request to the game
+      host; on a desktop it plays.
+    - The LIFECYCLE suggestion for an SDK build is checked in the admin's runtime configuration by
+      scenario 13 (admin plan P2-AD-24).
+    - The page is drawn on the server, and a press of Play before React has taken it over does nothing (seen
+      on the phone WebKit project); `pressPlay` in `fixtures/website.ts` presses again until Play has gone.
+  - **Fixed (found by these tests, 2026-12-12):** in WebKit the SDK's hello reaches the page a few
+    milliseconds after the frame's `load`, so the hosted adapters showed an SDK game as playing before it
+    was ready (the never-ready and progress checks failed in Desktop and Phone WebKit). After `load` the
+    adapter now waits half a second for a late hello
+    ([FE-0022](../decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)); unit tests for a hello just
+    after `load`, after the wait and a cancelled wait. Then 25 of 25 on the five projects, and 30 of 30 with
+    each WebKit project three times. Checked against real faults, each in the browser where it shows:
+    `allow-modals` added to the base sandbox (the sandbox check fails), the device check passing every
+    device (the phone desktop-only check fails), the game's loading time limit ignored (the never-ready
+    check fails) and the wait for a late hello removed (the never-ready check fails in Desktop WebKit):
+    4 of 4.
 
 | Level | What is covered | Tool |
 |---|---|---|
@@ -839,3 +879,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-13 built: the minimal game page `/games/{slug}` with the player (`PlayerFrame`, `PlayerActionBar`, loaded as its own file), `getGame` cached for a minute under `game:{slug}`, `noindex` until Phase 3 ([FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)). Its public resource came first as backend step P2-BE-27. Notes added to P2-FE-14 and P2-FE-15. |
 | 2026-12-06 | P2-FE-14 built: the player takes the API's preview address (`previewSource`), checked against the build's preview host, token, build and entry point, with the sandbox of public play; a refreshed address is used from the next frame; the debug log (`usePlayerDebugLog`, `PlayerDebugLogList`) ([FE-0021](../decisions/FE-0021-admin-preview-source-and-debug-log.md)). Note added to the admin plan's P2-AD-19. |
 | 2026-12-06 | P2-FE-15 is built together with the admin end-to-end suite (P2-AD-24), which starts the worker, the game-host proxy and the website; the frontend steps before it are done. |
+| 2026-12-12 | P2-FE-15 part 1 built in `tests/e2e/real-builds/`: the Canvas, Phaser, SDK, never-ready and desktop-only builds are uploaded, processed, published and played on the real game page in all five browser projects; HTML5 Canvas and Phaser are now verified in [../game-player.md](../game-player.md) section 14. The tests found that WebKit delivers the SDK's hello just after the frame's `load`: the hosted adapters now wait half a second for it ([FE-0022](../decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)). The Unity builds and the external game still wait for the owner; the step stays open. |
