@@ -7,3 +7,10 @@ export function requiredEnv(name: string): string {
   }
   return value;
 }
+
+/** A variable of the root .env that may be left empty: `undefined` then. */
+export function optionalEnv(name: string): string | undefined {
+  // eslint-disable-next-line no-restricted-properties -- test support reads the .env the config loaded
+  const value = process.env[name];
+  return value === undefined || value === '' ? undefined : value;
+}

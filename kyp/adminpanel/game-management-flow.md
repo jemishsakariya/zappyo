@@ -62,6 +62,39 @@ Failure cases:
 | Upload cannot finish after retries | "The upload stopped. Check your connection and press Resume." The uploaded parts are kept. |
 | Admin presses Cancel | Confirm, then the upload session is cancelled and temporary files are cleaned up. |
 
+**Built (P2-AD-16).** What the Builds tab does now, where it differs from the tables above:
+
+- The limits line comes first ("A .zip file up to 1 GB, or the game's folder: up to 20,000 files and 2 GB
+  in all, each file at most 64 MB."), from `GET /upload-limits`. **Choose ZIP file** and **Choose folder**
+  wait until it has loaded; a ZIP can also be dropped on the area.
+- The upload **starts as soon as a file or folder is chosen**: there is no separate Start button, so one
+  step fewer. A folder is sent without the operating system's leftovers (`.DS_Store`, `Thumbs.db`,
+  `desktop.ini`, `._*`, `__MACOSX/`); its paths keep the folder's name, which the worker removes.
+- Refused before anything is sent, under the area: a file that is not a `.zip` ("“game.rar” is not a ZIP
+  file. Choose a .zip file, or choose the game's folder."), an empty file, a ZIP over `maxArchiveBytes`
+  (with the limit), two files dropped at once, and for a folder: empty, too many files, a file over 64 MB
+  (with "upload the game as a ZIP file instead"), a file over `maxSingleFileBytes`, or a total over
+  `maxExtractedBytes`. The limit's setting is not linked yet: the `uploads` settings screen does not exist.
+- While sending: the name, a progress bar, "40% · 4 MB of 10 MB · 2 MB/s · about 3 seconds left" (the
+  speed over the last five seconds), **Pause** and **Cancel**. No `UPLOADING` badge: the build exists only
+  once the upload completes.
+- **Pause** keeps the session; "Paused. What has arrived is kept." **Resume** reads the session and sends
+  only what storage does not hold yet (the parts of a ZIP, the files of a folder).
+- A part that fails is tried again after 1, 3 and 9 seconds. When every try finds no connection, the upload
+  waits: "The connection dropped. The upload carries on by itself when it is back." It carries on when the
+  browser says it is online again, or every 10 seconds while it says it is; **Resume** tries at once.
+- **Cancel** (while sending, paused or waiting) deletes the session at once, without a confirm, like the
+  image upload's Cancel; Pause is the button to use to stop for a while. "Upload cancelled."
+- Any other failure (storage refuses a part, the API refuses the session) deletes the session and shows
+  the message, with **Try again** (the same file) and **Choose another build**. The API's own messages
+  (a path or a limit) are shown as they come.
+- Leaving the page while an upload runs, is paused or waits asks first ("Upload in progress. Leave
+  anyway?"); leaving the screen in the panel stops it and deletes its session.
+- Once complete: "“game.zip” is uploaded. The new build is being checked now." The game is loaded again,
+  and another build can be chosen. The processing status view comes with P2-AD-17.
+- The upload is offered only with `builds.upload`, for a game not in the bin and not played from an
+  external address; otherwise the tab says why.
+
 ### 2b. External game URL
 
 **Screen:** `/games/[gameId]/configuration` · **Needs:** `games.edit`

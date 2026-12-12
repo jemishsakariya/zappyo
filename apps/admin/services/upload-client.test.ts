@@ -1,14 +1,17 @@
-import type { SignedUploadUrl, UploadSession } from '@zappyo/validation';
+import type { SignedUploadUrl, UploadSession, UploadSessionDetail } from '@zappyo/validation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createApiClient } from './api-client';
 import {
+  ConnectionLostError,
   partOf,
   PartUploadError,
+  resumeFile,
   sendPartWithXhr,
   uploadFile,
   UploadFailedError,
+  UploadPausedError,
   type PartSender,
   type SingleFileSessionBody,
   type UploadProgress,
@@ -37,9 +40,16 @@ function json(status: number, body: unknown): Response {
 
 /**
  * A real API client over a stub `fetch`: the API opens a session with `partSizeBytes`, signs
- * `https://storage.test/{n}`, completes, and deletes. `createAnswer` replaces the answer to opening.
+ * `https://storage.test/{n}`, completes, and deletes. `createAnswer` replaces the answer to opening;
+ * `detail` changes what `GET …/{id}` answers; `offlineSigning` makes every signing request fail to
+ * reach the API.
  */
-function fakeApi(partSizeBytes: number, fileSize: number, createAnswer?: Response) {
+function fakeApi(
+  partSizeBytes: number,
+  fileSize: number,
+  createAnswer?: Response,
+  extra: { detail?: Partial<UploadSessionDetail>; offlineSigning?: boolean } = {},
+) {
   const calls: Call[] = [];
   let signCount = 0;
   const session: UploadSession = {
@@ -64,7 +74,19 @@ function fakeApi(partSizeBytes: number, fileSize: number, createAnswer?: Respons
     if (path === '/upload-sessions') {
       return Promise.resolve(createAnswer ?? json(201, { data: session }));
     }
+    if (method === 'GET') {
+      const detail: UploadSessionDetail = {
+        ...session,
+        uploadedParts: [],
+        uploadedFiles: [],
+        ...extra.detail,
+      };
+      return Promise.resolve(json(200, { data: detail }));
+    }
     if (path.endsWith('/parts')) {
+      if (extra.offlineSigning === true) {
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
       signCount += 1;
       const { partNumbers } = PartNumbers.parse(body);
       const urls: SignedUploadUrl[] = partNumbers.map((partNumber) => ({
@@ -90,7 +112,9 @@ function fakeApi(partSizeBytes: number, fileSize: number, createAnswer?: Respons
 const PartNumbers = z.object({ partNumbers: z.array(z.number()) });
 
 /** A part sender that stores each part's text and answers `etag-{n}`. */
-function recordingSender(answers: ((partNumber: number) => Promise<string> | undefined)[] = []) {
+function recordingSender(
+  answers: (((partNumber: number) => Promise<string> | undefined) | undefined)[] = [],
+) {
   const sent: { url: string; text: string }[] = [];
   const sendPart: PartSender = async ({ url, body, onProgress }) => {
     const partNumber = Number(new URL(url).pathname.slice(1));
@@ -280,6 +304,207 @@ describe('uploadFile', () => {
   });
 });
 
+const DELETE_CALL = { method: 'DELETE', path: `/upload-sessions/${SESSION_ID}`, body: undefined };
+
+describe('pausing, a lost connection and resuming', () => {
+  const offline = () => Promise.reject(new PartUploadError(null));
+
+  it('keeps the session when paused, so the upload can resume', async () => {
+    const { api, calls } = fakeApi(4, 8);
+    const controller = new AbortController();
+    const { sendPart } = recordingSender([
+      undefined,
+      () => {
+        controller.abort(new UploadPausedError());
+        return Promise.reject(new DOMException('Stopped', 'AbortError'));
+      },
+    ]);
+    await expect(
+      uploadFile({
+        api,
+        file: new Blob(['01234567']),
+        session: BODY,
+        sendPart,
+        signal: controller.signal,
+        resumable: true,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+    expect(calls.some((call) => call.path.endsWith('/complete'))).toBe(false);
+  });
+
+  it('keeps the session when the connection drops, and says which session it was', async () => {
+    const { api, calls } = fakeApi(4, 8);
+    const { sendPart } = recordingSender([offline, offline]);
+    const opened = vi.fn();
+    const failure: unknown = await uploadFile({
+      api,
+      file: new Blob(['01234567']),
+      session: BODY,
+      sendPart,
+      wait: noWait,
+      retryDelaysMs: [1],
+      resumable: true,
+      onSessionOpened: opened,
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ConnectionLostError);
+    expect(failure).toMatchObject({ uploadSessionId: SESSION_ID });
+    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ id: SESSION_ID }));
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  });
+
+  it('a part storage keeps failing with an answer is a failure, not a lost connection', async () => {
+    const { api, calls } = fakeApi(4, 8);
+    const failing = () => Promise.reject(new PartUploadError(500));
+    const failure: unknown = await uploadFile({
+      api,
+      file: new Blob(['01234567']),
+      session: BODY,
+      sendPart: recordingSender([failing, failing]).sendPart,
+      wait: noWait,
+      retryDelaysMs: [1],
+      resumable: true,
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect(failure).not.toBeInstanceOf(ConnectionLostError);
+    expect(calls.at(-1)).toEqual(DELETE_CALL);
+  });
+
+  it('treats an API call that cannot get through as a lost connection too', async () => {
+    const { api, calls } = fakeApi(4, 8, undefined, { offlineSigning: true });
+    await expect(
+      uploadFile({
+        api,
+        file: new Blob(['01234567']),
+        session: BODY,
+        sendPart: recordingSender().sendPart,
+        resumable: true,
+      }),
+    ).rejects.toBeInstanceOf(ConnectionLostError);
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  });
+
+  it('without resuming, a pause or a lost connection deletes the session and fails plainly', async () => {
+    const { api, calls } = fakeApi(4, 8);
+    const failure: unknown = await uploadFile({
+      api,
+      file: new Blob(['01234567']),
+      session: BODY,
+      sendPart: recordingSender([offline]).sendPart,
+      wait: noWait,
+      retryDelaysMs: [],
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect(failure).not.toBeInstanceOf(ConnectionLostError);
+    expect(failure).toMatchObject({
+      message: 'The file could not be sent. Check your connection and try again.',
+    });
+    expect(calls.at(-1)).toEqual(DELETE_CALL);
+
+    const paused = fakeApi(4, 8);
+    const controller = new AbortController();
+    await expect(
+      uploadFile({
+        api: paused.api,
+        file: new Blob(['01234567']),
+        session: BODY,
+        signal: controller.signal,
+        sendPart: recordingSender([
+          () => {
+            controller.abort(new UploadPausedError());
+            return Promise.reject(new DOMException('Stopped', 'AbortError'));
+          },
+        ]).sendPart,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(paused.calls.at(-1)).toEqual(DELETE_CALL);
+  });
+
+  it('a cancel still deletes a resumable session', async () => {
+    const { api, calls } = fakeApi(4, 8);
+    const controller = new AbortController();
+    await expect(
+      uploadFile({
+        api,
+        file: new Blob(['01234567']),
+        session: BODY,
+        signal: controller.signal,
+        resumable: true,
+        sendPart: recordingSender([
+          () => {
+            controller.abort();
+            return Promise.reject(new DOMException('Stopped', 'AbortError'));
+          },
+        ]).sendPart,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls.at(-1)).toEqual(DELETE_CALL);
+  });
+
+  it('resumes with only the parts storage does not hold yet', async () => {
+    const { api, calls } = fakeApi(4, 10, undefined, {
+      detail: { uploadedParts: [{ partNumber: 2, sizeBytes: 4, etag: '"held-2"' }] },
+    });
+    const { sent, sendPart } = recordingSender();
+    const progress: UploadProgress[] = [];
+    const result = await resumeFile({
+      api,
+      uploadSessionId: SESSION_ID,
+      file: new Blob(['0123456789']),
+      sendPart,
+      resumable: true,
+      onProgress: (each) => progress.push(each),
+    });
+    expect(result.uploadSessionId).toBe(SESSION_ID);
+    expect(calls[0]).toEqual({
+      method: 'GET',
+      path: `/upload-sessions/${SESSION_ID}`,
+      body: undefined,
+    });
+    expect(calls[1]?.body).toEqual({ partNumbers: [1, 3] });
+    expect(sent.map((part) => part.text)).toEqual(['0123', '89']);
+    expect(calls.at(-1)?.body).toEqual({
+      parts: [
+        { partNumber: 1, etag: '"etag-1"' },
+        { partNumber: 2, etag: '"held-2"' },
+        { partNumber: 3, etag: '"etag-3"' },
+      ],
+    });
+    expect(progress[0]).toEqual({ sentBytes: 4, totalBytes: 10 });
+    expect(progress.at(-1)).toEqual({ sentBytes: 10, totalBytes: 10 });
+  });
+
+  it('refuses to resume a session that is no longer open', async () => {
+    const { api, calls } = fakeApi(4, 8, undefined, { detail: { status: 'EXPIRED' } });
+    await expect(
+      resumeFile({
+        api,
+        uploadSessionId: SESSION_ID,
+        file: new Blob(['01234567']),
+        sendPart: recordingSender().sendPart,
+        resumable: true,
+      }),
+    ).rejects.toThrow(
+      new UploadFailedError('This upload can no longer be resumed. Start it again.'),
+    );
+    expect(calls).toHaveLength(1);
+  });
+
+  it('a resume that cannot reach the API is still a lost connection', async () => {
+    const fetchStub = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    const api = createApiClient({ baseUrl: BASE, fetch: fetchStub });
+    await expect(
+      resumeFile({
+        api,
+        uploadSessionId: SESSION_ID,
+        file: new Blob(['0123']),
+        sendPart: recordingSender().sendPart,
+        resumable: true,
+      }),
+    ).rejects.toMatchObject({ name: 'ConnectionLostError', uploadSessionId: SESSION_ID });
+  });
+});
+
 /** Enough of `XMLHttpRequest` for `sendPartWithXhr`; `respond` decides how each request ends. */
 function stubXhr(respond: (request: FakeXhr) => void): FakeXhr[] {
   const made: FakeXhr[] = [];
@@ -300,6 +525,7 @@ class FakeXhr extends EventTarget {
   url = '';
   body: unknown;
   headers: Record<string, string> = {};
+  requestHeaders: Record<string, string> = {};
   aborted = false;
 
   constructor(private readonly respond: (request: FakeXhr) => void) {
@@ -319,6 +545,10 @@ class FakeXhr extends EventTarget {
   abort(): void {
     this.aborted = true;
     this.dispatchEvent(new Event('abort'));
+  }
+
+  setRequestHeader(name: string, value: string): void {
+    this.requestHeaders[name] = value;
   }
 
   getResponseHeader(name: string): string | null {
@@ -354,6 +584,15 @@ describe('sendPartWithXhr', () => {
     expect(made[0]?.method).toBe('PUT');
     expect(made[0]?.url).toBe('https://storage.test/1');
     expect(onProgress).toHaveBeenCalledWith(2);
+    expect(made[0]?.requestHeaders).toEqual({});
+  });
+
+  it('sets the content type a folder file was signed for', async () => {
+    const made = stubXhr((request) => {
+      request.finish(200, { etag: '"abc"' });
+    });
+    await sendPartWithXhr({ ...part(), contentType: 'application/octet-stream' });
+    expect(made[0]?.requestHeaders).toEqual({ 'Content-Type': 'application/octet-stream' });
   });
 
   it('fails with the status, on a network error, and without an ETag', async () => {

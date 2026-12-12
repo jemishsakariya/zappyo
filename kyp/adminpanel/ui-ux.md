@@ -268,13 +268,14 @@ cover the whole tab. Read only, the list shows as plain rows with no grips or bu
 
 ## 11. Upload UI
 
-Two upload widgets, both in `components/upload`, on our own upload client (`services/upload-client.ts`,
+Two upload widgets, both in `components/upload`, on our own upload client (`services/upload-client.ts`
+and, for a folder, `services/folder-upload-client.ts`,
 [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)).
 
 | Widget | Used for | Shows |
 |---|---|---|
 | Image upload | Icons, thumbnails, banners, screenshots, featured images | Drop area, preview, required size and format, progress, alt-text field. Built (P2-AD-02): the rules line (formats, largest size from `GET /upload-limits`, required size), a blob preview with a progress bar and Cancel, "Processing the image…" until the worker is done, then the image from the media host with an alt-text field saved on leaving it, Replace and Remove. A refused file or a failure is shown under the widget; an image smaller than the required size is refused once processed and deleted |
-| Game build upload | ZIP file or a whole folder | Drop area with two buttons ("Choose ZIP", "Choose folder"), file count and total size, per-upload progress bar, speed and time left, Pause, Resume, Cancel |
+| Game build upload | ZIP file or a whole folder | Drop area with two buttons ("Choose ZIP", "Choose folder"), file count and total size, per-upload progress bar, speed and time left, Pause, Resume, Cancel. Built (P2-AD-16): the limits line first; choosing a ZIP or a folder starts the upload; the bar with "percent · sent of total · speed · time left", Pause and Cancel, then Resume when paused or while the connection is down (it carries on by itself when it is back); a refusal or a failure under the area, with Try again and Choose another build after a failure; "… is uploaded. The new build is being checked now." when done. The full behaviour is in [game-management-flow.md](./game-management-flow.md) Step 2a |
 
 - Limits (max size, allowed types) are shown **before** the user picks a file. They come from settings.
 - After the upload, the build widget turns into the **processing status** view (see

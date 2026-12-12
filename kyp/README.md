@@ -139,8 +139,11 @@ to build next. Code and `kyp` must always tell the same story.
 > domains, one per line, and how many old versions each game keeps and for how long; a refused domain on
 > the Game configuration tab links there for an admin who may change it (P2-AD-26). The Content tab edits
 > how to play, features, tips and tricks and more about the game in rich text, and the controls as rows of
-> a key and what it does, added, reordered and removed, an empty row left out (P2-AD-15). Uploading a
-> game build comes next (P2-AD-16).
+> a key and what it does, added, reordered and removed, an empty row left out (P2-AD-15). The Builds tab
+> uploads a build: a ZIP or the game's folder, the limits shown first and broken ones refused before
+> anything is sent, straight to storage with progress, speed and time left; Pause and Resume carry on
+> from what arrived, a dropped connection waits and carries on by itself, and Cancel deletes the upload
+> (P2-AD-16). The build status panel and build detail come next (P2-AD-17).
 
 ---
 

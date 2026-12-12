@@ -1011,7 +1011,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### Builds
 
-- [ ] **P2-AD-16 — Game build upload**
+- [x] **P2-AD-16 — Game build upload** — Built (2026-12-12)
   - **Do:** Build the build upload widget on Uppy multipart: ZIP file or whole folder (relative paths kept),
     limits shown first, progress with speed and time left, Pause, Resume, Cancel, leave-page guard, automatic
     resume after a dropped connection.
@@ -1038,6 +1038,61 @@ it — all without touching code. Categories, tags and the media library are man
     there; P2-AD-17 and P2-AD-18 add the status panel and history, and the summary goes. A tab reads its
     game with `useGameEditor()`; after a build is activated, refresh `gameKeys.detail(id)` and
     `gameKeys.publishCheck(id)`.
+  - **Plan change (built):** the tab is `GameBuildsTab` in `features/games/components/game-builds-tab.tsx`
+    (it needs `useGameEditor` and `gameKeys`, which belong to the games feature); `features/game-builds/`
+    starts with P2-AD-17. `GameBuildsSummary` and `game-tab-summaries.tsx` are gone. The upload starts when
+    a ZIP or a folder is chosen (no Start button). Cancel needs no confirm, like the image upload's: Pause
+    is the way to stop for a while. A refused size names the limit but does not link the `uploads` setting
+    yet (that screen does not exist). There is no `UPLOADING` badge: the build exists once the upload
+    completes. A dropped connection carries on when the browser fires `online`, or every 10 seconds while
+    `navigator.onLine` is true. Only a ZIP can be dropped on the area; a folder is chosen with Choose
+    folder (a dropped folder needs the browser's entry API, which is not worth it yet).
+  - **Built (2026-12-12):** `services/upload-client.ts` gained `resumable` (build uploads only), with
+    `UploadPausedError` and `ConnectionLostError` keeping the session (every try of a part without an
+    answer, or an API call that did not get through), `resumeFile` (reads `GET /upload-sessions/{id}`,
+    refuses one not `OPEN`, sends the missing parts and completes with the held `ETag`s), an optional
+    `contentType` for `sendPartWithXhr`, and `sendWithRetries`, shared with the new
+    `services/folder-upload-client.ts` (`uploadFolder` and `resumeFolder`: manifest, 100 paths signed at a
+    time, one octet-stream `PUT` per file, complete with `{}`, the files storage holds skipped).
+    `components/upload/build-upload-rules.ts` checks before sending (`zipRefusal`, `folderRefusal`: empty,
+    count, 64 MB per folder file with "upload the game as a ZIP file instead", the single-file and total
+    limits), drops OS leftovers (`isOsLeftover`, `folderOf`) and writes the limits line (`rulesText`).
+    `lib/transfer-rate.ts` gives the speed over the last five seconds and the time left.
+    `components/upload/game-build-upload.tsx` (`GameBuildUpload`) has the stages idle, sending, paused,
+    reconnecting, failed and done; `game-build-upload.api.ts` sends, resumes and deletes a session. The
+    leave-page guard covers sending, paused and reconnecting; leaving the screen aborts a running upload or
+    deletes a paused one's session. The full behaviour is in
+    [../game-management-flow.md](../game-management-flow.md) Step 2a.
+  - **Tests (built):** unit — `upload-client.test.ts` (22, 10 new: pause and a lost connection keep the
+    session, an API call that cannot get through, without `resumable` the session is deleted and the
+    message plain, a cancel still deletes, a part failing with an answer is a failure, resume sends only
+    the missing parts with the held `ETag`s and starts the progress there, a closed session refused, a
+    resume that cannot reach the API, the content type header); `folder-upload-client.test.ts` (12: the
+    manifest, the octet-stream `PUT`s and `{}`, the exact signed URL, progress without progress events,
+    100 paths at a time, retry and re-signing, a refused file deletes, pause and a drop keep, cancel
+    deletes, resume skips held files, completes at once when all are there, closed and unreachable
+    sessions); `build-upload-rules.test.ts` (23); `transfer-rate.test.ts` (14);
+    `game-build-upload.api.test.ts` (4). Component — `game-build-upload.test.tsx` (22): the limits first
+    and the buttons waiting for them, the limits failing with Retry, the pickers (folder picker with
+    `webkitdirectory`), a non-ZIP, a too-large ZIP and two dropped files refused before sending, a dropped
+    ZIP, progress with speed and time left, a folder without leftovers, a folder file over 64 MB, pause and
+    resume, cancel while sending (the client deletes) and while paused (DELETE), carrying on after
+    `online`, one resume for two `online` events, the 10-second retry and Resume, failures with Try again
+    and Choose another build, the API's message, the guard while sending, paused and reconnecting, and
+    leaving the screen. `game-builds-tab.test.tsx` (6): the active version, the upload and the game loaded
+    again after it, and the three reasons for no upload. Admin unit tests 837 → 926; `pnpm check` 55 of
+    55; three shuffled runs of the upload, services, lib, games and page tests (460) pass. Browser —
+    `game-build-upload.spec.ts` (5): `html5-minimal.zip` with the browser offline after the first storage
+    `PUT`, the "connection dropped" note, back online, one session read again and completed, no delete,
+    and a `READY` version 1; a 20 MB two-part ZIP paused with part 2 on the way and resumed, the storage
+    `PUT`s 1, 2, 2; a paused upload cancelled (DELETE 204, no build); the `folder-upload` fixture folder to
+    a `READY` build; a `.rar` refused with no session call, axe on the tab. It passes three times in
+    Chromium, Firefox and WebKit (45 of 45); the full Chromium suite passes (162). Mutation testing: 77
+    changes to the widget, the rules, the rate, both clients, the calls and the tab; 67 caught at first.
+    Of the ten that lived, eight now have tests (the guard while reconnecting, one resume at a time,
+    percent rounded down, no speed while paused, `._` files only, a failure with an answer, the exact
+    signed URL, progress without events), and two pointed at simpler code (a repeated line removed; the
+    leftover-folder check looks at every part), so 75 of 75.
 
 - [ ] **P2-AD-17 — Build status panel and build detail**
   - **Do:** Build the status panel (steps, current step text, progress, final cards for `READY`, `FAILED`,
@@ -1356,3 +1411,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-14 built: the Game configuration tab with Game setup (method, locked while published or scheduled; devices; active version and engine), Game address (Check URL with a line per check, Check again, the refused address on the field) and Player settings (the runtime configuration, hosts and parameters one per line); the engine is synced to the active build and the external-source `PUT` is stale-checked (backend P2-BE-09 and P2-BE-22 notes). The entry point stays read only (plan change); a failed build's Set entry point moves to P2-AD-17. P2-AD-26 (Games settings: trusted domains, build retention) added, starting the Phase 7 settings screen (P7-AD-07 note). Note added to P2-AD-15. |
 | 2026-12-12 | P2-AD-26 built: `/system/settings/games` with `SettingsNav`, the trusted external domains one per line (named wrong lines, no repeats, 200 at most, lowercased) and the build retention numbers, saved as a whole group with its `updatedAt` and the stale dialog; `/system/settings` opens it; the System › Settings sidebar item and dashboard shortcut; the Game configuration tab links a refused domain to it for an admin with `settings.manage`. Plan change: a text box one per line instead of a row per domain, and no read-only form, as the route needs `settings.manage`. `tests/support/settings.ts` holds a lock so tests change the settings one at a time. |
 | 2026-12-12 | P2-AD-15 built: the Content tab at `/games/[gameId]/content` with How to play, Features, Tips and tricks and More about the game (tables) in rich text and `ControlsEditor` (rows of a key and an action, added, reordered by grip or buttons, removed, empty rows left out, the missing part of a half-filled row named on its box, 30 at most); every field saved with the loaded `updatedAt`, the stale dialog naming the controls. The read-only browser tests switch back to the super admin in a `finally`. |
+| 2026-12-12 | P2-AD-16 built: the Builds tab (`GameBuildsTab`) with the build upload (`GameBuildUpload`): the limits first, a ZIP (chosen or dropped) or a whole folder (without OS leftovers) checked before sending, straight to storage with progress, speed and time left, Pause and Resume from what storage holds, carrying on by itself after a dropped connection, Cancel deleting the session, the leave-page guard. The upload client gained resuming; the folder client sends file by file. Plan change: the tab lives in `features/games`; the upload starts on choosing; Cancel has no confirm. |

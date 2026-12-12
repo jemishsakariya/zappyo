@@ -71,6 +71,21 @@ the parts the session already holds, and folder uploads file by file.
   message.
 - AD-0005 stays in force for everything else: browser straight to storage, sessions, signed URLs, quarantine.
 
+**Built (P2-AD-16).** The game build upload uses the same client, which gained what the plan named:
+
+- `resumable: true` (the build upload only; the image upload keeps the behaviour above). A pause (the
+  signal aborted with `UploadPausedError`) or a lost connection (`ConnectionLostError`: every try of a part
+  failed with no answer, or an API call did not get through) keeps the session open; a cancel or any other
+  failure still deletes it.
+- `resumeFile` reads the session (`GET /upload-sessions/{id}`), refuses one that is no longer `OPEN`, and
+  sends only the parts storage does not hold, completing with the held parts' `ETag`s.
+- `services/folder-upload-client.ts` sends a folder file by file through a `FOLDER` session (P2-BE-06):
+  the manifest first, up to 100 paths signed at a time, one `PUT` per file as
+  `application/octet-stream`, complete with `{}`, and `resumeFolder` skips the files storage holds. It
+  shares the retry and re-signing loop (`sendWithRetries`) with the ZIP path.
+- Parts and files still go one after another. Against local storage a 20 MB ZIP takes about a second;
+  sending several at once can come later if real builds are slow.
+
 ## When to revisit
 
 If the panel needs file sources other than the computer (a URL import, a cloud drive), or if a maintained

@@ -136,6 +136,15 @@ They prove whole journeys with real services.
   time changes the Games settings, and returns the function that lets it go. `readGamesSettings(page)` and
   `writeGamesSettings(page, values)` go through the API; a test writes the values it read back after it
   ends, so the other specs keep an empty trusted list (P2-AD-26).
+- **Uploads in browser tests** (P2-AD-16, `tests/game-build-upload.spec.ts`) send real files to the local
+  storage, and the worker checks them. To drop the connection, route the storage origin
+  (`STORAGE_PUBLIC_ENDPOINT`, else `STORAGE_ENDPOINT`, read with `optionalEnv` and `requiredEnv` from
+  `tests/support/test-env.ts`), and on the first storage `PUT` call `context.setOffline(true)` and abort
+  it; `context.setOffline(false)` brings it back. To pause with a part on the way, hold that part's route
+  (do not answer it) until the test has pressed Pause, then abort it. A file over a few megabytes is
+  written to `testInfo.outputPath(…)` and chosen by its path: Playwright refuses large buffers. A folder is
+  chosen with `chooser.setFiles(fixturePath('folder-upload'))`, which all three browsers take for a
+  `webkitdirectory` input.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
   re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both.

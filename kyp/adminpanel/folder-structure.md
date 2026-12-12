@@ -96,7 +96,10 @@ apps/admin/
 │   │                               AD-0010
 │   ├── upload/                     Image upload (P2-AD-02) and game build upload widgets, and their calls
 │   │                               (image-upload.api.ts: the upload limits, the upload, the wait until
-│   │                               processed; image-upload.queries.ts: the limits)
+│   │                               processed; image-upload.queries.ts: the limits; P2-AD-16:
+│   │                               game-build-upload.tsx, game-build-upload.api.ts (send, resume,
+│   │                               delete a session) and build-upload-rules.ts (the checks before
+│   │                               sending, the OS leftovers, the limits line))
 │   ├── media/                      The media calls and cache keys (media.api.ts, media.queries.ts:
 │   │                               mediaKeys, list, asset, update, delete), MediaGrid and MediaBrowser
 │   │                               (toolbar, four states, grid, pagination); shared by the library screen,
@@ -122,7 +125,9 @@ apps/admin/
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
 │   ├── api-error.ts                ApiError class with code, message, details, requestId
-│   ├── upload-client.ts            Sends one file to storage through an upload session (AD-0009)
+│   ├── upload-client.ts            Sends one file to storage through an upload session (AD-0009);
+│   │                               pause, resume and a dropped connection (P2-AD-16)
+│   ├── folder-upload-client.ts     Sends a game's folder file by file through a folder session (P2-AD-16)
 │   ├── query-client.ts             Server-state cache setup
 │   └── session.server.ts           Server-only: the admin session from the API (once per request) and
 │                                   requireAdminSession(), the panel guard
@@ -140,6 +145,7 @@ apps/admin/
 │   │                               @zappyo/validation); used by the browser and the server
 │   ├── permissions.server.ts       requirePermission(rule) for page files (server-only)
 │   ├── url-table-state.ts          A list page's URL query: parse (each key on its own) and write back
+│   ├── transfer-rate.ts            An upload's speed and time left from its recent progress
 │   └── format.ts                   Admin-only formatting (file sizes, durations)
 │
 ├── styles/
