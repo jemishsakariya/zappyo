@@ -91,7 +91,7 @@ Failure cases:
 - Leaving the page while an upload runs, is paused or waits asks first ("Upload in progress. Leave
   anyway?"); leaving the screen in the panel stops it and deletes its session.
 - Once complete: "“game.zip” is uploaded. The new build is being checked now." The game is loaded again,
-  and another build can be chosen. The processing status view comes with P2-AD-17.
+  and another build can be chosen. The status panel then follows the new build (Step 3).
 - The upload is offered only with `builds.upload`, for a game not in the bin and not played from an
   external address; otherwise the tab says why.
 
@@ -167,6 +167,40 @@ Detection is advice, not a verdict. The admin can always choose another engine o
 tab. The entry point is chosen while a build is processed: a `FAILED` build without one gets its
 **Set entry point** field on the build's page (P2-AD-17); a `READY` build keeps its entry point, and another
 start file means uploading a new version.
+
+**Built (P2-AD-17).** What the status panel and the build's page do now, where they differ from the tables
+above:
+
+- The Builds tab shows the panel of the newest build (the first of the version history), above the upload.
+  It reads the build every two seconds until it is `READY`, `FAILED` or `REJECTED`, then stops; a build
+  that ends while the admin watches loads the game again (its publish checklist and warning dots).
+- The five steps are a list: those passed say "(done)", the current one is marked, and a failed build is
+  "(stopped here)" at the step of the stage it failed in (fetching, the archive check and the malware scan
+  are the security scan; the rest is processing files).
+- `QUEUED`: "Waiting to be processed." (the API gives no queue position). `SCANNING`: "Checking the files
+  for problems: scanning for malware." `PROCESSING`: the stage in words ("Extracting the files.",
+  "Finding the start file and the engine.", "Storing the files."). Both show the worker's progress bar.
+  A build asked to stop adds "Stopping, as asked."; **Stop processing** asks it (`POST …/cancel`), and it
+  ends `FAILED` with `CANCELLED`, which can be retried.
+- `READY`: "This version is ready." with the engine (the detected one, the one chosen by hand marked "(chosen
+  by hand)", or "Unknown — treated as HTML5"), start file, files and size, and **View the build's
+  details**. **Preview** comes with P2-AD-19 and **Activate** with P2-AD-20.
+- `FAILED` and `REJECTED`: the advice for the error code (the messages above), then "Reason:" and the
+  worker's own message, which names the file or the limit. **Retry** is offered only where trying again can
+  help: the scanner, storage, the time limit, an unexpected error, a cancel. Any other failure, and every
+  rejected build, offers **Upload a different build** instead, which goes to the upload on the Builds tab.
+  **Show log** opens the build's page at its log.
+- "No HTML entry file found" puts **Set the start file** in the card itself, on the tab and on the build's
+  page: a choice among the HTML files found, then **Set start file and retry** (`PATCH` the entry point,
+  then retry). A build with no HTML file at all asks for another upload.
+- Without `builds.upload`, or for a game in the bin, the cards offer no action, only the links.
+- The build's page `/games/[gameId]/builds/[buildId]` sits inside the game editor with the Builds tab
+  marked and the trail `Games / <title> / Builds / Build details`. Under **All builds** and the panel:
+  **About this build** (uploaded by, uploaded, processed, files, size, start file, note, files deleted),
+  **Detection** (detected engine with how sure, engine chosen by hand, what was seen, the HTML files
+  found; "Advice, not a verdict"), **Safety checks** (malware scan, refused files, findings as "Advice"
+  or "Blocks the build", unknown file types, system files left out) and the **Log** (time, stage and
+  message of each line).
 
 ## Step 4 — Preview privately
 

@@ -1094,7 +1094,7 @@ it — all without touching code. Categories, tags and the media library are man
     signed URL, progress without events), and two pointed at simpler code (a repeated line removed; the
     leftover-folder check looks at every part), so 75 of 75.
 
-- [ ] **P2-AD-17 — Build status panel and build detail**
+- [x] **P2-AD-17 — Build status panel and build detail** — Built (2026-12-12)
   - **Do:** Build the status panel (steps, current step text, progress, final cards for `READY`, `FAILED`,
     `REJECTED`) with polling that stops at a final status, and the build detail page (detection summary, scan
     result, file count and size, full log, Retry for `FAILED`).
@@ -1112,6 +1112,57 @@ it — all without touching code. Categories, tags and the media library are man
     Builds tab while no version is active. The engine is chosen on that tab (`PATCH /games` `gameType`,
     which also sets the active build's `gameTypeOverride`); this page shows the detected engine and any
     override.
+  - **Plan change (built):** `features/game-builds/` starts here (`api/`, `lib/build-status.ts`,
+    `components/`), and the Builds tab (in `features/games`, which knows the game) shows the panel of the
+    newest build from `GET …/builds`. The engine names moved to `lib/game-type-labels.ts`, as features
+    may not import each other's insides. **Retry** is offered only for a failure that trying again can
+    fix (the scanner, storage, the time limit, an unexpected error, a cancel); any other failure offers
+    **Upload a different build**, like a rejected build. **Set the start file** sits in the failed card
+    on the tab as well as on the build's page. **Stop processing** (`POST …/cancel`, `builds.upload`) was
+    in no step, so it is added here: a queued or running build can be stopped, without a confirm, as a
+    stopped build can be retried. **Preview** and **Activate** on the ready card come with P2-AD-19 and
+    P2-AD-20. The build's page is inside the game editor, with the Builds tab marked and a
+    `Build details` crumb. The API gives no queue position, so `QUEUED` says only "Waiting to be
+    processed."
+  - **Built (2026-12-12):** `api/builds.api.ts` (`listBuilds`, `getBuild`, `updateBuild`, `retryBuild`,
+    `cancelBuild`) and `builds.queries.ts` (`buildKeys`, `useBuilds`, `useBuild` reading again every two
+    seconds until the status is final, `useRetryBuild`, `useCancelBuild`, `useSetEntryPointAndRetry`:
+    `PATCH` the entry point with the loaded `updatedAt`, then retry; each answer becomes the cached build
+    and refreshes the history). `lib/build-status.ts`: the final statuses, the five steps and the step of
+    each status and failed stage, the stage in words, the advice for each of the 15 error codes, and
+    `canRetry` (never for `REJECTED`). `BuildStatusPanel` (steps, working text and progress bar, Stop
+    processing, the `READY`, `FAILED` and `REJECTED` cards, `onFinished` once when a watched build ends,
+    the heading level for its place), `BuildLog` and `BuildDetail` (About this build, Detection, Safety
+    checks, Log at `#build-log`). `GameBuildsTab` shows the newest build's panel above the upload (in
+    `#build-upload`) and loads the game again when it ends; `GameBuildDetailTab` and
+    `app/(panel)/games/[gameId]/builds/[buildId]/page.tsx` (`games.view`). `routes.gameBuild`;
+    `tabOfPath` reads the segment after the game id and `isPageInsideTab` tells a page inside a tab, for
+    the tab bar (`aria-current="true"`) and the trail. Behaviour in
+    [../game-management-flow.md](../game-management-flow.md) Step 3, "Built (P2-AD-17)".
+  - **Tests (built):** unit — `build-status.test.ts` (7: final statuses, the step of each status and
+    failed stage, the working text, advice for every code, Retry only for the codes that may pass and
+    never for `REJECTED`), `builds.api.test.ts` (4), `routes.test.ts` (`gameBuild`), `editor-tabs.test.ts`
+    (a page inside a tab). Component — `build-status-panel.test.tsx` (42: loading; queued, scanning
+    and processing with their steps, text and progress; one test per failure code with its advice and the
+    worker's reason; ready with the engine, by hand or unknown; polling stops at a final status and
+    `onFinished` once, none for a build already ended; Retry and its pending and failed states; Upload a
+    different build; `REJECTED` never offers Retry; Set the start file `PATCH` then retry, its failure,
+    and no HTML file; no actions without `canChange`; Stop processing per status, not while uploading or
+    once asked, its result, pending and failure; the load error with Try again), `build-log.test.tsx` (3),
+    `build-detail.test.tsx` (11), `game-builds-tab.test.tsx` (13, 7 new: no panel before an upload, the newest build's panel and its link, following a new upload, the game loaded again when the build ends, a new build already ready not counted as one that ended on screen, no actions in the bin, the `#build-upload` anchor), `game-build-detail-tab.test.tsx`
+    (3), the shell (a build's trail) and the page test (2). Admin unit tests 926 → 1007; `pnpm check` 55 of 55; three shuffled runs of the build, games, lib, page and upload tests (476) pass. Browser — `game-build-status.spec.ts`
+    (3): `html5-minimal.zip` followed on the tab to "This version is ready." with every step done, its
+    page (trail, Clean scan, the log) and back; `html5-no-index.zip` asks for the start file, `menu.html`
+    is chosen and the build ends `READY` with it; `evil-path-traversal.zip` is rejected with no button, the
+    new-upload link and Show log to `#build-log`; axe on the tab and the page. With the upload spec it
+    passed three times in Chromium, Firefox and WebKit (72 of 72) before Stop processing was added; with
+    it, the status spec passes three times in the three browsers again (27 of 27), and the full Chromium
+    suite passes (165). Mutation testing: 88 changes to the helpers, the panel, the queries, the calls, the
+    log, the detail page, the tabs, the shell, the route and the page; 82 caught at first. The six that
+    lived now have tests (a queued build with a stage left over, an ended build read again, no new upload
+    for any failure without the permission, the first HTML file sent when none is chosen, no HTML files
+    row when none were found, a new build already ready not counted as one that ended on screen), so 88 of
+    88.
 
 - [ ] **P2-AD-18 — Build history**
   - **Do:** Build the version history table on the Builds tab: version, status, size, uploaded by, date,
@@ -1412,3 +1463,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-26 built: `/system/settings/games` with `SettingsNav`, the trusted external domains one per line (named wrong lines, no repeats, 200 at most, lowercased) and the build retention numbers, saved as a whole group with its `updatedAt` and the stale dialog; `/system/settings` opens it; the System › Settings sidebar item and dashboard shortcut; the Game configuration tab links a refused domain to it for an admin with `settings.manage`. Plan change: a text box one per line instead of a row per domain, and no read-only form, as the route needs `settings.manage`. `tests/support/settings.ts` holds a lock so tests change the settings one at a time. |
 | 2026-12-12 | P2-AD-15 built: the Content tab at `/games/[gameId]/content` with How to play, Features, Tips and tricks and More about the game (tables) in rich text and `ControlsEditor` (rows of a key and an action, added, reordered by grip or buttons, removed, empty rows left out, the missing part of a half-filled row named on its box, 30 at most); every field saved with the loaded `updatedAt`, the stale dialog naming the controls. The read-only browser tests switch back to the super admin in a `finally`. |
 | 2026-12-12 | P2-AD-16 built: the Builds tab (`GameBuildsTab`) with the build upload (`GameBuildUpload`): the limits first, a ZIP (chosen or dropped) or a whole folder (without OS leftovers) checked before sending, straight to storage with progress, speed and time left, Pause and Resume from what storage holds, carrying on by itself after a dropped connection, Cancel deleting the session, the leave-page guard. The upload client gained resuming; the folder client sends file by file. Plan change: the tab lives in `features/games`; the upload starts on choosing; Cancel has no confirm. |
+| 2026-12-12 | P2-AD-17 built: `features/game-builds` with the build status panel (steps, the stage in words, progress, Stop processing, the ready, failed and rejected cards with Retry only where it can help, Set the start file, Upload a different build, Show log), polling every two seconds until a final status; the newest build's panel on the Builds tab; the build's page `/games/[gameId]/builds/[buildId]` inside the game editor (About this build, Detection, Safety checks, Log). Stop processing added to the step (plan change); the engine names moved to `lib/game-type-labels.ts`. |

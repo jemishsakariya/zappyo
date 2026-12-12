@@ -16,6 +16,9 @@ file adds what is specific to the admin panel.
 
 The exact DOM environment and stubbing helper are set once in [../testing.md](../testing.md) and reused here.
 
+Component tests use no DOM matcher library: they assert on queries (`getBy…` throws when nothing is found),
+`toHaveProperty` and the small readers in `test/dom-text.ts` (`textOf`, `attributeOf`).
+
 ## 2. What goes at each level
 
 ### Unit tests

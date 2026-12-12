@@ -1,10 +1,19 @@
-import { screen, within } from '@testing-library/react';
-import type { AdminGame, PermissionKey, PublishCheck } from '@zappyo/validation';
+import { act, screen, within } from '@testing-library/react';
+import type {
+  AdminBuild,
+  AdminBuildSummary,
+  AdminGame,
+  PermissionKey,
+  PublishCheck,
+} from '@zappyo/validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BreadcrumbsProvider } from '@/components/layout/breadcrumbs';
 import { renderInPanel } from '@/test/admin-users-samples';
+import { sampleAdminBuild } from '@/test/build-samples';
+import { attributeOf } from '@/test/dom-text';
 import { sampleAdminGame } from '@/test/game-samples';
+import type { ListResult } from '@/services/api-client';
 import { memoryRouter } from '@/test/memory-router';
 
 import { GameBuildsTab } from './game-builds-tab';
@@ -17,6 +26,23 @@ const api = vi.hoisted(() => ({
   getPublishCheck: vi.fn<(gameId: string) => Promise<PublishCheck>>(),
 }));
 vi.mock('../api/games.api', () => api);
+
+const builds = vi.hoisted(() => ({
+  listBuilds: vi.fn<(gameId: string) => Promise<ListResult<AdminBuildSummary>>>(),
+  getBuild: vi.fn<(gameId: string, buildId: string) => Promise<AdminBuild>>(),
+  updateBuild: vi.fn(),
+  retryBuild: vi.fn(),
+  cancelBuild: vi.fn(),
+}));
+vi.mock('@/features/game-builds/api/builds.api', () => builds);
+
+/** The history as the API answers it, newest first. */
+function history(...items: AdminBuildSummary[]): ListResult<AdminBuildSummary> {
+  return {
+    data: items,
+    meta: { page: 1, pageSize: 50, total: items.length, totalPages: items.length === 0 ? 0 : 1 },
+  };
+}
 
 /** Stands in for the upload widget: a button that reports a finished upload. */
 vi.mock('@/components/upload/game-build-upload', () => ({
@@ -62,6 +88,8 @@ beforeEach(() => {
   memoryRouter.reset('/games/g/builds');
   api.getGame.mockReset();
   api.getPublishCheck.mockReset().mockResolvedValue({ isReady: true, missing: [] });
+  builds.listBuilds.mockReset().mockResolvedValue(history());
+  builds.getBuild.mockReset();
 });
 
 describe('the Builds tab', () => {
@@ -122,5 +150,107 @@ describe('the Builds tab', () => {
         'This game is in the bin, so no build can be uploaded. Restore it first.',
       ),
     ).toBeDefined();
+  });
+
+  it('shows no build panel before the first upload', async () => {
+    const region = await renderTab(sampleAdminGame());
+    await vi.waitFor(() => {
+      expect(builds.listBuilds).toHaveBeenCalledWith(sampleAdminGame().id, expect.any(AbortSignal));
+    });
+    expect(within(region).queryByRole('region', { name: /^Version / })).toBeNull();
+  });
+
+  it('shows the status of the newest build, with a link to its details', async () => {
+    const game = sampleAdminGame();
+    const newest = sampleAdminBuild({
+      id: '01900000-0000-7000-8000-0000000000d2',
+      versionNumber: 2,
+    });
+    builds.listBuilds.mockResolvedValue(history(newest, sampleAdminBuild()));
+    builds.getBuild.mockResolvedValue(newest);
+    const region = await renderTab(game);
+    const panel = await within(region).findByRole('region', { name: 'Version 2' });
+    expect(builds.getBuild).toHaveBeenCalledWith(game.id, newest.id, expect.any(AbortSignal));
+    expect(
+      attributeOf(within(panel).getByRole('link', { name: 'View the build’s details' }), 'href'),
+    ).toBe(`/games/${game.id}/builds/${newest.id}`);
+  });
+
+  it('follows the new build once an upload is complete', async () => {
+    const game = sampleAdminGame();
+    const uploaded = sampleAdminBuild({ status: 'QUEUED', processingStage: null });
+    const region = await renderTab(game);
+    builds.listBuilds.mockResolvedValue(history(uploaded));
+    builds.getBuild.mockResolvedValue(uploaded);
+    within(region)
+      .getByRole('button', { name: `Upload widget for ${game.id}` })
+      .click();
+    expect(await within(region).findByRole('region', { name: 'Version 1' })).toBeDefined();
+    expect(within(region).getByText('Waiting to be processed.')).toBeDefined();
+  });
+
+  it('does not count a new build that is already ready as one that ended on screen', async () => {
+    const game = sampleAdminGame();
+    const running = sampleAdminBuild({ status: 'PROCESSING', processingStage: 'STORE' });
+    const uploaded = sampleAdminBuild({
+      id: '01900000-0000-7000-8000-0000000000d2',
+      versionNumber: 2,
+    });
+    builds.listBuilds.mockResolvedValue(history(running));
+    builds.getBuild.mockImplementation((_gameId, buildId) =>
+      Promise.resolve(buildId === uploaded.id ? uploaded : running),
+    );
+    const region = await renderTab(game);
+    await within(region).findByText('Storing the files.');
+    const loads = api.getGame.mock.calls.length;
+    builds.listBuilds.mockResolvedValue(history(uploaded, running));
+    within(region)
+      .getByRole('button', { name: `Upload widget for ${game.id}` })
+      .click();
+    await within(region).findByRole('region', { name: 'Version 2' });
+    await within(region).findByText('This version is ready.');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    // Loaded again once, for the upload; the new panel did not see its build end.
+    expect(api.getGame.mock.calls.length).toBe(loads + 1);
+  });
+
+  it('loads the game again when the build it shows ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const game = sampleAdminGame();
+      const ready = sampleAdminBuild();
+      builds.listBuilds.mockResolvedValue(history(ready));
+      builds.getBuild
+        .mockResolvedValueOnce(sampleAdminBuild({ status: 'PROCESSING', processingStage: 'STORE' }))
+        .mockResolvedValue(ready);
+      const region = await renderTab(game);
+      await within(region).findByText('Storing the files.');
+      const loads = api.getGame.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(2_100));
+      await within(region).findByText('This version is ready.');
+      await vi.waitFor(() => {
+        expect(api.getGame.mock.calls.length).toBe(loads + 1);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers a failed build no actions when the game is in the bin', async () => {
+    const failed = sampleAdminBuild({
+      status: 'FAILED',
+      errorCode: 'PROCESSING_ERROR',
+      errorMessage: 'Oops.',
+    });
+    builds.listBuilds.mockResolvedValue(history(failed));
+    builds.getBuild.mockResolvedValue(failed);
+    const region = await renderTab(sampleAdminGame({ deletedAt: '2026-12-10T10:00:00.000Z' }));
+    await within(region).findByText('This build could not be processed.');
+    expect(within(region).queryByRole('button')).toBeNull();
+  });
+
+  it('gives the upload an anchor that “Upload a different build” goes to', async () => {
+    const region = await renderTab(sampleAdminGame());
+    expect(region.querySelector('#build-upload')?.textContent).toContain('Upload widget for');
   });
 });

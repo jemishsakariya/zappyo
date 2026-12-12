@@ -1,0 +1,63 @@
+import {
+  AdminBuildSchema,
+  AdminBuildSummarySchema,
+  type AdminBuild,
+  type AdminBuildSummary,
+  type UpdateBuildBody,
+} from '@zappyo/validation';
+
+import { apiClient, type ListResult } from '@/services/api-client';
+
+/*
+ * Plain calls to the build routes (kyp/backend/api-design.md, game-builds). No React here: the hooks that
+ * cache them are in builds.queries.ts.
+ */
+
+function buildsPath(gameId: string): string {
+  return `/games/${encodeURIComponent(gameId)}/builds`;
+}
+
+function buildPath(gameId: string, buildId: string): string {
+  return `${buildsPath(gameId)}/${encodeURIComponent(buildId)}`;
+}
+
+/** `GET …/builds` (`games.view`): the version history, newest first. */
+export function listBuilds(
+  gameId: string,
+  signal?: AbortSignal,
+): Promise<ListResult<AdminBuildSummary>> {
+  return apiClient.list(buildsPath(gameId), AdminBuildSummarySchema, {
+    query: { page: 1, pageSize: 50 },
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/** `GET …/builds/{buildId}` (`games.view`): one build with its detection, scan result and log. */
+export function getBuild(
+  gameId: string,
+  buildId: string,
+  signal?: AbortSignal,
+): Promise<AdminBuild> {
+  return apiClient.get(buildPath(gameId, buildId), AdminBuildSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/** `PATCH …/builds/{buildId}` (`builds.upload`): the entry point, the engine or the version note. */
+export function updateBuild(
+  gameId: string,
+  buildId: string,
+  body: UpdateBuildBody,
+): Promise<AdminBuild> {
+  return apiClient.send('PATCH', buildPath(gameId, buildId), AdminBuildSchema, { body });
+}
+
+/** `POST …/builds/{buildId}/retry` (`builds.upload`): a `FAILED` build is queued again. */
+export function retryBuild(gameId: string, buildId: string): Promise<AdminBuild> {
+  return apiClient.send('POST', `${buildPath(gameId, buildId)}/retry`, AdminBuildSchema, {});
+}
+
+/** `POST …/builds/{buildId}/cancel` (`builds.upload`): a queued build ends at once, a running one soon. */
+export function cancelBuild(gameId: string, buildId: string): Promise<AdminBuild> {
+  return apiClient.send('POST', `${buildPath(gameId, buildId)}/cancel`, AdminBuildSchema, {});
+}

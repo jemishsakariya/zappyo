@@ -7,6 +7,7 @@ import {
   firstTab,
   requirementTab,
   shownTabs,
+  isPageInsideTab,
   tabOfPath,
   tabsMissingData,
 } from './editor-tabs';
@@ -64,5 +65,15 @@ describe('the game editor tabs', () => {
     expect(tabOfPath(`/games/${ID}/configuration`)).toBe('configuration');
     expect(tabOfPath(`/games/${ID}`)).toBeNull();
     expect(tabOfPath(`/games/${ID}/history`)).toBeNull();
+  });
+
+  it('finds the tab of a page inside it, and knows that page from the tab', () => {
+    expect(tabOfPath(`/games/${ID}/builds/${ID}`)).toBe('builds');
+    expect(tabOfPath(`/games/builds`)).toBeNull();
+    expect(isPageInsideTab(`/games/${ID}/builds/${ID}`)).toBe(true);
+    expect(isPageInsideTab(`/games/${ID}/builds`)).toBe(false);
+    expect(isPageInsideTab(`/games/${ID}/builds/`)).toBe(false);
+    expect(isPageInsideTab(`/games/${ID}/history/${ID}`)).toBe(false);
+    expect(isPageInsideTab(`/games/${ID}`)).toBe(false);
   });
 });

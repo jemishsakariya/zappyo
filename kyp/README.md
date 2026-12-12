@@ -143,7 +143,12 @@ to build next. Code and `kyp` must always tell the same story.
 > uploads a build: a ZIP or the game's folder, the limits shown first and broken ones refused before
 > anything is sent, straight to storage with progress, speed and time left; Pause and Resume carry on
 > from what arrived, a dropped connection waits and carries on by itself, and Cancel deletes the upload
-> (P2-AD-16). The build status panel and build detail come next (P2-AD-17).
+> (P2-AD-16). Above the upload, the newest build's status panel follows it every two seconds until it
+> ends: its steps and stage in words, progress, Stop processing, and a card for a ready build (engine,
+> start file, files, size), a failed one (what to do, the worker's reason, Retry only where it can help,
+> Set the start file when none was found) or a rejected one (no Retry, Upload a different build). Each
+> build has its page with the detection, the safety checks and the whole log (P2-AD-17). The version
+> history comes next (P2-AD-18).
 
 ---
 

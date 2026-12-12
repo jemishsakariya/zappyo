@@ -19,7 +19,14 @@ import { routes, type GameEditorTab } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
 import { useGame, usePublishCheck } from '../api/games.queries';
-import { EDITOR_TABS, firstTab, shownTabs, tabOfPath, tabsMissingData } from '../lib/editor-tabs';
+import {
+  EDITOR_TABS,
+  firstTab,
+  isPageInsideTab,
+  shownTabs,
+  tabOfPath,
+  tabsMissingData,
+} from '../lib/editor-tabs';
 
 /** What every tab of the editor gets from the shell. */
 export type GameEditorValue = {
@@ -54,6 +61,8 @@ function readOnlyReason(game: AdminGame, mayEdit: boolean): string | null {
 function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
   const pathname = usePathname();
   const current = tabOfPath(pathname);
+  // On a page inside a tab (a build's details) the tab is still marked, but it is not this page.
+  const currentMark = isPageInsideTab(pathname) ? 'true' : 'page';
   const check = usePublishCheck(game.id);
   // Without the checklist (still loading or failed) the tabs show no dot rather than a wrong one.
   const flagged =
@@ -71,7 +80,7 @@ function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
             <li key={tab}>
               <Link
                 href={routes.gameTab(game.id, tab)}
-                aria-current={isCurrent ? 'page' : undefined}
+                aria-current={isCurrent ? currentMark : undefined}
                 // The dot is drawn only; the name says it (and starts with the visible words).
                 aria-label={isFlagged ? `${label} (missing required information)` : undefined}
                 className={cn(
@@ -99,21 +108,34 @@ function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
 }
 
 /** "Games / Car Racing / Builds" in the top bar. */
+/** The breadcrumb of a page inside a tab; only the Builds tab has one (a build's details). */
+const INSIDE_TAB_LABEL = 'Build details';
+
 function EditorBreadcrumbs({
   game,
   tab,
+  insideTab,
 }: {
   game: AdminGame;
   tab: GameEditorTab | null;
+  /** On a page inside the tab, the tab's crumb links back to it. */
+  insideTab: boolean;
 }): JSX.Element {
   const label = EDITOR_TABS.find((spec) => spec.tab === tab)?.label;
-  const items = useMemo(
-    () =>
-      label === undefined
-        ? [{ label: game.title }]
-        : [{ label: game.title, href: routes.gameTab(game.id, firstTab()) }, { label }],
-    [game.id, game.title, label],
-  );
+  const items = useMemo(() => {
+    const gameCrumb = { label: game.title, href: routes.gameTab(game.id, firstTab()) };
+    if (label === undefined || tab === null) {
+      return [{ label: game.title }];
+    }
+    if (insideTab) {
+      return [
+        gameCrumb,
+        { label, href: routes.gameTab(game.id, tab) },
+        { label: INSIDE_TAB_LABEL },
+      ];
+    }
+    return [gameCrumb, { label }];
+  }, [game.id, game.title, label, tab, insideTab]);
   return <PageBreadcrumbs items={items} />;
 }
 
@@ -203,7 +225,11 @@ export function GameEditorShell({
   const reason = readOnlyReason(game, mayEdit);
   return (
     <div className="flex flex-col gap-6">
-      <EditorBreadcrumbs game={game} tab={tabOfPath(pathname)} />
+      <EditorBreadcrumbs
+        game={game}
+        tab={tabOfPath(pathname)}
+        insideTab={isPageInsideTab(pathname)}
+      />
       <EditorHeader game={game} />
       {reason === null ? null : (
         <p className="flex items-center gap-2 rounded-md border border-line bg-surf2 px-4 py-3 text-body-sm">

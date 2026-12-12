@@ -76,8 +76,16 @@ export function tabsMissingData(
   return new Set(missing.map((key) => requirementTab(key, method)));
 }
 
-/** The tab an editor address shows (`/games/<id>/builds` → `builds`), or `null` for another address. */
+/**
+ * The tab an editor address shows, or `null` for another address. A page inside a tab belongs to it:
+ * `/games/<id>/builds` and `/games/<id>/builds/<buildId>` both show `builds`.
+ */
 export function tabOfPath(pathname: string): GameEditorTab | null {
-  const last = pathname.split('/').at(-1);
-  return EDITOR_TABS.find((spec) => spec.tab === last)?.tab ?? null;
+  const segment = pathname.split('/')[3];
+  return EDITOR_TABS.find((spec) => spec.tab === segment)?.tab ?? null;
+}
+
+/** Whether the address is a page inside a tab (`/games/<id>/builds/<buildId>`), not the tab itself. */
+export function isPageInsideTab(pathname: string): boolean {
+  return tabOfPath(pathname) !== null && pathname.split('/').filter(Boolean).length > 3;
 }

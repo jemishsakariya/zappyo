@@ -5,15 +5,17 @@ import type { JSX } from 'react';
 
 import { FormSection } from '@/components/form';
 import { GameBuildUpload } from '@/components/upload/game-build-upload';
+import { BuildStatusPanel, buildKeys, useBuilds } from '@/features/game-builds';
 import { useCan } from '@/hooks/use-can';
+import { routes } from '@/lib/routes';
 
 import { gameKeys } from '../api/games.queries';
 
 import { useGameEditor } from './game-editor-shell';
 
 /*
- * `/games/[gameId]/builds`: the active build's version and the build upload (P2-AD-16). P2-AD-17 and
- * P2-AD-18 add the status panel and the history below them.
+ * `/games/[gameId]/builds`: the active build's version, the build upload (P2-AD-16) and the status panel of
+ * the newest build (P2-AD-17). P2-AD-18 adds the history below them.
  */
 
 /** Why the upload is not offered, or `null` when it is. */
@@ -44,8 +46,17 @@ export function GameBuildsTab(): JSX.Element {
     mayUpload,
   );
 
+  const builds = useBuilds(game.id);
+  const newest = builds.data?.data[0];
+
   function refreshGame(): void {
     void queryClient.invalidateQueries({ queryKey: gameKeys.detail(game.id) });
+  }
+
+  /** A finished upload is the newest build: the panel follows it. */
+  function showUploaded(): void {
+    refreshGame();
+    void queryClient.invalidateQueries({ queryKey: buildKeys.list(game.id) });
   }
 
   return (
@@ -63,11 +74,23 @@ export function GameBuildsTab(): JSX.Element {
           )}
         </dd>
       </dl>
-      {unavailable === null ? (
-        <GameBuildUpload gameId={game.id} onUploaded={refreshGame} />
-      ) : (
-        <p className="text-body-sm text-mute">{unavailable}</p>
+      {newest === undefined ? null : (
+        <BuildStatusPanel
+          key={newest.id}
+          gameId={game.id}
+          buildId={newest.id}
+          canChange={unavailable === null}
+          onFinished={refreshGame}
+          detailsHref={routes.gameBuild(game.id, newest.id)}
+        />
       )}
+      <div id="build-upload">
+        {unavailable === null ? (
+          <GameBuildUpload gameId={game.id} onUploaded={showUploaded} />
+        ) : (
+          <p className="text-body-sm text-mute">{unavailable}</p>
+        )}
+      </div>
     </FormSection>
   );
 }

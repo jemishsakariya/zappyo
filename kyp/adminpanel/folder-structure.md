@@ -55,7 +55,7 @@ apps/admin/
 │   │                               sign-out and My account (api/, components/, hooks/, lib/)
 │   ├── dashboard/
 │   ├── games/
-│   ├── game-builds/
+│   ├── game-builds/                A build's status panel, log and detail page (P2-AD-17)
 │   ├── categories/
 │   ├── tags/
 │   ├── collections/
@@ -146,6 +146,7 @@ apps/admin/
 │   ├── permissions.server.ts       requirePermission(rule) for page files (server-only)
 │   ├── url-table-state.ts          A list page's URL query: parse (each key on its own) and write back
 │   ├── transfer-rate.ts            An upload's speed and time left from its recent progress
+│   ├── game-type-labels.ts         The engine names, shared by the games and game-builds features
 │   └── format.ts                   Admin-only formatting (file sizes, durations)
 │
 ├── styles/
@@ -161,7 +162,9 @@ apps/admin/
 ├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
 │                                   stand-in for next/navigation), empty-module.ts, and sample data
-│                                   for feature tests (admin-users-samples.tsx, media-samples.ts)
+│                                   for feature tests (admin-users-samples.tsx, media-samples.ts,
+│                                   build-samples.ts), and dom-text.ts (an element's text or attribute
+│                                   for assertions: the tests use no DOM matcher library)
 ├── playwright.config.ts            Production build on port 3101 + the real API and the worker
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin

@@ -1,7 +1,6 @@
 import type {
   BulkGameResult,
   ExternalCheckStatus,
-  GameType,
   IntegrationMethod,
   PublishRequirementKey,
   SupportedDevice,
@@ -12,17 +11,7 @@ import type {
  * A `Record` over each type makes TypeScript refuse a missing value.
  */
 
-export const GAME_TYPE_LABELS: Record<GameType, string> = {
-  UNITY_WEBGL: 'Unity WebGL',
-  HTML5: 'HTML5',
-  PHASER: 'Phaser',
-  GODOT: 'Godot',
-  CONSTRUCT: 'Construct',
-  PLAYCANVAS: 'PlayCanvas',
-  THREEJS: 'Three.js',
-  EXTERNAL_IFRAME: 'External URL',
-  CUSTOM: 'Custom',
-};
+export { GAME_TYPE_LABELS } from '@/lib/game-type-labels';
 
 /** How the game was added, as the create form names it. */
 export const INTEGRATION_METHOD_LABELS: Record<IntegrationMethod, string> = {

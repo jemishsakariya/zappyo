@@ -32,6 +32,8 @@ export const routes = {
   game: (gameId: string): string => `/games/${encodeURIComponent(gameId)}`,
   gameTab: (gameId: string, tab: GameEditorTab): string =>
     `/games/${encodeURIComponent(gameId)}/${tab}`,
+  gameBuild: (gameId: string, buildId: string): string =>
+    `/games/${encodeURIComponent(gameId)}/builds/${encodeURIComponent(buildId)}`,
   categories: (): string => '/categories',
   newCategory: (): string => '/categories/new',
   category: (categoryId: string): string => `/categories/${encodeURIComponent(categoryId)}`,

@@ -132,6 +132,23 @@ describe('the game editor shell', () => {
     expect(within(trail).getByText('Game configuration')).toBeDefined();
   });
 
+  it('on a build’s page, links the trail back to the Builds tab', async () => {
+    memoryRouter.reset(`/games/${GAME.id}/builds/build-7`);
+    renderShell();
+    const builds = await within(
+      await screen.findByRole('navigation', { name: 'Game sections' }),
+    ).findByRole('link', { name: 'Builds' });
+    expect(builds.getAttribute('aria-current')).toBe('true');
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Car Racing' }).getAttribute('href')).toBe(
+      `/games/${GAME.id}/basic`,
+    );
+    expect(within(trail).getByRole('link', { name: 'Builds' }).getAttribute('href')).toBe(
+      `/games/${GAME.id}/builds`,
+    );
+    expect(within(trail).getByText('Build details').closest('a')).toBeNull();
+  });
+
   it('names only the game in the trail on an address without a tab', async () => {
     memoryRouter.reset(`/games/${GAME.id}`);
     renderShell();
