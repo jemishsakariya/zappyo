@@ -1,11 +1,14 @@
 import {
   AdminCategorySchema,
   AdminGameListItemSchema,
+  AdminGameSchema,
   BulkGameResultSchema,
   type AdminCategory,
+  type AdminGame,
   type AdminGameListItem,
   type BulkGameResult,
   type BulkGamesBody,
+  type CreateGameBody,
   type ListGamesQuery,
 } from '@zappyo/validation';
 import { z } from 'zod';
@@ -51,4 +54,23 @@ export function orderGames(orderedGameIds: readonly string[]): Promise<void> {
   return apiClient.sendWithoutData('PUT', '/games/order', {
     body: { orderedGameIds: [...orderedGameIds] },
   });
+}
+
+/**
+ * `POST /games` (`games.create`): a new draft game. A slug another game uses is `409 SLUG_TAKEN`; without a
+ * slug the API makes one from the title.
+ */
+export function createGame(body: CreateGameBody): Promise<AdminGame> {
+  return apiClient.send('POST', '/games', AdminGameSchema, { body });
+}
+
+/**
+ * The slugs of the games, not in the bin, whose title, slug or game key holds `text`: at most 100, enough to
+ * suggest a free slug after a taken one.
+ */
+export async function findGameSlugs(text: string): Promise<Set<string>> {
+  const page = await apiClient.list('/games', AdminGameListItemSchema, {
+    query: { q: text, page: 1, pageSize: 100, sort: 'title', deleted: 'exclude' },
+  });
+  return new Set(page.data.map((game) => game.slug));
 }

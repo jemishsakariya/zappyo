@@ -108,7 +108,8 @@ Rules:
    (`CreateCategorySchema`, `UpdateCategorySchema`), and `<AppForm form label onSave>` wraps the fields.
    Never write a second set of validation rules in the admin app, and never call `useForm` directly.
 2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
-   `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `SwitchField`, `CheckboxField`,
+   `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `RadioField` (a few choices that each
+   need a line of help), `SwitchField`, `CheckboxField`,
    `DateTimeField`, `MediaFormField`, …) and `RichTextField` from `components/rich-text` (pass `tables`
    where the content type allows tables), grouped with `FormSection`. They handle the label,
    "(required)", hint, error text and accessibility wiring. Show stored rich text only with

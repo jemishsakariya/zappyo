@@ -1,4 +1,4 @@
-import type { AdminGameListItem, ListGamesQuery } from '@zappyo/validation';
+import type { AdminGame, AdminGameListItem, ListGamesQuery } from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
 
@@ -29,6 +29,59 @@ export function sampleGame(overrides: Partial<AdminGameListItem> = {}): AdminGam
     publishedAt: null,
     createdAt: '2026-11-01T10:00:00.000Z',
     updatedAt: '2026-11-02T10:00:00.000Z',
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+/** A whole game as the API answers it: a new draft with nothing filled in yet. */
+export function sampleAdminGame(overrides: Partial<AdminGame> = {}): AdminGame {
+  return {
+    id: '01900000-0000-7000-8000-0000000000b1',
+    gameKey: 'k3x9qz',
+    slug: 'car-racing',
+    title: 'Car Racing',
+    shortDescription: '',
+    longDescriptionHtml: '',
+    howToPlayHtml: '',
+    featuresHtml: '',
+    tipsHtml: '',
+    additionalContentHtml: '',
+    controls: [],
+    status: 'DRAFT',
+    integrationMethod: 'ZIP_UPLOAD',
+    gameType: null,
+    activeBuild: null,
+    externalUrl: null,
+    externalCheckStatus: null,
+    externalCheckReason: null,
+    externalCheckedAt: null,
+    primaryCategoryId: null,
+    categories: [],
+    tags: [],
+    media: [],
+    developerName: '',
+    developerWebsite: null,
+    publisher: '',
+    language: 'en',
+    ageClassification: 'ALL_AGES',
+    licenseInfo: '',
+    isLicenseConfirmed: false,
+    isFeatured: false,
+    isAdsEnabled: true,
+    isDisabled: false,
+    supportedDevices: [],
+    sortOrder: 0,
+    releasedAt: null,
+    publishedAt: null,
+    scheduledPublishAt: null,
+    contentUpdatedAt: null,
+    playsCount: 0,
+    likesCount: 0,
+    dislikesCount: 0,
+    favoritesCount: 0,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
     deletedAt: null,
     ...overrides,
   };

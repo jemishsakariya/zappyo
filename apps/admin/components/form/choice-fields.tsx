@@ -118,6 +118,73 @@ export function MultiSelectField<Values extends FieldValues>({
   );
 }
 
+/** A choice with a line of help under its label ("ZIP upload" — "One ZIP of an exported game."). */
+export type RadioOption = FieldOption & { hint?: string | undefined };
+
+/**
+ * One choice from a few that each need a line of explanation: a group of radio buttons under one legend.
+ * The arrow keys move between them, as in every native radio group.
+ */
+export function RadioField<Values extends FieldValues>({
+  name,
+  label,
+  hint,
+  required,
+  readOnly,
+  className,
+  options,
+}: BaseFieldProps<Values> & { options: readonly RadioOption[] }): JSX.Element {
+  const { register } = useFormContext<Values>();
+  const { id, error, messageProps, ariaProps } = useField<Values>(name, hint);
+  return (
+    <fieldset
+      id={id}
+      tabIndex={-1}
+      className={cn('flex flex-col gap-2 outline-none', className)}
+      aria-describedby={ariaProps['aria-describedby']}
+      aria-invalid={ariaProps['aria-invalid']}
+    >
+      <legend className="mb-1.5 text-body-sm font-semibold text-ink">
+        {labelText(label, required)}
+      </legend>
+      {options.map((option) => {
+        const optionId = `${id}-${option.value}`;
+        // The name is the label alone; the line of help is its description.
+        const nameId = `${optionId}-name`;
+        return (
+          <label
+            key={option.value}
+            htmlFor={optionId}
+            className="flex items-start gap-3 rounded-md border border-line p-3 text-body-sm has-checked:border-acc has-checked:bg-surf2"
+          >
+            <input
+              id={optionId}
+              type="radio"
+              value={option.value}
+              className="mt-0.5 size-4 shrink-0 accent-acc disabled:cursor-not-allowed"
+              disabled={readOnly}
+              aria-labelledby={nameId}
+              aria-describedby={option.hint === undefined ? undefined : hintId(optionId)}
+              {...register(name)}
+            />
+            <span className="flex flex-col gap-0.5">
+              <span id={nameId} className="font-semibold text-ink">
+                {option.label}
+              </span>
+              {option.hint === undefined ? null : (
+                <span id={hintId(optionId)} className="text-meta text-mute">
+                  {option.hint}
+                </span>
+              )}
+            </span>
+          </label>
+        );
+      })}
+      <FieldMessage id={id} error={error} hint={messageProps.hint} />
+    </fieldset>
+  );
+}
+
 /** One yes-or-no choice with its label beside the box ("Featured on the home page"). */
 export function CheckboxField<Values extends FieldValues>({
   name,

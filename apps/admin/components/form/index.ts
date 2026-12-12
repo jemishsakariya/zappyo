@@ -3,9 +3,11 @@ export { AppForm, useAppForm } from './app-form';
 export {
   CheckboxField,
   MultiSelectField,
+  RadioField,
   SelectField,
   SwitchField,
   type FieldOption,
+  type RadioOption,
 } from './choice-fields';
 export { conflictAsFieldError } from './form-helpers';
 export { FormSection } from './form-section';

@@ -10,6 +10,10 @@ function withNext(path: string, next: string | null | undefined): string {
     : `${path}?next=${encodeURIComponent(next)}`;
 }
 
+/** The game editor's tabs, each its own route (kyp/adminpanel/screens.md, `/games/[gameId]/…`). */
+export type GameEditorTab =
+  'basic' | 'media' | 'configuration' | 'content' | 'publication' | 'builds';
+
 export const routes = {
   dashboard: (): string => '/',
   login: (next?: string | null): string => withNext('/login', next),
@@ -21,7 +25,10 @@ export const routes = {
   noAccess: (): string => '/no-access',
   media: (): string => '/media',
   games: (): string => '/games',
+  newGame: (): string => '/games/new',
   game: (gameId: string): string => `/games/${encodeURIComponent(gameId)}`,
+  gameTab: (gameId: string, tab: GameEditorTab): string =>
+    `/games/${encodeURIComponent(gameId)}/${tab}`,
   categories: (): string => '/categories',
   newCategory: (): string => '/categories/new',
   category: (categoryId: string): string => `/categories/${encodeURIComponent(categoryId)}`,

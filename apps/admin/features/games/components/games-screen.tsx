@@ -7,7 +7,8 @@ import {
   ListGamesQuerySchema,
   type AdminGameListItem,
 } from '@zappyo/validation';
-import { ArrowLeft, Gamepad2, ListOrdered } from 'lucide-react';
+import { ArrowLeft, Gamepad2, ListOrdered, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useRef, useState, type JSX } from 'react';
 
 import { Button } from '@zappyo/ui';
@@ -58,6 +59,18 @@ const BUILD_FILTER: DataTableFilter = {
   })),
 };
 
+/** The link to the create form, in the page header and in the empty state. */
+function NewGameLink({ size }: { size?: 'lg' }): JSX.Element {
+  return (
+    <Button asChild variant="accent" size={size}>
+      <Link href={routes.newGame()}>
+        <Plus aria-hidden="true" />
+        New game
+      </Link>
+    </Button>
+  );
+}
+
 /** Each game's row menu: open it in the editor. */
 function rowActions(game: AdminGameListItem): RowAction[] {
   return [{ label: 'Open', href: routes.game(game.id) }];
@@ -68,7 +81,13 @@ function rowActions(game: AdminGameListItem): RowAction[] {
  * API with its state in the URL. Selected games can be published, hidden, archived or deleted at once, as
  * far as the admin may; a refused game is listed with its reason.
  */
-function GamesTable({ headingRef }: { headingRef: { current: HTMLElement | null } }): JSX.Element {
+function GamesTable({
+  headingRef,
+  mayCreate,
+}: {
+  headingRef: { current: HTMLElement | null };
+  mayCreate: boolean;
+}): JSX.Element {
   const state = useUrlTableState(ListGamesQuerySchema);
   const query = useGames(state.params);
   const categories = useGameCategories();
@@ -124,6 +143,7 @@ function GamesTable({ headingRef }: { headingRef: { current: HTMLElement | null 
         emptyIcon={<Gamepad2 />}
         emptyTitle="No games yet"
         emptyHint="Games you create appear here, with their builds and where each one stands."
+        emptyAction={mayCreate ? <NewGameLink size="lg" /> : undefined}
       />
       {outcome === null ? null : (
         <BulkResultsDialog
@@ -144,6 +164,7 @@ function GamesTable({ headingRef }: { headingRef: { current: HTMLElement | null 
  */
 export function GamesScreen(): JSX.Element {
   const mayOrder = useCan('games.edit');
+  const mayCreate = useCan('games.create');
   const [ordering, setOrdering] = useState(false);
   // Gets focus when the row or the bulk bar that had it is gone.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -159,21 +180,24 @@ export function GamesScreen(): JSX.Element {
             : 'Every game, with its builds and where it stands. Select games to change many at once.'
         }
         actions={
-          mayOrder ? (
-            <Button
-              variant="soft"
-              onClick={() => {
-                setOrdering(!ordering);
-                heading.current?.focus();
-              }}
-            >
-              {ordering ? <ArrowLeft aria-hidden="true" /> : <ListOrdered aria-hidden="true" />}
-              {ordering ? 'Back to the table' : 'Change the order'}
-            </Button>
-          ) : null
+          <>
+            {mayOrder ? (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  setOrdering(!ordering);
+                  heading.current?.focus();
+                }}
+              >
+                {ordering ? <ArrowLeft aria-hidden="true" /> : <ListOrdered aria-hidden="true" />}
+                {ordering ? 'Back to the table' : 'Change the order'}
+              </Button>
+            ) : null}
+            {mayCreate && !ordering ? <NewGameLink /> : null}
+          </>
         }
       />
-      {ordering ? <GameOrderEditor /> : <GamesTable headingRef={heading} />}
+      {ordering ? <GameOrderEditor /> : <GamesTable headingRef={heading} mayCreate={mayCreate} />}
     </div>
   );
 }

@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-12 |
 
 ## Goal
 
@@ -593,7 +593,7 @@ it — all without touching code. Categories, tags and the media library are man
     order save, a cache key per filter, the tree route open to `categories.manage` alone) are caught by the
     tests added for them: 82 of 82.
 
-- [ ] **P2-AD-10 — Create game**
+- [x] **P2-AD-10 — Create game** — Built (2026-12-12)
   - **Do:** Build `/games/new`: title, slug, integration method with one line of help each. On success open
     the editor on the Builds tab (or Game configuration for an external URL).
   - **Where:** `features/games/components/create-game-form.tsx`, `app/(panel)/games/new/`
@@ -603,6 +603,41 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-09):** put a "New game" button (`games.create`) in the `/games` page header next to
     Change the order, and the empty state's action. The table's title links and row Open go to
     `routes.game(id)` (`/games/<id>`), which is a not-found page until P2-AD-11.
+  - **Built (2026-12-12):** `NewGameScreen` in `create-game-form.tsx` at `/games/new` (`games.create`):
+    title, slug (`SlugField`, following the title until edited, shown after `/games/`) and "How the game is
+    added" as a new `RadioField` in `components/form` (each choice named by its label, its line of help as
+    the description; ZIP upload chosen first). `CreateGameFormSchema` is the create body with the slug
+    required. On `409 SLUG_TAKEN` the form reads the games whose slug holds the taken one
+    (`findGameSlugs`: `GET /games?q=…&pageSize=100`, the bin left out) and puts "… Try "car-racing-3"." on
+    the slug field (`suggestSlug`: the first free `-2`, `-3`…, cut to stay within 80 characters); if they
+    cannot be read, the field says only that the slug is taken. The API sends no
+    suggestion, so this is the admin's (plan change). A created game opens on
+    `routes.gameTab(id, landingTab(method))`: `builds` for ZIP, folder and custom, `configuration` for an
+    external URL (both not-found pages until P2-AD-11). New game (`games.create`) is in the `/games` header
+    (hidden while the order is shown) and the empty state. `routes.newGame()`, `routes.gameTab()` and the
+    `GameEditorTab` type; `sampleAdminGame` for tests; `trackTestGame` for browser tests that create games
+    in the form.
+  - **Tests (built):** component — `create-game-form.test.tsx` (10): the slug from the title after
+    `/games/`, the required method group with ZIP upload chosen, and a ZIP game opening on Builds; an
+    external game opening on Game configuration; each choice's help as its description; a taken slug with a
+    suggestion past the taken numbers, a number added to a slug that ends in one, only the message when the
+    other games cannot be read, another refusal in the banner without a lookup; the game lists marked out
+    of date after a create; a title needed before sending; Cancel. `new-game.test.ts` (5): every method
+    once with help, the landing tab, the first free number, a long slug cut to 80, no double hyphen at the
+    cut. The API calls (2 more), the page gate (2), the routes test, the games screen's New game (with
+    `games.create` only, in the empty state, hidden while ordering). `pnpm check` 55 of 55 (admin 659
+    tests); the games, form, routes and page tests three times in shuffled order (191 of 191 each).
+    Browser — `tests/create-game.spec.ts` (2): New game from the table, the slug following the title, an
+    external game created as a draft and opening on `/configuration`, axe on the form; a taken slug refused
+    on the slug field with "Try "taken-…-2"", axe with the error, the suggested slug then creating a ZIP
+    game on `/builds`. Three times each in Chromium, Firefox and WebKit: 18 of 18; with `games.spec.ts`
+    once more in each after the last change: 15 of 15. The whole admin browser suite in Chromium: 133 of
+    133 (role matrix row `/games/new` for the four roles with `games.create`). No game, tag or category
+    left behind. Mutation check: 30 mutations (form, method choice, suggestion, landing tab, API calls,
+    query hook, New game link, `RadioField`, page gate, routes); 25 caught at first. One was equivalent
+    (adding the typed slug to the taken set: a suggestion always ends in `-N`), so that code went; the
+    others (the `/games/` prefix, the method group's "(required)", the slugs read from `slug` not `id`, the
+    lists marked out of date) are caught by the tests added for them: 29 of 29.
 
 ### Game editor
 
@@ -618,6 +653,11 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-09):** `routes.game(gameId)` gives `/games/<id>`; the shell opens there (or
     redirects to the first tab), as the game table links to it. Back from the editor returns to the table
     with its filters, which live in the URL.
+  - **Plan change (P2-AD-10):** each tab is `routes.gameTab(gameId, tab)` with `GameEditorTab` in
+    `lib/routes.ts` (`basic`, `media`, `configuration`, `content`, `publication`, `builds`). A new game
+    opens on `builds` (or `configuration` for an external URL), so those two need a page, even a plain one,
+    as soon as the shell exists. `sampleAdminGame` in `test/game-samples.ts` is a whole new draft for the
+    editor's tests.
 
 - [ ] **P2-AD-12 — Basic tab**
   - **Do:** Form for title, slug, short and long description, developer name and website, publisher, release
@@ -934,3 +974,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-07 | P2-AD-07 built: merge and delete from the categories tree's row menu, with the receiving category chosen in the dialog, typed confirmation for a merge, and the reason when subcategories block either; `ConfirmDialog` fields, `confirmDisabled` and `fallbackFocusTo`, the opener passed to `RowAction.onSelect`, `PageHeader` `headingRef`; `lib/category-choices.ts`; `tests/support/games.ts`. Note added to P2-AD-08. |
 | 2026-12-07 | P2-AD-08 built: `/tags` with the tags table, create and edit in `TagDialog`, `MergeTagDialog` with a tag search, delete from the row menu; `DataTable` `fallbackFocusTo`; `routes.tags()`, the Tags sidebar item and dashboard shortcut; `tests/support/tags.ts` and `createTestGame` `tagIds`. Notes added to P2-AD-09 and P2-AD-12. |
 | 2026-12-07 | P2-AD-09 built: `/games` with the game table (filters, search, sorts in the URL), the bulk bar gated per action with `BulkResultsDialog` for refused games, and `GameOrderEditor` for the manual order; `routes.games()` and `routes.game(id)`, the Games sidebar item and dashboard shortcut; the API category tree read with `games.view`, list rows with `createdAt`; `useUrlTableState` ignores filters at their default. Notes added to P2-AD-10, P2-AD-11 and P2-AD-12. |
+| 2026-12-12 | P2-AD-10 built: `/games/new` with `NewGameScreen` (title, slug, integration method as the new `RadioField`), a taken slug shown with a free one to try (worked out in the admin, as the API sends none), the new draft opening on `routes.gameTab()` (Builds, or Game configuration for an external URL); New game on `/games`. Note added to P2-AD-11 (tab routes, `sampleAdminGame`). |

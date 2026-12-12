@@ -16,5 +16,7 @@ describe('routes', () => {
   it('builds the game paths with the id made safe for the path', () => {
     expect(routes.games()).toBe('/games');
     expect(routes.game('a/b')).toBe('/games/a%2Fb');
+    expect(routes.newGame()).toBe('/games/new');
+    expect(routes.gameTab('a/b', 'builds')).toBe('/games/a%2Fb/builds');
   });
 });

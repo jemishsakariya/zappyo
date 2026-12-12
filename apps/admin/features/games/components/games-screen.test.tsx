@@ -151,10 +151,22 @@ describe('the game table', () => {
     expect(screen.getByText(/req-9/)).toBeDefined();
   });
 
-  it('shows the empty state when there are no games', async () => {
+  it('shows the empty state when there are no games, with New game for an admin who may create', async () => {
     stored = [];
-    renderScreen();
+    renderScreen([...EVERYTHING, 'games.create']);
     expect(await screen.findByText('No games yet')).toBeDefined();
+    const links = screen.getAllByRole('link', { name: 'New game' });
+    // The page header's and the empty state's.
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link.getAttribute('href')).toBe('/games/new');
+    }
+  });
+
+  it('offers New game only to an admin who may create games', async () => {
+    renderScreen();
+    await rowOf('Car Racing');
+    expect(screen.queryByRole('link', { name: 'New game' })).toBeNull();
   });
 
   it('filters by status, type, category (by its path) and newest build, shown as chips', async () => {
@@ -356,6 +368,14 @@ describe('bulk actions', () => {
 });
 
 describe('the manual order', () => {
+  it('hides New game while the order is shown', async () => {
+    const user = renderScreen([...EVERYTHING, 'games.create']);
+    await rowOf('Car Racing');
+    expect(screen.getByRole('link', { name: 'New game' })).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Change the order' }));
+    expect(screen.queryByRole('link', { name: 'New game' })).toBeNull();
+  });
+
   it('is offered only to an admin who may edit games', async () => {
     renderScreen(['games.view', 'games.publish']);
     await rowOf('Car Racing');

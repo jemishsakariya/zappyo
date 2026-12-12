@@ -52,6 +52,14 @@ const CATEGORY_MANAGERS: readonly RoleKey[] = [
 /** The roles with `games.view` (P2-AD-09): every built-in role. */
 const GAME_VIEWERS: readonly RoleKey[] = ROLES;
 
+/** The roles with `games.create` (P2-AD-10). */
+const GAME_CREATORS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'submission-reviewer',
+];
+
 /** The roles with `tags.manage` (P2-AD-08): the same as the category managers. */
 const TAG_MANAGERS: readonly RoleKey[] = CATEGORY_MANAGERS;
 
@@ -73,6 +81,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/categories/new', allowed: CATEGORY_MANAGERS },
   { route: '/tags', allowed: TAG_MANAGERS },
   { route: '/games', allowed: GAME_VIEWERS },
+  { route: '/games/new', allowed: GAME_CREATORS },
 ];
 
 /** Admin API reads behind the same permissions: the API is the real gate, not the screens. */

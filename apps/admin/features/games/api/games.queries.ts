@@ -2,7 +2,9 @@ import type {
   AdminCategory,
   AdminGameListItem,
   BulkGameResult,
+  AdminGame,
   BulkGamesBody,
+  CreateGameBody,
   ListGamesQuery,
 } from '@zappyo/validation';
 import {
@@ -16,7 +18,7 @@ import {
 
 import type { ListResult } from '@/services/api-client';
 
-import { listGameCategories, listGames, orderGames, runBulkGames } from './games.api';
+import { createGame, listGameCategories, listGames, orderGames, runBulkGames } from './games.api';
 
 /** Cache keys of the games (kyp/adminpanel/conventions.md section 1). */
 export const gameKeys = {
@@ -60,6 +62,17 @@ export function useOrderGames(): UseMutationResult<void, Error, readonly string[
   return useMutation({
     mutationFn: (orderedGameIds) => orderGames(orderedGameIds),
     onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+    },
+  });
+}
+
+/** Creates a draft game; the lists load again afterwards. */
+export function useCreateGame(): UseMutationResult<AdminGame, Error, CreateGameBody> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => createGame(body),
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
     },
   });

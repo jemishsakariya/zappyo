@@ -2,9 +2,16 @@ import type { z } from 'zod';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sampleCategory } from '@/test/category-samples';
-import { sampleGame } from '@/test/game-samples';
+import { sampleAdminGame, sampleGame } from '@/test/game-samples';
 
-import { listGameCategories, listGames, orderGames, runBulkGames } from './games.api';
+import {
+  createGame,
+  findGameSlugs,
+  listGameCategories,
+  listGames,
+  orderGames,
+  runBulkGames,
+} from './games.api';
 
 const client = vi.hoisted(() => ({
   get: vi.fn<(path: string, schema: z.ZodType, options: unknown) => Promise<unknown>>(),
@@ -67,6 +74,33 @@ describe('the game calls', () => {
     await orderGames([ID]);
     expect(client.sendWithoutData).toHaveBeenCalledWith('PUT', '/games/order', {
       body: { orderedGameIds: [ID] },
+    });
+  });
+
+  it('create a game and check the whole game that comes back', async () => {
+    const body = {
+      title: 'Car Racing',
+      slug: 'car-racing',
+      integrationMethod: 'ZIP_UPLOAD' as const,
+    };
+    await createGame(body);
+    expect(client.send).toHaveBeenCalledWith('POST', '/games', expect.anything(), { body });
+    const schema = client.send.mock.calls[0]?.[2];
+    expect(schema?.safeParse(sampleAdminGame()).success).toBe(true);
+    expect(schema?.safeParse(sampleGame({ id: ID })).success).toBe(false);
+  });
+
+  it('find the slugs of the games that are not in the bin and hold a text', async () => {
+    client.list.mockResolvedValue({
+      data: [
+        sampleGame({ id: 'a1', slug: 'car-racing' }),
+        sampleGame({ id: 'a2', slug: 'car-racing-2' }),
+      ],
+      meta: { page: 1, pageSize: 100, total: 2, totalPages: 1 },
+    });
+    expect(await findGameSlugs('car-racing')).toEqual(new Set(['car-racing', 'car-racing-2']));
+    expect(client.list).toHaveBeenCalledWith('/games', expect.anything(), {
+      query: { q: 'car-racing', page: 1, pageSize: 100, sort: 'title', deleted: 'exclude' },
     });
   });
 });

@@ -117,7 +117,10 @@ to build next. Code and `kyp` must always tell the same story.
 > URL. Selected games are published, hidden, archived or deleted at once, each button only for an admin
 > who may; a refused game is listed with its reason (what a game not ready is missing). Change the order
 > places the first 100 games by drag, keyboard or Move up / Move down, each move saved at once. Every role
-> reads the category tree now, for the filter (P2-AD-09). Creating a game comes next.
+> reads the category tree now, for the filter (P2-AD-09). New game opens `/games/new`: title, slug (it
+> follows the title) and one of the four ways a game is added, each explained in a line; a slug another
+> game uses shows on the slug field with a free one to try, and the new draft opens on its Builds tab, or
+> Game configuration for an external URL (P2-AD-10). The game editor comes next.
 
 ---
 

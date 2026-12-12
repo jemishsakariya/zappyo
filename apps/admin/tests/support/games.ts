@@ -14,6 +14,9 @@ const GameSchema = z.object({
   data: z.object({
     id: z.string(),
     updatedAt: z.string(),
+    slug: z.string(),
+    status: z.string(),
+    integrationMethod: z.string(),
     primaryCategoryId: z.string().nullable(),
     categories: z.array(z.object({ id: z.string(), name: z.string() })),
     tags: z.array(z.object({ id: z.string(), name: z.string() })),
@@ -39,9 +42,7 @@ export async function createTestGame(
   });
   expect(created.status()).toBe(201);
   const game = GameSchema.parse(await created.json()).data;
-  const ids = madeBy.get(page) ?? new Set<string>();
-  ids.add(game.id);
-  madeBy.set(page, ids);
+  trackTestGame(page, game.id);
 
   const changed = await page.request.patch(`/api/v1/admin/games/${game.id}`, {
     headers,
@@ -54,6 +55,13 @@ export async function createTestGame(
   });
   expect(changed.status()).toBe(200);
   return GameSchema.parse(await changed.json()).data;
+}
+
+/** Moves a game the test made in the browser (not through `createTestGame`) to the bin after it too. */
+export function trackTestGame(page: Page, gameId: string): void {
+  const ids = madeBy.get(page) ?? new Set<string>();
+  ids.add(gameId);
+  madeBy.set(page, ids);
 }
 
 /** Reads a game as the admin panel sees it. */
