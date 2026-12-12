@@ -188,3 +188,30 @@ export function setGameDisabled(
     { body: { reason } },
   );
 }
+
+/** `POST /games/{id}/duplicate` (`games.create`): a new draft copy without builds. Answers the copy. */
+export function duplicateGame(gameId: string): Promise<AdminGame> {
+  return apiClient.send('POST', `${gamePath(gameId)}/duplicate`, AdminGameSchema, {});
+}
+
+/** `DELETE /games/{id}` (`games.delete`): moves the game to the bin, where it can be restored. */
+export function moveGameToBin(gameId: string): Promise<void> {
+  return apiClient.sendWithoutData('DELETE', gamePath(gameId));
+}
+
+/**
+ * `POST /games/{id}/restore` (`games.delete`): brings a game back from the bin. Answers the game.
+ * `409 SLUG_TAKEN` when another game took its slug meanwhile.
+ */
+export function restoreGame(gameId: string): Promise<AdminGame> {
+  return apiClient.send('POST', `${gamePath(gameId)}/restore`, AdminGameSchema, {});
+}
+
+/**
+ * `POST /games/{id}/delete-forever` (`games.delete`): deletes a game in the bin with its builds and files.
+ * `409` while a build is uploading or being processed; `503` (nothing deleted) when the cleanup cannot be
+ * queued.
+ */
+export function deleteGameForever(gameId: string): Promise<void> {
+  return apiClient.sendWithoutData('POST', `${gamePath(gameId)}/delete-forever`, {});
+}

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type {
   AdminCategory,
+  AdminGame,
   AdminGameListItem,
   BulkGameResult,
   BulkGamesBody,
@@ -14,7 +15,13 @@ import type { ListResult } from '@/services/api-client';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
 import { sampleCategory } from '@/test/category-samples';
-import { gamePage, RACING_CATEGORY_ID, sampleGame, sampleGames } from '@/test/game-samples';
+import {
+  gamePage,
+  RACING_CATEGORY_ID,
+  sampleAdminGame,
+  sampleGame,
+  sampleGames,
+} from '@/test/game-samples';
 import { memoryRouter } from '@/test/memory-router';
 
 import { GamesScreen } from './games-screen';
@@ -26,6 +33,9 @@ const api = vi.hoisted(() => ({
   listGameCategories: vi.fn<() => Promise<AdminCategory[]>>(),
   runBulkGames: vi.fn<(body: BulkGamesBody) => Promise<BulkGameResult[]>>(),
   orderGames: vi.fn<(ids: readonly string[]) => Promise<void>>(),
+  duplicateGame: vi.fn<(gameId: string) => Promise<AdminGame>>(),
+  moveGameToBin: vi.fn<(gameId: string) => Promise<void>>(),
+  restoreGame: vi.fn<(gameId: string) => Promise<AdminGame>>(),
 }));
 vi.mock('../api/games.api', () => api);
 
@@ -241,6 +251,123 @@ describe('the game table', () => {
     await user.click(screen.getByRole('button', { name: 'Actions for Puzzle Box' }));
     const open = within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Open' });
     expect(open.getAttribute('href')).toBe('/games/puzzle-box');
+  });
+});
+
+describe('the row menu and the bin', () => {
+  async function openMenu(user: ReturnType<typeof renderInPanel>, title: string) {
+    await rowOf(title);
+    await user.click(screen.getByRole('button', { name: `Actions for ${title}` }));
+    return screen.findByRole('menu');
+  }
+
+  function menuLabels(menu: HTMLElement): string[] {
+    return within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+  }
+
+  it('offers Move to bin and the Bin link with games.delete', async () => {
+    const deleter = renderScreen(['games.view', 'games.delete']);
+    await rowOf('Puzzle Box');
+    expect(screen.getByRole('link', { name: 'Bin' }).getAttribute('href')).toBe('/games/trash');
+    expect(menuLabels(await openMenu(deleter, 'Puzzle Box'))).toEqual(['Open', 'Move to bin']);
+  });
+
+  it('offers Duplicate with games.create, and no bin without games.delete', async () => {
+    const creator = renderScreen(['games.view', 'games.create']);
+    await rowOf('Puzzle Box');
+    expect(screen.queryByRole('link', { name: 'Bin' })).toBeNull();
+    expect(menuLabels(await openMenu(creator, 'Puzzle Box'))).toEqual(['Open', 'Duplicate']);
+  });
+
+  it('copies a game and opens the copy', async () => {
+    api.duplicateGame.mockResolvedValue(
+      sampleAdminGame({ id: 'puzzle-copy', title: 'Puzzle Box (copy)' }),
+    );
+    const user = renderScreen(['games.view', 'games.create']);
+    await user.click(
+      within(await openMenu(user, 'Puzzle Box')).getByRole('menuitem', { name: 'Duplicate' }),
+    );
+    await waitFor(() => {
+      expect(memoryRouter.push).toHaveBeenCalledWith('/games/puzzle-copy');
+    });
+    expect(api.duplicateGame).toHaveBeenCalledWith('puzzle-box');
+    expect(successToasts()).toEqual(["Copy created: 'Puzzle Box (copy)'"]);
+  });
+
+  it('asks before moving a game to the bin, and Undo brings it back', async () => {
+    const puzzle = stored.find((game) => game.id === 'puzzle-box');
+    api.moveGameToBin.mockImplementation((gameId) => {
+      stored = stored.filter((game) => game.id !== gameId);
+      return Promise.resolve();
+    });
+    api.restoreGame.mockImplementation(() => {
+      stored = puzzle === undefined ? stored : [...stored, puzzle];
+      return Promise.resolve(sampleAdminGame({ id: 'puzzle-box', title: 'Puzzle Box' }));
+    });
+    const user = renderScreen();
+    await user.click(
+      within(await openMenu(user, 'Puzzle Box')).getByRole('menuitem', { name: 'Move to bin' }),
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: "Move 'Puzzle Box' to the bin?",
+    });
+    expect(
+      within(dialog).getByText('It leaves the website at once. You can restore it from the bin.'),
+    ).toBeDefined();
+    expect(api.moveGameToBin).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Move to bin' }));
+
+    await waitFor(() => {
+      expect(successToasts()).toEqual(["'Puzzle Box' moved to the bin"]);
+    });
+    expect(api.moveGameToBin).toHaveBeenCalledWith('puzzle-box');
+    // The table loads again without the game.
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Puzzle Box' })).toBeNull();
+    });
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    const undo = moved?.kind === 'success' ? moved.action : null;
+    expect(undo?.label).toBe('Undo');
+    expect(api.restoreGame).not.toHaveBeenCalled();
+    undo?.onAction();
+    await waitFor(() => {
+      expect(successToasts()).toContain("'Puzzle Box' restored");
+    });
+    expect(api.restoreGame).toHaveBeenCalledWith('puzzle-box');
+    expect(await screen.findByRole('link', { name: 'Puzzle Box' })).toBeDefined();
+  });
+
+  it('says why Undo failed when the game cannot come back', async () => {
+    api.moveGameToBin.mockResolvedValue(undefined);
+    api.restoreGame.mockRejectedValue(
+      apiError(
+        409,
+        'SLUG_TAKEN',
+        'Another game now uses this slug. Change that game’s slug first.',
+      ),
+    );
+    const user = renderScreen();
+    await user.click(
+      within(await openMenu(user, 'Puzzle Box')).getByRole('menuitem', { name: 'Move to bin' }),
+    );
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Move to bin' }),
+    );
+    await waitFor(() => {
+      expect(successToasts()).toHaveLength(1);
+    });
+    const moved = currentToasts().find((item) => item.kind === 'success');
+    if (moved?.kind === 'success') {
+      moved.action?.onAction();
+    }
+    await waitFor(() => {
+      expect(currentToasts().some((item) => item.kind === 'error')).toBe(true);
+    });
+    expect(currentToasts().find((item) => item.kind === 'error')?.message).toBe(
+      'Another game now uses this slug. Change that game’s slug first.',
+    );
   });
 });
 

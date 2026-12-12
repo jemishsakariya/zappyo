@@ -132,3 +132,22 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
     cell: (game) => <DateCell value={game.updatedAt} />,
   },
 ];
+
+const IN_BIN_TOO = new Set(['icon', 'title', 'status', 'category']);
+
+/**
+ * The bin's columns: the game's icon, title, status and category, and when it went to the bin. A game in the
+ * bin cannot be changed, so its `updatedAt` is the time it was moved there: the column sorts by it.
+ */
+export const BIN_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
+  ...GAME_COLUMNS.filter((column) => IN_BIN_TOO.has(column.id)),
+  {
+    id: 'deletedAt',
+    header: 'Moved to the bin',
+    sortField: 'updatedAt',
+    firstSort: 'desc',
+    widthClass: 'w-40',
+    cell: (game) =>
+      game.deletedAt === null ? 'Not in the bin' : <DateCell value={game.deletedAt} />,
+  },
+];

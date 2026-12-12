@@ -546,17 +546,24 @@ describe('GameBuildUpload', () => {
     const user = renderWidget();
     await screen.findByText(RULES);
     expect(leave()).toBe(false);
+    // The guard follows the upload's state in an effect, a moment after the screen shows it: wait for it.
     await startZip(user);
-    expect(leave()).toBe(true);
+    await waitFor(() => {
+      expect(leave()).toBe(true);
+    });
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     await screen.findByText(/Paused/);
-    expect(leave()).toBe(true);
+    await waitFor(() => {
+      expect(leave()).toBe(true);
+    });
     const resume = pendingResume();
     await user.click(screen.getByRole('button', { name: 'Resume' }));
     expect(leave()).toBe(true);
     resume.finish();
     await screen.findByText(/is uploaded/);
-    expect(leave()).toBe(false);
+    await waitFor(() => {
+      expect(leave()).toBe(false);
+    });
   });
 
   it('stops a running upload when the screen goes away', async () => {

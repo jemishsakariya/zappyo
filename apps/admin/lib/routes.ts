@@ -29,6 +29,8 @@ export const routes = {
   media: (): string => '/media',
   games: (): string => '/games',
   newGame: (): string => '/games/new',
+  /** The games in the bin (kyp/adminpanel/screens.md, `/games/trash`). */
+  gamesBin: (): string => '/games/trash',
   game: (gameId: string): string => `/games/${encodeURIComponent(gameId)}`,
   gameTab: (gameId: string, tab: GameEditorTab): string =>
     `/games/${encodeURIComponent(gameId)}/${tab}`,

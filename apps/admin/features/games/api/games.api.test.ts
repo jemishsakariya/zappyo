@@ -9,15 +9,19 @@ import { sampleAdminGame, sampleGame } from '@/test/game-samples';
 import {
   changeGameStatus,
   createGame,
+  deleteGameForever,
+  duplicateGame,
   findGameSlugs,
   getGame,
   getPublishCheck,
   getRuntimeConfig,
   listGameCategories,
   listGames,
+  moveGameToBin,
   orderGames,
   runBulkGames,
   putExternalSource,
+  restoreGame,
   scheduleGame,
   setGameDisabled,
   putGameMedia,
@@ -284,5 +288,39 @@ describe('the game calls', () => {
     expect(client.send).toHaveBeenLastCalledWith('POST', `/games/${ID}/enable`, expect.anything(), {
       body: { reason: 'Fixed' },
     });
+  });
+
+  it('duplicate and restore with POST, each answer checked as a whole game', async () => {
+    client.send.mockResolvedValue(sampleAdminGame());
+    await duplicateGame('a/b');
+    expect(client.send).toHaveBeenLastCalledWith(
+      'POST',
+      '/games/a%2Fb/duplicate',
+      expect.anything(),
+      {},
+    );
+    const restored = await restoreGame(ID);
+    expect(client.send).toHaveBeenLastCalledWith(
+      'POST',
+      `/games/${ID}/restore`,
+      expect.anything(),
+      {},
+    );
+    expect(restored.id).toBe(sampleAdminGame().id);
+    const schema = client.send.mock.calls[0]?.[2];
+    expect(schema?.safeParse(sampleAdminGame()).success).toBe(true);
+    expect(schema?.safeParse(sampleGame()).success).toBe(false);
+  });
+
+  it('move to the bin with DELETE and delete forever with POST, neither reading an answer', async () => {
+    await moveGameToBin(ID);
+    expect(client.sendWithoutData).toHaveBeenLastCalledWith('DELETE', `/games/${ID}`);
+    await deleteGameForever('a/b');
+    expect(client.sendWithoutData).toHaveBeenLastCalledWith(
+      'POST',
+      '/games/a%2Fb/delete-forever',
+      {},
+    );
+    expect(client.send).not.toHaveBeenCalled();
   });
 });

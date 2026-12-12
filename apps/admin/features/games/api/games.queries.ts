@@ -30,15 +30,19 @@ import type { ListResult } from '@/services/api-client';
 import {
   changeGameStatus,
   createGame,
+  deleteGameForever,
+  duplicateGame,
   getGame,
   getPublishCheck,
   listGameCategories,
   listGames,
   getRuntimeConfig,
+  moveGameToBin,
   orderGames,
   putExternalSource,
   putGameMedia,
   putRuntimeConfig,
+  restoreGame,
   runBulkGames,
   scheduleGame,
   setGameDisabled,
@@ -267,5 +271,52 @@ export function useGamePublication(
   return useMutation({
     mutationFn: (request) => runPublication(gameId, request),
     onSuccess: (saved) => showSavedGame(queryClient, saved),
+  });
+}
+
+/** Copies a game as a new draft: the copy is cached for its editor, and the lists load again. */
+export function useDuplicateGame(): UseMutationResult<AdminGame, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (gameId) => duplicateGame(gameId),
+    onSuccess: async (copy) => {
+      queryClient.setQueryData(gameKeys.detail(copy.id), copy);
+      await queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+    },
+  });
+}
+
+/** Moves a game to the bin; the game (now read only) and the lists load again. */
+export function useMoveGameToBin(): UseMutationResult<void, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (gameId) => moveGameToBin(gameId),
+    onSuccess: async (_nothing, gameId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: gameKeys.detail(gameId) }),
+        queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
+      ]);
+    },
+  });
+}
+
+/** Brings a game back from the bin: the restored game replaces the cached one, and the lists load again. */
+export function useRestoreGame(): UseMutationResult<AdminGame, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (gameId) => restoreGame(gameId),
+    onSuccess: (restored) => showSavedGame(queryClient, restored),
+  });
+}
+
+/** Deletes a game in the bin for good: it leaves the cache, and the lists load again. */
+export function useDeleteGameForever(): UseMutationResult<void, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (gameId) => deleteGameForever(gameId),
+    onSuccess: async (_nothing, gameId) => {
+      queryClient.removeQueries({ queryKey: gameKeys.detail(gameId) });
+      await queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+    },
   });
 }

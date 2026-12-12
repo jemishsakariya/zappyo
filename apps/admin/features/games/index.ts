@@ -4,7 +4,7 @@
  * (P2-AD-13), the Game configuration tab (P2-AD-14), the Content tab (P2-AD-15) and the Builds tab with the
  * build upload (P2-AD-16), with the newest build's status panel and the build detail page (P2-AD-17), the
  * version history (P2-AD-18), a build's private preview (P2-AD-19), and the Publication tab with the publish
- * checklist and the status actions (P2-AD-21).
+ * checklist and the status actions (P2-AD-21); duplicate, the bin and restore (P2-AD-22).
  */
 export { GameBasicTab } from './components/game-basic-form';
 export { GameMediaTab } from './components/game-media-form';
@@ -16,5 +16,6 @@ export { GameBuildDetailTab } from './components/game-build-detail-tab';
 export { GameBuildPreviewTab } from './components/game-build-preview-tab';
 export { GameBuildsTab } from './components/game-builds-tab';
 export { GamePublicationTab } from './components/game-publication-tab';
+export { GamesBinScreen } from './components/games-bin-screen';
 export { GamesScreen } from './components/games-screen';
 export { firstTab } from './lib/editor-tabs';

@@ -17,6 +17,7 @@ describe('routes', () => {
     expect(routes.games()).toBe('/games');
     expect(routes.game('a/b')).toBe('/games/a%2Fb');
     expect(routes.newGame()).toBe('/games/new');
+    expect(routes.gamesBin()).toBe('/games/trash');
     expect(routes.gameTab('a/b', 'builds')).toBe('/games/a%2Fb/builds');
     expect(routes.gameBuild('a/b', 'c?d')).toBe('/games/a%2Fb/builds/c%3Fd');
     expect(routes.gameBuildPreview('a/b', 'c?d')).toBe('/games/a%2Fb/builds/c%3Fd/preview');

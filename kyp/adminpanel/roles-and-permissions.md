@@ -30,9 +30,9 @@ permission again on the server.
 |---|---|---|---|
 | `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2; the Phase 1 welcome page opens for every signed-in admin, as sign-in lands there) | — |
 | `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
-| `games.create` | — | `/games/new` | New game, Duplicate, Convert submission to draft (with `submissions.review`) |
+| `games.create` | — | `/games/new` | New game, Duplicate (row menu and Publication tab, P2-AD-22), Convert submission to draft (with `submissions.review`) |
 | `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; Send for review (P2-AD-21, the API's rule); SEO tab save (also allowed by `seo.manage`) |
-| `games.delete` | — | `/games/trash` | Move to Trash, Restore, Delete forever, bulk delete |
+| `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
 | `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, featured toggle, homepage placement, "Hide game" in the reports inbox, bulk publish and hide |
 | `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
 | `builds.upload` | — | — | Upload ZIP or folder, Pause/Resume/Cancel, Retry a failed build or job |

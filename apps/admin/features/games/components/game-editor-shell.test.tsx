@@ -1,10 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import type { AdminGame, PermissionKey, PublishCheck } from '@zappyo/validation';
 import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { AppForm, TextField, useAppForm } from '@/components/form';
+import { currentToasts, toast } from '@/components/feedback/toast-store';
 import { BreadcrumbsProvider, PanelBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
@@ -18,6 +19,7 @@ vi.mock('next/navigation', () => import('@/test/memory-router'));
 const api = vi.hoisted(() => ({
   getGame: vi.fn<(gameId: string) => Promise<AdminGame>>(),
   getPublishCheck: vi.fn<(gameId: string) => Promise<PublishCheck>>(),
+  restoreGame: vi.fn<(gameId: string) => Promise<AdminGame>>(),
 }));
 vi.mock('../api/games.api', () => api);
 
@@ -70,6 +72,8 @@ beforeEach(() => {
   memoryRouter.reset(`/games/${GAME.id}/builds`);
   api.getGame.mockReset();
   api.getPublishCheck.mockReset();
+  api.restoreGame.mockReset();
+  toast.clear();
   api.getGame.mockResolvedValue(GAME);
   api.getPublishCheck.mockResolvedValue({ isReady: true, missing: [] });
 });
@@ -257,6 +261,63 @@ describe('the game editor shell', () => {
     expect(
       screen.getByText('This game is in the bin, so it cannot be changed. Restore it first.'),
     ).toBeDefined();
+  });
+
+  it('offers Restore on a game in the bin with games.delete, and the editor opens up again', async () => {
+    api.getGame.mockResolvedValue(sampleAdminGame({ deletedAt: '2026-12-01T10:00:00.000Z' }));
+    api.restoreGame.mockResolvedValue(sampleAdminGame());
+    const user = renderShell(['games.view', 'games.edit', 'games.delete']);
+    await screen.findByText('Read only');
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+
+    expect(await screen.findByText('Can edit')).toBeDefined();
+    expect(api.restoreGame).toHaveBeenCalledWith(GAME.id);
+    expect(screen.queryByText(/is in the bin/u)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    expect(
+      currentToasts()
+        .filter((item) => item.kind === 'success')
+        .map((item) => item.message),
+    ).toEqual(["'Car Racing' restored"]);
+  });
+
+  it('offers no Restore without games.delete, nor for a game that is not in the bin', async () => {
+    api.getGame.mockResolvedValue(sampleAdminGame({ deletedAt: '2026-12-01T10:00:00.000Z' }));
+    renderShell(['games.view', 'games.edit']);
+    await screen.findByText('Read only');
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    cleanup();
+
+    // Read only for want of games.edit, not because of the bin: nothing to restore.
+    api.getGame.mockResolvedValue(sampleAdminGame());
+    renderShell(['games.view', 'games.delete']);
+    expect(
+      await screen.findByText(
+        'You can look at this game but not change it: that needs the Edit games permission.',
+      ),
+    ).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+  });
+
+  it('keeps the game in the bin and shows the reason when Restore is refused', async () => {
+    api.getGame.mockResolvedValue(sampleAdminGame({ deletedAt: '2026-12-01T10:00:00.000Z' }));
+    api.restoreGame.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'SLUG_TAKEN',
+        message: 'Another game now uses this slug. Change that game’s slug first.',
+        requestId: 'req-8',
+      }),
+    );
+    const user = renderShell(['games.view', 'games.delete']);
+    await screen.findByText('Read only');
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    await vi.waitFor(() => {
+      expect(currentToasts().find((item) => item.kind === 'error')?.message).toBe(
+        'Another game now uses this slug. Change that game’s slug first.',
+      );
+    });
+    expect(screen.getByText('Read only')).toBeDefined();
   });
 
   it('links to the game on the website only while it is published', async () => {

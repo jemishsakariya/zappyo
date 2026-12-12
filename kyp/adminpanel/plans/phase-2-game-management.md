@@ -1413,7 +1413,7 @@ it — all without touching code. Categories, tags and the media library are man
     the five projects (10 of 10), and the whole scenario suite passes (65 of 65). Mutation: 32 changes; 30 caught at first, and the two that lived (the
     mark kept after a later success, the Fix link hidden on a marked line) now have tests, so 32 of 32.
 
-- [ ] **P2-AD-22 — Duplicate, trash and restore**
+- [x] **P2-AD-22 — Duplicate, trash and restore** — Built (2026-12-12)
   - **Do:** Duplicate (new draft without builds). Soft delete with Undo toast. `/games/trash` with Restore and
     Delete forever (typed confirmation).
   - **Where:** `features/games/`, `app/(panel)/games/trash/`
@@ -1426,6 +1426,35 @@ it — all without touching code. Categories, tags and the media library are man
     (`games.delete`, `204`). It is refused with `409 INVALID_STATE_TRANSITION` while a build is uploading or
     being processed (show the API's message) and with `503` when the cleanup cannot be queued (nothing is
     deleted; try again).
+  - **Plan change (built):** the panel says **bin**, as its other screens already do, so `/games/trash` is
+    titled **Bin** and the toasts and dialogs say "moved to the bin". Duplicate and Move to bin are in the
+    games list's row menu and in a last section of the Publication tab, **Copy or remove**; the games list's
+    header links to the Bin for `games.delete`. Restore is offered in the editor's read-only line for a game
+    in the bin (with `games.delete`) as well as in the Bin. Duplicate opens the copy at once rather than
+    staying on the list. Move to bin is asked first ("It leaves the website at once."), as Step 12 of the
+    flow already said.
+  - **Built (2026-12-12):** `duplicateGame`, `moveGameToBin`, `restoreGame` and `deleteGameForever` with
+    their hooks; `lib/game-bin.ts` (the two confirm texts, the toasts); `hooks/use-move-to-bin.ts` (moves the
+    game, then the toast with Undo, which restores it); the games list's row menu (Open, Duplicate, Move to
+    bin) and Bin link; `GamesBinScreen` on `/games/trash` (`requirePermission('games.delete')`, the list with
+    `deleted: 'only'`, a "Moved to the bin" column, Open, Restore and Delete forever with the title typed, an
+    empty state); `CopyAndBinActions` at the end of the Publication tab, hidden for a game in the bin or an
+    admin with neither permission; Restore in the editor shell's read-only line. Also fixed: the build upload
+    test "asks before the tab closes…" (P2-AD-16) checked the leave guard right after the screen changed,
+    while the guard follows the upload's state in an effect a moment later; it now waits for it (it failed
+    once in CI on the P2-BE-29 commit).
+  - **Tests (built):** unit `game-bin.test.ts` (3), the API calls 2 more (19), `routes.test.ts` (the Bin
+    route); component `games-screen.test.tsx` 5 more (24: the row menu by permission, Duplicate opens the copy,
+    Move to bin asks, the row leaves and Undo brings it back, the Bin link only with `games.delete`),
+    `games-bin-screen.test.tsx` (6: the list asks for the bin, Restore, Delete forever needs the exact title,
+    a refusal stays in the dialog, the empty state, the actions by permission), `copy-and-bin-actions.test.tsx`
+    (7), `game-editor-shell.test.tsx` 3 more (21: Restore in the read-only line, not without `games.delete`,
+    an error toast when it fails), the Bin page (2). All admin unit and component tests pass (1186 in 143
+    files) and `pnpm check` passes. Browser `game-bin.spec.ts` (4: Duplicate opens the draft copy; Move to bin
+    and Undo; the Bin restores one game and deletes another forever with its title typed, with no axe
+    findings; a game in the bin opens read only with Restore) passes in Chromium, Firefox and WebKit (12 of
+    12); the role matrix has the Bin and passes (9 of 9), and the full Chromium suite passes (175).
+    Mutation: 25 changes, 25 caught.
 
 - [ ] **P2-AD-23 — Dashboard additions**
   - **Do:** Add real cards to the dashboard: games by status and the latest builds with their status.
@@ -1627,3 +1656,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-20 built: Activate (a newer version or a rollback, worded as such) and Delete (files only) in the version history's row menu with confirm dialogs; the Active tag moves at once and the game's Active build line follows; an activation by another admin in the meantime is named; a `503` on delete keeps the dialog to try again. The end-to-end config starts the worker; scenarios 9 and 10 added. |
 | 2026-12-12 | P2-AD-21 built: the Publication tab with the publish checklist (each missing line linked to its tab, recommended hints), only the status changes the status and permissions allow, Publish and Schedule off until ready and enabled, Schedule in the admin's time zone, the emergency Disable and Enable with a reason; a `422` marks the missing lines, a `409` reads the game again. End-to-end scenarios 7 and 11 added; `makeTestGameReady` for browser tests. |
 | 2026-12-12 | P2-BE-29: note added to P2-AD-22 (the Delete forever endpoint and its refusals). |
+| 2026-12-12 | P2-AD-22 built: Duplicate (opens the copy) and Move to bin (asked first, Undo in the toast) in the games list's row menu and the Publication tab's Copy or remove section; the Bin at `/games/trash` with Restore and Delete forever (title typed); Restore in the editor's read-only line (plan change: the panel's word is bin). The flaky build-upload leave-guard test now waits for the guard. |

@@ -7,8 +7,9 @@ import {
   ListGamesQuerySchema,
   type AdminGameListItem,
 } from '@zappyo/validation';
-import { ArrowLeft, Gamepad2, ListOrdered, Plus } from 'lucide-react';
+import { ArrowLeft, Gamepad2, ListOrdered, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState, type JSX } from 'react';
 
 import { Button } from '@zappyo/ui';
@@ -29,8 +30,10 @@ import { useUrlTableState } from '@/hooks/use-url-table-state';
 import { can } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 
-import { useBulkGames, useGameCategories, useGames } from '../api/games.queries';
+import { useBulkGames, useDuplicateGame, useGameCategories, useGames } from '../api/games.queries';
+import { useMoveToBin } from '../hooks/use-move-to-bin';
 import { GAME_BULK_ACTIONS, bulkOutcome, outcomeText, type BulkOutcome } from '../lib/bulk-actions';
+import { BIN_TOASTS, moveToBinConfirm } from '../lib/game-bin';
 import { GAME_TYPE_LABELS } from '../lib/game-labels';
 import { BulkResultsDialog } from './bulk-results-dialog';
 import { GameOrderEditor } from './game-order-editor';
@@ -72,9 +75,37 @@ function NewGameLink({ size }: { size?: 'lg' }): JSX.Element {
   );
 }
 
-/** Each game's row menu: open it in the editor. */
-function rowActions(game: AdminGameListItem): RowAction[] {
-  return [{ label: 'Open', href: routes.game(game.id) }];
+/**
+ * Each game's row menu: open it in the editor; Duplicate (`games.create`) opens the new draft; Move to bin
+ * (`games.delete`) asks first and offers Undo in its toast.
+ */
+function useRowActions(): (game: AdminGameListItem) => RowAction[] {
+  const { permissions } = useAdminSession();
+  const router = useRouter();
+  const duplicate = useDuplicateGame();
+  const moveToBin = useMoveToBin();
+  return (game) => {
+    const actions: RowAction[] = [{ label: 'Open', href: routes.game(game.id) }];
+    if (can(permissions, 'games.create')) {
+      actions.push({
+        label: 'Duplicate',
+        onSelect: async () => {
+          const copy = await duplicate.mutateAsync(game.id);
+          toast.success(BIN_TOASTS.duplicated(copy.title));
+          router.push(routes.game(copy.id));
+        },
+      });
+    }
+    if (can(permissions, 'games.delete')) {
+      actions.push({
+        label: 'Move to bin',
+        destructive: true,
+        confirm: moveToBinConfirm(game.title),
+        onSelect: () => moveToBin(game),
+      });
+    }
+    return actions;
+  };
 }
 
 /**
@@ -94,6 +125,7 @@ function GamesTable({
   const categories = useGameCategories();
   const { permissions } = useAdminSession();
   const bulk = useBulkGames();
+  const rowActions = useRowActions();
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
 
   const filters: DataTableFilter[] = [STATUS_FILTER, TYPE_FILTER];
@@ -166,6 +198,7 @@ function GamesTable({
 export function GamesScreen(): JSX.Element {
   const mayOrder = useCan('games.edit');
   const mayCreate = useCan('games.create');
+  const mayDelete = useCan('games.delete');
   const [ordering, setOrdering] = useState(false);
   // Gets focus when the row or the bulk bar that had it is gone.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -192,6 +225,14 @@ export function GamesScreen(): JSX.Element {
               >
                 {ordering ? <ArrowLeft aria-hidden="true" /> : <ListOrdered aria-hidden="true" />}
                 {ordering ? 'Back to the table' : 'Change the order'}
+              </Button>
+            ) : null}
+            {mayDelete && !ordering ? (
+              <Button asChild variant="soft">
+                <Link href={routes.gamesBin()}>
+                  <Trash2 aria-hidden="true" />
+                  Bin
+                </Link>
               </Button>
             ) : null}
             {mayCreate && !ordering ? <NewGameLink /> : null}

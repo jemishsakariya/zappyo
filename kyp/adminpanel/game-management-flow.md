@@ -465,8 +465,17 @@ publish it again later.", Archive is in the danger colour); on the games list th
 (P2-AD-09), and the row menu stays Open. The emergency switch sits with them: **Disable** ("Disable 'Car
 Racing' now?", the danger colour) and **Enable** ("Enable 'Car Racing' again?") each ask for a reason, which
 goes to the audit log; the header says "Disabled" beside the status. Scenario 11 checks that the public game
-resource answers `404` at once after Hide and Archive. Delete, Delete forever and Duplicate come with
-P2-AD-22.
+resource answers `404` at once after Hide and Archive.
+
+**Built (P2-AD-22).** The panel says **bin**, not Trash, as its other screens already do. **Move to bin** is in
+the games list's row menu and in the Publication tab's last section, **Copy or remove**: "Move 'Car Racing' to
+the bin?" — "It leaves the website at once. You can restore it from the bin." (button **Move to bin**). The
+toast "'Car Racing' moved to the bin" offers **Undo**, which restores it. The **Bin** (`/games/trash`, linked
+from the games list) lists the games in the bin with **Restore** and **Delete forever**: "Delete 'Car Racing'
+forever?" — "The game, every version of it and all their files are removed. This cannot be undone.", with the
+title typed to confirm. A game still uploading or processing a build is refused with the API's message in the
+dialog. A game in the bin opens read only in the editor, and its line has **Restore**. **Duplicate** (row
+menu and Publication tab) makes the `DRAFT` copy and opens it ("Copy created: 'Car Racing (copy)'").
 
 ## What the admin never has to do
 

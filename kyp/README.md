@@ -161,8 +161,10 @@ to build next. Code and `kyp` must always tell the same story.
 > checklist, each missing line linked to the tab that fixes it, and only the status changes the game's
 > status allows: Publish and Schedule (in the admin's time zone) stay off until every line is done, then
 > Cancel schedule, Send for review, Hide, Archive and the emergency Disable and Enable with a reason; a
-> publish the server refuses marks the missing lines (P2-AD-21). Duplicate, trash and restore come next
-> (P2-AD-22).
+> publish the server refuses marks the missing lines (P2-AD-21). A game is duplicated (the draft copy opens)
+> or moved to the bin from the games list's row menu or the Publication tab, with Undo in the toast; the Bin
+> (`/games/trash`) restores a game or deletes it forever once its title is typed, and a game in the bin opens
+> read only with Restore (P2-AD-22). The dashboard's game and build cards come next (P2-AD-23).
 
 ---
 

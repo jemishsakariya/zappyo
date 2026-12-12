@@ -19,6 +19,7 @@ import {
 } from '../api/games.queries';
 import { ACTION_DONE, statusLine, whenText, type StatusAction } from '../lib/publication';
 
+import { CopyAndBinActions } from './copy-and-bin-actions';
 import { useGameEditor } from './game-editor-shell';
 import { PublishChecklist } from './publish-checklist';
 import { StatusActions } from './status-actions';
@@ -136,6 +137,7 @@ export function GamePublicationTab(): JSX.Element {
         ) : null}
         <StatusActions game={game} isReady={check.data?.isReady === true} onRun={run} />
       </FormSection>
+      <CopyAndBinActions game={game} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import type { AdminGame } from '@zappyo/validation';
-import { ExternalLink, Lock } from 'lucide-react';
+import { ExternalLink, Lock, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, use, useMemo, type JSX, type ReactNode } from 'react';
@@ -9,6 +9,7 @@ import { createContext, use, useMemo, type JSX, type ReactNode } from 'react';
 import { Button, cn } from '@zappyo/ui';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
+import { toast } from '@/components/feedback/toast-store';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
 import { PageBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { PageHeader } from '@/components/layout/page-header';
@@ -18,7 +19,7 @@ import { useCan } from '@/hooks/use-can';
 import { isBuildPreviewPath, routes, type GameEditorTab } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
-import { useGame, usePublishCheck } from '../api/games.queries';
+import { useGame, usePublishCheck, useRestoreGame } from '../api/games.queries';
 import {
   EDITOR_TABS,
   firstTab,
@@ -27,6 +28,7 @@ import {
   tabOfPath,
   tabsMissingData,
 } from '../lib/editor-tabs';
+import { BIN_TOASTS, RESTORE_FAILED } from '../lib/game-bin';
 
 /** What every tab of the editor gets from the shell. */
 export type GameEditorValue = {
@@ -55,6 +57,31 @@ function readOnlyReason(game: AdminGame, mayEdit: boolean): string | null {
     return 'You can look at this game but not change it: that needs the Edit games permission.';
   }
   return null;
+}
+
+/** Restore, on the notice of a game in the bin, for an admin with `games.delete`. */
+function RestoreButton({ game }: { game: AdminGame }): JSX.Element {
+  const restore = useRestoreGame();
+  async function run(): Promise<void> {
+    try {
+      await restore.mutateAsync(game.id);
+      toast.success(BIN_TOASTS.restored(game.title));
+    } catch (error) {
+      toast.error(error, RESTORE_FAILED);
+    }
+  }
+  return (
+    <Button
+      variant="soft"
+      size="sm"
+      className="ml-auto"
+      disabled={restore.isPending}
+      onClick={() => void run()}
+    >
+      <RotateCcw aria-hidden="true" />
+      Restore
+    </Button>
+  );
 }
 
 /** The tab bar: one link per tab, the open one marked, a dot on tabs that miss what publishing needs. */
@@ -182,6 +209,7 @@ export function GameEditorShell({
 }): JSX.Element {
   const query = useGame(gameId);
   const mayEdit = useCan('games.edit');
+  const mayRestore = useCan('games.delete');
   const pathname = usePathname();
   const value = useMemo(
     () =>
@@ -232,7 +260,8 @@ export function GameEditorShell({
       {reason === null ? null : (
         <p className="flex items-center gap-2 rounded-md border border-line bg-surf2 px-4 py-3 text-body-sm">
           <Lock aria-hidden="true" className="size-4 shrink-0 text-mute" />
-          {reason}
+          <span>{reason}</span>
+          {game.deletedAt !== null && mayRestore ? <RestoreButton game={game} /> : null}
         </p>
       )}
       <EditorTabBar game={game} />

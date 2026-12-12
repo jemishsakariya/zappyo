@@ -60,6 +60,9 @@ const GAME_CREATORS: readonly RoleKey[] = [
   'submission-reviewer',
 ];
 
+/** The roles with `games.delete` (P2-AD-22). */
+const GAME_DELETERS: readonly RoleKey[] = ['super-admin', 'administrator', 'game-manager'];
+
 /** The roles with `tags.manage` (P2-AD-08): the same as the category managers. */
 const TAG_MANAGERS: readonly RoleKey[] = CATEGORY_MANAGERS;
 
@@ -86,6 +89,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/tags', allowed: TAG_MANAGERS },
   { route: '/games', allowed: GAME_VIEWERS },
   { route: '/games/new', allowed: GAME_CREATORS },
+  { route: '/games/trash', allowed: GAME_DELETERS },
   // The editor's tabs (P2-AD-11): a game that does not exist still shows the editor's not-found heading.
   { route: `/games/${UNKNOWN_ID}/basic`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/media`, allowed: GAME_VIEWERS },
