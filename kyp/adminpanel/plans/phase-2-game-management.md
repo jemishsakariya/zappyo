@@ -1497,7 +1497,7 @@ it — all without touching code. Categories, tags and the media library are man
     (9 of 9), and the full Chromium suite passes (177). Mutation: 23 changes; 22 caught at first, and
     the one that lived ("1 games") now has a test, so 23 of 23.
 
-- [ ] **P2-AD-25 — Bulk Set category**
+- [x] **P2-AD-25 — Bulk Set category** — Built (2026-12-12)
   - **Do:** Add **Set category** (`games.edit`) to the game table's bulk bar: a dialog with the category
     choice (each category by its path, `categoryPathOptions` and `useCategoryTreeChoices` from
     `components/pickers/`) and a line saying the category becomes each game's primary category and is
@@ -1514,6 +1514,38 @@ it — all without touching code. Categories, tags and the media library are man
     to a new category, their category column changing.
   - **Note (P2-AD-12):** added because the game table's bulk bar (P2-AD-09) can only confirm, not ask for
     a value, and the Basic tab did not need it.
+  - **Plan change (built):** the dialog is the panel's confirm dialog with the category select inside, so
+    it has the same Cancel, busy state and failure line as every other question; a request that fails as a
+    whole (`503`, a category deleted meanwhile) keeps its reason in the dialog. The `DataTable` change is
+    small: a bulk action without `confirm` already ran at once, so Set category opens its dialog from
+    `onAction` and resolves when the dialog closes; resolving `false` (Cancel) keeps the rows selected,
+    anything else unselects them as before. The words are "2 games put in Action / Shooter" and "These games
+    were not put in Action / Shooter:".
+  - **Built (2026-12-12):** `SetCategoryDialog` (`features/games/components/set-category-dialog.tsx`):
+    "Set the category of 2 games", the line about the primary category, a **Category** select with every
+    category by its path (`useCategoryTreeChoices`, `categoryPathOptions`; a loading shape, or Try again if
+    the tree fails), and **Set category**, off until a category is chosen; it sends `POST /games/bulk` with
+    `{ action: 'SET_CATEGORY', gameIds, categoryId }`. In `games-screen.tsx` the action is in the bulk bar
+    only with `games.edit`; the outcome goes to the same toast or `BulkResultsDialog` as the other actions
+    (`showOutcome`). `lib/bulk-actions.ts`: `BulkOutcomeSpec` (only the words an outcome needs),
+    `SET_CATEGORY_LABEL` and `setCategoryOutcomeSpec`. `DataTable`: `BulkAction.onAction` may resolve
+    `false` to keep the selection. Also fixed: the build upload test "tries again now and then…"
+    (P2-AD-16) checked the retry timer right after the message showed, while the timer starts in an effect
+    a moment later; it now waits for it (it failed once in CI on the P2-AD-23 commit, like the leave-guard
+    test fixed with P2-AD-22).
+  - **Tests (built):** component `games-screen.test.tsx` 5 more (29): Set category only with `games.edit`
+    and not in the danger colour; the dialog's line, the categories by path, and Set category off and
+    sending nothing until one is chosen; the body sent, the toast, the selection cleared and focus on the
+    heading; a refused game listed with the API's reason; a failed request's reason in the dialog, then
+    Cancel keeping the game chosen and focus back on Set category. `data-table.test.tsx` 1 more (18): an
+    action resolving `false` keeps the rows selected, then a done one clears them. All admin unit and
+    component tests pass (1208 in 147 files) and `pnpm check` passes. Browser `games.spec.ts` 1 more (4): three
+    games chosen, one moved to the bin through the API meanwhile, Set category off until a category is
+    chosen, axe on the dialog, then "2 of 3 games put in …" listing the game in the bin, focus back on the
+    heading, and the new category in the two games' category column; Chromium 4 of 4, Firefox and WebKit 8
+    of 8, and the full Chromium suite passes (178). Mutation: 15 changes; 14 caught; the one that
+    lived (focus moved to the heading after a set) was code the `DataTable` already does when the bulk bar
+    goes, so it was removed: 14 of 14.
 
 ### Settings
 
@@ -1686,3 +1718,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-BE-29: note added to P2-AD-22 (the Delete forever endpoint and its refusals). |
 | 2026-12-12 | P2-AD-22 built: Duplicate (opens the copy) and Move to bin (asked first, Undo in the toast) in the games list's row menu and the Publication tab's Copy or remove section; the Bin at `/games/trash` with Restore and Delete forever (title typed); Restore in the editor's read-only line (plan change: the panel's word is bin). The flaky build-upload leave-guard test now waits for the guard. |
 | 2026-12-12 | P2-AD-23 built: the Games and builds section on `/` for `dashboard.view` (games by status linked to the filtered list, builds in progress and failed, the latest builds linked to their pages and hidden without `games.view`), with loading, failure and empty states (plan change: a recent build links to its own page). |
+| 2026-12-12 | P2-AD-25 built: Set category in the game table's bulk bar (`games.edit`) with its own dialog (the categories by path, off until one is chosen), the toast or the results dialog for refused games; a `DataTable` bulk action may resolve `false` to keep the selection (plan change: the dialog is the confirm dialog with the select inside). |

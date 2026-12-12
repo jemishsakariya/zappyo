@@ -324,6 +324,34 @@ describe('selection and the bulk bar', () => {
     });
   });
 
+  it('keeps the rows chosen when an action of its own says nothing was done', async () => {
+    const answers = [false, undefined];
+    const choose = vi.fn(() => Promise.resolve(answers.shift()));
+    const user = renderScreen('/games', {
+      bulkActions: [{ label: 'Set group', onAction: choose }],
+    });
+    await rowsShown();
+    await user.click(screen.getByRole('checkbox', { name: 'Select Game 02' }));
+    const bar = screen.getByRole('region', { name: 'Bulk actions' });
+
+    // No confirm: the action runs at once, here answering that it was cancelled.
+    await user.click(within(bar).getByRole('button', { name: 'Set group' }));
+    expect(choose).toHaveBeenCalledWith([GAMES[1]]);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => {
+      expect(choose).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole('region', { name: 'Bulk actions' }).textContent).toContain(
+      '1 selected',
+    );
+
+    // Done this time: the rows are unselected.
+    await user.click(within(bar).getByRole('button', { name: 'Set group' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+    });
+  });
+
   it('selects every row of the page at once, and forgets the selection on another page', async () => {
     const user = renderScreen('/games', { bulkActions: [{ label: 'Publish', onAction: vi.fn() }] });
     await rowsShown();

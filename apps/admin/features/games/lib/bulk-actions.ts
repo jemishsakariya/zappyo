@@ -4,7 +4,7 @@ import type { ConfirmSpec } from '@/components/data-table';
 
 import { bulkFailureText, gamesText } from './game-labels';
 
-/** The bulk actions of the game table (P2-AD-09); setting the category comes with its own picker later. */
+/** The bulk actions of the game table that only ask first (P2-AD-09); Set category has its own dialog. */
 export type GameBulkAction = 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE' | 'DELETE';
 
 export type GameBulkActionSpec = {
@@ -78,8 +78,19 @@ export const GAME_BULK_ACTIONS: readonly GameBulkActionSpec[] = [
 /** One game a bulk action refused, and why. */
 export type BulkFailure = { gameId: string; title: string; reason: string };
 
+/** What a bulk action did, in words: "published" for "3 games published". */
+export type BulkOutcomeSpec = Pick<GameBulkActionSpec, 'done'>;
+
+/** Set category (P2-AD-25, `games.edit`): the API checks `games.edit` for each game. */
+export const SET_CATEGORY_LABEL = 'Set category';
+
+/** "put in Action / Shooter": "3 games put in Action / Shooter". */
+export function setCategoryOutcomeSpec(categoryPath: string): BulkOutcomeSpec {
+  return { done: `put in ${categoryPath}` };
+}
+
 export type BulkOutcome = {
-  spec: GameBulkActionSpec;
+  spec: BulkOutcomeSpec;
   /** How many games the action was run on. */
   total: number;
   succeeded: number;
@@ -88,7 +99,7 @@ export type BulkOutcome = {
 
 /** Counts the games done and names each refused one, with its reason. */
 export function bulkOutcome(
-  spec: GameBulkActionSpec,
+  spec: BulkOutcomeSpec,
   games: readonly AdminGameListItem[],
   results: readonly BulkGameResult[],
 ): BulkOutcome {

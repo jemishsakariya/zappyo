@@ -58,7 +58,8 @@ apps/admin/
 │   ├── games/                      The game table, create form, editor shell and tabs; the Publication tab
 │   │                               (P2-AD-21: publish-checklist, status-actions, schedule-dialog,
 │   │                               lib/publication.ts); duplicate and the bin (P2-AD-22: games-bin-screen,
-│   │                               copy-and-bin-actions, hooks/use-move-to-bin.ts, lib/game-bin.ts)
+│   │                               copy-and-bin-actions, hooks/use-move-to-bin.ts, lib/game-bin.ts); bulk
+│   │                               Set category (P2-AD-25: set-category-dialog)
 │   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)
 │   │                               and private preview (P2-AD-19: BuildPreview, GamePreviewFrame);
 │   │                               activate, roll back, delete (P2-AD-20: lib/build-actions.ts)

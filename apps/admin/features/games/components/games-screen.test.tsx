@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type {
   AdminCategory,
   AdminGame,
@@ -11,6 +11,7 @@ import type {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { currentToasts, toast } from '@/components/feedback/toast-store';
+import type * as Catalogue from '@/components/pickers/catalogue';
 import type { ListResult } from '@/services/api-client';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
@@ -38,6 +39,12 @@ const api = vi.hoisted(() => ({
   restoreGame: vi.fn<(gameId: string) => Promise<AdminGame>>(),
 }));
 vi.mock('../api/games.api', () => api);
+
+const catalogue = vi.hoisted(() => ({ readCategoryTree: vi.fn<() => Promise<AdminCategory[]>>() }));
+vi.mock('@/components/pickers/catalogue', async (importOriginal) => ({
+  ...(await importOriginal<typeof Catalogue>()),
+  readCategoryTree: catalogue.readCategoryTree,
+}));
 
 const RACING_ID = RACING_CATEGORY_ID;
 const KARTS_ID = '01900000-0000-7000-8000-0000000000a2';
@@ -95,10 +102,12 @@ beforeEach(() => {
   }
   stored = sampleGames();
   api.listGames.mockImplementation((params) => Promise.resolve(gamePage(stored, params)));
-  api.listGameCategories.mockResolvedValue([
+  const tree = [
     sampleCategory({ id: RACING_ID, name: 'Racing' }),
     sampleCategory({ id: KARTS_ID, name: 'Karts', parentId: RACING_ID, depth: 2 }),
-  ]);
+  ];
+  api.listGameCategories.mockResolvedValue(tree);
+  catalogue.readCategoryTree.mockReset().mockResolvedValue(tree);
 });
 
 describe('the game table', () => {
@@ -491,6 +500,130 @@ describe('bulk actions', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Games' }));
     });
+  });
+});
+
+describe('Set category', () => {
+  /** Chooses games, opens Set category and returns its dialog. */
+  async function openSetCategory(
+    user: ReturnType<typeof renderInPanel>,
+    titles: readonly string[],
+  ): Promise<HTMLElement> {
+    const bar = await select(user, titles);
+    await user.click(within(bar).getByRole('button', { name: 'Set category' }));
+    return screen.findByRole('alertdialog', {
+      name: `Set the category of ${titles.length === 1 ? '1 game' : `${titles.length} games`}`,
+    });
+  }
+
+  it('is offered only to an admin who may edit games', async () => {
+    let user = renderScreen(['games.view', 'games.publish']);
+    let bar = await select(user, ['Car Racing']);
+    expect(within(bar).queryByRole('button', { name: 'Set category' })).toBeNull();
+    cleanup();
+    user = renderScreen(['games.view', 'games.edit']);
+    bar = await select(user, ['Car Racing']);
+    expect(within(bar).getByRole('button', { name: 'Set category' }).className).not.toContain(
+      'bg-danger',
+    );
+  });
+
+  it('says what it does, and needs a category before it sends', async () => {
+    const user = renderScreen();
+    const dialog = await openSetCategory(user, ['Car Racing', 'Space Run']);
+    expect(dialog.textContent).toContain(
+      "The category becomes each game's primary category and is added to its categories.",
+    );
+    const choice = await within(dialog).findByRole('combobox', { name: 'Category' });
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Choose a category…', 'Racing', 'Racing / Karts']);
+    const send = within(dialog).getByRole('button', { name: 'Set category' });
+    expect(send.hasAttribute('disabled')).toBe(true);
+    await user.click(send);
+    expect(api.runBulkGames).not.toHaveBeenCalled();
+  });
+
+  it('sends the chosen category for the chosen games and says how many were done', async () => {
+    api.runBulkGames.mockImplementation((body) => Promise.resolve(body.gameIds.map(ok)));
+    const user = renderScreen();
+    const dialog = await openSetCategory(user, ['Car Racing', 'Space Run']);
+    await user.selectOptions(
+      await within(dialog).findByRole('combobox', { name: 'Category' }),
+      'Racing / Karts',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Set category' }));
+
+    await waitFor(() => {
+      expect(successToasts()).toEqual(['2 games put in Racing / Karts']);
+    });
+    expect(api.runBulkGames).toHaveBeenCalledWith({
+      action: 'SET_CATEGORY',
+      gameIds: ['car-racing', 'space-run'],
+      categoryId: KARTS_ID,
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // The games are no longer chosen, and focus goes to the page heading.
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+    });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Games' }));
+  });
+
+  it('lists a game the API refused, with its reason', async () => {
+    api.runBulkGames.mockResolvedValue([
+      ok('car-racing'),
+      {
+        gameId: 'space-run',
+        isSuccess: false,
+        error: {
+          code: 'BUSINESS_RULE_FAILED',
+          message: 'This game already has 5 categories. Remove one first.',
+        },
+      },
+    ]);
+    const user = renderScreen();
+    const dialog = await openSetCategory(user, ['Car Racing', 'Space Run']);
+    await user.selectOptions(
+      await within(dialog).findByRole('combobox', { name: 'Category' }),
+      'Racing',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Set category' }));
+
+    const results = await screen.findByRole('dialog', { name: '1 of 2 games put in Racing' });
+    expect(within(results).getByText('These games were not put in Racing:')).toBeDefined();
+    expect(
+      within(within(results).getByRole('list', { name: 'Games not changed' })).getByRole('listitem')
+        .textContent,
+    ).toBe('Space RunThis game already has 5 categories. Remove one first.');
+    expect(successToasts()).toEqual([]);
+  });
+
+  it('keeps the reason in the dialog when the request fails, and keeps the games chosen on Cancel', async () => {
+    api.runBulkGames.mockRejectedValue(
+      apiError(503, 'SERVICE_UNAVAILABLE', 'The games could not be changed right now.'),
+    );
+    const user = renderScreen();
+    const dialog = await openSetCategory(user, ['Car Racing']);
+    await user.selectOptions(
+      await within(dialog).findByRole('combobox', { name: 'Category' }),
+      'Racing',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Set category' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'The games could not be changed right now.',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+    const bar = screen.getByRole('region', { name: 'Bulk actions' });
+    expect(bar.textContent).toContain('1 selected');
+    expect(document.activeElement).toBe(within(bar).getByRole('button', { name: 'Set category' }));
+    expect(successToasts()).toEqual([]);
   });
 });
 

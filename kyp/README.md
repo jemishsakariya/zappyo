@@ -166,7 +166,9 @@ to build next. Code and `kyp` must always tell the same story.
 > (`/games/trash`) restores a game or deletes it forever once its title is typed, and a game in the bin opens
 > read only with Restore (P2-AD-22). The dashboard shows admins with `dashboard.view` the games by status, each
 > number opening the games list filtered by it, the builds in progress and failed, and the latest builds, each
-> opening its build page (P2-AD-23). Bulk Set category comes next (P2-AD-25).
+> opening its build page (P2-AD-23). Several games are put in a category at once from the game table's bulk
+> bar, each refused game listed with its reason (P2-AD-25). The Phase 2 end-to-end suite comes next
+> (P2-AD-24).
 
 ---
 

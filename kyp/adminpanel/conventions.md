@@ -62,7 +62,9 @@ Rules:
    its place in the phone card (`title`, `status`, `field`, `hidden`).
 6. **Row actions** sit in a menu at the end of the row. The most common action is also the row click (open
    the editor).
-7. **Bulk actions** appear in a bar when rows are selected. Selection covers the current page only.
+7. **Bulk actions** appear in a bar when rows are selected. Selection covers the current page only. An
+   action asks first (`confirm`) or opens a dialog of its own for a value it needs (the games list's Set
+   category); such an action resolves `false` when its dialog is cancelled, and the rows stay selected.
 8. Every list has the four states: skeleton rows while loading, the table, an empty state (different text
    for "nothing yet" and "no results for these filters"), and an error state with a Retry button.
 

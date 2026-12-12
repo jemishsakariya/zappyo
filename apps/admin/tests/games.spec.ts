@@ -4,6 +4,9 @@
  * lives in the URL, so opening a game and pressing Back returns the same filtered page; a bulk publish of
  * games that are not ready lists each one with what it is missing. axe passes on the filtered table and on
  * the results dialog.
+ *
+ * P2-AD-25: Set category puts the chosen games in a new category, which their category column then shows;
+ * a game moved to the bin meanwhile is listed with the API's reason.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -11,9 +14,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
-import { createTestCategory, deleteTestCategories } from './support/categories';
+import { createTestCategory, csrfToken, deleteTestCategories } from './support/categories';
 import { createTestGame, deleteTestGames } from './support/games';
 import { waitForHydration } from './support/hydration';
+import { ADMIN_TEST_ORIGIN } from './support/test-servers';
 
 function suffix(): string {
   return randomBytes(3).toString('hex');
@@ -109,4 +113,52 @@ test('the filtered table passes axe', async ({ page }) => {
   await expect(page).toHaveURL(/status=DRAFT/);
   await expect(table(page).getByRole('link', { name: `Axe game ${id}` })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('Set category puts the chosen games in a category, and lists a game the API refused', async ({
+  page,
+}) => {
+  const id = suffix();
+  const old = await createTestCategory(page, { name: `Old category ${id}` });
+  await createTestCategory(page, { name: `New category ${id}` });
+  await createTestGame(page, `Sorted one ${id}`, [old.id]);
+  await createTestGame(page, `Sorted two ${id}`, []);
+  const gone = await createTestGame(page, `Sorted gone ${id}`, []);
+
+  await openGames(page, id);
+  for (const title of [`Sorted one ${id}`, `Sorted two ${id}`, `Sorted gone ${id}`]) {
+    await page.getByRole('checkbox', { name: `Select ${title}` }).check();
+  }
+  // Another admin moves one of the chosen games to the bin meanwhile.
+  const binned = await page.request.delete(`/api/v1/admin/games/${gone.id}`, {
+    headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) },
+  });
+  expect(binned.status()).toBe(204);
+
+  const bar = page.getByRole('region', { name: 'Bulk actions' });
+  await bar.getByRole('button', { name: 'Set category' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Set the category of 3 games' });
+  const send = dialog.getByRole('button', { name: 'Set category' });
+  await expect(send).toBeDisabled();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await dialog
+    .getByRole('combobox', { name: 'Category' })
+    .selectOption({ label: `New category ${id}` });
+  await send.click();
+
+  const results = page.getByRole('dialog', { name: `2 of 3 games put in New category ${id}` });
+  await expect(results).toBeVisible();
+  const refused = results.getByRole('list', { name: 'Games not changed' }).getByRole('listitem');
+  await expect(refused).toHaveCount(1);
+  await expect(refused).toContainText(`Sorted gone ${id}`);
+  await results.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Games' })).toBeFocused();
+
+  // The category column shows the new primary category; the game in the bin has left the table.
+  for (const title of [`Sorted one ${id}`, `Sorted two ${id}`]) {
+    await expect(table(page).getByRole('row').filter({ hasText: title })).toContainText(
+      `New category ${id}`,
+    );
+  }
+  await expect(table(page).getByRole('link', { name: `Sorted gone ${id}` })).toHaveCount(0);
 });

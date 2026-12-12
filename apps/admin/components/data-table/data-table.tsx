@@ -203,8 +203,10 @@ export function DataTable<Row extends RowData>({
     ask(
       action.confirm?.(chosen),
       async () => {
-        await action.onAction(chosen);
-        setSelection({ key: pageKey, ids: {} });
+        const done = await action.onAction(chosen);
+        if (done !== false) {
+          setSelection({ key: pageKey, ids: {} });
+        }
       },
       trigger,
     );

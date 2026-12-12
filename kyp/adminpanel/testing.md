@@ -43,7 +43,7 @@ They render one building block or screen and act like a user.
 
 | What | Examples of behaviours to test |
 |---|---|
-| `DataTable` | Shows skeleton, rows, empty and error states; sorting and paging update the URL; bulk bar appears on selection |
+| `DataTable` | Shows skeleton, rows, empty and error states; sorting and paging update the URL; bulk bar appears on selection; an action with a dialog of its own that is cancelled keeps the selection |
 | Form building blocks | Field errors show next to the field; Save is disabled until dirty; server validation errors land on the right fields |
 | Unsaved-changes guard | Leaving a dirty form asks first; a clean form does not |
 | Stale-update dialog | A `409 STALE_UPDATE` opens the dialog and never overwrites silently |

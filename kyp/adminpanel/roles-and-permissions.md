@@ -31,7 +31,7 @@ permission again on the server.
 | `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2: games by status, builds, and the latest builds with `games.view` too, P2-AD-23; the welcome page itself opens for every signed-in admin, as sign-in lands there) | — |
 | `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
 | `games.create` | — | `/games/new` | New game, Duplicate (row menu and Publication tab, P2-AD-22), Convert submission to draft (with `submissions.review`) |
-| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; Send for review (P2-AD-21, the API's rule); SEO tab save (also allowed by `seo.manage`) |
+| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); SEO tab save (also allowed by `seo.manage`) |
 | `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
 | `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, featured toggle, homepage placement, "Hide game" in the reports inbox, bulk publish and hide |
 | `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
@@ -75,7 +75,8 @@ Notes:
   in the API): the Basic tab's tag input searches it. A viewer sees a game's tags from the game itself and
   makes no tag request. Every other tag route still needs `tags.manage` (P2-AD-12).
 - The game table's **bulk actions** show only those the admin may do: publish, hide and archive with
-  `games.publish`, delete with `games.delete`; **Change the order** needs `games.edit` (P2-AD-09).
+  `games.publish`, delete with `games.delete`, **Set category** with `games.edit` (P2-AD-25); **Change the
+  order** needs `games.edit` (P2-AD-09).
 - The **Publication tab** opens with `games.view` and shows the checklist to every viewer. Its actions show
   only with their permission: Send for review with `games.edit`, every other status change and the
   disable switch with `games.publish`; with neither, the tab says so (P2-AD-21).

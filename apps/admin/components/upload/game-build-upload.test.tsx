@@ -461,15 +461,17 @@ describe('GameBuildUpload', () => {
     await startZip(user);
     send.fail(new ConnectionLostError(SESSION_ID));
     await screen.findByText(/The connection dropped/);
+    // The retry timer starts in an effect, a moment after the screen shows the message: wait for it.
+    await waitFor(() => {
+      expect(every).toHaveBeenCalledWith(expect.any(Function), RECONNECT_EVERY_MS);
+    });
+    expect(RECONNECT_EVERY_MS).toBe(10_000);
 
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => {
       vi.advanceTimersByTime(RECONNECT_EVERY_MS);
     });
     expect(api.resumeBuild).not.toHaveBeenCalled();
-
-    expect(every).toHaveBeenCalledWith(expect.any(Function), RECONNECT_EVERY_MS);
-    expect(RECONNECT_EVERY_MS).toBe(10_000);
 
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     const again = pendingResume();

@@ -63,7 +63,12 @@ export type RowAction = {
 /** One button of the bulk bar, for the selected rows of the current page. */
 export type BulkAction<Row> = {
   label: string;
-  onAction: (rows: readonly Row[]) => Promise<void> | void;
+  /**
+   * Runs the action on the chosen rows, which are then unselected. An action that asks for a value in a
+   * dialog of its own resolves once that dialog closes, with `false` when it was cancelled: the rows stay
+   * selected then.
+   */
+  onAction: (rows: readonly Row[]) => Promise<boolean | void> | boolean | void;
   destructive?: boolean;
   confirm?: (rows: readonly Row[]) => ConfirmSpec;
 };

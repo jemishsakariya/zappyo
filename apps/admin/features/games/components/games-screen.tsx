@@ -32,11 +32,18 @@ import { routes } from '@/lib/routes';
 
 import { useBulkGames, useDuplicateGame, useGameCategories, useGames } from '../api/games.queries';
 import { useMoveToBin } from '../hooks/use-move-to-bin';
-import { GAME_BULK_ACTIONS, bulkOutcome, outcomeText, type BulkOutcome } from '../lib/bulk-actions';
+import {
+  GAME_BULK_ACTIONS,
+  SET_CATEGORY_LABEL,
+  bulkOutcome,
+  outcomeText,
+  type BulkOutcome,
+} from '../lib/bulk-actions';
 import { BIN_TOASTS, moveToBinConfirm } from '../lib/game-bin';
 import { GAME_TYPE_LABELS } from '../lib/game-labels';
 import { BulkResultsDialog } from './bulk-results-dialog';
 import { GameOrderEditor } from './game-order-editor';
+import { SetCategoryDialog } from './set-category-dialog';
 import { GAME_COLUMNS } from './games.columns';
 
 const STATUS_FILTER: DataTableFilter = {
@@ -61,6 +68,13 @@ const BUILD_FILTER: DataTableFilter = {
     value: status,
     label: STATUS_LOOKS.build[status].label,
   })),
+};
+
+/** Set category, open: the games chosen and what to do once its dialog closes. */
+type CategoryRequest = {
+  games: readonly AdminGameListItem[];
+  trigger: HTMLElement | null;
+  finish: (outcome: BulkOutcome | null) => void;
 };
 
 /** The link to the create form, in the page header and in the empty state. */
@@ -127,6 +141,16 @@ function GamesTable({
   const bulk = useBulkGames();
   const rowActions = useRowActions();
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
+  const [categoryRequest, setCategoryRequest] = useState<CategoryRequest | null>(null);
+
+  /** All done is a toast; a refused game opens the results dialog with its reason. */
+  function showOutcome(done: BulkOutcome): void {
+    if (done.failures.length === 0) {
+      toast.success(outcomeText(done));
+    } else {
+      setOutcome(done);
+    }
+  }
 
   const filters: DataTableFilter[] = [STATUS_FILTER, TYPE_FILTER];
   if (categories.isSuccess) {
@@ -149,14 +173,30 @@ function GamesTable({
         action: spec.action,
         gameIds: rows.map((game) => game.id),
       });
-      const done = bulkOutcome(spec, rows, results);
-      if (done.failures.length === 0) {
-        toast.success(outcomeText(done));
-      } else {
-        setOutcome(done);
-      }
+      showOutcome(bulkOutcome(spec, rows, results));
     },
   }));
+  if (can(permissions, 'games.edit')) {
+    bulkActions.push({
+      label: SET_CATEGORY_LABEL,
+      onAction: (rows) =>
+        new Promise<boolean>((resolve) => {
+          const trigger =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setCategoryRequest({
+            games: rows,
+            trigger,
+            finish: (done) => {
+              setCategoryRequest(null);
+              if (done !== null) {
+                showOutcome(done);
+              }
+              resolve(done !== null);
+            },
+          });
+        }),
+    });
+  }
 
   return (
     <>
@@ -178,6 +218,14 @@ function GamesTable({
         emptyHint="Games you create appear here, with their builds and where each one stands."
         emptyAction={mayCreate ? <NewGameLink size="lg" /> : undefined}
       />
+      {categoryRequest === null ? null : (
+        <SetCategoryDialog
+          games={categoryRequest.games}
+          trigger={categoryRequest.trigger}
+          focusAfter={headingRef}
+          onFinish={categoryRequest.finish}
+        />
+      )}
       {outcome === null ? null : (
         <BulkResultsDialog
           outcome={outcome}
