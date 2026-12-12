@@ -190,6 +190,17 @@ function chosenTags(): string[] {
         .map((item) => item.textContent ?? '');
 }
 
+/** Replaces a box's text in one paste, as typing every key of a long form is slow on a busy machine. */
+async function fill(
+  user: ReturnType<typeof renderInPanel>,
+  box: HTMLElement,
+  text: string,
+): Promise<void> {
+  await user.clear(box);
+  await user.click(box);
+  await user.paste(text);
+}
+
 async function openForm(): Promise<HTMLElement> {
   return screen.findByRole('form', { name: 'Basic' });
 }
@@ -277,26 +288,21 @@ describe('the Basic tab', () => {
     await user.type(input('Title (required)'), 'Kart Racing');
     // The slug was made from the title, so it follows it.
     expect(input('Slug (required)').value).toBe('kart-racing');
-    await user.clear(input('Short description'));
-    await user.type(input('Short description'), 'Race the karts.');
-    await user.clear(input('Long description'));
-    await user.type(input('Long description'), '<p>Five tracks.</p>');
+    await fill(user, input('Short description'), 'Race the karts.');
+    await fill(user, input('Long description'), '<p>Five tracks.</p>');
     await user.selectOptions(await screen.findByLabelText('Add a category'), ID.karts);
     await user.click(screen.getByRole('radio', { name: 'Racing / Karts' }));
     await user.click(screen.getByRole('button', { name: 'Remove Fast' }));
     await user.type(screen.getByLabelText('Find a tag to add'), 'car');
     await user.click(await screen.findByRole('button', { name: 'Add Cars' }));
-    await user.clear(input('Developer'));
-    await user.type(input('Developer'), 'Kart Studio');
+    await fill(user, input('Developer'), 'Kart Studio');
     await user.clear(input("Developer's website"));
     await user.clear(input('Publisher'));
-    await user.clear(input('Release date'));
-    await user.type(input('Release date'), '2026-12-24');
+    await fill(user, input('Release date'), '2026-12-24');
     await user.clear(input('Language (required)'));
     await user.type(input('Language (required)'), ' pt-BR ');
     await user.selectOptions(select('Age classification (required)'), 'CHILD_DIRECTED');
-    await user.clear(input('Licensing information'));
-    await user.type(input('Licensing information'), 'Ours.');
+    await fill(user, input('Licensing information'), 'Ours.');
     await user.click(checkbox('We have the right to distribute this game'));
     api.getGame.mockResolvedValue(saved);
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -334,15 +340,31 @@ describe('the Basic tab', () => {
     // The game table shows the change the next time it is opened.
     expect(client.getQueryState(LIST_KEY)?.isInvalidated).toBe(true);
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    // It fills in every field of the tab: on a busy CI machine that takes several seconds.
+  }, 15_000);
 
-    // The next save is made from the saved version.
-    await user.type(input('Publisher'), 'Kart Co');
+  it('makes the next save from the version it saved', async () => {
+    api.updateGame.mockImplementation((_gameId, body) =>
+      Promise.resolve({
+        ...FILLED,
+        publisher: body.publisher ?? FILLED.publisher,
+        updatedAt: '2026-12-02T10:00:00.000Z',
+      }),
+    );
+    const user = renderTab();
+    await openForm();
+    await user.type(input('Publisher'), ' Games');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Game saved')).toBeDefined();
+    expect(api.updateGame.mock.lastCall?.[1].updatedAt).toBe('2026-12-01T10:00:00.000Z');
+
+    await user.type(input('Publisher'), ' Co');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(api.updateGame).toHaveBeenCalledTimes(2);
     });
     expect(api.updateGame.mock.lastCall?.[1]).toMatchObject({
-      publisher: 'Kart Co',
+      publisher: 'Bolt Games Co',
       updatedAt: '2026-12-02T10:00:00.000Z',
     });
   });

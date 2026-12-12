@@ -751,9 +751,10 @@ it — all without touching code. Categories, tags and the media library are man
     can tag games; the `SlugField` warning says the old address stops working until redirects exist (note
     added to P4-AD-04); the game table's bulk Set category needs a choice the bulk bar cannot show yet, so
     it is a step of its own (P2-AD-25).
-  - **Tests (built):** component — `game-basic-form.test.tsx` (12): every field shown; every field saved
-    with the exact body, then the form, the header (from the cache) and the warning dots following, the
-    game lists marked out of date, and the next save made from the saved `updatedAt`; an http website and
+  - **Tests (built):** component — `game-basic-form.test.tsx` (13): every field shown; every field saved
+    with the exact body, then the form, the header (from the cache) and the warning dots following, and
+    the game lists marked out of date (this one fills the whole tab, so it has 15 s, not 5: on CI it ran
+    past 5 s once); the next save made from the saved `updatedAt`; an http website and
     a broken language refused; categories with no primary refused until one is chosen; the slug warning
     on a published game only while the slug differs, never on a draft; `SLUG_TAKEN` on the slug field; the
     stale dialog on `409` listing the categories by path and the tags by name, Load the latest version
@@ -768,7 +769,7 @@ it — all without touching code. Categories, tags and the media library are man
     error; full; read only with no request; the hint. `catalogue.test.ts` (3), `field-message.test.tsx`
     (2), the page (2), and one each in `app-form.test.tsx` (read only), `form-helpers.test.ts` and
     `games.api.test.ts` (`updateGame`); `editor-tabs.test.ts`, `[gameId]/page.test.tsx` and the shell test
-    updated for Basic first. Admin unit tests 697 → 737; `pnpm check` 55 of 55. API: the tags integration
+    updated for Basic first. Admin unit tests 697 → 738; `pnpm check` 55 of 55. API: the tags integration
     test for `games.edit` (9 of 9). Browser — `tests/game-basic.spec.ts` (4): every field saved and the
     same after a reload (checked through the API too), the published slug warning, the stale dialog after
     a change made through the API, read only for an analytics viewer; axe on each. Three browsers ×3:
@@ -776,7 +777,7 @@ it — all without touching code. Categories, tags and the media library are man
     updated: editor, games and create specs 30 of 30 in three browsers; full Chromium suite 142 of 142.
     Mutation: 75 of 75 killed, after four tests added for the first survivors (the schema's primary rule,
     a game with no release date, `messageIdOf` with no hint, and `staleTime: 0` with a fresh cache).
-    Shuffled runs of the touched tests 171 of 171, three times.
+    Shuffled runs of the touched tests 172 of 172, three times.
 
 - [ ] **P2-AD-13 — Media tab**
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
