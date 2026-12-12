@@ -1,30 +1,58 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { AdminBuild, AdminBuildSummary } from '@zappyo/validation';
+import type { AdminBuild, AdminBuildSummary, PaginationQuery } from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
 
-import { BUILD_POLL_MS, isFinalStatus } from '../lib/build-status';
+import { BUILD_POLL_MS, HISTORY_POLL_MS, isFinalStatus } from '../lib/build-status';
 
 import { cancelBuild, getBuild, listBuilds, retryBuild, updateBuild } from './builds.api';
 
 /** Cache keys of the builds (kyp/adminpanel/conventions.md section 1). */
 export const buildKeys = {
   all: ['builds'] as const,
-  list: (gameId: string) => [...buildKeys.all, 'list', gameId] as const,
+  /** Every page of one game's history; with `params`, one page. */
+  list: (gameId: string, params?: PaginationQuery): readonly unknown[] =>
+    params === undefined
+      ? ([...buildKeys.all, 'list', gameId] as const)
+      : ([...buildKeys.all, 'list', gameId, params] as const),
   detail: (gameId: string, buildId: string) =>
     [...buildKeys.all, 'detail', gameId, buildId] as const,
 };
 
-export function useBuilds(gameId: string): UseQueryResult<ListResult<AdminBuildSummary>> {
+/** The newest build, which the status panel follows. */
+const NEWEST: PaginationQuery = { page: 1, pageSize: 1 };
+
+export function useNewestBuild(gameId: string): UseQueryResult<AdminBuildSummary | null> {
   return useQuery({
-    queryKey: buildKeys.list(gameId),
-    queryFn: ({ signal }) => listBuilds(gameId, signal),
+    queryKey: buildKeys.list(gameId, NEWEST),
+    queryFn: ({ signal }) => listBuilds(gameId, NEWEST, signal),
+    select: (page) => page.data[0] ?? null,
+  });
+}
+
+/**
+ * One page of the version history. While a build on it is still on its way, the page is read again every
+ * few seconds, so its status changes without a refresh.
+ */
+export function useBuildHistory(
+  gameId: string,
+  params: PaginationQuery,
+): UseQueryResult<ListResult<AdminBuildSummary>> {
+  return useQuery({
+    queryKey: buildKeys.list(gameId, params),
+    queryFn: ({ signal }) => listBuilds(gameId, params, signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) =>
+      query.state.data?.data.some((build) => !isFinalStatus(build.status)) === true
+        ? HISTORY_POLL_MS
+        : false,
   });
 }
 

@@ -147,8 +147,10 @@ to build next. Code and `kyp` must always tell the same story.
 > ends: its steps and stage in words, progress, Stop processing, and a card for a ready build (engine,
 > start file, files, size), a failed one (what to do, the worker's reason, Retry only where it can help,
 > Set the start file when none was found) or a rejected one (no Retry, Upload a different build). Each
-> build has its page with the detection, the safety checks and the whole log (P2-AD-17). The version
-> history comes next (P2-AD-18).
+> build has its page with the detection, the safety checks and the whole log (P2-AD-17). Below it, the
+> version history lists every build newest first, with its status, size, who uploaded it, when, and the
+> Active tag, and follows new uploads without a reload (P2-AD-18). The private preview comes next
+> (P2-AD-19).
 
 ---
 

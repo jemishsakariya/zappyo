@@ -338,6 +338,14 @@ audit log says why.
 The version history table lists every build: version number, status, size, who uploaded it, when, and an
 **Active** tag on the one that is live.
 
+**Built (P2-AD-18).** The history sits under the upload on the Builds tab, newest first, 24 to a page (the
+page is in the address). Each version links to its page and carries its note; a build whose files were
+deleted says "Files deleted" in place of its status. While a build on the page is on its way, the page is
+read again every five seconds; a finished upload and a build that ends on the status panel refresh it at
+once. The upload on a published game says "The live version keeps running while a new one is uploaded
+and processed." The row menu has **Open**; **Preview** comes with P2-AD-19, **Activate** and **Delete**
+with P2-AD-20.
+
 ## Step 9 — Activate (publish the new version)
 
 **Needs:** `builds.activate`

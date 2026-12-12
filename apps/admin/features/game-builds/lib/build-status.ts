@@ -20,6 +20,9 @@ export function isFinalStatus(status: BuildStatus): boolean {
 /** How often a build being processed is read again. */
 export const BUILD_POLL_MS = 2_000;
 
+/** How often the version history is read again while a build on its page is still on its way. */
+export const HISTORY_POLL_MS = 5_000;
+
 /** The steps the status panel shows, in order. */
 export const BUILD_STEPS = [
   'Uploaded',

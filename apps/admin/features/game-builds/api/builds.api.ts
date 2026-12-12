@@ -3,6 +3,7 @@ import {
   AdminBuildSummarySchema,
   type AdminBuild,
   type AdminBuildSummary,
+  type PaginationQuery,
   type UpdateBuildBody,
 } from '@zappyo/validation';
 
@@ -21,13 +22,14 @@ function buildPath(gameId: string, buildId: string): string {
   return `${buildsPath(gameId)}/${encodeURIComponent(buildId)}`;
 }
 
-/** `GET …/builds` (`games.view`): the version history, newest first. */
+/** `GET …/builds` (`games.view`): one page of the version history, newest first. */
 export function listBuilds(
   gameId: string,
+  params: PaginationQuery,
   signal?: AbortSignal,
 ): Promise<ListResult<AdminBuildSummary>> {
   return apiClient.list(buildsPath(gameId), AdminBuildSummarySchema, {
-    query: { page: 1, pageSize: 50 },
+    query: params,
     ...(signal === undefined ? {} : { signal }),
   });
 }

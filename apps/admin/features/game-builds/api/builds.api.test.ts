@@ -23,19 +23,19 @@ beforeEach(() => {
 });
 
 describe('the build calls', () => {
-  it('read the history, newest first, each row checked', async () => {
+  it('read one page of the history, newest first, each row checked', async () => {
     const signal = new AbortController().signal;
-    await listBuilds(GAME, signal);
+    await listBuilds(GAME, { page: 2, pageSize: 24 }, signal);
     expect(client.list).toHaveBeenCalledWith('/games/game%2F1/builds', AdminBuildSummarySchema, {
-      query: { page: 1, pageSize: 50 },
+      query: { page: 2, pageSize: 24 },
       signal,
     });
-    await listBuilds(GAME);
+    await listBuilds(GAME, { page: 1, pageSize: 1 });
     expect(client.list).toHaveBeenLastCalledWith(
       '/games/game%2F1/builds',
       AdminBuildSummarySchema,
       {
-        query: { page: 1, pageSize: 50 },
+        query: { page: 1, pageSize: 1 },
       },
     );
   });

@@ -3,6 +3,7 @@ import type {
   AdminBuild,
   AdminBuildSummary,
   AdminGame,
+  PaginationQuery,
   PermissionKey,
   PublishCheck,
 } from '@zappyo/validation';
@@ -28,7 +29,8 @@ const api = vi.hoisted(() => ({
 vi.mock('../api/games.api', () => api);
 
 const builds = vi.hoisted(() => ({
-  listBuilds: vi.fn<(gameId: string) => Promise<ListResult<AdminBuildSummary>>>(),
+  listBuilds:
+    vi.fn<(gameId: string, params: PaginationQuery) => Promise<ListResult<AdminBuildSummary>>>(),
   getBuild: vi.fn<(gameId: string, buildId: string) => Promise<AdminBuild>>(),
   updateBuild: vi.fn(),
   retryBuild: vi.fn(),
@@ -155,7 +157,11 @@ describe('the Builds tab', () => {
   it('shows no build panel before the first upload', async () => {
     const region = await renderTab(sampleAdminGame());
     await vi.waitFor(() => {
-      expect(builds.listBuilds).toHaveBeenCalledWith(sampleAdminGame().id, expect.any(AbortSignal));
+      expect(builds.listBuilds).toHaveBeenCalledWith(
+        sampleAdminGame().id,
+        { page: 1, pageSize: 1 },
+        expect.any(AbortSignal),
+      );
     });
     expect(within(region).queryByRole('region', { name: /^Version / })).toBeNull();
   });
@@ -252,5 +258,55 @@ describe('the Builds tab', () => {
   it('gives the upload an anchor that “Upload a different build” goes to', async () => {
     const region = await renderTab(sampleAdminGame());
     expect(region.querySelector('#build-upload')?.textContent).toContain('Upload widget for');
+  });
+
+  it('lists the version history below, from the first page', async () => {
+    const game = sampleAdminGame();
+    builds.listBuilds.mockResolvedValue(history(sampleAdminBuild({ isActive: true })));
+    builds.getBuild.mockResolvedValue(sampleAdminBuild({ isActive: true }));
+    await renderTab(game);
+    const section = screen.getByRole('region', { name: 'Version history' });
+    expect(await within(section).findByRole('link', { name: 'Version 1' })).toBeDefined();
+    expect(within(section).getByText('Active')).toBeDefined();
+    expect(builds.listBuilds).toHaveBeenCalledWith(
+      game.id,
+      { page: 1, pageSize: 24 },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('says a new upload leaves the live version running', async () => {
+    const live = sampleAdminGame({
+      status: 'PUBLISHED',
+      activeBuild: {
+        id: '01900000-0000-7000-8000-0000000000c1',
+        versionNumber: 3,
+        entryPoint: 'index.html',
+        detectedGameType: 'PHASER',
+        activatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    const region = await renderTab(live);
+    expect(
+      within(region).getByText(
+        'The live version keeps running while a new one is uploaded and processed.',
+      ),
+    ).toBeDefined();
+  });
+
+  it('says nothing about a live version for a game that is not published', async () => {
+    const region = await renderTab(
+      sampleAdminGame({
+        status: 'DRAFT',
+        activeBuild: {
+          id: '01900000-0000-7000-8000-0000000000c1',
+          versionNumber: 3,
+          entryPoint: 'index.html',
+          detectedGameType: 'PHASER',
+          activatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      }),
+    );
+    expect(within(region).queryByText(/The live version keeps running/)).toBeNull();
   });
 });

@@ -55,7 +55,7 @@ apps/admin/
 │   │                               sign-out and My account (api/, components/, hooks/, lib/)
 │   ├── dashboard/
 │   ├── games/
-│   ├── game-builds/                A build's status panel, log and detail page (P2-AD-17)
+│   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17) and version history (P2-AD-18)
 │   ├── categories/
 │   ├── tags/
 │   ├── collections/

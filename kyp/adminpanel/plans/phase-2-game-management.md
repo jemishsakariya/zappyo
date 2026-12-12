@@ -1164,7 +1164,7 @@ it — all without touching code. Categories, tags and the media library are man
     row when none were found, a new build already ready not counted as one that ended on screen), so 88 of
     88.
 
-- [ ] **P2-AD-18 — Build history**
+- [x] **P2-AD-18 — Build history** — Built (2026-12-12)
   - **Do:** Build the version history table on the Builds tab: version, status, size, uploaded by, date,
     Active tag, actions (preview, activate, delete inactive).
   - **Where:** `features/game-builds/components/build-history-table.tsx`, `app/(panel)/games/[gameId]/builds/`
@@ -1172,6 +1172,34 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** the table reflects new uploads without a manual refresh.
   - **Tests:** component — actions shown only for allowed statuses and permissions; the active build has no
     Delete.
+  - **Plan change (built):** the row actions are built with the steps that make them work: this step gives
+    the table and its **Open** row action; **Preview** comes with P2-AD-19 and **Activate** and **Delete**
+    with P2-AD-20, each with its rule of which builds and permissions get it, so the test "actions shown
+    only for allowed statuses and permissions; the active build has no Delete" moves there. The table is
+    `BuildHistoryTable` in `features/game-builds/components/build-history-table.tsx` (columns in
+    `build-history.columns.tsx`), placed by the Builds tab in features/games; no route file changes. The
+    status panel reads the newest build alone (`useNewestBuild`, a page of one), as the history's page is
+    in the address. Step 8's note on a live game's upload is added here, as P2-AD-16 left it out.
+  - **Built (2026-12-12):** `listBuilds(gameId, params)` takes the page; `buildKeys.list(gameId, params?)`
+    (without `params`, every page, which the upload and the panel refresh); `useNewestBuild` and
+    `useBuildHistory` (previous page kept while the next loads; read again every five seconds,
+    `HISTORY_POLL_MS`, while a build on the page is not final). The columns: version (link to its page,
+    Active tag, note), status (or "Files deleted"), size, uploaded by, uploaded; Open in the row menu;
+    "No versions yet" when empty. The tab adds the **Version history** section and the live-game note.
+  - **Tests (built):** unit `builds.api.test.ts` (4, the list sends the page); component
+    `build-history-table.test.tsx` (10: rows and cells, "Files deleted", unknown values, the page from the
+    address, the Open action, polling every five seconds that stops once every row is final, no polling
+    when all are final, the empty state, a load error, the previous page kept while the next loads, the
+    note only when present) and `game-builds-tab.test.tsx` (16, 4 new: the newest build read as a page of
+    one, the history section, the live note, no note for an unpublished game). Admin unit tests
+    1007 → 1020; `pnpm check` 55/55; the touched folders three times in shuffled order, 489 passed each
+    time. Browser `tests/game-build-history.spec.ts` (two uploads become Version 1 and Version 2, newest
+    first, the panel shows Version 2, axe, a version opens its page): 9/9 in Chromium, Firefox and WebKit
+    three times each; full Chromium suite 166 passed. In Playwright's Firefox a second file chooser from
+    the same input sometimes never opens (the input's click fires, no chooser event; 3 of 6 runs), so the
+    second upload sets the input's files directly; a second ZIP pick in a real Firefox is checked by hand
+    in P2-AD-24. Mutation: 22 changes, 20 caught at first; the kept previous page and the note condition
+    got tests, then 22/22.
 
 - [ ] **P2-AD-19 — Private preview**
   - **Do:** Build the preview screen: fetch a preview URL (the token is in its path, P2-BE-19), render the
@@ -1184,6 +1212,9 @@ it — all without touching code. Categories, tags and the media library are man
   - **Tests:** component — messages from an unexpected origin are ignored; token refresh before expiry.
     End-to-end — no admin cookie is sent to the game domain; a preview address without a token is refused;
     a `fetch` from the previewed game to the admin API, with the admin cookie attached, is refused with `403`.
+  - **Plan change (P2-AD-18):** add **Preview** to the version history's row menu
+    (`BuildHistoryTable` `rowActions`) and to the ready card of the status panel, for a `READY` build
+    whose files are kept, with `games.preview`; test that it is shown only then.
   - **Plan change (P2-BE-19):**
     - `POST …/preview-token` (`games.preview`) returns `{ url, expiresAt }`. The URL is the build's entry
       page on `preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…`. A build that is not `READY`, or whose
@@ -1216,6 +1247,10 @@ it — all without touching code. Categories, tags and the media library are man
   - **Done when:** the Active tag moves at once and the previous build stays in history.
   - **Tests:** component — confirm wording for forward and back; `409` when another admin activated first.
     End-to-end — spec scenarios 9 and 10.
+  - **Plan change (P2-AD-18):** **Activate** and **Delete** go in the version history's row menu
+    (`BuildHistoryTable` `rowActions`, after **Open**). Test there that each is shown only for the builds
+    and permissions allowed (`builds.activate`, `builds.delete`) and that the active build has no Delete
+    (moved from P2-AD-18).
   - **Plan change (P2-BE-20):** two activations are not refused. They run one after the other, and each
     answers `{ gameId, activeBuildId, previousBuildId }`. To spot another admin's activation, compare
     `previousBuildId` with the active build the screen showed. If they differ, say which build was
@@ -1391,6 +1426,9 @@ it — all without touching code. Categories, tags and the media library are man
     processed, published and played on the website's game page to `playing` on desktop and phone (see
     that step's test list). Record the results in [../../frontend/game-player.md](../../frontend/game-player.md)
     section 14.
+  - **Manual check (added with P2-AD-18):** in a real Firefox, pick a second ZIP from the Builds tab's
+    upload after a first one finished (Playwright's Firefox sometimes opens no second file chooser, so
+    `game-build-history.spec.ts` sets the input's files for the second upload).
 
 ## Testing summary
 
@@ -1464,3 +1502,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-15 built: the Content tab at `/games/[gameId]/content` with How to play, Features, Tips and tricks and More about the game (tables) in rich text and `ControlsEditor` (rows of a key and an action, added, reordered by grip or buttons, removed, empty rows left out, the missing part of a half-filled row named on its box, 30 at most); every field saved with the loaded `updatedAt`, the stale dialog naming the controls. The read-only browser tests switch back to the super admin in a `finally`. |
 | 2026-12-12 | P2-AD-16 built: the Builds tab (`GameBuildsTab`) with the build upload (`GameBuildUpload`): the limits first, a ZIP (chosen or dropped) or a whole folder (without OS leftovers) checked before sending, straight to storage with progress, speed and time left, Pause and Resume from what storage holds, carrying on by itself after a dropped connection, Cancel deleting the session, the leave-page guard. The upload client gained resuming; the folder client sends file by file. Plan change: the tab lives in `features/games`; the upload starts on choosing; Cancel has no confirm. |
 | 2026-12-12 | P2-AD-17 built: `features/game-builds` with the build status panel (steps, the stage in words, progress, Stop processing, the ready, failed and rejected cards with Retry only where it can help, Set the start file, Upload a different build, Show log), polling every two seconds until a final status; the newest build's panel on the Builds tab; the build's page `/games/[gameId]/builds/[buildId]` inside the game editor (About this build, Detection, Safety checks, Log). Stop processing added to the step (plan change); the engine names moved to `lib/game-type-labels.ts`. |
+| 2026-12-12 | P2-AD-18 built: the version history on the Builds tab (`BuildHistoryTable`: version with the Active tag and note, status or Files deleted, size, uploaded by, date, Open; the page in the URL; read again while a build on it is on its way), the status panel reading the newest build alone, and the live-game note on the upload. Preview, Activate and Delete move to P2-AD-19 and P2-AD-20 with their tests (plan change). |
