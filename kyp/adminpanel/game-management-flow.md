@@ -184,8 +184,8 @@ above:
   ends `FAILED` with `CANCELLED`, which can be retried.
 - `READY`: "This version is ready." with the engine (the detected one, the one chosen by hand marked "(chosen
   by hand)", or "Unknown — treated as HTML5"), start file, files and size, and **View the build's
-  details**. With `games.preview` and its files kept, **Preview** opens Step 4 (P2-AD-19); **Activate**
-  comes with P2-AD-20.
+  details**. With `games.preview` and its files kept, **Preview** opens Step 4 (P2-AD-19). **Activate** is
+  in the version history's row menu (Step 9, P2-AD-20).
 - `FAILED` and `REJECTED`: the advice for the error code (the messages above), then "Reason:" and the
   worker's own message, which names the file or the limit. **Retry** is offered only where trying again can
   help: the scanner, storage, the time limit, an unexpected error, a cancel. Any other failure, and every
@@ -368,7 +368,7 @@ deleted says "Files deleted" in place of its status. While a build on the page i
 read again every five seconds; a finished upload and a build that ends on the status panel refresh it at
 once. The upload on a published game says "The live version keeps running while a new one is uploaded
 and processed." The row menu has **Open**, and **Preview** for a ready version whose files are kept, with
-`games.preview` (P2-AD-19); **Activate** and **Delete** come with P2-AD-20.
+`games.preview` (P2-AD-19); **Activate** and **Delete** (Steps 9 to 11, P2-AD-20).
 
 ## Step 9 — Activate (publish the new version)
 
@@ -381,6 +381,15 @@ and processed." The row menu has **Open**, and **Preview** for a ready version w
 
 Only `READY` builds can be activated. The button is hidden for every other status.
 
+**Built (P2-AD-20).** **Activate** is in the version history's row menu, with `builds.activate`, for a
+`READY` version whose files are kept and that is not live; a game in the bin offers it nowhere. The confirm
+says "Players will get it on their next load. The current version stays in the history." and its button is
+**Make live**. On success the Active tag moves on the history at once, the history and the "Active build"
+line are read again, and a toast says "Version 3 is now live." Two admins activating at once are not
+refused: the API runs one after the other. When the version replaced is not the one the screen showed as
+live, the toast adds "It replaced version 4, which another admin had made live in the meantime." A refusal
+(`409`) is shown in the dialog.
+
 ## Step 10 — Roll back
 
 Rolling back is the same action as activating, on an older build.
@@ -389,6 +398,10 @@ Rolling back is the same action as activating, on an older build.
 |---|---|
 | Clicks **Activate** on an older `READY` build | Confirm dialog worded as a rollback: "Roll back 'Car Racing' to version 2?" |
 | Confirms | Version 2 is live again. The newer build stays in the history. |
+
+**Built (P2-AD-20).** A version older than the live one is worded as a rollback: "Roll back 'Car Racing' to
+version 2?", "Version 2 becomes the live version again. The newer versions stay in the history.", button
+**Roll back**. Scenario 10 checks that the public game resource then plays the older build.
 
 ## Step 11 — Clean up old builds
 
@@ -401,6 +414,14 @@ Rolling back is the same action as activating, on an older build.
 - The version stays in the history, marked "Files deleted", without preview, activate or retry.
 - Old versions are also removed every night: each game keeps its newest inactive versions (5 by default,
   only versions older than 7 days are removed). Both numbers are in **Settings → Games**.
+
+**Built (P2-AD-20).** **Delete** sits last in the row menu, in the danger colour, with `builds.delete`: "Delete
+the files of version 2?" — the files are removed from storage, it can no longer be previewed or made live,
+the version stays in the history, "This cannot be undone." (button **Delete files**). A toast says "The files
+of version 2 are deleted." and the row says "Files deleted". If the API answers `503` (the build is deleted
+but its files are not queued for removal yet) its message stays in the dialog with the button to try
+again, and the history is read again. A version whose files are marked deleted keeps Delete, worded "Remove
+the files of version 2 again?", for that case.
 
 ## Step 12 — Hide, archive, delete
 

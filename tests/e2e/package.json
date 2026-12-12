@@ -15,6 +15,7 @@
     "@types/pg": "catalog:",
     "@zappyo/config": "workspace:*",
     "@zappyo/storage": "workspace:*",
+    "@zappyo/test-fixtures": "workspace:*",
     "eslint": "catalog:",
     "ioredis": "catalog:",
     "otpauth": "catalog:",

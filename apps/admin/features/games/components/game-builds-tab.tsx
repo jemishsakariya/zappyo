@@ -20,7 +20,8 @@ import { useGameEditor } from './game-editor-shell';
 
 /*
  * `/games/[gameId]/builds`: the active build's version, the build upload (P2-AD-16) and the status panel of
- * the newest build (P2-AD-17), then the version history (P2-AD-18).
+ * the newest build (P2-AD-17), then the version history (P2-AD-18) with preview (P2-AD-19), activate and
+ * delete (P2-AD-20).
  */
 
 /** Why the upload is not offered, or `null` when it is. */
@@ -46,8 +47,12 @@ export function GameBuildsTab(): JSX.Element {
   const queryClient = useQueryClient();
   const mayUpload = useCan('builds.upload');
   const mayPreview = useCan('games.preview');
+  const mayActivate = useCan('builds.activate');
+  const mayDelete = useCan('builds.delete');
+  // A game in the bin keeps its builds as they are until it is restored.
+  const inBin = game.deletedAt !== null;
   const unavailable = uploadUnavailableReason(
-    game.deletedAt !== null,
+    inBin,
     game.integrationMethod === 'EXTERNAL_URL',
     mayUpload,
   );
@@ -112,7 +117,15 @@ export function GameBuildsTab(): JSX.Element {
         title="Version history"
         description="Every build of the game, newest first. The Active tag marks the version players get."
       >
-        <BuildHistoryTable gameId={game.id} canPreview={mayPreview} />
+        <BuildHistoryTable
+          gameId={game.id}
+          gameTitle={game.title}
+          activeBuild={game.activeBuild}
+          canPreview={mayPreview}
+          canActivate={mayActivate && !inBin}
+          canDelete={mayDelete && !inBin}
+          onActiveBuildChanged={refreshGame}
+        />
       </FormSection>
     </div>
   );

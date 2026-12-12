@@ -1282,7 +1282,7 @@ it — all without touching code. Categories, tags and the media library are man
     (it left them behind before). Mutation: 34 changes; 32 caught at first, the row
     menu's plain link got its test, and the `proxy.ts` path check is caught by the browser spec: 34/34.
 
-- [ ] **P2-AD-20 — Activate, roll back and delete builds**
+- [x] **P2-AD-20 — Activate, roll back and delete builds** — Built (2026-12-12)
   - **Do:** Activate with confirm (worded as publish-version or rollback depending on the build's age);
     Delete inactive build with confirm; refresh history and header.
   - **Where:** `features/game-builds/`
@@ -1306,6 +1306,37 @@ it — all without touching code. Categories, tags and the media library are man
     cancel first). The row stays: show it in the history as "Files deleted" (`filesDeletedAt` set), with
     preview, activate and retry hidden. A `503 SERVICE_UNAVAILABLE` means the build is deleted but its files
     are not queued for removal yet: say so and offer Delete again (the daily purge also retries it).
+  - **Plan change (built):**
+    - Activate is only in the version history's row menu (not on the ready card), as the P2-AD-18 change
+      said; the flow doc's ready card points there.
+    - "Refresh history and header": the Active tag moves on every cached page of the history at once
+      (`setQueriesData`), then the history, the builds read on their own and the game (its "Active build"
+      line) are read again, without the dialog waiting for them.
+    - A version whose files are already marked deleted keeps **Delete**, worded "Remove the files of
+      version N again?": that is how the admin queues the removal again after a `503`. The API's `503`
+      message is shown in the dialog, which stays open to try again; the history is read again either way.
+    - Neither action is offered for a game in the bin (the API answers `404` for it).
+    - End-to-end: the scenarios' config now starts the worker, and scenarios 9 and 10 mark the game
+      published in PostgreSQL (publishing through the API is scenario 7, with P2-AD-21) and check the build
+      the public game resource plays.
+  - **Built (2026-12-12):** `activateBuild` and `deleteBuild`, `useActivateBuild` and `useDeleteBuild`,
+    `lib/build-actions.ts` (`canBeActivated`, `canBeDeleted`, `isRollback`, the confirm wording,
+    `activatedMessage` naming a version another admin made live), **Activate** and **Delete** in
+    `BuildHistoryTable`'s row menu (new props `gameTitle`, `activeBuild`, `canActivate`, `canDelete`,
+    `onActiveBuildChanged`), and the Builds tab passing the permissions, the bin rule and the game refresh.
+    `tests/e2e/fixtures/game-builds.ts`, scenarios 9 and 10.
+  - **Tests (built):** unit `build-actions` 9; the API calls 2; history table 17 more (Activate and Delete
+    shown only where allowed, the confirm wording forward and back, the tag moving before the history is
+    read again, the replaced version named, a `409` in the dialog, delete and its toast, a `503` keeping the
+    dialog with the row then "Files deleted", the again-wording); the Builds tab 4 (the "Active build" line
+    follows an activation; the rollback wording from the game's live version; no actions without permission
+    or in the bin). Admin 1077 → 1108; `pnpm check`
+    55/55; the touched folders three times in shuffled order, 346 passed each time. End-to-end scenario 9
+    (upload, make live, publish, a second upload leaves the live version and the public build alone, then
+    made live) and 10 (roll back with axe on the dialog, the public build follows, the newer version's files
+    deleted and no longer offered Activate, the live one never Delete): all 55 scenario runs pass on the
+    five projects. Mutation: 23 of 23 caught (the one that dropped the game's live version from the history first survived;
+    the rollback-wording test on the Builds tab now catches it).
 
 ### Publication
 
@@ -1547,3 +1578,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-17 built: `features/game-builds` with the build status panel (steps, the stage in words, progress, Stop processing, the ready, failed and rejected cards with Retry only where it can help, Set the start file, Upload a different build, Show log), polling every two seconds until a final status; the newest build's panel on the Builds tab; the build's page `/games/[gameId]/builds/[buildId]` inside the game editor (About this build, Detection, Safety checks, Log). Stop processing added to the step (plan change); the engine names moved to `lib/game-type-labels.ts`. |
 | 2026-12-12 | P2-AD-18 built: the version history on the Builds tab (`BuildHistoryTable`: version with the Active tag and note, status or Files deleted, size, uploaded by, date, Open; the page in the URL; read again while a build on it is on its way), the status panel reading the newest build alone, and the live-game note on the upload. Preview, Activate and Delete move to P2-AD-19 and P2-AD-20 with their tests (plan change). |
 | 2026-12-12 | P2-AD-19 built: the private preview at `/games/[gameId]/builds/[buildId]/preview` (`BuildPreview`, `GamePreviewFrame` on the shared player, the address renewed a minute before it ends, three widths, Reload, Fullscreen, Player events), Preview on the ready card and in the row menu, the game hosts in `frame-src` on that route only, and the screen always loaded in full (AD-0011). Plan changes: `*.GAME_DOMAIN` as the CSP source, `commonGamePlay` moved to `@zappyo/validation`, a draft with no devices previewed on all, no phone-landscape width. Scenario 5 now covers the panel's own screen. |
+| 2026-12-12 | P2-AD-20 built: Activate (a newer version or a rollback, worded as such) and Delete (files only) in the version history's row menu with confirm dialogs; the Active tag moves at once and the game's Active build line follows; an activation by another admin in the meantime is named; a `503` on delete keeps the dialog to try again. The end-to-end config starts the worker; scenarios 9 and 10 added. |

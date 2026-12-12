@@ -56,7 +56,8 @@ apps/admin/
 │   ├── dashboard/
 │   ├── games/
 │   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)
-│   │                               and private preview (P2-AD-19: BuildPreview, GamePreviewFrame)
+│   │                               and private preview (P2-AD-19: BuildPreview, GamePreviewFrame);
+│   │                               activate, roll back, delete (P2-AD-20: lib/build-actions.ts)
 │   ├── categories/
 │   ├── tags/
 │   ├── collections/

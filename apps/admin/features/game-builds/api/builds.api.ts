@@ -1,7 +1,9 @@
 import {
+  ActivateBuildResultSchema,
   AdminBuildSchema,
   AdminBuildSummarySchema,
   PreviewTokenSchema,
+  type ActivateBuildResult,
   type AdminBuild,
   type AdminBuildSummary,
   type PaginationQuery,
@@ -77,4 +79,27 @@ export function createPreviewToken(gameId: string, buildId: string): Promise<Pre
     PreviewTokenSchema,
     {},
   );
+}
+
+/**
+ * `POST …/builds/{buildId}/activate` (`builds.activate`): makes the build the live one, a newer version or a
+ * rollback. Two activations at once run one after the other; `previousBuildId` names the build it replaced.
+ * `409` for a build that is not `READY` or whose files were deleted.
+ */
+export function activateBuild(gameId: string, buildId: string): Promise<ActivateBuildResult> {
+  return apiClient.send(
+    'POST',
+    `${buildPath(gameId, buildId)}/activate`,
+    ActivateBuildResultSchema,
+    {},
+  );
+}
+
+/**
+ * `DELETE …/builds/{buildId}` (`builds.delete`): removes an inactive build's files; the version stays in the
+ * history. `409` for the live build and one on its way; `503` when the build is deleted but its files are
+ * not queued for removal yet (deleting again queues them).
+ */
+export function deleteBuild(gameId: string, buildId: string): Promise<void> {
+  return apiClient.sendWithoutData('DELETE', buildPath(gameId, buildId));
 }

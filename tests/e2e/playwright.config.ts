@@ -11,6 +11,8 @@ import { parseEnv } from 'node:util';
 
 import { defineConfig, devices } from '@playwright/test';
 
+import { WORKER_TEST_PORT } from '@admin-tests/test-servers';
+
 import {
   ADMIN_TEST_ORIGIN,
   ADMIN_TEST_PORT,
@@ -59,6 +61,17 @@ export default defineConfig({
       cwd: '../../apps/api',
       url: `${API_TEST_URL}/health/live`,
       env: { API_PORT: String(API_TEST_PORT), ADMIN_ORIGIN: ADMIN_TEST_ORIGIN },
+      reuseExistingServer: !isCi,
+      timeout: 60_000,
+    },
+    {
+      // The worker, for the builds the scenarios upload: it scans and unpacks them. It is ready once the
+      // database, Redis, storage and ClamAV answer.
+      command:
+        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+      cwd: '../../apps/worker',
+      url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
+      env: { WORKER_STATUS_PORT: String(WORKER_TEST_PORT), API_INTERNAL_URL: API_TEST_URL },
       reuseExistingServer: !isCi,
       timeout: 60_000,
     },

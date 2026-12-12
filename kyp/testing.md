@@ -113,7 +113,12 @@ prepared; the website joins with the first scenario that needs it. Test admins c
 helpers (`tests/e2e/fixtures/admin-accounts.ts` re-exports them through the `@admin-tests/*` path), so
 there is one way to make one. A scenario that needs the game hosts starts its own proxy container with the
 proxy's helper (`@proxy-tests/proxy-container`), pointed at the test API. It routes the browser's requests
-for `*.games.localhost` to that container with their own Host header (scenario 5, P2-BE-19). `pnpm test:e2e` runs every project; CI runs them on every pull request.
+for `*.games.localhost` to that container with their own Host header (scenario 5, P2-BE-19). Since P2-AD-20
+the config also starts the worker (status port 4102), so a scenario can upload a real build through the
+admin panel and wait for it to be processed; `tests/e2e/fixtures/game-builds.ts` holds the build helpers
+(upload a ready version, Activate from the history, mark a game published in PostgreSQL, the build the
+public game resource plays). Scenarios 9 and 10 use them. `pnpm test:e2e` runs every project; CI runs them
+on every pull request.
 
 ## 7. Other kinds of checks
 

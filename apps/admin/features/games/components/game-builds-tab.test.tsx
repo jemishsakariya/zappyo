@@ -36,6 +36,9 @@ const builds = vi.hoisted(() => ({
   updateBuild: vi.fn(),
   retryBuild: vi.fn(),
   cancelBuild: vi.fn(),
+  createPreviewToken: vi.fn(),
+  activateBuild: vi.fn(),
+  deleteBuild: vi.fn(),
 }));
 vi.mock('@/features/game-builds/api/builds.api', () => builds);
 
@@ -93,6 +96,8 @@ beforeEach(() => {
   api.getPublishCheck.mockReset().mockResolvedValue({ isReady: true, missing: [] });
   builds.listBuilds.mockReset().mockResolvedValue(history());
   builds.getBuild.mockReset();
+  builds.activateBuild.mockReset();
+  builds.deleteBuild.mockReset();
 });
 
 describe('the Builds tab', () => {
@@ -287,6 +292,98 @@ describe('the Builds tab', () => {
   it('gives the upload an anchor that “Upload a different build” goes to', async () => {
     const region = await renderTab(sampleAdminGame());
     expect(region.querySelector('#build-upload')?.textContent).toContain('Upload widget for');
+  });
+
+  it('makes a version live from the history, and reads the game again for its active build', async () => {
+    const live = sampleAdminBuild({ isActive: true });
+    const newer = sampleAdminBuild({
+      id: '01900000-0000-7000-8000-0000000000c2',
+      versionNumber: 2,
+    });
+    const liveRef = {
+      id: live.id,
+      versionNumber: 1,
+      entryPoint: 'index.html',
+      detectedGameType: 'HTML5' as const,
+      activatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    const game = sampleAdminGame({ activeBuild: liveRef });
+    builds.listBuilds.mockResolvedValue(history(newer, live));
+    builds.getBuild.mockResolvedValue(newer);
+    builds.activateBuild.mockResolvedValue({
+      gameId: game.id,
+      activeBuildId: newer.id,
+      previousBuildId: live.id,
+    });
+    const region = await renderTab(game, ['games.view', 'builds.activate', 'builds.delete']);
+    expect(activeBuildText(region)).toBe('Version 1');
+    api.getGame.mockResolvedValue({
+      ...game,
+      activeBuild: { ...liveRef, id: newer.id, versionNumber: 2 },
+    });
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Version 2' }));
+    // The live version has no Delete; this one has both.
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
+    await user.click(screen.getByRole('menuitem', { name: 'Activate' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: `Make version 2 the live version of '${game.title}'?`,
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Make live' }));
+
+    expect(builds.activateBuild).toHaveBeenCalledWith(game.id, newer.id);
+    await vi.waitFor(() => {
+      expect(activeBuildText(region)).toBe('Version 2');
+    });
+  });
+
+  it('words an older version as a rollback from the game’s live version', async () => {
+    const older = sampleAdminBuild();
+    const live = sampleAdminBuild({
+      id: '01900000-0000-7000-8000-0000000000c2',
+      versionNumber: 2,
+      isActive: true,
+    });
+    const game = sampleAdminGame({
+      activeBuild: {
+        id: live.id,
+        versionNumber: 2,
+        entryPoint: 'index.html',
+        detectedGameType: 'HTML5',
+        activatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    builds.listBuilds.mockResolvedValue(history(live, older));
+    builds.getBuild.mockResolvedValue(live);
+    await renderTab(game, ['games.view', 'builds.activate']);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Version 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Activate' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: `Roll back '${game.title}' to version 1?`,
+    });
+    expect(within(dialog).getByRole('button', { name: 'Roll back' })).toBeTruthy();
+  });
+
+  it.each([
+    ['without the permissions', sampleAdminGame(), ['games.view']],
+    [
+      'for a game in the bin',
+      sampleAdminGame({ deletedAt: '2026-12-11T10:00:00.000Z' }),
+      ['games.view', 'builds.activate', 'builds.delete'],
+    ],
+  ] as const)('offers no Activate or Delete %s', async (_case, game, permissions) => {
+    const ready = sampleAdminBuild();
+    builds.listBuilds.mockResolvedValue(history(ready));
+    builds.getBuild.mockResolvedValue(ready);
+    await renderTab(game, permissions);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Version 1' }));
+    expect(screen.getByRole('menuitem', { name: 'Open' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Activate' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
   });
 
   it('lists the version history below, from the first page', async () => {

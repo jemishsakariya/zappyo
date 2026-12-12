@@ -153,7 +153,10 @@ to build next. Code and `kyp` must always tell the same story.
 > from its card or the history's menu: the shared game player on a private address on the game domain,
 > renewed before it ends, with Desktop, Tablet and Phone widths, Reload, Fullscreen and the player's event
 > list. It is the only admin screen allowed to frame the game hosts, so it always loads in full (P2-AD-19,
-> AD-0011). Activating, rolling back and deleting builds come next (P2-AD-20).
+> AD-0011). From the history's menu a version is made live, an older one with a rollback warning, and an
+> inactive version's files are deleted while it stays listed; the Active tag moves at once, and an
+> activation by another admin in the meantime is named (P2-AD-20). The publication checklist and status
+> actions come next (P2-AD-21).
 
 ---
 

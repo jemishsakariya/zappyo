@@ -1,10 +1,17 @@
 import type { z } from 'zod';
-import { AdminBuildSchema, AdminBuildSummarySchema, PreviewTokenSchema } from '@zappyo/validation';
+import {
+  ActivateBuildResultSchema,
+  AdminBuildSchema,
+  AdminBuildSummarySchema,
+  PreviewTokenSchema,
+} from '@zappyo/validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  activateBuild,
   cancelBuild,
   createPreviewToken,
+  deleteBuild,
   getBuild,
   listBuilds,
   retryBuild,
@@ -17,6 +24,7 @@ const client = vi.hoisted(() => ({
   send: vi.fn<
     (method: string, path: string, schema: z.ZodType, options: unknown) => Promise<unknown>
   >(),
+  sendWithoutData: vi.fn<(method: string, path: string) => Promise<unknown>>(),
 }));
 vi.mock('@/services/api-client', () => ({ apiClient: client }));
 
@@ -96,6 +104,24 @@ describe('the build calls', () => {
       '/games/game%2F1/builds/build%3F2/preview-token',
       PreviewTokenSchema,
       {},
+    );
+  });
+
+  it('make a build live with POST, its answer checked', async () => {
+    await activateBuild(GAME, BUILD);
+    expect(client.send).toHaveBeenCalledWith(
+      'POST',
+      '/games/game%2F1/builds/build%3F2/activate',
+      ActivateBuildResultSchema,
+      {},
+    );
+  });
+
+  it('delete a build with DELETE, with no answer to read', async () => {
+    await deleteBuild(GAME, BUILD);
+    expect(client.sendWithoutData).toHaveBeenCalledWith(
+      'DELETE',
+      '/games/game%2F1/builds/build%3F2',
     );
   });
 });

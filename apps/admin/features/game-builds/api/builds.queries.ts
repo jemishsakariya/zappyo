@@ -7,6 +7,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import type {
+  ActivateBuildResult,
   AdminBuild,
   AdminBuildSummary,
   PaginationQuery,
@@ -19,8 +20,10 @@ import { previewRefreshDelay } from '../lib/build-preview';
 import { BUILD_POLL_MS, HISTORY_POLL_MS, isFinalStatus } from '../lib/build-status';
 
 import {
+  activateBuild,
   cancelBuild,
   createPreviewToken,
+  deleteBuild,
   getBuild,
   listBuilds,
   retryBuild,
@@ -35,8 +38,9 @@ export const buildKeys = {
     params === undefined
       ? ([...buildKeys.all, 'list', gameId] as const)
       : ([...buildKeys.all, 'list', gameId, params] as const),
-  detail: (gameId: string, buildId: string) =>
-    [...buildKeys.all, 'detail', gameId, buildId] as const,
+  /** Every build of one game read on its own. */
+  details: (gameId: string) => [...buildKeys.all, 'detail', gameId] as const,
+  detail: (gameId: string, buildId: string) => [...buildKeys.details(gameId), buildId] as const,
   preview: (gameId: string, buildId: string) =>
     [...buildKeys.all, 'preview', gameId, buildId] as const,
 };
@@ -151,5 +155,50 @@ export function useSetEntryPointAndRetry(
       return retryBuild(gameId, build.id);
     },
     onSuccess: show,
+  });
+}
+
+/**
+ * Make a build live (a newer version or a rollback). The Active tag moves on every cached page of the
+ * history at once; the history and the builds read on their own are then read again, without waiting.
+ */
+export function useActivateBuild(
+  gameId: string,
+): UseMutationResult<ActivateBuildResult, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (buildId: string) => activateBuild(gameId, buildId),
+    onSuccess: (result) => {
+      queryClient.setQueriesData<ListResult<AdminBuildSummary>>(
+        { queryKey: buildKeys.list(gameId) },
+        (page) =>
+          page === undefined
+            ? page
+            : {
+                ...page,
+                data: page.data.map((build) => ({
+                  ...build,
+                  isActive: build.id === result.activeBuildId,
+                })),
+              },
+      );
+      void queryClient.invalidateQueries({ queryKey: buildKeys.list(gameId) });
+      void queryClient.invalidateQueries({ queryKey: buildKeys.details(gameId) });
+    },
+  });
+}
+
+/**
+ * Delete a build's files. The history is read again however it ends (without waiting): after a `503`
+ * the build is deleted although its files are not queued for removal yet, and its row shows it.
+ */
+export function useDeleteBuild(gameId: string): UseMutationResult<void, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (buildId: string) => deleteBuild(gameId, buildId),
+    onSettled: (_result, _error, buildId) => {
+      void queryClient.invalidateQueries({ queryKey: buildKeys.list(gameId) });
+      void queryClient.invalidateQueries({ queryKey: buildKeys.detail(gameId, buildId) });
+    },
   });
 }
