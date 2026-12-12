@@ -1638,6 +1638,39 @@ it — all without touching code. Categories, tags and the media library are man
   - **Manual check (added with P2-AD-18):** in a real Firefox, pick a second ZIP from the Builds tab's
     upload after a first one finished (Playwright's Firefox sometimes opens no second file chooser, so
     `game-build-history.spec.ts` sets the input's files for the second upload).
+  - **Plan change (built in parts, 2026-12-12):** the step is built in three parts. **Part A** (built): the
+    admin-driven scenarios that need no website (2, 4, 6, 13 and 14 admin halves, 21, 22) and the role
+    matrix's Phase 2 rows. **Part B**: the website joins the harness and plays the uploaded real builds
+    (frontend P2-FE-15), the website half of 13 and 14. **Part C** stays blocked on the owner: scenario 3
+    (and the Unity variants of 4 and 5) need a real Unity WebGL build, and scenario 15 an authorised
+    external game address the API's check can reach. Scenarios 5, 7, 9, 10 and 11 (admin half) were built
+    with P2-BE-19, P2-AD-21, P2-AD-20 and P2-AD-21. The accessibility scans are each screen's own (axe in the
+    browser tests of P2-AD-02 to P2-AD-26); the scenarios do not repeat them.
+  - **Built, part A (2026-12-12):** `tests/e2e/scenarios/02-admin-creates-a-category.spec.ts` (made in the
+    form from the tree's New category, shown in the tree, then chosen as a game's primary category on its
+    Basic tab), `04-the-system-processes-the-game.spec.ts` (`game-header-samples.zip` followed through
+    every stage to Ready; its page shows the start file, a clean scan and the log; storage holds exactly the
+    build's file count under its own folder), `06-admin-adds-game-metadata.spec.ts` (the Basic, Media and
+    Game configuration tabs fill every requirement but the build: the publish check and the checklist miss
+    only "A ready active build"), `13-admin-integrates-a-phaser-game.spec.ts` and
+    `14-admin-integrates-an-html5-canvas-game.spec.ts` (our example builds uploaded, detected as Phaser and
+    HTML5, the SDK's loading events suggested only for the SDK build, made live and played in the private
+    preview through the real game host), `21-draft-assets-are-protected.spec.ts` (a processed, live build of
+    a draft game: `404` on the public host, `403` on the preview host without a token and straight from
+    storage, `404` from the public resource; once published the live build is served and a newer version
+    that is not live is not) and `22-malicious-archives-are-rejected.spec.ts` (path traversal, zip bomb, a
+    PHP file and the EICAR test file: each rejected with its message and code, no Retry, nothing in the
+    games bucket). New helpers: `tests/e2e/fixtures/game-host.ts` (the proxy container, `askProxy`,
+    routing `*.games.localhost` to it, the preview screen's Play; moved out of scenario 5) and
+    `fixtures/integrations.ts` (scenarios 13 and 14); `game-builds.ts` gains `makeLive` and `buildDetail`.
+    The role matrix gains a seeded game, build and category (SQL, removed after the file) and the rows for
+    the game's tabs, its build page and preview (`games.preview`), the category form, and the game, runtime
+    configuration, publish check, builds, build, category and upload limits reads.
+  - **Tests (built, part A):** the new and changed scenarios pass on all five projects (80 of 80: Desktop
+    Chromium, Firefox and WebKit, Phone Chromium and WebKit); the role matrix passes in Chromium, Firefox and
+    WebKit (27 of 27). Checked against real faults: serving a draft game's build (scenario 21), no SDK
+    suggestion from the worker (13) and a long description no longer required (6) each fail their scenario,
+    3 of 3.
 
 ## Testing summary
 
@@ -1719,3 +1752,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-22 built: Duplicate (opens the copy) and Move to bin (asked first, Undo in the toast) in the games list's row menu and the Publication tab's Copy or remove section; the Bin at `/games/trash` with Restore and Delete forever (title typed); Restore in the editor's read-only line (plan change: the panel's word is bin). The flaky build-upload leave-guard test now waits for the guard. |
 | 2026-12-12 | P2-AD-23 built: the Games and builds section on `/` for `dashboard.view` (games by status linked to the filtered list, builds in progress and failed, the latest builds linked to their pages and hidden without `games.view`), with loading, failure and empty states (plan change: a recent build links to its own page). |
 | 2026-12-12 | P2-AD-25 built: Set category in the game table's bulk bar (`games.edit`) with its own dialog (the categories by path, off until one is chosen), the toast or the results dialog for refused games; a `DataTable` bulk action may resolve `false` to keep the selection (plan change: the dialog is the confirm dialog with the select inside). |
+| 2026-12-12 | P2-AD-24 part A built: scenarios 2, 4, 6, 13 and 14 (admin halves), 21 and 22, the game-host and integration helpers, and the role matrix's game, build and category rows. Part B (the website and P2-FE-15) is next; part C (Unity, the external address) waits for the owner. |

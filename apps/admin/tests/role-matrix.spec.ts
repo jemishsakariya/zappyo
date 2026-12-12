@@ -1,12 +1,16 @@
 /**
- * P1-AD-21: the first version of the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1
- * routes and the Phase 2 routes built so far (/media, P2-AD-03). One admin per built-in role signs in (with a two-factor code) and the table below says what it
- * may open. The table is data written by hand, not read from the code, so a wrong permission in the code
- * fails here. Phase 8 grows it to every route.
+ * P1-AD-21: the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1 and Phase 2 routes
+ * (extended by P2-AD-24 with a game's own pages and a category's form). One admin per built-in role signs in
+ * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
+ * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
+import { randomBytes } from 'node:crypto';
+
 import type { Page } from '@playwright/test';
+import pg from 'pg';
 
 import { expect, test } from './support/fixtures';
+import { requiredEnv } from './support/test-env';
 
 /** The built-in roles (packages/validation, SYSTEM_ROLES). Only Super Admin manages admins and roles. */
 const ROLES = [
@@ -25,7 +29,10 @@ type RoleKey = (typeof ROLES)[number];
 type Allowed = 'everyone' | readonly RoleKey[];
 
 type MatrixRow = {
-  /** The route, with `:me` for the signed-in admin's id and `:role` for a role's id. */
+  /**
+   * The route, with `:me` for the signed-in admin's id, `:role` for a role's id, and `:game`, `:build` and
+   * `:category` for the game, build and category seeded for the matrix.
+   */
   route: string;
   allowed: Allowed;
 };
@@ -63,6 +70,14 @@ const GAME_CREATORS: readonly RoleKey[] = [
 /** The roles with `games.delete` (P2-AD-22). */
 const GAME_DELETERS: readonly RoleKey[] = ['super-admin', 'administrator', 'game-manager'];
 
+/** The roles with `games.preview` (P2-AD-19). */
+const GAME_PREVIEWERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'submission-reviewer',
+];
+
 /** The roles with `tags.manage` (P2-AD-08): the same as the category managers. */
 const TAG_MANAGERS: readonly RoleKey[] = CATEGORY_MANAGERS;
 
@@ -90,6 +105,15 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/games', allowed: GAME_VIEWERS },
   { route: '/games/new', allowed: GAME_CREATORS },
   { route: '/games/trash', allowed: GAME_DELETERS },
+  { route: '/games/:game/basic', allowed: GAME_VIEWERS },
+  { route: '/games/:game/media', allowed: GAME_VIEWERS },
+  { route: '/games/:game/configuration', allowed: GAME_VIEWERS },
+  { route: '/games/:game/content', allowed: GAME_VIEWERS },
+  { route: '/games/:game/publication', allowed: GAME_VIEWERS },
+  { route: '/games/:game/builds', allowed: GAME_VIEWERS },
+  { route: '/games/:game/builds/:build', allowed: GAME_VIEWERS },
+  { route: '/games/:game/builds/:build/preview', allowed: GAME_PREVIEWERS },
+  { route: '/categories/:category', allowed: CATEGORY_MANAGERS },
   // The editor's tabs (P2-AD-11): a game that does not exist still shows the editor's not-found heading.
   { route: `/games/${UNKNOWN_ID}/basic`, allowed: GAME_VIEWERS },
   { route: `/games/${UNKNOWN_ID}/media`, allowed: GAME_VIEWERS },
@@ -112,6 +136,14 @@ const API_ROUTES: readonly MatrixRow[] = [
   // The category tree: categories.manage or games.view, for the games list and editor (P2-AD-09).
   { route: '/api/v1/admin/categories', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/games', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/games/:game', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/games/:game/runtime-config', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/games/:game/publish-check', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/games/:game/builds', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/games/:game/builds/:build', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/categories/:category', allowed: CATEGORY_MANAGERS },
+  // `builds.upload` or `media.manage`: every role with the first also has the second.
+  { route: '/api/v1/admin/upload-limits', allowed: MEDIA_MANAGERS },
   { route: '/api/v1/admin/tags', allowed: TAG_MANAGERS },
   { route: '/api/v1/admin/settings/games', allowed: SETTINGS_MANAGERS },
   // The dashboard's numbers: dashboard.view, which every built-in role has (P2-AD-23).
@@ -154,12 +186,75 @@ async function someRoleId(page: Page): Promise<string> {
   return firstIdOf(await response.json()) ?? UNKNOWN_ID;
 }
 
+interface Seeded {
+  gameId: string;
+  buildId: string;
+  categoryId: string;
+}
+
+let seeded: Seeded;
+
+/** Runs SQL on the test database. */
+async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** A draft game with a READY build, and a category, for the routes that name one; removed afterwards. */
+test.beforeAll(async () => {
+  const key = randomBytes(4).toString('hex');
+  seeded = await withDatabase(async (client) => {
+    const game = await client.query<{ id: string }>(
+      `insert into games (id, game_key, slug, title, integration_method, updated_at)
+       values (uuidv7(), $1, $2, 'Role matrix game', 'ZIP_UPLOAD', now()) returning id`,
+      [`rm${key}`, `role-matrix-${key}`],
+    );
+    const gameId = game.rows[0]?.id ?? '';
+    const build = await client.query<{ id: string }>(
+      `insert into game_builds (id, game_id, version_number, status, storage_prefix, entry_point, updated_at)
+       values (uuidv7(), $1, 1, 'READY', $2, 'index.html', now()) returning id`,
+      [gameId, `games/rm${key}/builds/`],
+    );
+    const category = await client.query<{ id: string }>(
+      `insert into categories (id, slug, name, updated_at)
+       values (uuidv7(), $1, $2, now()) returning id`,
+      [`role-matrix-${key}`, `Role matrix ${key}`],
+    );
+    return {
+      gameId,
+      buildId: build.rows[0]?.id ?? '',
+      categoryId: category.rows[0]?.id ?? '',
+    };
+  });
+});
+
+test.afterAll(async () => {
+  await withDatabase(async (client) => {
+    await client.query('delete from games where id = $1', [seeded.gameId]);
+    await client.query('delete from categories where id = $1', [seeded.categoryId]);
+  });
+});
+
+/** Puts the seeded ids in a route. */
+function withSeeded(route: string): string {
+  return route
+    .replace(':game', seeded.gameId)
+    .replace(':build', seeded.buildId)
+    .replace(':category', seeded.categoryId);
+}
+
 for (const role of ROLES) {
   test(`role matrix: ${role}`, async ({ page, signInAs }) => {
     const admin = await signInAs({ roles: [role], twoFactor: true });
     // A role id that exists, so an allowed editor shows the role and not "does not exist".
     const roleId = MANAGERS.includes(role) ? await someRoleId(page) : UNKNOWN_ID;
-    const fill = (route: string): string => route.replace(':me', admin.id).replace(':role', roleId);
+    const fill = (route: string): string =>
+      withSeeded(route.replace(':me', admin.id).replace(':role', roleId));
 
     await page.goto('/');
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(
@@ -195,14 +290,14 @@ test('a signed-out browser is sent to sign-in from every panel route, and the AP
 }) => {
   const someId = UNKNOWN_ID;
   for (const row of PANEL_ROUTES) {
-    const route = row.route.replace(':me', someId).replace(':role', someId);
+    const route = withSeeded(row.route.replace(':me', someId).replace(':role', someId));
     await page.goto(route);
     // The dashboard is where sign-in goes anyway, so it needs no `next`.
     const signIn = route === '/' ? '/login' : `/login?next=${encodeURIComponent(route)}`;
     await expect(page, route).toHaveURL(signIn);
   }
   for (const row of API_ROUTES) {
-    const route = row.route.replace(':me', someId);
+    const route = withSeeded(row.route.replace(':me', someId));
     const response = await page.request.get(route);
     expect(response.status(), route).toBe(401);
   }

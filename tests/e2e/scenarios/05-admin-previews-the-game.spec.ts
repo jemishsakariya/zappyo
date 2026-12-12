@@ -5,28 +5,32 @@
  * proxy (the same image and templates as docker-compose.yml) asks the API's `/internal/preview-check` for
  * every file, and serves the build from Garage with the headers the API returned.
  *
- * Browsers cannot reach `preview-{gameKey}.games.localhost:8080` here (that port is the developer's own
- * proxy, which asks the development API), so the test forwards those requests to the test proxy with the
- * same Host header and hands its answer back unchanged: the browser enforces the proxy's real headers.
+ * Browsers cannot reach `preview-{gameKey}.games.localhost:8080` here, so the test forwards those requests
+ * to the test proxy (`fixtures/game-host.ts`).
  * The first tests frame the game from a small page served on the admin panel's origin; the last ones open
  * the panel's own preview screen (P2-AD-19), signed in, and play the build there.
  */
 import { randomBytes } from 'node:crypto';
-import http from 'node:http';
 
-import { expect, test, type Frame, type Page, type Request, type Route } from '@playwright/test';
-import { startProxyContainer, type ProxyContainer } from '@proxy-tests/proxy-container';
+import { expect, test, type Page } from '@playwright/test';
 import { createStorage, parseStorageConfig, storageKeys, type Storage } from '@zappyo/storage';
 import pg from 'pg';
 
 import {
   ADMIN_TEST_ORIGIN,
-  API_TEST_PORT,
   API_TEST_URL,
   createTestAdmin,
   signInThroughApi,
   type TestAdmin,
 } from '../fixtures/admin-accounts';
+import {
+  askProxy,
+  playInPreviewScreen,
+  routeGameHostsToProxy,
+  startGameHost,
+  watchGameHostRequests,
+  type ProxyContainer,
+} from '../fixtures/game-host';
 
 const GAME_HTML = `<!doctype html>
 <html lang="en">
@@ -179,89 +183,6 @@ async function requestPreviewUrl(admin: TestAdmin, build: SeededBuild): Promise<
   return readText(body, ['data', 'url']);
 }
 
-interface ProxyAnswer {
-  status: number;
-  headers: Record<string, string>;
-  body: Buffer;
-}
-
-/** A GET to the test proxy with the URL's own Host header, as if DNS had sent it there. */
-async function askProxy(proxy: ProxyContainer, url: URL): Promise<ProxyAnswer> {
-  return new Promise((resolve, reject) => {
-    const request = http.request(
-      {
-        host: '127.0.0.1',
-        port: proxy.port,
-        path: `${url.pathname}${url.search}`,
-        method: 'GET',
-        headers: { host: url.host },
-      },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('error', reject);
-        response.on('end', () => {
-          const headers: Record<string, string> = {};
-          for (const [name, value] of Object.entries(response.headers)) {
-            if (value !== undefined) {
-              headers[name] = Array.isArray(value) ? value.join(', ') : value;
-            }
-          }
-          resolve({ status: response.statusCode ?? 0, headers, body: Buffer.concat(chunks) });
-        });
-      },
-    );
-    request.on('error', reject);
-    request.end();
-  });
-}
-
-/**
- * Sends the page's requests for game hosts to the test proxy. Returns the URLs it served with `200`, so a
- * test can tell a file was delivered even when the browser then refuses to use it.
- */
-async function routeGameHostsToProxy(page: Page, proxy: ProxyContainer): Promise<string[]> {
-  const served: string[] = [];
-  await page.route(
-    (url) => url.hostname.endsWith('.games.localhost'),
-    async (route: Route) => {
-      const url = route.request().url();
-      const answer = await askProxy(proxy, new URL(url));
-      await route.fulfill({ status: answer.status, headers: answer.headers, body: answer.body });
-      if (answer.status === 200) {
-        served.push(url);
-      }
-    },
-  );
-  return served;
-}
-
-/** Every request the page sends to a game host, to check what went with it. */
-function watchGameHostRequests(page: Page): Request[] {
-  const requests: Request[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).hostname.endsWith('.games.localhost')) {
-      requests.push(request);
-    }
-  });
-  return requests;
-}
-
-/** Opens the panel's preview screen for the build and presses Play. Returns the game's frame. */
-async function playInPreviewScreen(page: Page, build: SeededBuild): Promise<Frame> {
-  await page.goto(`/games/${build.gameId}/builds/${build.buildId}/preview`);
-  await expect(page.getByRole('heading', { level: 2, name: 'Preview of version 1' })).toBeVisible();
-  await page.getByRole('button', { name: /^Play / }).click();
-  await expect(page.getByRole('list', { name: 'Player events' })).toContainText('Ready after', {
-    timeout: 15_000,
-  });
-  const frame = page.frames().find((candidate) => candidate.url().includes('.games.localhost'));
-  if (frame === undefined) {
-    throw new Error('The preview did not frame the game host.');
-  }
-  return frame;
-}
-
 /** Opens a page on `origin` that frames the preview. */
 async function openFramingPage(page: Page, origin: string, previewUrl: string): Promise<void> {
   const pageUrl = `${origin}/e2e/build-preview`;
@@ -282,14 +203,7 @@ let admin: TestAdmin;
 test.beforeAll(async () => {
   // eslint-disable-next-line no-restricted-properties -- the STORAGE_* values of the .env the config loaded
   storage = createStorage(parseStorageConfig(process.env));
-  proxy = await startProxyContainer({
-    checkServicePort: API_TEST_PORT,
-    environment: {
-      API_INTERNAL_SECRET: requiredEnv('API_INTERNAL_SECRET'),
-      STORAGE_BUCKET_GAMES: requiredEnv('STORAGE_BUCKET_GAMES'),
-      STORAGE_BUCKET_MEDIA: requiredEnv('STORAGE_BUCKET_MEDIA'),
-    },
-  });
+  proxy = await startGameHost();
   admin = await createTestAdmin();
 });
 
@@ -398,7 +312,7 @@ test("the panel's preview screen plays the build, and no admin cookie goes to th
   const served = await routeGameHostsToProxy(page, proxy);
   const gameHostRequests = watchGameHostRequests(page);
 
-  const frame = await playInPreviewScreen(page, build);
+  const frame = await playInPreviewScreen(page, build.gameId, build.buildId, 1);
 
   // The page came through the real proxy and its token check, and the game loaded its own asset.
   expect(new URL(frame.url()).hostname).toBe(`preview-${build.gameKey}.games.localhost`);
@@ -425,7 +339,7 @@ test.describe("with the game's own security policy switched off", () => {
     );
     expect(adminCookie).toBeDefined();
     await routeGameHostsToProxy(page, proxy);
-    const frame = await playInPreviewScreen(page, build);
+    const frame = await playInPreviewScreen(page, build.gameId, build.buildId, 1);
     const gameOrigin = new URL(frame.url()).origin;
 
     // The browser keeps the admin cookie from a game host's request (another site); the test attaches it,

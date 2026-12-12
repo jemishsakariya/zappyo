@@ -120,8 +120,11 @@ admin panel and wait for it to be processed; `tests/e2e/fixtures/game-builds.ts`
 public game resource plays). Scenarios 9 and 10 use them. Since P2-AD-21, `tests/e2e/fixtures/publication.ts`
 gives a game every publish requirement through the API (`fillPublishRequirements` and `makeTestGameReady`
 from the admin helpers), runs the Publication tab's actions and reads the public game resource's status;
-scenarios 7 (publish a game with a real build) and 11 (hide, publish again, archive; the admin half) use it. `pnpm test:e2e` runs every project; CI runs them
-on every pull request.
+scenarios 7 (publish a game with a real build) and 11 (hide, publish again, archive; the admin half) use it.
+Since P2-AD-24, `tests/e2e/fixtures/game-host.ts` holds the game-host helpers (start the proxy container,
+ask it for a URL, route the browser's game-host requests to it, play a build in the panel's preview), and
+`fixtures/integrations.ts` the admin half of scenarios 13 and 14; scenarios 2, 4, 6, 13, 14 (admin halves),
+21 and 22 use them. `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks
 

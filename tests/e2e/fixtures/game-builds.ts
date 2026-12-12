@@ -118,3 +118,22 @@ export async function buildIdOf(page: Page, versionNumber: number): Promise<stri
   }
   return buildId;
 }
+
+/** Makes a version live from the history's row menu and waits for the panel to say so. */
+export async function makeLive(page: Page, title: string, versionNumber: number): Promise<void> {
+  const version = `version ${String(versionNumber)}`;
+  await chooseActivate(page, versionNumber);
+  await page
+    .getByRole('alertdialog', { name: `Make ${version} the live version of '${title}'?` })
+    .getByRole('button', { name: 'Make live' })
+    .click();
+  await expect(page.getByText(`Version ${String(versionNumber)} is now live.`)).toBeVisible();
+}
+
+/**
+ * A value on a build's page (`/games/{id}/builds/{buildId}`), by its section ("About this build",
+ * "Detection", "Safety checks") and its label.
+ */
+export function buildDetail(page: Page, section: string, label: string): Locator {
+  return page.getByRole('region', { name: section }).locator(`dt:text-is("${label}") + dd`);
+}

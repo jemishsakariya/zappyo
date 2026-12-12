@@ -167,8 +167,10 @@ to build next. Code and `kyp` must always tell the same story.
 > read only with Restore (P2-AD-22). The dashboard shows admins with `dashboard.view` the games by status, each
 > number opening the games list filtered by it, the builds in progress and failed, and the latest builds, each
 > opening its build page (P2-AD-23). Several games are put in a category at once from the game table's bulk
-> bar, each refused game listed with its reason (P2-AD-25). The Phase 2 end-to-end suite comes next
-> (P2-AD-24).
+> bar, each refused game listed with its reason (P2-AD-25). The Phase 2 end-to-end suite has its
+> admin-driven scenarios (2, 4, 6, 13 and 14 in the admin panel, 21, 22) on every browser and phone, and
+> the role matrix every Phase 2 route (P2-AD-24, part A); the website playing the uploaded real builds
+> (P2-FE-15) comes next.
 
 ---
 
