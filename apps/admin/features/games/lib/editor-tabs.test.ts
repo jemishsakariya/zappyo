@@ -30,6 +30,7 @@ describe('the game editor tabs', () => {
       { tab: 'basic', label: 'Basic' },
       { tab: 'media', label: 'Media' },
       { tab: 'configuration', label: 'Game configuration' },
+      { tab: 'content', label: 'Content' },
       { tab: 'builds', label: 'Builds' },
     ]);
     expect(firstTab()).toBe('basic');

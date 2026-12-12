@@ -137,8 +137,10 @@ to build next. Code and `kyp` must always tell the same story.
 > parameters one per line, the defaults until saved once). Checking an address is a game edit with its
 > version, like any save (P2-AD-14). System › Settings opens the Games settings: the trusted external
 > domains, one per line, and how many old versions each game keeps and for how long; a refused domain on
-> the Game configuration tab links there for an admin who may change it (P2-AD-26). The Content tab comes
-> next (P2-AD-15).
+> the Game configuration tab links there for an admin who may change it (P2-AD-26). The Content tab edits
+> how to play, features, tips and tricks and more about the game in rich text, and the controls as rows of
+> a key and what it does, added, reordered and removed, an empty row left out (P2-AD-15). Uploading a
+> game build comes next (P2-AD-16).
 
 ---
 

@@ -947,7 +947,7 @@ it — all without touching code. Categories, tags and the media library are man
     save puts the new version in the cache before the next save can start. Shuffled runs of the touched
     tests 198 of 198, three times.
 
-- [ ] **P2-AD-15 — Content tab**
+- [x] **P2-AD-15 — Content tab** — Built (2026-12-12)
   - **Do:** Rich text for how to play, features, tips and tricks, extra content; a controls editor (rows of
     key + action, reorderable).
   - **Where:** `features/games/components/game-content-form.tsx`, `controls-editor.tsx`
@@ -971,6 +971,43 @@ it — all without touching code. Categories, tags and the media library are man
     that saves with its form: rows in a `SortableList` whose `onReorder` only changes the field, Move up,
     Move down and Remove buttons per row, focus on the add button after a Remove, and a plain list when
     read only. Build the controls editor the same way.
+  - **Plan change (built):** "renders in the viewer" is checked by passing the saved HTML to
+    `RichTextViewer` in the component test; the tab itself shows each section in its editor, read only
+    without `games.edit`, as the Basic tab does. The sections are titled "Playing the game" and "About the
+    game" so no section shares its name with a field. The read-only browser tests of the editor and this
+    tab switch back to the super admin in a `finally`, so a failing assertion no longer leaves its game
+    outside the bin.
+  - **Built (2026-12-12):** `/games/[gameId]/content` (`games.view`) is `GameContentTab`
+    (`features/games/components/game-content-form.tsx`), now in `BUILT_TABS` between Game configuration
+    and Builds. **Playing the game**: How to play (`RichTextField`) and **Controls**
+    (`components/controls-editor.tsx`): rows of a key and what it does, each box named "Control 2 key",
+    added with **Add a control** (the new key box takes the focus), reordered with the grip (drag or
+    keyboard) or Move up and Move down, removed (the focus goes to Add), "n of 30" with Add hidden at 30,
+    and a plain list when read only. **About the game**: Features, Tips and tricks, and More about the
+    game, the only one with tables. `features/games/lib/game-content.ts`: `ControlRowsSchema` leaves empty
+    rows out, names a half-filled row's missing part on that box ("Enter the key, such as Space.", "Say
+    what the key does.", 40 and 120 characters) and trims; `contentValuesOf`, `contentBody` (every field
+    with the loaded `updatedAt`) and `controlsText` ("Space: Jump, Arrows: Move") for the stale dialog.
+    A save keeps the returned game through `useUpdateGame`, so the header and the dots follow.
+  - **Tests (built):** component — `game-content-form.test.tsx` (7): the saved sections and rows, tables
+    only on the last section; rows added (focus on the new key box), edited, moved, removed (focus on
+    Add), two empty rows left out of the exact body sent with the loaded `updatedAt`, then a save from the
+    saved version; Add gone at 30 rows and back after a Remove; half-filled and too-long rows named on
+    their boxes (`aria-invalid`, `aria-describedby`) and nothing sent; the stale dialog naming the
+    controls and a save from the latest version; read only without `games.edit`; the saved HTML shown by
+    `RichTextViewer` with a script removed. `game-content.test.ts` (7): rows trimmed and empty ones left
+    out, each missing or long part at its path, 30 filled rows at most, the dialog text, row ids, the body
+    round trip, 50,000 characters. The page test (2); `editor-tabs.test.ts` and
+    `game-editor-shell.test.tsx` with the Content tab. Admin unit tests 821 → 837; `pnpm check` 55 of 55;
+    three shuffled runs of the games, form and page tests (215) pass. Browser — `game-content.spec.ts`
+    (4): the sections typed in the real editor (bold kept) and the controls added, moved with the grip's
+    keyboard and a Move button, removed and an empty row left out, saved, cleaned by the API and the same
+    after a reload, axe; a half-filled row named and nothing saved; the stale dialog after a save through
+    the API, then both controls saved; read only without `games.edit`. `game-editor.spec.ts` counts five
+    tabs. The Content and editor specs pass three times in Chromium, Firefox and WebKit (81 of 81); the
+    full Chromium suite passes (157). Mutation testing: 39 changes to the schema, the editor, the form,
+    the tab list and the page; 38 caught at first, and the one that lived (Add hidden at 30 rows) now has
+    a test, so 39 of 39.
 
 ### Builds
 
@@ -1318,3 +1355,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-13 built: the Media tab, with each image's shape and advised size, a warning (not a refusal) for a smaller image, ordered screenshots in the new `MediaListFormField`, the preview GIF, and the social image kept for the SEO tab; the screenshot order saves with the form. The media `PUT` now checks `updatedAt` and answers the whole game (P2-BE-09 note). Notes added to P2-AD-15, P3-FE-12 and P4-AD-02. |
 | 2026-12-12 | P2-AD-14 built: the Game configuration tab with Game setup (method, locked while published or scheduled; devices; active version and engine), Game address (Check URL with a line per check, Check again, the refused address on the field) and Player settings (the runtime configuration, hosts and parameters one per line); the engine is synced to the active build and the external-source `PUT` is stale-checked (backend P2-BE-09 and P2-BE-22 notes). The entry point stays read only (plan change); a failed build's Set entry point moves to P2-AD-17. P2-AD-26 (Games settings: trusted domains, build retention) added, starting the Phase 7 settings screen (P7-AD-07 note). Note added to P2-AD-15. |
 | 2026-12-12 | P2-AD-26 built: `/system/settings/games` with `SettingsNav`, the trusted external domains one per line (named wrong lines, no repeats, 200 at most, lowercased) and the build retention numbers, saved as a whole group with its `updatedAt` and the stale dialog; `/system/settings` opens it; the System › Settings sidebar item and dashboard shortcut; the Game configuration tab links a refused domain to it for an admin with `settings.manage`. Plan change: a text box one per line instead of a row per domain, and no read-only form, as the route needs `settings.manage`. `tests/support/settings.ts` holds a lock so tests change the settings one at a time. |
+| 2026-12-12 | P2-AD-15 built: the Content tab at `/games/[gameId]/content` with How to play, Features, Tips and tricks and More about the game (tables) in rich text and `ControlsEditor` (rows of a key and an action, added, reordered by grip or buttons, removed, empty rows left out, the missing part of a half-filled row named on its box, 30 at most); every field saved with the loaded `updatedAt`, the stale dialog naming the controls. The read-only browser tests switch back to the super admin in a `finally`. |

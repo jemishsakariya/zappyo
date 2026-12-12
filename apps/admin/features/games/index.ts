@@ -1,13 +1,14 @@
 /**
  * Games: the game table with its filters, bulk actions and manual order (P2-AD-09), the create form
  * (P2-AD-10), the game editor's shell with its first tabs (P2-AD-11), the Basic tab (P2-AD-12), the Media tab
- * (P2-AD-13) and the Game configuration tab (P2-AD-14).
+ * (P2-AD-13), the Game configuration tab (P2-AD-14) and the Content tab (P2-AD-15).
  */
 export { GameBasicTab } from './components/game-basic-form';
 export { GameMediaTab } from './components/game-media-form';
 export { NewGameScreen } from './components/create-game-form';
 export { GameEditorShell, useGameEditor } from './components/game-editor-shell';
 export { GameConfigurationTab } from './components/game-configuration-form';
+export { GameContentTab } from './components/game-content-form';
 export { GameBuildsSummary } from './components/game-tab-summaries';
 export { GamesScreen } from './components/games-screen';
 export { firstTab } from './lib/editor-tabs';

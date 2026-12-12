@@ -146,17 +146,19 @@ test('without games.edit the editor shows the game read only and says why', asyn
   await context.clearCookies();
   await signInThroughApi(context, await createTestAdmin({ roles: ['analytics-viewer'] }));
 
-  await page.goto(`/games/${game.id}`);
-  await expect(page).toHaveURL(`/games/${game.id}/basic`);
-  await expect(
-    page.getByText(
-      'You can look at this game but not change it: that needs the Edit games permission.',
-    ),
-  ).toBeVisible();
-  await expect(tabBar(page).getByRole('link')).toHaveCount(4);
-  await expectNoAxeViolations(page);
-
-  // The super admin bins it after the test.
-  await context.clearCookies();
-  await signInThroughApi(context, await createTestAdmin());
+  try {
+    await page.goto(`/games/${game.id}`);
+    await expect(page).toHaveURL(`/games/${game.id}/basic`);
+    await expect(
+      page.getByText(
+        'You can look at this game but not change it: that needs the Edit games permission.',
+      ),
+    ).toBeVisible();
+    await expect(tabBar(page).getByRole('link')).toHaveCount(5);
+    await expectNoAxeViolations(page);
+  } finally {
+    // The super admin bins it after the test, even when the test fails.
+    await context.clearCookies();
+    await signInThroughApi(context, await createTestAdmin());
+  }
 });

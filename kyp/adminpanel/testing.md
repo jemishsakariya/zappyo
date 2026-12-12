@@ -80,7 +80,9 @@ They prove whole journeys with real services.
   because the API accepts a change only from the exact admin origin. Every sign-in route shares one
   rate-limit bucket (10 per address in 10 minutes), so `resetSignInLimits()` clears those counters in Redis
   before a test signs in. `signInThroughApi(context, admin)` signs the admin in through the API (with a code when two-factor is on) and
-  puts the session cookie in the browser, for tests that start on a panel page. `tests/support/fixtures.ts`
+  puts the session cookie in the browser, for tests that start on a panel page. A test that switches to a
+  restricted admin to check a read-only screen switches back to a super admin in a `finally`, so the
+  `afterEach` that bins its games still runs as an admin who may (P2-AD-15). `tests/support/fixtures.ts`
   wraps this in a Playwright fixture, `signInAs({ roles, twoFactor })`, and adds `waitForSettledPage`,
   `setTheme` and `axeViolations` for the accessibility scans. `latestEmailLink(template,
   to, variable)` reads a link (reset, invite) from the queued `send-email` job in Redis, since development

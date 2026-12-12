@@ -94,15 +94,18 @@ describe('the game editor shell', () => {
       'Basic',
       'Media',
       'Game configuration',
+      'Content',
       'Builds',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       `/games/${GAME.id}/basic`,
       `/games/${GAME.id}/media`,
       `/games/${GAME.id}/configuration`,
+      `/games/${GAME.id}/content`,
       `/games/${GAME.id}/builds`,
     ]);
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
+      null,
       null,
       null,
       null,
