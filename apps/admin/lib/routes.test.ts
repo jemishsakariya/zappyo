@@ -19,4 +19,9 @@ describe('routes', () => {
     expect(routes.newGame()).toBe('/games/new');
     expect(routes.gameTab('a/b', 'builds')).toBe('/games/a%2Fb/builds');
   });
+
+  it('builds the settings paths, the screen and each group', () => {
+    expect(routes.settings()).toBe('/system/settings');
+    expect(routes.settingsGroup('games')).toBe('/system/settings/games');
+  });
 });

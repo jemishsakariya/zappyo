@@ -14,6 +14,9 @@ function withNext(path: string, next: string | null | undefined): string {
 export type GameEditorTab =
   'basic' | 'media' | 'configuration' | 'content' | 'publication' | 'builds';
 
+/** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
+export type SettingsGroup = 'games';
+
 export const routes = {
   dashboard: (): string => '/',
   login: (next?: string | null): string => withNext('/login', next),
@@ -40,4 +43,7 @@ export const routes = {
   roles: (): string => '/system/roles',
   newRole: (): string => '/system/roles/new',
   role: (roleId: string): string => `/system/roles/${encodeURIComponent(roleId)}`,
+  /** The settings screen, which opens on its first group. */
+  settings: (): string => '/system/settings',
+  settingsGroup: (group: SettingsGroup): string => `/system/settings/${group}`,
 };

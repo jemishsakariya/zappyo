@@ -10,12 +10,16 @@ import {
 } from '@zappyo/validation';
 import { formatDate } from '@zappyo/utilities';
 import { Check, CircleDashed, X } from 'lucide-react';
+import Link from 'next/link';
 import { useState, type JSX } from 'react';
 import { z } from 'zod';
 
 import { Button } from '@zappyo/ui';
 
 import { AppForm, FormSection, TextField, useAppForm } from '@/components/form';
+import { useAdminSession } from '@/components/providers/session-provider';
+import { can } from '@/lib/permissions';
+import { routes } from '@/lib/routes';
 import { ApiError, isApiError } from '@/services/api-error';
 
 import { useCheckExternalUrl, useFetchLatestGame } from '../api/games.queries';
@@ -174,6 +178,7 @@ export function ExternalUrlCheck({
   const fetchLatest = useFetchLatestGame();
   const [result, setResult] = useState<ExternalSource | null>(null);
   const readOnly = !canEdit;
+  const canManageSettings = can(useAdminSession().permissions, 'settings.manage');
   const isDirty = form.formState.isDirty;
   const canCheckAgain =
     !readOnly &&
@@ -225,6 +230,14 @@ export function ExternalUrlCheck({
             <CheckList lines={checkLinesOf(result.failure, result.externalCheckReason)} />
             {result.failure === null ? (
               <p className="text-body-sm font-semibold">This game can be embedded.</p>
+            ) : null}
+            {result.failure === 'DOMAIN_NOT_ALLOWED' && canManageSettings ? (
+              <p className="text-body-sm">
+                <Link href={routes.settingsGroup('games')} className="text-acc underline">
+                  Add it to the trusted domains
+                </Link>{' '}
+                in the Games settings, then check the address again.
+              </p>
             ) : null}
           </div>
         )}

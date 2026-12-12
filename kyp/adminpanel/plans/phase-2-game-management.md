@@ -1162,7 +1162,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### Settings
 
-- [ ] **P2-AD-26 — Games settings: trusted external domains and build retention**
+- [x] **P2-AD-26 — Games settings: trusted external domains and build retention** — Built (2026-12-12)
   - **Do:** Build the first group of the settings screen, `/system/settings/games` (`settings.manage`): the
     trusted external domains as a list editor (one domain per row, no `https://`, lowercased, no repeats,
     at most 200) with a line saying an added domain can take up to five minutes to work on the website and a
@@ -1186,6 +1186,50 @@ it — all without touching code. Categories, tags and the media library are man
   - **Note (P2-AD-14):** added because P2-BE-22 asked for a Games settings section that the Game
     configuration tab cannot hold, and the settings screen (P7-AD-07) is Phase 7: this step builds its
     first group and the `SettingsNav` it will grow from. Phase 7 adds the other groups.
+  - **Plan change (built):** the trusted domains are a text box, one domain per line, not a row per
+    domain: the same as the host lists on the Game configuration tab (P2-AD-14), easy to paste 200 into,
+    and each message names the wrong line. There is no read only form: the route and the sidebar item need
+    `settings.manage`, so whoever sees the form may save it; the test "read only without
+    `settings.manage`" became the page refusing and the item hidden (page test, role matrix).
+    `/system/settings` opens the first group, so the role matrix lists `/system/settings/games`. The
+    dashboard gains a Settings shortcut, as it has one per sidebar section. The browser test checks an
+    address on a `.test` domain that does not resolve: refused at the domain first, then, once trusted,
+    failing at the next line ("The page answers"), the second choice the step allowed.
+  - **Built (2026-12-12):** `/system/settings/games` (`settings.manage`) is `GamesSettingsScreen`
+    (`features/settings/components/games-settings-screen.tsx`) under the page header "Settings" and the
+    exported `SettingsNav` (one link per group, the open one marked with `aria-current`). The form has two
+    sections: **External games** with **Trusted external domains** (`DomainLinesSchema` in
+    `features/settings/lib/games-settings.ts`: no `https://` or path, no repeats, at most 200, each wrong
+    line named, the value lowercased) and the five-minute line; **Old versions** with **Inactive versions
+    kept per game** (1–50) and **Only delete versions older than (days)** (0–365). A save sends the whole
+    group with the `updatedAt` it loaded (`null` while never saved) and then the saved one; a `409` opens
+    the stale dialog, whose **Load the latest version** reads the API again. A load error offers Try again.
+    `/system/settings` redirects to it. `settings.api.ts` (`getGamesSettings`, `saveGamesSettings`) and
+    `settings.queries.ts` (`settingsKeys`, `useGamesSettings`, `useFetchLatestGamesSettings`,
+    `useSaveGamesSettings`, which keeps the saved group in the cache). `routes.settings()`,
+    `routes.settingsGroup(group)`, the System › Settings sidebar item and its dashboard shortcut. On the
+    Game configuration tab, a check refused with `DOMAIN_NOT_ALLOWED` adds "Add it to the trusted domains
+    in the Games settings, then check the address again." for an admin with `settings.manage`.
+  - **Tests (built):** component — `games-settings-screen.test.tsx` (5): the defaults under the marked
+    section; the whole group saved from `updatedAt: null`, lowercased, kept in the cache, then saved from
+    the saved version; a wrong line and both numbers over their limits shown and nothing sent; the stale
+    dialog, Load the latest version past a cache that is still fresh, and a save from the latest version;
+    Try again after a load error. `games-settings.test.ts` (6): lines trimmed and lowercased, `https://`, paths,
+    addresses and repeats refused with the line named, 201 domains refused as a whole, the form values and body round trip, every number limit, the group answer.
+    `settings.api.test.ts` (2), the two page tests (4), `routes.test.ts` and `navigation.test.ts`, and
+    `game-configuration-form.test.tsx` (+1: the link only for `DOMAIN_NOT_ALLOWED` and only with
+    `settings.manage`). Admin unit tests 802 → 821; `pnpm check` 55 of 55; three shuffled runs of the
+    games, settings, form, page, lib and dashboard tests (332) pass. Browser — `games-settings.spec.ts`
+    (3): a refused domain followed by its link from the Game configuration tab to the settings, axe, the
+    domain and a retention number saved and kept after a reload, then the domain line passing on the next
+    check, with no link; a wrong line shown and nothing saved; the stale dialog from a save made through the
+    API, then the latest version loaded and saved with both domains. Each test holds the settings lock
+    (`tests/support/settings.ts`) and writes the values it read back after it ends. `role-matrix.spec.ts`
+    (the page and `GET /settings/games` for each role, the sidebar) and `dashboard.spec.ts` (8 shortcuts)
+    updated. The settings and Game configuration specs pass three times in Chromium, Firefox and WebKit
+    (72 of 72); the full Chromium suite passes (153). Mutation testing: 37 changes to the settings code,
+    routes, sidebar and the link; 34 caught at first; the three that lived (whole days, the cache kept after
+    a save, the reload past a fresh cache) now have tests, so 37 of 37.
 
 ### End-to-end
 
@@ -1273,3 +1317,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | Admin unit and component tests may take 15 seconds each (`testTimeout` in `apps/admin/vitest.config.ts`), as CI ran the 101-game order test past the 5-second default; the one-off limit on the Basic save test is gone. `kyp/adminpanel/testing.md` says why and keeps tests fast. |
 | 2026-12-12 | P2-AD-13 built: the Media tab, with each image's shape and advised size, a warning (not a refusal) for a smaller image, ordered screenshots in the new `MediaListFormField`, the preview GIF, and the social image kept for the SEO tab; the screenshot order saves with the form. The media `PUT` now checks `updatedAt` and answers the whole game (P2-BE-09 note). Notes added to P2-AD-15, P3-FE-12 and P4-AD-02. |
 | 2026-12-12 | P2-AD-14 built: the Game configuration tab with Game setup (method, locked while published or scheduled; devices; active version and engine), Game address (Check URL with a line per check, Check again, the refused address on the field) and Player settings (the runtime configuration, hosts and parameters one per line); the engine is synced to the active build and the external-source `PUT` is stale-checked (backend P2-BE-09 and P2-BE-22 notes). The entry point stays read only (plan change); a failed build's Set entry point moves to P2-AD-17. P2-AD-26 (Games settings: trusted domains, build retention) added, starting the Phase 7 settings screen (P7-AD-07 note). Note added to P2-AD-15. |
+| 2026-12-12 | P2-AD-26 built: `/system/settings/games` with `SettingsNav`, the trusted external domains one per line (named wrong lines, no repeats, 200 at most, lowercased) and the build retention numbers, saved as a whole group with its `updatedAt` and the stale dialog; `/system/settings` opens it; the System › Settings sidebar item and dashboard shortcut; the Game configuration tab links a refused domain to it for an admin with `settings.manage`. Plan change: a text box one per line instead of a row per domain, and no read-only form, as the route needs `settings.manage`. `tests/support/settings.ts` holds a lock so tests change the settings one at a time. |

@@ -591,6 +591,40 @@ describe('an external game’s address', () => {
     expect(within(address).queryByText('This game can be embedded.')).toBeNull();
   });
 
+  it('links a refused domain to the trusted domains, only for an admin who may change them', async () => {
+    api.putExternalSource.mockResolvedValue(
+      sourceOf('https://other.example/play', 'DOMAIN_NOT_ALLOWED'),
+    );
+    const check = async (permissions: Parameters<typeof renderTab>[1]) => {
+      const user = renderTab(EXTERNAL, permissions);
+      const address = await screen.findByRole('form', { name: 'Game address' });
+      const field = within(address).getByRole('textbox', { name: /Game address/ });
+      await user.clear(field);
+      await user.type(field, 'https://other.example/play');
+      await user.click(within(address).getByRole('button', { name: 'Check URL' }));
+      await within(address).findByRole('list', { name: 'Address checks' });
+      return address;
+    };
+    const manager = await check(['games.view', 'games.edit', 'settings.manage']);
+    expect(
+      within(manager)
+        .getByRole('link', { name: 'Add it to the trusted domains' })
+        .getAttribute('href'),
+    ).toBe('/system/settings/games');
+    cleanup();
+
+    const editor = await check(['games.view', 'games.edit']);
+    expect(
+      within(editor).queryByRole('link', { name: 'Add it to the trusted domains' }),
+    ).toBeNull();
+    cleanup();
+
+    // Another failure gets no link, whoever checks.
+    api.putExternalSource.mockResolvedValue(sourceOf('https://other.example/play', 'NOT_HTML'));
+    const other = await check(['games.view', 'games.edit', 'settings.manage']);
+    expect(within(other).queryByRole('link', { name: 'Add it to the trusted domains' })).toBeNull();
+  });
+
   it('offers Check again for an address that could not be reached', async () => {
     api.putExternalSource.mockResolvedValue(sourceOf('https://games.example/old', null));
     const user = renderTab({

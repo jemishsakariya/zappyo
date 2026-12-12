@@ -129,6 +129,11 @@ They prove whole journeys with real services.
   (`test.afterEach(deleteTestTags)`, declared after `deleteTestGames`) (P2-AD-08).
 - `tests/support/media-library.ts` uploads an image through the media library (`openLibrary`,
   `uploadInLibrary`, `uniqueName`, `mediaIdOf`) for any test that needs a library file.
+- `tests/support/settings.ts` is for tests that change a settings group, which every browser project and
+  every other spec shares. `holdGamesSettings()` takes a PostgreSQL advisory lock, so only one test at a
+  time changes the Games settings, and returns the function that lets it go. `readGamesSettings(page)` and
+  `writeGamesSettings(page, values)` go through the API; a test writes the values it read back after it
+  ends, so the other specs keep an empty trusted list (P2-AD-26).
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
   re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both.

@@ -64,6 +64,9 @@ const GAME_CREATORS: readonly RoleKey[] = [
 const TAG_MANAGERS: readonly RoleKey[] = CATEGORY_MANAGERS;
 
 /** A well-formed id that names nothing. */
+/** `settings.manage`: every role but the narrow ones (P2-AD-26). */
+const SETTINGS_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator'];
+
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
 const PANEL_ROUTES: readonly MatrixRow[] = [
@@ -76,6 +79,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/system/roles', allowed: MANAGERS },
   { route: '/system/roles/new', allowed: MANAGERS },
   { route: '/system/roles/:role', allowed: MANAGERS },
+  { route: '/system/settings/games', allowed: SETTINGS_MANAGERS },
   { route: '/media', allowed: MEDIA_MANAGERS },
   { route: '/categories', allowed: CATEGORY_MANAGERS },
   { route: '/categories/new', allowed: CATEGORY_MANAGERS },
@@ -104,6 +108,7 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/categories', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/games', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/tags', allowed: TAG_MANAGERS },
+  { route: '/api/v1/admin/settings/games', allowed: SETTINGS_MANAGERS },
 ];
 
 /** The sidebar of each role: every built-in role sees the dashboard. */
@@ -115,6 +120,7 @@ function sidebarOf(role: RoleKey): string[] {
     ...(TAG_MANAGERS.includes(role) ? ['Tags'] : []),
     ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
+    ...(SETTINGS_MANAGERS.includes(role) ? ['Settings'] : []),
   ];
 }
 

@@ -80,7 +80,7 @@ checklist and the publish checklist always show what is saved.
 | Case (`failure`) | What the UI shows |
 |---|---|
 | Not HTTPS (`NOT_HTTPS`) | "The address must start with https://". |
-| Domain not allowed (`DOMAIN_NOT_ALLOWED`) | "This domain is not on the allowed list." Admins with `settings.manage` see a link to add it (with the Games settings, P2-AD-26). |
+| Domain not allowed (`DOMAIN_NOT_ALLOWED`) | "This domain is not on the allowed list." Admins with `settings.manage` also see "Add it to the trusted domains in the Games settings, then check the address again.", whose link opens `/system/settings/games` (P2-AD-26). |
 | A private or internal address (`PRIVATE_ADDRESS`) | "This address points to a private network and cannot be used." |
 | Too many redirects (`TOO_MANY_REDIRECTS`) | "This address redirects too many times." |
 | Not found or an error page (`BAD_STATUS`) | The reason from the API ("The page answered 404 instead of 200."). A **Check again** button when the status is `UNREACHABLE` (a server error). |

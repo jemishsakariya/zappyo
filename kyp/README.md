@@ -135,8 +135,10 @@ to build next. Code and `kyp` must always tell the same story.
 > version and the engine, which also sets the version's engine), an external game's address with Check URL
 > and a line per check, and the player settings (screen, loading, permissions, servers and start
 > parameters one per line, the defaults until saved once). Checking an address is a game edit with its
-> version, like any save (P2-AD-14). The Games settings (trusted external domains, build retention) come
-> next (P2-AD-26).
+> version, like any save (P2-AD-14). System › Settings opens the Games settings: the trusted external
+> domains, one per line, and how many old versions each game keeps and for how long; a refused domain on
+> the Game configuration tab links there for an admin who may change it (P2-AD-26). The Content tab comes
+> next (P2-AD-15).
 
 ---
 
