@@ -48,9 +48,12 @@ test.describe('with games.edit', () => {
     await expect(page.getByRole('link', { name: /View on site/ })).toHaveCount(0);
     await expect(page.getByText(/read only|Edit games permission|in the bin/)).toHaveCount(0);
 
-    // A new draft misses its descriptions, devices, orientation and build: every tab carries the dot.
+    // A new draft misses its descriptions, images, devices, orientation and build: every tab has the dot.
     const basic = tabBar(page).getByRole('link', {
       name: 'Basic (missing required information)',
+    });
+    const media = tabBar(page).getByRole('link', {
+      name: 'Media (missing required information)',
     });
     const configuration = tabBar(page).getByRole('link', {
       name: 'Game configuration (missing required information)',
@@ -59,6 +62,7 @@ test.describe('with games.edit', () => {
       name: 'Builds (missing required information)',
     });
     await expect(basic).toHaveAttribute('aria-current', 'page');
+    await expect(media).not.toHaveAttribute('aria-current', 'page');
     await expect(configuration).not.toHaveAttribute('aria-current', 'page');
     await expect(builds).not.toHaveAttribute('aria-current', 'page');
     await expect(trail(page).getByRole('link', { name: 'Games', exact: true })).toHaveAttribute(
@@ -149,7 +153,7 @@ test('without games.edit the editor shows the game read only and says why', asyn
       'You can look at this game but not change it: that needs the Edit games permission.',
     ),
   ).toBeVisible();
-  await expect(tabBar(page).getByRole('link')).toHaveCount(3);
+  await expect(tabBar(page).getByRole('link')).toHaveCount(4);
   await expectNoAxeViolations(page);
 
   // The super admin bins it after the test.

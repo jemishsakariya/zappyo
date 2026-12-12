@@ -229,6 +229,38 @@ describe('the media field and picker', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('warns, beside its hint, when the chosen image is smaller than advised', () => {
+    const minSize = { width: 512, height: 512 };
+    renderInPanel(
+      <>
+        <MediaField
+          label="Icon"
+          hint="A square image."
+          value={{ ...summaryOf(ROCKET), width: 256, height: 256 }}
+          onChange={changes}
+          minSize={minSize}
+        />
+        <MediaField
+          label="Big icon"
+          value={summaryOf(ROCKET)}
+          onChange={changes}
+          minSize={minSize}
+        />
+        <MediaField label="No icon" value={null} onChange={changes} minSize={minSize} />
+      </>,
+    );
+    const group = screen.getByRole('group', { name: 'Icon' });
+    const warning = within(group).getByText(
+      'This image is 256 × 256 pixels, smaller than advised: it may look blurred.',
+    );
+    expect(group.getAttribute('aria-describedby')).toBe(
+      `${within(group).getByText('A square image.').id} ${warning.id}`,
+    );
+    // A big enough image, or none, gets no warning. A small one can still be kept: it is advice.
+    expect(screen.getAllByText(/smaller than advised/)).toHaveLength(1);
+    expect(within(group).getByRole('button', { name: 'Change Icon' })).toBeDefined();
+  });
+
   it('shows the form error and points to it', () => {
     renderInPanel(
       <MediaField label="Icon" value={null} onChange={changes} error="Choose an icon." />,

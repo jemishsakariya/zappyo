@@ -307,6 +307,12 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     refusing to delete a used icon, runtime-config allowlists, and read-only `games.view`.
   - **Changed (P2-AD-09, 2026-12-07):** each game-list row (`AdminGameListItem`) gains `createdAt`, for the
     table's Created column; the list test checks it against the database (games: 11 route tests passing).
+  - **Changed (P2-AD-13, 2026-12-12):** `PUT /v1/admin/games/{gameId}/media` is a game edit, as
+    kyp/api-design.md section 11 asks: the body sends the game's `updatedAt` it loaded (`409 STALE_UPDATE`
+    when it differs, nothing changed), the save moves the game's `updatedAt`, and it answers the whole game
+    (`AdminGame`), so the Media tab shows the new version at once. Duplicating a game still copies the media
+    without this check (it makes a new game). The media route test covers the stale save and the moved
+    version (games: 11 route tests passing).
 
 ### Pipeline building blocks (worker)
 
@@ -1174,3 +1180,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-07 | P2-BE-03 changed for P2-AD-06: the admin category resource gains `icon` and `banner` media summaries with their public URLs. |
 | 2026-12-07 | P2-BE-03 and P2-BE-09 changed for P2-AD-09: the admin category tree is read with `categories.manage` or `games.view`; game-list rows gain `createdAt`. |
 | 2026-12-12 | P2-BE-04 changed for P2-AD-12: the admin tag list is read with `tags.manage` or `games.edit`, for the Basic tab's tag input. |
+| 2026-12-12 | P2-BE-09 changed for P2-AD-13: `PUT …/media` sends the loaded `updatedAt` (`409 STALE_UPDATE`), moves it, and answers the whole game. |

@@ -13,6 +13,7 @@ import {
   listGames,
   orderGames,
   runBulkGames,
+  putGameMedia,
   updateGame,
 } from './games.api';
 
@@ -130,6 +131,24 @@ describe('the game calls', () => {
       expect.anything(),
       {},
     );
+  });
+
+  it('saves every image with PUT, the answer checked as a whole game', async () => {
+    const body = {
+      items: [{ role: 'ICON' as const, mediaAssetId: ID }],
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    await putGameMedia(ID, body);
+    expect(client.send).toHaveBeenCalledWith('PUT', `/games/${ID}/media`, expect.anything(), {
+      body,
+    });
+    const schema = client.send.mock.calls[0]?.[2];
+    expect(schema?.safeParse(sampleAdminGame()).success).toBe(true);
+    expect(schema?.safeParse({ data: [] }).success).toBe(false);
+    await putGameMedia('a/b', body);
+    expect(client.send).toHaveBeenLastCalledWith('PUT', '/games/a%2Fb/media', expect.anything(), {
+      body,
+    });
   });
 
   it('save the Basic fields with PATCH, the answer checked as a whole game', async () => {

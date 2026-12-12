@@ -102,7 +102,8 @@ apps/admin/
 │   │                               (toolbar, four states, grid, pagination); shared by the library screen,
 │   │                               the upload widget and the media picker
 │   ├── pickers/                    Media picker (media-picker.tsx: MediaPickerDialog and MediaField,
-│   │                               P2-AD-03); category picker and tag input with their own calls
+│   │                               P2-AD-03, with a too-small warning from image-size.ts, P2-AD-13);
+│   │                               category picker and tag input with their own calls
 │   │                               (category-picker.tsx, tag-input.tsx, catalogue.ts, P2-AD-12);
 │   │                               game and date-range pickers later
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules

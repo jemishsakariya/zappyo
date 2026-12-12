@@ -7,11 +7,13 @@ import type {
   CreateGameBody,
   ListGamesQuery,
   PublishCheck,
+  PutGameMediaBody,
   UpdateGameBody,
 } from '@zappyo/validation';
 import { useCallback } from 'react';
 import {
   keepPreviousData,
+  type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
@@ -28,6 +30,7 @@ import {
   listGameCategories,
   listGames,
   orderGames,
+  putGameMedia,
   runBulkGames,
   updateGame,
 } from './games.api';
@@ -124,9 +127,18 @@ export function useFetchLatestGame(): (gameId: string) => Promise<AdminGame> {
 }
 
 /**
- * Saves fields of a game. The saved game replaces the cached one (the editor's header follows), and the
- * publish checklist and the game lists load again, as both may have changed.
+ * After a save that answers the whole game: the saved game replaces the cached one (the editor's header
+ * follows), and the publish checklist and the game lists load again, as both may have changed.
  */
+async function showSavedGame(queryClient: QueryClient, saved: AdminGame): Promise<void> {
+  queryClient.setQueryData(gameKeys.detail(saved.id), saved);
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: gameKeys.publishCheck(saved.id) }),
+    queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
+  ]);
+}
+
+/** Saves fields of a game (`PATCH`): the Basic tab, and later the Content tab. */
 export function useUpdateGame(): UseMutationResult<
   AdminGame,
   Error,
@@ -135,12 +147,19 @@ export function useUpdateGame(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ gameId, body }) => updateGame(gameId, body),
-    onSuccess: async (saved) => {
-      queryClient.setQueryData(gameKeys.detail(saved.id), saved);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: gameKeys.publishCheck(saved.id) }),
-        queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
-      ]);
-    },
+    onSuccess: (saved) => showSavedGame(queryClient, saved),
+  });
+}
+
+/** The Media tab's save (`PUT …/media`). */
+export function useSaveGameMedia(): UseMutationResult<
+  AdminGame,
+  Error,
+  { gameId: string; body: PutGameMediaBody }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, body }) => putGameMedia(gameId, body),
+    onSuccess: (saved) => showSavedGame(queryClient, saved),
   });
 }

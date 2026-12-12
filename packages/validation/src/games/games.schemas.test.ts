@@ -50,7 +50,7 @@ const CASES: ContractCase[] = [
   {
     name: 'media',
     schema: PutGameMediaBodySchema,
-    valid: { items: [{ role: 'ICON', mediaAssetId: ID_A }] },
+    valid: { items: [{ role: 'ICON', mediaAssetId: ID_A }], updatedAt: LOADED_AT },
   },
   {
     name: 'external source',
@@ -108,13 +108,20 @@ describe('game contracts', () => {
 
   it('allows one asset per single role and up to 20 screenshots', () => {
     const icon = { role: 'ICON', mediaAssetId: ID_A };
-    expect(PutGameMediaBodySchema.safeParse({ items: [icon, icon] }).success).toBe(false);
+    // A media save is a game edit: it says which version of the game it was made from.
+    expect(PutGameMediaBodySchema.safeParse({ items: [icon] }).success).toBe(false);
+    expect(
+      PutGameMediaBodySchema.safeParse({ items: [icon, icon], updatedAt: LOADED_AT }).success,
+    ).toBe(false);
     const screenshots = (count: number) =>
       Array.from({ length: count }, () => ({ role: 'SCREENSHOT', mediaAssetId: ID_B }));
-    expect(PutGameMediaBodySchema.safeParse({ items: [icon, ...screenshots(20)] }).success).toBe(
-      true,
-    );
-    expect(PutGameMediaBodySchema.safeParse({ items: screenshots(21) }).success).toBe(false);
+    expect(
+      PutGameMediaBodySchema.safeParse({ items: [icon, ...screenshots(20)], updatedAt: LOADED_AT })
+        .success,
+    ).toBe(true);
+    expect(
+      PutGameMediaBodySchema.safeParse({ items: screenshots(21), updatedAt: LOADED_AT }).success,
+    ).toBe(false);
   });
 
   it('needs a category for SET_CATEGORY and at most 100 games per bulk request', () => {

@@ -9,7 +9,6 @@ import {
   AdminGameSchema,
   dataOf,
   ErrorBodySchema,
-  GameMediaListSchema,
   listOf,
   RuntimeConfigSchema,
   SUPER_ADMIN_ROLE_KEY,
@@ -430,9 +429,11 @@ describe('duplicate', () => {
       tagIds: [tag.id],
       licenseInfo: 'MIT',
     });
-    await send(testApp, actor, 'PUT', `/v1/admin/games/${source.id}/media`, {
+    const withIcon = await send(testApp, actor, 'PUT', `/v1/admin/games/${source.id}/media`, {
       items: [{ role: 'ICON', mediaAssetId: icon.id }],
+      updatedAt: edited.updatedAt,
     });
+    expect(withIcon.statusCode, withIcon.body).toBe(200);
     await send(testApp, actor, 'PUT', `/v1/admin/games/${source.id}/runtime-config`, {
       ...RuntimeConfigSchema.parse(
         ConfigBody.parse(
@@ -500,23 +501,35 @@ describe('media roles', () => {
         { role: 'SCREENSHOT', mediaAssetId: shotA.id },
         { role: 'PREVIEW_VIDEO', mediaAssetId: gif.id },
       ],
+      updatedAt: game.updatedAt,
     });
     expect(saved.statusCode, saved.body).toBe(200);
-    const items = GameMediaListSchema.parse(saved.json()).data;
-    expect(items.filter((item) => item.role === 'SCREENSHOT').map((item) => item.asset.id)).toEqual(
-      [shotB.id, shotA.id],
-    );
+    const savedGame = GameBody.parse(saved.json()).data;
+    expect(
+      savedGame.media.filter((item) => item.role === 'SCREENSHOT').map((item) => item.asset.id),
+    ).toEqual([shotB.id, shotA.id]);
+    // A media save is a game edit: the game's version moves, so other open forms see the change.
+    expect(savedGame.updatedAt).not.toBe(game.updatedAt);
+    const { updatedAt } = savedGame;
+
+    // A save made from the version before is refused and changes nothing.
+    const stale = await send(testApp, actor, 'PUT', url, { items: [], updatedAt: game.updatedAt });
+    expect(errorCode(stale)).toBe('STALE_UPDATE');
+    expect(await database.client.gameMedia.count({ where: { gameId: game.id } })).toBe(4);
 
     const stillPreview = await send(testApp, actor, 'PUT', url, {
       items: [{ role: 'PREVIEW_VIDEO', mediaAssetId: still.id }],
+      updatedAt,
     });
     expect(stillPreview.statusCode).toBe(422);
     const notReady = await send(testApp, actor, 'PUT', url, {
       items: [{ role: 'ICON', mediaAssetId: pending.id }],
+      updatedAt,
     });
     expect(notReady.statusCode).toBe(422);
     const missing = await send(testApp, actor, 'PUT', url, {
       items: [{ role: 'ICON', mediaAssetId: '018f0000-0000-7000-8000-000000000000' }],
+      updatedAt,
     });
     expect(missing.statusCode).toBe(400);
 
@@ -524,8 +537,8 @@ describe('media roles', () => {
     const deleteIcon = await send(testApp, actor, 'DELETE', `/v1/admin/media/${icon.id}`);
     expect(errorCode(deleteIcon)).toBe('MEDIA_IN_USE');
 
-    const cleared = await send(testApp, actor, 'PUT', url, { items: [] });
-    expect(GameMediaListSchema.parse(cleared.json()).data).toEqual([]);
+    const cleared = await send(testApp, actor, 'PUT', url, { items: [], updatedAt });
+    expect(GameBody.parse(cleared.json()).data.media).toEqual([]);
     expect(
       await database.client.auditLog.count({
         where: { action: 'games.media_updated', entityId: game.id },
@@ -598,7 +611,7 @@ describe('permissions', () => {
       send(testApp, viewer, 'DELETE', base),
       send(testApp, viewer, 'POST', `${base}/restore`),
       send(testApp, viewer, 'POST', `${base}/duplicate`),
-      send(testApp, viewer, 'PUT', `${base}/media`, { items: [] }),
+      send(testApp, viewer, 'PUT', `${base}/media`, { items: [], updatedAt: game.updatedAt }),
       send(testApp, viewer, 'PUT', `${base}/runtime-config`, {}),
     ]);
     expect(writes.map((response) => response.statusCode)).toEqual([

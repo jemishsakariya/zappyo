@@ -20,6 +20,8 @@ import { ImageUpload } from '@/components/upload';
 import { useCan } from '@/hooks/use-can';
 import { useLocalTableState } from '@/hooks/use-local-table-state';
 
+import { smallImageWarning, type MinImageSize } from './image-size';
+
 /*
  * The media picker (kyp/adminpanel/screens.md, the game Media tab and the category form): a field that
  * shows the chosen image, and a dialog to choose another from the library. Reading the library needs no
@@ -173,6 +175,8 @@ export type MediaFieldProps = {
   readOnly?: boolean | undefined;
   /** A message from the form, such as "Choose an icon." */
   error?: string | undefined;
+  /** The advised size: a smaller chosen image gets a warning (it can still be saved). */
+  minSize?: MinImageSize | undefined;
 };
 
 /** One image of a form: the chosen file with Change and Remove, or Choose when there is none. */
@@ -184,12 +188,15 @@ export function MediaField({
   kind,
   readOnly = false,
   error,
+  minSize,
 }: MediaFieldProps): JSX.Element {
   const id = useId();
   const [open, setOpen] = useState(false);
   const chooseButton = useRef<HTMLElement | null>(null);
+  const warning = minSize === undefined ? undefined : smallImageWarning(value, minSize);
   const describedBy = [
     hint === undefined ? null : `${id}-hint`,
+    warning === undefined ? null : `${id}-warning`,
     error === undefined ? null : `${id}-error`,
   ]
     .filter((part) => part !== null)
@@ -251,6 +258,11 @@ export function MediaField({
       {hint === undefined ? null : (
         <p id={`${id}-hint`} className="text-meta text-mute">
           {hint}
+        </p>
+      )}
+      {warning === undefined ? null : (
+        <p id={`${id}-warning`} className="text-meta text-warning">
+          {warning}
         </p>
       )}
       {error === undefined ? null : (

@@ -92,17 +92,22 @@ describe('the game editor shell', () => {
     const links = within(tabBar()).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Basic',
+      'Media',
       'Game configuration',
       'Builds',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       `/games/${GAME.id}/basic`,
+      `/games/${GAME.id}/media`,
       `/games/${GAME.id}/configuration`,
       `/games/${GAME.id}/builds`,
     ]);
-    expect(links[2]?.getAttribute('aria-current')).toBe('page');
-    expect(links[0]?.getAttribute('aria-current')).toBeNull();
-    expect(links[1]?.getAttribute('aria-current')).toBeNull();
+    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
+      null,
+      null,
+      null,
+      'page',
+    ]);
 
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(trail).getByRole('link', { name: 'Car Racing' }).getAttribute('href')).toBe(
@@ -149,6 +154,9 @@ describe('the game editor shell', () => {
     ).toBeDefined();
     expect(
       within(tabBar()).getByRole('link', { name: 'Basic (missing required information)' }),
+    ).toBeDefined();
+    expect(
+      within(tabBar()).getByRole('link', { name: 'Media (missing required information)' }),
     ).toBeDefined();
     expect(api.getPublishCheck).toHaveBeenCalledWith(GAME.id, expect.anything());
   });

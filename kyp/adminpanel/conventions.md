@@ -115,7 +115,9 @@ Rules:
    "(required)", hint, error text and accessibility wiring. Show stored rich text only with
    `RichTextViewer` from the same folder. `MediaFormField` is `MediaField` (`components/pickers`) inside a
    form: its value is the chosen file's `MediaAssetSummary` or `null`, so the form can show it, and the
-   save sends its `id`. A conflict the API reports for one field (`409 ALREADY_EXISTS`, `409 SLUG_TAKEN`)
+   save sends its `id`; `minSize` adds a warning (not an error) when the chosen image is smaller than
+   advised. `MediaListFormField` is an ordered list of files in a form (the game's screenshots): add from
+   the media library, remove, reorder; the value is the list of `MediaAssetSummary`. A conflict the API reports for one field (`409 ALREADY_EXISTS`, `409 SLUG_TAKEN`)
    goes on that field with `conflictAsFieldError(error, field, code)` inside `onSave`.
 3. **Save feedback is always the same:**
 

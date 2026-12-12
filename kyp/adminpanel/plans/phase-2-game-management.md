@@ -779,7 +779,7 @@ it — all without touching code. Categories, tags and the media library are man
     a game with no release date, `messageIdOf` with no hint, and `staleTime: 0` with a fresh cache).
     Shuffled runs of the touched tests 172 of 172, three times.
 
-- [ ] **P2-AD-13 — Media tab**
+- [x] **P2-AD-13 — Media tab** — Built (2026-12-12)
   - **Do:** Fields for icon, thumbnail, featured image, banner, screenshots (multi, reorder), preview GIF or
     video. Show the required size for each.
   - **Where:** `features/games/components/game-media-form.tsx`
@@ -801,6 +801,48 @@ it — all without touching code. Categories, tags and the media library are man
   - **Plan change (P2-AD-12):** follow `GameBasicForm`: pass `readOnly={!canEdit}` to `AppForm` (it drops
     the Save bar) and to each field, save with `useUpdateGame` (or the tab's own route) and the loaded
     `updatedAt`, and reload with `useFetchLatestGame`. `MediaFormField` already takes `readOnly`.
+  - **Built (2026-12-12):** `/games/[gameId]/media` (`games.view`) with `GameMediaTab` and `GameMediaForm`
+    (`media` in `BUILT_TABS`). Three sections: Icon and thumbnail, Large images (featured image, banner),
+    Screenshots and preview. Each single image is a `MediaFormField` whose hint gives its shape, its
+    smallest advised size and its use, from `IMAGE_RULES` in `features/games/lib/game-media.ts` (icon
+    square 512; thumbnail 4:3 800 × 600; featured 16:9 1280 × 720; banner 3:1 1920 × 640; preview a GIF in
+    the thumbnail shape, 400 × 300; screenshots 1280 × 720 either way round). A smaller image is allowed
+    with a warning under it ("This image is W × H pixels, smaller than advised: it may look blurred.",
+    `components/pickers/image-size.ts`; `MediaField` and `MediaFormField` take `minSize`). The screenshots
+    are the new `MediaListFormField` (`components/form/media-list-form-field.tsx`): rows in a
+    `SortableList` with Move up, Move down and Remove buttons, "N of 20", Add screenshot through
+    `MediaPickerDialog` (hidden once full), a notice when the chosen image is already in the list, focus on
+    Add after a Remove, and a plain list when read only. The save sends every role with the loaded
+    `updatedAt` (`putGameMedia`, `PUT /games/{id}/media`, `useSaveGameMedia` sharing `showSavedGame` with
+    `useUpdateGame`); the social image, which the SEO tab will set, is sent back unchanged. Plan changes:
+    the screenshot order saves with the form, not on each move as P2-AD-01's note said, so one Save covers
+    every image and the stale dialog can name the change; the sizes are advice, not rules; the media `PUT`
+    now checks `updatedAt` (`409 STALE_UPDATE`), moves the game's `updatedAt` and answers the whole game
+    (P2-BE-09 note, api-design §11), so the tab works like the others; the social image is P4-AD-02's
+    (note added there), and the public sizes are noted in P3-FE-12.
+  - **Tests (built):** component — `game-media-form.test.tsx` (12): each image with its size hint and the
+    screenshots in order; a new screenshot order saved with the exact body from the loaded version,
+    keeping the social image, and the next save from the saved `updatedAt`; removing the icon saved and
+    the checklist dot following; choosing from the library (images only, the preview GIFs only), the small
+    image warning on a single image and on a screenshot row, a screenshot not added twice; Remove with
+    focus on Add, which comes back once the list is below 20; the stale dialog on `409` naming the
+    images and the screenshot count, then Load the latest version; the form showing the images as the API
+    answered them; more than 20 screenshots refused as soon as the list changes; read only without
+    `games.edit` and in the bin; the schema's limit and `screenshotsText`. `game-media.test.ts` (6),
+    `image-size.test.ts` (4), the page (2), one each in `media-picker.test.tsx` (the warning) and
+    `games.api.test.ts` (`putGameMedia`); `editor-tabs.test.ts` and the shell test updated for four tabs.
+    Admin unit tests 738 → 764; `pnpm check` 55 of 55. API: the games routes integration test (11 of 11)
+    now checks the stale `PUT`, the moved `updatedAt` and the game answer; validation 26 of 26 for the
+    games schemas. Browser — `tests/game-media.spec.ts` (3): images chosen, screenshots added and reordered,
+    all of it the same after a reload (and through the API), the warning dot off once icon and thumbnail
+    are set and back when the icon goes; the stale dialog after a change made through the API; read only
+    for an analytics viewer; axe on each. `game-editor.spec.ts` (the Media dot, four tabs) and the role
+    matrix (`/games/<unknown>/media`) updated. Three browsers ×3 for the media and editor specs: 72 of 72,
+    and Firefox ×9 for the media spec 27 of 27 once `chooseFile` clicks again when Firefox drops a click.
+    Full Chromium suite 145 of 145. Mutation: 60 of 60 killed, after tests added for the four survivors
+    (the form showing the API's answer, the list field marking itself touched, the warning in a screenshot
+    row, the screenshot picker asking for images only). Shuffled runs of the touched tests 198 of 198,
+    three times.
 
 - [ ] **P2-AD-14 — Game configuration tab**
   - **Do:** Form for detected game type (with manual override), integration method, entry-point file (pick
@@ -861,6 +903,10 @@ it — all without touching code. Categories, tags and the media library are man
     field of the tab saved with the loaded `updatedAt`, `readOnly={!canEdit}` on `AppForm` and each field,
     `useFetchLatestGame` for the stale reload). Name the controls rows for the stale dialog with
     `valueText` ("Space: Jump").
+  - **Plan change (P2-AD-13):** `MediaListFormField` (`components/form/media-list-form-field.tsx`) is a list
+    that saves with its form: rows in a `SortableList` whose `onReorder` only changes the field, Move up,
+    Move down and Remove buttons per row, focus on the add button after a Remove, and a plain list when
+    read only. Build the controls editor the same way.
 
 ### Builds
 
@@ -1127,3 +1173,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-11 built: the game editor shell at `/games/[gameId]` (header with status and View on site from the new admin `WEB_ORIGIN`, a tab bar of routes with warning dots from `publish-check`, read only without `games.edit` or in the bin, not-found); Game configuration and Builds as read-only summaries until their steps (plan change). Notes added to P2-AD-12 to P2-AD-16, P2-AD-21 and P2-AD-22. |
 | 2026-12-12 | P2-AD-12 built: the Basic tab, now the first tab of the game editor, with every Basic field, `CategoryPicker` (one primary, by path) and `TagInput` (debounced search) as form fields, the published slug warning, the stale dialog naming categories and tags, and read only without `games.edit` or in the bin; `AppForm` `readOnly` and `valueText`. The tag list API is read with `games.edit` too (P2-BE-04 note). P2-AD-25 (bulk Set category) added. Notes added to P2-AD-13 to P2-AD-15 and P4-AD-04. |
 | 2026-12-12 | Admin unit and component tests may take 15 seconds each (`testTimeout` in `apps/admin/vitest.config.ts`), as CI ran the 101-game order test past the 5-second default; the one-off limit on the Basic save test is gone. `kyp/adminpanel/testing.md` says why and keeps tests fast. |
+| 2026-12-12 | P2-AD-13 built: the Media tab, with each image's shape and advised size, a warning (not a refusal) for a smaller image, ordered screenshots in the new `MediaListFormField`, the preview GIF, and the social image kept for the SEO tab; the screenshot order saves with the form. The media `PUT` now checks `updatedAt` and answers the whole game (P2-BE-09 note). Notes added to P2-AD-15, P3-FE-12 and P4-AD-02. |

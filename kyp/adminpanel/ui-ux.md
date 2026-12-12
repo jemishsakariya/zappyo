@@ -248,6 +248,11 @@ of 1 in Shooter."). The row menu gets `moveUp`, `moveDown` and, in a tree, `move
 announces "The order could not be saved" and shows the API's error. The gallery shows both under "Drag and
 drop".
 
+**Inside a form (P2-AD-13):** a list that is one field of a form, such as a game's screenshots
+(`MediaListFormField`), does not save after the drop. Reordering, adding or removing marks the form changed,
+and the form's Save sends the list in its order with the other fields, so one Save and one stale check
+cover the whole tab. Read only, the list shows as plain rows with no grips or buttons.
+
 ## 10. Charts
 
 - Built with the shared Recharts wrappers in `components/charts`. Do not style charts per screen.

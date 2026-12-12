@@ -54,6 +54,11 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** SEO values saved here appear in the public page's metadata.
   - **Tests:** component — an SEO Manager can save the SEO tab but not the Basic tab; noindex switch state
     is shown in the list as a small marker.
+  - **Plan change (P2-AD-13):** a game's social image is its `SOCIAL` media role. Today only
+    `PUT …/games/{id}/media` sets it: that needs `games.edit`, replaces every role at once and sends the
+    game's `updatedAt`. The Media tab sends the social image back as it is. For an SEO Manager to set it,
+    give the SEO save its own way to set only this role (with `seo.manage` or `games.edit`), and keep the
+    Media tab's rule of sending back what it does not show.
 
 ### SEO management
 
@@ -239,3 +244,4 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-12 | Note added to P4-AD-04 (P2-AD-12): change the published-slug warning once slug changes make redirects. |
+| 2026-12-12 | Note added to P4-AD-02 (P2-AD-13): a game's social image is a media role, set today only by the Media tab's save, which needs `games.edit`. |

@@ -4,12 +4,14 @@ import { MediaAssetSummarySchema, type MediaKind } from '@zappyo/validation';
 import type { JSX } from 'react';
 import { useController, useFormContext, type FieldValues } from 'react-hook-form';
 
+import type { MinImageSize } from '@/components/pickers/image-size';
 import { MediaField } from '@/components/pickers/media-picker';
 
 import type { BaseFieldProps } from './use-field';
 
 type MediaFormFieldProps<Values extends FieldValues> = Omit<BaseFieldProps<Values>, 'required'> & {
   kind?: MediaKind | undefined;
+  minSize?: MinImageSize | undefined;
 };
 
 /** A form value that is a chosen file, or `null`. Anything else shows as no file. */
@@ -26,6 +28,7 @@ export function MediaFormField<Values extends FieldValues>({
   hint,
   readOnly,
   kind,
+  minSize,
 }: MediaFormFieldProps<Values>): JSX.Element {
   const { control } = useFormContext<Values>();
   const { field, fieldState } = useController({ control, name });
@@ -34,6 +37,7 @@ export function MediaFormField<Values extends FieldValues>({
       label={label}
       hint={hint}
       kind={kind}
+      minSize={minSize}
       readOnly={readOnly}
       error={fieldState.error?.message}
       value={ChosenMediaSchema.parse(field.value)}

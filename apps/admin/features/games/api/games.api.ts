@@ -12,6 +12,7 @@ import {
   type CreateGameBody,
   type ListGamesQuery,
   type PublishCheck,
+  type PutGameMediaBody,
   type UpdateGameBody,
 } from '@zappyo/validation';
 import { z } from 'zod';
@@ -96,6 +97,14 @@ export function getGame(gameId: string, signal?: AbortSignal): Promise<AdminGame
  */
 export function updateGame(gameId: string, body: UpdateGameBody): Promise<AdminGame> {
   return apiClient.send('PATCH', gamePath(gameId), AdminGameSchema, { body });
+}
+
+/**
+ * `PUT /games/{id}/media` (`games.edit`): every media role at once, screenshots in their order, checked
+ * against the game's `updatedAt` the form loaded. Answers the whole game.
+ */
+export function putGameMedia(gameId: string, body: PutGameMediaBody): Promise<AdminGame> {
+  return apiClient.send('PUT', `${gamePath(gameId)}/media`, AdminGameSchema, { body });
 }
 
 /** `GET /games/{id}/publish-check` (`games.view`): what is still missing before the game can go live. */

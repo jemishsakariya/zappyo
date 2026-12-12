@@ -28,6 +28,7 @@ describe('the game editor tabs', () => {
   it('shows only the tabs built so far, and opens on the first of them', () => {
     expect(shownTabs()).toEqual([
       { tab: 'basic', label: 'Basic' },
+      { tab: 'media', label: 'Media' },
       { tab: 'configuration', label: 'Game configuration' },
       { tab: 'builds', label: 'Builds' },
     ]);

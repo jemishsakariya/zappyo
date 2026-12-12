@@ -14,7 +14,6 @@ import {
   DisableGameBodySchema,
   EnableGameBodySchema,
   ExternalSourceSchema,
-  GameMediaListSchema,
   GameParamsSchema,
   listOf,
   ListGamesQuerySchema,
@@ -224,7 +223,7 @@ export function registerGamesRoutes(
       tags: TAGS,
       params: GameParamsSchema,
       body: PutGameMediaBodySchema,
-      response: { 200: GameMediaListSchema },
+      response: { 200: GameBody },
     },
     handler: async (request) => ({
       data: await service.putMedia(

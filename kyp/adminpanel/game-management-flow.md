@@ -172,6 +172,26 @@ Failure cases:
 Each tab saves on its own. A tab with missing required information shows a warning dot. The header always
 shows the game's status badge.
 
+### Game images (the Media tab)
+
+Each image says the shape and smallest size it needs, from where the website shows it
+(`features/games/lib/game-media.ts`, P2-AD-13). The sizes are advice: a smaller image shows a warning
+("smaller than advised: it may look blurred") and still saves. The media library takes the files; the tab
+chooses them with the media picker.
+
+| Image | Shape and smallest size | Where the website shows it |
+|---|---|---|
+| Icon | Square, 512 × 512 | Beside the game's name and on its player. Needed to publish |
+| Thumbnail | 4:3, 800 × 600 | Game cards, and behind the player's Play button. Needed to publish |
+| Featured image | 16:9, 1,280 × 720 | The home page hero when the game is featured ([prototype-reference.md](../frontend/prototype-reference.md)) |
+| Banner | 3:1, 1,920 × 640 | The top of the game page |
+| Screenshots | Landscape or portrait as the game plays, 1,280 × 720 either way; up to 20, in order | The game page, in this order |
+| Preview | An animated GIF, 4:3, 400 × 300 (video once it is designed) | Plays when a visitor points at the game's card |
+
+The social sharing image is the seventh role. The SEO tab (Phase 4) sets it; the Media tab keeps it as it
+is. One save sends every image at once (`PUT …/media`), with the game's `updatedAt`: images are part of the
+game's version, so a save made from an older version opens the stale-update dialog, as on the Basic tab.
+
 ## Step 6 — The publish checklist
 
 **Screen:** `/games/[gameId]/publication` · **Needs:** `games.publish`

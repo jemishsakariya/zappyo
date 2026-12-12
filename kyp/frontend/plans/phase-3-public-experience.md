@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-12 |
 
 ## Goal
 
@@ -189,6 +189,12 @@ owner's prototype.
     refreshes `game:{slug}` ([FE-0020](../decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)).
     Keep the page's tests in `tests/game-page.spec.ts` and `page.test.tsx` passing, changing the `noindex`
     checks.
+  - **Plan change (P2-AD-13):** the admin's Media tab asks for each game image at a shape and smallest size
+    (kyp/adminpanel/game-management-flow.md, "Game images"): icon square 512, thumbnail 4:3 800 × 600,
+    featured 16:9 1,280 × 720, banner 3:1 1,920 × 640, screenshots 1,280 × 720 either way (in order), a
+    4:3 GIF preview. Show each at that shape here and in P3-FE-02 (the thumbnail and its hover preview on
+    cards). If the design needs another shape, change the advice in the admin's
+    `features/games/lib/game-media.ts` and that table together.
 
 - [ ] **P3-FE-13 — Action bar: votes, favorite and share**
   - **Do:** Complete `PlayerActionBar`: like with count, dislike, favorite, Share (Web Share API with a
@@ -306,3 +312,4 @@ owner's prototype.
 | 2026-12-05 | P3-FE-06 also adds the sidebar's category group, left out of P1-FE-11 until categories exist. |
 | 2026-12-05 | The owner replaced the logo with a second version and the theme colours now follow it (FE-0008); P3-FE-18 checks them. |
 | 2026-12-06 | Notes from P2-FE-13 on P3-FE-12 (the minimal page exists: make it indexed, link the category, the cache lifetime) and P3-FE-13 (`PlayerActionBar` already exists in `features/player`). |
+| 2026-12-12 | Note from P2-AD-13 on P3-FE-12: the shapes and sizes the admin asks for each game image. |

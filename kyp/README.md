@@ -127,7 +127,10 @@ to build next. Code and `kyp` must always tell the same story.
 > the bin (P2-AD-11). The Basic tab, now the first one, edits the title, slug, descriptions,
 > categories (one primary, chosen by path), tags (found by a search), developer, release, language, age
 > classification and licensing; a published game warns before its slug changes, and a save made from an
-> older version opens the stale-update dialog (P2-AD-12). The Media tab comes next.
+> older version opens the stale-update dialog (P2-AD-12). The Media tab chooses the icon, thumbnail,
+> featured image, banner, preview GIF and screenshots (added, removed and reordered) from the media library,
+> says the size each needs and warns about a smaller image; its save sends every image with the game's
+> version (P2-AD-13). The Game configuration tab comes next.
 
 ---
 

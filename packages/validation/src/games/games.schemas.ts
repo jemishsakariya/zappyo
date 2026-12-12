@@ -241,9 +241,11 @@ export const UpdateGameBodySchema = z
 
 /**
  * `PUT /v1/admin/games/{gameId}/media`: every media role of the game at once. Each single-asset role
- * appears at most once; screenshots are ordered by their position.
+ * appears at most once; screenshots are ordered by their position. It is a game edit, so it sends the
+ * game's `updatedAt` it loaded (`409 STALE_UPDATE` when the game changed since) and answers the game.
  */
 export const PutGameMediaBodySchema = z.strictObject({
+  updatedAt: LoadedUpdatedAtSchema,
   items: z
     .array(z.strictObject({ role: GameMediaRoleSchema, mediaAssetId: IdSchema }))
     .max(MAX_SCREENSHOTS_PER_GAME + GameMediaRoleSchema.options.length)

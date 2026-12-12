@@ -13,7 +13,8 @@
  *   whenever a published game changes categories or tags, goes to the bin or comes back.
  * - A duplicate is a new draft with the same fields, categories, tags, media and runtime configuration, but
  *   no builds, a new `gameKey` and a free `…-copy` slug.
- * - Media roles take `READY` assets of a fitting kind (`games.rules.ts`). Runtime configuration is
+ * - Media roles take `READY` assets of a fitting kind (`games.rules.ts`). A media save is a game edit: it
+ *   checks and moves the game's `updatedAt`, and answers the whole game. Runtime configuration is
  *   replaced whole, with its own `updatedAt` (`null` while the game uses the defaults).
  * - Every change is audit-logged in its own transaction.
  * - Publication (P2-BE-21) follows the status table and publish requirements of `games.publish-rules.ts`,
@@ -49,7 +50,6 @@ import {
   type AdminGame,
   type AdminGameListItem,
   type CreateGameBody,
-  type GameMediaItem,
   type ListGamesQuery,
   type OrderGamesBody,
   type PutGameMediaBody,
@@ -126,7 +126,7 @@ export interface GamesService {
     gameId: string,
     body: PutGameMediaBody,
     context: RequestContext,
-  ): Promise<GameMediaItem[]>;
+  ): Promise<AdminGame>;
   getRuntimeConfig(gameId: string): Promise<RuntimeConfig>;
   /** What the game still needs before it can be published. */
   publishCheck(gameId: string): Promise<PublishCheck>;
@@ -991,13 +991,16 @@ export function createGamesService({
       });
     },
 
-    async putMedia(actor, gameId, { items }, context) {
+    async putMedia(actor, gameId, { items, updatedAt }, context) {
       return runInTransaction(database, async (transaction) => {
         // One media change at a time per game, so two saves cannot both fill a single-image role.
         if (!(await repository.lock(transaction, gameId))) {
           throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
         }
         const before = await loadGame(transaction, gameId);
+        if (updatedAt !== before.updatedAt.toISOString()) {
+          throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+        }
         const ids = [...new Set(items.map((item) => item.mediaAssetId))];
         const assets = new Map(
           (await repository.mediaAssets(transaction, ids)).map((asset) => [asset.id, asset]),
@@ -1032,6 +1035,8 @@ export function createGamesService({
             : 0,
         }));
         await repository.replaceMedia(transaction, gameId, links);
+        // The row is locked and its `updatedAt` checked above, so this write always lands.
+        await repository.update(transaction, gameId, {}, before.updatedAt, clock.now());
         const after = await loadGame(transaction, gameId);
         const roles = (row: GameRow): Array<{ role: string; mediaAssetId: string }> =>
           row.media.map((item) => ({ role: item.role, mediaAssetId: item.mediaAsset.id }));
@@ -1047,7 +1052,7 @@ export function createGamesService({
           },
           transaction,
         );
-        return present(after).media;
+        return present(after);
       });
     },
 

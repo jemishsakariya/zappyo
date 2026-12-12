@@ -22,6 +22,9 @@ const GameSchema = z.object({
     primaryCategoryId: z.string().nullable(),
     categories: z.array(z.object({ id: z.string(), name: z.string() })),
     tags: z.array(z.object({ id: z.string(), name: z.string() })),
+    media: z.array(
+      z.object({ role: z.string(), sortOrder: z.number(), asset: z.object({ id: z.string() }) }),
+    ),
   }),
 });
 
