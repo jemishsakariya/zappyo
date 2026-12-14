@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
 | **Last updated** | 2026-12-14 |
@@ -911,3 +911,4 @@ panel can reuse the same player for build preview.
 | 2026-12-14 | P2-FE-15: the external game's CI result (its page loads in our frame; its own script does not start there, the game site's choice, so section 14 says "Loads"). Part 3: the open-source Three.js, PlayCanvas and Godot samples are previewed and played (decision 0023); a browser without WebGL gets the player's message and the test is skipped. |
 | 2026-12-14 | P2-FE-15: CI result recorded for parts 2 and 3 (scenario 15 passes in all five projects; the samples in the four with WebGL). |
 | 2026-12-14 | Blocked items: Godot, PlayCanvas and Three.js are verified (part 3); only Construct and the Unity part wait. |
+| 2026-12-14 | P2-PL-07 review, frontend part: game-player.md, security.md, folder-structure.md, routing-and-rendering.md and the README match the player, the SDK and the game page as built. Status `Blocked`: P2-FE-15 waits for the Unity WebGL and Construct builds. |

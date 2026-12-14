@@ -5,6 +5,9 @@ How to run Zappyo on your own machine.
 > **Last verified: 2026-12-05** (end of Phase 1, step P1-PL-11). Every command in this file was run that
 > day, and a fresh clone reached the admin sign-in page by following sections 3 to 7 exactly. Re-check a
 > command and change this date whenever you change it.
+> **Phase 2 additions (2026-12-14, P2-PL-07):** the services, ports, variables and test commands added in
+> Phase 2 were checked against the code and are run by CI; the fresh-clone walk-through has not been
+> repeated since 2026-12-05. Repeat it and change the date above when you next set up a clean machine.
 
 ## 1. Before you write code
 
@@ -20,10 +23,10 @@ How to run Zappyo on your own machine.
 |---|---|---|
 | Node.js | 24 LTS | Runs every app |
 | pnpm | Latest 10.x (through Corepack) | Package manager for the monorepo |
-| Docker with Docker Compose | Recent | Runs PostgreSQL, Valkey (Redis) and Garage locally; ClamAV and the local proxy join in Phase 2 (P2-PL-03) |
+| Docker with Docker Compose | Recent | Runs PostgreSQL, Valkey (Redis), Garage, ClamAV (port 3310) and the local Nginx proxy (port 8080) |
 | Git | Recent | Version control |
 
-Nothing else is installed globally. PostgreSQL, Redis and Garage run in Docker, so your machine stays clean
+Nothing else is installed globally. PostgreSQL, Redis, Garage, ClamAV and the proxy run in Docker, so your machine stays clean
 and everyone has the same versions.
 
 ## 3. First-time setup
@@ -79,7 +82,8 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | `pnpm test:coverage` | Runs unit and integration tests with coverage for the API, worker and logic packages, and fails below the floors in testing.md section 10 (needs Docker services) |
 | `pnpm storage:bootstrap` | Creates the Garage storage role, buckets and access key from `.env`. Safe to run again |
 | `pnpm fixtures` | Writes every test fixture (good builds and malicious archives) into the git-ignored `tests/fixtures/generated/`, so you can open them. Tests write the ones they need themselves |
-| `pnpm test:e2e` | Runs the end-to-end scenarios (`tests/e2e`) on every browser and phone project. It starts the API and the admin panel on test ports unless they already run. First time: `pnpm --filter @zappyo/e2e exec playwright install --with-deps`. Add `-- --project="Desktop Chromium"` for one browser |
+| `pnpm test:e2e` | Runs the end-to-end scenarios (`tests/e2e`) on every browser and phone project. It builds the admin panel and the website and starts them with the API and the worker on test ports (admin 3101, API 4101, worker 4102, website 3102) unless they already run. Docker must be running: each run starts its own proxy container for the game hosts. Scenario 15 (an external game) is skipped unless `E2E_EXTERNAL_GAMES=true`, as in CI. First time: `pnpm --filter @zappyo/e2e exec playwright install --with-deps`. Add `-- --project="Desktop Chromium"` for one browser |
+| `pnpm turbo run test:e2e --filter=@zappyo/admin` | Runs the admin panel's own Playwright tests on the same test ports (admin 3101, API 4101, worker 4102). Do not run it at the same time as `pnpm test:e2e` |
 | `pnpm turbo run test:e2e --filter=@zappyo/web -- --project="Desktop Chromium" --project="Phone Chromium"` | Runs the website's Playwright tests after building the packages it uses (the website reads `@zappyo/ui` from its `dist/`, decision 0017). It starts the API and a production build of the website (port 3100) unless they already run. First time: `pnpm --filter @zappyo/web exec playwright install chromium` |
 | `pnpm docker:smoke` | Builds the four app images and checks each starts healthy against the Compose services (`--skip-build` reuses the last images) |
 | `pnpm run setup` | Prepares the services after `docker compose up -d --wait`: Prisma client, storage, migrations, seed. Safe to run again |
@@ -105,6 +109,8 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | ClamAV (virus scanner, used by the worker) | `localhost:3310` |
 | Local game hosts | `http://{gameKey}.games.localhost:8080/{buildId}/…` — served by the local proxy (Nginx, `infrastructure/proxy/`) from Garage, so each game gets its own origin, like production. Previews: `http://preview-{gameKey}.games.localhost:8080/{token}/{buildId}/…` |
 | Media files | `http://localhost:8080/media/…` — the same proxy |
+| Worker status (health checks) | `http://localhost:4002/health/live` and `/health/ready` |
+| Test ports (browser tests only) | Admin 3101, API 4101, worker 4102, website 3100 (website tests) or 3102 (end-to-end) |
 
 The proxy asks the API (`pnpm dev`, port 4000) before it serves a game page or a preview. While the API is
 not running, those answer `503`; other game files and media are served anyway. Browsers resolve
@@ -122,7 +128,8 @@ calls `/api/...`.
 - Each app validates its variables when it starts. If one is missing or wrong, the app stops and tells you
   which one.
 - Variable groups: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `ENCRYPTION_*`, `SMTP_*`, `EMAIL_*`, `WEB_*`,
-  `ADMIN_*`, `API_*`, `WORKER_*`, `LOG_*`, `REVALIDATE_*`, `SEED_*`, `GAME_DOMAIN*`, `GARAGE_*` (local Garage
+  `ADMIN_*`, `API_*`, `WORKER_*`, `LOG_*`, `REVALIDATE_*`, `SEED_*`, `GAME_DOMAIN*`, `CLAMAV_*` (the worker
+  will not start without the scanner's address), `GARAGE_*` (local Garage
   administration only) and `DOCKER_BUILD_EXTRA_CA` (the image smoke test only).
 - Each step that adds a variable adds it to `.env.example` in the same commit.
 - Everything about file storage — endpoint, credentials, bucket names and public base URLs — is set here and
@@ -157,7 +164,8 @@ Add an entry here whenever you lose time on a setup problem, so the next person 
 | Problem | Fix |
 |---|---|
 | `pnpm setup` prints pnpm's own setup message | Use `pnpm run setup`. `pnpm setup` is a built-in pnpm command |
-| `docker compose up` stops with "Add API_INTERNAL_SECRET to .env" | Your `.env` is older than the proxy (P2-PL-03). Copy the new variables (`API_INTERNAL_SECRET`, `CLAMAV_HOST`, `CLAMAV_PORT`) from `.env.example` |
+| `docker compose up` stops with "Add API_INTERNAL_SECRET to .env" | Your `.env` is older than the proxy (P2-PL-03). Copy the new variables (`API_INTERNAL_SECRET`, `CLAMAV_HOST`, `CLAMAV_PORT`, `STORAGE_UPLOAD_TEST_ORIGINS`) from `.env.example`, then run `pnpm run setup` again: it writes the quarantine bucket's rule for uploads from the browser |
+| A build upload stays `QUEUED` | The worker is not running. `pnpm dev` starts it with the apps; its status is on port 4002 |
 | Game files on port 8080 answer `404` although they are in the bucket | Garage was started before its web endpoint was configured. Run `docker compose restart garage`, then `pnpm storage:bootstrap` (it turns on website access for the games and media buckets) |
 | `pnpm run setup` waits a long time for ClamAV | Normal on the first start: clamd loads its signature database (about half a minute, longer on a slow disk). It gives up after three minutes; then look at `docker compose logs clamav` |
 | `docker compose up` says "Copy .env.example to .env first" | Run `cp .env.example .env`; Compose reads the Garage secrets from it |

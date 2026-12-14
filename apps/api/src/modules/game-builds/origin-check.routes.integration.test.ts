@@ -216,6 +216,26 @@ describe('POST …/builds/{buildId}/preview-token', () => {
     expect(allowed.statusCode, allowed.body).toBe(204);
   });
 
+  it('records each issued preview in the audit log, without the token', async () => {
+    const game = await createGame();
+    const build = await createBuild(game.id);
+
+    const first = await previewUrlFor(game.id, build.id);
+    await previewUrlFor(game.id, build.id);
+
+    const entries = await database.client.auditLog.findMany({
+      where: { action: 'game_builds.preview_issued', entityId: build.id },
+    });
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({
+      adminUserId: admin.adminUserId,
+      entityType: 'game_build',
+      summary: 'Opened a private preview of version 1',
+      details: { gameId: game.id, versionNumber: 1 },
+    });
+    expect(JSON.stringify(entries)).not.toContain(partsOf(first.url).token);
+  });
+
   it('refuses a build that is not ready or whose files were deleted', async () => {
     const game = await createGame();
     for (const [index, status] of (

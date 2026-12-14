@@ -35,7 +35,7 @@ permission again on the server.
 | `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
 | `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, featured toggle, homepage placement, "Hide game" in the reports inbox, bulk publish and hide |
 | `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
-| `builds.upload` | — | — | Upload ZIP or folder, Pause/Resume/Cancel, Retry a failed build or job |
+| `builds.upload` | — | — | Upload ZIP or folder, Pause/Resume/Cancel, Retry a failed build or job, Stop processing (`POST …/cancel`), Set the start file (`PATCH` build). With `media.manage`, either one reads `GET /v1/admin/upload-limits` |
 | `builds.activate` | — | — | Activate a build (publish a version or roll back) |
 | `builds.delete` | — | — | Delete an inactive build |
 | `categories.manage` | Categories | `/categories…` | Create, edit, reorder, nest, hide, feature, merge, delete |
@@ -86,18 +86,20 @@ Notes:
 ## 4. Roles as the UI sees them
 
 The built-in roles and their default bundles are defined in the backend doc. This table only shows which
-sidebar groups a role normally ends up seeing, to help when testing screens.
+sidebar groups a role normally ends up seeing, to help when testing screens. Every built-in role has
+`games.view`, so every role sees **Catalogue** with at least Games; Media is an item of Catalogue, not a
+group of its own (`apps/admin/lib/navigation.ts`). Groups of later phases appear when their screens are built.
 
 | Role | Sidebar groups normally visible |
 |---|---|
 | Super Admin | All |
 | Administrator | All except Admin users and Roles |
-| Game Manager | Dashboard, Catalogue, Jobs |
-| Content Manager | Dashboard, Website, Media |
-| SEO Manager | Dashboard, SEO, read access to Games for the SEO tab |
-| Advertising Manager | Dashboard, Advertising |
-| Submission Reviewer | Dashboard, Submissions, Inbox (game reports), read access to Games |
-| Analytics Viewer | Dashboard, Insights |
+| Game Manager | Dashboard, Catalogue (Games, Categories, Tags, Media), Jobs; later also Submissions, Homepage, Insights and the reports Inbox |
+| Content Manager | Dashboard, Catalogue (Games, Media), Website |
+| SEO Manager | Dashboard, Catalogue (Games, Categories, Tags), SEO |
+| Advertising Manager | Dashboard, Catalogue (Games, Media), Advertising |
+| Submission Reviewer | Dashboard, Catalogue (Games), Submissions |
+| Analytics Viewer | Dashboard, Catalogue (Games), Insights |
 
 Super Admins can create custom roles on `/system/roles`. The UI needs no change for a new role, because it
 only reads permissions.

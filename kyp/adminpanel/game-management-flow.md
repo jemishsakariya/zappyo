@@ -7,7 +7,8 @@ What happens on the server during processing is described in
 [../backend/game-pipeline.md](../backend/game-pipeline.md). This file describes only what the admin sees and
 does. Status values come from [../glossary.md](../glossary.md).
 
-> **Status:** target design. Built in [Phase 2](./plans/phase-2-game-management.md).
+> **Status:** built in [Phase 2](./plans/phase-2-game-management.md) (P2-AD-10 to P2-AD-26). The tables are
+> the design; each **Built** note says where the code differs from them.
 
 ## The journey at a glance
 
@@ -26,15 +27,17 @@ Create game ─► Add the game files ─► Watch processing ─► Preview pri
 | The admin does | The UI shows |
 |---|---|
 | Clicks **New game** on the games list | A short form: title, slug (filled from the title), integration method |
-| Picks an integration method | Four choices with one line of help each: **Upload a ZIP**, **Upload a folder**, **External game URL**, **Custom configuration** |
-| Clicks **Create draft** | The game is created as `DRAFT`. The editor opens on the **Builds** tab (or the **Game configuration** tab for an external URL) |
+| Picks an integration method | Four choices with one line of help each, under "How the game is added": **ZIP upload**, **Folder upload**, **External URL**, **Custom configuration** |
+| Clicks **Create game** | The game is created as `DRAFT`. The editor opens on the **Builds** tab (or the **Game configuration** tab for an external URL) |
 
 Failure cases:
 
 | Case | What the UI shows |
 |---|---|
-| Slug already used | Error on the slug field: "This address is already used by another game." A free suggestion is offered. |
+| Slug already used | Error on the slug field: "Another game already uses this slug." and a free one to try: `Try "<slug>-2".` |
 | Title missing | Error on the field. The button stays enabled so the error can be seen on submit. |
+
+**Built (P2-AD-10).** As the tables say; the toast after creating is "Game created".
 
 ## Step 2 — Add the game files
 
@@ -154,13 +157,13 @@ Failure cases and their messages:
 |---|---|---|
 | The file is not a valid ZIP or is damaged | `FAILED` | "This file is not a valid ZIP archive. Export the game again and upload a new file." |
 | No HTML entry file found | `FAILED` | "We could not find the game's start file (for example index.html). If it has another name, set it and try again." Shows the list of HTML files found and a **Set entry point** field. |
-| The game sits inside an extra folder in the ZIP | `READY` | Handled automatically. The detection summary notes "Game found inside folder 'MyGame/'". |
+| The game sits inside an extra folder in the ZIP | `READY` | Handled automatically. The build page's **Log** says so at the extract stage: `Removed the wrapping folder "MyGame".` |
 | Too many files, or too large after extraction | `FAILED` | The limit and the actual number. |
 | ZIP bomb, path that escapes the folder, symlink, unsafe file type | `REJECTED` | "The archive contains unsafe content: <reason>." |
 | Malware scan found something | `REJECTED` | "The security scan flagged a file: <file name>." |
 | The scanner could not run | `FAILED` | "The security scan could not be completed. Try again in a few minutes." Never treated as passed. |
 | Processing took too long | `FAILED` | "Processing timed out." **Retry** button. |
-| Storage problem | `FAILED` | "We could not store the files. Try again." The request id is shown for support. |
+| Storage problem | `FAILED` | "We could not store the files. Try again." (Planned: the request id shown for support. Not built; the build's page shows its log instead.) |
 | Engine not recognised | `READY` | Detection shows "Unknown — treated as HTML5". The admin can choose the game type by hand on the Game configuration tab. |
 
 Detection is advice, not a verdict. The admin can always choose another engine on the Game configuration
@@ -219,13 +222,14 @@ Rules:
 - The preview never runs on the admin site's own origin, so the game cannot touch the admin session
   ([AD-0006](./decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md)).
 - The preview link stops working when the token expires. The screen asks for a fresh one by itself.
-- A banner always says: "Private preview. Players cannot see this build."
+- A **Private preview** tag and a note always say the game is untrusted, has not been checked by people, runs
+  locked down on its own address and that its private address changes every 15 minutes (built text, P2-AD-19).
 
 Failure cases:
 
 | Case | What the UI shows |
 |---|---|
-| The game does not finish loading before the timeout | The player's timeout error with **Retry**, plus a hint: "Check the entry point and the loading timeout on the Game configuration tab." |
+| The game does not finish loading before the timeout | The player's timeout error with **Retry**. (Planned hint "Check the entry point and the loading timeout on the Game configuration tab.": not built.) |
 | Assets fail to load (wrong paths, wrong file types) | The failing requests are listed in the event panel. |
 | The browser has no WebGL | The player's "not supported on this device" message. |
 | The build is not `READY` | The preview is not offered. The button is disabled with the reason. |
@@ -259,10 +263,10 @@ draft with no devices chosen yet is previewed as playable on every device.
 
 | Tab | What the admin fills in | Phase |
 |---|---|---|
-| Basic | Title, slug, descriptions, developer, publisher, release date, language, categories (one primary), tags, age classification, licensing | 2 |
+| Basic | Title, slug, descriptions, developer name and website, publisher, release date, language, categories (one primary), tags, age classification, licensing | 2 |
 | Media | Icon, thumbnail, featured image, banner, screenshots, preview GIF or video | 2 |
 | Game configuration | How the game is added, supported devices, the engine (with the active version and its entry point shown), an external game's address, and the player settings: aspect ratio, orientation, fullscreen, keyboard needed, loading timeout, memory, permissions, SDK capabilities, isolation, servers the game may use, start parameters | 2 |
-| Content | How to play, controls, features, tips, FAQs | 2 (FAQs in 4) |
+| Content | How to play, controls, features, tips, more about the game, FAQs | 2 (FAQs in 4) |
 | SEO | Meta title and description, canonical, social sharing, index switch, search preview | 4 |
 | Advertising | Ads on or off for this game, in-game ad settings | 5 |
 
@@ -454,15 +458,16 @@ the files of version 2 again?", for that case.
 |---|---|---|---|
 | **Hide** | `games.publish` | Status `HIDDEN`. The game leaves the public site at once and can be published again. | "Hide 'Car Racing'? It will disappear from the website right away." |
 | **Archive** | `games.publish` | Status `ARCHIVED`. Retired, kept for history. It can be published again later. | "Archive 'Car Racing'? It will be removed from the website." |
-| **Delete** | `games.delete` | Soft delete. The game moves to Trash and can be restored. | "Move 'Car Racing' to Trash?" Toast offers **Undo**. |
-| **Delete forever** (from Trash) | `games.delete` | Removes the game and its builds. | Requires typing the game title. "This cannot be undone." |
+| **Move to bin** | `games.delete` | Soft delete. The game moves to the bin and can be restored (**Restore** also needs `games.delete`). | "Move 'Car Racing' to the bin?" Toast offers **Undo**. |
+| **Delete forever** (from the bin) | `games.delete` | Removes the game and its builds. | Requires typing the game title. "This cannot be undone." |
+| **Restore** (from the bin or the editor) | `games.delete` | The game leaves the bin with the status it had. | No confirm needed. |
 | **Duplicate** | `games.create` | A new `DRAFT` copy of the details, without builds. | No confirm needed. |
 
 After Hide or Archive, the public page for the game answers "not found", and the sitemap no longer lists it.
 
-**Built (P2-AD-21).** Hide and Archive are on the Publication tab with the texts above (Hide adds "You can
+**Built (P2-AD-21).** Hide and Archive are on the Publication tab with the texts above (Hide and Archive both add "You can
 publish it again later.", Archive is in the danger colour); on the games list they are bulk actions
-(P2-AD-09), and the row menu stays Open. The emergency switch sits with them: **Disable** ("Disable 'Car
+(P2-AD-09), and the row menu has Open, Duplicate and Move to bin. The emergency switch sits with them: **Disable** ("Disable 'Car
 Racing' now?", the danger colour) and **Enable** ("Enable 'Car Racing' again?") each ask for a reason, which
 goes to the audit log; the header says "Disabled" beside the status. Scenario 11 checks that the public game
 resource answers `404` at once after Hide and Archive.

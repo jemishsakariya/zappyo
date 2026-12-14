@@ -6,6 +6,7 @@
 | **Date** | 2026-12-04 |
 | **Amended** | 2026-12-05: reasons updated for [decision 0016](../../decisions/0016-game-hosts-under-play-zappyo-games.md) (game hosts under `play.zappyo.games`). The decision itself is unchanged |
 | **Decided by** | Team; accepted by the owner on 2026-12-04 |
+| **Built** | P2-AD-19 (the panel's preview screen) and P2-BE-19 (tokens and the preview host). Amended by [AD-0011](./AD-0011-build-preview-loaded-in-full.md): the preview screen is always loaded in full, so its CSP can allow the frame |
 | **Affects** | `apps/admin/features/game-builds`, `apps/admin/features/submissions`, `packages/game-adapters`, [../security.md](../security.md) |
 
 ## Context
@@ -68,7 +69,8 @@ https://preview-{gameKey}.<GAME_DOMAIN>/{token}/{buildId}/…
 - Preview responses must not be cached by the CDN.
 - The preview subdomain shares browser storage only with other previews of the same game, never with the
   live game or other games.
-- Each issued token is recorded in the audit log.
+- Each issued token is recorded in the audit log (`game_builds.preview_issued`, with the build and the admin,
+  never the token; added in the P2-PL-07 review, 2026-12-14).
 
 ## When to revisit
 

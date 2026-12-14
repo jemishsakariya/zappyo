@@ -156,7 +156,8 @@ Uploaded games are executable content from strangers. Malware scanning helps but
   allows top-level navigation of the admin page, and it limits popups and downloads the same way the public
   player does. The exact attribute list is defined once in
   [../frontend/game-player.md](../frontend/game-player.md) and reused here.
-- The frame gets a restrictive `allow` (Permissions Policy) list: only what the game configuration grants.
+- The frame gets a restrictive `allow` (Permissions Policy) list: `gamepad` and `autoplay`, which every game
+  gets, `fullscreen` when the game allows it, and only the permissions the game configuration grants.
 - Messages from the game arrive through `postMessage`. The admin page accepts a message only if its origin
   is the expected preview origin and its source is the preview frame, and validates its shape with the
   shared schema. It never sends session data, tokens or admin information to the game.
@@ -215,7 +216,7 @@ Actions that must always appear in the audit log:
 | Access | Sign-in, failed sign-in, sign-out, password change, own name change, two-factor turned on, off and reset, new recovery codes, one or all other sessions ended by the admin, sessions ended by a manager |
 | Admin users | Create, disable, enable, role changes, role permission changes |
 | Games | Create, publish, schedule, hide, archive, delete, restore, delete forever |
-| Builds | Upload, activate (publish or rollback), delete, preview token issued |
+| Builds | Upload, retry, cancel, start-file change, activate (publish or rollback), delete, preview token issued (`game_builds.preview_issued`, built in the P2-PL-07 review) |
 | Submissions | Approve, reject, request changes, convert to draft |
 | Content | Publish and unpublish of pages and posts, restore revision |
 | SEO | Robots and indexing changes, redirects |

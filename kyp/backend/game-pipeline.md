@@ -414,7 +414,7 @@ Both map to the same stored files. The preview host only adds the token check.
 2. The API returns a preview URL with a signed token valid for 15 minutes. The token names the game key,
    the build id and the admin, and nothing else (`preview-token.ts`). It is signed with HMAC-SHA-256 under
    a key derived from `ENCRYPTION_KEY` for this use only. Only a `READY` build whose files still exist
-   gets one.
+   gets one. Each issued URL is written to the audit log as `game_builds.preview_issued` (never the token).
 3. For every request on a `preview-*` host, the proxy calls `GET /internal/preview-check`. The API checks
    the signature, the expiry, that the host is `preview-{gameKey}.<GAME_DOMAIN>`, and that the token is for
    this game key and build. It then reads the database: the build must still be `READY` with its files, its

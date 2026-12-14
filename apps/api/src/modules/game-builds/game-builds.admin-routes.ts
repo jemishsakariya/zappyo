@@ -160,6 +160,7 @@ export function registerGameBuildsRoutes(
         requireAdminSession(request),
         request.params.gameId,
         request.params.buildId,
+        requestContextOf(request),
       ),
     }),
   });

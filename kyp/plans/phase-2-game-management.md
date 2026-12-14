@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
 | **Last updated** | 2026-12-14 |
@@ -224,6 +224,15 @@ important phase: it delivers the core promise of the platform.
   - **Depends on:** all other Phase 2 steps.
   - **Done when:** `kyp` matches the code.
   - **Tests:** none (documentation step).
+  - **Built, part 1 (2026-12-14):** the Phase 3 plans were reviewed against Phase 2 as built (a "Plan change
+    (P2-PL-07 review)" note on each step it touches). Every frontend, backend and admin doc and decision
+    record of the phase was checked against the code, and the mismatches fixed (each area plan's change log
+    lists them). The review found two places where the code, not the doc, was wrong, and fixed them with
+    tests: storage keys typed by hand (storage.md rule 3; now `storageKeys.uploadPrefix` and
+    `storageKeys.mediaVariant`), and preview tokens missing from the audit log (AD-0006; now
+    `game_builds.preview_issued`). The roadmap and the "Current state" line are updated. **Stays open** until
+    the Unity WebGL and Construct builds are verified (P2-PL-05 scenario 3, P2-PL-06, P2-BE-26, P2-FE-15,
+    P2-AD-24); then the last status lines are updated and this step is ticked.
 
 ## Testing summary
 
@@ -275,3 +284,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-14 | Owner's answers: open-source sample builds may stand in for the engines the owner has no build for (only Unity still waits), and the external game test runs in CI (decision 0022; scenario 15 built, admin P2-AD-24 part C). |
 | 2026-12-14 | P2-PL-02 and P2-PL-06: open-source Three.js, PlayCanvas and Godot samples added and verified (decision 0023); Construct has no open-source export and waits for the owner with Unity. |
 | 2026-12-14 | Status notes: P2-PL-05 has only scenario 3 (Unity) left; the blocked items and the engine-table exit criterion name what is verified now and what waits (Unity, Construct). |
+| 2026-12-14 | P2-PL-07 part 1: the Phase 2 docs and decision records were checked against the code in every area and fixed; two code fixes came out of it (storage keys through `storageKeys`, preview tokens audit-logged). Phase 2 status is now `Blocked`: every open step waits for the Unity WebGL and Construct builds. |

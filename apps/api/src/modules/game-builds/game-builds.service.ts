@@ -101,8 +101,13 @@ export interface GameBuildsService {
     buildId: string,
     context: RequestContext,
   ): Promise<ActivateBuildResult>;
-  /** A private preview URL for a `READY` build, valid for 15 minutes. */
-  createPreview(actor: AdminSessionContext, gameId: string, buildId: string): Promise<PreviewToken>;
+  /** A private preview URL for a `READY` build, valid for 15 minutes. Each one is audit-logged (AD-0006). */
+  createPreview(
+    actor: AdminSessionContext,
+    gameId: string,
+    buildId: string,
+    context: RequestContext,
+  ): Promise<PreviewToken>;
   /** Deletes an inactive build's files; the row stays in the version history. */
   remove(
     actor: AdminSessionContext,
@@ -482,7 +487,7 @@ export function createGameBuildsService({
       return result;
     },
 
-    async createPreview(actor, gameId, buildId) {
+    async createPreview(actor, gameId, buildId, context) {
       const gameKey = await repository.findGameKey(database, gameId);
       if (gameKey === null) {
         throw new NotFoundError('NOT_FOUND', GAME_NOT_FOUND);
@@ -498,6 +503,16 @@ export function createGameBuildsService({
         throw invalidState("This build's files were deleted, so it cannot be previewed.");
       }
       const issued = previewTokens.issue({ gameKey, buildId, adminUserId: actor.adminUserId });
+      // It changes nothing, but it opens unpublished, untrusted content: who looked at what is kept.
+      await audit.record({
+        adminUserId: actor.adminUserId,
+        action: 'game_builds.preview_issued',
+        entityType: 'game_build',
+        entityId: buildId,
+        summary: `Opened a private preview of version ${String(build.versionNumber)}`,
+        details: { gameId, versionNumber: build.versionNumber },
+        context,
+      });
       return {
         url: publicUrls.gamePreview(gameKey, buildId, build.entryPoint, issued.token),
         expiresAt: new Date(issued.expiresAt * 1000).toISOString(),

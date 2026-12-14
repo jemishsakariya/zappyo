@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
 | **Last updated** | 2026-12-14 |
@@ -1806,3 +1806,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-14 | P2-AD-24 part C: the second CI run showed the external game's own script does not start inside our frame; scenario 15 now checks the loaded page. Part D: the open-source engine samples are previewed in the admin panel (`real-builds/engine-samples-preview.spec.ts`, decision 0023). |
 | 2026-12-14 | P2-AD-24 parts C and D: CI passed scenario 15 on all five projects and the sample previews in the four projects with WebGL. |
 | 2026-12-14 | Blocked items: only the Unity scenarios wait. |
+| 2026-12-14 | P2-PL-07 review, admin part: the preview token is now audit-logged as `game_builds.preview_issued` (AD-0006 required it; `createPreview` wrote nothing), with an integration test. game-management-flow, screens, roles-and-permissions, folder-structure, security.md, AD-0006 and getting-started now match the code. Status `Blocked`: P2-AD-24 waits for the Unity WebGL and Construct builds. |

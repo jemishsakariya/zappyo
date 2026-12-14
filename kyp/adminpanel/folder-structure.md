@@ -3,8 +3,8 @@
 The inside of `apps/admin`. The top-level repository layout is in
 [../folder-structure.md](../folder-structure.md).
 
-> **Status:** target structure, being built in Phase 1 (`apps/admin` exists since P1-AD-01). Folders are
-> created in the phase that first needs them.
+> **Status:** target structure; Phases 1 and 2 are built (`apps/admin` exists since P1-AD-01; checked against
+> the code on 2026-12-14). Folders are created in the phase that first needs them.
 > Update this file when a folder or a standard file changes.
 
 ## The app
@@ -29,7 +29,7 @@ apps/admin/
 │       ├── layout.tsx              Guard: loads the admin session on the server, redirects if missing,
 │       │                           then renders the shell (sidebar, top bar)
 │       ├── page.tsx                Dashboard
-│       ├── account/page.tsx        My account (two-factor so far; name, password, sessions in P1-AD-19)
+│       ├── account/page.tsx        My account: name, password, two-factor and sessions
 │       ├── account/two-factor/page.tsx  Turn two-factor on, or move it to a new phone
 │       ├── games/                  /games, /games/new, /games/trash (the bin), /games/[gameId]/<tab>, builds, preview
 │       ├── categories/
@@ -142,12 +142,13 @@ apps/admin/
 │
 ├── lib/                            Small pure helpers and configuration
 │   ├── env.ts                      Validated environment variables (the only place that reads process.env)
+│   ├── fonts.ts                    The self-hosted fonts (next/font/local)
 │   ├── security-headers.ts         The CSP builder, the nonce, and the headers that never change
 │   ├── session-cookie.ts           The session cookie's name (`__Host-` over https, like the API)
 │   ├── public-paths.ts             The pages that open without a session (sign-in screens, robots.txt)
 │   ├── request-path.ts             The asked-for page, passed from proxy.ts to the guards as x-admin-path
 │   ├── browser-navigation.ts       A full page load (sign-out)
-│   ├── routes.ts                   Every admin route as a typed function: routes.games.edit(id)
+│   ├── routes.ts                   Every admin route as a typed function: routes.game(id), routes.gameTab(id, tab)
 │   ├── navigation.ts               The sidebar definition: groups, items, icon, route, permission
 │   ├── permissions.ts              can(granted, rule): one permission, allOf or anyOf (names from
 │   │                               @zappyo/validation); used by the browser and the server
@@ -167,13 +168,15 @@ apps/admin/
 │                                   per-request CSP nonce, and a fast redirect to /login when the session
 │                                   cookie is missing
 ├── next.config.ts                  Security headers, /api rewrite for development
-├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers
+├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers;
+│                                   support/test-servers.ts fixes the ports (admin 3101, API 4101, worker 4102)
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
 │                                   stand-in for next/navigation), empty-module.ts, and sample data
 │                                   for feature tests (admin-users-samples.tsx, media-samples.ts,
-│                                   build-samples.ts), and dom-text.ts (an element's text or attribute
+│                                   build-samples.ts, category-samples.ts, dashboard-samples.ts,
+│                                   game-samples.ts, tag-samples.ts), and dom-text.ts (an element's text or attribute
 │                                   for assertions: the tests use no DOM matcher library)
-├── playwright.config.ts            Production build on port 3101 + the real API and the worker
+├── playwright.config.ts            Production build on port 3101 + the real API (4101) and the worker (4102)
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin
 └── package.json

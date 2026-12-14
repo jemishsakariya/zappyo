@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
 | **Last updated** | 2026-12-14 |
@@ -1267,3 +1267,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-14 | Definition of done: the security code's 95% coverage floors now cover ZIP safety (worker), safe fetch and the sanitiser (API); new tests for their untested refusals. `guardedLookup` is exported for its tests. |
 | 2026-12-14 | Blocked items: P2-BE-26 waits only for Unity and Construct builds. |
 | 2026-12-14 | P2-PL-07 docs review, backend part: api-design, database-design, jobs-and-worker, storage, game-pipeline, the README and decisions BE-0004, BE-0005 and BE-0007 now match the code. Code fix found by the review (storage.md rule 3): the last hand-written storage keys now use `storageKeys` (new `storageKeys.uploadPrefix`, and `mediaVariant` for the media original); `cleanup-upload-sessions` only reads folders named by a real UUID. Tests: `keys.test.ts`, the housekeeping integration test (a stray folder is skipped), the API upload, build and media integration tests. |
+| 2026-12-14 | P2-PL-07 review: `POST …/preview-token` now writes `game_builds.preview_issued` to the audit log (the build, its version and the admin; never the token), as AD-0006 requires; api-design and game-pipeline updated. Status `Blocked`: P2-BE-26 waits for the Unity WebGL and Construct builds. |
