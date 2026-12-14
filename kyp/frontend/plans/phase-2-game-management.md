@@ -843,8 +843,9 @@ panel can reuse the same player for build preview.
     that and are then skipped, so they never report a game they did not play.
   - **Tests (part 3):** 24 passed and 6 skipped across the five projects in the development sandbox: its
     headless Desktop Firefox has no WebGL, so the six Firefox tests checked the WebGL message and skipped.
-    Construct has no open-source export (its runtime is Scirra's), so it still waits for the owner, with
-    Unity WebGL.
+    CI (2026-12-14, commit 5bd7c28): the same, 24 passed and 6 skipped; GitHub's headless Firefox has no
+    WebGL either. Construct has no open-source export (its runtime is Scirra's), so it still waits for the
+    owner, with Unity WebGL.
 
 ## Testing summary
 
@@ -908,3 +909,4 @@ panel can reuse the same player for build preview.
 | 2026-12-12 | P2-FE-15 part 1 built in `tests/e2e/real-builds/`: the Canvas, Phaser, SDK, never-ready and desktop-only builds are uploaded, processed, published and played on the real game page in all five browser projects; HTML5 Canvas and Phaser are now verified in [../game-player.md](../game-player.md) section 14. The tests found that WebKit delivers the SDK's hello just after the frame's `load`: the hosted adapters now wait half a second for it ([FE-0022](../decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)). The Unity builds and the external game still wait for the owner; the step stays open. |
 | 2026-12-14 | P2-FE-15 part 2: the external game is played by scenario 15 in CI (decision 0022). New optional setting `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` for how often the website reads the trusted external domains; the end-to-end website uses 1 second. The "Testing summary" heading, lost in an earlier edit, is back. |
 | 2026-12-14 | P2-FE-15: the external game's CI result (its page loads in our frame; its own script does not start there, the game site's choice, so section 14 says "Loads"). Part 3: the open-source Three.js, PlayCanvas and Godot samples are previewed and played (decision 0023); a browser without WebGL gets the player's message and the test is skipped. |
+| 2026-12-14 | P2-FE-15: CI result recorded for parts 2 and 3 (scenario 15 passes in all five projects; the samples in the four with WebGL). |

@@ -67,7 +67,7 @@ test.afterEach(async ({ page }) => {
 test.afterEach(deleteTestGames);
 test.afterEach(deleteTestCategories);
 
-test('an external game is trusted, checked, published and played on the website', async ({
+test('an external game is trusted, checked, published and loaded on the game page', async ({
   page,
 }) => {
   // The Games settings are shared by every browser project: the others wait for this one to finish.
