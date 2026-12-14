@@ -192,10 +192,14 @@ CI fails if security-critical code drops below its target. As built: `apps/api/v
 holds 95% on sign-in and sessions (`src/modules/admin-auth/`), the permission guard and CSRF
 (`src/common/auth/`), the crypto helpers (`src/common/crypto/`), and the preview tokens and proxy checks
 (`src/modules/game-builds/preview-token.ts`, `origin-check.*.ts`, `game-document-headers.ts`, P2-BE-19),
-and 80% on the rest; run it with
-`pnpm --filter @zappyo/api test:coverage` (needs the Docker services). Per-branch coverage of refusals is
-checked by review, not by a number. ZIP safety, the sanitiser and safe fetch join the list when they are
-built.
+safe fetch of external addresses (`src/common/http/safe-fetch.ts`) and the rich-text sanitiser
+(`src/common/html/`), and 80% on the rest; `apps/worker/vitest.coverage.config.ts` holds 95% on the ZIP
+safety code (`src/game-processing/zip-safety/`, `stages/extract.ts`, `stages/file-check.ts`). Run them with
+`pnpm --filter @zappyo/api test:coverage` and `pnpm --filter @zappyo/worker test:coverage` (they need the
+Docker services). Per-branch coverage of refusals is checked by review, not by a number. Measured on
+2026-12-14: safe fetch 100% of lines (91% before its connection tests were added), the sanitiser 100%, the
+archive check 100%, extraction 97.7% (its one untested line is a second guard behind the path check, which
+refuses such a path first) and the file check 100%.
 
 ## 6. How to run
 

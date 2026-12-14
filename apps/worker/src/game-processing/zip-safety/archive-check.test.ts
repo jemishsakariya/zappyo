@@ -199,6 +199,13 @@ describe('checkArchive path rules beyond the fixtures', () => {
         { path: 'NOTES/', data: '' },
       ],
     ],
+    [
+      'a file, then a folder inside it',
+      [
+        { path: 'notes', data: 'x' },
+        { path: 'notes/old/', data: '' },
+      ],
+    ],
   ])('refuses the same name as %s', async (_, entries) => {
     const result = await checkArchive(gameWith(...entries), LIMITS);
     expect(result).toMatchObject({ ok: false, code: 'UNSAFE_PATH' });
@@ -282,6 +289,15 @@ describe('checkArchive damaged archives', () => {
       'message',
       expect.stringMatching(/"data\/x\.bin" uses a compression method/),
     );
+  });
+
+  it('refuses strong encryption, which the reader stops at while listing the files', async () => {
+    const bytes = createZip([...minimalGameFiles(), { path: 'data/x.bin', data: 'x' }]);
+    const central = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    bytes.writeUInt16LE(bytes.readUInt16LE(central + 8) | 0x41, central + 8); // encrypted + strong
+    const result = await checkArchive(archiveOf(bytes), LIMITS);
+    expect(result).toMatchObject({ ok: false, code: 'INVALID_ARCHIVE' });
+    expect(result).toHaveProperty('message', expect.stringMatching(/password-protected/));
   });
 
   it('refuses a missing file', async () => {

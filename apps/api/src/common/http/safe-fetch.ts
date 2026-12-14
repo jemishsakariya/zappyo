@@ -144,8 +144,11 @@ export function checkTarget(
   return null;
 }
 
-/** A DNS lookup for the connection that refuses the whole name if any of its addresses is not allowed. */
-function guardedLookup(options: SafeFetchOptions): LookupFunction {
+/**
+ * A DNS lookup for the connection that refuses the whole name if any of its addresses is not allowed.
+ * Exported for its tests: Node asks for one family or the single-address form only in some set-ups.
+ */
+export function guardedLookup(options: SafeFetchOptions): LookupFunction {
   const allowed = options.isAddressAllowed ?? isPublicAddress;
   const resolve =
     options.lookup ??

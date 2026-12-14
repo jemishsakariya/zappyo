@@ -1192,9 +1192,14 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 - [ ] All steps ticked.
 - [ ] All tests listed above pass in CI.
 - [ ] Lint and type-check pass.
-- [ ] ZIP safety, token and safe-fetch code meet the security coverage target: add their folders to the 95%
+- [x] ZIP safety, token and safe-fetch code meet the security coverage target: add their folders to the 95%
   floors in `apps/worker/vitest.coverage.config.ts` and `apps/api/vitest.coverage.config.ts` (built in
-  P1-PL-08; `pnpm test:coverage`, run by CI).
+  P1-PL-08; `pnpm test:coverage`, run by CI). Done 2026-12-14: the floors name the ZIP safety code, the
+  preview tokens and proxy checks, safe fetch and the sanitiser. New tests for the refusals that had none:
+  a folder inside a file and strong encryption in the archive check; the system DNS lookup, the lookup's
+  family and single-address forms, an untrusted certificate, a refused connection and a redirect to an
+  invalid address in safe fetch (`safe-fetch.integration.test.ts`, against the local HTTPS test site). With
+  only safe fetch's unit tests the run fails on its floor (73% < 95%), so the floor is enforced.
 - [ ] The real-build table in [../game-pipeline.md](../game-pipeline.md) is filled for every engine we claim.
 - [ ] kyp docs updated (list below).
 
@@ -1259,3 +1264,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-12 | P2-BE-29 added and built for P2-AD-22: `POST /v1/admin/games/{gameId}/delete-forever` and the `delete-game-files` job, queued inside the transaction before the row is deleted ([BE-0012](../decisions/BE-0012-delete-forever-queues-the-file-job-first.md)); `delayMs` for the job producer; `storageKeys.gamePrefix`. |
 | 2026-12-12 | P2-BE-26 part 1: the example builds' pipeline test checks every stored file's headers; the Phaser and HTML5 Canvas rows of game-pipeline.md section 15 are verified and dated, the other engines are recorded as waiting for the owner's builds. |
 | 2026-12-14 | P2-BE-26 part 2: the open-source Three.js, PlayCanvas and Godot samples (decision 0023) pass the pipeline test with their engines and headers; their rows of game-pipeline.md section 15 are filled. Construct and Unity still wait for the owner. |
+| 2026-12-14 | Definition of done: the security code's 95% coverage floors now cover ZIP safety (worker), safe fetch and the sanitiser (API); new tests for their untested refusals. `guardedLookup` is exported for its tests. |

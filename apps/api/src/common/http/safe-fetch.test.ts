@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkTarget, isPublicAddress, safeFetch, type SafeFetchOptions } from './safe-fetch.js';
+import {
+  checkTarget,
+  guardedLookup,
+  isPublicAddress,
+  safeFetch,
+  type SafeFetchOptions,
+} from './safe-fetch.js';
 
 const ALLOW_GAMES_TEST = (host: string) => host === 'games.test' || host.endsWith('.games.test');
 
@@ -177,5 +183,61 @@ describe('safeFetch without a connection', () => {
       failure: 'DOMAIN_NOT_ALLOWED',
     });
     expect(lookups).toBe(0);
+  });
+});
+
+describe('safeFetch with the system DNS', () => {
+  it('looks a name up and refuses it when it is private (localhost)', async () => {
+    const result = await safeFetch('https://localhost/', {
+      isAllowedHost: () => true,
+      timeoutMs: 2_000,
+      maxRedirects: 0,
+    });
+    expect(result).toEqual({
+      ok: false,
+      failure: 'PRIVATE_ADDRESS',
+      message: 'localhost points to a private or reserved network.',
+    });
+  });
+});
+
+describe('guardedLookup', () => {
+  /** Calls the lookup the way Node's connection does and gives back what it answered. */
+  function ask(
+    lookup: Lookup,
+    lookupOptions: { family?: number; all?: boolean },
+  ): Promise<{ error: Error | null; answer: unknown; family: unknown }> {
+    const guarded = guardedLookup(options({ lookup }));
+    return new Promise((resolve) => {
+      guarded(
+        'games.test',
+        lookupOptions,
+        (error: Error | null, answer: unknown, family?: unknown) => {
+          resolve({ error, answer, family });
+        },
+      );
+    });
+  }
+
+  it('answers one address of the family asked for', async () => {
+    const result = await ask(resolvingTo('8.8.8.8', '2606:4700::1111'), { family: 6 });
+    expect(result).toEqual({ error: null, answer: '2606:4700::1111', family: 6 });
+  });
+
+  it('answers every address in the `all` form', async () => {
+    const result = await ask(resolvingTo('8.8.8.8', '1.1.1.1'), { all: true });
+    expect(result.error).toBeNull();
+    expect(result.answer).toEqual([
+      { address: '8.8.8.8', family: 4 },
+      { address: '1.1.1.1', family: 4 },
+    ]);
+  });
+
+  it('answers "not found" when the name has no address of the family asked for', async () => {
+    const result = await ask(resolvingTo('8.8.8.8'), { family: 6 });
+    expect(result.error).toMatchObject({
+      code: 'ENOTFOUND',
+      message: 'No address for games.test.',
+    });
   });
 });

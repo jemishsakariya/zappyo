@@ -201,7 +201,8 @@ checks, session handling, message validation — must have every branch covered.
 As built (2026-12-05): each of those packages that exists has a `test:coverage` script
 (`vitest.coverage.config.ts`, V8 coverage of `src/`). `coverageOptions()` in `@zappyo/config/vitest` sets the
 80% line floor; the API adds 95% for `src/common/auth/`, `src/common/crypto/` and `src/modules/admin-auth/`
-([backend/testing.md](./backend/testing.md) section 5). The API, worker and storage count unit and
+(and since Phase 2 for the preview tokens, the proxy's game checks, safe fetch and the sanitiser), and the
+worker 95% for the ZIP safety code ([backend/testing.md](./backend/testing.md) section 5). The API, worker and storage count unit and
 integration tests in one run, so they need the Docker services. `pnpm test:coverage` runs them all, and CI
 runs it in the integration job; a floor that is not met fails the run. Measured then: API 96.9%, storage
 94.5%, worker 89.2%, validation 84.3%, utilities 96.2%. `game-sdk` has one since P2-FE-01, with 100% of lines
