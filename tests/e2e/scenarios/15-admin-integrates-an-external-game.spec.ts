@@ -133,5 +133,11 @@ test('an external game is trusted, checked, published and played on the website'
   await expect
     .poll(() => page.frames().map((frame) => frame.url()), { timeout: 30_000 })
     .toContain(GAME_ADDRESS);
-  await expect(page.frameLocator('iframe').locator('body')).toBeVisible({ timeout: 30_000 });
+  // The game's own script runs in the frame: it sizes the game's canvas (its <body> has no height of its
+  // own, and on a phone the game may cover the canvas with a "turn your device" picture).
+  await expect(page.frameLocator('iframe').locator('canvas#canvas')).toHaveAttribute(
+    'style',
+    /width: \d+px/u,
+    { timeout: 30_000 },
+  );
 });

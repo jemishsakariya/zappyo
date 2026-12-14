@@ -1700,8 +1700,11 @@ it — all without touching code. Categories, tags and the media library are man
     (`WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS=1`, frontend P2-FE-15).
   - **Tests (part C, so far):** locally, without the flag, the test is skipped on all five projects; with the
     flag (Desktop Chromium) it saves the domain and checks the address, and stops at "The page answers:
-    failed", as the sandbox cannot reach the site; the settings are back to empty afterwards. The CI result
-    on all five projects is recorded here once it has run.
+    failed", as the sandbox cannot reach the site; the settings are back to empty afterwards. First CI run
+    (2026-12-14): on all five projects the real check passed, the game was published and the frame held the
+    MarketJS page; only the last check failed, because the game's `<body>` has no height of its own. The
+    test now checks that the game's script sized its canvas instead. The CI result on all five projects is
+    recorded here once it has run.
 
 ## Testing summary
 
