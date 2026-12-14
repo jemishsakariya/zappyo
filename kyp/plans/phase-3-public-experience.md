@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 done |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -69,6 +69,11 @@ games. The site looks and behaves like the owner's prototype, built on real data
     an unpublished game returns `404` immediately.
   - **Tests:** integration test for the signal; end-to-end test: edit a game title in admin, reload the
     public page, see the new title; a refresh call without the secret is refused.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the website half exists since Phase 1:
+    `POST /internal/revalidate` (`apps/web/app/internal/revalidate/route.ts`, `lib/revalidate.ts`) refreshes
+    the tags it is sent and refuses a call without the `REVALIDATE_SECRET` header (FE-0012). Nothing in the API
+    or worker calls it yet (the Phase 2 end-to-end tests call it themselves, `refreshGameOnWebsite` in
+    `tests/e2e/fixtures/website.ts`); this step proves the sending side that P3-BE-07 builds.
 
 - [ ] **P3-PL-03 — Performance baseline**
   - **Do:** Add Lighthouse CI for the homepage, a category page and a game page (before Play), on mobile
@@ -90,6 +95,11 @@ games. The site looks and behaves like the owner's prototype, built on real data
   - **Depends on:** all backend, frontend and admin steps of this phase.
   - **Done when:** the scenarios pass on desktop browsers and mobile viewports.
   - **Tests:** the scenarios themselves, plus an axe accessibility check on each page type.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** use the Phase 2 harness in `tests/e2e/`: it starts the
+    API, the worker, the admin panel and the website (ports 4101, 4102, 3101, 3102), the game-host proxy, and
+    publishes real builds through the admin panel (`fixtures/website.ts`: `publishRealBuild`, `pressPlay`).
+    Its five browser projects are the desktop and phone runs this step needs. The "game does not load before
+    Play" check exists for the minimal page (`real-builds/game-page.spec.ts`); keep it on the full page.
 
 - [ ] **P3-PL-05 — Phase review and kyp update**
   - **Do:** Compare each built screen with the prototype screenshots and the design system; list and fix
@@ -139,3 +149,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so branding is no longer blocked. |
+| 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-PL-02 (the website's refresh endpoint and secret exist; only the sending side is missing) and P3-PL-04 (use the `tests/e2e/` harness). P3-PL-01 still runs at phase start. |

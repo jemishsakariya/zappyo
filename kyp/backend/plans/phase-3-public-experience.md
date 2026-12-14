@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 2 done; platform step P3-PL-01 in [../../plans/phase-3-public-experience.md](../../plans/phase-3-public-experience.md) (plan review) |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -50,6 +50,9 @@ carry the fields the website needs, so nothing changes for the frontend later.
     refresh method is chosen and written in its section 12.
   - **Tests:** integration — one vote per voter per game enforced; a rating needs exactly one voter column;
     `search_vector` updates when the title, tags or categories change.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** `games.likes_count`, `dislikes_count` and
+    `favorites_count` exist already (Phase 2 migration, `BigInt`, default 0); only `search_vector` and its
+    indexes are new on `games` (the schema comment on the `Game` model says so). Add the tables only.
 
 ### Public catalogue
 
@@ -140,6 +143,13 @@ carry the fields the website needs, so nothing changes for the frontend later.
     one game at a time, each in its own transaction. For "one combined job", give it a way to collect each
     game's tags and queue once after the loop (only for the games that succeeded). `PUT /v1/admin/games/order`
     changes Popular and Trending, so it needs its own tags too.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** Phase 2 has more write paths that change what the website
+    shows than the list above: trash and restore, delete forever (P2-BE-29), the external address
+    (P2-BE-22), the game's images (Media tab), category delete and merge, tag rename and delete, bulk "Set
+    category" (P2-AD-25), the emergency disable and the game-origin switch-off. Scheduled publishing runs
+    through the API's own service (`publish-scheduled-content` calls `internalApi.publishScheduled`), so
+    wiring the service covers it. The website's endpoint and secret exist (P3-PL-02 note); the worker needs
+    the website's address and `REVALIDATE_SECRET` in its config.
 
 - [ ] **P3-BE-08 — Redis caching of hot reads**
   - **Do:** Cache homepage, category tree, first pages of list endpoints and suggestions as listed in
@@ -149,6 +159,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Done when:** each cached read has a TTL and an invalidation path, both tested.
   - **Tests:** integration — second read does not hit the database; a relevant change clears it; Redis
     stopped, reads still answer.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the API has a Redis read cache since Phase 1:
+    `createCache` in `apps/api/src/common/cache/cache.ts` (`getOrLoad(key, { ttlSeconds, schema }, load)`,
+    validated on the way out, answers from the source when Redis is down, tested). Add the version counters
+    to it rather than a second helper.
 
 ### Players
 
@@ -199,6 +213,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Done when:** a game with the `PROGRESS` capability can store and read one save per player.
   - **Tests:** integration — game without the capability refused; oversize save `413`; only the owner reads
     it; invalid JSON refused.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the capability is `PROGRESS` in
+    `packages/validation/src/games/runtime-config.schemas.ts`; the player refuses `progress_save` and
+    `progress_load` today (`REFUSED_ANSWERS` in `packages/game-adapters/src/messaging/host-messenger.ts`),
+    with a rate limit of 6 saves a minute (`rate-limiter.ts`). Keep the API's limits in step with it.
 
 - [ ] **P3-BE-14 — Account settings and deletion**
   - **Do:** Update display name and preferences; delete account with its favorites, history, progress and
@@ -247,3 +265,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | P2-BE-24: notes added to P3-BE-02 (what `sort_order` holds after a manual-order save; new games keep `0`) and P3-BE-07 (bulk actions run one game at a time; the order route needs tags). |
 | 2026-12-06 | P2-BE-27: `GET /v1/games/{slug}` was built in Phase 2 (minimal page and `play`, [BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow it) and P3-BE-07 (refresh `game:{slug}` on every change that affects it). |
+| 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-BE-01 (the vote and favorite counters exist), P3-BE-07 (Phase 2's other write paths; the website endpoint exists), P3-BE-08 (the Redis cache helper exists) and P3-BE-13 (the capability name and the player's current refusal). P3-PL-01 still runs at phase start. |

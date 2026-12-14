@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -168,6 +168,9 @@ owner's prototype.
     page was opened.
   - **Tests:** unit — order, de-duplication, the 50 limit. Playwright — play a fixture game, see it first
     in the strip and on the page; opening a page without pressing Play adds nothing.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** `onReady` is one of `GamePlayer`'s event props
+    (`GamePlayerEvents` in `packages/game-adapters/src/player/use-game-player.ts`); it fires when the player
+    reaches `ready`, not on Play. Pass it through `LazyPlayerFrame` in `apps/web/features/player/`.
 
 ### Game page
 
@@ -245,6 +248,11 @@ owner's prototype.
   - **Tests:** unit — merge rules (union, newest timestamp wins, limits). Playwright — add favorites
     anonymously, log in, log in from a second browser context and see them; log out clears the device
     lists; SDK fixture progress is restored for a logged-in player in a second context.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the player answers every progress request with a
+    refusal today (`refuseOpenRequests` in `packages/game-adapters/src/player/player-controller.ts`,
+    `REFUSED_ANSWERS` in `messaging/host-messenger.ts`). Routing them to the API means giving the controller
+    a request handler that uses `messenger.answer`, in `packages/game-adapters` (with its 95% coverage floor),
+    not only in `apps/web/features/player/`.
 
 ### Polish
 
@@ -313,3 +321,4 @@ owner's prototype.
 | 2026-12-05 | The owner replaced the logo with a second version and the theme colours now follow it (FE-0008); P3-FE-18 checks them. |
 | 2026-12-06 | Notes from P2-FE-13 on P3-FE-12 (the minimal page exists: make it indexed, link the category, the cache lifetime) and P3-FE-13 (`PlayerActionBar` already exists in `features/player`). |
 | 2026-12-12 | Note from P2-AD-13 on P3-FE-12: the shapes and sizes the admin asks for each game image. |
+| 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-FE-11 (where `onReady` comes from) and P3-FE-16 (progress requests are refused inside `packages/game-adapters`). The `(personal)` route group does not exist yet; P3-FE-10 creates it. P3-PL-01 still runs at phase start. |

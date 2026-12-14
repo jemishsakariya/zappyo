@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -41,6 +41,9 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Done when:** the picker can be dropped into any form to choose one or many games.
   - **Tests:** component — search debounce, already-selected items are marked, selection limit respected,
     keyboard use.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** `components/pickers/` holds the category picker, media
+    picker and tag input from Phase 2 (`catalogue.ts` and `catalogue.queries.ts` load their data); add the
+    game picker beside them and reuse that loading pattern.
 
 ### Homepage
 
@@ -91,6 +94,10 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Depends on:** P3-AD-03; backend fields.
   - **Done when:** featuring a game from the list changes the public homepage.
   - **Tests:** component — toggle gated by `games.publish`; an unpublished game cannot be featured and says why.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the manual order exists: the games list has an order mode
+    (`features/games/components/game-order-editor.tsx`, the first 100 games, saved with
+    `PUT /v1/admin/games/order`, P2-BE-24). Do not add a second sort-order field to the Publication tab; link
+    to that mode instead. `games.is_featured` exists in the database already.
 
 - [ ] **P3-AD-07 — Featured categories check**
   - **Do:** Confirm the category featured flag and order from Phase 2 drive the public sidebar and the
@@ -110,6 +117,9 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Depends on:** frontend Phase 3 routes exist.
   - **Done when:** every published item has a working link; unpublished items have none.
   - **Tests:** unit — public URL helpers; component — link hidden for unpublished items.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the game editor's header already shows "View on site" for
+    a live game, built from `WEB_ORIGIN` (`lib/env.ts`, `features/games/components/game-editor-shell.tsx`).
+    Move that address helper into `lib/routes.ts` and use it for categories and collections too.
 
 ### End-to-end
 
@@ -122,6 +132,10 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Depends on:** all steps above; frontend Phase 3 homepage and listing pages.
   - **Done when:** the suite passes in CI.
   - **Tests:** this step is the tests.
+  - **Plan change (P2-PL-07 review, 2026-12-14):** the end-to-end suite lives in `tests/e2e/` (`scenarios/`
+    and `real-builds/`), not `tests/e2e/admin/`; it already starts the website. Scenarios 7 and 11 already
+    check the public game resource (`200` after publishing, `404` after unpublishing); the public half left
+    is the lists, search and homepage, which exist only after the frontend Phase 3 pages.
 
 ## Testing summary
 
@@ -154,3 +168,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-AD-01 (the pickers folder), P3-AD-06 (the manual order mode and `is_featured` exist), P3-AD-08 ("View on site" exists for games) and P3-AD-09 (the suite's real folder). P3-PL-01 still runs at phase start. |
