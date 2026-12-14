@@ -84,7 +84,6 @@ apps/web/
 │   ├── api-base-url.ts           `#api-base-url` for client code: `/api` (package.json `imports` picks)
 │   ├── settings.service.ts
 │   ├── games.service.ts          `getGame(slug)`: `GET /v1/games/{slug}` under `game:{slug}`
-│   ├── games.service.ts
 │   ├── categories.service.ts
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
 │   └── …
@@ -199,16 +198,17 @@ packages/game-adapters/
 │   │   └── custom.adapter.ts
 │   ├── registry.ts               Adapter registry
 │   ├── frame/                    Builds the iframe URL (public play, external, admin preview), sandbox and allow
-│   ├── checks/                   Browser, WebGL, device and orientation checks
-│   ├── messaging/                Host side of the postMessage protocol
-│   ├── types.ts                  GameAdapter interface, PlayableGame, events
+│   ├── checks/                   Browser, WebGL, WebAssembly, device, keyboard, orientation and online checks; `environment.ts` (`detectEnvironment`)
+│   ├── messaging/                Host side of the postMessage protocol, with its rate limiter
+│   ├── types.ts                  GameAdapter, PlayableGame, AttachContext, AdapterCallbacks, AdapterHandle, LoadWarning (player events are in `player/player-machine.ts`)
 │   └── index.ts
 └── package.json
 ```
 
 Used by `apps/web` (public play) and `apps/admin` (build preview). It imports message **types** from
 `packages/game-sdk` (and, since P2-FE-05, its `parseMessage` and `createMessage`) so both sides share one
-definition. Since P2-FE-10 it is a React package like `packages/ui` (React is a peer dependency) and uses
+definition. It also uses `@zappyo/validation` (the runtime-config allowlists the frame builder reads). Since
+P2-FE-10 it is a React package like `packages/ui` (React is a peer dependency) and uses
 `@zappyo/ui` (`Button`, `cn`) and `lucide-react` for the stage; both apps' Tailwind scan
 `src/player` for its classes. Its component tests run in jsdom (files that start with
 `// @vitest-environment jsdom`); the rest run in Node.
@@ -234,9 +234,9 @@ packages/game-sdk/
 ```
 
 It has no dependencies a game developer installs and is built as one small script that a game can load with
-a `<script>` tag, and also as an npm package. Its message schemas use `zod/mini`, bundled into the script
+a `<script>` tag, and also as a workspace package (not on the npm registry yet). Its message schemas use `zod/mini`, bundled into the script
 ([FE-0015](./decisions/FE-0015-sdk-messages-on-zod-mini.md)). It imports none of our other packages. The
-package `build` runs `tsc` and then the script build; the script ships inside each game build as
+package `build` runs `tsc`, then the script build, then the examples build (`scripts/build-examples.mjs`); the script ships inside each game build as
 `zappyo-sdk.js` ([FE-0018](./decisions/FE-0018-sdk-script-ships-inside-each-build.md)). `src/script.ts` is
 left out of the `tsc` build, so the npm package has no side effects. The examples are plain browser scripts
 built by copying ([FE-0019](./decisions/FE-0019-example-games-and-their-browser-check.md)); the built ones

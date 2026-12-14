@@ -97,8 +97,8 @@ stateDiagram-v2
 | `rotate` | "Rotate your device" prompt | Waits for the right orientation, then continues. |
 | `loading` | Icon, "Loading {title}…", progress bar | The iframe is created. Progress is real when the game reports it; otherwise the bar is indeterminate. The timeout clock runs. |
 | `playing` | The game fills the stage | Focus moves into the game. A play session is counted. The game is added to recently played. |
-| `timeout` | "This game is taking too long to load." + Retry + "Report a problem" | The iframe is removed. |
-| `error` | "The game could not be loaded." + Retry + "Report a problem" | The iframe is removed. The failure is recorded for analytics. |
+| `timeout` | "This game is taking too long to load." + Retry + "Report a problem" (the report link once Phase 6 wires it, section 12) | The iframe is removed. |
+| `error` | "The game could not be loaded." + Retry + "Report a problem" (once Phase 6 wires it) | The iframe is removed. The failure is recorded for analytics. |
 
 Rules:
 
@@ -128,7 +128,7 @@ Built in P2-FE-10 ([FE-0017](./decisions/FE-0017-player-controller-hook-and-stag
 | Part | What it does |
 |---|---|
 | `createPlayerController` | Everything but drawing, with no React. Resolves the adapter and builds the frame once: a failure is a `problem` (`no-adapter` or a `FrameBuildError` code), shown as the error screen without Play, and reported through `onProblem`. Runs `adapter.checkSupport` as Play is pressed and again on every resize or orientation change in `rotate`. Follows each frame with `adapter.attach` (`onReady` → `READY`, `onFatalError` → `FAILED` `game-error`, `onProgress` → the bar) and stops following it when the frame is replaced or removed. |
-| `useGamePlayer` | One controller per mounted player, read with `useSyncExternalStore`; started on mount, stopped on unmount (which ends a running session with cause `leave`). Returns the view, Play, Retry, Restart, fullscreen, `canRestart` and `canFullscreen`, so the website's action bar uses the same object. |
+| `useGamePlayer` | One controller per mounted player, read with `useSyncExternalStore`; started on mount, stopped on unmount (which ends a running session with cause `leave`). Returns the view, the game, Play, Retry, Restart, Start over, fullscreen, `canRestart` and `canFullscreen`, and `bindContainer` and `bindFrame` for the stage, so the website's action bar uses the same object. |
 | `GamePlayerStage` | Draws one screen per state over the stage, and the iframe only in `loading` and `playing`, with a new React `key` per frame load. While loading, the iframe already fills the stage under the loading screen. |
 | `GamePlayer` | The hook and the stage in one element, for a page without an action bar (the admin preview). |
 | `usePlayerDebugLog`, `PlayerDebugLogList` | The admin preview's log of player events, game messages and dropped messages (section 13). |
@@ -194,7 +194,7 @@ interface GameAdapter {
 |---|---|---|---|
 | `hosted-html5` | Any hosted static build: HTML5, Canvas, Phaser, Construct, Godot, PlayCanvas, Three.js, plain JavaScript | SDK `game_ready` message if the game uses the SDK (its `sdk_hello` arrived before the iframe `load` event, or within half a second after it: WebKit delivers it a few milliseconds late, [FE-0022](./decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)); otherwise half a second after the iframe `load` event | The default. Most games use this one. Engines do not each need their own player. |
 | `unity-webgl` | Hosted Unity WebGL builds | Same as above (without the SDK, Unity's page is ready at `load` and Unity then shows its own loading bar) | Unity-specific checks (WebGL 2, WebAssembly) are in the shared checks; the adapter adds a warning on phones when the memory hint is at least 100 MB (`LARGE_UNITY_BUILD_MB`). Correct MIME types and `Content-Encoding` for `.wasm`, `.data`, `.br`, `.gz`, `.unityweb` are the proxy's job, not the adapter's. |
-| `external-iframe` | Games at a trusted external HTTPS URL | The iframe `load` event, or `game_ready` if the site's game uses the SDK | Uses `externalUrl` instead of the game domain (`buildExternalFrameSpec`: `https` on the default port, no user name or password), with exactly the sandbox and `allow` list of a hosted game. The URL's domain must be on the trusted list (checked by the backend when saved and every day), and the website's `frame-src` allows only the trusted domains ([FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)). We never try to get around a site that forbids embedding. A blocked frame cannot be seen from our page (browsers fire `load` on it too): the daily check hides the game, and a frame that never loads ends in the timeout state. |
+| `external-iframe` | Games at a trusted external HTTPS URL | Same as `hosted-html5` (the shared `attachFrame`) | Uses `externalUrl` instead of the game domain (`buildExternalFrameSpec`: `https` on the default port, no user name or password), with exactly the sandbox and `allow` list of a hosted game. The URL's domain must be on the trusted list (checked by the backend when saved and every day), and the website's `frame-src` allows only the trusted domains ([FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)). We never try to get around a site that forbids embedding. A blocked frame cannot be seen from our page (browsers fire `load` on it too): the daily check hides the game, and a frame that never loads ends in the timeout state. |
 | `custom` | Games with the custom integration method or the custom game type (Method D) | Same as `hosted-html5` | Loads like a hosted build and is asked first. Its options come from the runtime config, which the frame builder reads for **every** hosted game: the entry point, the runtime parameters (the URL's query string, each name and value encoded) and the sandbox tokens and features on the fixed allowlists, so no configuration can add a forbidden token. |
 
 ### The registry
@@ -238,8 +238,8 @@ The admin preview's frame comes from `buildPreviewFrameSpec`: the API's preview 
 | `allow-same-origin` | Always | The game needs its own storage (`localStorage`, IndexedDB; Unity caches there). This is safe **only because** the game's origin is never the website's origin (it runs on its own host under the game domain, [decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md)). A game must never be served from the website's own origin. |
 | `allow-pointer-lock` | Always | Mouse-look in 3D games. |
 | `allow-orientation-lock` | When the game sets an orientation | Lets the game lock the screen orientation in fullscreen. |
-| `allow-popups` | Only if the game's permissions include it | Off by default. Opens a new tab, never replaces ours. |
-| `allow-forms` | Only if the game's permissions include it | Off by default. |
+| `allow-popups` | Only if the game's `sandboxFlags` (runtime config) include it | Off by default. Opens a new tab, never replaces ours. |
+| `allow-forms` | Only if the game's `sandboxFlags` (runtime config) include it | Off by default. |
 | `allow-modals` | Never | No `alert` boxes blocking the page. |
 | `allow-downloads` | Never | A game may not start a download. |
 | `allow-top-navigation` and variants | Never | A game may not move the visitor away from Zappyo. |
@@ -308,12 +308,13 @@ codes the idle screen shows, which never stop the game and are not check results
 - On entering fullscreen on a phone, the player tries to lock the orientation the game wants. If the lock
   is refused, it shows the rotate prompt.
 - The stage keeps the game's aspect ratio and letterboxes with the stage background colour.
-- Fullscreen is offered only when `supportsFullscreen` is true.
+- Fullscreen is offered only when the game allows it (`isFullscreenAllowed`) and the player shows no problem (`canFullscreen`).
 
 ## 9. The Game SDK
 
 A small, optional JavaScript library (`packages/game-sdk`). A developer adds it to a game to use platform
-features. It has no dependencies and is offered as one script file and as an npm package.
+features. Games install nothing else: its one dependency, `zod/mini`, is bundled into the script. It is
+offered as one script file, and as the workspace package `@zappyo/game-sdk` (not on the npm registry yet).
 
 ### Public API
 
@@ -346,7 +347,8 @@ Built in P2-FE-11 ([FE-0018](./decisions/FE-0018-sdk-script-ships-inside-each-bu
   from `src/script.ts`). The developer copies it **into the game build** and loads it with
   `<script src="zappyo-sdk.js"></script>`; the game header stays `script-src 'self'`. It defines one global,
   `window.ZappyoGameSDK`, the `GameSDK` object of the table above. Its size limit is 12 KiB gzipped
-  (10,807 bytes when built: 33,684 minified, mostly `zod/mini`), checked by a test.
+  (about 10.8 KB when built: about 33.7 KB minified, mostly `zod/mini`; 10,824 and 33,699 bytes on
+2026-12-14), checked by a test.
 - **The npm package.** `createGameSdk()` from `@zappyo/game-sdk` makes the same object, for games that
   bundle their own code. A test window can be passed in (`createGameSdk({ window })`).
 - The worker suggests the `LIFECYCLE` capability for a build that has `zappyo-sdk.js` or the SDK bundled in
@@ -455,7 +457,8 @@ code fixes:
 
 ### Handshake
 
-1. The player creates a random **play session id** (not related to any login) and creates the iframe.
+1. The player creates the iframe, then a random **play session id** (not related to any login) as it starts
+   listening to it: a new one for every load of the frame, so Retry and Restart start a new session.
 2. The game calls `GameSDK.initialize()`. The SDK sends `sdk_hello` to `window.parent`. It carries the SDK
    version and nothing sensitive.
 3. The host checks the message (see below) and answers `host_init` **to the exact game origin**, with the
@@ -494,8 +497,8 @@ switches to no-op mode.
 
 A message is dropped unless **all** are true:
 
-1. `event.origin` equals the expected origin of this game (`https://{gameKey}.<GAME_DOMAIN>`, or the origin
-   of the allowed external URL).
+1. `event.origin` equals the origin of the frame's `src` (`https://{gameKey}.<GAME_DOMAIN>`, the preview host,
+   `http` locally, or the origin of the allowed external URL).
 2. `event.source` is the `contentWindow` of **our** iframe.
 3. The data is an object with `channel: "zappyo"` and passes the envelope schema.
 4. `version` is one the host supports.
@@ -557,7 +560,10 @@ Nothing is required from a game. Without the SDK:
 
 ## 12. Hooks into the rest of the site
 
-The website wrapper (`apps/web/features/player`) connects player events to features:
+The website wrapper (`apps/web/features/player`) connects player events to features. **Target:** the Phase 2
+page wires none of them yet (`PlayerFrame` passes only the game and its hosting), so it shows no "Report a
+problem" and records nothing; recently played comes with P3-FE-11, votes and favorites with P3, the report
+dialog with Phase 6 and analytics with Phase 7.
 
 | Player event | What the site does |
 |---|---|

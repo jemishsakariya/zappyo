@@ -5,7 +5,9 @@ protections are in [../security.md](../security.md); this file covers what the f
 
 > **Status:** the rules apply from the first line of code. Built in Phase 1: the security headers and the
 > CSP builder with a per-request nonce (`apps/web/lib/security-headers.ts`, `proxy.ts`), report-only until
-> it enforces (section 3). The security review is in Phase 8.
+> it enforces (section 3). Built in Phase 2: the frame builder (`packages/game-adapters/src/frame/`,
+> P2-FE-04), the host message validator (`src/messaging/`, P2-FE-05) and `frame-src` for the game domain and
+> the trusted external domains (P2-FE-08). The security review is in Phase 8.
 
 ## 1. What we protect against
 
@@ -34,7 +36,14 @@ This is the most important rule. Full design: [game-player.md](./game-player.md)
   our hosts with the visitor's cookie attached. The API refuses them with the exact `Origin` check and the
   CSRF token. The website never sets `document.domain`, never sets a cookie with a `Domain` attribute, and
   sends `Origin-Agent-Cluster: ?1`.
-- The `allow` attribute lists only the features that game is permitted.
+- The final lists, from one tested function (`frame-builder.ts`, kyp/frontend/game-player.md section 6):
+  - `sandbox`, always: `allow-scripts allow-same-origin allow-pointer-lock`; `allow-orientation-lock` when
+    the game sets an orientation; `allow-popups` and `allow-forms` only when the game's `sandboxFlags`
+    (runtime config, admin-chosen from that allowlist) include them. Nothing else, ever.
+  - `allow`: `fullscreen` when the game allows it, `gamepad`, `autoplay`, the features of each permission
+    the game has (motion sensors, microphone, camera, clipboard write), and `cross-origin-isolated`.
+- The builder refuses a game URL on the framing page's own host (`same-host-as-site`), and an external URL
+  that is not `https` on the default port or that carries a user name or password.
 - The website builds the game URL only from the game key, build id and entry point returned by the API.
   It never takes a game URL from the query string, from user input or from a message.
 - External iframe games load only from URLs saved by an admin and checked by the backend.
@@ -46,10 +55,16 @@ Every incoming message goes through one validator. It is dropped unless:
 
 1. `event.origin` is exactly the expected game origin. No wildcard, no "ends with" check, no `startsWith`.
 2. `event.source` is our iframe's window.
-3. The message passes the Zod envelope schema and the schema for its type.
+3. The message is at most 32 KiB and passes the Zod envelope schema (with the protocol version) and the
+   schema for its type.
 4. The session id matches the current play session.
-5. The game has the capability for that message type.
-6. The rate limit for that type is not exceeded.
+5. The rate limit for that type is not exceeded (checked before the capability, so a game cannot draw
+   unlimited refusals).
+6. The game has the capability for that message type; a request without it is answered with a refusal at
+   once, so the SDK is never left waiting.
+7. A request id is not already open, and the game has at most 8 requests open.
+
+The full list, with the drop reasons, is in [game-player.md](./game-player.md) section 10.
 
 Outgoing messages always name the exact target origin. **Never `postMessage(…, '*')`** from the host.
 
