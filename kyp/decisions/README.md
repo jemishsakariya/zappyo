@@ -63,6 +63,7 @@ Numbers go up by one and are never reused.
 | [0020](./0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md) | CI on GitHub Actions, with gitleaks for secrets and `pnpm audit` for dependencies | Accepted |
 | [0021](./0021-proxy-reads-files-through-the-garage-web-endpoint.md) | The proxy reads game and media files through Garage's web endpoint | Accepted |
 | [0022](./0022-third-party-game-test-runs-only-in-ci.md) | The end-to-end test that plays a third-party game runs only in CI | Accepted |
+| [0023](./0023-open-source-engine-samples-as-test-builds.md) | Open-source engine samples stand in for the engine builds the owner has not sent | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

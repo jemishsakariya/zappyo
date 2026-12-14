@@ -3,7 +3,7 @@
  * makes its own game, upload and build, so the tests do not depend on each other.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +14,7 @@ import {
   FIXTURES,
   fixtureBytes,
   gameHeaderSamples,
+  godotSamplePath,
   eicarTestFile,
   createZip,
   minimalGameFiles,
@@ -350,6 +351,78 @@ describe('process-build', { timeout: 120_000 }, () => {
         sdkCapabilities: [...sdkCapabilities],
         aspectRatio: gameType === 'HTML5' ? '3:2' : '16:9',
       });
+    },
+  );
+
+  // P2-BE-26 / P2-PL-06: open-source engine samples (tests/fixtures/samples/README.md).
+  const SAMPLE_FILE_HEADERS: Record<string, { contentType: string; cacheControl: string }> = {
+    ...EXAMPLE_FILE_HEADERS,
+    '.wasm': {
+      contentType: 'application/wasm',
+      cacheControl: 'public, max-age=31536000, immutable',
+    },
+    '.pck': {
+      contentType: 'application/octet-stream',
+      cacheControl: 'public, max-age=31536000, immutable',
+    },
+    '.png': { contentType: 'image/png', cacheControl: 'public, max-age=31536000, immutable' },
+  };
+
+  it.each([
+    {
+      sample: 'Three.js',
+      archive: () => fixtureBytes('sample-threejs-cubes.zip'),
+      gameType: 'THREEJS',
+      fileCount: 4,
+      evidence: [
+        'lib/three.module.js is the Three.js library.',
+        'lib/three.core.js holds the Three.js licence banner.',
+        'game.js makes a Three.js renderer.',
+      ],
+    },
+    {
+      sample: 'PlayCanvas',
+      archive: () => fixtureBytes('sample-playcanvas-orbs.zip'),
+      gameType: 'PLAYCANVAS',
+      fileCount: 3,
+      evidence: ['lib/playcanvas.min.js is the PlayCanvas engine.'],
+    },
+    {
+      sample: 'Godot',
+      archive: () => readFileSync(godotSamplePath()),
+      gameType: 'GODOT',
+      fileCount: 9,
+      evidence: [
+        'index.pck is a Godot game pack.',
+        'The entry page starts a Godot engine.',
+        'index.wasm is the WebAssembly engine beside the game pack.',
+      ],
+    },
+  ] as const)(
+    'detects the $sample sample and stores its files with their headers',
+    async ({ archive, gameType, fileCount, evidence }) => {
+      const build = await createBuild({ kind: 'ZIP', archive: archive() });
+      await run(build.buildId);
+      await expectReady(build);
+      const row = await buildRow(build.buildId);
+      expect(row.detectedGameType).toBe(gameType);
+      expect(row.detectionDetails).toMatchObject({ gameType });
+      const details = row.detectionDetails;
+      const found =
+        typeof details === 'object' && details !== null && 'evidence' in details
+          ? details.evidence
+          : undefined;
+      expect(found).toEqual(expect.arrayContaining([...evidence]));
+      const stored = await keysUnder('games', build.storagePrefix);
+      expect(stored).toHaveLength(fileCount);
+      for (const key of stored) {
+        const info = await storage.headObject('games', key);
+        expect({ key, contentType: info?.contentType, cacheControl: info?.cacheControl }).toEqual({
+          key,
+          ...SAMPLE_FILE_HEADERS[key.slice(key.lastIndexOf('.'))],
+        });
+        expect(info?.contentEncoding ?? null).toBeNull();
+      }
     },
   );
 

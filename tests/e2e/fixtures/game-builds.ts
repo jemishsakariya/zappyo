@@ -34,6 +34,9 @@ export function activeBuildLine(page: Page): Locator {
   return page.getByRole('region', { name: 'Builds' }).getByRole('definition').first();
 }
 
+/** A build to upload: a fixture of the catalogue, or an archive made apart (the Godot sample). */
+export type BuildArchive = FixtureName | { name: string; buffer: Buffer };
+
 /**
  * Uploads a test build on the open Builds tab and waits until the worker has made it ready. The first
  * build goes through the file chooser; later ones are set on the ZIP input itself, as in the admin panel's
@@ -41,14 +44,16 @@ export function activeBuildLine(page: Page): Locator {
  */
 export async function uploadReadyVersion(
   page: Page,
-  name: FixtureName,
+  archive: BuildArchive,
   versionNumber: number,
 ): Promise<void> {
+  const name = typeof archive === 'string' ? archive : archive.name;
+  const buffer = typeof archive === 'string' ? fixtureBytes(archive) : archive.buffer;
   const upload = page.getByRole('group', { name: 'Upload a build' });
   const button = upload.getByRole('button', { name: 'Choose ZIP file' });
   await waitForHydration(button);
   await expect(button).toBeEnabled();
-  const file = { name, mimeType: 'application/zip', buffer: fixtureBytes(name) };
+  const file = { name, mimeType: 'application/zip', buffer };
   if (versionNumber === 1) {
     const chooser = await clickUntil(button, () =>
       page.waitForEvent('filechooser', { timeout: CLICK_EFFECT_TIMEOUT_MS }),

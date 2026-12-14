@@ -55,6 +55,8 @@ describe('the catalogue', () => {
         'example-canvas-plain.zip',
         'example-phaser-sdk.zip',
         'example-phaser-plain.zip',
+        'sample-threejs-cubes.zip',
+        'sample-playcanvas-orbs.zip',
         'folder-upload',
         'evil-path-traversal.zip',
         'evil-absolute-path.zip',
@@ -312,6 +314,29 @@ describe('the example game builds', () => {
       for (const attributes of sources) {
         expect(attributes, name).toMatch(/\ssrc="(?!https?:|\/\/)[^"]+"/u);
       }
+    }
+  });
+});
+
+describe('the engine samples', () => {
+  it.each([
+    [
+      'sample-threejs-cubes.zip',
+      ['index.html', 'game.js', 'lib/three.module.js', 'lib/three.core.js'],
+      'Three.js Authors',
+    ],
+    [
+      'sample-playcanvas-orbs.zip',
+      ['index.html', 'game.js', 'lib/playcanvas.min.js'],
+      'PlayCanvas Engine',
+    ],
+  ] as const)('%s holds the game and its engine', (name, files, banner) => {
+    expect(pathsOf(name)).toEqual(expect.arrayContaining([...files]));
+    const engine = files.at(-1) ?? '';
+    expect(contentOf(name, engine).subarray(0, 400).toString('utf8')).toContain(banner);
+    const html = contentOf(name, 'index.html').toString('utf8');
+    for (const match of html.matchAll(/<script\b([^>]*)>/gu)) {
+      expect(match[1], name).toMatch(/\ssrc="(?!https?:|\/\/)[^"]+"/u);
     }
   });
 });

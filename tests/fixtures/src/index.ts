@@ -33,5 +33,7 @@ export {
 } from './header-samples.js';
 export { EXAMPLE_NAMES, EXAMPLES_FOLDER, exampleGameFiles, type ExampleName } from './examples.js';
 export { fixtureBytes, fixturePath, GENERATED_FOLDER, writeAllFixtures } from './generate.js';
+export { GODOT_SAMPLE_SUPPORTED, GODOT_VERSION, godotSamplePath } from './godot-sample.js';
+export { npmSampleFiles, SAMPLES_FOLDER, type NpmSampleName } from './samples.js';
 export { readZipDirectory, readZipEntry, type ZipDirectoryEntry } from './read-zip.js';
 export { createZip, type ZipEntry } from './zip-writer.js';

@@ -8,11 +8,11 @@ import { randomBytes } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readTestGame } from '@admin-tests/games';
 import { requiredEnv } from '@admin-tests/test-env';
-import type { FixtureName } from '@zappyo/test-fixtures';
 import { REVALIDATE_SECRET_HEADER } from '@zappyo/validation';
 
 import { ADMIN_TEST_ORIGIN } from './admin-accounts';
 import {
+  type BuildArchive,
   buildIdOf,
   createTestGame,
   makeLive,
@@ -70,7 +70,7 @@ async function csrfHeaders(page: Page): Promise<Record<string, string>> {
  */
 export async function publishRealBuild(
   page: Page,
-  fixture: FixtureName,
+  fixture: BuildArchive,
   { playerSettings }: PublishOptions = {},
 ): Promise<PublishedTestGame> {
   const suffix = randomBytes(3).toString('hex');

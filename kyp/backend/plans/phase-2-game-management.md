@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -1052,6 +1052,19 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     and WebAssembly streaming are checked with the Unity builds.
   - **Tests (built, part 1):** the four example tests pass (`process-build.integration.test.ts`). Checked
     against a real fault: SVG files stored as `application/octet-stream` fail all four.
+  - **Built, part 2 — open-source engine samples (2026-12-14):** the owner approved open-source samples
+    ([decision 0023](../../decisions/0023-open-source-engine-samples-as-test-builds.md)). The pipeline test
+    runs three more real builds: `sample-threejs-cubes.zip` (Three.js from npm), `sample-playcanvas-orbs.zip`
+    (the PlayCanvas engine from npm) and the official Godot "Pong" demo, exported by the Godot 4.8 editor at
+    test time (`godotSamplePath()` in `@zappyo/test-fixtures`: the editor and the web template are downloaded
+    from the Godot release on GitHub and checked against pinned hashes). Each must be `READY` with the right
+    engine, its evidence lines and every file's stored content type and cache rule (`.wasm`
+    `application/wasm`, `.pck` `application/octet-stream`). The detectors were right for all three, so no
+    signal changed. The Three.js, PlayCanvas and Godot rows of section 15 of
+    [../game-pipeline.md](../game-pipeline.md) are filled, dated 2026-12-14. Construct has no open-source
+    export, so it waits for the owner with the Unity builds; the step stays open.
+  - **Tests (part 2):** the worker's `process-build.integration.test.ts` passes (75 of 75, the three samples
+    included); preview and play in `tests/e2e/real-builds/` (frontend P2-FE-15 part 3).
 
 ### Public game page
 
@@ -1245,3 +1258,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-12 | P2-BE-09 and P2-BE-22 changed for P2-AD-14: an engine chosen with `PATCH /games` is also the active build's override; a published or scheduled game keeps its integration method; the game's `activeBuild` gives `detectedGameType`; `PUT …/external-source` sends and answers the game's `updatedAt` (stale-checked before the remote request). |
 | 2026-12-12 | P2-BE-29 added and built for P2-AD-22: `POST /v1/admin/games/{gameId}/delete-forever` and the `delete-game-files` job, queued inside the transaction before the row is deleted ([BE-0012](../decisions/BE-0012-delete-forever-queues-the-file-job-first.md)); `delayMs` for the job producer; `storageKeys.gamePrefix`. |
 | 2026-12-12 | P2-BE-26 part 1: the example builds' pipeline test checks every stored file's headers; the Phaser and HTML5 Canvas rows of game-pipeline.md section 15 are verified and dated, the other engines are recorded as waiting for the owner's builds. |
+| 2026-12-14 | P2-BE-26 part 2: the open-source Three.js, PlayCanvas and Godot samples (decision 0023) pass the pipeline test with their engines and headers; their rows of game-pipeline.md section 15 are filled. Construct and Unity still wait for the owner. |

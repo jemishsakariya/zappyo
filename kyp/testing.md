@@ -82,6 +82,7 @@ Real and deliberately bad inputs, kept in `tests/fixtures/`:
 | A small real Unity WebGL build (compressed and uncompressed variants) | Scenarios 3–10; MIME and `Content-Encoding` checks |
 | A small Phaser game | Scenario 13 |
 | A plain HTML5 Canvas game | Scenario 14 |
+| Open-source engine samples: Three.js, PlayCanvas and the official Godot "Pong" demo, exported by the Godot editor at test time ([decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)) | Engine detection, stored headers, admin preview and play (`tests/e2e/real-builds/`) |
 | A game that uses the Zappyo SDK | Lifecycle events, ad requests, progress save |
 | A ZIP with a nested root folder | Entry-point detection |
 | A ZIP with no `index.html` | Missing entry point error |

@@ -9,7 +9,10 @@
  * Unity WebGL and an external game wait for the owner (a real Unity build, an authorised address); they are
  * listed as not verified in kyp/frontend/game-player.md section 14.
  */
+import { readFileSync } from 'node:fs';
+
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { godotSamplePath } from '@zappyo/test-fixtures';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import { deleteTestGames } from '../fixtures/game-builds';
@@ -217,4 +220,75 @@ test('a desktop-only game says so on a phone, and plays on a desktop', async ({
   } else {
     await playUntilPlaying(page, game);
   }
+});
+
+/** The frames our sample game has drawn (its `<body data-frames>`), 0 before its first one. */
+async function framesDrawn(page: Page): Promise<number> {
+  const frames = await page.frameLocator('iframe').locator('body').getAttribute('data-frames');
+  return Number(frames ?? 0);
+}
+
+/** Whether this browser can make a WebGL context, as the player's own check asks (`checks/environment.ts`). */
+async function browserHasWebGl(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    return canvas.getContext('webgl2') !== null || canvas.getContext('webgl') !== null;
+  });
+}
+
+/**
+ * Plays a WebGL game. A browser without WebGL (headless Firefox in the development sandbox has none) must
+ * get the player's message instead of the game; the test then checks that and stops as skipped, so it never
+ * reports a game it did not play.
+ */
+async function playWebGlGame(page: Page, game: PublishedTestGame): Promise<void> {
+  if (!(await browserHasWebGl(page))) {
+    await pressPlay(page, game);
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Your browser does not support WebGL.' }),
+    ).toBeVisible();
+    await expect(gameFrame(page)).toHaveCount(0);
+    test.skip(
+      true,
+      'This browser has no WebGL here; the player said so instead of loading the game.',
+    );
+  }
+  await playUntilPlaying(page, game);
+}
+
+// Open-source engine samples (tests/fixtures/samples/README.md, P2-PL-06).
+for (const [engine, fixture] of [
+  ['Three.js', 'sample-threejs-cubes.zip'],
+  ['PlayCanvas', 'sample-playcanvas-orbs.zip'],
+] as const) {
+  test(`the ${engine} sample plays and keeps drawing`, async ({ page }) => {
+    test.setTimeout(360_000);
+    const game = await publishRealBuild(page, fixture);
+    await openGamePage(page, game);
+    await playWebGlGame(page, game);
+    // WebGL works in the sandboxed frame: the engine draws frame after frame.
+    await expect.poll(() => framesDrawn(page), { timeout: 30_000 }).toBeGreaterThan(30);
+  });
+}
+
+test('the Godot sample (the official Pong demo, exported by Godot) starts its engine and plays', async ({
+  page,
+}) => {
+  test.setTimeout(360_000);
+  const archive = { name: 'godot-pong.zip', buffer: readFileSync(godotSamplePath()) };
+  const game = await publishRealBuild(page, archive);
+  const consoleLines: string[] = [];
+  page.on('console', (message) => consoleLines.push(message.text()));
+  await openGamePage(page, game);
+  await playWebGlGame(page, game);
+  // The engine prints its version once the WebAssembly has started and the game pack is loaded.
+  await expect
+    .poll(() => consoleLines.some((line) => line.startsWith('Godot Engine v4.')), {
+      timeout: 60_000,
+    })
+    .toBe(true);
+  const frame = page.frameLocator('iframe');
+  await expect(frame.locator('#status')).toBeHidden();
+  await expect(frame.locator('#status-notice')).toBeHidden();
+  await expect(frame.locator('canvas#canvas')).toBeVisible();
 });

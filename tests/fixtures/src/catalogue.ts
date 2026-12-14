@@ -7,6 +7,7 @@ import type { BuildErrorCode, BuildProcessingStage } from '@zappyo/validation';
 import { eicarTestFile, fakeWindowsExecutable, minimalGameFiles } from './content.js';
 import { exampleGameFiles } from './examples.js';
 import { gameHeaderSamples } from './header-samples.js';
+import { npmSampleFiles } from './samples.js';
 import { createZip, type ZipEntry } from './zip-writer.js';
 
 /** The error codes a build can end with, from the build contract (kyp/backend/game-pipeline.md section 14). */
@@ -139,6 +140,20 @@ export const FIXTURES = {
     expected: READY,
     kind: 'zip',
     entries: () => exampleGameFiles('phaser-plain'),
+  },
+  'sample-threejs-cubes.zip': {
+    description:
+      'A small Three.js game of ours (`samples/threejs-cubes`), Three.js copied in from its npm package.',
+    expected: READY,
+    kind: 'zip',
+    entries: () => npmSampleFiles('threejs-cubes'),
+  },
+  'sample-playcanvas-orbs.zip': {
+    description:
+      'A small PlayCanvas engine game of ours (`samples/playcanvas-orbs`), the engine copied in from its npm package.',
+    expected: READY,
+    kind: 'zip',
+    entries: () => npmSampleFiles('playcanvas-orbs'),
   },
   'folder-upload': {
     description: 'The minimal game as a folder tree, for the folder-upload path.',

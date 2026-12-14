@@ -604,11 +604,11 @@ automated browser test. Update this table when a test is added. Until then the h
 | HTML5 Canvas / plain JavaScript | `hosted-html5` | Yes (2026-12-12) | `tests/e2e/real-builds/game-page.spec.ts` (P2-FE-15): `example-canvas-sdk.zip` and `example-canvas-plain.zip` uploaded, processed, published and played on the real game page from the game host, on desktop and phone Chromium, Firefox and WebKit |
 | Phaser | `hosted-html5` | Yes (2026-12-12) | `tests/e2e/real-builds/game-page.spec.ts` (P2-FE-15): `example-phaser-sdk.zip` uploaded, processed, published and played the same way |
 | Unity WebGL (compressed and uncompressed) | `unity-webgl` | Not yet | Planned in P2-FE-15; waits for a real Unity WebGL build from the owner |
-| External iframe | `external-iframe` | Not yet | Planned in P2-FE-15; waits for an authorised external URL from the owner |
-| Construct | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
-| Godot | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
-| PlayCanvas | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
-| Three.js | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied) |
+| External iframe | `external-iframe` | Loads (2026-12-14) | Scenario 15 (`tests/e2e/scenarios/15-…`, CI only, decision 0022): a published MarketJS demo game's page loads in our frame on the game page, with the trusted-domain CSP, in the five browser projects. The game's own script does not start its canvas inside our frame (its site's choice), so the game itself is not shown playing |
+| Construct | `hosted-html5` | Not yet | Planned in P8-FE-06 (earlier if a build is supplied); no open-source Construct export exists (decision 0023) |
+| Godot | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): the official Godot "Pong" demo, exported by the Godot 4.8 editor, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; sandbox Firefox has no WebGL, where the test checks the player's message |
+| PlayCanvas | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-playcanvas-orbs.zip`, our game on the PlayCanvas engine, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; sandbox Firefox has no WebGL, where the test checks the player's message |
+| Three.js | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-threejs-cubes.zip`, our game on Three.js, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; sandbox Firefox has no WebGL, where the test checks the player's message |
 
 ## 15. Testing the player
 

@@ -6,19 +6,18 @@
 import { randomBytes } from 'node:crypto';
 
 import { expect, type Page } from '@playwright/test';
-import type { FixtureName } from '@zappyo/test-fixtures';
-
 import {
   buildDetail,
   buildIdOf,
   createTestGame,
   makeLive,
   uploadReadyVersion,
+  type BuildArchive,
 } from './game-builds';
 import { playInPreviewScreen, routeGameHostsToProxy, type ProxyContainer } from './game-host';
 
 export interface EngineGameCase {
-  fixture: FixtureName;
+  fixture: BuildArchive;
   /** The engine the worker should find, as the panel names it. */
   engine: string;
   /** Whether the build loads the Zappyo SDK, so the worker suggests its loading events. */

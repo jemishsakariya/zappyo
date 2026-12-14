@@ -101,6 +101,16 @@ important phase: it delivers the core promise of the platform.
     files are refused). Not here yet: the Phaser, HTML5 Canvas and SDK games come with P2-FE-12, and
     real Unity, Godot and Construct builds wait for the owner (Blocked items), so the "script that
     downloads the large ones" and the licence notes come with them.
+  - **Built, open-source samples (2026-12-14):** with the owner's approval
+    ([decision 0023](../decisions/0023-open-source-engine-samples-as-test-builds.md)) the fixtures add
+    `sample-threejs-cubes.zip` and `sample-playcanvas-orbs.zip` (our small games in
+    `tests/fixtures/samples/`, with the engines copied in from npm) and the Godot sample: the official
+    "Pong" demo (MIT), exported by the Godot 4.8 editor, which `src/godot-sample.ts` downloads from the
+    Godot release on GitHub, checks against pinned hashes and keeps in the git-ignored `generated/godot/`
+    (`pnpm godot-sample` builds it by hand). The licence notes are in `tests/fixtures/samples/README.md`.
+    Construct has no open-source export; Construct and Unity builds still wait for the owner. Tests: the
+    fixture self-checks for the samples (their files, the Three.js banner, the scripts loaded from the
+    build itself).
 
 - [x] **P2-PL-03 — ClamAV and local game hosts**
   - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
@@ -199,6 +209,10 @@ important phase: it delivers the core promise of the platform.
     our example builds (detected engines right). Unity WebGL, Godot, Construct, PlayCanvas, Three.js and the
     external game are `Blocked — no build available` until the owner sends them; the step stays open while
     those are expected.
+  - **Status (2026-12-14):** Godot, PlayCanvas and Three.js are `Verified` with open-source samples
+    (decision 0023), detected right, previewed and played in the browser projects that have WebGL. The
+    external iframe row records the CI run of scenario 15 (the game's page loads in our frame). Unity WebGL
+    and Construct stay `Blocked — no build available`.
 
 - [ ] **P2-PL-07 — Phase review and kyp update**
   - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
@@ -256,3 +270,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-12 | Status notes on P2-PL-05 and P2-PL-06: the scenarios and the real-build record are done for everything that needs nothing from the owner; Unity, the other engines and the external game wait for the owner's builds and address. |
 | 2026-12-12 | Exit criteria ticked where proven: new version and rollback (scenarios 9, 10), the four malicious archives including the symlink (scenario 22), draft and preview protection (scenario 21), the header test (P2-PL-04), an honest engine table. The real Unity build and the ticked steps wait for the owner. |
 | 2026-12-14 | Owner's answers: open-source sample builds may stand in for the engines the owner has no build for (only Unity still waits), and the external game test runs in CI (decision 0022; scenario 15 built, admin P2-AD-24 part C). |
+| 2026-12-14 | P2-PL-02 and P2-PL-06: open-source Three.js, PlayCanvas and Godot samples added and verified (decision 0023); Construct has no open-source export and waits for the owner with Unity. |

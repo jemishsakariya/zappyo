@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "fixtures": "tsx src/write-all.ts"
+    "fixtures": "tsx src/write-all.ts",
+    "godot-sample": "tsx src/write-godot-sample.ts"
   },
   "dependencies": {
     "@zappyo/validation": "workspace:*"
@@ -26,6 +27,8 @@
     "@zappyo/config": "workspace:*",
     "@zappyo/game-sdk": "workspace:*",
     "eslint": "catalog:",
+    "playcanvas": "catalog:",
+    "three": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

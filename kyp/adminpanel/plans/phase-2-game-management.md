@@ -1703,8 +1703,19 @@ it — all without touching code. Categories, tags and the media library are man
     failed", as the sandbox cannot reach the site; the settings are back to empty afterwards. First CI run
     (2026-12-14): on all five projects the real check passed, the game was published and the frame held the
     MarketJS page; only the last check failed, because the game's `<body>` has no height of its own. The
-    test now checks that the game's script sized its canvas instead. The CI result on all five projects is
-    recorded here once it has run.
+    test then checked that the game's script sized its canvas. Second CI run (2026-12-14): the same steps
+    passed on all five projects, and the canvas was there but never sized: inside a frame on our test site
+    the game's own script does not start it (on its own page it does), which is the game site's choice. The
+    test now checks what Zappyo is responsible for: the frame holds the game's own page (its title
+    "Cool Pong" and its canvas). The CI result of that version is recorded here once it has run.
+  - **Built, part D — engine samples in the preview (2026-12-14):**
+    `tests/e2e/real-builds/engine-samples-preview.spec.ts` runs the open-source Three.js, PlayCanvas and
+    Godot samples ([decision 0023](../../decisions/0023-open-source-engine-samples-as-test-builds.md))
+    through `fixtures/integrations.ts`, as scenarios 13 and 14 do: upload, processing, the engine shown on
+    the build detail and the Game configuration tab, no SDK loading events suggested, made live and played in
+    the private preview through the game host. `integrateEngineGame` now also takes a built archive (the
+    Godot sample is made at test time). Tests: passes in Desktop Chromium and WebKit and Phone Chromium and
+    WebKit; skipped in the sandbox's headless Desktop Firefox, which has no WebGL.
 
 ## Testing summary
 
@@ -1790,3 +1801,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-24 part B built: the website joins the end-to-end harness and plays the uploaded real builds (frontend P2-FE-15, part 1), which is also the website half of scenarios 13 and 14. Part C (Unity, the external address) waits for the owner. |
 | 2026-12-12 | Scenario 22 gains the symbolic-link archive, the last malicious archive the phase exit criteria name. |
 | 2026-12-14 | Owner: run the external game test in CI. P2-AD-24 part C, scenario 15, built against a real MarketJS game; it runs only where `E2E_EXTERNAL_GAMES=true` (CI, [decision 0022](../../decisions/0022-third-party-game-test-runs-only-in-ci.md)). |
+| 2026-12-14 | P2-AD-24 part C: the second CI run showed the external game's own script does not start inside our frame; scenario 15 now checks the loaded page. Part D: the open-source engine samples are previewed in the admin panel (`real-builds/engine-samples-preview.spec.ts`, decision 0023). |

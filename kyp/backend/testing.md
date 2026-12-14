@@ -102,7 +102,9 @@ fixture has the property it exists for.
 | `html5-with-os-leftovers.zip` | The minimal game plus `__MACOSX/` and `.DS_Store`, which are skipped silently |
 | `example-phaser-sdk.zip`, `example-phaser-plain.zip` | The Phaser example game, with and without the SDK (built from `packages/game-sdk/examples`, P2-FE-12). Detected as `PHASER` |
 | `unity-brotli.zip`, `unity-gzip.zip`, `unity-uncompressed.zip`, `unity-fallback.zip` | Real small Unity WebGL exports in each compression mode |
-| `godot-sample.zip`, `construct-sample.zip`, `playcanvas-sample.zip`, `threejs-sample.zip` | Engine detection and loading |
+| `sample-threejs-cubes.zip`, `sample-playcanvas-orbs.zip` | Open-source engine samples (decision 0023): small games of ours in `tests/fixtures/samples/`, with Three.js and the PlayCanvas engine copied in from their npm packages. Detected as `THREEJS` and `PLAYCANVAS` |
+| The Godot sample (`godotSamplePath()`) | The official Godot "Pong" demo (MIT), exported by the Godot 4.8 editor, which the fixture code downloads from the Godot release on GitHub and checks against pinned hashes (Linux x86-64 only; `GODOT_SAMPLE_SUPPORTED`). Built into `generated/godot/` on first use (about 15 seconds), reused after; `pnpm godot-sample` builds it by hand. Detected as `GODOT` |
+| A Construct build | Waits for the owner: Construct's runtime is not open source, so there is no sample |
 | `folder-upload` | The minimal game as a folder tree, for the folder-upload path |
 | `example-canvas-sdk.zip`, `example-canvas-plain.zip` | The HTML5 Canvas example game with and without the Zappyo SDK (P2-FE-12). The SDK one gets `LIFECYCLE` suggested |
 
