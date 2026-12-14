@@ -190,6 +190,9 @@ important phase: it delivers the core promise of the platform.
     in `tests/e2e/`. Scenarios 2, 4, 5, 6, 7, 9, 10, 11, 13, 14, 21 and 22 pass on the desktop and phone
     projects, and the real Canvas and Phaser builds play on the website's game page. Scenario 3 (a real
     Unity ZIP) and 15 (an external game) wait for the owner's Unity build and an external address.
+  - **Status (2026-12-14):** scenario 15 passes in CI on the five projects with a MarketJS demo game
+    (decision 0022; it checks that the game's page loads in our frame). Only scenario 3, a real Unity ZIP,
+    waits for the owner's build.
 
 - [ ] **P2-PL-06 — Engine verification record**
   - **Do:** For each engine in the spec, run a real representative build through upload, processing,
@@ -239,7 +242,7 @@ important phase: it delivers the core promise of the platform.
 - [x] A traversal archive, a ZIP bomb, a symlink archive and the EICAR file are all rejected, with a clear message. (Scenario 22 on the five browser projects, 2026-12-12.)
 - [x] Draft and preview builds cannot be opened without a valid token. (Scenario 21, 2026-12-12.)
 - [x] The header test passes for every Unity file type. (P2-PL-04 with the header samples, 2026-12-06; checked again with the owner's Unity build in P2-BE-26.)
-- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15, 2026-12-12: Canvas and Phaser verified, the rest blocked on the owner's builds.)
+- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15: Canvas and Phaser verified 2026-12-12; Godot, PlayCanvas and Three.js with open-source samples and the external game's page loading, 2026-12-14; Unity and Construct blocked on the owner's builds.)
 
 ## Docs to update when this plan is finished
 
@@ -252,7 +255,7 @@ important phase: it delivers the core promise of the platform.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-PL-02 (Unity only), P2-PL-06 (Unity) | A real Unity WebGL build from the owner. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; for Godot, Construct, PlayCanvas and Three.js the owner approved open-source samples (2026-12-14). | 2026-12-04 |
+| P2-PL-02, P2-PL-05 (scenario 3), P2-PL-06 (Unity and Construct) | A real Unity WebGL build and a Construct build from the owner. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14); Construct has no open-source export. | 2026-12-04 |
 
 ## Change log
 
@@ -271,3 +274,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-12 | Exit criteria ticked where proven: new version and rollback (scenarios 9, 10), the four malicious archives including the symlink (scenario 22), draft and preview protection (scenario 21), the header test (P2-PL-04), an honest engine table. The real Unity build and the ticked steps wait for the owner. |
 | 2026-12-14 | Owner's answers: open-source sample builds may stand in for the engines the owner has no build for (only Unity still waits), and the external game test runs in CI (decision 0022; scenario 15 built, admin P2-AD-24 part C). |
 | 2026-12-14 | P2-PL-02 and P2-PL-06: open-source Three.js, PlayCanvas and Godot samples added and verified (decision 0023); Construct has no open-source export and waits for the owner with Unity. |
+| 2026-12-14 | Status notes: P2-PL-05 has only scenario 3 (Unity) left; the blocked items and the engine-table exit criterion name what is verified now and what waits (Unity, Construct). |

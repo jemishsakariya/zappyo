@@ -1748,7 +1748,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-AD-24 (Unity scenarios 3–5) | A real Unity WebGL build from the owner. Scenarios 13 and 14 use the Phaser and HTML5 Canvas games we make (P2-FE-12). | 2026-12-04 |
+| P2-AD-24 (Unity scenarios 3–5) | A real Unity WebGL build from the owner. Scenarios 13 and 14 use the Phaser and HTML5 Canvas games we make (P2-FE-12); scenario 15 uses a MarketJS demo game in CI (decision 0022); the open-source engine samples are previewed in part D. | 2026-12-04 |
 
 ## Change log
 
@@ -1805,3 +1805,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-14 | Owner: run the external game test in CI. P2-AD-24 part C, scenario 15, built against a real MarketJS game; it runs only where `E2E_EXTERNAL_GAMES=true` (CI, [decision 0022](../../decisions/0022-third-party-game-test-runs-only-in-ci.md)). |
 | 2026-12-14 | P2-AD-24 part C: the second CI run showed the external game's own script does not start inside our frame; scenario 15 now checks the loaded page. Part D: the open-source engine samples are previewed in the admin panel (`real-builds/engine-samples-preview.spec.ts`, decision 0023). |
 | 2026-12-14 | P2-AD-24 parts C and D: CI passed scenario 15 on all five projects and the sample previews in the four projects with WebGL. |
+| 2026-12-14 | Blocked items: only the Unity scenarios wait. |

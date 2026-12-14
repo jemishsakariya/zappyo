@@ -1215,7 +1215,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-BE-26 (Unity, Godot, Construct) | Real builds from the owner: Unity WebGL (each compression mode), Godot, Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
+| P2-BE-26 (Unity, Construct) | Real builds from the owner: Unity WebGL (each compression mode) and Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12); Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
 
 ## Change log
 
@@ -1265,3 +1265,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-12 | P2-BE-26 part 1: the example builds' pipeline test checks every stored file's headers; the Phaser and HTML5 Canvas rows of game-pipeline.md section 15 are verified and dated, the other engines are recorded as waiting for the owner's builds. |
 | 2026-12-14 | P2-BE-26 part 2: the open-source Three.js, PlayCanvas and Godot samples (decision 0023) pass the pipeline test with their engines and headers; their rows of game-pipeline.md section 15 are filled. Construct and Unity still wait for the owner. |
 | 2026-12-14 | Definition of done: the security code's 95% coverage floors now cover ZIP safety (worker), safe fetch and the sanitiser (API); new tests for their untested refusals. `guardedLookup` is exported for its tests. |
+| 2026-12-14 | Blocked items: P2-BE-26 waits only for Unity and Construct builds. |

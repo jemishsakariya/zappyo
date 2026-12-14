@@ -877,7 +877,7 @@ panel can reuse the same player for build preview.
 | Step | Waiting for | Since |
 |---|---|---|
 | P2-FE-15 (Unity part) | A real Unity WebGL build from the owner (open question 3 in the root README) | 2026-12-04 |
-| Godot, Construct, PlayCanvas, Three.js "verified" status | Real builds of each. They use the hosted HTML5 adapter but are not called verified until tested. | 2026-12-04 |
+| Construct "verified" status | A Construct build from the owner (no open-source export exists, decision 0023). It uses the hosted HTML5 adapter but is not called verified until tested. Godot, PlayCanvas and Three.js were verified with open-source samples on 2026-12-14. | 2026-12-04 |
 
 ## Change log
 
@@ -910,3 +910,4 @@ panel can reuse the same player for build preview.
 | 2026-12-14 | P2-FE-15 part 2: the external game is played by scenario 15 in CI (decision 0022). New optional setting `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` for how often the website reads the trusted external domains; the end-to-end website uses 1 second. The "Testing summary" heading, lost in an earlier edit, is back. |
 | 2026-12-14 | P2-FE-15: the external game's CI result (its page loads in our frame; its own script does not start there, the game site's choice, so section 14 says "Loads"). Part 3: the open-source Three.js, PlayCanvas and Godot samples are previewed and played (decision 0023); a browser without WebGL gets the player's message and the test is skipped. |
 | 2026-12-14 | P2-FE-15: CI result recorded for parts 2 and 3 (scenario 15 passes in all five projects; the samples in the four with WebGL). |
+| 2026-12-14 | Blocked items: Godot, PlayCanvas and Three.js are verified (part 3); only Construct and the Unity part wait. |
