@@ -24,6 +24,11 @@ const EnvironmentSchema = z.object({
   WEB_ALLOW_INDEXING: BooleanText,
   /** Turns on the component gallery at /internal/gallery. Development and browser tests only. */
   WEB_ENABLE_GALLERY: BooleanText,
+  /**
+   * How long the trusted external domains (the CSP `frame-src` for external games) are used before the API
+   * is asked again. Five minutes, the API's own cache time; the end-to-end tests make it short.
+   */
+  WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
   /** The same variable the API joins media keys to; its origin is allowed in the CSP `img-src`. */
   STORAGE_MEDIA_PUBLIC_BASE_URL: z.url(),
   /** Games run on `{gameKey}.<GAME_DOMAIN>`; the same rule as the API and the worker (packages/storage). */
@@ -40,6 +45,8 @@ export interface WebConfig {
   readonly revalidateSecret: string;
   readonly allowIndexing: boolean;
   readonly galleryEnabled: boolean;
+  /** How long the trusted external domains are cached, in milliseconds. */
+  readonly trustedDomainsMaxAgeMs: number;
   /** Scheme, host and port of the media host, e.g. `https://media.zappyo.games`. */
   readonly mediaOrigin: string;
   /** `GAME_DOMAIN`, e.g. `play.zappyo.games` (with a port locally: `games.localhost:8080`). */
@@ -74,6 +81,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     revalidateSecret: env.REVALIDATE_SECRET,
     allowIndexing: env.WEB_ALLOW_INDEXING,
     galleryEnabled: env.WEB_ENABLE_GALLERY,
+    trustedDomainsMaxAgeMs: env.WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS * 1000,
     mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
     gameDomain: env.GAME_DOMAIN,
     gameDomainProtocol: env.GAME_DOMAIN_PROTOCOL,

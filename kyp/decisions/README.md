@@ -62,6 +62,7 @@ Numbers go up by one and are never reused.
 | [0019](./0019-optional-admin-two-factor.md) | Admin two-factor is optional and off by default | Accepted |
 | [0020](./0020-ci-with-github-actions-gitleaks-and-pnpm-audit.md) | CI on GitHub Actions, with gitleaks for secrets and `pnpm audit` for dependencies | Accepted |
 | [0021](./0021-proxy-reads-files-through-the-garage-web-endpoint.md) | The proxy reads game and media files through Garage's web endpoint | Accepted |
+| [0022](./0022-third-party-game-test-runs-only-in-ci.md) | The end-to-end test that plays a third-party game runs only in CI | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

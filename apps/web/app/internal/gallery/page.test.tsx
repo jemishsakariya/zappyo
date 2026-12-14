@@ -15,6 +15,7 @@ describe('GalleryPage', () => {
       revalidateSecret: 'x'.repeat(32),
       allowIndexing: true,
       galleryEnabled: false,
+      trustedDomainsMaxAgeMs: 300_000,
       mediaOrigin: 'https://media.zappyo.games',
       gameDomain: 'play.zappyo.games',
       gameDomainProtocol: 'https',

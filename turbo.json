@@ -36,7 +36,7 @@
     "test:e2e": {
       "dependsOn": ["^build", "generate"],
       "cache": false,
-      "passThroughEnv": ["CI", "PLAYWRIGHT_CHROMIUM_PATH"]
+      "passThroughEnv": ["CI", "E2E_EXTERNAL_GAMES", "PLAYWRIGHT_CHROMIUM_PATH"]
     }
   }
 }

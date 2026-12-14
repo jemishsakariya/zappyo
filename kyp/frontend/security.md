@@ -118,7 +118,8 @@ Rules:
 - Inline scripts we need (the theme script, JSON-LD) carry the nonce.
 - Adding a host to the CSP is a reviewed change inside a provider adapter, never an admin text field.
 - The list of allowed external game hosts comes from the API and is part of the `frame-src` builder: the
-  proxy reads `trustedExternalDomains` from `GET /v1/settings` at most every five minutes, keeps the last
+  proxy reads `trustedExternalDomains` from `GET /v1/settings` at most every five minutes (by default;
+  `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` changes it, and the end-to-end tests use one second), keeps the last
   list when the API fails, and leaves out any value that is not a plain domain
   (`apps/web/lib/external-frame-sources.ts` and `services/trusted-domains.service.ts`, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)).
 

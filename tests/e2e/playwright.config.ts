@@ -102,7 +102,12 @@ export default defineConfig({
       command: `pnpm exec turbo run build --filter="@zappyo/web^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(WEB_TEST_PORT)}`,
       cwd: '../../apps/web',
       url: `${WEB_TEST_ORIGIN}/internal/health`,
-      env: { API_INTERNAL_URL: API_TEST_URL, WEB_ORIGIN: WEB_TEST_ORIGIN },
+      // The trusted external domains are read again every second, so scenario 15 sees the one it adds.
+      env: {
+        API_INTERNAL_URL: API_TEST_URL,
+        WEB_ORIGIN: WEB_TEST_ORIGIN,
+        WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1',
+      },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

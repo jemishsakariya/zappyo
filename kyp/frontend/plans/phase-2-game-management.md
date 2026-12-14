@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -821,6 +821,15 @@ panel can reuse the same player for build preview.
     device (the phone desktop-only check fails), the game's loading time limit ignored (the never-ready
     check fails) and the wait for a late hello removed (the never-ready check fails in Desktop WebKit):
     4 of 4.
+  - **Built (part 2, the external game, 2026-12-14):** scenario 15 (admin plan P2-AD-24 part C) plays a
+    real MarketJS game on the game page, in CI only ([decision 0022](../../decisions/0022-third-party-game-test-runs-only-in-ci.md)).
+    For it the website reads the trusted external domains every `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS`
+    (`apps/web/lib/config.ts`: optional, 1 to 3600, 300 by default); `proxy.ts` now makes its trusted
+    domains source on the first request, so the setting is read at run time. The end-to-end website sets it
+    to 1. Tests: `lib/config.test.ts` (the default, a set value, and 0, 1.5 and a word refused). The game
+    page's result is recorded in P2-AD-24 part C.
+
+## Testing summary
 
 | Level | What is covered | Tool |
 |---|---|---|
@@ -880,3 +889,4 @@ panel can reuse the same player for build preview.
 | 2026-12-06 | P2-FE-14 built: the player takes the API's preview address (`previewSource`), checked against the build's preview host, token, build and entry point, with the sandbox of public play; a refreshed address is used from the next frame; the debug log (`usePlayerDebugLog`, `PlayerDebugLogList`) ([FE-0021](../decisions/FE-0021-admin-preview-source-and-debug-log.md)). Note added to the admin plan's P2-AD-19. |
 | 2026-12-06 | P2-FE-15 is built together with the admin end-to-end suite (P2-AD-24), which starts the worker, the game-host proxy and the website; the frontend steps before it are done. |
 | 2026-12-12 | P2-FE-15 part 1 built in `tests/e2e/real-builds/`: the Canvas, Phaser, SDK, never-ready and desktop-only builds are uploaded, processed, published and played on the real game page in all five browser projects; HTML5 Canvas and Phaser are now verified in [../game-player.md](../game-player.md) section 14. The tests found that WebKit delivers the SDK's hello just after the frame's `load`: the hosted adapters now wait half a second for it ([FE-0022](../decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)). The Unity builds and the external game still wait for the owner; the step stays open. |
+| 2026-12-14 | P2-FE-15 part 2: the external game is played by scenario 15 in CI (decision 0022). New optional setting `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` for how often the website reads the trusted external domains; the end-to-end website uses 1 second. The "Testing summary" heading, lost in an earlier edit, is back. |

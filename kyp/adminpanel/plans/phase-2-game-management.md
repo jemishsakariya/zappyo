@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -1683,6 +1683,25 @@ it — all without touching code. Categories, tags and the media library are man
     turned off it fails.
   - **Tests (built, part B):** the whole suite (scenarios and real builds) passes on all five projects
     (140 of 140 runs: 115 of the scenarios and 25 of the real builds, on Desktop Chromium, Firefox and WebKit, Phone Chromium and WebKit). They found a real fault: in WebKit an SDK game was shown before it was ready (fixed in the player, frontend [FE-0022](../../frontend/decisions/FE-0022-wait-for-a-late-sdk-hello-after-load.md)). Checked against real faults: 4 of 4 caught (listed in the frontend plan's P2-FE-15).
+  - **Plan change (owner, 2026-12-14):** scenario 15 is no longer blocked: it uses a real game from one of
+    the owner's sources (a MarketJS demo game, `marketjs.com`) and runs in CI only, where the site can be
+    reached ([decision 0022](../../decisions/0022-third-party-game-test-runs-only-in-ci.md)). Scenario 3
+    and the Unity variants of 4 and 5 still wait for a Unity WebGL build.
+  - **Built, part C — scenario 15 (2026-12-14):**
+    `tests/e2e/scenarios/15-admin-integrates-an-external-game.spec.ts`. A game with every other requirement
+    filled is switched to the external method; the admin adds `marketjs.com` to Trusted external domains on
+    the Games settings screen, enters the game's address on the Game configuration tab and presses Check
+    URL: the API fetches the page for real, and all four checks must pass (HTTPS, trusted domain, the page
+    answers, the page allows being embedded). The game is published from the Publication tab and played on
+    the website's game page: the frame's address is the game's, loading ends, Restart works and the frame
+    holds the game's own page (a frame the CSP blocks would be left on an error page). The test holds the
+    Games settings lock and puts the settings back after. It is skipped unless `E2E_EXTERNAL_GAMES=true`,
+    which the CI scenarios job sets; the end-to-end website reads the trusted domains every second
+    (`WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS=1`, frontend P2-FE-15).
+  - **Tests (part C, so far):** locally, without the flag, the test is skipped on all five projects; with the
+    flag (Desktop Chromium) it saves the domain and checks the address, and stops at "The page answers:
+    failed", as the sandbox cannot reach the site; the settings are back to empty afterwards. The CI result
+    on all five projects is recorded here once it has run.
 
 ## Testing summary
 
@@ -1767,3 +1786,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-12 | P2-AD-24 part A built: scenarios 2, 4, 6, 13 and 14 (admin halves), 21 and 22, the game-host and integration helpers, and the role matrix's game, build and category rows. Part B (the website and P2-FE-15) is next; part C (Unity, the external address) waits for the owner. |
 | 2026-12-12 | P2-AD-24 part B built: the website joins the end-to-end harness and plays the uploaded real builds (frontend P2-FE-15, part 1), which is also the website half of scenarios 13 and 14. Part C (Unity, the external address) waits for the owner. |
 | 2026-12-12 | Scenario 22 gains the symbolic-link archive, the last malicious archive the phase exit criteria name. |
+| 2026-12-14 | Owner: run the external game test in CI. P2-AD-24 part C, scenario 15, built against a real MarketJS game; it runs only where `E2E_EXTERNAL_GAMES=true` (CI, [decision 0022](../../decisions/0022-third-party-game-test-runs-only-in-ci.md)). |

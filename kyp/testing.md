@@ -128,6 +128,9 @@ ask it for a URL, route the browser's game-host requests to it, play a build in 
 API gets `WEB_ORIGIN` for it), and `tests/e2e/real-builds/` plays real uploaded builds on the website's game
 page (frontend P2-FE-15); `tests/e2e/fixtures/website.ts` publishes a real build (upload, process, make
 live, publish, refresh the website's cache) and finds the page's Play button and game frame.
+Scenario 15 plays a real game from a third-party site, so it is skipped unless `E2E_EXTERNAL_GAMES=true`;
+CI's scenarios job sets it ([decisions/0022](./decisions/0022-third-party-game-test-runs-only-in-ci.md)).
+The end-to-end website reads the trusted external domains every second for it.
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

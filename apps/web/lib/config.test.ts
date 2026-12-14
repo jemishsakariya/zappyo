@@ -21,6 +21,7 @@ describe('parseWebConfig', () => {
       revalidateSecret: 'x'.repeat(32),
       allowIndexing: false,
       galleryEnabled: false,
+      trustedDomainsMaxAgeMs: 300_000,
       mediaOrigin: 'https://media.zappyo.games',
       gameDomain: 'play.zappyo.games',
       gameDomainProtocol: 'https',
@@ -28,6 +29,9 @@ describe('parseWebConfig', () => {
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
     expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
+    expect(
+      parseWebConfig({ ...VALID, WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '2' }).trustedDomainsMaxAgeMs,
+    ).toBe(2_000);
   });
 
   it('keeps the port of a local game domain in the frame source', () => {
@@ -42,6 +46,9 @@ describe('parseWebConfig', () => {
     ['REVALIDATE_SECRET', { REVALIDATE_SECRET: 'short' }],
     ['WEB_ALLOW_INDEXING', { WEB_ALLOW_INDEXING: 'yes' }],
     ['WEB_ENABLE_GALLERY', { WEB_ENABLE_GALLERY: '1' }],
+    ['WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS', { WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '0' }],
+    ['WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS', { WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1.5' }],
+    ['WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS', { WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: 'soon' }],
     ['STORAGE_MEDIA_PUBLIC_BASE_URL', { STORAGE_MEDIA_PUBLIC_BASE_URL: undefined }],
     ['GAME_DOMAIN', { GAME_DOMAIN: undefined }],
     ['GAME_DOMAIN', { GAME_DOMAIN: 'Play.Zappyo.Games' }],

@@ -90,6 +90,8 @@ jobs:
       - run: pnpm turbo run test:e2e --filter "${{ matrix.package }}" -- ${{ matrix.projects }}
         env:
           CI: 'true'
+          # Scenario 15 plays a real game from a third-party site, which only CI can reach (decision 0022).
+          E2E_EXTERNAL_GAMES: 'true'
       - name: Keep the Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

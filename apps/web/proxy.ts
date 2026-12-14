@@ -7,7 +7,11 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { getConfig } from '@/lib/config';
-import { createTrustedDomainsSource, externalFrameSources } from '@/lib/external-frame-sources';
+import {
+  createTrustedDomainsSource,
+  externalFrameSources,
+  type TrustedDomainsSource,
+} from '@/lib/external-frame-sources';
 import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
@@ -17,15 +21,24 @@ import {
 } from '@/lib/security-headers';
 import { fetchTrustedDomains } from '@/services/trusted-domains.service';
 
-/** The trusted external domains, cached for the whole process (one read of the API per period). */
-const trustedDomains = createTrustedDomainsSource({
-  load: () => fetchTrustedDomains(getConfig().apiInternalUrl),
-});
+/**
+ * The trusted external domains, cached for the whole process (one read of the API per period). Made on
+ * the first request, so the configuration is read at run time, not while the app is built.
+ */
+let trustedDomains: TrustedDomainsSource | undefined;
+
+function trustedDomainsSource(): TrustedDomainsSource {
+  trustedDomains ??= createTrustedDomainsSource({
+    load: () => fetchTrustedDomains(getConfig().apiInternalUrl),
+    maxAgeMs: getConfig().trustedDomainsMaxAgeMs,
+  });
+  return trustedDomains;
+}
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const webConfig = getConfig();
   const nonce = createNonce();
-  const externalSources = externalFrameSources(await trustedDomains.current());
+  const externalSources = externalFrameSources(await trustedDomainsSource().current());
   const policy = buildContentSecurityPolicy({
     nonce,
     development: webConfig.environment === 'development',

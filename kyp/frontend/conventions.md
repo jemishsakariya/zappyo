@@ -132,7 +132,9 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
 ## 9. Environment variables
 
 - Read once in `lib/config.ts` and validated with Zod. The website's variables: `WEB_ORIGIN`,
-  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING`, `WEB_ENABLE_GALLERY`, and
+  `API_INTERNAL_URL`, `REVALIDATE_SECRET`, `WEB_ALLOW_INDEXING`, `WEB_ENABLE_GALLERY`,
+  `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` (optional, 300 by default: how long the trusted external domains
+  are cached for the CSP `frame-src`), and
   `STORAGE_MEDIA_PUBLIC_BASE_URL` (shared with the API; its origin goes into the CSP `img-src`), and
   `GAME_DOMAIN` with `GAME_DOMAIN_PROTOCOL` (shared with the API and the worker; the game hosts go into the
   CSP `frame-src` and the player builds game URLs from them). See `.env.example`.

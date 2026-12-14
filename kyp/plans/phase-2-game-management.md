@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-14 |
 
 ## Goal
 
@@ -238,7 +238,7 @@ important phase: it delivers the core promise of the platform.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-PL-02 (Unity, Godot, Construct only), P2-PL-06 (those engines) | Real Unity WebGL, Godot and Construct builds from the owner, or approval to use open-source samples of them. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows. | 2026-12-04 |
+| P2-PL-02 (Unity only), P2-PL-06 (Unity) | A real Unity WebGL build from the owner. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; for Godot, Construct, PlayCanvas and Three.js the owner approved open-source samples (2026-12-14). | 2026-12-04 |
 
 ## Change log
 
@@ -255,3 +255,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-06 | Note added to P2-PL-06 by P2-BE-15: check each real build's detected engine and correct the detector signals where they are wrong. |
 | 2026-12-12 | Status notes on P2-PL-05 and P2-PL-06: the scenarios and the real-build record are done for everything that needs nothing from the owner; Unity, the other engines and the external game wait for the owner's builds and address. |
 | 2026-12-12 | Exit criteria ticked where proven: new version and rollback (scenarios 9, 10), the four malicious archives including the symlink (scenario 22), draft and preview protection (scenario 21), the header test (P2-PL-04), an honest engine table. The real Unity build and the ticked steps wait for the owner. |
+| 2026-12-14 | Owner's answers: open-source sample builds may stand in for the engines the owner has no build for (only Unity still waits), and the external game test runs in CI (decision 0022; scenario 15 built, admin P2-AD-24 part C). |

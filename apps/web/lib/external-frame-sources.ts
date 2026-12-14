@@ -9,7 +9,10 @@
  */
 import { TrustedDomainSchema } from '@zappyo/validation';
 
-/** How long the proxy uses the list before asking again: the API's own cache time for public settings. */
+/**
+ * How long the proxy uses the list before asking again, by default: the API's own cache time for public
+ * settings. `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` changes it.
+ */
 export const TRUSTED_DOMAINS_MAX_AGE_MS = 5 * 60_000;
 
 /**
