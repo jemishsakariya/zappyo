@@ -100,7 +100,7 @@ export interface UploadsRepository {
       uploadedByAdminId: string;
     },
     storagePrefixOf: (mediaAssetId: string, createdAt: Date) => string,
-  ): Promise<{ id: string; storagePrefix: string }>;
+  ): Promise<{ id: string; createdAt: Date; storagePrefix: string }>;
 }
 
 const SESSION_SELECT = {
@@ -217,7 +217,7 @@ export function createUploadsRepository(): UploadsRepository {
       return transaction.mediaAsset.update({
         where: { id: created.id },
         data: { storagePrefix: storagePrefixOf(created.id, created.createdAt) },
-        select: { id: true, storagePrefix: true },
+        select: { id: true, createdAt: true, storagePrefix: true },
       });
     },
   };

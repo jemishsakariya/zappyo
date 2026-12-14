@@ -414,7 +414,9 @@ export function createUploadsService({
         }
       });
     }
-    await withStorage(async () => storage.deletePrefix('quarantine', `uploads/${session.id}/`));
+    await withStorage(async () =>
+      storage.deletePrefix('quarantine', storageKeys.uploadPrefix(session.id)),
+    );
     await repository.closeIfOpen(database, session.id, 'ABORTED', clock.now());
   }
 
@@ -485,7 +487,12 @@ export function createUploadsService({
         { bucket: 'quarantine', key: session.storageKey },
         {
           bucket: 'media',
-          key: `${asset.storagePrefix}original.${MEDIA_ORIGINAL_EXTENSIONS[mimeType]}`,
+          key: storageKeys.mediaVariant(
+            asset.id,
+            asset.createdAt,
+            'original',
+            MEDIA_ORIGINAL_EXTENSIONS[mimeType],
+          ),
         },
       );
       await storage.deleteObject('quarantine', session.storageKey);

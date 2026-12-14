@@ -39,7 +39,7 @@
  *   again. A job that is still waiting or running is kept, so nothing is processed twice.
  */
 import { runInTransaction, type DatabaseClient } from '@zappyo/database';
-import { StorageError, type PublicUrls, type Storage } from '@zappyo/storage';
+import { StorageError, storageKeys, type PublicUrls, type Storage } from '@zappyo/storage';
 import {
   DELETE_BUILD_FILES,
   PROCESS_BUILD,
@@ -201,7 +201,7 @@ export function createGameBuildsService({
     try {
       for await (const _object of storage.listObjects(
         'quarantine',
-        `uploads/${uploadSessionId}/`,
+        storageKeys.uploadPrefix(uploadSessionId),
       )) {
         return true;
       }

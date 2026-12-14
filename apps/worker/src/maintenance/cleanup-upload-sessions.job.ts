@@ -12,7 +12,7 @@
  *
  * Both parts work in bounded batches; what is left waits for the next run. Running it twice is harmless.
  */
-import { StorageError, type Storage } from '@zappyo/storage';
+import { StorageError, storageKeys, type Storage } from '@zappyo/storage';
 import { CLEANUP_UPLOAD_SESSIONS } from '@zappyo/validation';
 
 import { defineJob, type JobContext } from '../common/define-job.js';
@@ -21,7 +21,7 @@ import { defineJob, type JobContext } from '../common/define-job.js';
 const EXPIRE_BATCH = 200;
 /** Quarantine folders checked in one run; the oldest first, as session ids are ordered by time. */
 const FOLDER_BATCH = 10_000;
-const SESSION_ID = /^uploads\/([0-9a-f-]{36})\//u;
+const SESSION_ID = /^uploads\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//u;
 
 export const cleanupUploadSessionsJob = defineJob(
   CLEANUP_UPLOAD_SESSIONS,
@@ -53,7 +53,7 @@ export async function expireOpenSessions(
     if (session.multipartUploadId !== null) {
       await abortIgnoringMissing(storage, session.storageKey, session.multipartUploadId);
     }
-    await storage.deletePrefix('quarantine', uploadPrefixOf(session.id));
+    await storage.deletePrefix('quarantine', storageKeys.uploadPrefix(session.id));
     const { count } = await database.uploadSession.updateMany({
       where: { id: session.id, status: 'OPEN' },
       data: { status: 'EXPIRED' },
@@ -78,7 +78,7 @@ export async function removeUnusedUploads(
   for (const id of sessionIds) {
     signal.throwIfAborted();
     if (canDeleteUpload(known.get(id) ?? null, time)) {
-      await storage.deletePrefix('quarantine', uploadPrefixOf(id));
+      await storage.deletePrefix('quarantine', storageKeys.uploadPrefix(id));
       removed += 1;
     }
   }
@@ -101,10 +101,6 @@ export function canDeleteUpload(session: UploadFolderOwner | null, now: Date): b
   }
   const buildStatus = session.build?.status;
   return buildStatus !== 'QUEUED' && buildStatus !== 'SCANNING' && buildStatus !== 'PROCESSING';
-}
-
-function uploadPrefixOf(sessionId: string): string {
-  return `uploads/${sessionId}/`;
 }
 
 /** The session ids that have files in quarantine, at most `limit` of them. */

@@ -82,6 +82,11 @@ export const storageKeys = {
     return `uploads/${checkUuid(uploadSessionId, 'The upload session id')}/files/${checkRelativePath(relativePath)}`;
   },
 
+  /** `uploads/{uploadSessionId}/`: everything of one upload, ending in `/` so it never matches a longer id. */
+  uploadPrefix(uploadSessionId: string): string {
+    return `uploads/${checkUuid(uploadSessionId, 'The upload session id')}/`;
+  },
+
   /** `uploads/{uploadSessionId}/files/`: where a folder upload's files go, ending in `/`. */
   uploadFilesPrefix(uploadSessionId: string): string {
     return `uploads/${checkUuid(uploadSessionId, 'The upload session id')}/files/`;

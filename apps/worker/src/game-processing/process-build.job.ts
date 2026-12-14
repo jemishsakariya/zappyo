@@ -19,7 +19,7 @@
  */
 import { rm } from 'node:fs/promises';
 
-import { StorageError } from '@zappyo/storage';
+import { StorageError, storageKeys } from '@zappyo/storage';
 import {
   FolderManifestEntrySchema,
   PROCESS_BUILD,
@@ -165,7 +165,7 @@ export async function processBuild(
     // folder, and the upload of a build that will never be processed again.
     await removeWorkFolder(work);
     if (build.uploadSession !== null && (build.status === 'READY' || build.status === 'REJECTED')) {
-      await storage.deletePrefix('quarantine', `uploads/${build.uploadSession.id}/`);
+      await storage.deletePrefix('quarantine', storageKeys.uploadPrefix(build.uploadSession.id));
     }
     logger.info(
       { status: build.status },
@@ -225,7 +225,7 @@ export async function processBuild(
         await storage.deletePrefix('games', storagePrefix);
       }
       if (remove.deleteUpload && upload !== null) {
-        await storage.deletePrefix('quarantine', `uploads/${upload.id}/`);
+        await storage.deletePrefix('quarantine', storageKeys.uploadPrefix(upload.id));
       }
     } catch (error) {
       logger.error(

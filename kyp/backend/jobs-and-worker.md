@@ -8,7 +8,9 @@ that takes jobs from BullMQ queues stored in Redis.
 > jobs are added by the phase that needs them: `send-email` (Phase 1), `process-image` and
 > `delete-media-files` (P2-BE-07), `process-build` (P2-BE-17), and the build housekeeping
 > (P2-BE-23): `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`,
-> `cleanup-upload-sessions` and `cleanup-temp-files`; and `delete-game-files` (P2-BE-29).
+> `cleanup-upload-sessions` and `cleanup-temp-files`; `publish-scheduled-content` and `disable-game-origin`
+> (P2-BE-21); `check-external-urls` and `check-external-url` (P2-BE-22); and `delete-game-files` (P2-BE-29).
+> Phase 2 registers 16 jobs and 7 schedules (`apps/worker/src/jobs.ts`).
 
 ## 0. How it is built
 
@@ -186,7 +188,14 @@ Rules for repeatable jobs:
   are dropped and counted; `process-build`, whose build waits `QUEUED` for the stuck-build sweep
   (`requeue-stuck-builds`); and `apply-build-headers`, which is logged (saving the runtime configuration
   again queues it). A build delete answers `503` after the commit: the build stays deleted, and deleting
-  again or the next daily purge queues `delete-build-files`.
+  again or the next daily purge queues `delete-build-files`. `delete-game-files` is queued **inside** the
+  transaction that deletes the game ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)),
+  so a failed add answers `503` and nothing is deleted. Three adds are only logged: `delete-media-files`
+  (the asset stays hidden), `process-image` (the asset stays `PROCESSING`) and `disable-game-origin` (the
+  game is already refused; the job only clears CDN copies).
+- **Known gap:** nothing sweeps media assets whose `delete-media-files` or `process-image` could not be
+  queued. They are rare (Redis down at that moment) and harmless (hidden, or never shown as ready); a sweep
+  like `requeue-stuck-builds` can be added if they appear.
 - **Running the same work again.** BullMQ keeps a finished job under its stable id (completed for 24 hours,
   failed for 14 days) and ignores a new job with that id. To run it again (a build retry), pass
   `replaceFinished: true`: a completed or failed job with the id is removed first; a waiting or running one

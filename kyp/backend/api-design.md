@@ -4,14 +4,17 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 [../api-design.md](../api-design.md). Once the API exists, the generated OpenAPI docs are the exact reference;
 this file is the map and must list every route.
 
-> **Status:** Phase 1 is built; Phase 2 is being built. Built so far: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
+> **Status:** Phases 1 and 2 are built: every row marked phase 1 or 2 below exists (checked against the
+> routes on 2026-12-14, P2-PL-07). Built: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
 > admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
 > `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
 > `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
 > `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03), every admin `tags` row (P2-BE-04), every
 > `uploads` row for game ZIP and media uploads (P2-BE-05, P2-BE-07; folders in P2-BE-06; the limits in P2-BE-28) and every `media` row
 > (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
-> delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows. Every other row is planned. When you
+> delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
+> order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows.
+> Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -163,12 +166,14 @@ Admin:
 
 ## game-builds
 
+On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that does not exist.
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/admin/games/{gameId}/builds` | `games.view` | Version history, newest version first, with size, status and the active build marked. Paginated. A game in the bin gets `404`. | 2 |
 | GET | `/v1/admin/games/{gameId}/builds/{buildId}` | `games.view` | One build: status, stage, progress, detected engine, scan result, processing log and error. Polled during processing. Stored JSON that does not match its schema is shown as empty. | 2 |
 | PATCH | `/v1/admin/games/{gameId}/builds/{buildId}` | `builds.upload` | Override the entry point (only `QUEUED` or `FAILED`: used by the next run) or the engine (also `READY`; the game's engine follows when the build is active); change the version note (any status). Needs the loaded `updatedAt` (`409 STALE_UPDATE`); a status that does not allow the change gets `409 INVALID_STATE_TRANSITION`. | 2 |
-| POST | `/v1/admin/games/{gameId}/builds/{buildId}/retry` | `builds.upload` | Retry a `FAILED` build while its upload is still in quarantine: it goes back to `QUEUED` with its error cleared and `process-build` is added again. `REJECTED` (final), any other status, or an upload no longer kept get `409 INVALID_STATE_TRANSITION`. | 2 |
+| POST | `/v1/admin/games/{gameId}/builds/{buildId}/retry` | `builds.upload` | Retry a `FAILED` build while its upload is still in quarantine: it goes back to `QUEUED` with its error cleared and `process-build` is added again. `REJECTED` (final), any other status, or an upload no longer kept get `409 INVALID_STATE_TRANSITION`. If storage cannot be reached to check the upload, `503 STORAGE_UNAVAILABLE`. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/cancel` | `builds.upload` | A `QUEUED` build ends `FAILED` / `CANCELLED` at once; a `SCANNING` or `PROCESSING` one gets `isCancelRequested`, and the worker ends it at its next check. An ended build gets `409 INVALID_STATE_TRANSITION`. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/preview-token` | `games.preview` | A private preview URL for a `READY` build: `{ url, expiresAt }`, with the token as the first path segment on `preview-{gameKey}.<GAME_DOMAIN>`, valid for 15 minutes. A build that is not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`. Not audit-logged: it changes nothing. | 2 |
 | POST | `/v1/admin/games/{gameId}/builds/{buildId}/activate` | `builds.activate` | Make this build the active one (new version or rollback): `{ gameId, activeBuildId, previousBuildId }`. Runs under the game's row lock, so two activations run one after the other. A build that is not `READY`, or whose files were deleted, gets `409 INVALID_STATE_TRANSITION`; a build of another game `404`. The build that is already active answers `200` and changes nothing. | 2 |
@@ -533,6 +538,8 @@ These are not API endpoints, but they belong to the contract between apps.
 | `GET /internal/game-origin-check` | Proxy → API | Gate and per-game headers for HTML documents on the game domain. See [game-pipeline.md](./game-pipeline.md). | 2 |
 | `POST /internal/publish-scheduled` | Worker → API | Publish the scheduled games whose time has come, every minute ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
 | `POST /internal/external-url-checks` and `…/{gameId}` | Worker → API | Queue and run the daily recheck of external game URLs ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
+| `POST /internal/purge-inactive-builds` | Worker → API | The daily build retention purge, with the rules of the admin's delete. | 2 |
+| `POST /internal/requeue-stuck-builds` | Worker → API | Queue `process-build` again for builds left `QUEUED`, every 5 minutes. | 2 |
 
 The two proxy checks are built (P2-BE-19). They follow the contract in
 [infrastructure/proxy/README.md](../../infrastructure/proxy/README.md):

@@ -26,7 +26,8 @@ list of **stages** in order:
 
 - After each stage, the job saves `processing_stage`, `progress_percent` and a log line on the build row.
 - When the job is retried (by BullMQ after a failure, or by an admin), it **starts from the saved stage**
-  instead of from the beginning, as long as the inputs of that stage still exist.
+  instead of from the beginning, as long as the inputs of that stage still exist. *As built:* only BullMQ's
+  own retries resume; an admin's retry clears the saved stage, so it starts again at `DOWNLOAD`.
 - Every stage is idempotent. `STORE` skips files that are already stored with the right size.
 - Failures are sorted into two kinds: **recoverable** (thrown, retried with backoff) and **permanent** (saved
   as `FAILED` or `REJECTED` with an error code, not retried).
@@ -57,7 +58,10 @@ Each stage is one file with one exported function, so it can be unit tested alon
 - The quarantined upload must be kept until the build is `READY`, `REJECTED`, or failed past retention, so
   retry is possible.
 - A failed or cancelled build's partly stored prefix is deleted.
-- The job has a hard timeout and a maximum temp-disk budget.
+- The job has a hard timeout and a maximum temp-disk budget. *As built:* the timeout ends the build with
+  `PROCESSING_TIMEOUT`; the disk used by one job is bounded by the upload limits (the archive, then at most
+  `maxExtractedBytes` of files once the archive is removed). There is no shared budget across jobs running
+  at the same time; the worker's concurrency keeps that small.
 - The stage list is part of the contract with the admin panel (it shows stage names). Changing it means
   updating the validation schema and the panel together.
 

@@ -647,11 +647,18 @@ describe('cleanup-upload-sessions', () => {
         .concat(unknownId),
     );
 
-    // The listing finds this file's folders.
+    // A folder whose name is not an upload id is never read as one (the keys helper would refuse it).
+    const strayFolder = '-'.repeat(36);
+    await storage.putObject('quarantine', `uploads/${strayFolder}/stray`, 'x', {
+      contentType: 'text/plain',
+    });
+
+    // The listing finds this file's folders, and skips the stray one.
     const listed = await quarantineFolders(storage, 100_000);
     for (const id of ids) {
       expect(listed.has(id), id).toBe(true);
     }
+    expect(listed.has(strayFolder)).toBe(false);
 
     expect(await removeUnusedUploads(contextOf().context, ids, new Date())).toBe(4);
     for (const id of [aborted.id, expired.id, doneReady.id, unknownId]) {
@@ -660,6 +667,7 @@ describe('cleanup-upload-sessions', () => {
     for (const id of [doneQueued.id, doneRecent.id, open.id]) {
       expect(await keysUnder('quarantine', `uploads/${id}/`), id).toHaveLength(1);
     }
+    await storage.deleteObject('quarantine', `uploads/${strayFolder}/stray`);
   });
 
   it('decides by status, lifetime and the build', () => {

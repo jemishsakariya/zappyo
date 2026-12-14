@@ -8,7 +8,11 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > the database package, Redis, cache, rate limits, admin sign-in with optional two-factor, permissions, the
 > audit log, admin users and roles, settings and maintenance mode; the worker (`apps/worker`) with email and
 > the session cleanup; and the `@zappyo/storage` package. Real email waits for the owner's Gmail details.
-> Next: [Phase 2](./plans/phase-2-game-management.md).
+> Phase 2 ([plan](./plans/phase-2-game-management.md)) has built every step but one: categories, tags,
+> uploads, media, the sanitiser, games, archive safety, engine detection, the build pipeline and its jobs,
+> previews, activation, publication, external URLs, bulk actions, the dashboard counts and the public game
+> resource. P2-BE-26 (every engine played for real) waits only for the owner's Unity WebGL and Construct
+> builds.
 
 ## What the backend is
 

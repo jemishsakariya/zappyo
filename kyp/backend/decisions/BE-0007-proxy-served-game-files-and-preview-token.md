@@ -25,7 +25,10 @@ games only.
    `{gameKey}.<GAME_DOMAIN>/{buildId}/<path>` to `games/{gameKey}/builds/{buildId}/<path>`. The API and the
    worker are not in the path of file bytes. Cloudflare caches the responses.
 2. **Per-file headers are decided once by the worker** and stored with each object: `Content-Type`,
-   `Content-Encoding`, `Cache-Control`, and isolation headers for builds that need them.
+   `Content-Encoding`, `Cache-Control`, and isolation headers for builds that need them. *As built:* S3
+   cannot store CORP or COEP as object headers, so an isolated build's files carry the metadata
+   `isolation: on` and the proxy adds the two headers from it
+   ([storage.md](../storage.md) section 5).
 3. **HTML documents are gated.** For an HTML document on the game domain the proxy first asks the API
    (`GET /internal/game-origin-check`). The answer says whether the game may be served and gives the per-game
    headers (CSP, Permissions-Policy, isolation). The API answers from Redis and the proxy caches the answer
@@ -69,7 +72,10 @@ games only.
   HTML requests fail closed after that. Non-HTML files are unaffected.
 - HTML documents get a short cache lifetime so disabling a game and header changes take effect quickly. All
   other files stay immutable for a year.
-- **Open point to verify in Phase 2:** the preview cookie is set on the game domain while the game is shown
+- Turning isolation on or off for a game does rewrite its stored objects: the `apply-build-headers` job
+  copies each file of every ready build of the game onto itself with the new metadata. Every other per-game header
+  (CSP, Permissions-Policy) still comes from the gate at request time.
+- **Open point (resolved 2026-12-06, see the outcome below):** the preview cookie is set on the game domain while the game is shown
   inside an iframe on the admin site, which makes it a third-party cookie. Browsers treat these differently.
   The plan step must test Chrome, Firefox and Safari. If it is unreliable, the fallback is to put the token
   in the URL path (`/{token}/{buildId}/…` on the preview host) so relative asset URLs carry it without a

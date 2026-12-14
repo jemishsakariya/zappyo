@@ -4,8 +4,9 @@ How Zappyo stores and serves files: game builds, images and uploads waiting to b
 **Garage**, a self-hosted server that speaks the Amazon S3 protocol
 ([decision 0004](../decisions/0004-garage-storage-with-keys-only.md)).
 
-> **Status:** the package `@zappyo/storage` is built (P1-BE-22) and the API uses it for its ready check.
-> Game and media flows arrive in Phase 2.
+> **Status:** the package `@zappyo/storage` is built (P1-BE-22). Phase 2 built the game and media flows on
+> it: browser uploads to quarantine, build processing into `zappyo-games`, media variants in `zappyo-media`
+> and the cleanup jobs.
 
 ## Storage architecture note (owner's rule)
 
@@ -78,7 +79,9 @@ it is, and every URL the API returns is correct again on the next request.
    base URL from the environment. Moving to another S3-compatible provider later is a config change plus one
    file copy.
 3. **Keys are built by functions,** never typed by hand in a service or job.
-4. **File bytes never pass through the API.** Browsers upload with signed URLs. The worker moves files.
+4. **File bytes never pass through the API.** Browsers upload with signed URLs. The worker moves files. The
+   one exception is a server-side copy: when a media upload completes, the API asks Garage to copy the
+   file from quarantine to `media/…/original.<ext>`; the bytes stay inside Garage.
 5. **Buckets are private.** Nothing is public in Garage itself. The proxy decides what the outside world can
    read.
 
@@ -88,7 +91,7 @@ it is, and every URL the API returns is correct again on the next request.
 |---|---|---|---|---|
 | `zappyo-quarantine` | Uploads that have not passed checks yet; submission files | Browsers (signed URLs), worker | Worker only | Never |
 | `zappyo-games` | Processed, immutable game builds | Worker only | The proxy, for the game domain | Only through the proxy on `{gameKey}.<GAME_DOMAIN>` |
-| `zappyo-media` | Images and other trusted media, with their variants | Worker only | The proxy, for the assets host | Only through the proxy on the assets host |
+| `zappyo-media` | Images and other trusted media, with their variants | The API (the `original.<ext>` copy from quarantine), then the worker (variants) | The proxy, for the assets host | Only through the proxy on the assets host |
 
 Bucket names come from environment variables (`STORAGE_BUCKET_QUARANTINE`, `STORAGE_BUCKET_GAMES`,
 `STORAGE_BUCKET_MEDIA`) with the names above as defaults.
@@ -97,7 +100,7 @@ Access keys follow least privilege:
 
 | Key | Used by | May do |
 |---|---|---|
-| API key | `apps/api` | Start, sign and complete multipart uploads in quarantine; sign uploads; `head` objects. No reads of game or media content. |
+| API key | `apps/api` | Start, sign and complete multipart uploads in quarantine; sign uploads; `head`, list, delete and copy in quarantine; write in media (the `original.<ext>` copy). No reads of game or media content. |
 | Worker key | `apps/worker` | Read and delete in quarantine; read, write and delete in games and media |
 | Proxy key | Reverse proxy | Read-only on games and media |
 
@@ -127,7 +130,8 @@ zappyo-media/
     │                                       extension comes from the declared type, never the file name.
     ├── w320.webp   w320.avif
     ├── w640.webp   w640.avif
-    └── w1280.webp  w1280.avif
+    └── w1280.webp  w1280.avif               An image narrower than 320 px gets one variant,
+                                            w{its own width}, instead.
 ```
 
 - `{gameKey}` is the permanent random key of the game. `{buildId}`, `{assetId}`, `{uploadSessionId}` are UUIDs.
@@ -141,13 +145,16 @@ These are the functions `@zappyo/storage` exposes. Other code never calls the S3
 
 | Function | Purpose |
 |---|---|
-| `keys.uploadArchive(uploadSessionId)` | Key of an uploaded ZIP |
-| `keys.uploadFile(uploadSessionId, relativePath)` | Key of one file of a folder upload |
-| `keys.buildFile(gameKey, buildId, relativePath)` | Key of one file of a build |
-| `keys.buildPrefix(gameKey, buildId)` | Prefix of a whole build |
-| `keys.gamePrefix(gameKey)` | Prefix of every build of a game (for "Delete forever") |
-| `keys.buildManifest(buildId)` | Key of a build's manifest |
-| `keys.mediaVariant(assetId, createdAt, variant, ext)` | Key of one media variant |
+| `storageKeys.uploadArchive(uploadSessionId)` | Key of an uploaded ZIP |
+| `storageKeys.uploadFile(uploadSessionId, relativePath)` | Key of one file of a folder upload |
+| `storageKeys.uploadFilesPrefix(uploadSessionId)` | Prefix of a folder upload's files |
+| `storageKeys.uploadPrefix(uploadSessionId)` | Prefix of everything of one upload (for cleanup) |
+| `storageKeys.buildFile(gameKey, buildId, relativePath)` | Key of one file of a build |
+| `storageKeys.buildPrefix(gameKey, buildId)` | Prefix of a whole build |
+| `storageKeys.gamePrefix(gameKey)` | Prefix of every build of a game (for "Delete forever") |
+| `storageKeys.buildManifest(buildId)` | Key of a build's manifest |
+| `storageKeys.mediaVariant(assetId, createdAt, variant, ext)` | Key of one media variant (`original`, or `w` and a width) |
+| `storageKeys.mediaPrefix(assetId, createdAt)` | Prefix of every file of one asset |
 | `startMultipartUpload(bucket, key, options)` | Begin a multipart upload; returns the upload id |
 | `signUploadPart(bucket, key, uploadId, partNumber, expiresInSeconds)` | Signed URL for one part |
 | `listUploadedParts(bucket, key, uploadId)` | Parts that already arrived (for resume) |
@@ -163,7 +170,7 @@ These are the functions `@zappyo/storage` exposes. Other code never calls the S3
 | `deletePrefix(bucket, prefix)` | Delete everything under a prefix, in batches |
 | `listObjects(bucket, prefix)` | Async iterator over keys and sizes |
 | `publicUrls.gameEntry(gameKey, buildId, entryPoint)` | The published URL of a build's entry point |
-| `publicUrls.gamePreview(gameKey, buildId, entryPoint)` | The preview-host URL (the token is added by the API) |
+| `publicUrls.gamePreview(gameKey, buildId, entryPoint, token)` | The preview-host URL, with the API's preview token |
 | `publicUrls.media(key)` | The assets-host URL of a media variant |
 | `checkStorageHealth()` | Used by `/health/ready` |
 

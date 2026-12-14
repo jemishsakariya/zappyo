@@ -49,7 +49,7 @@ export const deleteBuildFilesJob = defineJob(
     const uploads =
       build.uploadSessionId === null
         ? 0
-        : await storage.deletePrefix('quarantine', `uploads/${build.uploadSessionId}/`);
+        : await storage.deletePrefix('quarantine', storageKeys.uploadPrefix(build.uploadSessionId));
     logger.info({ files, uploads }, 'build files deleted');
   },
 );

@@ -3,9 +3,9 @@
 How a game goes from an admin's computer to a player's browser: upload → quarantine → scan → validate and
 extract → detect → store → preview → publish → roll back. This is the most important part of the backend.
 
-> **Status:** built in Phase 2. Verified end to end with real HTML5 Canvas and Phaser builds (2026-12-12,
-> section 15). Unity WebGL, Godot, Construct, PlayCanvas, Three.js and an external game wait for real builds
-> and an address from the owner; nothing about them is verified until they run.
+> **Status:** built in Phase 2. Verified end to end with real HTML5 Canvas and Phaser builds (2026-12-12),
+> open-source Godot, PlayCanvas and Three.js samples and an external iframe game (2026-12-14, section 15).
+> Unity WebGL and Construct wait for the owner's builds; nothing about them is verified until they run.
 
 Related docs: [storage.md](./storage.md), [jobs-and-worker.md](./jobs-and-worker.md),
 [security.md](./security.md), [../frontend/game-player.md](../frontend/game-player.md) (how the browser loads
@@ -81,7 +81,7 @@ An upload session is the record of one upload. It makes uploads resumable and le
 | 2 | `POST …/parts` | Returns signed URLs for the part numbers asked for (ZIP), or for the files asked for (folder). URLs are short-lived and tied to this session's key. |
 | 3 | Browser → storage | The admin panel's upload client ([AD-0009](../adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)) sends the parts, retries a failed part and signs an expired URL again. |
 | 4 | `GET …/{id}` | Lists parts that already arrived, so an interrupted upload can resume. |
-| 5 | `POST …/complete` | Completes the multipart upload, checks the stored size equals the declared size and the checksum matches, creates the build row as `QUEUED`, adds the `process-build` job. Answers `202`. |
+| 5 | `POST …/complete` | Completes the multipart upload, checks the stored size equals the declared size, creates the build row as `QUEUED`, adds the `process-build` job. Answers `202`. |
 | — | `DELETE …/{id}` | Aborts the multipart upload and deletes what arrived. |
 
 Rules:
@@ -98,8 +98,11 @@ Rules:
   again.
 - Sessions that are never completed expire (default 24 hours). A maintenance job aborts the multipart upload
   and deletes the parts.
-- Limits come from the `uploads` settings group: maximum upload size, maximum extracted size, maximum file
-  count, maximum single file size, allowed game types.
+- Limits come from the `uploads` settings group: `maxArchiveBytes`, `maxExtractedBytes`, `maxFileCount`,
+  `maxSingleFileBytes`, `maxCompressionRatio` and `forbiddenFileExtensions`. There is no "allowed game
+  types" setting: every integration method can be used.
+- The declared checksum is not checked by the API (it never reads the file). The worker checks it at
+  `DOWNLOAD`, before anything else, and fails the build if it does not match.
 
 ## 5. Build status and stages
 
@@ -111,7 +114,7 @@ a finer **stage**. The stage is saved after each one finishes, so a retried job 
 |---|---|---|---|
 | `UPLOADING` | — | Upload session open | Session expires and is cleaned up |
 | `QUEUED` | — | Waiting for the worker | — |
-| `SCANNING` | `DOWNLOAD` | Copy the upload from quarantine to the build's work folder; verify the declared checksum again. A folder upload is copied file by file, each checked against its manifest size, and skips the next three stages | Storage down → retry. Wrong checksum or size → `FAILED` (`CHECKSUM_MISMATCH`). Upload gone from quarantine → `FAILED` (`STORAGE_UNAVAILABLE`) |
+| `SCANNING` | `DOWNLOAD` | Copy the upload from quarantine to the build's work folder; verify the declared checksum (the only place it is checked). A folder upload is copied file by file, each checked against its manifest size, and skips the next three stages | Storage down → retry. Wrong checksum or size → `FAILED` (`CHECKSUM_MISMATCH`). Upload gone from quarantine → `FAILED` (`STORAGE_UNAVAILABLE`) |
 | `SCANNING` | `ARCHIVE_CHECK` | Read the ZIP directory without extracting; run every check in section 6 that needs no content | `REJECTED` (unsafe) or `FAILED` (not a valid ZIP) |
 | `SCANNING` | `MALWARE_SCAN` | ClamAV scans the archive | Infected → `REJECTED`. Scanner unreachable → retry; never skipped |
 | `PROCESSING` | `EXTRACT` | Extract entry by entry with live size counting | Limits exceeded → `REJECTED`. Corrupt data → `FAILED` |
@@ -631,8 +634,8 @@ Advanced settings live in `game_runtime_configs` and are edited with
 | Runtime parameters | Key/value pairs added to the entry URL's query string, for every hosted game, by the player's frame builder (`buildGameUrl`, P2-FE-09) |
 | Aspect ratio, orientation | Used by the game player |
 | Fullscreen allowed | Controls the iframe permission |
-| Browser capabilities | From an allowlist: gamepad, autoplay, pointer lock, clipboard write, microphone, camera, accelerometer, gyroscope |
-| Sandbox flags | From an allowlist. `allow-top-navigation` and `allow-popups-to-escape-sandbox` are never allowed |
+| Browser capabilities | From an allowlist: `MOTION_SENSORS` (accelerometer, gyroscope), `MICROPHONE`, `CAMERA`, `CLIPBOARD_WRITE`. Gamepad and autoplay are always on; pointer lock is a base sandbox token; fullscreen follows "Fullscreen allowed" |
+| Sandbox flags | From an allowlist: `allow-popups`, `allow-forms`. `allow-top-navigation` (and its variants), `allow-popups-to-escape-sandbox`, `allow-modals` and `allow-downloads` are never allowed |
 | Extra security headers | Structured choices only (isolation on/off, extra CSP sources). No free-text header injection |
 | External network allowlist | Hosts the game may contact. Becomes CSP `connect-src` |
 | SDK capabilities | Which SDK features the game may use: `ADS_INTERSTITIAL`, `ADS_REWARDED`, `PROGRESS`, `LIFECYCLE` |
