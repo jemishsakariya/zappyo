@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-03, P3-FE-05 and P3-FE-07 done; P3-FE-04 and P3-FE-06 built |
+| **Status** | In progress — P3-FE-01 to P3-FE-07 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -121,7 +121,7 @@ owner's prototype.
 
 ### Homepage
 
-- [ ] **P3-FE-04 — Homepage with configurable sections**
+- [x] **P3-FE-04 — Homepage with configurable sections**
   - **Do:** Build the section renderer: it takes the ordered list of homepage sections from the API and
     renders the matching component for each type (hero with side tiles, trending tile grid with category
     chips, new-games strip, popular categories, most played, intro panel, plus the extra types recommended,
@@ -159,6 +159,13 @@ owner's prototype.
     banner, intro and developer panel), `promo-banner.tsx`, `lib/homepage-blocks.ts`; `components/rich-text.tsx`
     with `lib/sanitize-rich-text.ts` for the intro text; `services/homepage.service.ts` reads each section
     on its own; `app/page.tsx` is the real homepage (indexable in production; title "{site name}: {tagline}").
+  - **Tests (passed):** Vitest `homepage-sections.test.tsx` (6: each type's component, the visitor's and ad
+    sections drawn by later steps), `homepage-blocks.test.ts` (4), `homepage.service.test.ts` (2: an
+    unreadable section is skipped and logged), `rich-text.test.tsx` and `sanitize-rich-text.test.ts`,
+    `app/page.test.tsx` (3). Playwright `home.spec.ts` (8, Desktop Chromium, in CI): the sections in the
+    configured order with their titles; a hidden section and the undrawn types are absent; the hero is one
+    link with the only `fetchpriority="high"` image; no axe violations in either theme; screenshots in both
+    themes on desktop and phone, drawn by CI's Chromium; a new order shows only after the refresh.
 
 ### List pages
 
@@ -185,7 +192,7 @@ owner's prototype.
     (fault check: without the `notFound()` call that test fails); empty state; ad slot only from seven
     games; pills and extra blocks.
 
-- [ ] **P3-FE-06 — Category pages**
+- [x] **P3-FE-06 — Category pages**
   - **Do:** Build `/category/{slug}`: banner with the category hue and description, related tag pills,
     games, pagination, and the "About + FAQ" panel shown only when the category has that content. Add the
     sidebar's "Categories" group (divider, `label-mono` heading, `SidebarCategoryItem` with swatch, name and
@@ -210,8 +217,15 @@ owner's prototype.
     read leaves the group out and logs a warning. The game page's breadcrumb now links its category.
   - **Built (2026-12-15):** `app/(catalog)/category/[slug]/page.tsx` on `ListPage` (hue, `TagPills` with up
     to 8 tags, 24 games a page, sort and page links, `isIndexable` for robots); `SidebarCategories` in the
-    sidebar and the drawer; `tests/category.spec.ts` with `tests/support/catalog-state.ts`. Ticked once CI
-    draws the two screenshots.
+    sidebar and the drawer; `tests/category.spec.ts` with `tests/support/catalog-state.ts`.
+  - **Tests (passed):** Vitest `category/[slug]/page.test.tsx` (5: metadata follows `isIndexable`; sort,
+    page and tags read; the About panel only with a description; 404 for an unknown category and past the
+    last page), `category-page.test.ts` (3), the sidebar group's tests in `sidebar.test.tsx` and
+    `sidebar-categories.test.ts`. Playwright `category.spec.ts` (8, Desktop Chromium, in CI): the first 24
+    of 26 games with the banner, pills and panel; "Newest" sets `?sort=new` and reverses the order; the
+    "Page 2" link shows the last two and page 3 is a 404; a sub-category links its parent; no panel
+    without a description; unknown and hidden categories are 404; no axe violations and the screenshot
+    (drawn by CI) in both themes.
 
 - [x] **P3-FE-07 — All, new, popular and trending pages**
   - **Do:** Build `/games`, `/new-games`, `/popular-games`, `/trending-games` with the template, the fixed
@@ -509,3 +523,4 @@ owner's prototype.
 | 2026-12-15 | P3-FE-04: the home and shell screenshots drawn by CI are committed. The font test reads its mono label on the component gallery, because the homepage has one only when its sections draw one. |
 | 2026-12-15 | P3-FE-06 built (ticked once CI draws its screenshots): the category page, its tag pills and About panel, the sidebar's "Categories" group and a linked category in the game page's breadcrumb. Screenshots hide the sidebar group, because other tests add categories. |
 | 2026-12-15 | **P3-FE-07 done:** `/games`, `/new-games`, `/popular-games` and `/trending-games` on one fixed-list page, with their own texts and hues for `/games` and `/trending-games`. |
+| 2026-12-15 | **P3-FE-04 and P3-FE-06 done:** CI drew the category screenshots and passed the homepage and shell ones. |
