@@ -26,6 +26,7 @@ import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.j
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
+import { NO_CACHE } from '../../common/cache/cache.js';
 import { systemClock } from '../../common/time/clock.js';
 import { createPublicCategoriesRepository } from '../categories/categories.public-repository.js';
 import { createPublicCategoriesService } from '../categories/categories.public-service.js';
@@ -462,12 +463,15 @@ describe('GET /v1/homepage', () => {
           publicUrls: { media: (key) => `https://assets.example.com/${key}` },
           clock: systemClock,
           repository: createPublicGamesRepository(),
+          cache: NO_CACHE,
         }),
         publicCategories: createPublicCategoriesService({
           database: counting.client,
           publicUrls: { media: (key) => `https://assets.example.com/${key}` },
           repository: createPublicCategoriesRepository(),
+          cache: NO_CACHE,
         }),
+        cache: NO_CACHE,
       });
       const collection = await database.client.collection.create({
         data: {

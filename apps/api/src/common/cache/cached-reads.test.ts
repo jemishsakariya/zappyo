@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import { CACHED_READS, cachedReadGroupsFor } from './cached-reads.js';
+
+describe('cachedReadGroupsFor', () => {
+  it('maps the website tags to the cached reads that show the same data', () => {
+    expect(cachedReadGroupsFor(['home'])).toEqual([CACHED_READS.homepage.group]);
+    expect(cachedReadGroupsFor(['categories'])).toEqual([CACHED_READS.categories.group]);
+    expect(cachedReadGroupsFor(['games'])).toEqual([
+      CACHED_READS.gameLists.group,
+      CACHED_READS.suggestions.group,
+    ]);
+  });
+
+  it('gives each group once and nothing for tags no cached read depends on', () => {
+    expect(cachedReadGroupsFor(['games', 'home', 'games', 'game:car-racing', 'settings'])).toEqual([
+      CACHED_READS.gameLists.group,
+      CACHED_READS.suggestions.group,
+      CACHED_READS.homepage.group,
+    ]);
+    expect(cachedReadGroupsFor(['tags', 'game:car-racing', 'collection:new'])).toEqual([]);
+  });
+
+  it('keeps every read within the time limits of kyp/backend/caching.md section 4', () => {
+    expect(CACHED_READS.homepage.ttlSeconds).toBe(300);
+    expect(CACHED_READS.categories.ttlSeconds).toBe(600);
+    expect(CACHED_READS.gameLists.ttlSeconds).toBe(300);
+    expect(CACHED_READS.suggestions.ttlSeconds).toBe(120);
+  });
+});

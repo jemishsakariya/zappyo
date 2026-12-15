@@ -4,8 +4,10 @@ What the backend caches, how keys are named, how long things live, and how the w
 changed.
 
 > **Status:** Redis helpers built (P1-BE-09): `apps/api/src/common/cache/redis.ts` (client and key builder) and
-> `cache.ts` (`getOrLoad(name, { ttlSeconds, schema }, load)` and `invalidate(names)`). Nothing is cached yet;
-> section 4 lists what each later phase adds. The website refresh flow is built in Phase 3.
+> `cache.ts` (`getOrLoad(name, { ttlSeconds, schema, group }, load)`, `invalidate(names)` and, since P3-BE-08,
+> `invalidateGroups(groups)`). P3-BE-07 built the website refresh (sections 6 and 7); P3-BE-08 caches the
+> homepage, the category tree, the first page of each game list and the search suggestions
+> ([BE-0019](./decisions/BE-0019-cached-public-reads.md)). Section 4 lists what later phases add.
 
 ## 1. Three layers of cache
 
@@ -66,21 +68,36 @@ The client never queues commands while Redis is down: each command fails at once
 | Player session | `sess:player:{tokenHash}` | 5 minutes | Logout, revocation, password change, account deleted |
 | Public settings | `cache:settings:public` | 10 minutes | Any settings group is saved (built: P1-BE-21) |
 | Navigation menus | `cache:navigation` | 10 minutes | A menu or item changes |
-| Homepage sections with games | `cache:homepage` | 5 minutes | A section changes; a game in it is published, unpublished or edited; trending is recomputed |
-| Category tree with counts | `cache:categories` | 10 minutes | A category changes; a game is published, unpublished or re-categorised |
-| Trending and popular lists (first pages) | `cache:games:list:{kind}:{page}` | 5 minutes | `compute-trending` finishes; a game is published or unpublished |
+| Homepage sections with games | `cache:homepage:v{n}` (group `homepage`) | 5 minutes | Built (P3-BE-08): every change tagged `home` (a section, a game shown there published, unpublished or listed differently, a category or collection change; trending recomputed, Phase 7) |
+| Category tree with counts | `cache:categories:v{n}` (group `categories`) | 10 minutes | Built (P3-BE-08): every change tagged `categories` (a category changes; a game is published, unpublished or re-categorised) |
+| Game lists: the first page of each unfiltered order | `cache:games:list:{sort}:{pageSize}:v{n}` (group `games:list`) | 5 minutes | Built (P3-BE-08): every change tagged `games` (a game listed differently, published or unpublished; the manual order; a category change; `compute-trending`, Phase 7). Later pages and filtered lists are not cached |
 | Public ad config | `cache:ads:config:{pageType}:{device}` | 5 minutes | Any ad provider, placement, unit, campaign or ad setting changes |
 | SEO settings and robots rules | `cache:seo` | 10 minutes | SEO settings or redirects change |
 | Redirect lookup | `cache:redirect:{pathHash}` | 10 minutes (misses too) | Any redirect changes (the whole group is cleared) |
 | Game-origin gate and headers | `cache:game-origin:{gameKey}` | 10 seconds (the proxy keeps the answer 5 seconds more) | Built (P2-BE-19, P2-BE-21): after every status change, disable or enable, delete or restore, saved runtime configuration, and build activation |
-| Search suggestions | `cache:search:suggest:{queryHash}` | 2 minutes | Expires only |
+| Search suggestions | `cache:search:suggest:{sha256 of the text}:v{n}` (group `search:suggest`) | 2 minutes | Built (P3-BE-08): every change tagged `games`, so an unpublished game leaves the suggestions at once. The key never holds the text |
 | Idempotency results | `idem:{scope}:{key}` | 24 hours | Expires only |
 
 Not cached in Redis: single game pages, category pages, blog posts and CMS pages. The website caches those by
 tag, and the database answers them quickly with the right indexes.
 
 Groups of keys (for example all `cache:games:list:*`) are cleared with a **version counter**, not by scanning
-keys: the key includes `v{n}`, and invalidation increases `n`. Old keys simply expire.
+keys: the key includes `v{n}` (`n` kept at `cache:version:{group}`), and invalidation increases `n`. Old keys
+simply expire. A read that started before a change stores its old value under the old version, where nobody
+looks any more; deleting a single key could not promise that.
+
+The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
+cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions. So a read is
+thrown away by the same rule that refreshes the website page showing it. A change made straight in the
+database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
+(`apps/api/test/helpers/cached-reads.ts`).
+
+Why these four (measured at P3-BE-08 with 300 public games, local database): the homepage ran 14 statements
+(about 16 ms), the suggestions 8 (about 12 ms, and the browser asks for them as the visitor types, past the
+website's cache), each game list page 6 (about 7 ms), the category tree 2 (about 3 ms, but its counts grow with
+the catalogue and every page shows the tree). Category, tag, collection and game pages are not cached in
+Redis: the website caches them by tag.
 
 ## 5. Website cache tags
 
@@ -211,6 +228,10 @@ sequenceDiagram
 - The worker's `revalidate-web-cache.integration.test.ts` runs the job on a real queue against a stand-in
   website: `5xx` is retried until it works, a website that is down fails after its attempts with an `error`
   log, and a `400` fails at once.
-- An integration test publishes a game and checks: the Redis keys are gone and a `revalidate-web-cache` job
-  with the right tags was added.
-- An integration test stops Redis and checks that public reads still answer from the database.
+- `common/cache/cache.integration.test.ts` and `cache.test.ts` cover the helper: groups, versioned keys,
+  a slow read that started before a change, other groups left alone, and Redis down.
+- `common/cache/cached-reads.integration.test.ts` (P3-BE-08) checks the four cached reads: a second read runs
+  no database statement; later pages, filtered lists and full search still read the database; each key has
+  its time limit and never holds the search text; publishing, unpublishing, a category rename and a homepage
+  section change show at once; a description edit keeps the cached reads; with Redis down every read still
+  answers from the database. `cached-reads.test.ts` covers the tag-to-group rule.

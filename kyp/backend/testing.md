@@ -47,7 +47,9 @@ What we **do** replace:
   (`CREATE DATABASE … TEMPLATE …`, a fraction of a second) and drops it afterwards. Redis: `useTestRedis()`
   (`apps/api/test/helpers/test-redis.ts`) gives the file a client and its own key scope and deletes the
   file's keys afterwards; `flush()` deletes them during a test, to check what survives a Redis restart. `buildTestApp()` without `redis` uses a client for an address nobody listens on,
-  so unit tests see "Redis down". The worker has the same `useTestDatabase()` (template `zappyo_test_worker`)
+  so unit tests see "Redis down". The API caches some public reads in Redis (caching.md section 4): a test
+  that changes public data straight in the database, not through the API, calls `forgetCachedReads(redis)`
+  (`apps/api/test/helpers/cached-reads.ts`) before reading it back. The worker has the same `useTestDatabase()` (template `zappyo_test_worker`)
   and `useTestQueues()` (`apps/worker/test/helpers/test-worker.ts`): a BullMQ prefix of the file's own, a
   producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage tests write under their own random `uploads/{uuid}/` prefix and delete it
   afterwards. `buildTestApp()` points storage at an address nobody listens on (`UNREACHABLE_STORAGE_ENV`); a

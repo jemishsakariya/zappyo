@@ -343,7 +343,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     → failed after its attempts with an `error` log; `400` → failed at once). Fault check: removing `combine`
     from the bulk runner fails the bulk test.
 
-- [ ] **P3-BE-08 — Redis caching of hot reads**
+- [x] **P3-BE-08 — Redis caching of hot reads**
   - **Do:** Cache homepage, category tree, first pages of list endpoints and suggestions as listed in
     [../caching.md](../caching.md) section 4, with version counters for groups. Only after measuring.
   - **Where:** the services of `homepage`, `categories`, `games`, `search`.
@@ -355,6 +355,26 @@ carry the fields the website needs, so nothing changes for the frontend later.
     `createCache` in `apps/api/src/common/cache/cache.ts` (`getOrLoad(key, { ttlSeconds, schema }, load)`,
     validated on the way out, answers from the source when Redis is down, tested). Add the version counters
     to it rather than a second helper.
+  - **Built (2026-12-15):** decision [BE-0019](../decisions/BE-0019-cached-public-reads.md). Measured first
+    (300 public games, local database): homepage 14 statements, suggestions 8, a list page 6, the category
+    tree 2. `createCache` gained groups (`group` option, keys `cache:{name}:v{n}`, `invalidateGroups`) and
+    `NO_CACHE` for tests of the services. `common/cache/cached-reads.ts` lists the four reads (homepage
+    5 minutes, category tree 10, the first page of each unfiltered list 5, suggestions by a hash of the text
+    2) and `cachedReadGroupsFor(tags)`; `app.ts` gives it to the cache invalidator as `clearCachedReads`, so
+    the website's tags (`home`, `categories`, `games`) clear the Redis reads too. The public homepage,
+    categories, games and search services take `cache`. Suggestions are cleared on `games` changes too, not
+    only by expiry (caching.md updated). Test helper `forgetCachedReads` for tests that change data straight
+    in the database.
+  - **Tests (2026-12-15):** unit — `cached-reads.test.ts` (tags to groups, each group once, the time limits);
+    `cache.test.ts` (a grouped read and `invalidateGroups` with Redis down). Integration —
+    `cache.integration.test.ts` (versioned keys, a cleared group loads again, a read that started before a
+    change cannot put the old value back, other groups untouched); `cached-reads.integration.test.ts` 8 (the
+    second read of the homepage, the tree, three list orders and the suggestions runs no statement; page 2, a
+    category, a device and full search still read the database; each key's time limit and no search text in
+    a key; a new game shows at once in the tree count, the newest list, the homepage and the suggestions; an
+    unpublished game leaves them at once; a category rename and a homepage section title show at once; a
+    description edit keeps every cached read; Redis down: every read still answers from the database). Fault
+    check: unhooking `clearCachedReads` fails the three "at once" tests.
 
 ### Players
 
@@ -476,3 +496,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-05 built: collections ([BE-0016](../decisions/BE-0016-collection-rules.md): the first publication date is kept, games players cannot see may be listed but are never public, a binned game keeps its link at the end, the page returns game tiles with a live count, the cover is a media usage and the media list is open to `collections.manage`). |
 | 2026-12-15 | P3-BE-06 built: homepage sections ([BE-0017](../decisions/BE-0017-homepage-section-rules.md): a settings schema per type, automatic rules until Phase 7, a typed public answer, sections with nothing to show left out, a fixed query budget; `GET /v1/admin/homepage/section-types` added; the seed creates the prototype layout on an empty homepage). |
 | 2026-12-15 | P3-BE-07 built: the website cache refresh ([BE-0018](../decisions/BE-0018-cache-refresh-rules.md): game tags from before-and-after facts, one `*.cache-tags.ts` per module, one job per bulk action or scheduled run, a refresh that never fails the request; tag names shared through `@zappyo/validation`; the worker's website client). |
+| 2026-12-15 | P3-BE-08 built: Redis caching of the homepage, the category tree, the first page of each unfiltered list and the suggestions ([BE-0019](../decisions/BE-0019-cached-public-reads.md): measured first; version-counter groups in `createCache`; cleared through the cache invalidator by the website's tags; suggestions now cleared on game changes too). |

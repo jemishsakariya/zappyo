@@ -22,6 +22,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 
+import { NO_CACHE } from '../../common/cache/cache.js';
 import { systemClock } from '../../common/time/clock.js';
 import { createPublicGamesRepository } from './games.public-repository.js';
 import { createPublicGamesService } from './games.public-service.js';
@@ -625,6 +626,7 @@ describe('the number of queries', () => {
       publicUrls: { media: (key) => `https://assets.example.com/${key}` },
       clock: systemClock,
       repository: createPublicGamesRepository(),
+      cache: NO_CACHE,
     });
   }
 

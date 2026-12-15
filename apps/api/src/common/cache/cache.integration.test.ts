@@ -69,4 +69,53 @@ describe('cache with Redis up', () => {
 
     expect(value).toEqual({ count: 3 });
   });
+
+  it('keeps a grouped value under its group version and loads again after the group is cleared', async () => {
+    const cache = createCache({ redis: redis.client, keys: redis.keys, logger });
+    let count = 0;
+    const load = (): Promise<{ count: number }> => {
+      count += 1;
+      return Promise.resolve({ count });
+    };
+    const options = { ttlSeconds: 60, schema: CountSchema, group: 'lists' };
+
+    await cache.getOrLoad('lists:a', options, load);
+    await cache.getOrLoad('lists:b', options, load);
+    expect(await cache.getOrLoad('lists:a', options, load)).toEqual({ count: 1 });
+    expect(await redis.client.exists(redis.keys.key('cache', 'lists:a:v0'))).toBe(1);
+
+    await cache.invalidateGroups(['lists', 'lists']);
+
+    expect(await redis.client.get(redis.keys.key('cache', 'version:lists'))).toBe('1');
+    expect(await cache.getOrLoad('lists:a', options, load)).toEqual({ count: 3 });
+    expect(await cache.getOrLoad('lists:b', options, load)).toEqual({ count: 4 });
+    expect(await redis.client.exists(redis.keys.key('cache', 'lists:a:v1'))).toBe(1);
+  });
+
+  it('does not let a read that started before a change put the old value where readers look', async () => {
+    const cache = createCache({ redis: redis.client, keys: redis.keys, logger });
+    const options = { ttlSeconds: 60, schema: CountSchema, group: 'slow' };
+
+    // The slow read takes the old value, then the change commits and clears the group before it stores it.
+    const slow = cache.getOrLoad('slow:item', options, async () => {
+      await cache.invalidateGroups(['slow']);
+      return { count: 1 };
+    });
+    expect(await slow).toEqual({ count: 1 });
+
+    const fresh = await cache.getOrLoad('slow:item', options, () => Promise.resolve({ count: 2 }));
+    expect(fresh).toEqual({ count: 2 });
+  });
+
+  it('leaves other groups alone', async () => {
+    const cache = createCache({ redis: redis.client, keys: redis.keys, logger });
+    const load = vi.fn(() => Promise.resolve({ count: 5 }));
+    const options = { ttlSeconds: 60, schema: CountSchema, group: 'kept' };
+
+    await cache.getOrLoad('kept:item', options, load);
+    await cache.invalidateGroups(['other']);
+    await cache.getOrLoad('kept:item', options, load);
+
+    expect(load).toHaveBeenCalledTimes(1);
+  });
 });

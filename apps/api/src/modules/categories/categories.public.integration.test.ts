@@ -20,6 +20,7 @@ import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import { createReadyGame } from '#test/helpers/factories/index.js';
 import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
+import { forgetCachedReads } from '#test/helpers/cached-reads.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
 const database = useTestDatabase();
@@ -71,9 +72,12 @@ interface CategoryOptions {
 
 async function createCategory(options: CategoryOptions = {}) {
   const id = unique();
-  return database.client.category.create({
+  const category = await database.client.category.create({
     data: { slug: `category-${id}`, name: `Category ${id}`, ...options },
   });
+  // Made in the database, not through the API: the cached tree would not know it yet.
+  await forgetCachedReads(redis);
+  return category;
 }
 
 async function createImage() {

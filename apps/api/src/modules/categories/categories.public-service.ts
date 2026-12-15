@@ -1,11 +1,21 @@
 /**
  * The public category service (decision BE-0014): the visible tree and one category's page. A hidden or
  * deleted category, or one under a hidden parent, answers `404` like an unknown slug.
+ *
+ * The visible tree with its counts is kept in Redis for 10 minutes (`CACHED_READS.categories`, BE-0019);
+ * every change tagged `categories` makes it stale.
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
-import type { PublicCategory, PublicCategoryListItem } from '@zappyo/validation';
+import {
+  PublicCategoryListItemSchema,
+  type PublicCategory,
+  type PublicCategoryListItem,
+} from '@zappyo/validation';
+import { z } from 'zod';
 
+import type { Cache } from '../../common/cache/cache.js';
+import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { NotFoundError } from '../../common/errors/index.js';
 import {
   publicTreeOf,
@@ -18,7 +28,12 @@ export interface PublicCategoriesDependencies {
   database: DatabaseClient;
   publicUrls: Pick<PublicUrls, 'media'>;
   repository: PublicCategoriesRepository;
+  cache: Pick<Cache, 'getOrLoad'>;
 }
+
+const TreeWithIdsSchema = z.array(
+  z.object({ id: z.string(), category: PublicCategoryListItemSchema }),
+);
 
 export interface PublicCategoriesService {
   /** Every visible category in tree order. */
@@ -32,20 +47,26 @@ export function createPublicCategoriesService({
   database,
   publicUrls,
   repository,
+  cache,
 }: PublicCategoriesDependencies): PublicCategoriesService {
-  return {
-    async listTree() {
-      const tree = publicTreeOf(await repository.findVisible(database));
-      return tree.map((entry) => toPublicCategoryListItem(entry, publicUrls));
-    },
+  const { name, group, ttlSeconds } = CACHED_READS.categories;
 
-    async listTreeWithIds() {
+  function listTreeWithIds(): Promise<Array<{ id: string; category: PublicCategoryListItem }>> {
+    return cache.getOrLoad(name, { ttlSeconds, group, schema: TreeWithIdsSchema }, async () => {
       const tree = publicTreeOf(await repository.findVisible(database));
       return tree.map((entry) => ({
         id: entry.row.id,
         category: toPublicCategoryListItem(entry, publicUrls),
       }));
+    });
+  }
+
+  return {
+    async listTree() {
+      return (await listTreeWithIds()).map((entry) => entry.category);
     },
+
+    listTreeWithIds,
 
     async getBySlug(slug) {
       const tree = publicTreeOf(await repository.findVisible(database));

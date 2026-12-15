@@ -23,8 +23,10 @@ apps/api/
 │   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL)
 │   │   ├── auth/                  Session plugins, permission guard, CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
-│   │   ├── cache/                 Redis client, cache helper, cache-invalidator.ts (invalidate and combine:
-│   │   │                          the website refresh after a commit, caching.md section 7)
+│   │   ├── cache/                 Redis client, cache helper (groups with version counters),
+│   │   │                          cached-reads.ts (what is cached, for how long, cleared by which tags),
+│   │   │                          cache-invalidator.ts (invalidate and combine: the Redis reads and the
+│   │   │                          website refresh after a commit, caching.md sections 4 and 7)
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
 │   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS

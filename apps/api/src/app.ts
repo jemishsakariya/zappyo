@@ -19,6 +19,7 @@ import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createCache } from './common/cache/cache.js';
+import { cachedReadGroupsFor } from './common/cache/cached-reads.js';
 import { createCacheInvalidator } from './common/cache/cache-invalidator.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
@@ -150,7 +151,11 @@ export async function buildApp({
   const hashIp = createIpHasher(config.encryption.current.keyHex);
   const secretBox = secretBoxFromConfig(config.encryption);
   const cache = createCache({ redis, keys: redisKeys, logger });
-  const cacheInvalidator = createCacheInvalidator({ jobs: jobProducer, logger });
+  const cacheInvalidator = createCacheInvalidator({
+    jobs: jobProducer,
+    logger,
+    clearCachedReads: (tags) => cache.invalidateGroups(cachedReadGroupsFor(tags)),
+  });
   const audit = createAuditLog({ database, hashIp });
   const sanitizeHtml = createHtmlSanitizer({
     webOrigin: config.sites.webOrigin,
@@ -203,6 +208,7 @@ export async function buildApp({
     sanitizeHtml,
     publicUrls: fileStorage.publicUrls,
     cacheInvalidator,
+    cache,
   });
   tagsModule(app, { database, audit, clock, cacheInvalidator });
   analyticsModule(app, { database });
@@ -222,7 +228,7 @@ export async function buildApp({
     webOrigin: config.sites.webOrigin,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
-  searchModule(app, { database, publicGames: games.publicGames });
+  searchModule(app, { database, publicGames: games.publicGames, cache });
   collectionsModule(app, {
     database,
     audit,
@@ -241,6 +247,7 @@ export async function buildApp({
     publicGames: games.publicGames,
     publicCategories: categories.publicCategories,
     cacheInvalidator,
+    cache,
   });
   uploadsModule(app, {
     database,

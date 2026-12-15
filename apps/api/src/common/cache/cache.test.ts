@@ -43,4 +43,23 @@ describe('cache with Redis down', () => {
 
     await expect(cache.invalidate(['down'])).resolves.toBeUndefined();
   });
+
+  it('loads a grouped value from the source and does not throw when clearing groups', async () => {
+    const cache = createCache({
+      redis,
+      keys: createRedisKeys('test'),
+      logger: pino({ level: 'silent' }),
+    });
+    const load = vi.fn(() => Promise.resolve(8));
+
+    const value = await cache.getOrLoad(
+      'grouped',
+      { ttlSeconds: 60, schema: z.number(), group: 'group' },
+      load,
+    );
+
+    expect(value).toBe(8);
+    expect(load).toHaveBeenCalledTimes(1);
+    await expect(cache.invalidateGroups(['group'])).resolves.toBeUndefined();
+  });
 });

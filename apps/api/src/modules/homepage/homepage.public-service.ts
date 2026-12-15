@@ -8,18 +8,26 @@
  *
  * A section with nothing to show (no public games, a hidden or deleted category, an unpublished or deleted
  * collection, settings that no longer fit its type) is left out, never an error.
+ *
+ * The resolved page is kept in Redis for 5 minutes (`CACHED_READS.homepage`, BE-0019); every change tagged
+ * `home` makes it stale.
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 import {
   HOMEPAGE_SECTION_SETTINGS,
   parseHomepageSectionSettings,
+  PublicHomepageSectionSchema,
   usesManualGames,
   type PublicCategoryListItem,
   type PublicGameSummary,
   type PublicHomepageSection,
 } from '@zappyo/validation';
 
+import { z } from 'zod';
+
+import type { Cache } from '../../common/cache/cache.js';
+import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { readyImageUrlOf } from '../../common/media/media-urls.js';
 import type { PublicCategoriesService } from '../categories/categories.public-service.js';
 import type { PublicGamesService } from '../games/games.public-service.js';
@@ -36,7 +44,10 @@ export interface PublicHomepageDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   publicGames: Pick<PublicGamesService, 'summariesById'>;
   publicCategories: Pick<PublicCategoriesService, 'listTreeWithIds'>;
+  cache: Pick<Cache, 'getOrLoad'>;
 }
+
+const PublicHomepageSectionsSchema = z.array(PublicHomepageSectionSchema);
 
 export interface PublicHomepageService {
   getHomepage(): Promise<PublicHomepageSection[]>;
@@ -79,143 +90,142 @@ export function createPublicHomepageService({
   publicUrls,
   publicGames,
   publicCategories,
+  cache,
 }: PublicHomepageDependencies): PublicHomepageService {
+  const { name, group, ttlSeconds } = CACHED_READS.homepage;
   return {
-    async getHomepage() {
-      const planned: Planned[] = (await repository.listVisible(database)).flatMap((row) => {
-        const parsed = parseHomepageSectionSettings(row.type, row.settings);
-        return parsed.success ? [{ row, settings: parsed.data }] : [];
-      });
+    getHomepage: () =>
+      cache.getOrLoad(name, { ttlSeconds, group, schema: PublicHomepageSectionsSchema }, resolve),
+  };
 
-      // Hand-picked lists.
-      const manual = planned.filter(({ row, settings }) => usesManualGames(row.type, settings));
-      const manualIds = await repository.findGameIds(
-        database,
-        manual.map(({ row }) => row.id),
-      );
+  async function resolve(): Promise<PublicHomepageSection[]> {
+    const planned: Planned[] = (await repository.listVisible(database)).flatMap((row) => {
+      const parsed = parseHomepageSectionSettings(row.type, row.settings);
+      return parsed.success ? [{ row, settings: parsed.data }] : [];
+    });
 
-      // One id list per automatic order in use, long enough for the longest section. Featured fills up
-      // with trending games, so trending is read long enough for that too.
-      const wanted = new Map<HomepageGameOrder, number>();
-      const want = (order: HomepageGameOrder, limit: number) => {
-        wanted.set(order, Math.max(wanted.get(order) ?? 0, limit));
-      };
-      for (const { row, settings } of planned) {
-        if (isAutomaticType(row.type) && !usesManualGames(row.type, settings)) {
-          const limit = numberOf(settings, 'limit');
-          want(AUTOMATIC_ORDER[row.type], limit);
-          if (row.type === 'FEATURED') {
-            want('trending', limit * 2);
-          }
+    // Hand-picked lists.
+    const manual = planned.filter(({ row, settings }) => usesManualGames(row.type, settings));
+    const manualIds = await repository.findGameIds(
+      database,
+      manual.map(({ row }) => row.id),
+    );
+
+    // One id list per automatic order in use, long enough for the longest section. Featured fills up
+    // with trending games, so trending is read long enough for that too.
+    const wanted = new Map<HomepageGameOrder, number>();
+    const want = (order: HomepageGameOrder, limit: number) => {
+      wanted.set(order, Math.max(wanted.get(order) ?? 0, limit));
+    };
+    for (const { row, settings } of planned) {
+      if (isAutomaticType(row.type) && !usesManualGames(row.type, settings)) {
+        const limit = numberOf(settings, 'limit');
+        want(AUTOMATIC_ORDER[row.type], limit);
+        if (row.type === 'FEATURED') {
+          want('trending', limit * 2);
         }
       }
-      const automaticIds = new Map<HomepageGameOrder, string[]>(
-        await Promise.all(
-          [...wanted].map(
-            async ([order, limit]) =>
-              [order, await repository.topGameIds(database, order, limit)] as const,
-          ),
+    }
+    const automaticIds = new Map<HomepageGameOrder, string[]>(
+      await Promise.all(
+        [...wanted].map(
+          async ([order, limit]) =>
+            [order, await repository.topGameIds(database, order, limit)] as const,
         ),
-      );
+      ),
+    );
 
-      // The category tree, when a section shows categories.
-      const needsTree = planned.some(({ row, settings }) =>
-        row.type === 'CATEGORIES' || row.type === 'CATEGORY'
-          ? true
-          : row.type === 'TRENDING' && numberOf(settings, 'chipCount') > 0,
-      );
-      const tree = needsTree ? await publicCategories.listTreeWithIds() : [];
-      const visibleCategories = new Map(tree.map((entry) => [entry.id, entry.category]));
-      const featuredCategories = tree
-        .map((entry) => entry.category)
-        .filter((category) => category.isFeatured);
+    // The category tree, when a section shows categories.
+    const needsTree = planned.some(({ row, settings }) =>
+      row.type === 'CATEGORIES' || row.type === 'CATEGORY'
+        ? true
+        : row.type === 'TRENDING' && numberOf(settings, 'chipCount') > 0,
+    );
+    const tree = needsTree ? await publicCategories.listTreeWithIds() : [];
+    const visibleCategories = new Map(tree.map((entry) => [entry.id, entry.category]));
+    const featuredCategories = tree
+      .map((entry) => entry.category)
+      .filter((category) => category.isFeatured);
 
-      // Every category section's and collection section's games, one query each.
-      const categorySections = planned.filter(({ row }) => row.type === 'CATEGORY');
-      const categoryIds = [
-        ...new Set(
-          categorySections
-            .map(({ settings }) => stringOf(settings, 'categoryId'))
-            .filter((id) => visibleCategories.has(id)),
-        ),
-      ];
-      const collectionSections = planned.filter(({ row }) => row.type === 'COLLECTION');
-      const longest = (sections: Planned[]) =>
-        Math.max(0, ...sections.map(({ settings }) => numberOf(settings, 'limit')));
-      const [categoryGameIds, collectionGames] = await Promise.all([
-        repository.categoryGameIds(database, categoryIds, longest(categorySections)),
-        repository.collectionGames(
-          database,
-          [
-            ...new Set(
-              collectionSections.map(({ settings }) => stringOf(settings, 'collectionId')),
-            ),
-          ],
-          longest(collectionSections),
-        ),
-      ]);
+    // Every category section's and collection section's games, one query each.
+    const categorySections = planned.filter(({ row }) => row.type === 'CATEGORY');
+    const categoryIds = [
+      ...new Set(
+        categorySections
+          .map(({ settings }) => stringOf(settings, 'categoryId'))
+          .filter((id) => visibleCategories.has(id)),
+      ),
+    ];
+    const collectionSections = planned.filter(({ row }) => row.type === 'COLLECTION');
+    const longest = (sections: Planned[]) =>
+      Math.max(0, ...sections.map(({ settings }) => numberOf(settings, 'limit')));
+    const [categoryGameIds, collectionGames] = await Promise.all([
+      repository.categoryGameIds(database, categoryIds, longest(categorySections)),
+      repository.collectionGames(
+        database,
+        [...new Set(collectionSections.map(({ settings }) => stringOf(settings, 'collectionId')))],
+        longest(collectionSections),
+      ),
+    ]);
 
-      // Which game ids each game section shows, in order (before the public check of the tiles).
-      const featuredFill = (limit: number) => {
-        const featured = automaticIds.get('featured') ?? [];
-        const trending = (automaticIds.get('trending') ?? []).filter(
-          (id) => !featured.includes(id),
+    // Which game ids each game section shows, in order (before the public check of the tiles).
+    const featuredFill = (limit: number) => {
+      const featured = automaticIds.get('featured') ?? [];
+      const trending = (automaticIds.get('trending') ?? []).filter((id) => !featured.includes(id));
+      return [...featured, ...trending].slice(0, limit);
+    };
+    const idsOf = ({ row, settings }: Planned): string[] => {
+      const limit = numberOf(settings, 'limit');
+      if (usesManualGames(row.type, settings)) {
+        return (manualIds.get(row.id) ?? []).slice(0, limit);
+      }
+      if (row.type === 'FEATURED') {
+        return featuredFill(limit);
+      }
+      if (isAutomaticType(row.type)) {
+        return (automaticIds.get(AUTOMATIC_ORDER[row.type]) ?? []).slice(0, limit);
+      }
+      if (row.type === 'CATEGORY') {
+        return (categoryGameIds.get(stringOf(settings, 'categoryId')) ?? []).slice(0, limit);
+      }
+      if (row.type === 'COLLECTION') {
+        return (collectionGames.get(stringOf(settings, 'collectionId'))?.gameIds ?? []).slice(
+          0,
+          limit,
         );
-        return [...featured, ...trending].slice(0, limit);
-      };
-      const idsOf = ({ row, settings }: Planned): string[] => {
-        const limit = numberOf(settings, 'limit');
-        if (usesManualGames(row.type, settings)) {
-          return (manualIds.get(row.id) ?? []).slice(0, limit);
-        }
-        if (row.type === 'FEATURED') {
-          return featuredFill(limit);
-        }
-        if (isAutomaticType(row.type)) {
-          return (automaticIds.get(AUTOMATIC_ORDER[row.type]) ?? []).slice(0, limit);
-        }
-        if (row.type === 'CATEGORY') {
-          return (categoryGameIds.get(stringOf(settings, 'categoryId')) ?? []).slice(0, limit);
-        }
-        if (row.type === 'COLLECTION') {
-          return (collectionGames.get(stringOf(settings, 'collectionId'))?.gameIds ?? []).slice(
-            0,
-            limit,
-          );
-        }
-        return [];
-      };
-      const sectionIds = new Map(planned.map((section) => [section.row.id, idsOf(section)]));
+      }
+      return [];
+    };
+    const sectionIds = new Map(planned.map((section) => [section.row.id, idsOf(section)]));
 
-      // The tiles of every game named, then each section's own list of public games.
-      const tiles = await publicGames.summariesById([...new Set([...sectionIds.values()].flat())]);
-      const gamesOf = (section: Planned): Array<{ id: string; game: PublicGameSummary }> =>
-        (sectionIds.get(section.row.id) ?? []).flatMap((id) => {
-          const game = tiles.get(id);
-          return game === undefined ? [] : [{ id, game }];
-        });
+    // The tiles of every game named, then each section's own list of public games.
+    const tiles = await publicGames.summariesById([...new Set([...sectionIds.values()].flat())]);
+    const gamesOf = (section: Planned): Array<{ id: string; game: PublicGameSummary }> =>
+      (sectionIds.get(section.row.id) ?? []).flatMap((id) => {
+        const game = tiles.get(id);
+        return game === undefined ? [] : [{ id, game }];
+      });
 
-      // The hero image of each featured section's first game.
-      const heroIds = planned
-        .filter(({ row }) => row.type === 'FEATURED')
-        .flatMap((section) =>
-          gamesOf(section)
-            .slice(0, 1)
-            .map(({ id }) => id),
-        );
-      const heroImages = await repository.featuredImages(database, heroIds);
-
-      return planned.flatMap((section) =>
-        resolveSection(section, {
-          games: gamesOf(section),
-          featuredCategories,
-          visibleCategories,
-          collectionGames,
-          heroImageUrl: (gameId) => readyImageUrlOf(heroImages.get(gameId) ?? null, publicUrls),
-        }),
+    // The hero image of each featured section's first game.
+    const heroIds = planned
+      .filter(({ row }) => row.type === 'FEATURED')
+      .flatMap((section) =>
+        gamesOf(section)
+          .slice(0, 1)
+          .map(({ id }) => id),
       );
-    },
-  };
+    const heroImages = await repository.featuredImages(database, heroIds);
+
+    return planned.flatMap((section) =>
+      resolveSection(section, {
+        games: gamesOf(section),
+        featuredCategories,
+        visibleCategories,
+        collectionGames,
+        heroImageUrl: (gameId) => readyImageUrlOf(heroImages.get(gameId) ?? null, publicUrls),
+      }),
+    );
+  }
 }
 
 interface Resolved {

@@ -23,7 +23,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > suggestions ([BE-0015](./decisions/BE-0015-search-query-rules.md)); P3-BE-05 collections
 > ([BE-0016](./decisions/BE-0016-collection-rules.md)); P3-BE-06 homepage sections
 > ([BE-0017](./decisions/BE-0017-homepage-section-rules.md)); P3-BE-07 the website cache refresh after every
-> public change ([BE-0018](./decisions/BE-0018-cache-refresh-rules.md)) (2026-12-15).
+> public change ([BE-0018](./decisions/BE-0018-cache-refresh-rules.md)); P3-BE-08 the Redis cache of the hot
+> public reads ([BE-0019](./decisions/BE-0019-cached-public-reads.md)) (2026-12-15).
 
 ## What the backend is
 

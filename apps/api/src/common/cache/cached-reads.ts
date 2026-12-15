@@ -1,0 +1,31 @@
+/**
+ * The public reads the API keeps in Redis (kyp/backend/caching.md section 4, decision BE-0019): their names,
+ * groups and time limits, and which website cache tags make each group stale. Every value is in a group, so
+ * one counter makes all its keys stale at once (`Cache.invalidateGroups`).
+ *
+ * The cache invalidator calls `cachedReadGroupsFor(tags)` with the tags of every change, so a read is thrown
+ * away by the same rule that refreshes the website page showing it.
+ */
+import type { CacheTag } from '@zappyo/validation';
+
+export const CACHED_READS = {
+  /** `GET /v1/homepage`: every visible section, resolved. */
+  homepage: { name: 'homepage', group: 'homepage', ttlSeconds: 5 * 60 },
+  /** The visible category tree with its counts (`GET /v1/categories` and the homepage). */
+  categories: { name: 'categories', group: 'categories', ttlSeconds: 10 * 60 },
+  /** The first page of each unfiltered game list, by order and page size. */
+  gameLists: { name: 'games:list', group: 'games:list', ttlSeconds: 5 * 60 },
+  /** Search suggestions, by a hash of the text. */
+  suggestions: { name: 'search:suggest', group: 'search:suggest', ttlSeconds: 2 * 60 },
+} as const;
+
+const GROUPS_BY_TAG = new Map<string, readonly string[]>([
+  ['home', [CACHED_READS.homepage.group]],
+  ['categories', [CACHED_READS.categories.group]],
+  ['games', [CACHED_READS.gameLists.group, CACHED_READS.suggestions.group]],
+]);
+
+/** The cached-read groups behind these website tags, without duplicates. */
+export function cachedReadGroupsFor(tags: readonly CacheTag[]): string[] {
+  return [...new Set(tags.flatMap((tag) => GROUPS_BY_TAG.get(tag) ?? []))];
+}

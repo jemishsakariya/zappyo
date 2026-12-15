@@ -1,17 +1,25 @@
 /**
  * The public game service (decisions BE-0011 and BE-0013): what the public may see of games. A game that is
  * not public answers `404`, whatever the reason, so nothing hidden can be told apart from nothing at all.
+ *
+ * The first page of each unfiltered list is kept in Redis for 5 minutes (`CACHED_READS.gameLists`, BE-0019);
+ * every change tagged `games` makes it stale.
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
-import type {
-  GamePlay,
-  ListPublicGamesQuery,
-  PaginationMeta,
-  PublicGame,
-  PublicGameSummary,
+import {
+  PaginationMetaSchema,
+  PublicGameSummarySchema,
+  type GamePlay,
+  type ListPublicGamesQuery,
+  type PaginationMeta,
+  type PublicGame,
+  type PublicGameSummary,
 } from '@zappyo/validation';
+import { z } from 'zod';
 
+import type { Cache } from '../../common/cache/cache.js';
+import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { NotFoundError } from '../../common/errors/index.js';
 import type { Clock } from '../../common/time/clock.js';
 import { toGamePlay, toPublicGame, toPublicGameSummary } from './games.public-mapper.js';
@@ -24,7 +32,13 @@ export interface PublicGamesDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   clock: Clock;
   repository: PublicGamesRepository;
+  cache: Pick<Cache, 'getOrLoad'>;
 }
+
+const GamePageSchema = z.object({
+  data: z.array(PublicGameSummarySchema),
+  meta: PaginationMetaSchema,
+});
 
 export interface PublicGamesService {
   /** One page of public games, filtered and in a public order. */
@@ -48,6 +62,7 @@ export function createPublicGamesService({
   publicUrls,
   clock,
   repository,
+  cache,
 }: PublicGamesDependencies): PublicGamesService {
   function summariesOf(rows: readonly PublicGameSummaryRow[]): PublicGameSummary[] {
     const now = clock.now();
@@ -66,16 +81,38 @@ export function createPublicGamesService({
     return game;
   }
 
+  async function loadPage({
+    page,
+    pageSize,
+    sort,
+    category,
+    tag,
+    device,
+  }: ListPublicGamesQuery): Promise<{ data: PublicGameSummary[]; meta: PaginationMeta }> {
+    const { rows, total } = await repository.findPage(database, { category, tag, device }, sort, {
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
+    return {
+      data: summariesOf(rows),
+      meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    };
+  }
+
   return {
-    async list({ page, pageSize, sort, category, tag, device }) {
-      const { rows, total } = await repository.findPage(database, { category, tag, device }, sort, {
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      });
-      return {
-        data: summariesOf(rows),
-        meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
-      };
+    async list(query) {
+      const { page, sort, category, tag, device } = query;
+      const isFirstUnfilteredPage =
+        page === 1 && category === undefined && tag === undefined && device === undefined;
+      if (!isFirstUnfilteredPage) {
+        return loadPage(query);
+      }
+      const { name, group, ttlSeconds } = CACHED_READS.gameLists;
+      return cache.getOrLoad(
+        `${name}:${sort}:${query.pageSize}`,
+        { ttlSeconds, group, schema: GamePageSchema },
+        () => loadPage(query),
+      );
     },
 
     getBySlug: requireGame,

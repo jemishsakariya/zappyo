@@ -1,6 +1,11 @@
 /**
  * The cache helper (kyp/backend/caching.md rules 2–4). Every cached value has a TTL. When Redis fails, the
  * value is loaded from its source and a warning is logged: Redis being down never takes the site down.
+ *
+ * A value can belong to a **group** (caching.md section 4): its key then carries the group's version
+ * (`cache:{name}:v{n}`, the version kept at `cache:version:{group}`), and `invalidateGroups` raises the
+ * version, so every key of the group is skipped at once and simply expires. Unlike deleting a key, this also
+ * keeps a slow read that started before a change from putting the old value back where readers will find it.
  */
 import type { Logger } from 'pino';
 import type { z } from 'zod';
@@ -14,12 +19,28 @@ export interface Cache {
    */
   getOrLoad<Value>(
     name: string,
-    options: { ttlSeconds: number; schema: z.ZodType<Value> },
+    options: CacheReadOptions<Value>,
     load: () => Promise<Value>,
   ): Promise<Value>;
   /** Remove cached values. Call after the transaction that changed their source has committed. */
   invalidate(names: readonly string[]): Promise<void>;
+  /** Make every value of these groups stale. Call after the commit. Never throws. */
+  invalidateGroups(groups: readonly string[]): Promise<void>;
 }
+
+export interface CacheReadOptions<Value> {
+  ttlSeconds: number;
+  schema: z.ZodType<Value>;
+  /** The group the value belongs to, cleared together by `invalidateGroups`. */
+  group?: string;
+}
+
+/** A cache that always loads from the source, for tests of the services behind it. */
+export const NO_CACHE: Cache = {
+  getOrLoad: (_name, _options, load) => load(),
+  invalidate: () => Promise.resolve(),
+  invalidateGroups: () => Promise.resolve(),
+};
 
 export interface CacheDependencies {
   redis: RedisClient;
@@ -29,6 +50,16 @@ export interface CacheDependencies {
 
 export function createCache({ redis, keys, logger }: CacheDependencies): Cache {
   const keyOf = (name: string): string => keys.key('cache', name);
+  const versionKeyOf = (group: string): string => keys.key('cache', `version:${group}`);
+
+  /** The key of `name` now: with its group's version, when it has a group. */
+  async function currentKeyOf(name: string, group: string | undefined): Promise<string> {
+    if (group === undefined) {
+      return keyOf(name);
+    }
+    const version = await redis.get(versionKeyOf(group));
+    return keyOf(`${name}:v${version ?? '0'}`);
+  }
 
   async function readCached<Value>(
     key: string,
@@ -48,8 +79,14 @@ export function createCache({ redis, keys, logger }: CacheDependencies): Cache {
   }
 
   return {
-    async getOrLoad(name, { ttlSeconds, schema }, load) {
-      const key = keyOf(name);
+    async getOrLoad(name, { ttlSeconds, schema, group }, load) {
+      let key: string;
+      try {
+        key = await currentKeyOf(name, group);
+      } catch (error) {
+        logger.warn({ err: error, name, group }, 'cache read failed; loading from the source');
+        return load();
+      }
       const cached = await readCached(key, schema);
       if (cached !== undefined) {
         return cached;
@@ -72,6 +109,15 @@ export function createCache({ redis, keys, logger }: CacheDependencies): Cache {
       } catch (error) {
         // The TTL still bounds how stale the value can get.
         logger.warn({ err: error, names }, 'cache invalidation failed');
+      }
+    },
+
+    async invalidateGroups(groups) {
+      try {
+        await Promise.all([...new Set(groups)].map((group) => redis.incr(versionKeyOf(group))));
+      } catch (error) {
+        // The TTL still bounds how stale the values can get.
+        logger.warn({ err: error, groups }, 'cache group invalidation failed');
       }
     },
   };
