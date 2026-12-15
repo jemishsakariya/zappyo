@@ -197,6 +197,10 @@ owner's prototype.
   - **Tests:** unit — add, remove, duplicates, limit, corrupted storage ignored, storage errors do not
     throw. Component — `aria-pressed` and label change. Playwright — heart, count, page, reload, remove;
     an unpublished favorite disappears from the page; no layout shift from the count.
+  - **Note from P3-BE-10 (2026-12-15):** keep favorites by **slug** (the API names games by slug,
+    [BE-0021](../../backend/decisions/BE-0021-player-library-rules.md)). For a logged-in player with a
+    confirmed email the account is the list: `GET /v1/me/favorites` (paginated tiles), `PUT`/`DELETE
+    /v1/me/favorites/{slug}`; the sync answer gives every favorite slug for the hearts. The API allows 1,000.
 
 - [ ] **P3-FE-11 — Recently played**
   - **Do:** Build the storage module (latest 50, newest first), `useRecentlyPlayed`, the wiring from the
@@ -211,6 +215,9 @@ owner's prototype.
   - **Plan change (P2-PL-07 review, 2026-12-14):** `onReady` is one of `GamePlayer`'s event props
     (`GamePlayerEvents` in `packages/game-adapters/src/player/use-game-player.ts`); it fires when the player
     reaches `ready`, not on Play. Pass it through `LazyPlayerFrame` in `apps/web/features/player/`.
+  - **Note from P3-BE-11 (2026-12-15):** keep plays by slug with the time. For a logged-in player, send a
+    new play with `POST /v1/me/recently-played/sync` (`{ plays: [{ slug, playedAt }] }`, one entry); the
+    answer is the account's list (newest first, 50 at most).
 
 ### Game page
 
@@ -383,3 +390,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-05 on P3-FE-08: the collection page reads `GET /v1/collections/{slug}` (the collection and one page of its game tiles in one answer). |
 | 2026-12-15 | Note from P3-BE-06 on P3-FE-04: the homepage reads `GET /v1/homepage` (a union on `type`; empty sections already left out). |
 | 2026-12-15 | Note from P3-BE-09 on P3-FE-15: the player auth API, the three pages the emails link to, and `registrationOpen` in the public settings. |
+| 2026-12-15 | Notes from P3-BE-10 and P3-BE-11 on P3-FE-10 and P3-FE-11: favorites and plays by slug, and the account routes. |

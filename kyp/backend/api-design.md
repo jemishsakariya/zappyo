@@ -288,12 +288,12 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/me/favorites` | player | My favorite games. | 3 |
-| PUT | `/v1/me/favorites/{gameId}` | player | Add a favorite. | 3 |
-| DELETE | `/v1/me/favorites/{gameId}` | player | Remove a favorite. | 3 |
-| POST | `/v1/me/favorites/sync` | player | Merge favorites kept in the browser after login. | 3 |
-| GET | `/v1/me/recently-played` | player | My recently played games. | 3 |
-| POST | `/v1/me/recently-played/sync` | player | Merge the browser's recent list after login. | 3 |
+| GET | `/v1/me/favorites` | player (confirmed email) | My favorite public games, newest first, as game tiles (`listOf`). `403 EMAIL_NOT_VERIFIED` until the email is confirmed ([BE-0021](./decisions/BE-0021-player-library-rules.md)). | 3 |
+| PUT | `/v1/me/favorites/{slug}` | player (confirmed email) | Add a favorite; again changes nothing. `404` for a game players cannot see; `422 FAVORITES_LIMIT` past 1,000. `204`. | 3 |
+| DELETE | `/v1/me/favorites/{slug}` | player (confirmed email) | Remove a favorite; one that is not there changes nothing. `204`. | 3 |
+| POST | `/v1/me/favorites/sync` | player (confirmed email) | Merge the browser's favorites (`{ slugs }`, up to 200; unknown and hidden games ignored) and answer every favorite slug. | 3 |
+| GET | `/v1/me/recently-played` | player | My recently played public games, newest first, with `playedAt` (at most 50). | 3 |
+| POST | `/v1/me/recently-played/sync` | player | Merge plays (`{ plays: [{ slug, playedAt }] }`: the browser's list after login, or one new play); each game keeps its latest time; answers the list. | 3 |
 | GET | `/v1/games/{slug}/rating` | public | Like and dislike counts, and my vote if known. | 3 |
 | PUT | `/v1/games/{slug}/rating` | public (rate limited) | Set my vote: `LIKE` or `DISLIKE`. One vote per visitor or player. | 3 |
 | DELETE | `/v1/games/{slug}/rating` | public (rate limited) | Remove my vote. | 3 |

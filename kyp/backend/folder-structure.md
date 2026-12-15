@@ -60,7 +60,7 @@ apps/api/
 │       ├── homepage/
 │       ├── search/
 │       ├── player-auth/           Player sessions, register, email confirmation, login, passwords (P3-BE-09)
-│       ├── player-library/
+│       ├── player-library/        Favorites, recently played (P3-BE-10, P3-BE-11); ratings and progress next
 │       ├── seo/
 │       ├── pages/
 │       ├── blogs/

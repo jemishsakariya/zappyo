@@ -16,6 +16,8 @@ export const ERROR_CODES = [
   'CSRF_FAILED',
   /** Player registration is turned off in settings (group `registration`). */
   'REGISTRATION_CLOSED',
+  /** The feature needs a confirmed email (cloud favorites, saved progress). */
+  'EMAIL_NOT_VERIFIED',
   // 404
   'NOT_FOUND',
   'ROUTE_NOT_FOUND',
@@ -54,6 +56,8 @@ export const ERROR_CODES = [
    * `externalCheckStatus` and `failure` (game-pipeline.md section 12).
    */
   'EXTERNAL_URL_INVALID',
+  /** The player already keeps the most favorites allowed (`FAVORITES_MAX`). */
+  'FAVORITES_LIMIT',
   // 429
   'RATE_LIMITED',
   // 500

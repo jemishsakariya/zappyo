@@ -60,6 +60,7 @@ import { healthModule } from './modules/health/index.js';
 import { homepageModule } from './modules/homepage/index.js';
 import { mediaModule } from './modules/media/index.js';
 import { createPlayerAuthModule } from './modules/player-auth/index.js';
+import { playerLibraryModule } from './modules/player-library/index.js';
 import { searchModule } from './modules/search/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { tagsModule } from './modules/tags/index.js';
@@ -254,6 +255,7 @@ export async function buildApp({
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });
+  playerLibraryModule(app, { database, publicGames: games.publicGames, clock });
   collectionsModule(app, {
     database,
     audit,

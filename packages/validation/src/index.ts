@@ -4,6 +4,7 @@ export * from './permissions/permissions.js';
 export * from './admin-auth/admin-auth.schemas.js';
 export * from './admin-users/admin-users.schemas.js';
 export * from './player-auth/player-auth.schemas.js';
+export * from './player-library/player-library.schemas.js';
 export * from './jobs/index.js';
 export * from './settings/settings.schemas.js';
 export * from './web-cache/cache-tags.js';

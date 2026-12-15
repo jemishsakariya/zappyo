@@ -14,7 +14,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 
-import { UnauthenticatedError } from '../errors/index.js';
+import { ForbiddenError, UnauthenticatedError } from '../errors/index.js';
 import { isAdminRoute } from './permission-guard.js';
 import { readSessionToken, type SessionCookie } from './session-cookie.js';
 
@@ -61,6 +61,23 @@ export function requirePlayerSession(request: {
     throw new UnauthenticatedError('UNAUTHENTICATED', 'Please log in.');
   }
   return request.playerSession;
+}
+
+/**
+ * The request's player, for the features that need a confirmed email (cloud favorites, saved progress):
+ * `403 EMAIL_NOT_VERIFIED` until the player opens the link in the confirmation email.
+ */
+export function requireVerifiedPlayer(request: {
+  playerSession: PlayerSessionContext | null;
+}): PlayerSessionContext {
+  const session = requirePlayerSession(request);
+  if (!session.isEmailVerified) {
+    throw new ForbiddenError(
+      'EMAIL_NOT_VERIFIED',
+      'Confirm your email first: open the link in the email we sent you.',
+    );
+  }
+  return session;
 }
 
 export interface PlayerGuardOptions {

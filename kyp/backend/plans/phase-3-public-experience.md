@@ -418,7 +418,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     startup checks, `401` before the handler), worker `templates.test.ts` (the three emails), validation
     (player passwords, player contracts, the email payloads).
 
-- [ ] **P3-BE-10 — Favorites**
+- [x] **P3-BE-10 — Favorites**
   - **Do:** List, add, remove, and a sync endpoint that merges the browser's list once after login.
     Maintain `games.favorites_count` atomically.
   - **Where:** `apps/api/src/modules/player-library/favorites.*`.
@@ -427,13 +427,34 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Tests:** integration — add twice is one row; sync merges without duplicates and ignores unknown or
     unpublished games; a player never sees another player's favorites; counter stays right under
     concurrent adds.
+  - **Built (2026-12-15):** decision [BE-0021](../decisions/BE-0021-player-library-rules.md). Module
+    `apps/api/src/modules/player-library/` (`favorites.*`, `library.repository.ts`). Games are named by slug
+    (`/v1/me/favorites/{slug}`; the route table said `{gameId}`, which the public API never shows). Only
+    public games can be added and are listed; favorites need a confirmed email (`403 EMAIL_NOT_VERIFIED`,
+    `requireVerifiedPlayer`); the counter moves in the same SQL statement as the rows and leaves the game's
+    `updated_at` alone; 1,000 favorites at most (`422 FAVORITES_LIMIT`); sync answers every favorite slug.
+  - **Tests (2026-12-15):** integration — `favorites.integration.test.ts` (favorites part, 7): add twice is
+    one row and one count, the game's `updated_at` unchanged, remove twice is fine; 8 players adding twice
+    and 3 removing twice at once leave the counter at 5; a draft and an unknown slug are `404`; a hidden
+    game's favorite leaves the list and its total, and comes back; newest first, page 2; sync merges without
+    duplicates and ignores unknown and draft games, and again changes nothing; the limit (`422`, sync adds
+    nothing); unconfirmed email `403`, visitor `401`, a player never sees or removes another's. Fault check:
+    without the public filter on the count, the hidden-game test fails.
 
-- [ ] **P3-BE-11 — Recently played**
+- [x] **P3-BE-11 — Recently played**
   - **Do:** List and sync endpoints backed by `game_play_history`, capped per player (default 50).
   - **Where:** `apps/api/src/modules/player-library/recently-played.*`.
   - **Depends on:** P3-BE-09.
   - **Done when:** the newest plays come first and the list never grows past the cap.
   - **Tests:** integration — ordering; cap enforced; sync merges by latest time.
+  - **Built (2026-12-15):** in `player-library` (`recently-played.*`, [BE-0021](../decisions/BE-0021-player-library-rules.md)).
+    Sync takes `{ plays: [{ slug, playedAt }] }` (the browser's list after login, or one new play); each game
+    keeps its latest time, a future time counts as now, unknown and hidden games are ignored, and only the
+    newest 50 (`RECENTLY_PLAYED_LIMIT`) stay. No confirmed email needed.
+  - **Tests (2026-12-15):** integration — `favorites.integration.test.ts` (recently played part, 4): newest
+    first with each game's latest time, an older time never moves a game back; a future time counts as now,
+    unknown and draft games ignored; 53 plays keep the newest 50; works unconfirmed, visitor `401`, a player
+    never sees another's.
 
 - [ ] **P3-BE-12 — Ratings (like / dislike)**
   - **Do:** Get, set and remove a vote for a logged-in player or an anonymous visitor (visitor hash). One
@@ -526,3 +547,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-07 built: the website cache refresh ([BE-0018](../decisions/BE-0018-cache-refresh-rules.md): game tags from before-and-after facts, one `*.cache-tags.ts` per module, one job per bulk action or scheduled run, a refresh that never fails the request; tag names shared through `@zappyo/validation`; the worker's website client). |
 | 2026-12-15 | P3-BE-08 built: Redis caching of the homepage, the category tree, the first page of each unfiltered list and the suggestions ([BE-0019](../decisions/BE-0019-cached-public-reads.md): measured first; version-counter groups in `createCache`; cleared through the cache invalidator by the website's tags; suggestions now cleared on game changes too). |
 | 2026-12-15 | P3-BE-09 built: player accounts ([BE-0020](../decisions/BE-0020-player-account-rules.md): one answer for every email, unconfirmed accounts may log in, `config.player` on each route with startup checks, player CSRF; resend and log-out-everywhere routes added). |
+| 2026-12-15 | P3-BE-10 and P3-BE-11 built: favorites and recently played ([BE-0021](../decisions/BE-0021-player-library-rules.md): games by slug, only public games, favorites need a confirmed email, counters in the same SQL statement, 1,000 favorites, 50 recent games). |
