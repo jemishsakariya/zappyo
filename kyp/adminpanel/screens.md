@@ -67,6 +67,14 @@ Every admin screen, grouped the way the sidebar groups them. Add a row here **be
 The media **picker** dialog (choose an existing image inside a form) needs only the permission of the form it
 is used in. Managing the library itself needs `media.manage`.
 
+The **game picker** dialog (`GamePickerDialog`, P3-AD-01) chooses one or many games for a hand-picked homepage
+section or a collection: a search by title, slug or game key, a category filter, published games unless
+"Include games that are not published" is ticked, a tick box per game (the 20 first matches by title), and
+the most games the list may hold. It keeps the order games were chosen in: the list's games first, each new
+one at the end. It reads `GET /v1/admin/games`, so it needs `games.view` (every built-in role with
+`collections.manage` or `homepage.manage` has it); without it the dialog says so. Games in the bin are never
+offered.
+
 ## Submissions
 
 | Route | Purpose | Permission | Main components | Phase |

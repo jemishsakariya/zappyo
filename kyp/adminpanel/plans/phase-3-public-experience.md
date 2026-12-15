@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress — P3-AD-01 done |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
 | **Last updated** | 2026-12-15 |
@@ -33,7 +33,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### Building block
 
-- [ ] **P3-AD-01 — Game picker**
+- [x] **P3-AD-01 — Game picker**
   - **Do:** Build the game picker dialog: search published games (option to include drafts), filter by
     category, multi-select, shows what is already selected. Returns an ordered list.
   - **Where:** `components/pickers/game-picker.tsx`
@@ -44,6 +44,16 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Plan change (P2-PL-07 review, 2026-12-14):** `components/pickers/` holds the category picker, media
     picker and tag input from Phase 2 (`catalogue.ts` and `catalogue.queries.ts` load their data); add the
     game picker beside them and reuse that loading pattern.
+  - **Built (2026-12-15):** `components/pickers/game-picker.tsx`: `GamePickerDialog` (title, the chosen
+    games, a `limit`, `onPick` with the whole ordered list) and `pickedFromListItem`. Its games are
+    `AdminCollectionGame`, the shape collections and homepage sections list. `searchGames` in `catalogue.ts`
+    and `useGameSearch` in `catalogue.queries.ts` (`GET /games`, title order, 20 at a time, published only
+    unless drafts are included, no bin). It needs `games.view` and says so without it (screens.md).
+  - **Tests (passed):** Vitest `game-picker.test.tsx` (9): one request after typing stops; drafts and the
+    category filter; chosen games start ticked and new ones join at the end; unticking removes; at the limit
+    the other boxes are disabled with a message, a chosen one can still be unticked; Space ticks and Enter
+    on "Use these games" returns the list; no match and failed loads; no search without `games.view`;
+    `pickedFromListItem` visibility.
 
 ### Homepage
 
@@ -221,3 +231,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | Notes from P3-BE-06 on P3-AD-02 and P3-AD-03: the homepage routes, `section-types`, the shared settings schemas and the hand-picked list rules. |
 | 2026-12-15 | Step P3-AD-10 added (P3-BE-12): the player settings screen for the `registration` and `player` groups. |
 | 2026-12-15 | P3-AD-10 also shows `progressMaxBytes` (P3-BE-13, [BE-0023](../../backend/decisions/BE-0023-saved-progress-rules.md)). |
+| 2026-12-15 | **P3-AD-01 done:** the game picker dialog in `components/pickers/`. |

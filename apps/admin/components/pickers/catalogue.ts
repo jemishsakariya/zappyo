@@ -1,7 +1,9 @@
 import {
   AdminCategorySchema,
+  AdminGameListItemSchema,
   AdminTagSchema,
   type AdminCategory,
+  type AdminGameListItem,
   type AdminTag,
 } from '@zappyo/validation';
 import { z } from 'zod';
@@ -13,6 +15,40 @@ import { apiClient, type ListResult } from '@/services/api-client';
  * tags (the game editor's Basic tab first). `GET /categories` answers `categories.manage` or `games.view`;
  * `GET /tags` answers `tags.manage` or `games.edit`.
  */
+
+/** How many matching games the game picker shows at once. */
+export const SHOWN_GAME_MATCHES = 20;
+
+/** What the game picker searches by. */
+export type GameSearch = {
+  /** Part of the title, slug or game key; empty for every game. */
+  text: string;
+  /** Only games in this category (its id); every category when empty. */
+  categoryId: string;
+  /** Drafts and other unpublished games too; published games only when false. */
+  includeDrafts: boolean;
+};
+
+/**
+ * `GET /games` (`games.view`) for the game picker: games not in the bin, by title, one page of
+ * `SHOWN_GAME_MATCHES`.
+ */
+export function searchGames(
+  search: GameSearch,
+  signal?: AbortSignal,
+): Promise<ListResult<AdminGameListItem>> {
+  return apiClient.list('/games', AdminGameListItemSchema, {
+    query: {
+      ...(search.text === '' ? {} : { q: search.text }),
+      ...(search.categoryId === '' ? {} : { categoryId: search.categoryId }),
+      ...(search.includeDrafts ? {} : { status: 'PUBLISHED' }),
+      page: 1,
+      pageSize: SHOWN_GAME_MATCHES,
+      sort: 'title',
+    },
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
 
 /** How many matching tags the tag input shows at once. */
 export const SHOWN_TAG_MATCHES = 10;

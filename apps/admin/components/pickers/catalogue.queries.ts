@@ -1,15 +1,16 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import type { AdminCategory, AdminTag } from '@zappyo/validation';
+import type { AdminCategory, AdminGameListItem, AdminTag } from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
 
-import { readCategoryTree, searchTags } from './catalogue';
+import { readCategoryTree, searchGames, searchTags, type GameSearch } from './catalogue';
 
 /** Cache keys of the pickers' reads (kyp/adminpanel/conventions.md section 1). */
 export const pickerKeys = {
   all: ['pickers'] as const,
   categoryTree: () => [...pickerKeys.all, 'category-tree'] as const,
   tagSearch: (text: string) => [...pickerKeys.all, 'tag-search', text] as const,
+  gameSearch: (search: GameSearch) => [...pickerKeys.all, 'game-search', search] as const,
 };
 
 /** The category tree, for the category picker. */
@@ -26,5 +27,18 @@ export function useTagSearch(text: string): UseQueryResult<ListResult<AdminTag>>
     queryKey: pickerKeys.tagSearch(text),
     queryFn: ({ signal }) => searchTags(text, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The games matching the game picker's search; the last answer stays while the next loads. */
+export function useGameSearch(
+  search: GameSearch,
+  enabled = true,
+): UseQueryResult<ListResult<AdminGameListItem>> {
+  return useQuery({
+    queryKey: pickerKeys.gameSearch(search),
+    queryFn: ({ signal }) => searchGames(search, signal),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }

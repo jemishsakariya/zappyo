@@ -115,7 +115,8 @@ apps/admin/
 │   │                               P2-AD-03, with a too-small warning from image-size.ts, P2-AD-13);
 │   │                               category picker and tag input with their own calls
 │   │                               (category-picker.tsx, tag-input.tsx, catalogue.ts, P2-AD-12);
-│   │                               game and date-range pickers later
+│   │                               game picker (game-picker.tsx: GamePickerDialog, P3-AD-01);
+│   │                               date-range picker later
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),
 │   │                               the grip and the row; screens never import dnd-kit directly
