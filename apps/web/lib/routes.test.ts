@@ -10,6 +10,7 @@ describe('routes', () => {
     [routes.category('puzzle'), '/category/puzzle'],
     [routes.tag('retro'), '/tag/retro'],
     [routes.collection('best-of-2026'), '/collection/best-of-2026'],
+    [routes.collection('best-of-2026', { page: 2 }), '/collection/best-of-2026?page=2'],
     [routes.newGames(), '/new-games'],
     [routes.popularGames(), '/popular-games'],
     [routes.trendingGames(), '/trending-games'],

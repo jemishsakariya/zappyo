@@ -64,7 +64,8 @@ apps/web/
 │   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`),
 │   │                             media-image-loader.ts (the media variant for a width, FE-0023),
 │   │                             list-page-size.ts (24), category-page.ts (title, tagline, breadcrumb),
-│   │                             fixed-lists.ts (the all, new, popular and trending lists)
+│   │                             fixed-lists.ts (the all, new, popular and trending lists),
+│   │                             tag-and-collection-pages.ts (their hues and banner texts)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
@@ -126,6 +127,7 @@ apps/web/
 │   ├── home.spec.ts              The homepage on a layout of its own (P3-FE-04)
 │   ├── category.spec.ts          The category page on categories and 29 games of its own (P3-FE-06)
 │   ├── lists.spec.ts             /games, /new-games, /popular-games, /trending-games walked page by page
+│   ├── tag-collection.spec.ts    Tag and collection pages (P3-FE-08)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
@@ -317,10 +319,11 @@ Example: a page `/collection/{slug}` that lists the games of a collection.
 4. **Route helper.** Add `routes.collection(slug)` to `lib/routes.ts`.
 5. **Feature.** If the page needs new pieces, add them under `features/catalog/`. Reuse `ListBanner`,
    `GameGrid`, `Pagination`.
-6. **Page.** Create `app/(catalog)/collection/[slug]/page.tsx`. It reads `slug`, `page` and `sort`, calls
+6. **Page.** Create `app/(catalog)/collection/[slug]/page.tsx`. It reads `slug` and `page` (a collection keeps its own order), calls
    the services, returns `notFound()` when the collection does not exist, and renders the feature
    components. Add `generateMetadata` using the builders in `features/seo`.
-7. **States.** Add `loading.tsx` with skeletons. Make sure the empty state and error state exist.
+7. **States.** No route-level `loading.tsx` on a page that can 404 ([FE-0013](./decisions/FE-0013-real-404-before-streaming.md));
+   put a skeleton `Suspense` around a slow block instead. Make sure the empty state and error state exist.
 8. **SEO.** Add the page to the right child sitemap and add its JSON-LD.
 9. **Tests.** Write the tests the plan step lists.
 10. **Docs.** Add the route to [routing-and-rendering.md](./routing-and-rendering.md). Tick the plan step.

@@ -42,5 +42,12 @@ export {
   type SearchParams,
 } from './lib/list-query';
 export { FIXED_LISTS, type FixedList, type FixedListKey } from './lib/fixed-lists';
+export {
+  COLLECTION_HUE,
+  collectionTagline,
+  TAG_HUE,
+  tagTagline,
+  tagTitle,
+} from './lib/tag-and-collection-pages';
 export { LIST_PAGE_SIZE } from './lib/list-page-size';
 export { SORT_LABELS, sortOptions } from './lib/sort-options';

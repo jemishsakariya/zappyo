@@ -1,0 +1,84 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import type { JSX } from 'react';
+
+import { RichText } from '@/components/rich-text';
+import {
+  COLLECTION_HUE,
+  collectionTagline,
+  ContentPanel,
+  hasRichText,
+  ListPage,
+  parsePage,
+  type SearchParams,
+} from '@/features/catalog';
+import { robotsFor } from '@/lib/robots';
+import { routes } from '@/lib/routes';
+import { getCollectionPage } from '@/services/collections.service';
+
+type CollectionPageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<SearchParams>;
+};
+
+/** The basic title and description; Phase 4 adds the SEO settings' own. */
+export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
+  const answer = await getCollectionPage((await params).slug);
+  if (answer === null) {
+    return {};
+  }
+  return {
+    title: answer.data.title,
+    description: collectionTagline(answer.data.gamesCount),
+    robots: robotsFor({ index: answer.data.isIndexable, follow: true }),
+  };
+}
+
+/**
+ * A collection (P3-FE-08): its games in the admins' order, without a sort switch, and its description
+ * below when it has one. A draft or unknown collection, or a page past the last, is a 404.
+ */
+export default async function CollectionPage({
+  params,
+  searchParams,
+}: CollectionPageProps): Promise<JSX.Element> {
+  const { slug } = await params;
+  const currentPage = parsePage((await searchParams).page);
+  const answer = await getCollectionPage(slug, currentPage);
+  if (answer === null) {
+    notFound();
+  }
+  const collection = answer.data;
+
+  return (
+    <ListPage
+      breadcrumb={[{ label: 'Home', href: routes.home() }, { label: collection.title }]}
+      title={collection.title}
+      description={collectionTagline(collection.gamesCount)}
+      hue={COLLECTION_HUE}
+      games={collection.games}
+      pagination={{
+        currentPage,
+        totalPages: answer.meta.totalPages,
+        hrefForPage: (page) => routes.collection(slug, { page }),
+      }}
+      empty={{
+        title: 'This collection is empty for now',
+        description: 'Its games will be back soon. Browse the whole catalogue in the meantime.',
+      }}
+    >
+      {hasRichText(collection.descriptionHtml) ? (
+        <section aria-labelledby="collection-about">
+          <ContentPanel>
+            <div className="flex flex-col gap-3">
+              <h2 id="collection-about" className="text-title-intro">
+                About this collection
+              </h2>
+              <RichText html={collection.descriptionHtml} className="text-body text-mute" />
+            </div>
+          </ContentPanel>
+        </section>
+      ) : null}
+    </ListPage>
+  );
+}

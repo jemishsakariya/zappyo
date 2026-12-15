@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-07 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-08 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -254,7 +254,7 @@ owner's prototype.
     published games once each in the list's order, never its draft or hidden game; `/games`' "Newest" link
     sets `?sort=new` and reverses the order; a page past the last is a 404.
 
-- [ ] **P3-FE-08 — Tag and collection pages**
+- [x] **P3-FE-08 — Tag and collection pages**
   - **Do:** Build `/tag/{slug}` and `/collection/{slug}` (collection keeps the admin's order; no sort
     switch).
   - **Where:** `apps/web/app/(catalog)/tag/[slug]/`, `apps/web/app/(catalog)/collection/[slug]/`.
@@ -266,6 +266,21 @@ owner's prototype.
     answer with the collection (`title`, `descriptionHtml`, `coverUrl`, `coverAltText`, `isIndexable`,
     `gamesCount`) and `games`, one page of game tiles in the admins' order, with `meta` paging those games. A
     draft or deleted collection is `404` ([BE-0016](../../backend/decisions/BE-0016-collection-rules.md)).
+  - **Plan change (P3-FE-08, 2026-12-15):** tags and collections have no colour, so their banners use fixed
+    hues (tags 240, collections 290). A tag page is "{Name} Games" with the tag's description, or "Free
+    {name} games to play in your browser." without one, and has the sort switch. A collection page shows
+    "{n} games, picked by our team." in the banner and its rich description in an "About this collection"
+    panel below the games, only when it has words; `routes.collection` takes `?page=`.
+  - **Built (2026-12-15):** `app/(catalog)/tag/[slug]/page.tsx` and `app/(catalog)/collection/[slug]/page.tsx`
+    on `ListPage`; `features/catalog/lib/tag-and-collection-pages.ts` (hues and texts). The tests' catalog
+    helper also makes collections.
+  - **Tests (passed):** Vitest `tag/[slug]/page.test.tsx` (3: metadata follows `isIndexable`, sort and page
+    links, 404), `collection/[slug]/page.test.tsx` (4: metadata, the admins' order with no sort switch and
+    `?page=` links, the panel only with a description, 404), `tag-and-collection-pages.test.ts` (2) and a
+    `routes` case. Playwright `tag-collection.spec.ts` (4, Desktop Chromium): a tag lists only its
+    published games and "Newest" reverses them; a tag without games shows the empty state; a collection keeps
+    its configured order (not the games' own) and leaves out its draft game, with no sort switch; unknown
+    tags and collections, a draft collection and a page past the last are 404.
 
 ### Search
 
@@ -524,3 +539,4 @@ owner's prototype.
 | 2026-12-15 | P3-FE-06 built (ticked once CI draws its screenshots): the category page, its tag pills and About panel, the sidebar's "Categories" group and a linked category in the game page's breadcrumb. Screenshots hide the sidebar group, because other tests add categories. |
 | 2026-12-15 | **P3-FE-07 done:** `/games`, `/new-games`, `/popular-games` and `/trending-games` on one fixed-list page, with their own texts and hues for `/games` and `/trending-games`. |
 | 2026-12-15 | **P3-FE-04 and P3-FE-06 done:** CI drew the category screenshots and passed the homepage and shell ones. |
+| 2026-12-15 | **P3-FE-08 done:** tag and collection pages, with fixed banner hues and the collection's description below its games. |

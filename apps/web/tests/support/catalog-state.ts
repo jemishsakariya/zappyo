@@ -1,7 +1,7 @@
 /**
- * Test helpers for the list pages (P3-FE-06 to P3-FE-08). `createCatalog` writes categories, tags and
- * published HTML5 games straight to PostgreSQL, as admins saving them would; `removeCatalog` deletes all
- * of it. Slugs carry a random part, so runs never collide and no page of them is cached yet; names and
+ * Test helpers for the list pages (P3-FE-06 to P3-FE-08). `createCatalog` writes categories, tags,
+ * collections and HTML5 games straight to PostgreSQL, as admins saving them would; `removeCatalog`
+ * deletes all of it. Slugs carry a random part, so runs never collide and no page of them is cached yet; names and
  * titles are fixed, so screenshots stay the same from run to run.
  */
 import { randomBytes } from 'node:crypto';
@@ -30,6 +30,15 @@ export type GameSpec = {
   status?: 'PUBLISHED' | 'DRAFT' | 'HIDDEN';
 };
 
+export type CollectionSpec = {
+  title: string;
+  descriptionHtml?: string;
+  /** `PUBLISHED` unless set. */
+  status?: 'PUBLISHED' | 'DRAFT';
+  /** Indexes into the game specs, in the collection's order. */
+  games: readonly number[];
+};
+
 export type CatalogSpec = {
   categories: readonly CategorySpec[];
   tags?: readonly TagSpec[];
@@ -38,6 +47,7 @@ export type CatalogSpec = {
    * the one before, so "Newest" lists them the other way round.
    */
   games: readonly GameSpec[];
+  collections?: readonly CollectionSpec[];
 };
 
 export type CatalogItem = { id: string; slug: string; name: string };
@@ -47,6 +57,7 @@ export type Catalog = {
   categories: CatalogItem[];
   tags: CatalogItem[];
   games: CatalogItem[];
+  collections: CatalogItem[];
   buildIds: string[];
 };
 
@@ -63,6 +74,7 @@ export async function createCatalog(spec: CatalogSpec): Promise<Catalog> {
     categories: spec.categories.map((category) => item(category.name)),
     tags: (spec.tags ?? []).map((tag) => item(tag.name)),
     games: spec.games.map((game) => item(game.title)),
+    collections: (spec.collections ?? []).map((collection) => item(collection.title)),
     buildIds: spec.games.map(() => uuidV7()),
   };
   try {
@@ -164,13 +176,42 @@ async function insertCatalog(spec: CatalogSpec, catalog: Catalog): Promise<void>
         [buildId, record.id, total - index, game.status ?? 'PUBLISHED'],
       );
     }
+
+    for (const [index, collection] of (spec.collections ?? []).entries()) {
+      const record = catalog.collections[index];
+      const status = collection.status ?? 'PUBLISHED';
+      await client.query(
+        `insert into collections (id, slug, title, description_html, status, published_at, updated_at)
+         values ($1, $2, $3, $4, $5::content_status, $6, now())`,
+        [
+          record?.id,
+          record?.slug,
+          collection.title,
+          collection.descriptionHtml ?? '',
+          status,
+          status === 'PUBLISHED' ? new Date() : null,
+        ],
+      );
+      for (const [position, gameIndex] of collection.games.entries()) {
+        await client.query(
+          `insert into collection_games (collection_id, game_id, sort_order, updated_at)
+           values ($1, $2, $3, now())`,
+          [record?.id, catalog.games[gameIndex]?.id, position],
+        );
+      }
+    }
   });
 }
 
 /** Deletes everything `createCatalog` made. */
 export async function removeCatalog(catalog: Catalog): Promise<void> {
   const gameIds = catalog.games.map((game) => game.id);
+  const collectionIds = catalog.collections.map((collection) => collection.id);
   await withClient(async (client) => {
+    await client.query(`delete from collection_games where collection_id = any($1::uuid[])`, [
+      collectionIds,
+    ]);
+    await client.query(`delete from collections where id = any($1::uuid[])`, [collectionIds]);
     await client.query(
       `update games set active_build_id = null, status = 'DRAFT' where id = any($1::uuid[])`,
       [gameIds],

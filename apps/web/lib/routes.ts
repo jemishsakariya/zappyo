@@ -100,7 +100,8 @@ export const routes = {
     withListQuery(`/category/${segment(slug)}`, position),
   tag: (slug: string, position?: ListPosition): string =>
     withListQuery(`/tag/${segment(slug)}`, position),
-  collection: (slug: string): string => `/collection/${segment(slug)}`,
+  collection: (slug: string, position?: PagePosition): string =>
+    withListQuery(`/collection/${segment(slug)}`, position),
   newGames: (position?: PagePosition): string => withListQuery('/new-games', position),
   popularGames: (position?: PagePosition): string => withListQuery('/popular-games', position),
   trendingGames: (position?: PagePosition): string => withListQuery('/trending-games', position),
