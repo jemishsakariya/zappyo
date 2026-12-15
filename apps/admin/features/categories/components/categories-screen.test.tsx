@@ -104,6 +104,15 @@ describe('the categories tree: its states', () => {
     expect(within(rowOf('Shooter')).getByText('1 game')).toBeDefined();
   });
 
+  it('says where the order and the featured flag show on the website', async () => {
+    renderScreen();
+    expect(
+      await screen.findByText(
+        /the sidebar lists the visible top-level categories in this order\. Featured categories, in this order, fill the homepage’s Popular categories section/,
+      ),
+    ).toBeDefined();
+  });
+
   it('says when there are no categories', async () => {
     api.listCategories.mockResolvedValue([]);
     renderScreen();

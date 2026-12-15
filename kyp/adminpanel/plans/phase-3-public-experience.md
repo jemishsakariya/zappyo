@@ -209,6 +209,12 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Depends on:** Phase 2 categories.
   - **Done when:** the note exists and the end-to-end check below passes.
   - **Tests:** covered by P3-AD-09.
+  - **Checked (2026-12-15):** the website's sidebar lists the visible top-level categories in tree order
+    (`apps/web/features/navigation/lib/sidebar-categories.ts`); it does not read the featured flag. Featured
+    categories, in tree order, fill the `CATEGORIES` section ("Popular categories") and the `TRENDING`
+    section's chips (`homepage.public-service.ts`).
+  - **Built:** the note under the categories heading says exactly that. Its text is checked by
+    `categories-screen.test.tsx` (13 pass); the step is ticked when the P3-AD-09 scenario passes.
 
 ### Links to the public site
 

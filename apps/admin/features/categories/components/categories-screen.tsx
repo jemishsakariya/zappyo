@@ -18,6 +18,10 @@ import { routes } from '@/lib/routes';
 import { useCategoryTree, useMoveCategory, useUpdateCategory } from '../api/categories.queries';
 
 import { CategoryRow } from './category-row';
+
+/** Where the order and the featured flag show on the website (P3-AD-07). */
+const CATEGORY_PLACES_NOTE =
+  'On the website, the sidebar lists the visible top-level categories in this order. Featured categories, in this order, fill the homepage’s Popular categories section and the category chips under Trending.';
 import { DeleteCategoryDialog, type CategoryDialogProps } from './delete-category-dialog';
 import { MergeCategoryDialog } from './merge-category-dialog';
 
@@ -117,6 +121,7 @@ export function CategoriesScreen(): JSX.Element {
         description="Drag a category, or use its menu, to change the order and to nest it under another (up to three levels). Each move saves at once."
         actions={<NewCategoryLink />}
       />
+      <p className="text-body-sm text-mute">{CATEGORY_PLACES_NOTE}</p>
       {tree.isPending ? <CategoryTreeSkeleton /> : null}
       {tree.isError ? (
         <LoadErrorState
