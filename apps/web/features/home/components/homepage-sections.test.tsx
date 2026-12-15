@@ -6,12 +6,13 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 
 import { HomepageSections } from './homepage-sections';
 
-vi.mock('@/lib/config', () => ({
-  getConfig: () => ({
-    webOrigin: 'https://zappyo.test',
-    mediaOrigin: 'https://assets.zappyo.test',
-  }),
+const config = vi.hoisted(() => ({
+  webOrigin: 'https://zappyo.test',
+  mediaOrigin: 'https://assets.zappyo.test',
+  adPlaceholders: false,
 }));
+
+vi.mock('@/lib/config', () => ({ getConfig: () => config }));
 
 const GAMES = [gameSummary({ slug: 'a', title: 'A' }), gameSummary({ slug: 'b', title: 'B' })];
 
@@ -96,7 +97,7 @@ describe('HomepageSections', () => {
     expect(screen.getByRole('heading', { name: 'Winter games' })).toBeDefined();
   });
 
-  it('draws nothing for a visitor without favorites, nor yet for recently played and ad slots', () => {
+  it('draws nothing for a visitor without favorites or plays, nor for an ad slot without placeholders', () => {
     const { container } = render(
       <HomepageSections
         sections={[
@@ -107,6 +108,14 @@ describe('HomepageSections', () => {
       />,
     );
     expect(container.textContent).toBe('');
+  });
+
+  it('draws the ad slot of the section’s placement when placeholders are on', () => {
+    config.adPlaceholders = true;
+    renderOne({ key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' });
+    expect(screen.getByText('Advertisement')).toBeDefined();
+    expect(screen.getByText('home_leaderboard · 728×90')).toBeDefined();
+    config.adPlaceholders = false;
   });
 
   it('cleans the intro text before drawing it', () => {

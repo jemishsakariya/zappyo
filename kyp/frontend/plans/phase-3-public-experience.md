@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-13 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-14 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -517,7 +517,7 @@ owner's prototype.
     surviving a reload, with the count moving from 11 to 12 and back; no count below the minimum; Share
     copies the page's address and says "Link copied".
 
-- [ ] **P3-FE-14 — Ad slot placeholders**
+- [x] **P3-FE-14 — Ad slot placeholders**
   - **Do:** Build the first version of `AdSlot`: label, reserved size per device from a static seed of the
     four prototype placements, the dashed development placeholder, nothing in production. Place it on
     home, list and game pages at the prototype positions.
@@ -526,6 +526,27 @@ owner's prototype.
   - **Done when:** layouts already reserve the right space, so Phase 5 changes no layout.
   - **Tests:** component — size per placement and device; renders nothing when disabled. Playwright —
     layout shift on home and game page is under 0.1.
+  - **Plan change (2026-12-15):** the server cannot see the device, so the reserved size is CSS per
+    breakpoint (phone below `tablet`, 640px), and "development" is the flag `WEB_SHOW_AD_PLACEHOLDERS` (the
+    browser tests run a production build) ([FE-0024](../decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md)).
+    The homepage's slot is the admin's `AD_SLOT` section (`placementKey`, seeded as `home_leaderboard`
+    between "Trending now" and "New this week"), so it moves with the layout.
+  - **Built:** `features/ads/`: `lib/placements.ts` (`home_leaderboard` 728×90 / phone 320×100,
+    `category_infeed` 970×90 / 300×250, `game_below_player` 728×90 / 320×100, `game_sidebar` 300×250 at
+    the column's width, at most 260px high; the box classes of each), `AdSlotBox` ("ADVERTISEMENT" 6px above
+    a dashed, striped box with the name and the size for the device), `AdSlot` (server: the box when
+    `WEB_SHOW_AD_PLACEHOLDERS` is on, nothing at all otherwise or for an unknown name). The utility
+    `ad-placeholder` in `@zappyo/ui`. Placed: the homepage's `AD_SLOT` sections, `category_infeed` under
+    the grid of every list page (category, tag, collection, search and the fixed lists, only from seven
+    games), `game_below_player` under the player and `game_sidebar` at the top of the game page's side
+    column. `WEB_SHOW_AD_PLACEHOLDERS` is in `.env.example` and the Playwright website server.
+  - **Tests (passed):** Vitest `placements.test.ts` (3: the four sizes per device; the box classes; names
+    only from the seed), `ad-slot.test.tsx` (4: label, name and size per device; the sidebar fills its
+    column; nothing when off; nothing for an unknown name), `homepage-sections.test.tsx` (the `AD_SLOT`
+    section draws its placement), `config.test.ts`. Playwright `ad-slots.spec.ts` (2, Desktop and Phone
+    Chromium): the game page's two boxes have their size for the device; cumulative layout shift under 0.1
+    on the game page and the homepage. `home.spec.ts`: the slot sits between "Trending now" and "New this
+    week". The homepage and category screenshots now include the placeholder (new baselines drawn by CI).
 
 ### Player accounts
 
@@ -677,3 +698,4 @@ owner's prototype.
 | 2026-12-15 | Fix: `/favorites` (P3-FE-10) read the configuration when its module loaded, which broke the Docker image build (no environment at build time). It and `/recently-played` now use `generateMetadata()`, with tests; the rule is in [conventions](../conventions.md). |
 | 2026-12-15 | **P3-FE-12 done:** the full game page: info panel with every block the game has, "More like this", "Popular right now" and the two columns; indexed with its canonical address. Report a problem stays with Phase 6. |
 | 2026-12-15 | **P3-FE-13 done:** the action bar's votes (read in the browser, shown at once, put back on error, a toast on a refused or rate-limited vote), the favorite heart and Share (share sheet or copied link), and the "by {developer}" line. |
+| 2026-12-15 | **P3-FE-14 done:** ad slot placeholders with the reserved size of the four prototype placements, per device by CSS, on the home, list and game pages, only when `WEB_SHOW_AD_PLACEHOLDERS` is on (FE-0024). |

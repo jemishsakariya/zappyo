@@ -143,3 +143,9 @@
 @utility bg-tint {
   background-color: oklch(0.74 0.15 var(--hue) / 0.2);
 }
+
+/* The development placeholder of an ad slot (section 7, `AdSlot`): dashed, with thin diagonal stripes. */
+@utility ad-placeholder {
+  border: 1.5px dashed var(--line);
+  background: repeating-linear-gradient(135deg, transparent 0 8px, var(--surf2) 8px 9px);
+}

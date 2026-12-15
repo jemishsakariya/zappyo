@@ -35,6 +35,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0021](./FE-0021-admin-preview-source-and-debug-log.md) | The admin preview: the API's address checked by the player, a new address from the next frame, and a debug log in the package | Accepted |
 | [FE-0022](./FE-0022-wait-for-a-late-sdk-hello-after-load.md) | After the frame's `load`, wait half a second for a late SDK hello | Accepted |
 | [FE-0023](./FE-0023-game-images-pick-their-media-variant.md) | Game images pick their media variant with a `next/image` loader | Accepted |
+| [FE-0024](./FE-0024-ad-slot-placeholders-and-reserved-sizes.md) | Ad slots reserve their size with CSS and show placeholders only when asked | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

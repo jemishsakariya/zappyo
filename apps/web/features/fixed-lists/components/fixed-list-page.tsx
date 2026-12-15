@@ -10,6 +10,7 @@ import {
   type FixedListKey,
   type SearchParams,
 } from '@/features/catalog';
+import { AdSlot } from '@/features/ads';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
@@ -51,6 +52,7 @@ export async function FixedListPage({
 
   return (
     <ListPage
+      adSlot={<AdSlot placement="category_infeed" />}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: definition.title }]}
       title={definition.title}
       description={definition.description}

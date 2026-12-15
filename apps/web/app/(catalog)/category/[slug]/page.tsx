@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import type { PublicCategory } from '@zappyo/validation';
 
+import { AdSlot } from '@/features/ads';
 import { RichText } from '@/components/rich-text';
 import {
   CATEGORY_TAG_PILLS,
@@ -65,6 +66,7 @@ export default async function CategoryPage({
 
   return (
     <ListPage
+      adSlot={<AdSlot placement="category_infeed" />}
       markerFor={favoriteMarkerFor}
       breadcrumb={categoryBreadcrumb(category)}
       title={categoryTitle(category.name)}

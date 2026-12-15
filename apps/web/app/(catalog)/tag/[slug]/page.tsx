@@ -11,6 +11,7 @@ import {
   tagTitle,
   type SearchParams,
 } from '@/features/catalog';
+import { AdSlot } from '@/features/ads';
 import { favoriteMarkerFor } from '@/features/favorites';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
@@ -58,6 +59,7 @@ export default async function TagPage({
 
   return (
     <ListPage
+      adSlot={<AdSlot placement="category_infeed" />}
       markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: `# ${tag.name}` }]}
       title={tagTitle(tag.name)}

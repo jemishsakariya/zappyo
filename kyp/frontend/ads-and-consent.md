@@ -5,7 +5,10 @@ Advertising is a core business feature, so it is built as a system, not as scrip
 
 > **Status:** target design. Built in Phase 5
 > ([plans/phase-5-advertising.md](./plans/phase-5-advertising.md)). `AdSlot` placeholders with reserved
-> sizes exist from Phase 3 so the layout is right from the start.
+> sizes exist from Phase 3 so the layout is right from the start: `apps/web/features/ads/`, the four
+> placements below as a static seed, drawn only when `WEB_SHOW_AD_PLACEHOLDERS=true` (development and tests;
+> production draws no slot yet), with sizes per device set by CSS
+> ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md)).
 >
 > **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
 > a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
@@ -77,7 +80,7 @@ Every display ad on the site goes through one component.
 
 | Behaviour | Rule |
 |---|---|
-| **Reserved size** | The slot renders a box with the placement's size for the current device class before any script runs. The size is known on the server, so CLS stays at zero. |
+| **Reserved size** | The slot renders a box with the placement's size for the current device class before any script runs. The size is in the server's HTML as CSS for each breakpoint ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md)), so CLS stays at zero. |
 | **Label** | "ADVERTISEMENT" above the box, in the `label-mono-xs` style from [ui-ux-design-system.md](./ui-ux-design-system.md). |
 | **Lazy** | The provider is asked for an ad only when the slot is near the viewport. |
 | **Consent** | Nothing loads until the consent state allows it (section 6). |

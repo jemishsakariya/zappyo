@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 
+import { AdSlot } from '@/features/ads';
 import { RichText } from '@/components/rich-text';
 import {
   COLLECTION_HUE,
@@ -53,6 +54,7 @@ export default async function CollectionPage({
 
   return (
     <ListPage
+      adSlot={<AdSlot placement="category_infeed" />}
       markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: collection.title }]}
       title={collection.title}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { JSX } from 'react';
 
 import { RichText } from '@/components/rich-text';
+import { AdSlot } from '@/features/ads';
 import {
   CategoryCard,
   ContentPanel,
@@ -252,9 +253,8 @@ function HomepageSection({ section }: { section: PublicHomepageSection }): JSX.E
           limit={section.limit}
         />
       );
-    // Ad slots are drawn by P3-FE-14.
     case 'AD_SLOT':
-      return null;
+      return <AdSlot placement={section.placementKey} />;
   }
 }
 

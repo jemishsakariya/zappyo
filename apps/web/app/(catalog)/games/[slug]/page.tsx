@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 
 import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
 
+import { AdSlot } from '@/features/ads';
 import {
   GameActions,
   GameInfoPanel,
@@ -103,9 +104,11 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
             developer={game.developerName}
             actions={<GameActions slug={game.slug} title={game.title} />}
           />
+          <AdSlot placement="game_below_player" />
           <GameInfoPanel game={game} now={new Date()} />
         </div>
         <aside aria-label="More games" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+          <AdSlot placement="game_sidebar" />
           <RelatedPanel games={related} />
         </aside>
       </div>

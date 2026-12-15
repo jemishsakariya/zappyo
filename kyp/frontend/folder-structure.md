@@ -92,7 +92,9 @@ apps/web/
 │   │                             menus (DEFAULT_NAVIGATION until Phase 4), sidebar storage, brand from
 │   │                             settings, sidebar-categories.ts (the top-level categories, loaded in the layout)
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
-│   ├── ads/                      AdSlot wiring, consent gate (uses packages/ad-providers)
+│   ├── ads/                      AdSlot (server: placeholder or nothing, FE-0024) and AdSlotBox; lib:
+│   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14).
+│   │                             Phase 5 adds the provider fill and consent gate (packages/ad-providers)
 │   ├── consent/                  Consent tool integration
 │   ├── cms/                      CMS page and rich text rendering
 │   ├── blog/                     Blog list, post, table of contents
@@ -149,6 +151,7 @@ apps/web/
 │   ├── recently-played.spec.ts   A real game played joins /recently-played after Play only (P3-FE-11)
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
+│   ├── ad-slots.spec.ts          Each ad placement's size per device, and no layout shift (P3-FE-14)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);

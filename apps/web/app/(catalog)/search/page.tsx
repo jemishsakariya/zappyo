@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
 
+import { AdSlot } from '@/features/ads';
 import { ListPage, parsePage, type SearchParams } from '@/features/catalog';
 import { SearchBox } from '@/features/navigation';
 import { searchResultsCount, SEARCH_HUE } from '@/features/search';
@@ -36,6 +37,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps): Pro
 
   return (
     <ListPage
+      adSlot={<AdSlot placement="category_infeed" />}
       markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: 'Search' }]}
       title={`Results for “${text}”`}

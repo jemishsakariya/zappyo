@@ -34,6 +34,11 @@ const EnvironmentSchema = z.object({
   /** Turns on the component gallery at /internal/gallery. Development and browser tests only. */
   WEB_ENABLE_GALLERY: BooleanText,
   /**
+   * Draws the dashed ad placeholders with their reserved size (P3-FE-14). Development and browser tests
+   * only: until real ads come (Phase 5), production draws no ad slot at all.
+   */
+  WEB_SHOW_AD_PLACEHOLDERS: BooleanText,
+  /**
    * How long the trusted external domains (the CSP `frame-src` for external games) are used before the API
    * is asked again. Five minutes, the API's own cache time; the end-to-end tests make it short.
    */
@@ -56,6 +61,8 @@ export interface WebConfig {
   readonly apiWebsiteSecret: string | null;
   readonly allowIndexing: boolean;
   readonly galleryEnabled: boolean;
+  /** Whether ad slots draw their development placeholder; when off, no ad slot is drawn. */
+  readonly adPlaceholders: boolean;
   /** How long the trusted external domains are cached, in milliseconds. */
   readonly trustedDomainsMaxAgeMs: number;
   /** Scheme, host and port of the media host, e.g. `https://media.zappyo.games`. */
@@ -93,6 +100,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     apiWebsiteSecret: env.API_WEBSITE_SECRET ?? null,
     allowIndexing: env.WEB_ALLOW_INDEXING,
     galleryEnabled: env.WEB_ENABLE_GALLERY,
+    adPlaceholders: env.WEB_SHOW_AD_PLACEHOLDERS,
     trustedDomainsMaxAgeMs: env.WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS * 1000,
     mediaOrigin: new URL(env.STORAGE_MEDIA_PUBLIC_BASE_URL).origin,
     gameDomain: env.GAME_DOMAIN,
