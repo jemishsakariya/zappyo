@@ -464,6 +464,7 @@ describe('GET /v1/homepage', () => {
           clock: systemClock,
           repository: createPublicGamesRepository(),
           cache: NO_CACHE,
+          readRatingMinimum: () => Promise.resolve(10),
         }),
         publicCategories: createPublicCategoriesService({
           database: counting.client,

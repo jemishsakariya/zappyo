@@ -88,6 +88,7 @@ kyp/frontend/
 | What the website must never touch | The database and the storage. All data comes through the API. |
 | Where a game runs | `https://{gameKey}.<GAME_DOMAIN>/{buildId}/<entryPoint>` inside a sandboxed iframe |
 | Player session cookie | `__Host-zappyo_session` (HTTP-only; JavaScript cannot read it) |
+| Anonymous votes | The API's `__Host-zappyo_voter` cookie (HTTP-only), set with a visitor's first vote |
 | Anonymous favorites and recently played | `localStorage` on the visitor's device |
 | Brand | **Zappyo**. The prototype's "freeonlinegames / fog" is a placeholder. |
 

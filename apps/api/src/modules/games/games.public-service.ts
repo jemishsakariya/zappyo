@@ -33,6 +33,8 @@ export interface PublicGamesDependencies {
   clock: Clock;
   repository: PublicGamesRepository;
   cache: Pick<Cache, 'getOrLoad'>;
+  /** The fewest votes a shown rating needs (settings group `player`, decision BE-0022). */
+  readRatingMinimum: () => Promise<number>;
 }
 
 const GamePageSchema = z.object({
@@ -63,18 +65,21 @@ export function createPublicGamesService({
   clock,
   repository,
   cache,
+  readRatingMinimum,
 }: PublicGamesDependencies): PublicGamesService {
-  function summariesOf(rows: readonly PublicGameSummaryRow[]): PublicGameSummary[] {
+  async function summariesOf(rows: readonly PublicGameSummaryRow[]): Promise<PublicGameSummary[]> {
     const now = clock.now();
+    const ratingMinimum = await readRatingMinimum();
     return rows.flatMap((row) => {
-      const summary = toPublicGameSummary(row, publicUrls, now);
+      const summary = toPublicGameSummary(row, publicUrls, now, ratingMinimum);
       return summary === null ? [] : [summary];
     });
   }
 
   async function requireGame(slug: string): Promise<PublicGame> {
     const row = await repository.findPublishedBySlug(database, slug);
-    const game = row === null ? null : toPublicGame(row, publicUrls, clock.now());
+    const game =
+      row === null ? null : toPublicGame(row, publicUrls, clock.now(), await readRatingMinimum());
     if (game === null) {
       throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
     }
@@ -94,7 +99,7 @@ export function createPublicGamesService({
       take: pageSize,
     });
     return {
-      data: summariesOf(rows),
+      data: await summariesOf(rows),
       meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
     };
   }
@@ -137,9 +142,10 @@ export function createPublicGamesService({
 
     async summariesById(ids) {
       const now = clock.now();
+      const ratingMinimum = await readRatingMinimum();
       const result = new Map<string, PublicGameSummary>();
       for (const row of await repository.findSummariesByIds(database, ids)) {
-        const summary = toPublicGameSummary(row, publicUrls, now);
+        const summary = toPublicGameSummary(row, publicUrls, now, ratingMinimum);
         if (summary !== null) {
           result.set(row.id, summary);
         }

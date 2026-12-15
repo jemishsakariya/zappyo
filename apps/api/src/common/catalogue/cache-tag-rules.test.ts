@@ -185,6 +185,7 @@ describe('the other modules', () => {
 
   it('a homepage change refreshes the homepage; a settings change the settings', () => {
     expect(tagsForHomepageChange()).toEqual(['home']);
-    expect(tagsForSettingsChange()).toEqual(['settings']);
+    expect(tagsForSettingsChange('general')).toEqual(['settings']);
+    expect(tagsForSettingsChange('player')).toEqual(['settings', 'games', 'home']);
   });
 });

@@ -171,6 +171,9 @@ Rules:
 
 - The player session cookie is `__Host-zappyo_session`: HTTP-only, Secure, SameSite=Lax, set by the API.
   **JavaScript cannot read it and must never try.**
+- An anonymous visitor's vote is kept by the API's `__Host-zappyo_voter` cookie (HTTP-only, set only when
+  they press Like or Dislike; [BE-0022](../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
+  The website does not read or copy it.
 - The website never stores a session id, token or password in `localStorage`, `sessionStorage` or a
   readable cookie.
 - The browser calls the API at same-origin `/api/*`, so the cookie is sent automatically and no cross-origin

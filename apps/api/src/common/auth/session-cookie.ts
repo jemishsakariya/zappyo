@@ -20,6 +20,15 @@ export function playerSessionCookie(secure: boolean): SessionCookie {
   return { name: secure ? '__Host-zappyo_session' : 'zappyo_session', secure };
 }
 
+/**
+ * The anonymous voter of game ratings (decision BE-0022): not a session, but a random token of the same
+ * shape, set only when a visitor without an account votes. Kept for 400 days, the longest browsers allow.
+ */
+export function ratingVoterCookie(secure: boolean): SessionCookie {
+  return { name: secure ? '__Host-zappyo_voter' : 'zappyo_voter', secure };
+}
+export const RATING_VOTER_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+
 /** Session tokens are 32 random bytes in base64url: exactly 43 characters. */
 const TOKEN_PATTERN = /^[\w-]{43}$/;
 

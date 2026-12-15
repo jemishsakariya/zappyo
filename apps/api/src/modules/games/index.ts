@@ -38,6 +38,8 @@ export interface GamesModuleDependencies {
   internalSecret: string;
   /** The trusted external domains setting (settings group `games`). */
   readTrustedDomains: () => Promise<readonly string[]>;
+  /** The fewest votes a shown rating needs (settings group `player`). */
+  readRatingMinimum: () => Promise<number>;
   /** The website's origin, which an external game page must let frame it. */
   webOrigin: string;
   /** Tests only: how the external URL check connects. */
@@ -50,8 +52,14 @@ export interface GamesModule {
 }
 
 export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencies): GamesModule {
-  const { internalSecret, readTrustedDomains, webOrigin, externalFetch, ...serviceDependencies } =
-    dependencies;
+  const {
+    internalSecret,
+    readTrustedDomains,
+    readRatingMinimum,
+    webOrigin,
+    externalFetch,
+    ...serviceDependencies
+  } = dependencies;
   const repository = createGamesRepository();
   const service = createGamesService({ ...serviceDependencies, repository });
   const externalSource = createExternalSourceService({
@@ -80,6 +88,7 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     clock: dependencies.clock,
     repository: createPublicGamesRepository(),
     cache: dependencies.cache,
+    readRatingMinimum,
   });
   registerPublicGamesRoutes(app, { service: publicGames });
   return { publicGames };

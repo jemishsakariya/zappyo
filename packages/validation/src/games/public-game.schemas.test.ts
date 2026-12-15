@@ -73,6 +73,7 @@ describe('the public game contract', () => {
       contentUpdatedAt: null,
       badge: 'NEW',
       playsCount: 0,
+      rating: { likes: 12, dislikes: 3, likePercent: 80 },
       play: HOSTED,
     };
     expect(PublicGameSchema.parse(game)).toEqual(game);
@@ -156,6 +157,7 @@ describe('the public game lists', () => {
       primaryCategory: null,
       badge: null,
       playsCount: 0,
+      rating: null,
       supportedDevices: ['DESKTOP'],
       publishedAt: '2026-12-10T10:00:00.000Z',
     };

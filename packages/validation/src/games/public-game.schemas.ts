@@ -18,6 +18,7 @@ import {
   GameTypeSchema,
   SupportedDeviceSchema,
 } from './game-enums.js';
+import { RatingSummarySchema } from '../player-library/ratings.schemas.js';
 import { GameControlSchema } from './games.schemas.js';
 import {
   AspectRatioSchema,
@@ -135,6 +136,11 @@ export const PublicGameSummarySchema = z.object({
   badge: GameBadgeSchema.nullable(),
   /** Counted plays; `0` until plays are counted (Phase 7), and the website shows no count then. */
   playsCount: z.number().int().min(0),
+  /**
+   * Likes and dislikes, or `null` below the minimum number of votes (decision BE-0022). An answer cached
+   * before this field existed (the website's data cache) reads as no rating.
+   */
+  rating: RatingSummarySchema.nullable().default(null),
   supportedDevices: z.array(SupportedDeviceSchema),
   publishedAt: z.iso.datetime(),
 });
@@ -184,6 +190,8 @@ export const PublicGameSchema = z.object({
   contentUpdatedAt: z.iso.datetime().nullable(),
   badge: GameBadgeSchema.nullable(),
   playsCount: z.number().int().min(0),
+  /** As on a tile (decision BE-0022); the rating buttons read the live answer of `…/rating`. */
+  rating: RatingSummarySchema.nullable().default(null),
   play: GamePlaySchema,
 });
 

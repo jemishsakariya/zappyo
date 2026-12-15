@@ -1,9 +1,11 @@
 /**
  * The player-library module: favorites and recently played (kyp/backend/api-design.md, player-library;
- * decision BE-0021). Ratings and saved progress join it in P3-BE-12 and P3-BE-13.
+ * decision BE-0021) and game ratings (decision BE-0022). Saved progress joins it in P3-BE-13.
  */
 import type { DatabaseClient } from '@zappyo/database';
 
+import type { SessionCookie } from '../../common/auth/session-cookie.js';
+import type { VoterHasher } from '../../common/crypto/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { PublicGamesService } from '../games/games.public-service.js';
@@ -13,16 +15,31 @@ import { createLibraryGamesRepository } from './library.repository.js';
 import { registerPlayerLibraryRoutes } from './player-library.routes.js';
 import { createRecentlyPlayedRepository } from './recently-played.repository.js';
 import { createRecentlyPlayedService } from './recently-played.service.js';
+import { createRatingsRepository } from './ratings.repository.js';
+import { registerRatingsRoutes } from './ratings.routes.js';
+import { createRatingsService } from './ratings.service.js';
 
 export interface PlayerLibraryModuleDependencies {
   database: DatabaseClient;
   publicGames: Pick<PublicGamesService, 'summariesByIds' | 'summariesById'>;
   clock: Clock;
+  /** The fewest votes a shown rating needs (settings group `player`). */
+  readRatingMinimum: () => Promise<number>;
+  /** The anonymous voter cookie and its keyed hash (decision BE-0022). */
+  voterCookie: SessionCookie;
+  hashVoter: VoterHasher;
 }
 
 export function playerLibraryModule(
   app: ZappyoApp,
-  { database, publicGames, clock }: PlayerLibraryModuleDependencies,
+  {
+    database,
+    publicGames,
+    clock,
+    readRatingMinimum,
+    voterCookie,
+    hashVoter,
+  }: PlayerLibraryModuleDependencies,
 ): void {
   const games = createLibraryGamesRepository(database);
   registerPlayerLibraryRoutes(app, {
@@ -38,5 +55,14 @@ export function playerLibraryModule(
       publicGames,
       clock,
     }),
+  });
+  registerRatingsRoutes(app, {
+    ratings: createRatingsService({
+      repository: createRatingsRepository(database),
+      games,
+      readRatingMinimum,
+    }),
+    voterCookie,
+    hashVoter,
   });
 }

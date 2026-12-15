@@ -13,6 +13,7 @@ import {
   RuntimeParametersSchema,
   SdkCapabilitySchema,
   SupportedDeviceSchema,
+  ratingSummaryOf,
   type GameBadge,
   type GamePlay,
   type PublicCategoryRef,
@@ -86,11 +87,16 @@ function devicesOf(supportedDevices: readonly string[], isDesktopOnly: boolean):
   return isDesktopOnly ? devices.filter((device) => device === 'DESKTOP') : devices;
 }
 
-/** What a tile or card shows of a public game. */
+/**
+ * What a tile or card shows of a public game.
+ *
+ * @param ratingMinimumVotes Below this many votes the rating is `null` (settings group `player`, BE-0022).
+ */
 export function toPublicGameSummary(
   row: PublicGameSummaryRow,
   publicUrls: Urls,
   now: Date,
+  ratingMinimumVotes: number,
 ): PublicGameSummary | null {
   if (row.publishedAt === null) {
     return null;
@@ -104,6 +110,7 @@ export function toPublicGameSummary(
     primaryCategory: categoryRefOf(row.primaryCategory),
     badge: badgeOf(row.publishedAt, now),
     playsCount: Number(row.playsCount),
+    rating: ratingSummaryOf(Number(row.likesCount), Number(row.dislikesCount), ratingMinimumVotes),
     supportedDevices: devicesOf(row.supportedDevices, row.runtimeConfig?.isDesktopOnly ?? false),
     publishedAt: row.publishedAt.toISOString(),
   };
@@ -150,7 +157,12 @@ export function toGamePlay(row: PublicGameRow): GamePlay | null {
 }
 
 /** The public game page, or `null` when it has nothing to play. */
-export function toPublicGame(row: PublicGameRow, publicUrls: Urls, now: Date): PublicGame | null {
+export function toPublicGame(
+  row: PublicGameRow,
+  publicUrls: Urls,
+  now: Date,
+  ratingMinimumVotes: number,
+): PublicGame | null {
   const play = toGamePlay(row);
   if (play === null || row.publishedAt === null) {
     return null;
@@ -190,6 +202,7 @@ export function toPublicGame(row: PublicGameRow, publicUrls: Urls, now: Date): P
     contentUpdatedAt: row.contentUpdatedAt === null ? null : row.contentUpdatedAt.toISOString(),
     badge: badgeOf(row.publishedAt, now),
     playsCount: Number(row.playsCount),
+    rating: ratingSummaryOf(Number(row.likesCount), Number(row.dislikesCount), ratingMinimumVotes),
     play,
   };
 }

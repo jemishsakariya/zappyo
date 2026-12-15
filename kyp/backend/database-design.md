@@ -207,7 +207,7 @@ Counts within one category (the tag pills) are counted live instead.
 |---|---|---|---|
 | `game_favorites` | `player_user_id`, `game_id`, `created_at` | Composite PK; index `(player_user_id, created_at DESC)` | 3 |
 | `game_play_history` | `player_user_id`, `game_id`, `last_played_at`, `play_count` | Composite PK; index `(player_user_id, last_played_at DESC)` | 3 |
-| `game_ratings` | `game_id`, `player_user_id` (nullable), `visitor_hash` (nullable), `value` (`1` or `-1`) | Unique `(game_id, player_user_id)`; unique `(game_id, visitor_hash)`; check that exactly one of the two voter columns is set | 3 |
+| `game_ratings` | `game_id`, `player_user_id` (nullable), `visitor_hash` (nullable: the keyed hash of the anonymous voter cookie, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)), `value` (`1` or `-1`) | Unique `(game_id, player_user_id)`; unique `(game_id, visitor_hash)`; check that exactly one of the two voter columns is set | 3 |
 | `game_progress` | `player_user_id`, `game_id`, `data` (jsonb), `size_bytes`, `saved_at` | Composite PK | 3 |
 | `game_reports` | `game_id`, `reason` (`NOT_LOADING`, `BROKEN_CONTROLS`, `INAPPROPRIATE`, `COPYRIGHT`, `MISLEADING`, `ADVERTISING`, `OTHER`), `message`, `reporter_email`, `status` (`NEW`, `IN_PROGRESS`, `RESOLVED`, `DISMISSED`), `priority`, `internal_notes` (jsonb), `resolution`, `resolved_by_admin_id`, `resolved_at`, `ip_hash`, `user_agent` | Index `(status, created_at DESC)`; index `game_id` | 6 |
 | `contact_submissions` | `name`, `email`, `subject`, `message`, `inquiry_type`, `status`, `priority`, `internal_notes` (jsonb), `resolution`, `handled_by_admin_id`, `ip_hash` | Index `(status, created_at DESC)` | 6 |

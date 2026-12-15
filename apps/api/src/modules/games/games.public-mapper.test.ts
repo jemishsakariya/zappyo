@@ -56,6 +56,8 @@ function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
     publishedAt: PUBLISHED_AT,
     contentUpdatedAt: null,
     playsCount: 1234n,
+    likesCount: 30n,
+    dislikesCount: 10n,
     primaryCategory: RACING,
     categories: [
       { category: { ...RACING, slug: 'arcade', name: 'Arcade', colorHue: null } },
@@ -99,6 +101,8 @@ function summaryRow(change: Partial<PublicGameSummaryRow> = {}): PublicGameSumma
     shortDescription: 'Race cars.',
     supportedDevices: ['DESKTOP', 'PHONE', 'WATCH'],
     playsCount: 0n,
+    likesCount: 0n,
+    dislikesCount: 0n,
     publishedAt: PUBLISHED_AT,
     primaryCategory: RACING,
     runtimeConfig: null,
@@ -157,7 +161,7 @@ const INTERNAL_FIELDS = [
 
 describe('the public game mapper', () => {
   it('gives a hosted game with its images, category and everything the player needs', () => {
-    const game = toPublicGame(row(), publicUrls, NOW);
+    const game = toPublicGame(row(), publicUrls, NOW, 10);
     expect(game).toEqual({
       slug: 'car-racing',
       title: 'Car Racing',
@@ -194,6 +198,7 @@ describe('the public game mapper', () => {
       contentUpdatedAt: null,
       badge: null,
       playsCount: 1234,
+      rating: { likes: 30, dislikes: 10, likePercent: 75 },
       play: {
         gameKey: 'g7k2m9xq4',
         engine: 'PHASER',
@@ -220,15 +225,15 @@ describe('the public game mapper', () => {
 
   it('never gives an internal field', () => {
     const keys = new Set([
-      ...keysOf(toPublicGame(row(), publicUrls, NOW)),
-      ...keysOf(toPublicGameSummary(summaryRow(), publicUrls, NOW)),
+      ...keysOf(toPublicGame(row(), publicUrls, NOW, 10)),
+      ...keysOf(toPublicGameSummary(summaryRow(), publicUrls, NOW, 10)),
     ]);
     expect(INTERNAL_FIELDS.filter((field) => keys.has(field))).toEqual([]);
   });
 
   it('gives the controls when every line is valid, and none otherwise', () => {
     const controls = [{ key: 'Space', action: 'Jump' }];
-    expect(toPublicGame(row({ controls }), publicUrls, NOW)?.controls).toEqual(controls);
+    expect(toPublicGame(row({ controls }), publicUrls, NOW, 10)?.controls).toEqual(controls);
   });
 
   it('gives an external game its address and no build', () => {
@@ -327,7 +332,7 @@ describe('the public game mapper', () => {
       { integrationMethod: 'EXTERNAL_URL', externalUrl: null },
     ],
   ] as const)('has nothing to play with %s', (_name, change) => {
-    expect(toPublicGame(row(change), publicUrls, NOW)).toBeNull();
+    expect(toPublicGame(row(change), publicUrls, NOW, 10)).toBeNull();
   });
 
   it('leaves out a hidden or deleted category and missing images', () => {
@@ -335,6 +340,7 @@ describe('the public game mapper', () => {
       row({ primaryCategory: { ...RACING, isVisible: false }, categories: [], media: [] }),
       publicUrls,
       NOW,
+      10,
     );
     expect(game).toMatchObject({
       primaryCategory: null,
@@ -347,17 +353,18 @@ describe('the public game mapper', () => {
       row({ primaryCategory: { ...RACING, deletedAt: new Date() } }),
       publicUrls,
       NOW,
+      10,
     );
     expect(deleted?.primaryCategory).toBeNull();
     expect(
-      toPublicGame(row({ primaryCategory: null }), publicUrls, NOW)?.primaryCategory,
+      toPublicGame(row({ primaryCategory: null }), publicUrls, NOW, 10)?.primaryCategory,
     ).toBeNull();
   });
 });
 
 describe('the public game summary mapper', () => {
   it('gives what a tile shows', () => {
-    const summary = toPublicGameSummary(summaryRow(), publicUrls, NOW);
+    const summary = toPublicGameSummary(summaryRow(), publicUrls, NOW, 10);
     expect(summary).toEqual({
       slug: 'car-racing',
       title: 'Car Racing',
@@ -367,6 +374,7 @@ describe('the public game summary mapper', () => {
       primaryCategory: { slug: 'racing', name: 'Racing', colorHue: 25 },
       badge: null,
       playsCount: 0,
+      rating: null,
       supportedDevices: ['DESKTOP', 'PHONE'],
       publishedAt: '2026-12-01T10:00:00.000Z',
     });
@@ -378,8 +386,20 @@ describe('the public game summary mapper', () => {
       summaryRow({ runtimeConfig: { isDesktopOnly: true } }),
       publicUrls,
       NOW,
+      10,
     );
     expect(summary?.supportedDevices).toEqual(['DESKTOP']);
+  });
+
+  it('shows the rating only from the minimum number of votes (decision BE-0022)', () => {
+    const votes = { likesCount: 7n, dislikesCount: 2n };
+    expect(toPublicGameSummary(summaryRow(votes), publicUrls, NOW, 10)?.rating).toBeNull();
+    expect(toPublicGameSummary(summaryRow(votes), publicUrls, NOW, 9)?.rating).toEqual({
+      likes: 7,
+      dislikes: 2,
+      likePercent: 78,
+    });
+    expect(toPublicGameSummary(summaryRow(), publicUrls, NOW, 0)?.rating).toBeNull();
   });
 });
 
@@ -398,7 +418,7 @@ describe('the badge rule', () => {
 
   it('puts the badge on the page and the tile alike', () => {
     const soon = new Date(PUBLISHED_AT.getTime() + day);
-    expect(toPublicGame(row(), publicUrls, soon)?.badge).toBe('NEW');
-    expect(toPublicGameSummary(summaryRow(), publicUrls, soon)?.badge).toBe('NEW');
+    expect(toPublicGame(row(), publicUrls, soon, 10)?.badge).toBe('NEW');
+    expect(toPublicGameSummary(summaryRow(), publicUrls, soon, 10)?.badge).toBe('NEW');
   });
 });

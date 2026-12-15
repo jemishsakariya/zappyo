@@ -456,7 +456,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     unknown and draft games ignored; 53 plays keep the newest 50; works unconfirmed, visitor `401`, a player
     never sees another's.
 
-- [ ] **P3-BE-12 — Ratings (like / dislike)**
+- [x] **P3-BE-12 — Ratings (like / dislike)**
   - **Do:** Get, set and remove a vote for a logged-in player or an anonymous visitor (visitor hash). One
     vote per voter per game. Atomic `likes_count` / `dislikes_count`. Rating summary shown only above a
     minimum number of votes (setting).
@@ -476,6 +476,26 @@ carry the fields the website needs, so nothing changes for the frontend later.
     If the summary needs a minimum number of votes, decide here whether `rated` should follow the same
     rule (for example a stored score), and add the rating summary to `PublicGameSummarySchema` and
     `PublicGameSchema`.
+  - **Built (2026-12-15):** [BE-0022](../decisions/BE-0022-ratings-and-the-anonymous-voter.md).
+    `GET`/`PUT`/`DELETE /v1/games/{slug}/rating` (`ratings.routes.ts`, `.service.ts`, `.repository.ts`),
+    answering `{ myVote, summary }`. A player votes as the player; a visitor by the `__Host-zappyo_voter`
+    cookie, set only with a vote and stored as an HMAC (`common/crypto/voter-hash.ts`). A request with both
+    moves the visitor's votes to the player first (the player's vote wins) and clears the cookie. The vote
+    row is locked (`FOR UPDATE`, insert `ON CONFLICT DO NOTHING` then a second pass) and the counters move in
+    the same transaction in plain SQL. New settings group `player` (`ratingMinimumVotes`, default 10), read
+    through the Redis cached read `settings:player`; saving it also refreshes `games` and `home`. `rating`
+    added to `PublicGameSummarySchema` and `PublicGameSchema` (`null` below the minimum; an old cached
+    answer reads as `null`). The `rated` order stays as BE-0013 decided. Admin screen for the group: new
+    step P3-AD-10.
+  - **Tests (passed):** `ratings.integration.test.ts` (7): a vote counted once, a changed vote moves both
+    counters, taking it back, the game's `updated_at` unchanged; 24 requests at once from 6 players leave the
+    counters equal to the rows, and so do 12 removals at once; `404` for a hidden game (and no cookie), `400`
+    for a value other than 1 or -1; the summary `null` below the minimum on the rating and the game page;
+    the voter cookie (only on a vote, `HttpOnly`, only a hash stored); the merge after login (no double
+    count, the player's vote wins, the cookie cleared); the `rating` rate limit per address. A fault check
+    (a changed vote not lowering the old counter) failed 3 of them. Unit: `games.public-mapper.test.ts`
+    (the summary and the minimum), `voter-hash.test.ts`, `cached-reads.test.ts`, `cache-tag-rules.test.ts`;
+    validation `ratings.schemas.test.ts` (5).
 
 - [ ] **P3-BE-13 — Saved progress**
   - **Do:** Load and save endpoints for SDK-capable games only, with a size limit per save (setting).
@@ -548,3 +568,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-08 built: Redis caching of the homepage, the category tree, the first page of each unfiltered list and the suggestions ([BE-0019](../decisions/BE-0019-cached-public-reads.md): measured first; version-counter groups in `createCache`; cleared through the cache invalidator by the website's tags; suggestions now cleared on game changes too). |
 | 2026-12-15 | P3-BE-09 built: player accounts ([BE-0020](../decisions/BE-0020-player-account-rules.md): one answer for every email, unconfirmed accounts may log in, `config.player` on each route with startup checks, player CSRF; resend and log-out-everywhere routes added). |
 | 2026-12-15 | P3-BE-10 and P3-BE-11 built: favorites and recently played ([BE-0021](../decisions/BE-0021-player-library-rules.md): games by slug, only public games, favorites need a confirmed email, counters in the same SQL statement, 1,000 favorites, 50 recent games). |
+| 2026-12-15 | P3-BE-12 built: ratings with the anonymous voter cookie, the merge after login and the settings group `player` ([BE-0022](../decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Admin step P3-AD-10 added for the group's screen. |

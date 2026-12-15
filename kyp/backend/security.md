@@ -91,6 +91,9 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] Session, CSRF, reset, invite and recovery values stored hashed.
 - [x] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
 - [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
+- [x] The anonymous voter cookie `__Host-zappyo_voter` (HTTP-only, Secure, SameSite=Lax) is set only when a
+  visitor votes, and only its keyed hash (HMAC with a key derived from `ENCRYPTION_KEY`) is stored
+  ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
 - [x] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [x] Token rotated after two-factor and after a password change.
 - [x] Admin two-factor optional and off by default (decision 0019); a session waiting for the code can reach

@@ -10,6 +10,7 @@ describe('cachedReadGroupsFor', () => {
       CACHED_READS.gameLists.group,
       CACHED_READS.suggestions.group,
     ]);
+    expect(cachedReadGroupsFor(['settings'])).toEqual([CACHED_READS.playerSettings.group]);
   });
 
   it('gives each group once and nothing for tags no cached read depends on', () => {
@@ -17,6 +18,7 @@ describe('cachedReadGroupsFor', () => {
       CACHED_READS.gameLists.group,
       CACHED_READS.suggestions.group,
       CACHED_READS.homepage.group,
+      CACHED_READS.playerSettings.group,
     ]);
     expect(cachedReadGroupsFor(['tags', 'game:car-racing', 'collection:new'])).toEqual([]);
   });
@@ -26,5 +28,6 @@ describe('cachedReadGroupsFor', () => {
     expect(CACHED_READS.categories.ttlSeconds).toBe(600);
     expect(CACHED_READS.gameLists.ttlSeconds).toBe(300);
     expect(CACHED_READS.suggestions.ttlSeconds).toBe(120);
+    expect(CACHED_READS.playerSettings.ttlSeconds).toBe(600);
   });
 });

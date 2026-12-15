@@ -24,8 +24,8 @@ and manual ordering — so nothing on the homepage is hardcoded.
 ## In scope / Out of scope
 
 - **In:** game picker, homepage sections editor, collections, featured toggle and homepage placement on
-  games, featured categories check, "View on site" links, end-to-end checks that admin changes reach the
-  public site.
+  games, featured categories check, "View on site" links, the player settings screen (registration and the
+  rating minimum), end-to-end checks that admin changes reach the public site.
 - **Out:** navigation and footer editors (Phase 4). Promotional banners and ad placements on the homepage
   (Phase 5). Player account management screens — not planned; add a plan step first if the owner wants them.
 
@@ -150,6 +150,23 @@ and manual ordering — so nothing on the homepage is hardcoded.
     a live game, built from `WEB_ORIGIN` (`lib/env.ts`, `features/games/components/game-editor-shell.tsx`).
     Move that address helper into `lib/routes.ts` and use it for categories and collections too.
 
+### Settings
+
+- [ ] **P3-AD-10 — Player settings: registration and ratings**
+  - **Do:** A settings screen for the two Phase 3 groups, built like the games settings screen (P2-AD-26):
+    `registration` (`isOpen`: "Visitors can create accounts") and `player` (`ratingMinimumVotes`: "Show a
+    game's rating from this many votes", 0–10,000). Each form sends its whole group with the `updatedAt` it
+    read; a stale save shows the usual "changed by someone else" message.
+  - **Where:** `app/(panel)/system/settings/players/page.tsx`, `features/settings/components/`.
+  - **Depends on:** P3-BE-09 and P3-BE-12 (the two groups).
+  - **Done when:** an admin with `settings.manage` can open registration and change the rating minimum, and
+    the public site follows.
+  - **Tests:** component — loads both groups, saves each with its `updatedAt`, field errors from `400`,
+    the stale message on `409`, hidden without `settings.manage`.
+  - **Added (P3-BE-12, 2026-12-15):** no step covered these groups; the settings engine already serves them
+    (`GET`/`PUT /v1/admin/settings/{group}`), so this is the screen only
+    ([BE-0022](../../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
+
 ### End-to-end
 
 - [ ] **P3-AD-09 — Phase 3 end-to-end suite**
@@ -201,3 +218,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-AD-03 (the API's section type names, with the new `CATEGORY`) and P3-AD-06 (the featured flag is saved with `games.edit` today). |
 | 2026-12-15 | Notes from P3-BE-05 on P3-AD-04 and P3-AD-05: the collection routes, the stale and slug errors, `isVisibleToPlayers`, games in the bin, and the media picker open to `collections.manage`. |
 | 2026-12-15 | Notes from P3-BE-06 on P3-AD-02 and P3-AD-03: the homepage routes, `section-types`, the shared settings schemas and the hand-picked list rules. |
+| 2026-12-15 | Step P3-AD-10 added (P3-BE-12): the player settings screen for the `registration` and `player` groups. |

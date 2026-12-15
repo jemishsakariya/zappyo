@@ -67,6 +67,10 @@ owner's prototype.
     swatch; `null` means the default colour), `badge` and `playsCount`. Until Phase 7 the API gives only the
     `NEW` badge ([BE-0013](../../backend/decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)).
     No rating field exists before P3-BE-12, so the rating stays hidden.
+  - **Plan change (P3-BE-12, 2026-12-15):** tiles and the game page now carry `rating`:
+    `{ likes, dislikes, likePercent }`, or `null` below the minimum number of votes (settings group `player`,
+    [BE-0022](../../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Show it only when it is
+    not `null`.
 
 - [ ] **P3-FE-03 — Section and row components**
   - **Do:** Build `SectionHeader`, `Hero`, `PlayPill`, `ContinueCard`, `MostPlayedRow`, `CategoryCard`,
@@ -265,6 +269,12 @@ owner's prototype.
     with the icon, name, Restart and Fullscreen (and their tests). Add the other buttons there, or move it
     to `features/game` if votes and favorites make it belong there, and update
     [../folder-structure.md](../folder-structure.md).
+  - **Plan change (P3-BE-12, 2026-12-15):** votes are `GET`, `PUT { value: 1 | -1 }` and `DELETE` on
+    `/v1/games/{slug}/rating`, sent with credentials; each answers `{ myVote, summary }`, so the bar needs no
+    copy of the vote in local storage: load it with `GET` on the page. A visitor's vote works without an
+    account (the API sets an `HttpOnly` voter cookie with the first vote). `summary` is `null` below the
+    minimum number of votes: then show the buttons without a count. `429 RATE_LIMITED` after 30 votes a
+    minute ([BE-0022](../../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
 
 - [ ] **P3-FE-14 — Ad slot placeholders**
   - **Do:** Build the first version of `AdSlot`: label, reserved size per device from a static seed of the
@@ -391,3 +401,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-06 on P3-FE-04: the homepage reads `GET /v1/homepage` (a union on `type`; empty sections already left out). |
 | 2026-12-15 | Note from P3-BE-09 on P3-FE-15: the player auth API, the three pages the emails link to, and `registrationOpen` in the public settings. |
 | 2026-12-15 | Notes from P3-BE-10 and P3-BE-11 on P3-FE-10 and P3-FE-11: favorites and plays by slug, and the account routes. |
+| 2026-12-15 | Notes from P3-BE-12 on P3-FE-02 and P3-FE-13: `rating` on tiles and the game page, and the rating routes. |

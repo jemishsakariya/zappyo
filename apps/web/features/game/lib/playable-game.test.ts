@@ -48,6 +48,7 @@ function publicGame(play: PublicGame['play']): PublicGame {
     contentUpdatedAt: null,
     badge: null,
     playsCount: 0,
+    rating: null,
     play,
   };
 }

@@ -17,12 +17,15 @@ export const CACHED_READS = {
   gameLists: { name: 'games:list', group: 'games:list', ttlSeconds: 5 * 60 },
   /** Search suggestions, by a hash of the text. */
   suggestions: { name: 'search:suggest', group: 'search:suggest', ttlSeconds: 2 * 60 },
+  /** The `player` settings group, read on every game list for the rating minimum (decision BE-0022). */
+  playerSettings: { name: 'settings:player', group: 'settings', ttlSeconds: 10 * 60 },
 } as const;
 
 const GROUPS_BY_TAG = new Map<string, readonly string[]>([
   ['home', [CACHED_READS.homepage.group]],
   ['categories', [CACHED_READS.categories.group]],
   ['games', [CACHED_READS.gameLists.group, CACHED_READS.suggestions.group]],
+  ['settings', [CACHED_READS.playerSettings.group]],
 ]);
 
 /** The cached-read groups behind these website tags, without duplicates. */

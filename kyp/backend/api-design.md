@@ -294,9 +294,9 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 | POST | `/v1/me/favorites/sync` | player (confirmed email) | Merge the browser's favorites (`{ slugs }`, up to 200; unknown and hidden games ignored) and answer every favorite slug. | 3 |
 | GET | `/v1/me/recently-played` | player | My recently played public games, newest first, with `playedAt` (at most 50). | 3 |
 | POST | `/v1/me/recently-played/sync` | player | Merge plays (`{ plays: [{ slug, playedAt }] }`: the browser's list after login, or one new play); each game keeps its latest time; answers the list. | 3 |
-| GET | `/v1/games/{slug}/rating` | public | Like and dislike counts, and my vote if known. | 3 |
-| PUT | `/v1/games/{slug}/rating` | public (rate limited) | Set my vote: `LIKE` or `DISLIKE`. One vote per visitor or player. | 3 |
-| DELETE | `/v1/games/{slug}/rating` | public (rate limited) | Remove my vote. | 3 |
+| GET | `/v1/games/{slug}/rating` | public (reads the player session) | `{ data: { myVote, summary } }`: this voter's vote (`1`, `-1` or `null`) and `{ likes, dislikes, likePercent }`, or `null` below `ratingMinimumVotes` (settings group `player`). Sets no cookie. `404` for a game players cannot see ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)). | 3 |
+| PUT | `/v1/games/{slug}/rating` | public (rate limited, `rating`) | Set or change the vote: `{ value: 1 }` (like) or `{ value: -1 }` (dislike). A player votes as the player; a visitor gets the `__Host-zappyo_voter` cookie with their first vote. One vote per voter per game. Same answer as `GET`. | 3 |
+| DELETE | `/v1/games/{slug}/rating` | public (rate limited, `rating`) | Take back the vote; none changes nothing. Same answer as `GET`. A request with both a player session and a voter cookie first moves the visitor's votes to the player (the player's own vote wins) and clears the cookie. | 3 |
 | GET | `/v1/me/progress/{gameId}` | player | Load saved progress (SDK-capable games only). | 3 |
 | PUT | `/v1/me/progress/{gameId}` | player | Save progress. Size limited. | 3 |
 
@@ -506,7 +506,8 @@ session lifetime) and `games` (P2-BE-22: `trustedExternalDomains`, the trusted e
 subdomains; empty by default, so no external URL passes until an admin adds its domain; and, from
 P2-BE-23, the build retention: `keptInactiveBuilds`, 1–50, default 5, and `inactiveBuildMinAgeDays`, 0–365,
 default 7). Phase 3 adds `registration` (P3-BE-09: `isOpen`, off by default; `GET /v1/settings` gives it as
-`registrationOpen`). Other groups are added by the phase that needs them. Phase 7 completes the list.
+`registrationOpen`) and `player` (P3-BE-12: `ratingMinimumVotes`, 0–10,000, default 10; saving it also
+refreshes the game lists and the homepage, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Other groups are added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 

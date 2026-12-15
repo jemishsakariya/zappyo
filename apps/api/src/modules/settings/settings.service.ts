@@ -303,7 +303,7 @@ export function createSettingsService({
       });
 
       await cache.invalidate([PUBLIC_SETTINGS_CACHE]);
-      await cacheInvalidator.invalidate(tagsForSettingsChange(), context);
+      await cacheInvalidator.invalidate(tagsForSettingsChange(definition.key), context);
       return toGroup(definition, saved);
     },
 

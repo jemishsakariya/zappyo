@@ -76,10 +76,15 @@ The client never queues commands while Redis is down: each command fails at once
 | Redirect lookup | `cache:redirect:{pathHash}` | 10 minutes (misses too) | Any redirect changes (the whole group is cleared) |
 | Game-origin gate and headers | `cache:game-origin:{gameKey}` | 10 seconds (the proxy keeps the answer 5 seconds more) | Built (P2-BE-19, P2-BE-21): after every status change, disable or enable, delete or restore, saved runtime configuration, and build activation |
 | Search suggestions | `cache:search:suggest:{sha256 of the text}:v{n}` (group `search:suggest`) | 2 minutes | Built (P3-BE-08): every change tagged `games`, so an unpublished game leaves the suggestions at once. The key never holds the text |
+| Player settings (the rating minimum) | `cache:settings:player:v{n}` (group `settings`) | 10 minutes | Built (P3-BE-12): every change tagged `settings` (any settings group saved). Read on every game list and game page for the rating summary ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)) |
 | Idempotency results | `idem:{scope}:{key}` | 24 hours | Expires only |
 
 Not cached in Redis: single game pages, category pages, blog posts and CMS pages. The website caches those by
 tag, and the database answers them quickly with the right indexes.
+
+A vote does not refresh any cache: the like and dislike counts on tiles and game pages may be a few minutes
+old, while the rating buttons read the live `GET /v1/games/{slug}/rating` (decision BE-0022). Saving the
+`player` settings group refreshes the game lists and the homepage (tags `games` and `home`).
 
 Groups of keys (for example all `cache:games:list:*`) are cleared with a **version counter**, not by scanning
 keys: the key includes `v{n}` (`n` kept at `cache:version:{group}`), and invalidation increases `n`. Old keys

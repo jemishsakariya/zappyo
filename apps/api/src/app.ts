@@ -8,6 +8,7 @@ import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
 import {
   GamesSettingsSchema,
+  PlayerSettingsSchema,
   queuePrefixOf,
   RegistrationSettingsSchema,
   UploadsSettingsSchema,
@@ -23,13 +24,17 @@ import type { Logger } from 'pino';
 import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { registerPlayerGuard } from './common/auth/player-session.js';
-import { adminSessionCookie, playerSessionCookie } from './common/auth/session-cookie.js';
+import {
+  adminSessionCookie,
+  playerSessionCookie,
+  ratingVoterCookie,
+} from './common/auth/session-cookie.js';
 import { createCache } from './common/cache/cache.js';
-import { cachedReadGroupsFor } from './common/cache/cached-reads.js';
+import { CACHED_READS, cachedReadGroupsFor } from './common/cache/cached-reads.js';
 import { createCacheInvalidator } from './common/cache/cache-invalidator.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
-import { createIpHasher, secretBoxFromConfig } from './common/crypto/index.js';
+import { createIpHasher, createVoterHasher, secretBoxFromConfig } from './common/crypto/index.js';
 import { createQueueEmailOutbox, type EmailOutbox } from './common/email/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import { createHtmlSanitizer } from './common/html/sanitize.js';
@@ -164,6 +169,16 @@ export async function buildApp({
     logger,
     clearCachedReads: (tags) => cache.invalidateGroups(cachedReadGroupsFor(tags)),
   });
+  // `settings` is created below. The `player` group is read on every game list, so it is kept in Redis.
+  const readRatingMinimum = async (): Promise<number> => {
+    const { name, group, ttlSeconds } = CACHED_READS.playerSettings;
+    const player = await cache.getOrLoad(
+      name,
+      { ttlSeconds, group, schema: PlayerSettingsSchema },
+      async () => PlayerSettingsSchema.parse((await settings.getGroup('player')).values),
+    );
+    return player.ratingMinimumVotes;
+  };
   const audit = createAuditLog({ database, hashIp });
   const sanitizeHtml = createHtmlSanitizer({
     webOrigin: config.sites.webOrigin,
@@ -251,11 +266,19 @@ export async function buildApp({
     internalSecret: config.internal.secret,
     readTrustedDomains: async () =>
       GamesSettingsSchema.parse((await settings.getGroup('games')).values).trustedExternalDomains,
+    readRatingMinimum,
     webOrigin: config.sites.webOrigin,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });
-  playerLibraryModule(app, { database, publicGames: games.publicGames, clock });
+  playerLibraryModule(app, {
+    database,
+    publicGames: games.publicGames,
+    clock,
+    readRatingMinimum,
+    voterCookie: ratingVoterCookie(config.cookies.webSecure),
+    hashVoter: createVoterHasher(config.encryption.current.keyHex),
+  });
   collectionsModule(app, {
     database,
     audit,

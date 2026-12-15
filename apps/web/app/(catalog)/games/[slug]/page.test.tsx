@@ -35,6 +35,7 @@ const GAME: PublicGame = {
   contentUpdatedAt: null,
   badge: null,
   playsCount: 0,
+  rating: null,
   play: {
     gameKey: 'g7k2m9xq4',
     engine: 'HTML5',
