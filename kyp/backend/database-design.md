@@ -194,7 +194,7 @@ As built in P2-BE-01:
 | `collections` | `slug`, `title`, `description_html`, `cover_media_id`, `status` (content status), `is_indexable`, `published_at`, `deleted_at` | Unique `slug` where not deleted | 3 |
 | `collection_games` | `collection_id`, `game_id`, `sort_order` | Composite PK; index `(collection_id, sort_order)`. A game in the bin keeps its row, moved after the saved list ([BE-0016](./decisions/BE-0016-collection-rules.md)) | 3 |
 | `homepage_sections` | `key`, `title`, `type` (`FEATURED`, `TRENDING`, `NEW`, `MOST_PLAYED`, `RECOMMENDED`, `RECENTLY_PLAYED`, `FAVORITES`, `CATEGORIES`, `CATEGORY`, `COLLECTION`, `MANUAL`, `PROMO_BANNER`, `SEO_TEXT`, `AD_SLOT`, `DEVELOPER_CTA`), `settings` (jsonb), `is_visible`, `sort_order` | Unique `key`; index `sort_order` | 3 |
-| `homepage_section_games` | `section_id`, `game_id`, `sort_order` | Composite PK | 3 |
+| `homepage_section_games` | `section_id`, `game_id`, `sort_order` | Composite PK. `settings` of a section follow its type's schema ([BE-0017](./decisions/BE-0017-homepage-section-rules.md)); a game in the bin keeps its row, after the saved list | 3 |
 
 `games_count` on categories and tags counts the games the public sees: **published**, not in the bin and not
 disabled ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). It is recalculated in
@@ -360,6 +360,7 @@ All periods are settings, with these defaults.
 | First Super Admin | All | Created from `SEED_ADMIN_EMAIL`. A one-time invite link (`ADMIN_ORIGIN/reset-password?token=…`, 72 hours) is printed; no password is stored in code. Running the seed again replaces an unaccepted invite; once the admin has a password nothing changes. |
 | Default settings | All | One row per settings group with safe defaults |
 | Ad providers and default placements | All (Phase 5) | Provider rows (disabled) and the placement keys used by the website |
-| Default navigation and homepage sections | All (Phase 3 and 4) | Menus and sections matching the prototype |
+| Default homepage sections | All (Phase 3, built in P3-BE-06) | `seedHomepageSections`: the prototype's nine blocks in order (featured, continue playing, trending, the leaderboard ad, new this week, popular categories, most played, the intro text, the developer block), created only when the homepage has no sections, so admin changes are never undone. Not in the test template. |
+| Default navigation | All (Phase 4) | Menus matching the prototype |
 | Policy page templates | All (Phase 4) | Draft pages marked `needs_legal_review` |
 | Demo categories and games | Development only | Sample content so the site is not empty locally |

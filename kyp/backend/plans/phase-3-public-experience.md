@@ -237,7 +237,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     rule removed from public collections, a test fails. API integration 451/451, API unit 361, validation 386,
     admin media component tests 15; typecheck and lint pass in every package.
 
-- [ ] **P3-BE-06 — Homepage sections**
+- [x] **P3-BE-06 — Homepage sections**
   - **Do:** Section types from [../database-design.md](../database-design.md); per-type `settings` schema
     (game count, category, collection, text); admin CRUD, order, visibility, manual game list;
     `GET /v1/homepage` that resolves each visible section to its content in as few queries as possible.
@@ -256,6 +256,33 @@ carry the fields the website needs, so nothing changes for the frontend later.
     admin plan's "category row" is the new `CATEGORY` type (one category's games; database-design.md
     section 5). `MOST_PLAYED` orders by `plays_count`, which stays 0 until Phase 7 counts plays, so until
     then it falls back to the temporary Popular rule.
+  - **Built (2026-12-15):** decision [BE-0017](../decisions/BE-0017-homepage-section-rules.md). Contracts in
+    `packages/validation/src/homepage/`: `HOMEPAGE_SECTION_SETTINGS` (one strict schema with defaults per type),
+    `parseHomepageSectionSettings`, `usesManualGames`, the admin shapes and the public union
+    `PublicHomepageSectionSchema`. `apps/api/src/modules/homepage/`: admin routes (the seven of
+    [../api-design.md](../api-design.md) plus `GET …/section-types`) with the settings check (defaults filled,
+    a category or collection that exists, the intro text sanitised), the stale check, whole-order saves,
+    hand-picked lists for `MANUAL` and `source: MANUAL` types (the collection rules for binned games), at most
+    40 sections and five audit actions; `GET /v1/homepage` resolves each visible section with batched reads and
+    leaves out a section with nothing to show. The games module gained `summariesById` and exports
+    `PUBLIC_GAME_ORDERS`; the categories module returns `{ publicCategories }` with `listTreeWithIds`.
+    `seedHomepageSections` (in `pnpm db:seed`) creates the prototype's nine blocks only on an empty homepage.
+  - **Tests (2026-12-15):** unit — `homepage.schemas.test.ts` (every type has a schema and accepts its
+    required fields; the prototype defaults; a category or collection section needs its id; unknown fields
+    and limits out of range refused; banner links only a site path or `https`; a large tile once;
+    `usesManualGames`; edit and list bodies; the public union by type); `phase-3-json-schema.test.ts` covers
+    the homepage contracts. Integration — `homepage.integration.test.ts` 13: section types with defaults;
+    create at the end with defaults, keys from the title and an audit row; settings that do not fit (`400`
+    with `settings.limit`), a missing category or collection; edit with the stale check, a new type from its
+    defaults; the intro text sanitised; the order saved only when complete; hand-picked lists in order,
+    refused for an unknown game and for `CATEGORIES`, delete with an audit row; `403` for all seven admin
+    routes without `homepage.manage`, `401` without a session; the public page keeps the order, leaves out
+    hidden and empty sections and shows only `limit` for Continue playing, no ids, `public, max-age=60`; the
+    featured section puts featured games first then trending ones; a hand-picked list drops a draft game;
+    category, collection and category-card sections resolve while a hidden category and a deleted collection
+    are skipped; the same number of statements (18) with ten and twenty sections and more games.
+    `seed.integration.test.ts`: the default layout in order, once, never again after an admin deletes a
+    section. Fault checks: showing hidden sections, or reading hero images per section, fails a test.
 
 ### Cache refresh
 
@@ -418,3 +445,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-03 built: public categories and tags ([BE-0014](../decisions/BE-0014-public-catalogue-counts-and-category-tree.md): stored counts leave out disabled games and are recounted on disable and enable; tag counts within a category are live; the tree is flat and a hidden parent hides its branch). The public game rule moved to `apps/api/src/common/catalogue/public-games.ts`. |
 | 2026-12-15 | P3-BE-04 built: search and suggestions ([BE-0015](../decisions/BE-0015-search-query-rules.md): blank text is an empty answer, 100-character limit, text rank then popularity, trigram suggestions at word similarity 0.4). |
 | 2026-12-15 | P3-BE-05 built: collections ([BE-0016](../decisions/BE-0016-collection-rules.md): the first publication date is kept, games players cannot see may be listed but are never public, a binned game keeps its link at the end, the page returns game tiles with a live count, the cover is a media usage and the media list is open to `collections.manage`). |
+| 2026-12-15 | P3-BE-06 built: homepage sections ([BE-0017](../decisions/BE-0017-homepage-section-rules.md): a settings schema per type, automatic rules until Phase 7, a typed public answer, sections with nothing to show left out, a fixed query budget; `GET /v1/admin/homepage/section-types` added; the seed creates the prototype layout on an empty homepage). |

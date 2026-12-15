@@ -3,7 +3,12 @@
  * Safe to run any number of times.
  */
 import { createDatabaseClient } from '../../src/client.js';
-import { seedFirstAdmin, seedPermissionsAndRoles, seedSettings } from '../../src/seed/index.js';
+import {
+  seedFirstAdmin,
+  seedHomepageSections,
+  seedPermissionsAndRoles,
+  seedSettings,
+} from '../../src/seed/index.js';
 import { readSeedEnvironment } from './lib/env.js';
 
 const environment = readSeedEnvironment();
@@ -29,6 +34,13 @@ try {
     settings.groupsCreated.length === 0
       ? 'Settings: every group already exists; nothing changed.'
       : `Settings: defaults created for ${settings.groupsCreated.join(', ')}.`,
+  );
+
+  const homepage = await seedHomepageSections(database);
+  write(
+    homepage.sectionsCreated.length === 0
+      ? 'Homepage: sections already exist; nothing changed.'
+      : `Homepage: default sections created (${homepage.sectionsCreated.join(', ')}).`,
   );
 
   if (environment.seedAdminEmail === undefined) {

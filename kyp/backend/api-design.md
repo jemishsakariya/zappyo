@@ -15,7 +15,7 @@ this file is the map and must list every route.
 > delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
 > order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
 > Phase 3, the four public `games` rows (P3-BE-02), the public `categories` and `tags` rows (P3-BE-03) and the
-> two `search` rows (P3-BE-04) and every `collections` row (P3-BE-05).
+> two `search` rows (P3-BE-04), every `collections` row (P3-BE-05) and every `homepage` row (P3-BE-06).
 > Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
@@ -248,13 +248,17 @@ Rules: [BE-0016](./decisions/BE-0016-collection-rules.md). Contracts: `packages/
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/homepage` | public | Visible sections in order, each with its games or content. | 3 |
-| GET | `/v1/admin/homepage/sections` | `homepage.manage` | All sections. | 3 |
-| POST | `/v1/admin/homepage/sections` | `homepage.manage` | Create a section. | 3 |
-| PATCH | `/v1/admin/homepage/sections/{sectionId}` | `homepage.manage` | Edit title, type, settings, visibility. | 3 |
-| PUT | `/v1/admin/homepage/sections/order` | `homepage.manage` | Save section order. | 3 |
-| PUT | `/v1/admin/homepage/sections/{sectionId}/games` | `homepage.manage` | Replace the manual game list of a section. | 3 |
-| DELETE | `/v1/admin/homepage/sections/{sectionId}` | `homepage.manage` | Delete. | 3 |
+| GET | `/v1/homepage` | public | Visible sections in order, each resolved to what the website draws (`{ data: [...] }`, a union on `type`: game tiles, categories, text or, for `RECENTLY_PLAYED` and `FAVORITES`, only `limit`). A section with nothing to show is left out. Built in a fixed number of queries. `public, max-age=60`. | 3 |
+| GET | `/v1/admin/homepage/section-types` | `homepage.manage` | Every section type with `hasGames`, `allowsManualGames`, `isPerVisitor` and its default settings (`null` when a field must be chosen). | 3 |
+| GET | `/v1/admin/homepage/sections` | `homepage.manage` | All sections in order, with settings and hand-picked games (each with `isVisibleToPlayers`). | 3 |
+| POST | `/v1/admin/homepage/sections` | `homepage.manage` | Create a section at the end; `settings` are checked against the type and get its defaults; the key is made from the title. At most 40 sections (`422`). | 3 |
+| PATCH | `/v1/admin/homepage/sections/{sectionId}` | `homepage.manage` | Edit title, type, settings, visibility, with the `updatedAt` read (`409 STALE_UPDATE`). A new type without settings starts from its defaults. | 3 |
+| PUT | `/v1/admin/homepage/sections/order` | `homepage.manage` | Save section order: every section, once (`400` otherwise). | 3 |
+| PUT | `/v1/admin/homepage/sections/{sectionId}/games` | `homepage.manage` | Replace the hand-picked game list (at most 48, with `updatedAt`); only `MANUAL` and the types with `source` (`400` for others). Games must exist and not be in the bin. | 3 |
+| DELETE | `/v1/admin/homepage/sections/{sectionId}` | `homepage.manage` | Delete. `204`. | 3 |
+
+Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `packages/validation/src/homepage/`
+(`HOMEPAGE_SECTION_SETTINGS` holds each type's settings).
 
 ## search
 

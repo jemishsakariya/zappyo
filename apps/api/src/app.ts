@@ -49,6 +49,7 @@ import type { ExternalCheckOptions } from './modules/games/external-source.check
 import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
 import { healthModule } from './modules/health/index.js';
+import { homepageModule } from './modules/homepage/index.js';
 import { mediaModule } from './modules/media/index.js';
 import { searchModule } from './modules/search/index.js';
 import { settingsModule } from './modules/settings/index.js';
@@ -192,7 +193,7 @@ export async function buildApp({
     adminOrigin: config.sites.adminOrigin,
     clock,
   });
-  categoriesModule(app, {
+  const categories = categoriesModule(app, {
     database,
     audit,
     clock,
@@ -224,6 +225,15 @@ export async function buildApp({
     sanitizeHtml,
     publicUrls: fileStorage.publicUrls,
     publicGames: games.publicGames,
+  });
+  homepageModule(app, {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    publicUrls: fileStorage.publicUrls,
+    publicGames: games.publicGames,
+    publicCategories: categories.publicCategories,
   });
   uploadsModule(app, {
     database,

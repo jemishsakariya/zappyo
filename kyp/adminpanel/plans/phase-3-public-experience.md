@@ -54,6 +54,10 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Depends on:** Phase 2 `SortableList`; backend homepage-sections endpoints.
   - **Done when:** order and visibility changes are saved and shown on the public homepage.
   - **Tests:** component — four states, reorder saves, toggle saves, gated by `homepage.manage`.
+  - **Plan change (P3-BE-06, 2026-12-15):** read `GET /v1/admin/homepage/sections` (every section in order
+    with `settings` and hand-picked games); save the order with `PUT …/sections/order` listing every section
+    once, visibility with `PATCH` and the `updatedAt` read. The source summary comes from `settings`
+    (`source`, `limit`) ([BE-0017](../../backend/decisions/BE-0017-homepage-section-rules.md)).
 
 - [ ] **P3-AD-03 — Homepage section editor**
   - **Do:** Dialog to add or edit a section: title, section type (featured, trending, most played, new games,
@@ -69,6 +73,13 @@ and manual ordering — so nothing on the homepage is hardcoded.
     `MOST_PLAYED`, `NEW`, `CATEGORIES`, `RECOMMENDED`, `CATEGORY` (category row, added at this review),
     `COLLECTION`, `MANUAL` (custom list) and `SEO_TEXT` (intro text); the backend's P3-BE-06 note maps them
     to the prototype.
+  - **Plan change (P3-BE-06, 2026-12-15):** the type list and each type's default settings come from
+    `GET /v1/admin/homepage/section-types` (`hasGames`, `allowsManualGames`, `isPerVisitor`); the fields of
+    each type are `HOMEPAGE_SECTION_SETTINGS` in `@zappyo/validation`, which the form uses for its checks.
+    Settings errors come back as `400` with `settings.<field>` paths. Hand-picked games are saved with
+    `PUT …/sections/{id}/games` (at most 48) for `MANUAL` and for types with `source: MANUAL`.
+    `PROMO_BANNER`, `AD_SLOT`, `DEVELOPER_CTA`, `RECENTLY_PLAYED` and `FAVORITES` are also types the API
+    offers.
 
 ### Collections
 
@@ -189,3 +200,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-AD-01 (the pickers folder), P3-AD-06 (the manual order mode and `is_featured` exist), P3-AD-08 ("View on site" exists for games) and P3-AD-09 (the suite's real folder). P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-AD-03 (the API's section type names, with the new `CATEGORY`) and P3-AD-06 (the featured flag is saved with `games.edit` today). |
 | 2026-12-15 | Notes from P3-BE-05 on P3-AD-04 and P3-AD-05: the collection routes, the stale and slug errors, `isVisibleToPlayers`, games in the bin, and the media picker open to `collections.manage`. |
+| 2026-12-15 | Notes from P3-BE-06 on P3-AD-02 and P3-AD-03: the homepage routes, `section-types`, the shared settings schemas and the hand-picked list rules. |

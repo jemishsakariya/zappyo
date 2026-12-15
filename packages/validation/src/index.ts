@@ -15,6 +15,8 @@ export * from './collections/collections.schemas.js';
 export * from './collections/public-collection.schemas.js';
 export * from './media/media.schemas.js';
 export * from './homepage/homepage-sections.schemas.js';
+export * from './homepage/homepage.schemas.js';
+export * from './homepage/public-homepage.schemas.js';
 export * from './games/game-enums.js';
 export * from './games/game-play.js';
 export * from './games/games.schemas.js';

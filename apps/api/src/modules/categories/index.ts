@@ -11,7 +11,10 @@ import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerCategoriesRoutes } from './categories.admin-routes.js';
 import { createPublicCategoriesRepository } from './categories.public-repository.js';
-import { createPublicCategoriesService } from './categories.public-service.js';
+import {
+  createPublicCategoriesService,
+  type PublicCategoriesService,
+} from './categories.public-service.js';
 import { createCategoriesRepository } from './categories.repository.js';
 import { registerPublicCategoriesRoutes } from './categories.routes.js';
 import { createCategoriesService } from './categories.service.js';
@@ -24,10 +27,15 @@ export interface CategoriesModuleDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
 }
 
+export interface CategoriesModule {
+  /** The public category reads, for modules that show categories (the homepage). */
+  publicCategories: PublicCategoriesService;
+}
+
 export function categoriesModule(
   app: ZappyoApp,
   { database, audit, clock, sanitizeHtml, publicUrls }: CategoriesModuleDependencies,
-): void {
+): CategoriesModule {
   registerCategoriesRoutes(app, {
     service: createCategoriesService({
       database,
@@ -38,11 +46,11 @@ export function categoriesModule(
       publicUrls,
     }),
   });
-  registerPublicCategoriesRoutes(app, {
-    service: createPublicCategoriesService({
-      database,
-      publicUrls,
-      repository: createPublicCategoriesRepository(),
-    }),
+  const publicCategories = createPublicCategoriesService({
+    database,
+    publicUrls,
+    repository: createPublicCategoriesRepository(),
   });
+  registerPublicCategoriesRoutes(app, { service: publicCategories });
+  return { publicCategories };
 }

@@ -115,7 +115,7 @@ const PAGE_SELECT = {
  * and Trending follow the admins' manual order (`sort_order`, then newest first) and Top rated puts the most
  * liked first, then the Popular order. The id ends every order, so pages never overlap.
  */
-const ORDER_BY = {
+export const PUBLIC_GAME_ORDERS = {
   popular: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { id: 'desc' }],
   trending: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }, { id: 'desc' }],
   new: [{ publishedAt: 'desc' }, { id: 'desc' }],
@@ -168,7 +168,7 @@ async function findPage(
     database.game.findMany({
       where,
       select: SUMMARY_SELECT,
-      orderBy: [...ORDER_BY[sort]],
+      orderBy: [...PUBLIC_GAME_ORDERS[sort]],
       skip: page.skip,
       take: page.take,
     }),
@@ -255,7 +255,7 @@ export interface PublicGamesRepository {
   findSummariesByIds(
     database: DatabaseClient,
     ids: readonly string[],
-  ): Promise<PublicGameSummaryRow[]>;
+  ): Promise<Array<PublicGameSummaryRow & { id: string }>>;
   /** Up to `limit` public games related to this one, best first. */
   findRelated(
     database: DatabaseClient,

@@ -24,6 +24,8 @@ export interface PublicCategoriesService {
   /** Every visible category in tree order. */
   listTree(): Promise<PublicCategoryListItem[]>;
   getBySlug(slug: string): Promise<PublicCategory>;
+  /** Every visible category in tree order, with its id (for the homepage sections that point at one). */
+  listTreeWithIds(): Promise<Array<{ id: string; category: PublicCategoryListItem }>>;
 }
 
 export function createPublicCategoriesService({
@@ -35,6 +37,14 @@ export function createPublicCategoriesService({
     async listTree() {
       const tree = publicTreeOf(await repository.findVisible(database));
       return tree.map((entry) => toPublicCategoryListItem(entry, publicUrls));
+    },
+
+    async listTreeWithIds() {
+      const tree = publicTreeOf(await repository.findVisible(database));
+      return tree.map((entry) => ({
+        id: entry.row.id,
+        category: toPublicCategoryListItem(entry, publicUrls),
+      }));
     },
 
     async getBySlug(slug) {

@@ -184,8 +184,8 @@ to build next. Code and `kyp` must always tell the same story.
 > **Phase 3 — Public Gaming Experience is in progress** (started 2026-12-15 at the owner's request,
 > [plan](./plans/phase-3-public-experience.md)): its four plans were reviewed against the code (P3-PL-01);
 > the backend has the Phase 3 tables and search columns (P3-BE-01) and the public game list, page, related
-> games and `…/play` (P3-BE-02), the public categories and tags (P3-BE-03), search (P3-BE-04) and
-> collections (P3-BE-05).
+> games and `…/play` (P3-BE-02), the public categories and tags (P3-BE-03), search (P3-BE-04),
+> collections (P3-BE-05) and homepage sections (P3-BE-06).
 
 ---
 

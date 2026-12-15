@@ -39,6 +39,8 @@ export interface PublicGamesService {
    * The tiles of these games in the order given (search ranks them); a game that is not public is left out.
    */
   summariesByIds(ids: readonly string[]): Promise<PublicGameSummary[]>;
+  /** The tiles of these games by id (the homepage places them); a game that is not public is left out. */
+  summariesById(ids: readonly string[]): Promise<Map<string, PublicGameSummary>>;
 }
 
 export function createPublicGamesService({
@@ -94,6 +96,18 @@ export function createPublicGamesService({
 
     async summariesByIds(ids) {
       return summariesOf(await repository.findSummariesByIds(database, ids));
+    },
+
+    async summariesById(ids) {
+      const now = clock.now();
+      const result = new Map<string, PublicGameSummary>();
+      for (const row of await repository.findSummariesByIds(database, ids)) {
+        const summary = toPublicGameSummary(row, publicUrls, now);
+        if (summary !== null) {
+          result.set(row.id, summary);
+        }
+      }
+      return result;
     },
   };
 }

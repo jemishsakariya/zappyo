@@ -28,6 +28,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0014](./BE-0014-public-catalogue-counts-and-category-tree.md) | Category and tag `games_count` counts only games the public sees (a disabled game is not counted) and is recounted on disable and enable; tag counts within a category are live; the public category tree is flat in tree order and a hidden parent hides its branch | Accepted |
 | [BE-0015](./BE-0015-search-query-rules.md) | Search takes trimmed text up to 100 characters (blank is an empty answer), ranks by text match then popularity, and suggests titles by trigram word similarity at 0.4 so one typo still matches | Accepted |
 | [BE-0016](./BE-0016-collection-rules.md) | Collections keep their first publication date, may hold games players cannot see (the public never sees them), keep binned games' links at the end, answer the page with game tiles and a live count, and their cover is a media usage | Accepted |
+| [BE-0017](./BE-0017-homepage-section-rules.md) | Homepage sections have one settings schema per type, automatic rules until Phase 7, a public answer typed by section, skip what has nothing to show, and build the page in a fixed number of queries | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

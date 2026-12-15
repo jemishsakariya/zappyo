@@ -12,7 +12,13 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDatabaseClient, type DatabaseClient } from '../client.js';
 import { isUniqueConstraintError } from '../errors.js';
 import { createIsolatedDatabase, type IsolatedDatabase } from '../testing/index.js';
-import { seedFirstAdmin, seedPermissionsAndRoles, seedSettings } from './index.js';
+import {
+  DEFAULT_HOMEPAGE_SECTIONS,
+  seedFirstAdmin,
+  seedHomepageSections,
+  seedPermissionsAndRoles,
+  seedSettings,
+} from './index.js';
 
 let isolated: IsolatedDatabase;
 let database: DatabaseClient;
@@ -193,5 +199,32 @@ describe('seedSettings', () => {
       where: { groupKey: 'general' },
     });
     expect(general.value).toMatchObject({ siteName: 'Changed by an admin' });
+  });
+});
+
+describe('seedHomepageSections', () => {
+  it('creates the prototype layout once, in order, and never again on a homepage that has sections', async () => {
+    expect(await database.homepageSection.count()).toBe(0);
+
+    const first = await seedHomepageSections(database);
+    const rows = await database.homepageSection.findMany({ orderBy: { sortOrder: 'asc' } });
+
+    expect(first.sectionsCreated).toEqual(DEFAULT_HOMEPAGE_SECTIONS.map((section) => section.key));
+    expect(rows.map((row) => [row.key, row.type])).toEqual([
+      ['featured', 'FEATURED'],
+      ['continue-playing', 'RECENTLY_PLAYED'],
+      ['trending', 'TRENDING'],
+      ['home-leaderboard', 'AD_SLOT'],
+      ['new-this-week', 'NEW'],
+      ['popular-categories', 'CATEGORIES'],
+      ['most-played', 'MOST_PLAYED'],
+      ['intro', 'SEO_TEXT'],
+      ['developer-cta', 'DEVELOPER_CTA'],
+    ]);
+    expect(rows[0]?.settings).toEqual({ source: 'AUTOMATIC', limit: 5, label: 'Game of the week' });
+
+    await database.homepageSection.delete({ where: { key: 'trending' } });
+    expect((await seedHomepageSections(database)).sectionsCreated).toEqual([]);
+    expect(await database.homepageSection.count()).toBe(DEFAULT_HOMEPAGE_SECTIONS.length - 1);
   });
 });

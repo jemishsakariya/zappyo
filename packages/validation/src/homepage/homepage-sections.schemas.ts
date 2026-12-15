@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /**
  * What a homepage section shows (kyp/backend/database-design.md section 5). The website renders one
- * component per type; the admin panel offers the types the API lists. The per-type settings schemas come
- * with the homepage module (P3-BE-06).
+ * component per type; the admin panel offers the types the API lists. The per-type settings are in
+ * homepage.schemas.ts (P3-BE-06).
  */
 export const HOMEPAGE_SECTION_TYPES = [
   'FEATURED',

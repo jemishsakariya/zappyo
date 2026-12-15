@@ -9,10 +9,20 @@ import { z } from 'zod';
 import * as publicCategory from './categories/public-category.schemas.js';
 import * as collections from './collections/collections.schemas.js';
 import * as publicCollection from './collections/public-collection.schemas.js';
+import * as homepage from './homepage/homepage.schemas.js';
+import * as publicHomepage from './homepage/public-homepage.schemas.js';
 import * as search from './search/search.schemas.js';
 import * as publicTag from './tags/public-tag.schemas.js';
 
-const MODULES = { publicCategory, collections, publicCollection, publicTag, search };
+const MODULES = {
+  publicCategory,
+  collections,
+  publicCollection,
+  homepage,
+  publicHomepage,
+  publicTag,
+  search,
+};
 
 const SCHEMAS = Object.entries(MODULES).flatMap(([moduleName, exports]) =>
   Object.entries(exports)

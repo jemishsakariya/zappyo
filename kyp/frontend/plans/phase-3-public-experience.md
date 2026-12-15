@@ -96,6 +96,14 @@ owner's prototype.
   - **Tests:** unit — the renderer maps each type and skips unknown ones. Playwright — sections appear in
     the configured order; a hidden section is absent; changing the order in the API plus revalidation
     changes the page; hero is one link to its game; LCP image has priority; screenshots in both themes.
+  - **Plan change (P3-BE-06, 2026-12-15):** read `GET /v1/homepage`: `{ data: PublicHomepageSection[] }`, a
+    union on `type` (`PublicHomepageSectionSchema`). `FEATURED` gives `label`, `games` (the first is the hero)
+    and `heroImageUrl` (fall back to the thumbnail when `null`); `TRENDING` gives `largeTilePositions` and the
+    chip `categories`; `CATEGORY` and `COLLECTION` give the category or collection for "See all";
+    `RECENTLY_PLAYED` and `FAVORITES` give only `limit`; `PROMO_BANNER`, `SEO_TEXT`, `AD_SLOT` and
+    `DEVELOPER_CTA` give their text. The API already leaves out sections with nothing to show
+    ([BE-0017](../../backend/decisions/BE-0017-homepage-section-rules.md)). `pnpm db:seed` creates the
+    prototype's layout.
 
 ### List pages
 
@@ -365,3 +373,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-03 on P3-FE-06: the category page, tag pills and sidebar group read `GET /v1/categories/{slug}`, `GET /v1/tags?category=` and `GET /v1/categories`; category FAQs come with Phase 4. |
 | 2026-12-15 | Note from P3-BE-04 on P3-FE-09: the results page and suggestions read `GET /v1/search` and `/v1/search/suggestions`; the shared length limit is `SEARCH_QUERY_MAX_LENGTH`. |
 | 2026-12-15 | Note from P3-BE-05 on P3-FE-08: the collection page reads `GET /v1/collections/{slug}` (the collection and one page of its game tiles in one answer). |
+| 2026-12-15 | Note from P3-BE-06 on P3-FE-04: the homepage reads `GET /v1/homepage` (a union on `type`; empty sections already left out). |
