@@ -21,13 +21,14 @@ import { ACTION_DONE, statusLine, whenText, type StatusAction } from '../lib/pub
 
 import { CopyAndBinActions } from './copy-and-bin-actions';
 import { useGameEditor } from './game-editor-shell';
+import { GameFeaturedSection } from './game-featured-section';
 import { PublishChecklist } from './publish-checklist';
 import { StatusActions } from './status-actions';
 
 /*
  * `/games/[gameId]/publication` (P2-AD-21): the publish checklist (game-management-flow.md Step 6), and the
- * status actions with the emergency switch (Steps 7 and 12). Featured and homepage placement come in
- * Phase 3, duplicate and delete with P2-AD-22.
+ * status actions with the emergency switch (Steps 7 and 12), featured and homepage placement (P3-AD-06),
+ * duplicate and delete (P2-AD-22).
  */
 
 const CHANGED_ELSEWHERE = 'This game was changed by someone else. The page has been refreshed.';
@@ -70,7 +71,7 @@ function ChecklistContent({
 }
 
 export function GamePublicationTab(): JSX.Element {
-  const { game } = useGameEditor();
+  const { game, canEdit } = useGameEditor();
   const check = usePublishCheck(game.id);
   const publication = useGamePublication(game.id);
   const fetchLatestGame = useFetchLatestGame();
@@ -137,6 +138,7 @@ export function GamePublicationTab(): JSX.Element {
         ) : null}
         <StatusActions game={game} isReady={check.data?.isReady === true} onRun={run} />
       </FormSection>
+      <GameFeaturedSection game={game} canEdit={canEdit} />
       <CopyAndBinActions game={game} />
     </div>
   );

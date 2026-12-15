@@ -31,9 +31,9 @@ permission again on the server.
 | `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2: games by status, builds, and the latest builds with `games.view` too, P2-AD-23; the welcome page itself opens for every signed-in admin, as sign-in lands there) | — |
 | `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
 | `games.create` | — | `/games/new` | New game, Duplicate (row menu and Publication tab, P2-AD-22), Convert submission to draft (with `submissions.review`) |
-| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); SEO tab save (also allowed by `seo.manage`) |
+| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); the featured switch and Feature / Unfeature in the games list (P3-AD-06, [AD-0012](./decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); SEO tab save (also allowed by `seo.manage`) |
 | `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
-| `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, featured toggle, homepage placement, "Hide game" in the reports inbox, bulk publish and hide |
+| `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, "Hide game" in the reports inbox, bulk publish and hide |
 | `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
 | `builds.upload` | — | — | Upload ZIP or folder, Pause/Resume/Cancel, Retry a failed build or job, Stop processing (`POST …/cancel`), Set the start file (`PATCH` build). With `media.manage`, either one reads `GET /v1/admin/upload-limits` |
 | `builds.activate` | — | — | Activate a build (publish a version or roll back) |

@@ -30,7 +30,13 @@ import { useUrlTableState } from '@/hooks/use-url-table-state';
 import { can } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 
-import { useBulkGames, useDuplicateGame, useGameCategories, useGames } from '../api/games.queries';
+import {
+  useBulkGames,
+  useDuplicateGame,
+  useGameCategories,
+  useGames,
+  useSetFeatured,
+} from '../api/games.queries';
 import { useMoveToBin } from '../hooks/use-move-to-bin';
 import {
   GAME_BULK_ACTIONS,
@@ -39,6 +45,7 @@ import {
   outcomeText,
   type BulkOutcome,
 } from '../lib/bulk-actions';
+import { FEATURE_NEEDS_PUBLISHED, featuredToast, mayFeature } from '../lib/featuring';
 import { BIN_TOASTS, moveToBinConfirm } from '../lib/game-bin';
 import { GAME_TYPE_LABELS } from '../lib/game-labels';
 import { BulkResultsDialog } from './bulk-results-dialog';
@@ -59,6 +66,15 @@ const TYPE_FILTER: DataTableFilter = {
   key: 'gameType',
   label: 'Type',
   options: GAME_TYPES.map((type) => ({ value: type, label: GAME_TYPE_LABELS[type] })),
+};
+
+const FEATURED_FILTER: DataTableFilter = {
+  key: 'featured',
+  label: 'Featured',
+  options: [
+    { value: 'true', label: 'Featured' },
+    { value: 'false', label: 'Not featured' },
+  ],
 };
 
 const BUILD_FILTER: DataTableFilter = {
@@ -90,7 +106,8 @@ function NewGameLink({ size }: { size?: 'lg' }): JSX.Element {
 }
 
 /**
- * Each game's row menu: open it in the editor; Duplicate (`games.create`) opens the new draft; Move to bin
+ * Each game's row menu: open it in the editor; Feature or Unfeature (`games.edit`; a game that is not
+ * published says why it cannot be featured); Duplicate (`games.create`) opens the new draft; Move to bin
  * (`games.delete`) asks first and offers Undo in its toast.
  */
 function useRowActions(): (game: AdminGameListItem) => RowAction[] {
@@ -98,8 +115,23 @@ function useRowActions(): (game: AdminGameListItem) => RowAction[] {
   const router = useRouter();
   const duplicate = useDuplicateGame();
   const moveToBin = useMoveToBin();
+  const setFeatured = useSetFeatured();
   return (game) => {
     const actions: RowAction[] = [{ label: 'Open', href: routes.game(game.id) }];
+    if (can(permissions, 'games.edit')) {
+      const isFeatured = !game.isFeatured;
+      actions.push({
+        label: game.isFeatured ? 'Unfeature' : 'Feature',
+        onSelect: async () => {
+          if (isFeatured && !mayFeature(game)) {
+            toast.error(null, FEATURE_NEEDS_PUBLISHED);
+            return;
+          }
+          await setFeatured.mutateAsync({ gameId: game.id, isFeatured, updatedAt: game.updatedAt });
+          toast.success(featuredToast(game.title, isFeatured));
+        },
+      });
+    }
     if (can(permissions, 'games.create')) {
       actions.push({
         label: 'Duplicate',
@@ -123,7 +155,7 @@ function useRowActions(): (game: AdminGameListItem) => RowAction[] {
 }
 
 /**
- * The game table: filtered by status, type, category and newest build, searched, sorted and paged by the
+ * The game table: filtered by status, type, category, featured and newest build, searched, sorted and paged by the
  * API with its state in the URL. Selected games can be published, hidden, archived or deleted at once, as
  * far as the admin may; a refused game is listed with its reason.
  */
@@ -160,7 +192,7 @@ function GamesTable({
       options: categoryPathOptions(categories.data),
     });
   }
-  filters.push(BUILD_FILTER);
+  filters.push(FEATURED_FILTER, BUILD_FILTER);
 
   const bulkActions: BulkAction<AdminGameListItem>[] = GAME_BULK_ACTIONS.filter((spec) =>
     can(permissions, spec.permission),

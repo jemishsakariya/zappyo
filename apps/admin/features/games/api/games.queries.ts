@@ -167,6 +167,24 @@ export function useUpdateGame(): UseMutationResult<
   });
 }
 
+/**
+ * Features or unfeatures a game (P3-AD-06): a `PATCH` of `isFeatured` alone with the `updatedAt` read. A
+ * refusal reloads the lists, which may hold an older copy of the game.
+ */
+export function useSetFeatured(): UseMutationResult<
+  AdminGame,
+  Error,
+  { gameId: string; isFeatured: boolean; updatedAt: string }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, isFeatured, updatedAt }) =>
+      updateGame(gameId, { isFeatured, updatedAt }),
+    onSuccess: (saved) => showSavedGame(queryClient, saved),
+    onError: () => queryClient.invalidateQueries({ queryKey: gameKeys.lists() }),
+  });
+}
+
 /** The Media tab's save (`PUT …/media`). */
 export function useSaveGameMedia(): UseMutationResult<
   AdminGame,

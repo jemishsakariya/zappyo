@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-AD-01 to P3-AD-05 done |
+| **Status** | In progress — P3-AD-01 to P3-AD-06 done |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
 | **Last updated** | 2026-12-15 |
@@ -169,7 +169,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### Featured and ordering
 
-- [ ] **P3-AD-06 — Featured and homepage placement on games**
+- [x] **P3-AD-06 — Featured and homepage placement on games**
   - **Do:** Add to the game Publication tab: featured toggle, homepage placement (which hand-picked sections
     include this game) and manual sort order. Add a quick "Feature / Unfeature" row action and a Featured
     filter to the games list.
@@ -186,6 +186,21 @@ and manual ordering — so nothing on the homepage is hardcoded.
     `games.publish`. Decide here: move the flag to a route that needs `games.publish` (add the backend work
     and its tests to the backend plan first) or gate it by `games.edit`, and make the API and the panel
     agree.
+  - **Decided (2026-12-15):** gated by `games.edit`, the API's rule; the panel features published games only
+    ([AD-0012](../decisions/AD-0012-featuring-a-game-is-a-game-edit.md)). The test "toggle gated by
+    `games.publish`" becomes "gated by `games.edit`". The Featured filter needed P3-BE-17.
+  - **Built:** `lib/featuring.ts` (`mayFeature`, the reason, the toast), `useSetFeatured` (a `PATCH` of
+    `isFeatured` with the `updatedAt` read), the games list's Featured filter, Featured mark and Feature /
+    Unfeature row action, and `GameFeaturedSection` on the Publication tab: the switch (off with the reason
+    for a game that is not published; a stale save reads the game again), the hand-picked homepage sections
+    that list the game (`useHomepageSections`, with `homepage.manage`), and a link to the games list's order
+    mode instead of a second order field. The public homepage following a featured game is checked by
+    P3-AD-09.
+  - **Tests (passed):** `featuring.test.ts` (2), `game-featuring.test.tsx` (11: feature from the list with the
+    row's `updatedAt` and the mark; a draft says why and saves nothing; unfeature; no action without
+    `games.edit`; the filter sent to the API; the switch saves; off with the reason for a draft; a hidden
+    featured game can be unfeatured; read-only without `games.edit`; the sections that list the game; a stale
+    save reads the game again). The games and homepage folders: 298 tests pass.
 
 - [ ] **P3-AD-07 — Featured categories check**
   - **Do:** Confirm the category featured flag and order from Phase 2 drive the public sidebar and the
@@ -283,3 +298,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | **P3-AD-01 done:** the game picker dialog in `components/pickers/`. |
 | 2026-12-15 | **P3-AD-02 and P3-AD-03 done:** the `/homepage` screen and the section dialog; the Website sidebar group. |
 | 2026-12-15 | **P3-AD-04 and P3-AD-05 done.** The collections list and editor, `PickedGameRow` shared with the homepage dialog. |
+| 2026-12-15 | **P3-AD-06 done.** Featuring is a `games.edit` change for published games ([AD-0012](../decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); the Featured filter came with P3-BE-17. |

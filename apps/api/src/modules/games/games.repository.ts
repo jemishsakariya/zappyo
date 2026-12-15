@@ -76,6 +76,7 @@ function whereOf(filter: GameListFilter, idsWithBuildStatus: string[] | null) {
     deletedAt: filter.deleted === 'only' ? { not: null } : null,
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.gameType === undefined ? {} : { gameType: filter.gameType }),
+    ...(filter.featured === undefined ? {} : { isFeatured: filter.featured }),
     ...(filter.categoryId === undefined
       ? {}
       : { categories: { some: { categoryId: filter.categoryId } } }),
@@ -188,6 +189,8 @@ export interface GameListFilter {
   categoryId?: string | undefined;
   developer?: string | undefined;
   buildStatus?: BuildStatus | undefined;
+  /** Featured games only (`true`) or the others (`false`). */
+  featured?: boolean | undefined;
   deleted: 'exclude' | 'only';
   sort: { field: (typeof GAME_SORT_FIELDS)[number]; direction: 'asc' | 'desc' };
 }

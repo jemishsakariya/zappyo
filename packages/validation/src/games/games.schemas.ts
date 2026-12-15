@@ -185,6 +185,8 @@ export const ListGamesQuerySchema = PaginationQuerySchema.extend({
   developer: z.string().trim().min(1).max(100).optional(),
   /** Games whose newest build has this status. */
   buildStatus: z.enum(BUILD_STATUSES).optional(),
+  /** `true`: featured games only. `false`: the others (P3-BE-17). */
+  featured: z.enum(['true', 'false']).optional(),
   /** `exclude` (default): games not in the bin. `only`: the bin. */
   deleted: z.enum(['exclude', 'only']).default('exclude'),
   sort: z.enum(sortValues(GAME_SORT_FIELDS)).default('-updatedAt'),

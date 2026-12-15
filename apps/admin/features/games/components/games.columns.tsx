@@ -63,6 +63,9 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
       <div className="flex flex-col items-start gap-1">
         <StatusBadge kind="game" status={game.status} />
         {game.isDisabled ? <span className="text-meta text-danger">Disabled</span> : null}
+        {game.isFeatured ? (
+          <span className="text-meta font-semibold text-acc">Featured</span>
+        ) : null}
       </div>
     ),
   },

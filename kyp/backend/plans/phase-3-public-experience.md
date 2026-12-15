@@ -593,6 +593,21 @@ carry the fields the website needs, so nothing changes for the frontend later.
     error; optional elsewhere). Website: `config.test.ts`, `api-client.test.ts` and
     `api-client.server.test.ts` (330 website unit tests pass).
 
+- [x] **P3-BE-17 — A Featured filter on the admin games list** *(added 2026-12-15 for P3-AD-06)*
+  - **Do:** Add `featured` (`true` or `false`) to `ListGamesQuerySchema` and the games list filter, so the
+    admin games list can show the featured games only, or the others.
+  - **Where:** `packages/validation/src/games/games.schemas.ts`; `apps/api/src/modules/games/`
+    (`games.repository.ts`, `games.service.ts`).
+  - **Depends on:** P2-BE-09 (games list).
+  - **Done when:** `GET /v1/admin/games?featured=true` lists only featured games, `featured=false` the others,
+    and any other value is `400`.
+  - **Tests:** unit — the query schema takes `true` and `false` and refuses other values; integration — the
+    games list filtered by `featured`.
+  - **Built (2026-12-15):** `featured` in `ListGamesQuerySchema`; `GameListFilter.featured` (a boolean) adds
+    `isFeatured` to the list's `where`.
+  - **Tests (passed):** `games.schemas.test.ts` (43 in the games folder), `games.routes.integration.test.ts`
+    (15: `featured=true`, `featured=false` and `featured=yes` refused with `400`).
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -649,3 +664,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-14 built: account name and preferences, and deletion with the password that removes every row and lowers the counters ([BE-0024](../decisions/BE-0024-player-account-settings-and-deletion.md)). All backend steps are built; the definition of done waits for CI. |
 | 2026-12-15 | P3-BE-15 added and built for the website's device favorites and recently played: `POST /v1/games/lookup` turns up to 500 slugs into public game tiles, in the order given, never cached. |
 | 2026-12-15 | P3-BE-16 added and built: the website server's own requests carry `X-Website-Secret` and are not counted per IP ([BE-0025](../decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)); the website's browser tests had hit `429`. |
+| 2026-12-15 | P3-BE-17 added and built for P3-AD-06: `featured` filter on `GET /v1/admin/games`. |

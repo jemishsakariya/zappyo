@@ -181,4 +181,10 @@ describe('game contracts', () => {
     expect(ListGamesQuerySchema.safeParse({ sort: 'gameKey' }).success).toBe(false);
     expect(ListGamesQuerySchema.safeParse({ status: 'LIVE' }).success).toBe(false);
   });
+
+  it('filters by the featured flag, given as true or false', () => {
+    expect(ListGamesQuerySchema.parse({ featured: 'true' }).featured).toBe('true');
+    expect(ListGamesQuerySchema.parse({ featured: 'false' }).featured).toBe('false');
+    expect(ListGamesQuerySchema.safeParse({ featured: 'yes' }).success).toBe(false);
+  });
 });

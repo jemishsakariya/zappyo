@@ -414,6 +414,16 @@ describe('the game table', () => {
     expect(await titles(`developer=maker%20${marker}`)).toEqual([`Alpha ${marker}`]);
     expect(await titles('buildStatus=FAILED')).toEqual([`Gamma ${marker}`]);
     expect(await titles('buildStatus=READY')).toEqual([]);
+    // The Featured filter (P3-BE-17).
+    await database.client.game.update({ where: { id: beta.id }, data: { isFeatured: true } });
+    expect(await titles('featured=true')).toEqual([`Beta ${marker}`]);
+    expect(await titles('featured=false&sort=title')).toEqual([
+      `Alpha ${marker}`,
+      `Gamma ${marker}`,
+    ]);
+    expect((await send(testApp, actor, 'GET', '/v1/admin/games?featured=yes')).statusCode).toBe(
+      400,
+    );
     // Drafts have no publish time and come last in both directions.
     expect((await titles('sort=-publishedAt'))[0]).toBe(`Beta ${marker}`);
     expect((await titles('sort=publishedAt'))[0]).toBe(`Beta ${marker}`);

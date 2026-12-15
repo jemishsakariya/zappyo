@@ -22,6 +22,7 @@ The rules for when to write a record, the status values and the template are in 
 | [AD-0009](./AD-0009-our-own-upload-client-instead-of-uppy.md) | Our own small upload client instead of Uppy | Accepted |
 | [AD-0010](./AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md) | TipTap editor and DOMPurify viewer, on rich-text rules shared with the server | Accepted |
 | [AD-0011](./AD-0011-build-preview-loaded-in-full.md) | The build preview is always a page loaded in full, with its own frame policy | Accepted |
+| [AD-0012](./AD-0012-featuring-a-game-is-a-game-edit.md) | Featuring a game is a game edit (`games.edit`), for published games | Accepted |
 
 `Proposed` records are the working default. The owner should confirm them before the phase that depends on
 them starts (all of these are first used in Phase 1 or Phase 2).

@@ -123,7 +123,8 @@ export function gamePage(
     (game) =>
       (q === undefined || game.title.toLowerCase().includes(q)) &&
       (params.status === undefined || game.status === params.status) &&
-      (params.categoryId === undefined || game.primaryCategory?.id === params.categoryId),
+      (params.categoryId === undefined || game.primaryCategory?.id === params.categoryId) &&
+      (params.featured === undefined || game.isFeatured === (params.featured === 'true')),
   );
   const start = (params.page - 1) * params.pageSize;
   return {

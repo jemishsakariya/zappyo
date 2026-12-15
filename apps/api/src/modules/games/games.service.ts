@@ -656,6 +656,7 @@ export function createGamesService({
             categoryId: query.categoryId,
             developer: query.developer,
             buildStatus: query.buildStatus,
+            featured: query.featured === undefined ? undefined : query.featured === 'true',
             deleted: query.deleted,
             sort: parseSort(query.sort, GAME_SORT_FIELDS),
           },
