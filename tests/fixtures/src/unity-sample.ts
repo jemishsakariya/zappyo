@@ -214,13 +214,7 @@ function pageLoading(page: string, compression: 'gzip' | 'uncompressed'): string
 
 function buildSample(target: string): void {
   const entries: ZipEntry[] = FILES.map(({ path, sha256 }) => {
-    const data = download(`${BUILD_URL}/${path}`);
-    if (createHash('sha256').update(data).digest('hex') !== sha256) {
-      throw new Error(
-        `${BUILD_URL}/${path} does not match its recorded SHA-256: the published build changed. ` +
-          'Pin the new files in tests/fixtures/src/unity-sample.ts after checking them.',
-      );
-    }
+    const data = downloadPinned(`${BUILD_URL}/${path}`, sha256);
     // Brotli files gain nothing from deflate.
     return { path, data, method: path.endsWith('.br') ? 'store' : 'deflate' };
   });
@@ -243,6 +237,37 @@ const CURL_RETRY_OPTIONS = [
   '5',
   '--retry-all-errors',
 ];
+
+/**
+ * How many times a file is downloaded before a wrong SHA-256 fails the test. The site once answered one CI
+ * runner with other content and status 200 (CI run 49542422787) while serving the pinned file to everyone
+ * else, so a mismatch is tried again; a build that really changed fails every attempt.
+ */
+const PINNED_ATTEMPTS = 3;
+const PINNED_RETRY_DELAY_MS = 10_000;
+
+function downloadPinned(url: string, sha256: string): Buffer {
+  let received = '';
+  for (let attempt = 1; attempt <= PINNED_ATTEMPTS; attempt += 1) {
+    const data = download(url);
+    if (createHash('sha256').update(data).digest('hex') === sha256) {
+      return data;
+    }
+    received = `${data.length} bytes`;
+    if (attempt < PINNED_ATTEMPTS) {
+      waitSync(PINNED_RETRY_DELAY_MS);
+    }
+  }
+  throw new Error(
+    `${url} does not match its recorded SHA-256 after ${PINNED_ATTEMPTS} downloads (last: ${received}): ` +
+      'the published build changed. Pin the new files in tests/fixtures/src/unity-sample.ts after checking them.',
+  );
+}
+
+/** Blocks for a moment: the sample is made synchronously, under a file lock. */
+function waitSync(milliseconds: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
 
 function download(url: string): Buffer {
   return execFileSync('curl', ['-sSLf', ...CURL_RETRY_OPTIONS, '-A', USER_AGENT, url], {
