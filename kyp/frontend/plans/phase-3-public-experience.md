@@ -483,3 +483,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-02 and P3-FE-03 done:** game tiles, cards, grids and the section components, with gallery screenshots drawn by CI. |
 | 2026-12-15 | P3-FE-04 built (ticked once CI draws its screenshots): the homepage renderer, `RichText` with a server-side sanitiser, the homepage service that skips a section it cannot read, and `tests/home.spec.ts`. The shell screenshots (P1-FE-11) now use the 404 page, because the home page's content changes. |
 | 2026-12-15 | **P3-FE-05 done:** `ListBanner` and the `ListPage` template, with the 404 past the last page inside it. |
+| 2026-12-15 | P3-FE-04: the home and shell screenshots drawn by CI are committed. The font test reads its mono label on the component gallery, because the homepage has one only when its sections draw one. |

@@ -22,7 +22,8 @@ test('every request of the page goes to our own origin (no third-party font host
 });
 
 test('body text uses Bricolage Grotesque and mono labels use JetBrains Mono', async ({ page }) => {
-  await page.goto('/');
+  // The component gallery always has mono labels; the homepage's depend on its sections.
+  await page.goto('/internal/gallery');
   await page.evaluate(() => document.fonts.ready);
 
   const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
