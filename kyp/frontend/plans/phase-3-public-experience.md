@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-12 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-13 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -473,7 +473,7 @@ owner's prototype.
     description never run and are not in the HTML; screenshots of the info panel and "More like this"
     (drawn by CI's Chromium). `game-page.spec.ts` checks the canonical link instead of `noindex`.
 
-- [ ] **P3-FE-13 — Action bar: votes, favorite and share**
+- [x] **P3-FE-13 — Action bar: votes, favorite and share**
   - **Do:** Complete `PlayerActionBar`: like with count, dislike, favorite, Share (Web Share API with a
     copy-link fallback and "Link copied"), Restart, Fullscreen. Votes go through the API with CSRF and an
     optimistic update that rolls back on error. The visitor's own vote is loaded in the browser.
@@ -492,6 +492,30 @@ owner's prototype.
     account (the API sets an `HttpOnly` voter cookie with the first vote). `summary` is `null` below the
     minimum number of votes: then show the buttons without a count. `429 RATE_LIMITED` after 30 votes a
     minute ([BE-0022](../../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
+  - **Plan change (2026-12-15):** `PlayerActionBar` stays in `features/player` (the player drives Restart
+    and Fullscreen); the game page passes its buttons in through `actions` (`GameActions` in
+    `features/game`) and the developer's name for the "by {developer}" line. A refused vote is told in a
+    toast: the buttons are already back as they were, so nothing on the page needs fixing. A logged-in
+    player's `X-CSRF-Token` is added to these requests with the login steps (P3-FE-15); a visitor without
+    an account needs only the browser's `Origin`, which the API checks.
+  - **Built:** `features/game/components/rating-buttons.tsx` (reads the visitor's vote with `GET` when the
+    page opens, the buttons disabled until then; Like with the compact count and a label with the full
+    one, only when the API gives a summary; Dislike; the pressed button takes the vote back; the new vote
+    and counts show at once, the API's answer replaces them, an error puts the earlier ones back and shows
+    "Your vote was not saved. Try again." or, on `429`, "You are voting too fast. Wait a minute and try
+    again."), `lib/rating-votes.ts` (`nextVote`, `withVote`), `share-button.tsx` (the Web Share API when the
+    browser has it; otherwise the page address is copied and the button says "Link copied" for 2 s; a
+    closed share sheet is not an error), `game-actions.tsx`; `services/ratings.service.ts`.
+    `PlayerActionBar` and `PlayerFrame` take `developer`; the actions wrap on narrow screens.
+  - **Tests (passed):** Vitest `rating-buttons.test.tsx` (7: pressed state and count from the API; no
+    count without a summary; the vote shows at once and the API's answer replaces it; switch and take back;
+    rollback with a message on an API error; the rate-limit message; voting still works when the vote could
+    not be read), `rating-votes.test.ts` (4), `share-button.test.tsx` (3: copy and "Link copied" for a
+    moment; the share sheet; a closed sheet copies nothing), `ratings.service.test.ts` (2: paths, methods
+    and cookies through `/api`; a `429` is `ApiRateLimitedError`), `player-action-bar.test.tsx` (the
+    developer line). Playwright `game-actions.spec.ts` (3): like, switch to dislike and take back, each
+    surviving a reload, with the count moving from 11 to 12 and back; no count below the minimum; Share
+    copies the page's address and says "Link copied".
 
 - [ ] **P3-FE-14 — Ad slot placeholders**
   - **Do:** Build the first version of `AdSlot`: label, reserved size per device from a static seed of the
@@ -529,6 +553,9 @@ owner's prototype.
     sent change) and offers "Delete my account" with `DELETE /v1/auth/account { password }` (`401` when the
     password is wrong; `204` clears the cookie, then clear the device lists as on logout)
     ([BE-0024](../../backend/decisions/BE-0024-player-account-settings-and-deletion.md)).
+  - **Plan change (P3-FE-13, 2026-12-15):** once a player is logged in, the API refuses a vote without the
+    `X-CSRF-Token` header. Add it to every browser request that changes something (`services/api-client.ts`,
+    so the votes of `services/ratings.service.ts` get it too), and test a vote while logged in.
 
 - [ ] **P3-FE-16 — Sync favorites, history and progress on login**
   - **Do:** On first login, merge the device favorites and recently played into the account through the
@@ -649,3 +676,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-11 done:** recently played on the device: a play is recorded when the game reaches its ready screen, the homepage's "Continue playing" strip and `/recently-played`. `ContinueCard` moved to `features/recently-played/`; the account sync of plays comes with the login steps. |
 | 2026-12-15 | Fix: `/favorites` (P3-FE-10) read the configuration when its module loaded, which broke the Docker image build (no environment at build time). It and `/recently-played` now use `generateMetadata()`, with tests; the rule is in [conventions](../conventions.md). |
 | 2026-12-15 | **P3-FE-12 done:** the full game page: info panel with every block the game has, "More like this", "Popular right now" and the two columns; indexed with its canonical address. Report a problem stays with Phase 6. |
+| 2026-12-15 | **P3-FE-13 done:** the action bar's votes (read in the browser, shown at once, put back on error, a toast on a refused or rate-limited vote), the favorite heart and Share (share sheet or copied link), and the "by {developer}" line. |

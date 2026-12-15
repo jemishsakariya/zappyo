@@ -69,9 +69,11 @@ apps/web/
 │   ├── fixed-lists/              FixedListPage and fixedListMetadata: /games, /new-games, /popular-games,
 │   │                             /trending-games (P3-FE-07; server only, so out of catalog/)
 │   ├── game/                     Game page (P3-FE-12): GameInfoPanel (server only: rich text), GameScreenshots,
-│   │                             RelatedPanel, PopularStrip; lib: playable-game.ts (`toPlayableGame`),
-│   │                             game-details.ts (engine, age, language, release month); the report dialog
-│   │                             comes with Phase 6
+│   │                             RelatedPanel, PopularStrip, GameActions (the action bar's RatingButtons,
+│   │                             the favorite heart and ShareButton, P3-FE-13); lib: playable-game.ts
+│   │                             (`toPlayableGame`), game-details.ts (engine, age, language, release
+│   │                             month), rating-votes.ts (the vote shown before the API answers); the
+│   │                             report dialog comes with Phase 6
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar`, `LazyPlayerFrame` (its own file, FE-0020) and
 │   │                             `GamePagePlayer` (records a play when the game is ready, P3-FE-11)
@@ -119,6 +121,7 @@ apps/web/
 │   ├── homepage.service.ts       `getHomepage()`: the homepage sections
 │   ├── search.service.ts         `searchGames(text, page)` (never cached), `searchSuggestions(text)`
 │   ├── game-lookup.service.ts    `lookupGames(slugs)`: tiles for the device's lists, from the browser
+│   ├── ratings.service.ts        `getRating`, `vote`, `removeVote`: the visitor's vote, from the browser
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
@@ -145,6 +148,7 @@ apps/web/
 │   ├── favorites.spec.ts         Heart, header count, card marks and /favorites on games of its own (P3-FE-10)
 │   ├── recently-played.spec.ts   A real game played joins /recently-played after Play only (P3-FE-11)
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
+│   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);

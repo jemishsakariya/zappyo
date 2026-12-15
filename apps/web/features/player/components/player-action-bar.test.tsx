@@ -23,6 +23,14 @@ function renderBar(change: Partial<PlayerActionBarProps> = {}) {
 }
 
 describe('PlayerActionBar', () => {
+  it('names the developer under the title, and leaves the line out when there is none', () => {
+    renderBar({ developer: 'Pixel Forge' });
+    expect(screen.getByText('by Pixel Forge')).toBeTruthy();
+    cleanup();
+    renderBar({ developer: '' });
+    expect(screen.queryByText(/^by /)).toBeNull();
+  });
+
   it('draws the extra actions (the favorite heart) before Restart', () => {
     renderBar({ actions: <button type="button">Add to favorites</button> });
     const names = screen

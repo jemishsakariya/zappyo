@@ -14,7 +14,9 @@ export type PlayerFrameProps = {
   game: PlayableGame;
   /** Where hosted games live, from the server's configuration. */
   hosting: FrameHosting;
-  /** More buttons for the action bar, drawn before Restart: the favorite heart. */
+  /** The developer's name for the action bar's "by {developer}" line. */
+  developer?: string;
+  /** More buttons for the action bar, drawn before Restart: the votes, the favorite heart and Share. */
   actions?: ReactNode;
   /** Called each time the game reaches its ready screen (after Play and after Restart). */
   onReady?: () => void;
@@ -26,7 +28,13 @@ export type PlayerFrameProps = {
  * Problems that stop the game show on the stage's error screen; the website has no error reporting yet
  * (decision 0011), so they are not sent anywhere.
  */
-export function PlayerFrame({ game, hosting, actions, onReady }: PlayerFrameProps): JSX.Element {
+export function PlayerFrame({
+  game,
+  hosting,
+  developer = '',
+  actions,
+  onReady,
+}: PlayerFrameProps): JSX.Element {
   const player = useGamePlayer(
     onReady === undefined ? { game, hosting } : { game, hosting, onReady },
   );
@@ -36,6 +44,7 @@ export function PlayerFrame({ game, hosting, actions, onReady }: PlayerFrameProp
       <PlayerActionBar
         title={game.title}
         iconUrl={game.iconUrl}
+        developer={developer}
         canRestart={player.canRestart}
         onRestart={player.restart}
         canFullscreen={player.canFullscreen}

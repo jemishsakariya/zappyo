@@ -6,6 +6,8 @@ import type { JSX, ReactNode } from 'react';
 export type PlayerActionBarProps = {
   title: string;
   iconUrl: string | null;
+  /** The developer's name, shown as "by {developer}" under the title; nothing when empty. */
+  developer?: string;
   /** Restart works only while the game is playing. */
   canRestart: boolean;
   onRestart: () => void;
@@ -13,18 +15,19 @@ export type PlayerActionBarProps = {
   canFullscreen: boolean;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
-  /** More buttons, drawn before Restart: the favorite heart. */
+  /** More buttons, drawn before Restart: on the game page, the votes, the favorite heart and Share. */
   actions?: ReactNode;
 };
 
 /**
  * The bar under the player stage (kyp/frontend/ui-ux-design-system.md, `PlayerActionBar`). Phase 2 shows
- * the game's icon and name, Restart and Fullscreen; Phase 3 adds the favorite heart through `actions`, then
- * votes and Share.
+ * the game's icon and name, Restart and Fullscreen; Phase 3 adds the developer's name and, through
+ * `actions`, the votes, the favorite heart and Share (P3-FE-13).
  */
 export function PlayerActionBar({
   title,
   iconUrl,
+  developer = '',
   canRestart,
   onRestart,
   canFullscreen,
@@ -53,9 +56,14 @@ export function PlayerActionBar({
             className="size-10 shrink-0 rounded-sm object-cover"
           />
         )}
-        <p className="truncate text-title-small">{title}</p>
+        <div className="min-w-0">
+          <p className="truncate text-title-small">{title}</p>
+          {developer === '' ? null : (
+            <p className="truncate text-meta-sm text-mute">by {developer}</p>
+          )}
+        </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {actions}
         <IconButton
           size="action"

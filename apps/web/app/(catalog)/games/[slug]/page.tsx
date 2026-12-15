@@ -5,8 +5,8 @@ import type { JSX } from 'react';
 
 import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
 
-import { FavoriteButton } from '@/features/favorites';
 import {
+  GameActions,
   GameInfoPanel,
   POPULAR_STRIP_SIZE,
   PopularStrip,
@@ -100,7 +100,8 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
               protocol: config.gameDomainProtocol,
               siteOrigin: config.webOrigin,
             }}
-            actions={<FavoriteButton slug={game.slug} />}
+            developer={game.developerName}
+            actions={<GameActions slug={game.slug} title={game.title} />}
           />
           <GameInfoPanel game={game} now={new Date()} />
         </div>
