@@ -52,7 +52,13 @@ for (const { name, path } of PAGES) {
         await image.scrollIntoViewIfNeeded();
         await expect(image).toHaveJSProperty('complete', true);
       }
-      await page.evaluate(() => window.scrollTo(0, 0));
+      // Bringing an image into view also scrolls the sideways strips: put them and the page back.
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('main *')) {
+          element.scrollLeft = 0;
+        }
+        window.scrollTo(0, 0);
+      });
       await hideSidebarCategories(page);
       await expect(page).toHaveScreenshot(`${name}-${theme}.png`, { fullPage: true });
     });

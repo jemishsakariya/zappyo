@@ -27,7 +27,7 @@ export function SectionHeader({
       {link === undefined ? null : (
         <Link
           href={link.href}
-          className="text-body-sm font-semibold text-acc no-underline hover:underline"
+          className="relative inline-flex touch-target items-center text-body-sm font-semibold text-acc no-underline hover:underline"
         >
           {link.label}
         </Link>
