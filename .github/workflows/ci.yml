@@ -60,7 +60,8 @@ jobs:
   e2e:
     name: Browser tests (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Above the scenarios' own 25-minute limit (tests/e2e/playwright.config.ts), so their report is kept.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -87,7 +88,8 @@ jobs:
       - uses: ./.github/actions/services
       - name: Install the browsers for Playwright
         run: pnpm --filter "${{ matrix.package }}" exec playwright install --with-deps ${{ matrix.browsers }}
-      - run: pnpm turbo run test:e2e --filter "${{ matrix.package }}" -- ${{ matrix.projects }}
+      # Streamed, so the test progress shows in the log as it happens, even if the job is stopped.
+      - run: pnpm turbo run test:e2e --log-order=stream --filter "${{ matrix.package }}" -- ${{ matrix.projects }}
         env:
           CI: 'true'
           # Scenario 15 plays a real game from a third-party site, which only CI can reach (decision 0022).

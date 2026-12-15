@@ -165,6 +165,8 @@ type-check, unit tests and build; integration tests and the coverage floors; the
 website's browser tests on Chromium; the end-to-end scenarios on every browser and phone project; the Docker
 image smoke test; and the dependency audit and secret scan. On `main` the admin panel's tests also run on
 Firefox and WebKit. The nightly run, and the website's own tests on the other browsers, come with P8-PL-11.
+The browser jobs stream Playwright's progress into the log, and in CI the end-to-end scenarios stop after
+25 minutes (`globalTimeout`, below the job's 40), so a stuck test still ends in a report that names it.
 Blocking a merge on a red check needs a branch rule on `main`, which only the owner can turn on
 ([plans/phase-1-foundation.md](./plans/phase-1-foundation.md), Blocked items).
 

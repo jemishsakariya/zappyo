@@ -44,6 +44,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,
+  // In CI the whole run stops after 25 minutes (the job allows 40), so a stuck test still ends in a report
+  // that names it, instead of the job being cancelled with no output.
+  ...(isCi ? { globalTimeout: 25 * 60_000 } : {}),
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: ADMIN_TEST_ORIGIN, trace: 'off' },
   projects: [
