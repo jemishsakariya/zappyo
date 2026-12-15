@@ -103,6 +103,17 @@ export const ListPublicGamesQuerySchema = PaginationQuerySchema.extend({
   sort: PublicGameSortSchema.default('popular'),
 });
 
+/** The most games one lookup names: a browser keeps at most this many favorites (decision FE-0005). */
+export const GAMES_LOOKUP_MAX = 500;
+
+/**
+ * `POST /v1/games/lookup`: the tiles of games a browser keeps by slug (favorites, recently played). A `POST`
+ * because 500 slugs do not fit in an address.
+ */
+export const GamesLookupBodySchema = z.strictObject({
+  slugs: z.array(SlugSchema).min(1).max(GAMES_LOOKUP_MAX),
+});
+
 /** The most related games one answer gives. */
 export const RELATED_GAMES_MAX = 24;
 export const RELATED_GAMES_DEFAULT = 12;
@@ -209,3 +220,4 @@ export type PublicTagRef = z.infer<typeof PublicTagRefSchema>;
 export type PublicGameSummary = z.infer<typeof PublicGameSummarySchema>;
 export type PublicScreenshot = z.infer<typeof PublicScreenshotSchema>;
 export type PublicGame = z.infer<typeof PublicGameSchema>;
+export type GamesLookupBody = z.infer<typeof GamesLookupBodySchema>;

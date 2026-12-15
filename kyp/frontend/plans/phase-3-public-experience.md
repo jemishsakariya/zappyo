@@ -336,6 +336,9 @@ owner's prototype.
     [BE-0021](../../backend/decisions/BE-0021-player-library-rules.md)). For a logged-in player with a
     confirmed email the account is the list: `GET /v1/me/favorites` (paginated tiles), `PUT`/`DELETE
     /v1/me/favorites/{slug}`; the sync answer gives every favorite slug for the hearts. The API allows 1,000.
+  - **Note from P3-BE-15 (2026-12-15):** a visitor's device list becomes tiles through `POST /v1/games/lookup`
+    (`{ slugs }`, up to 500, in the order given, only public games, never cached); `/v1/me/favorites/sync`
+    takes 200 slugs a call, so a longer device list is sent in parts.
 
 - [ ] **P3-FE-11 — Recently played**
   - **Do:** Build the storage module (latest 50, newest first), `useRecentlyPlayed`, the wiring from the

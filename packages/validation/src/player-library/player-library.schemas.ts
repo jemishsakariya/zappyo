@@ -10,7 +10,7 @@ import { PublicGameSummarySchema } from '../games/public-game.schemas.js';
 
 /** The most favorites one player can keep. */
 export const FAVORITES_MAX = 1_000;
-/** The most slugs one sync call takes (the browser's list is capped lower). */
+/** The most slugs one sync call takes; the website sends a longer browser list in parts. */
 export const FAVORITES_SYNC_MAX = 200;
 /** Recently played keeps a player's newest plays, at most this many. */
 export const RECENTLY_PLAYED_LIMIT = 50;

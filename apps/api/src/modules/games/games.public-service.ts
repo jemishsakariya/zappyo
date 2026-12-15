@@ -55,6 +55,11 @@ export interface PublicGamesService {
    * The tiles of these games in the order given (search ranks them); a game that is not public is left out.
    */
   summariesByIds(ids: readonly string[]): Promise<PublicGameSummary[]>;
+  /**
+   * The tiles of the games a browser keeps by slug, in the order given, each once; a game that is not public
+   * (or no longer exists) is left out, which is how it leaves the visitor's lists.
+   */
+  lookup(slugs: readonly string[]): Promise<PublicGameSummary[]>;
   /** The tiles of these games by id (the homepage places them); a game that is not public is left out. */
   summariesById(ids: readonly string[]): Promise<Map<string, PublicGameSummary>>;
 }
@@ -138,6 +143,10 @@ export function createPublicGamesService({
 
     async summariesByIds(ids) {
       return summariesOf(await repository.findSummariesByIds(database, ids));
+    },
+
+    async lookup(slugs) {
+      return summariesOf(await repository.findSummariesBySlugs(database, [...new Set(slugs)]));
     },
 
     async summariesById(ids) {

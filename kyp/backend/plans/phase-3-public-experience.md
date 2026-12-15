@@ -547,6 +547,29 @@ carry the fields the website needs, so nothing changes for the frontend later.
     ended first) each failed the deletion test. `player-auth.routes.integration.test.ts` (login answers
     `preferences`); validation `player-preferences.schemas.test.ts` (5).
 
+- [x] **P3-BE-15 — Game tiles for a list of slugs** *(added 2026-12-15 for P3-FE-10 and P3-FE-11)*
+  - **Do:** An anonymous endpoint that turns the game slugs a visitor keeps on their device (favorites and
+    recently played, [FE-0005](../../frontend/decisions/FE-0005-anonymous-favorites-in-local-storage.md))
+    into game tiles. No other public endpoint takes a list of slugs.
+  - **Where:** `POST /v1/games/lookup` in `apps/api/src/modules/games/games.routes.ts`,
+    `games.public-service.ts` and `games.public-repository.ts`; `GamesLookupBodySchema` and
+    `GAMES_LOOKUP_MAX` (500, the website's favorites limit) in
+    `packages/validation/src/games/public-game.schemas.ts`.
+  - **Depends on:** P3-BE-02.
+  - **Done when:** the answer holds only public games, in the order given, each once, and is never cached; a
+    list longer than the limit is refused.
+  - **Tests:** integration — order and duplicates, games players cannot see left out, `no-store`, `400` for
+    an empty list, 501 slugs, a bad slug, an extra field or no `slugs`; 500 slugs accepted; another site's
+    `Origin` refused; the query count does not grow with the list.
+  - **Built (2026-12-15):** `POST` because 500 slugs do not fit in a web address; the body is
+    `{ slugs: [...] }` (strict), the answer `{ data: [game tile] }` with the list's tile fields and
+    `Cache-Control: no-store` (the answer depends on the visitor's list). The public game rule is the
+    list's (`public-games.ts`). Like every `POST`, it needs the website's `Origin`; it has no session and
+    so no CSRF token. `FAVORITES_SYNC_MAX` stays 200: the website sends a longer list to the sync route in
+    parts.
+  - **Tests (passed):** `games.public.integration.test.ts` (50 in the file): the four lookup tests above
+    and the lookup in the query-count test (one slug and six slugs use the same number of queries).
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -601,3 +624,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-12 built: ratings with the anonymous voter cookie, the merge after login and the settings group `player` ([BE-0022](../decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Admin step P3-AD-10 added for the group's screen. |
 | 2026-12-15 | P3-BE-13 built: saved progress for games with the `PROGRESS` capability, a confirmed email needed, size from the setting `progressMaxBytes` ([BE-0023](../decisions/BE-0023-saved-progress-rules.md)). |
 | 2026-12-15 | P3-BE-14 built: account name and preferences, and deletion with the password that removes every row and lowers the counters ([BE-0024](../decisions/BE-0024-player-account-settings-and-deletion.md)). All backend steps are built; the definition of done waits for CI. |
+| 2026-12-15 | P3-BE-15 added and built for the website's device favorites and recently played: `POST /v1/games/lookup` turns up to 500 slugs into public game tiles, in the order given, never cached. |

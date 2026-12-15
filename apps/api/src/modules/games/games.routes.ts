@@ -5,6 +5,7 @@
 import {
   dataOf,
   GamePlaySchema,
+  GamesLookupBodySchema,
   listOf,
   ListPublicGamesQuerySchema,
   PublicGameParamsSchema,
@@ -36,6 +37,20 @@ export function registerPublicGamesRoutes(
     handler: async (request, reply) => {
       const page = await service.list(request.query);
       return reply.header('cache-control', PUBLIC_ITEM_CACHE_CONTROL).send(page);
+    },
+  });
+
+  app.post('/v1/games/lookup', {
+    schema: {
+      summary: 'The tiles of the public games among these slugs, in the order given',
+      tags: ['games'],
+      body: GamesLookupBodySchema,
+      response: { 200: z.object({ data: z.array(PublicGameSummarySchema) }) },
+    },
+    handler: async (request, reply) => {
+      const games = await service.lookup(request.body.slugs);
+      // A browser's own list: not worth keeping anywhere on the way.
+      return reply.header('cache-control', 'no-store').send({ data: games });
     },
   });
 

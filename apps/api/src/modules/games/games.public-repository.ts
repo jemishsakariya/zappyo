@@ -239,6 +239,22 @@ async function findSummariesByIds(database: DatabaseClient, ids: readonly string
   });
 }
 
+/** The tile rows of the public games among these slugs, in the order given (unknown slugs left out). */
+async function findSummariesBySlugs(database: DatabaseClient, slugs: readonly string[]) {
+  if (slugs.length === 0) {
+    return [];
+  }
+  const rows = await database.game.findMany({
+    where: { AND: [{ slug: { in: [...slugs] } }, PUBLIC_GAME_WHERE] },
+    select: SUMMARY_SELECT,
+  });
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  return slugs.flatMap((slug) => {
+    const row = bySlug.get(slug);
+    return row === undefined ? [] : [row];
+  });
+}
+
 export type PublicGameSummaryRow = Awaited<ReturnType<typeof findPage>>['rows'][number];
 export type PublicGameRow = NonNullable<Awaited<ReturnType<typeof findPublishedBySlug>>>;
 
@@ -260,6 +276,11 @@ export interface PublicGamesRepository {
     database: DatabaseClient,
     ids: readonly string[],
   ): Promise<Array<PublicGameSummaryRow & { id: string }>>;
+  /** The tile rows of the public games among these slugs, in the order given. */
+  findSummariesBySlugs(
+    database: DatabaseClient,
+    slugs: readonly string[],
+  ): Promise<PublicGameSummaryRow[]>;
   /** Up to `limit` public games related to this one, best first. */
   findRelated(
     database: DatabaseClient,
@@ -269,5 +290,5 @@ export interface PublicGamesRepository {
 }
 
 export function createPublicGamesRepository(): PublicGamesRepository {
-  return { findPage, findPublishedBySlug, findSummariesByIds, findRelated };
+  return { findPage, findPublishedBySlug, findSummariesByIds, findSummariesBySlugs, findRelated };
 }

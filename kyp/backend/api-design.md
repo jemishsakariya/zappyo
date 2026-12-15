@@ -137,6 +137,7 @@ Public:
 | GET | `/v1/games/{slug}` | public | One published game page: content blocks, controls, screenshots, visible categories and tags, developer and dates, badge, play count, play info. FAQs come with the FAQ module (Phase 4). Phase 2 gave the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). `Cache-Control: public, max-age=60`. | 2, 3 |
 | GET | `/v1/games/{slug}/related` | public | Related published games, best first: same primary category and shared visible tags ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)). `?limit=` 1–24, default 12; no pages. `404` when the game is not public. | 3 |
 | GET | `/v1/games/{slug}/play` | public | Play info only: the page's `play` object (active build or external address, engine, runtime settings, SDK capabilities). `Cache-Control: public, max-age=30`. | 3 |
+| POST | `/v1/games/lookup` | public (website `Origin`) | Game tiles for a list of slugs, for the favorites and recently played kept on a visitor's device: body `{ slugs }`, 1–500 slugs, no other field. Answers `{ data: [tile] }` with the list's tile fields: only public games, in the order given, each once. A `POST` because the list does not fit in a web address. `Cache-Control: no-store` (P3-BE-15). | 3 |
 
 Admin:
 

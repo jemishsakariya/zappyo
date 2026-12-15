@@ -2,7 +2,8 @@
  * The public game routes against a real database. P2-BE-27: `GET /v1/games/{slug}` — only a published game
  * with something to play is public, the answer matches the contract, and activating another build changes
  * it at once. P3-BE-02: the full page, the list with its filters, orders and pages, related games and
- * `…/play`, the same rule of what is public everywhere, and no query per listed game.
+ * `…/play`, the same rule of what is public everywhere, and no query per listed game. P3-FE-10: the lookup of
+ * a browser's games by slug.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -28,6 +29,7 @@ import { createPublicGamesRepository } from './games.public-repository.js';
 import { createPublicGamesService } from './games.public-service.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.js';
+import { WEB_ORIGIN_HEADER } from '#test/helpers/player-requests.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
@@ -566,6 +568,66 @@ describe('GET /v1/games/{slug}/related', () => {
   });
 });
 
+describe('POST /v1/games/lookup', () => {
+  function lookup(payload: Record<string, unknown>) {
+    return testApp.app.inject({
+      method: 'POST',
+      url: '/v1/games/lookup',
+      payload,
+      headers: WEB_ORIGIN_HEADER,
+    });
+  }
+
+  it('gives the public games among the slugs, in the order given, each once, never cached', async () => {
+    const [first, second] = await Promise.all([createGame(), createGame()]);
+    const hidden: string[] = [];
+    for (const [, options] of NOT_PUBLIC) {
+      hidden.push((await createGame(options)).game.slug);
+    }
+
+    const response = await lookup({
+      slugs: [
+        second.game.slug,
+        `no-such-game-${unique()}`,
+        ...hidden,
+        first.game.slug,
+        second.game.slug,
+      ],
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const slugs = RelatedBody.parse(response.json()).data.map((game) => game.slug);
+    expect(slugs).toEqual([second.game.slug, first.game.slug]);
+  });
+
+  it('refuses an empty list, more than 500 slugs, a bad slug or another field', async () => {
+    const tooMany = Array.from({ length: 501 }, (_, index) => `game-${String(index)}`);
+    for (const payload of [
+      { slugs: [] },
+      { slugs: tooMany },
+      { slugs: ['Not A Slug'] },
+      { slugs: ['a-game'], extra: true },
+      {},
+    ]) {
+      const response = await lookup(payload);
+      expect(response.statusCode, JSON.stringify(payload).slice(0, 60)).toBe(400);
+      expect(ErrorBodySchema.safeParse(response.json()).success).toBe(true);
+    }
+    expect((await lookup({ slugs: tooMany.slice(0, 500) })).statusCode).toBe(200);
+  });
+
+  it('is refused from another site (the CSRF origin rule of every POST)', async () => {
+    const response = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/games/lookup',
+      payload: { slugs: ['a-game'] },
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+});
+
 describe('GET /v1/games/{slug}/play', () => {
   it('gives the active build, cached for 30 seconds, and follows a new activation', async () => {
     const { game, build } = await createGame();
@@ -631,7 +693,7 @@ describe('the number of queries', () => {
     });
   }
 
-  it('does not grow with the size of a list or of the related games', async () => {
+  it('does not grow with the size of a list, the related games or a lookup', async () => {
     const category = await createCategory();
     const tag = await createTag();
     for (let index = 0; index < 6; index += 1) {
@@ -655,5 +717,10 @@ describe('the number of queries', () => {
     const relatedOne = await queriesFor(async () => games.listRelated(source.slug, 1));
     const relatedSix = await queriesFor(async () => games.listRelated(source.slug, 6));
     expect(relatedSix).toBe(relatedOne);
+
+    const slugs = (await games.list({ ...query, pageSize: 6 })).data.map((game) => game.slug);
+    const lookupOne = await queriesFor(async () => games.lookup(slugs.slice(0, 1)));
+    const lookupSix = await queriesFor(async () => games.lookup(slugs));
+    expect(lookupSix).toBe(lookupOne);
   });
 });
