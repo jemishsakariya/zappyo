@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-15 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-16 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -608,7 +608,7 @@ owner's prototype.
     account (a wrong password refused, then gone); a vote while logged in carries the CSRF token and is
     kept; with registration closed the pages are 404 and the header has no "Log in".
 
-- [ ] **P3-FE-16 — Sync favorites, history and progress on login**
+- [x] **P3-FE-16 — Sync favorites, history and progress on login**
   - **Do:** On first login, merge the device favorites and recently played into the account through the
     API, then treat the account as the source of truth with the device copy as a cache. Clear the device
     lists on logout. Route SDK `saveProgress` / `loadProgress` to the API for logged-in players.
@@ -632,6 +632,31 @@ owner's prototype.
   - **Note from P3-FE-11 (2026-12-15):** a logged-in player's new play (`recordPlay` in
     `features/recently-played/lib/recently-played-store.ts`, called from `GamePagePlayer`) is also sent with
     `POST /v1/me/recently-played/sync` as one entry; the answer replaces the device copy.
+  - **Built (2026-12-15, [FE-0026](../decisions/FE-0026-account-library-sync-and-saved-progress.md)):**
+    `features/account/lib/library-sync.ts` (`startLibrarySync` merges at login and at email confirmation,
+    takes the account's lists on a page load, keeps changes made while waiting; `stopLibrarySync` empties
+    the device lists at logout and deletion), called from the session store. `features/favorites` and
+    `features/recently-played` take a remote (`setFavoritesRemote`, `setPlaysRemote`) and gain
+    `replaceFavorites`, `clearFavorites`, `replacePlays`, `clearPlays`, `favoriteSyncParts`,
+    `withChangesSince`, `mergePlays` and `playsFromEntries`; a favorite the account refuses is put back.
+    `services/player-library.service.ts` (favorites, plays, progress). In `packages/game-adapters`:
+    `PlayerControllerCallbacks.onProgressSave` and `onProgressLoad`, answered or refused per request
+    (`HostMessenger.refuse`); `useGamePlayer` and `PlayerFrame` pass them on; `GamePagePlayer` gives them
+    only to a logged-in player with a confirmed email (`useKnownSession`). Visitors keep no progress.
+  - **Tests (passed):** Vitest `favorites-storage.test.ts` (+4: device copy, sync parts oldest first, same
+    list, changes made while waiting), `favorites-store.test.ts` (4), `recently-played-storage.test.ts`
+    (+2: union with the latest time, limit 50; entries to plays), `recently-played-store.test.ts` (3),
+    `library-sync.test.ts` (7: merge at login; long list in parts; page load reads only; a favorite saved
+    while waiting is kept; unconfirmed email keeps favorites on the device; offline keeps the lists; logout
+    empties and drops a running sync's answers), `player-library.service.test.ts`,
+    `game-page-player.test.tsx` (+3: no handlers for a visitor or an unconfirmed email; save and load for a
+    confirmed player); `packages/game-adapters` `player-controller.test.ts` (+4) and
+    `host-messenger.test.ts` (+2), coverage above 95%. Playwright `tests/accounts/library-sync.spec.ts`
+    (3, two browser contexts as two devices, the Canvas SDK example with `PROGRESS`): favorites saved as a
+    visitor reach the account at login and show on the second device, a removal there reaches the first;
+    progress saved through the SDK loads on the second device, and the first device's play is listed
+    there; logout empties both device lists and a visitor's `loadProgress` gives `null`. The "Accounts
+    Chromium" project now has one worker, so its two files never toggle registration at the same time.
 
 ### Polish
 
@@ -730,3 +755,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-13 done:** the action bar's votes (read in the browser, shown at once, put back on error, a toast on a refused or rate-limited vote), the favorite heart and Share (share sheet or copied link), and the "by {developer}" line. |
 | 2026-12-15 | **P3-FE-14 done:** ad slot placeholders with the reserved size of the four prototype placements, per device by CSS, on the home, list and game pages, only when `WEB_SHOW_AD_PLACEHOLDERS` is on (FE-0024). |
 | 2026-12-15 | **P3-FE-15 done:** player accounts: login, register, account (name, theme, delete), log out, the email-link pages and the header corner; the session and CSRF token in the browser's memory; every account page 404 while registration is closed (FE-0025). The account browser tests run in a project of their own. |
+| 2026-12-15 | **P3-FE-16 done:** a logged-in player's favorites and recently played follow the account (merged at login, a copy on the device, emptied at logout), and saved game progress goes through the player to the API for a confirmed email (FE-0026). |

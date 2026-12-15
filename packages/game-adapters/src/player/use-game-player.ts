@@ -7,7 +7,7 @@
  *
  * Give the player a new React `key` for another game: the controller is made once, for the first `game`.
  */
-import type { ZappyoMessage } from '@zappyo/game-sdk';
+import type { ProgressData, ZappyoMessage } from '@zappyo/game-sdk';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { detectEnvironment, type BrowserEnvironment } from '../checks/environment.js';
@@ -40,6 +40,10 @@ export interface GamePlayerEvents {
   readonly onMessage?: (message: ZappyoMessage) => void;
   /** Every dropped message, with the reason. */
   readonly onDrop?: (reason: HostDropReason, data: unknown) => void;
+  /** Keeps the game's saved progress; without it saves are refused (`PlayerControllerCallbacks`). */
+  readonly onProgressSave?: (data: ProgressData) => Promise<boolean>;
+  /** The game's saved progress; without it loads answer `null`. */
+  readonly onProgressLoad?: () => Promise<ProgressData | null>;
 }
 
 export interface UseGamePlayerOptions extends GamePlayerEvents {
@@ -144,6 +148,9 @@ export function useGamePlayer(options: UseGamePlayerOptions): GamePlayerHandle {
       onProblem: (problem) => options.onProblem?.(problem),
       onMessage: (message) => options.onMessage?.(message),
       onDrop: (reason, data) => options.onDrop?.(reason, data),
+      // Only when the page has them: without a handler the controller refuses the request at once.
+      ...(options.onProgressSave === undefined ? {} : { onProgressSave: options.onProgressSave }),
+      ...(options.onProgressLoad === undefined ? {} : { onProgressLoad: options.onProgressLoad }),
     });
   });
 

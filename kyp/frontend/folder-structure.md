@@ -92,7 +92,8 @@ apps/web/
 │   │                             logged in, read in the browser), the forms (login, register, forgot and
 │   │                             reset password, account details), VerifyEmail, AccountPanel,
 │   │                             DeleteAccountDialog, AccountButton (the header corner), safeNextPath,
-│   │                             account messages
+│   │                             account messages; lib/library-sync.ts keeps favorites and recently
+│   │                             played in step with the account (P3-FE-16, FE-0026)
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
 │   │                             Logo, SearchBox (also on /search, filled in), Sidebar (+ nav, drawer, state, before-paint script),
 │   │                             SidebarCategories (the "Categories" group, P3-FE-06), SiteFooter; lib:
@@ -159,8 +160,9 @@ apps/web/
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
 │   ├── ad-slots.spec.ts          Each ad placement's size per device, and no layout shift (P3-FE-14)
-│   ├── accounts/accounts.spec.ts Player accounts with registration opened, in the "Accounts Chromium"
-│   │                             project that runs after the others (P3-FE-15)
+│   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
+│   │                             after the others, one file at a time: accounts.spec.ts (P3-FE-15) and
+│   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);

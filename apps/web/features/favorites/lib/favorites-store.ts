@@ -1,17 +1,34 @@
 import {
   addFavorite,
+  deviceCopyOfFavorites,
   FAVORITES_STORAGE_KEY,
   parseFavorites,
   readFavoritesText,
   removeFavorite,
+  sameFavorites,
   storeFavorites,
 } from './favorites-storage';
 
 /*
  * The one source the favorites hook reads (`useSyncExternalStore`): the device list, with a change event so
  * every island on the page (the heart, the header count, the card marks, the favorites page) updates at
- * once, and the `storage` event so other tabs follow too.
+ * once, and the `storage` event so other tabs follow too. For a logged-in player with a confirmed email the
+ * list is a copy of the account's (FE-0026): each change also goes to the account through the remote the
+ * account feature sets, and is undone on the device when the account refuses it.
  */
+
+/** Where a logged-in player's changes go as well as the device. */
+export type FavoritesRemote = {
+  add: (slug: string) => Promise<void>;
+  remove: (slug: string) => Promise<void>;
+};
+
+let remote: FavoritesRemote | null = null;
+
+/** Sends later changes to the account too, or (with `null`) keeps them on the device only. */
+export function setFavoritesRemote(next: FavoritesRemote | null): void {
+  remote = next;
+}
 
 /** Fired on `window` when this tab changes the favorites. */
 const FAVORITES_CHANGE_EVENT = 'zappyo:favorites-change';
@@ -59,12 +76,49 @@ function save(next: readonly string[]): void {
   }
 }
 
+/**
+ * Changes the device list, then the account. When the account refuses (or cannot be reached), the device
+ * goes back to the list it had, unless something else changed it meanwhile.
+ */
+function change(
+  next: readonly string[],
+  toAccount: (account: FavoritesRemote) => Promise<void>,
+): void {
+  const before = favoritesSnapshot();
+  if (sameFavorites(next, before)) {
+    return;
+  }
+  save(next);
+  const account = remote;
+  if (account === null) {
+    return;
+  }
+  toAccount(account).catch(() => {
+    if (sameFavorites(favoritesSnapshot(), next)) {
+      save(before);
+    }
+  });
+}
+
 /** Adds a game, first in the list. */
 export function saveFavorite(slug: string): void {
-  save(addFavorite(favoritesSnapshot(), slug));
+  change(addFavorite(favoritesSnapshot(), slug), (account) => account.add(slug));
 }
 
 /** Removes a game. */
 export function unsaveFavorite(slug: string): void {
-  save(removeFavorite(favoritesSnapshot(), slug));
+  change(removeFavorite(favoritesSnapshot(), slug), (account) => account.remove(slug));
+}
+
+/** Makes the device list a copy of the account's (newest first), without sending anything. */
+export function replaceFavorites(accountSlugs: readonly string[]): void {
+  const next = deviceCopyOfFavorites(accountSlugs);
+  if (!sameFavorites(next, favoritesSnapshot())) {
+    save(next);
+  }
+}
+
+/** Empties the device list (logout, account deleted), without sending anything. */
+export function clearFavorites(): void {
+  replaceFavorites([]);
 }

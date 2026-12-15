@@ -9,14 +9,15 @@
  * - Play runs the adapter's checks at once, with the browser read by `detectEnvironment`.
  * - The iframe is drawn by React in `loading` and `playing`; `attachFrame` follows it through the adapter
  *   and its cleanup stops following it. A new `frameKey` means a new frame (Retry, Restart).
- * - Every open request from the game is refused (`refuseOpenRequests`) until ads and saved progress
- *   exist.
+ * - A request from the game is answered by the page's handler when it has one (`onProgressSave`,
+ *   `onProgressLoad`); every other request is refused at once, so the SDK is never left waiting. Ads
+ *   have no handler until Phase 5.
  * - The admin preview gives `previewSource`, the API's private preview URL: the frame loads that address
  *   (checked by `buildPreviewFrameSpec`) instead of the public one, and messages are expected from the
  *   preview host. A new source (a refreshed token) is used from the next frame on, so the game that is
  *   running is never reloaded under the admin.
  */
-import type { ZappyoMessage } from '@zappyo/game-sdk';
+import type { ProgressData, ZappyoMessage } from '@zappyo/game-sdk';
 
 import type { BrowserEnvironment } from '../checks/environment.js';
 import {
@@ -26,7 +27,7 @@ import {
   type FrameHosting,
   type FrameSpec,
 } from '../frame/frame-builder.js';
-import type { HostDropReason, HostWindow } from '../messaging/host-messenger.js';
+import type { HostDropReason, HostMessenger, HostWindow } from '../messaging/host-messenger.js';
 import { GAME_ADAPTERS, resolveAdapter } from '../registry.js';
 import type {
   AdapterHandle,
@@ -89,6 +90,16 @@ export interface PlayerControllerCallbacks {
   readonly onMessage?: (message: ZappyoMessage) => void;
   /** Every dropped message, with the reason. */
   readonly onDrop?: (reason: HostDropReason, data: unknown) => void;
+  /**
+   * Keeps the game's saved progress (SDK `saveProgress`): resolves `true` once it is kept. Without it every
+   * save is refused. A rejection is a refusal.
+   */
+  readonly onProgressSave?: (data: ProgressData) => Promise<boolean>;
+  /**
+   * The game's saved progress (SDK `loadProgress`), `null` when there is none. Without it every load
+   * answers `null`. A rejection answers `null`.
+   */
+  readonly onProgressLoad?: () => Promise<ProgressData | null>;
 }
 
 export interface PlayerController {
@@ -137,6 +148,44 @@ function buildFrame(
     throw new FrameBuildError('not-hosted', 'Only a hosted build has a private preview.');
   }
   return buildPreviewFrameSpec(game, previewSource, hosting);
+}
+
+/**
+ * Answers a request from the game: saved progress through the page's handlers when it has them, anything
+ * else with its refusal. An answer that comes after the frame was replaced is dropped by the messenger.
+ */
+function answerRequest(
+  messenger: HostMessenger,
+  message: ZappyoMessage,
+  callbacks: PlayerControllerCallbacks,
+): void {
+  const { requestId } = message;
+  if (requestId === undefined) {
+    return;
+  }
+  const { onProgressSave, onProgressLoad } = callbacks;
+  if (message.type === 'progress_save') {
+    if (onProgressSave === undefined) {
+      messenger.refuse('progress_save', requestId);
+      return;
+    }
+    onProgressSave(message.payload.data).then(
+      (ok) => messenger.answer('progress_save', requestId, { ok }),
+      () => messenger.refuse('progress_save', requestId),
+    );
+  } else if (message.type === 'progress_load') {
+    if (onProgressLoad === undefined) {
+      messenger.refuse('progress_load', requestId);
+      return;
+    }
+    onProgressLoad().then(
+      (data) => messenger.answer('progress_load', requestId, { data }),
+      () => messenger.refuse('progress_load', requestId),
+    );
+  } else if (message.type === 'ad_request') {
+    // Ads come in Phase 5; until then every ad request is refused at once.
+    messenger.refuse('ad_request', requestId);
+  }
 }
 
 /** The frame for this adapter, or the `FrameBuildError` code as the problem. Other errors are bugs. */
@@ -336,7 +385,7 @@ export function createPlayerController(options: PlayerControllerOptions): Player
           },
           onMessage: (message) => {
             // Called only after `attach` has returned: a message arrives in a later task.
-            attached.messenger.refuseOpenRequests();
+            answerRequest(attached.messenger, message, callbacks);
             callbacks.onMessage?.(message);
           },
           onDrop: (reason, data) => {

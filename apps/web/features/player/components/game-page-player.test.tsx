@@ -6,21 +6,50 @@ import { z } from 'zod';
 import type { PlayableGame } from '@zappyo/game-adapters';
 
 import { RECENTLY_PLAYED_STORAGE_KEY } from '@/features/recently-played';
+import type { SessionState } from '@/features/account';
+import { loadProgress, saveProgress } from '@/services/player-library.service';
 
 import { GamePagePlayer } from './game-page-player';
 import type { PlayerFrameProps } from './player-frame';
 
+const frames = vi.hoisted(() => {
+  const latest: { last: PlayerFrameProps | null } = { last: null };
+  return latest;
+});
+
 // The real frame starts a game; this one only offers the ready event the player would send.
 vi.mock('./lazy-player-frame', () => ({
-  LazyPlayerFrame: ({ onReady }: PlayerFrameProps) => (
-    <button type="button" onClick={onReady}>
-      Game is ready
-    </button>
-  ),
+  LazyPlayerFrame: (props: PlayerFrameProps) => {
+    frames.last = props;
+    return (
+      <button type="button" onClick={props.onReady}>
+        Game is ready
+      </button>
+    );
+  },
 }));
+const session = vi.hoisted(() => {
+  const known: { current: SessionState } = { current: { status: 'visitor' } };
+  return known;
+});
+vi.mock('@/features/account', () => ({ useKnownSession: () => session.current }));
+vi.mock('@/services/player-library.service', () => ({
+  loadProgress: vi.fn(() => Promise.resolve({ data: { level: 7 }, savedAt: null })),
+  saveProgress: vi.fn(() => Promise.resolve({ data: null, savedAt: null })),
+}));
+
+const PLAYER = {
+  id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+  email: 'ada@example.test',
+  displayName: 'Ada',
+  isEmailVerified: true,
+  preferences: { theme: 'dark' as const },
+};
 
 afterEach(() => {
   window.localStorage.clear();
+  session.current = { status: 'visitor' };
+  frames.last = null;
 });
 
 const HOSTING = {
@@ -67,5 +96,26 @@ describe('GamePagePlayer', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Game is ready' }));
     expect(storedSlugs()).toEqual(['car-race']);
+  });
+
+  it('gives a visitor no saved progress: the player refuses saves', () => {
+    render(<GamePagePlayer slug="car-race" game={GAME} hosting={HOSTING} />);
+    expect(frames.last?.onProgressSave).toBeUndefined();
+    expect(frames.last?.onProgressLoad).toBeUndefined();
+  });
+
+  it('keeps a confirmed player’s progress in the account', async () => {
+    session.current = { status: 'player', player: PLAYER };
+    render(<GamePagePlayer slug="car-race" game={GAME} hosting={HOSTING} />);
+    expect(await frames.last?.onProgressSave?.({ level: 8 })).toBe(true);
+    expect(saveProgress).toHaveBeenCalledWith('car-race', { level: 8 });
+    expect(await frames.last?.onProgressLoad?.()).toEqual({ level: 7 });
+    expect(loadProgress).toHaveBeenCalledWith('car-race');
+  });
+
+  it('gives a player without a confirmed email no saved progress', () => {
+    session.current = { status: 'player', player: { ...PLAYER, isEmailVerified: false } };
+    render(<GamePagePlayer slug="car-race" game={GAME} hosting={HOSTING} />);
+    expect(frames.last?.onProgressSave).toBeUndefined();
   });
 });

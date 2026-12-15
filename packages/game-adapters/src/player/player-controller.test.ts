@@ -323,6 +323,135 @@ describe('createPlayerController', () => {
       ]);
     });
 
+    it('answers saved progress through the page’s handlers, and refuses what they reject', async () => {
+      const { controller, page } = setUp({
+        game: { ...SAMPLE_GAME, capabilities: ['LIFECYCLE', 'ADS_INTERSTITIAL', 'PROGRESS'] },
+      });
+      const saved: unknown[] = [];
+      let failSave = false;
+      controller.setCallbacks({
+        onProgressSave: (data) => {
+          saved.push(data);
+          return failSave ? Promise.reject(new Error('offline')) : Promise.resolve(true);
+        },
+        onProgressLoad: () => Promise.resolve({ level: 3 }),
+      });
+      playToLoading(controller, page);
+      const sessionId = handshake(page);
+      page.post(
+        gameMessage(
+          'progress_save',
+          { data: { level: 3 } },
+          { sessionId, requestId: 'save-request-1' },
+        ),
+        ORIGIN,
+      );
+      page.post(
+        gameMessage('progress_load', {}, { sessionId, requestId: 'load-request-1' }),
+        ORIGIN,
+      );
+      // An ad request is still refused at once while the saves wait for their answers.
+      page.post(
+        gameMessage(
+          'ad_request',
+          { adType: 'interstitial' },
+          { sessionId, requestId: 'ad-request-1' },
+        ),
+        ORIGIN,
+      );
+      expect(postedTypes(page)).toEqual(['host_init', 'ad_result']);
+
+      await vi.waitFor(() => {
+        expect(postedTypes(page)).toHaveLength(4);
+      });
+      failSave = true;
+      page.post(
+        gameMessage(
+          'progress_save',
+          { data: { level: 4 } },
+          { sessionId, requestId: 'save-request-2' },
+        ),
+        ORIGIN,
+      );
+      await vi.waitFor(() => {
+        expect(postedTypes(page)).toHaveLength(5);
+      });
+
+      expect(saved).toEqual([{ level: 3 }, { level: 4 }]);
+      const answers = page.posted
+        .slice(2)
+        .map(({ message }) => parseMessage(message, 'host-to-game'))
+        .map((answer) =>
+          answer.ok
+            ? [answer.message.type, answer.message.requestId, answer.message.payload]
+            : null,
+        );
+      expect(answers).toEqual([
+        ['progress_saved', 'save-request-1', { ok: true }],
+        ['progress_loaded', 'load-request-1', { data: { level: 3 } }],
+        ['progress_saved', 'save-request-2', { ok: false }],
+      ]);
+    });
+
+    it('answers a load the page rejects with no save', async () => {
+      const { controller, page } = setUp({
+        game: { ...SAMPLE_GAME, capabilities: ['LIFECYCLE', 'PROGRESS'] },
+      });
+      controller.setCallbacks({ onProgressLoad: () => Promise.reject(new Error('offline')) });
+      playToLoading(controller, page);
+      const sessionId = handshake(page);
+      page.post(
+        gameMessage('progress_load', {}, { sessionId, requestId: 'load-request-1' }),
+        ORIGIN,
+      );
+      await vi.waitFor(() => {
+        expect(postedTypes(page)).toEqual(['host_init', 'progress_loaded']);
+      });
+      const answer = parseMessage(page.posted[1]?.message, 'host-to-game');
+      expect(answer.ok && answer.message.payload).toEqual({ data: null });
+    });
+
+    it('answers nothing to a message with a request id that is not a request', async () => {
+      const { controller, page } = setUp({
+        game: { ...SAMPLE_GAME, capabilities: ['LIFECYCLE', 'PROGRESS'] },
+      });
+      const onProgressSave = vi.fn(() => Promise.resolve(true));
+      controller.setCallbacks({ onProgressSave });
+      playToLoading(controller, page);
+      const sessionId = handshake(page);
+      page.post(
+        gameMessage('game_started', {}, { sessionId, requestId: 'not-a-request-1' }),
+        ORIGIN,
+      );
+      await Promise.resolve();
+      expect(postedTypes(page)).toEqual(['host_init']);
+      expect(onProgressSave).not.toHaveBeenCalled();
+    });
+
+    it('drops an answer that comes after the frame was replaced', async () => {
+      const { controller, page } = setUp({
+        game: { ...SAMPLE_GAME, capabilities: ['LIFECYCLE', 'PROGRESS'] },
+      });
+      let finish: (ok: boolean) => void = () => undefined;
+      controller.setCallbacks({
+        onProgressSave: () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      });
+      const stopFollowing = playToLoading(controller, page);
+      const sessionId = handshake(page);
+      page.post(
+        gameMessage('progress_save', { data: 1 }, { sessionId, requestId: 'save-request-1' }),
+        ORIGIN,
+      );
+      stopFollowing();
+      finish(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(postedTypes(page)).toEqual(['host_init']);
+    });
+
     it('passes dropped messages on with the reason', () => {
       const { controller, page, dropped } = setUp();
       playToLoading(controller, page);

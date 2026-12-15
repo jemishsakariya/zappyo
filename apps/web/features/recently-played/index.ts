@@ -1,4 +1,4 @@
-/** The games this visitor played, kept on the device (FE-0005). */
+/** The games this visitor played, kept on the device (FE-0005), a copy of the account's when logged in (FE-0026). */
 export { ContinueCard, type ContinueCardProps } from './components/continue-card';
 export { RecentlyPlayedList } from './components/recently-played-list';
 export {
@@ -6,10 +6,18 @@ export {
   type RecentlyPlayedSectionProps,
 } from './components/recently-played-section';
 export { useRecentlyPlayed, type RecentlyPlayed } from './hooks/use-recently-played';
-export { recordPlay } from './lib/recently-played-store';
+export {
+  clearPlays,
+  playsSnapshot,
+  recordPlay,
+  replacePlays,
+  setPlaysRemote,
+  type PlaysRemote,
+} from './lib/recently-played-store';
 export {
   RECENTLY_PLAYED_MAX,
   RECENTLY_PLAYED_STORAGE_KEY,
+  playsFromEntries,
   type Play,
 } from './lib/recently-played-storage';
 export {

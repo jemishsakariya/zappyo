@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { REVALIDATE_SECRET_HEADER } from '@zappyo/validation';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { Redis } from 'ioredis';
 
 import { revalidateSecret } from './backend-state';
@@ -101,4 +101,42 @@ export async function isEmailVerified(email: string): Promise<boolean> {
     ),
   );
   return result.rows[0]?.verified ?? false;
+}
+
+/** The password of every player the tests make. */
+export const ACCOUNT_PASSWORD = 'violet lantern 42';
+
+/** Makes a player straight through the API, as the sign-up form does; the caller deletes it afterwards. */
+export async function registerPlayer(
+  request: APIRequestContext,
+  baseURL: string,
+  name: string,
+  email: string,
+): Promise<void> {
+  const response = await request.post('/api/v1/auth/register', {
+    data: { displayName: name, email, password: ACCOUNT_PASSWORD },
+    headers: { Origin: baseURL },
+  });
+  if (response.status() !== 202) {
+    throw new Error(`Registering answered ${String(response.status())}.`);
+  }
+}
+
+/** Fills in and sends the login form the page shows. */
+export async function logIn(page: Page, email: string, password = ACCOUNT_PASSWORD): Promise<void> {
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+}
+
+/** The header's link to the account of the logged-in player. */
+export function accountLink(page: Page, name: string): Locator {
+  return page.getByRole('banner').getByRole('link', { name: `Your account (${name})` });
+}
+
+/** Confirms the player's email address, as the link in the confirmation email does. */
+export async function confirmEmail(email: string): Promise<void> {
+  await withClient((client) =>
+    client.query(`update player_users set email_verified_at = now() where email = $1`, [email]),
+  );
 }

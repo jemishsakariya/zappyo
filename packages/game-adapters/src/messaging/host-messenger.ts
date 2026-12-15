@@ -110,6 +110,11 @@ export interface HostMessenger {
     payload: AnswerPayload<Type>,
   ) => boolean;
   /**
+   * Answers the open request of this type and id with its refusal (`REFUSED_ANSWERS`), once. False as for
+   * `answer`.
+   */
+  readonly refuse: (type: RequestType, requestId: string) => boolean;
+  /**
    * Answers every open request with its refusal (`REFUSED_ANSWERS`), for a player that has no ads or saved
    * progress to give. A request stays open while the frame has no window.
    */
@@ -243,6 +248,16 @@ export function createHostMessenger(options: HostMessengerOptions): HostMessenge
         return false;
       }
       const isSent = post(createMessage(REQUEST_ANSWERS[type], payload, { sessionId, requestId }));
+      if (isSent) {
+        openRequests.delete(requestId);
+      }
+      return isSent;
+    },
+    refuse: (type, requestId) => {
+      if (openRequests.get(requestId) !== type) {
+        return false;
+      }
+      const isSent = refuse(type, requestId);
       if (isSent) {
         openRequests.delete(requestId);
       }

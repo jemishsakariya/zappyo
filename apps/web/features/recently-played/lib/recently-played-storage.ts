@@ -81,3 +81,31 @@ export function addPlay(plays: readonly Play[], slug: string, playedAt: Date): r
   const others = plays.filter((play) => play.slug !== slug);
   return [{ slug, playedAt: playedAt.toISOString() }, ...others].slice(0, RECENTLY_PLAYED_MAX);
 }
+
+/**
+ * Merges two lists of plays (FE-0026): every game once with its latest time, newest first, cut to the
+ * limit. Used for the device copy of the account's list, which may hold a play the account has not had yet.
+ */
+export function mergePlays(left: readonly Play[], right: readonly Play[]): readonly Play[] {
+  const latest = new Map<string, Play>();
+  for (const play of [...left, ...right]) {
+    const known = latest.get(play.slug);
+    if (known === undefined || Date.parse(play.playedAt) > Date.parse(known.playedAt)) {
+      latest.set(play.slug, play);
+    }
+  }
+  const newestFirst = [...latest.values()].sort(
+    (first, second) => Date.parse(second.playedAt) - Date.parse(first.playedAt),
+  );
+  return cleanPlays(newestFirst);
+}
+
+/** The plays of the account's recently played list. */
+export function playsFromEntries(
+  entries: readonly { game: { slug: string }; playedAt: string }[],
+): readonly Play[] {
+  return mergePlays(
+    entries.map((entry) => ({ slug: entry.game.slug, playedAt: entry.playedAt })),
+    [],
+  );
+}

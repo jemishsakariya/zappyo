@@ -82,7 +82,8 @@ Server components that only compose other components are covered by Playwright i
 Every flow runs on Desktop Chromium and Phone Chromium on each pull request. The full matrix runs before a
 release and nightly. The player account tests open registration, a setting that changes every page's
 header, so they run in "Accounts Chromium" once the others are done (on each pull request too; locally
-`--project="Accounts Chromium" --no-deps` runs them alone). They close registration again at the end.
+`--project="Accounts Chromium" --no-deps` runs them alone). The project has one worker, so its files run
+one after another; each opens registration at its start and closes it again at its end.
 
 ### Test data
 

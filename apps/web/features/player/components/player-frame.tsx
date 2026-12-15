@@ -5,6 +5,7 @@ import {
   useGamePlayer,
   type FrameHosting,
   type PlayableGame,
+  type PlayerControllerCallbacks,
 } from '@zappyo/game-adapters';
 import type { JSX, ReactNode } from 'react';
 
@@ -20,6 +21,10 @@ export type PlayerFrameProps = {
   actions?: ReactNode;
   /** Called each time the game reaches its ready screen (after Play and after Restart). */
   onReady?: () => void;
+  /** Keeps the game's saved progress (SDK `saveProgress`); without it saves are refused. */
+  onProgressSave?: PlayerControllerCallbacks['onProgressSave'];
+  /** The game's saved progress (SDK `loadProgress`); without it loads answer `null`. */
+  onProgressLoad?: PlayerControllerCallbacks['onProgressLoad'];
 };
 
 /**
@@ -34,10 +39,16 @@ export function PlayerFrame({
   developer = '',
   actions,
   onReady,
+  onProgressSave,
+  onProgressLoad,
 }: PlayerFrameProps): JSX.Element {
-  const player = useGamePlayer(
-    onReady === undefined ? { game, hosting } : { game, hosting, onReady },
-  );
+  const player = useGamePlayer({
+    game,
+    hosting,
+    ...(onReady === undefined ? {} : { onReady }),
+    ...(onProgressSave === undefined ? {} : { onProgressSave }),
+    ...(onProgressLoad === undefined ? {} : { onProgressLoad }),
+  });
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surf">
       <GamePlayerStage player={player} />

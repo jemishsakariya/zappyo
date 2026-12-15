@@ -194,6 +194,9 @@ Rules:
 - Login and register forms: no autocomplete tricks, correct `autocomplete` attributes, error messages that
   do not reveal whether an email exists.
 - Anonymous visitors have no session. Their favorites and recently played stay on the device.
+- While logged in, those lists are a copy of the account's; logout and account deletion empty them, so the
+  next person on a shared device starts clean
+  ([FE-0026](./decisions/FE-0026-account-library-sync-and-saved-progress.md)).
 
 ## 7. Secrets and configuration
 
@@ -228,7 +231,7 @@ Rules:
 | Favorites | A list of game ids | No personal data. Size-limited. |
 | Recently played | A list of game ids with timestamps (latest 50) | Same |
 | Theme, sidebar state | Simple values | — |
-| SDK progress for anonymous visitors | Small JSON per game | Size-limited per game and in total. Treated as untrusted when read back. |
+| SDK progress | Not kept on the device: only a logged-in player with a confirmed email saves it, in the account | — |
 
 - Everything read from `localStorage` is validated with a Zod schema. Bad data is thrown away, not trusted.
 - Storage keys have one prefix (`zappyo:`) and a version, so the format can change safely.

@@ -386,10 +386,15 @@ not allowed gets a polite `unavailable` answer; nothing else happens.
 
 ### Where progress is stored
 
-- Anonymous visitor: on the device, by the host, per game, with a size limit.
-- Logged-in player: through the API, so it follows the account. See
-  [../backend/api-design.md](../backend/api-design.md).
-- The game never learns which of the two is used.
+- Logged-in player with a confirmed email: through the API (`GET` and `PUT /v1/me/progress/{slug}`), so it
+  follows the account. See [../backend/api-design.md](../backend/api-design.md).
+- Anyone else: nothing is stored. The request is refused, so `saveProgress` gives `false` and
+  `loadProgress` gives `null`; a game must treat saved progress as optional
+  ([FE-0026](./decisions/FE-0026-account-library-sync-and-saved-progress.md)).
+- The player controller asks the page: `PlayerControllerCallbacks.onProgressSave(data)` (resolves `true`
+  when saved) and `onProgressLoad()` (resolves the value or `null`). A missing handler, or one that
+  rejects, answers the refusal; a load that fails answers `null`. `GamePagePlayer` passes the handlers only
+  for a logged-in player with a confirmed email.
 
 ### Integration guides
 
@@ -516,9 +521,9 @@ per frame load. Details the code fixes:
   the capability, so a game cannot draw unlimited refusals.
 - Between 8 and 7, a request is dropped when its `requestId` is already open (`duplicate-request`) or when
   8 requests are open (`too-many-requests`, `MAX_OPEN_REQUESTS`).
-- Until ads (Phase 5) and saved progress exist, the player refuses every request it receives too: after
-  each message it calls `refuseOpenRequests()`, which answers every open request with `REFUSED_ANSWERS`
-  (P2-FE-10).
+- The player answers `progress_save` and `progress_load` with the page's handlers (P3-FE-16) and refuses
+  every other request until ads exist (Phase 5): `HostMessenger.refuse(type, requestId)` answers one open
+  request with its `REFUSED_ANSWERS` entry, once.
 - A request the game has no capability for is dropped **and** answered at once with a refusal
   (`REFUSED_ANSWERS`): `ad_result` `unavailable` and not rewarded, `progress_saved` `ok: false`,
   `progress_loaded` `null`. Other drops get no answer, so the SDK needs its own time limit on every request.

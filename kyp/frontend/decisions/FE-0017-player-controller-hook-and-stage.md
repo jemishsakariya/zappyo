@@ -36,7 +36,8 @@ for.
   (unmount). Sending a session's length when the tab is closed is the analytics client's job
   (P7-FE-03, `sendBeacon` on `pagehide`).
 - **Requests are refused** with `HostMessenger.refuseOpenRequests()` after every message, until ads
-  (Phase 5) and saved progress exist.
+  (Phase 5) and saved progress exist. (Since P3-FE-16, progress requests go to the page's handlers and
+  each other request is refused with `HostMessenger.refuse`: [FE-0026](./FE-0026-account-library-sync-and-saved-progress.md).)
 
 ## Why
 

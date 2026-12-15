@@ -37,6 +37,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0023](./FE-0023-game-images-pick-their-media-variant.md) | Game images pick their media variant with a `next/image` loader | Accepted |
 | [FE-0024](./FE-0024-ad-slot-placeholders-and-reserved-sizes.md) | Ad slots reserve their size with CSS and show placeholders only when asked | Accepted |
 | [FE-0025](./FE-0025-player-session-in-the-browser-and-closed-registration.md) | The player session lives in the browser, and closed registration hides every account page | Accepted |
+| [FE-0026](./FE-0026-account-library-sync-and-saved-progress.md) | The account keeps the player's library and progress; the device keeps a copy, emptied at logout | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).

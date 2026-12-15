@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addPlay,
+  mergePlays,
   parsePlays,
+  playsFromEntries,
   readPlaysText,
   RECENTLY_PLAYED_MAX,
   RECENTLY_PLAYED_STORAGE_KEY,
@@ -103,5 +105,41 @@ describe('recently played storage', () => {
     const plays = addPlay(playsOf(3), 'car-race', TUESDAY);
     expect(storePlays(storage, plays)).toBe(true);
     expect(parsePlays(readPlaysText(storage))).toEqual(plays);
+  });
+
+  it('merges two lists: every game once with its latest time, newest first, up to the limit', () => {
+    const device = [
+      { slug: 'b-game', playedAt: '2026-12-10T10:00:00.000Z' },
+      { slug: 'c-game', playedAt: '2026-12-01T10:00:00.000Z' },
+    ];
+    const account = [
+      { slug: 'a-game', playedAt: '2026-12-12T10:00:00.000Z' },
+      { slug: 'b-game', playedAt: '2026-12-05T10:00:00.000Z' },
+    ];
+    expect(mergePlays(account, device)).toEqual([
+      { slug: 'a-game', playedAt: '2026-12-12T10:00:00.000Z' },
+      { slug: 'b-game', playedAt: '2026-12-10T10:00:00.000Z' },
+      { slug: 'c-game', playedAt: '2026-12-01T10:00:00.000Z' },
+    ]);
+
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      slug: `game-${String(index)}`,
+      playedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+    }));
+    const merged = mergePlays(many, []);
+    expect(merged).toHaveLength(RECENTLY_PLAYED_MAX);
+    expect(merged[0]?.slug).toBe('game-59');
+  });
+
+  it('reads the plays of the account’s list', () => {
+    expect(
+      playsFromEntries([
+        { game: { slug: 'a-game' }, playedAt: '2026-12-12T10:00:00.000Z' },
+        { game: { slug: 'b-game' }, playedAt: '2026-12-13T10:00:00.000Z' },
+      ]),
+    ).toEqual([
+      { slug: 'b-game', playedAt: '2026-12-13T10:00:00.000Z' },
+      { slug: 'a-game', playedAt: '2026-12-12T10:00:00.000Z' },
+    ]);
   });
 });

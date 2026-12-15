@@ -1,4 +1,4 @@
-import { GAMES_LOOKUP_MAX, SLUG_PATTERN } from '@zappyo/validation';
+import { FAVORITES_SYNC_MAX, GAMES_LOOKUP_MAX, SLUG_PATTERN } from '@zappyo/validation';
 import { z } from 'zod';
 
 /*
@@ -80,4 +80,44 @@ export function addFavorite(slugs: readonly string[], slug: string): readonly st
 /** The list without the game. */
 export function removeFavorite(slugs: readonly string[], slug: string): readonly string[] {
   return slugs.includes(slug) ? slugs.filter((saved) => saved !== slug) : slugs;
+}
+
+/**
+ * The device copy of the account's favorites (FE-0026): its valid slugs, each once, in the account's order
+ * (newest first), cut to what a device keeps.
+ */
+export function deviceCopyOfFavorites(accountSlugs: readonly string[]): readonly string[] {
+  return cleanSlugs(accountSlugs);
+}
+
+/**
+ * The device's favorites in the parts one sync call takes, oldest part first: the API dates each merged
+ * favorite when it arrives, so the newest games arrive last and stay first in the account.
+ */
+export function favoriteSyncParts(slugs: readonly string[]): readonly (readonly string[])[] {
+  const parts: string[][] = [];
+  for (let end = slugs.length; end > 0; end -= FAVORITES_SYNC_MAX) {
+    parts.push(slugs.slice(Math.max(0, end - FAVORITES_SYNC_MAX), end));
+  }
+  return parts;
+}
+
+/** Whether two lists hold the same slugs in the same order. */
+export function sameFavorites(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((slug, index) => slug === right[index]);
+}
+
+/**
+ * The account's list with the changes the device made while the account was being asked (FE-0026): games
+ * added since are kept first, games removed since stay out. Those changes were sent to the account on their
+ * own, so the answer may not show them yet.
+ */
+export function withChangesSince(
+  accountSlugs: readonly string[],
+  before: readonly string[],
+  now: readonly string[],
+): readonly string[] {
+  const added = now.filter((slug) => !before.includes(slug));
+  const removed = new Set(before.filter((slug) => !now.includes(slug)));
+  return deviceCopyOfFavorites([...added, ...accountSlugs.filter((slug) => !removed.has(slug))]);
 }

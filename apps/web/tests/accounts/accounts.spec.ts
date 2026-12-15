@@ -3,12 +3,16 @@
  * whole site, so these tests run in the "Accounts Chromium" project after the others (playwright.config.ts)
  * and one at a time: they open registration first and close it at the end.
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 
 import {
+  ACCOUNT_PASSWORD as PASSWORD,
+  accountLink,
   forgetAccountRateLimits,
   isEmailVerified,
   issueEmailLinkToken,
+  logIn,
+  registerPlayer,
   setRegistrationOpen,
   uniqueEmail,
 } from '../support/account-state';
@@ -18,7 +22,6 @@ import { createDraftGame, publishGame, removeGame, type TestGame } from '../supp
 
 test.describe.configure({ mode: 'serial' });
 
-const PASSWORD = 'violet lantern 42';
 const createdEmails: string[] = [];
 
 /** A player made straight through the API, for the tests that start logged out with an account. */
@@ -30,24 +33,8 @@ async function registerThroughApi(
   name: string,
   email: string,
 ): Promise<void> {
-  const response = await request.post('/api/v1/auth/register', {
-    data: { displayName: name, email, password: PASSWORD },
-    headers: { Origin: baseURL },
-  });
-  if (response.status() !== 202) {
-    throw new Error(`Registering answered ${String(response.status())}.`);
-  }
+  await registerPlayer(request, baseURL, name, email);
   createdEmails.push(email);
-}
-
-async function logIn(page: Page, email: string, password = PASSWORD): Promise<void> {
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
-}
-
-function accountLink(page: Page, name: string) {
-  return page.getByRole('banner').getByRole('link', { name: `Your account (${name})` });
 }
 
 test.beforeAll(async ({ request, baseURL }) => {

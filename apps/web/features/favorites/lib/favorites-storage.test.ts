@@ -1,15 +1,19 @@
 // @vitest-environment node
-import { GAMES_LOOKUP_MAX } from '@zappyo/validation';
+import { FAVORITES_SYNC_MAX, GAMES_LOOKUP_MAX } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
 import {
   addFavorite,
+  deviceCopyOfFavorites,
   FAVORITES_LIMIT,
   FAVORITES_STORAGE_KEY,
   isFavoritesFull,
   parseFavorites,
   readFavoritesText,
+  favoriteSyncParts,
+  withChangesSince,
   removeFavorite,
+  sameFavorites,
   storeFavorites,
 } from './favorites-storage';
 
@@ -88,5 +92,43 @@ describe('favorites storage', () => {
     };
     expect(storeFavorites(storage, ['car-race', 'block-drop'])).toBe(true);
     expect(parseFavorites(readFavoritesText(storage))).toEqual(['car-race', 'block-drop']);
+  });
+
+  it('keeps the account’s order in the device copy, each game once, up to the device limit', () => {
+    expect(deviceCopyOfFavorites(['b-game', 'a-game', 'b-game', 'Not A Slug'])).toEqual([
+      'b-game',
+      'a-game',
+    ]);
+    expect(deviceCopyOfFavorites(slugsUpTo(FAVORITES_LIMIT + 20))).toEqual(
+      slugsUpTo(FAVORITES_LIMIT),
+    );
+  });
+
+  it('splits the device list into sync parts, the oldest part first', () => {
+    expect(favoriteSyncParts([])).toEqual([]);
+    const slugs = slugsUpTo(FAVORITES_SYNC_MAX + 50);
+    const parts = favoriteSyncParts(slugs);
+    expect(parts.map((part) => part.length)).toEqual([FAVORITES_SYNC_MAX, 50]);
+    expect(parts[0]).toEqual(slugs.slice(50));
+    expect(parts[1]).toEqual(slugs.slice(0, 50));
+  });
+
+  it('keeps the changes the device made while the account was being asked', () => {
+    // Nothing changed: the account's list.
+    expect(withChangesSince(['a-game', 'b-game'], ['c-game'], ['c-game'])).toEqual([
+      'a-game',
+      'b-game',
+    ]);
+    // Added while waiting: first, once. Removed while waiting: left out.
+    expect(withChangesSince(['a-game', 'b-game', 'n-game'], ['b-game'], ['n-game'])).toEqual([
+      'n-game',
+      'a-game',
+    ]);
+  });
+
+  it('compares lists by their slugs and order', () => {
+    expect(sameFavorites(['a-game', 'b-game'], ['a-game', 'b-game'])).toBe(true);
+    expect(sameFavorites(['a-game', 'b-game'], ['b-game', 'a-game'])).toBe(false);
+    expect(sameFavorites(['a-game'], ['a-game', 'b-game'])).toBe(false);
   });
 });

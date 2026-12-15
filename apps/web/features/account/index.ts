@@ -10,6 +10,6 @@ export { LoginForm, type LoginFormProps } from './components/login-form';
 export { RegisterForm } from './components/register-form';
 export { ResetPasswordForm, type ResetPasswordFormProps } from './components/reset-password-form';
 export { VerifyEmail, type VerifyEmailProps } from './components/verify-email';
-export { useSession } from './hooks/use-session';
+export { useKnownSession, useSession } from './hooks/use-session';
 export { safeNextPath } from './lib/safe-next-path';
 export { signedOut, type SessionState } from './lib/session-store';

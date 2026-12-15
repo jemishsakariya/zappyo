@@ -18,3 +18,12 @@ export function useSession(): SessionState {
   }, []);
   return session;
 }
+
+/**
+ * Who is signed in, without asking the API: `loading` until something else on the page (the header's
+ * account corner) has asked. For places that must not cause a session request on their own, such as the
+ * game player when accounts are closed.
+ */
+export function useKnownSession(): SessionState {
+  return useSyncExternalStore(subscribeToSession, sessionSnapshot, serverSessionSnapshot);
+}

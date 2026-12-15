@@ -87,6 +87,8 @@ export default defineConfig({
       // Run with `--project="Accounts Chromium"`; the two Chromium projects run first.
       name: 'Accounts Chromium',
       testMatch: ACCOUNT_TESTS,
+      // One file at a time: each opens registration at its start and closes it at its end.
+      workers: 1,
       dependencies: ['Desktop Chromium', 'Phone Chromium'],
       use: desktopChrome,
     },
