@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — only P2-AD-24 is open: its Unity part (scenario 3, built 2026-12-15 with an open-source Unity build) is ticked once it passes in CI; everything else is built and tested |
+| **Status** | In progress — every step is ticked (P2-AD-24 last, 2026-12-15); the definition of done below is checked in the phase review (P2-PL-07) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
 | **Last updated** | 2026-12-15 |
@@ -1620,7 +1620,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 ### End-to-end
 
-- [ ] **P2-AD-24 — Phase 2 end-to-end suite**
+- [x] **P2-AD-24 — Phase 2 end-to-end suite**
   - **Do:** Add the admin-driven scenarios from [../testing.md](../testing.md): 2, 3, 4, 5, 6, 7, 9, 10,
     11–12 (admin half), 13, 14, 15, 21, 22. Extend the role matrix with the Phase 2 routes. Accessibility
     scan of every new screen.
@@ -1726,6 +1726,11 @@ it — all without touching code. Categories, tags and the media library are man
     `integrateEngineGame` now returns the game's frame for that check. Tests: passes in the sandbox in
     Desktop Chromium and WebKit and Phone Chromium and WebKit; skipped in headless Desktop Firefox (no
     WebGL). The step is ticked once it passes in CI.
+  - **Tests (part E, CI):** passes in CI (CI run 49459434323, commit cf021d3, 2026-12-15) on Desktop Chromium and WebKit and Phone Chromium and
+    WebKit, skipped in Firefox (no WebGL); the scenarios job: 182 passed, 8 skipped. With it the suite passes
+    in CI with real Unity WebGL, Phaser and HTML5 Canvas builds and an authorised external URL, so the step
+    is ticked. Unity's other compression modes are recorded in the frontend's P2-FE-15 and the backend's
+    P2-BE-26.
 
 ## Testing summary
 
@@ -1756,7 +1761,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-AD-24 (Unity scenarios 3–5) | A CI run of part E (built 2026-12-15 with an open-source Unity 6 build, decision 0023). Scenarios 13 and 14 use the Phaser and HTML5 Canvas games we make (P2-FE-12); scenario 15 uses a MarketJS demo game in CI (decision 0022); the open-source engine samples are previewed in part D. | 2026-12-04 |
+| — | Nothing: P2-AD-24's Unity scenarios passed in CI on 2026-12-15 with an open-source Unity 6 build (decision 0023). | — |
 
 ## Change log
 
@@ -1816,3 +1821,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-14 | Blocked items: only the Unity scenarios wait. |
 | 2026-12-14 | P2-PL-07 review, admin part: the preview token is now audit-logged as `game_builds.preview_issued` (AD-0006 required it; `createPreview` wrote nothing), with an integration test. game-management-flow, screens, roles-and-permissions, folder-structure, security.md, AD-0006 and getting-started now match the code. Status `Blocked`: P2-AD-24 waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | P2-AD-24 part E: scenario 3 and the Unity variants of 4 and 5 run with the open-source Unity 6 Brotli build (decision 0023, amended), previewed until Unity has started; ticked once CI passes. |
+| 2026-12-15 | P2-AD-24 ticked: part E passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Status: every step ticked; no blocked items. |

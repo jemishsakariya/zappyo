@@ -868,6 +868,8 @@ panel can reuse the same player for build preview.
     the decoding helper (one run of the Three.js sample test failed once under load and passed 3 of 3 on
     its own). Checked against a real fault: handing the Brotli files over undecoded made Unity stop and the
     test fail.
+    CI (CI run 49459434323, commit cf021d3, 2026-12-15): the same, the Unity tests passed on the four projects with WebGL and were skipped in
+    Firefox.
 
 ## Testing summary
 
@@ -935,3 +937,4 @@ panel can reuse the same player for build preview.
 | 2026-12-14 | Blocked items: Godot, PlayCanvas and Three.js are verified (part 3); only Construct and the Unity part wait. |
 | 2026-12-14 | P2-PL-07 review, frontend part: game-player.md, security.md, folder-structure.md, routing-and-rendering.md and the README match the player, the SDK and the game page as built. Status `Blocked`: P2-FE-15 waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | P2-FE-15 part 4: the open-source Unity 6 Brotli sample (decision 0023, amended) is previewed and played on the game page until Unity has started, with its Brotli files served `Content-Encoding: br`; the game-host helper decodes encoded answers as a browser would; `playWebGlGame` takes the WebGL level. game-player.md section 14 and testing.md flow 5 updated. Unity's other modes and the bridge still wait. |
+| 2026-12-15 | P2-FE-15 part 4 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15): the Unity tests on Desktop Chromium and WebKit and Phone Chromium and WebKit, skipped in Firefox; the scenarios job 182 passed, 8 skipped. |

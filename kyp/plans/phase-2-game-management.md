@@ -184,7 +184,7 @@ important phase: it delivers the core promise of the platform.
     prove the samples are real Brotli and gzip and sit in the ZIP without a repeated path. Also fixed: deployment.md
     listed `application/javascript` for `*.js.br`; the pipeline doc's `text/javascript` is the rule.
 
-- [ ] **P2-PL-05 — End-to-end scenarios for game management**
+- [x] **P2-PL-05 — End-to-end scenarios for game management**
   - **Do:** Write Playwright scenarios 2–7, 9–11, 13–15, 21 and 22 from
     [../testing.md](../testing.md#4-the-required-end-to-end-scenarios): create a category; upload a real
     Unity ZIP; processing succeeds; preview; add metadata; publish; upload a new version; roll back;
@@ -208,6 +208,10 @@ important phase: it delivers the core promise of the platform.
     (`tests/e2e/real-builds/engine-samples-preview.spec.ts`), and it is published and played on the website
     (`real-builds/game-page.spec.ts`). Passes in the sandbox on Desktop Chromium and WebKit and Phone
     Chromium and WebKit (skipped in headless Firefox, which has no WebGL); the step is ticked once CI passes.
+  - **Done (2026-12-15):** CI passed it (CI run 49459434323, commit cf021d3, 2026-12-15): the scenarios job, scenarios and real builds on the five
+    projects, 182 passed and 8 skipped (Firefox's WebGL tests); the Unity tests passed on Desktop Chromium
+    and WebKit and Phone Chromium and WebKit. Every listed scenario now passes in CI on the desktop
+    projects, and the player ones on the phone projects too.
 
 - [ ] **P2-PL-06 — Engine verification record**
   - **Do:** For each engine in the spec, run a real representative build through upload, processing,
@@ -266,12 +270,12 @@ important phase: it delivers the core promise of the platform.
 ## Exit criteria — Phase 2 is done when
 
 - [ ] All steps in this plan and the three area plans are ticked.
-- [ ] An admin can take a real Unity WebGL ZIP from upload to published and playing, without touching code.
+- [ ] An admin can take a real Unity WebGL ZIP from upload to published and playing, without touching code. (Proven in parts on 2026-12-15 with the open-source Unity 6 build: uploaded, processed, made live and previewed in the admin panel, and played on the game page; publishing through the panel is proven with other builds in scenario 7. The real-build tests publish with SQL, so no single test yet goes from upload to published through the panel with a Unity build; tick this with the owner's Unity build or such a test.)
 - [x] Uploading a new version does not interrupt the live one; rollback is instant. (Scenarios 9 and 10, 2026-12-12.)
 - [x] A traversal archive, a ZIP bomb, a symlink archive and the EICAR file are all rejected, with a clear message. (Scenario 22 on the five browser projects, 2026-12-12.)
 - [x] Draft and preview builds cannot be opened without a valid token. (Scenario 21, 2026-12-12.)
-- [x] The header test passes for every Unity file type. (P2-PL-04 with the header samples, 2026-12-06; checked again with the owner's Unity build in P2-BE-26.)
-- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15: Canvas and Phaser verified 2026-12-12; Godot, PlayCanvas and Three.js with open-source samples and the external game's page loading, 2026-12-14; Unity and Construct blocked on the owner's builds.)
+- [x] The header test passes for every Unity file type. (P2-PL-04 with the header samples, 2026-12-06; checked again with a real Unity 6 Brotli build in P2-BE-26, 2026-12-15, and with the owner's Unity builds when they come.)
+- [x] The engine verification table is filled in honestly. (game-pipeline.md section 15: Canvas and Phaser verified 2026-12-12; Godot, PlayCanvas and Three.js with open-source samples and the external game's page loading, 2026-12-14; Unity WebGL with Brotli files with an open-source Unity 6 build, 2026-12-15; Unity's other modes and Construct blocked on the owner's builds.)
 
 ## Docs to update when this plan is finished
 
@@ -306,3 +310,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-14 | Status notes: P2-PL-05 has only scenario 3 (Unity) left; the blocked items and the engine-table exit criterion name what is verified now and what waits (Unity, Construct). |
 | 2026-12-14 | P2-PL-07 part 1: the Phase 2 docs and decision records were checked against the code in every area and fixed; two code fixes came out of it (storage keys through `storageKeys`, preview tokens audit-logged). Phase 2 status is now `Blocked`: every open step waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | Owner's request: an open-source Unity sample for the Unity tests. P2-PL-02 adds the Unity 6 Brotli build of `UnityWebGL-LoadingTest` (MIT, downloaded with pinned hashes; decision 0023 amended); P2-PL-05 scenario 3 is built with it; P2-PL-06's Unity Brotli row is filled. Blocked items and the status now name only Construct and the other Unity modes. |
+| 2026-12-15 | P2-PL-05 ticked: scenario 3 (a real Unity ZIP, the open-source Unity 6 build) passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Exit criteria notes updated: the Unity header and engine-table lines name the Unity sample; the "real Unity ZIP from upload to published" line says what is proven and what is not. |

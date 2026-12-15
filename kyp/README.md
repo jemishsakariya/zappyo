@@ -177,7 +177,7 @@ to build next. Code and `kyp` must always tell the same story.
 > 95% coverage floors. The Phase 2 docs and the Phase 3 plans were reviewed against the code (P2-PL-07, part
 > 1), which also moved the last hand-written storage keys onto `storageKeys` and audit-logs every preview
 > token. **What is left of Phase 2 waits only for the owner's Construct build and Unity WebGL builds in the
-> Gzip, uncompressed and decompression-fallback modes** (and for CI to pass the new Unity tests).
+> Gzip, uncompressed and decompression-fallback modes.** Every admin panel step of Phase 2 is ticked.
 
 ---
 

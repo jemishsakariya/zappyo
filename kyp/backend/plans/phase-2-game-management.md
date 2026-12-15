@@ -1080,7 +1080,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     compressed data (frontend P2-FE-15 part 4). The Unity Gzip, uncompressed and decompression-fallback
     builds and Construct still wait for the owner: no open-source build exists in those modes; the step
     stays open.
-  - **Tests (part 3):** `process-build.integration.test.ts` passes, 76 of 76. Its first run expected the cache
+  - **Tests (part 3):** `process-build.integration.test.ts` passes, 76 of 76, in the sandbox and in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Its first run expected the cache
     rule without `no-transform`, which the header table adds to every pre-compressed file on purpose
     (section 10 of [../game-pipeline.md](../game-pipeline.md)); the test was wrong, not the pipeline.
 
@@ -1287,3 +1287,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-14 | P2-PL-07 docs review, backend part: api-design, database-design, jobs-and-worker, storage, game-pipeline, the README and decisions BE-0004, BE-0005 and BE-0007 now match the code. Code fix found by the review (storage.md rule 3): the last hand-written storage keys now use `storageKeys` (new `storageKeys.uploadPrefix`, and `mediaVariant` for the media original); `cleanup-upload-sessions` only reads folders named by a real UUID. Tests: `keys.test.ts`, the housekeeping integration test (a stray folder is skipped), the API upload, build and media integration tests. |
 | 2026-12-14 | P2-PL-07 review: `POST …/preview-token` now writes `game_builds.preview_issued` to the audit log (the build, its version and the admin; never the token), as AD-0006 requires; api-design and game-pipeline updated. Status `Blocked`: P2-BE-26 waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | P2-BE-26 part 3: the open-source Unity 6 Brotli sample (decision 0023, amended) passes the pipeline test (engine, evidence, Brotli files stored with `Content-Encoding: br` and `no-transform`, memory hint); the Unity Brotli row of game-pipeline.md section 15 is filled. Status and blocked items now name only Construct and the other Unity modes. |
+| 2026-12-15 | P2-BE-26 part 3 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). |
