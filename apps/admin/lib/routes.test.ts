@@ -38,6 +38,10 @@ describe('routes', () => {
     }
   });
 
+  it('builds the homepage path', () => {
+    expect(routes.homepage()).toBe('/homepage');
+  });
+
   it('builds the settings paths, the screen and each group', () => {
     expect(routes.settings()).toBe('/system/settings');
     expect(routes.settingsGroup('games')).toBe('/system/settings/games');

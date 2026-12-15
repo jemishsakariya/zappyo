@@ -4,6 +4,7 @@ import {
   Gamepad2,
   House,
   Image,
+  LayoutList,
   Settings,
   ShieldCheck,
   Tags,
@@ -80,6 +81,18 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: Image,
         permission: 'media.manage',
         description: 'Upload images, write their alt text and delete the unused ones.',
+      },
+    ],
+  },
+  {
+    title: 'Website',
+    items: [
+      {
+        label: 'Homepage',
+        href: routes.homepage(),
+        icon: LayoutList,
+        permission: 'homepage.manage',
+        description: 'Choose, order and show or hide the sections of the homepage.',
       },
     ],
   },

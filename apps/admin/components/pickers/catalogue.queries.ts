@@ -1,9 +1,20 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import type { AdminCategory, AdminGameListItem, AdminTag } from '@zappyo/validation';
+import type {
+  AdminCategory,
+  AdminCollectionSummary,
+  AdminGameListItem,
+  AdminTag,
+} from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
 
-import { readCategoryTree, searchGames, searchTags, type GameSearch } from './catalogue';
+import {
+  readCategoryTree,
+  readPublishedCollections,
+  searchGames,
+  searchTags,
+  type GameSearch,
+} from './catalogue';
 
 /** Cache keys of the pickers' reads (kyp/adminpanel/conventions.md section 1). */
 export const pickerKeys = {
@@ -11,6 +22,7 @@ export const pickerKeys = {
   categoryTree: () => [...pickerKeys.all, 'category-tree'] as const,
   tagSearch: (text: string) => [...pickerKeys.all, 'tag-search', text] as const,
   gameSearch: (search: GameSearch) => [...pickerKeys.all, 'game-search', search] as const,
+  publishedCollections: () => [...pickerKeys.all, 'published-collections'] as const,
 };
 
 /** The category tree, for the category picker. */
@@ -39,6 +51,17 @@ export function useGameSearch(
     queryKey: pickerKeys.gameSearch(search),
     queryFn: ({ signal }) => searchGames(search, signal),
     placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The published collections, for a collection select; not asked for while `enabled` is false. */
+export function usePublishedCollections(
+  enabled = true,
+): UseQueryResult<ListResult<AdminCollectionSummary>> {
+  return useQuery({
+    queryKey: pickerKeys.publishedCollections(),
+    queryFn: ({ signal }) => readPublishedCollections(signal),
     enabled,
   });
 }

@@ -43,6 +43,8 @@ export const routes = {
   newCategory: (): string => '/categories/new',
   category: (categoryId: string): string => `/categories/${encodeURIComponent(categoryId)}`,
   tags: (): string => '/tags',
+  /** The homepage sections (kyp/adminpanel/screens.md, `/homepage`). */
+  homepage: (): string => '/homepage',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

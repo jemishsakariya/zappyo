@@ -111,7 +111,8 @@ Rules:
    Never write a second set of validation rules in the admin app, and never call `useForm` directly.
 2. Use the shared field components from `components/form` (`TextField`, `NumberField`, `SecretField`,
    `TextareaField`, `SlugField`, `SelectField`, `MultiSelectField`, `RadioField` (a few choices that each
-   need a line of help), `SwitchField`, `CheckboxField`,
+   need a line of help), `SwitchField` (and the bare `Switch` for an on/off that saves at once, such as a
+   list row's show/hide, P3-AD-02), `CheckboxField`,
    `DateTimeField`, `MediaFormField`, …) and `RichTextField` from `components/rich-text` (pass `tables`
    where the content type allows tables), grouped with `FormSection`. They handle the label,
    "(required)", hint, error text and accessibility wiring. Show stored rich text only with

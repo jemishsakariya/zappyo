@@ -15,4 +15,5 @@ export { FormSection } from './form-section';
 export { DateTimeField, SlugField, TextareaField } from './long-fields';
 export { MediaFormField } from './media-form-field';
 export { MediaListFormField } from './media-list-form-field';
+export { Switch } from './switch';
 export { NumberField, SecretField, TextField } from './text-fields';

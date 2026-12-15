@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-AD-01 done |
+| **Status** | In progress — P3-AD-01 to P3-AD-03 done |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
 | **Last updated** | 2026-12-15 |
@@ -57,7 +57,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### Homepage
 
-- [ ] **P3-AD-02 — Homepage sections list**
+- [x] **P3-AD-02 — Homepage sections list**
   - **Do:** Build `/homepage`: sections in their public order with drag to reorder, show/hide switch, title,
     type and source summary ("Trending · automatic · 20 games").
   - **Where:** `features/homepage/`, `app/(panel)/homepage/`
@@ -68,8 +68,19 @@ and manual ordering — so nothing on the homepage is hardcoded.
     with `settings` and hand-picked games); save the order with `PUT …/sections/order` listing every section
     once, visibility with `PATCH` and the `updatedAt` read. The source summary comes from `settings`
     (`source`, `limit`) ([BE-0017](../../backend/decisions/BE-0017-homepage-section-rules.md)).
+  - **Built:** `features/homepage/` (api, queries, `lib/section-types.ts`, screen, row) and
+    `app/(panel)/homepage/page.tsx`; a **Website** group in the sidebar with Homepage; `routes.homepage()`.
+    The list is a `SortableList` (the order saves with `PUT …/order`, snapping back on refusal); each row has
+    the summary line, a `Switch` (new in `components/form/switch.tsx`, also used by `SwitchField`) and a menu
+    (Edit…, Move up, Move down, Delete… with a confirm). New section is off at 40 sections. Success toasts
+    end "The website updates within a few seconds." (`lib/public-site.ts`).
+  - **Tests (passed):** `homepage-screen.test.tsx` (8: loading, list and summaries, empty, error and Try
+    again, reorder saved, refused reorder snaps back, show/hide with `updatedAt`, delete asks first, New
+    section off at the limit), `homepage.api.test.ts` (3), `app/(panel)/homepage/page.test.tsx` (gated by
+    `homepage.manage`), `lib/navigation.test.ts` and `lib/routes.test.ts`. Whether the public homepage follows
+    is checked end to end in P3-AD-09.
 
-- [ ] **P3-AD-03 — Homepage section editor**
+- [x] **P3-AD-03 — Homepage section editor**
   - **Do:** Dialog to add or edit a section: title, section type (featured, trending, most played, new games,
     popular categories, recommended, category row, collection row, custom list, intro text), source
     (automatic rule or hand-picked games through the game picker), item limit, visibility. Field set changes
@@ -90,6 +101,21 @@ and manual ordering — so nothing on the homepage is hardcoded.
     `PUT …/sections/{id}/games` (at most 48) for `MANUAL` and for types with `source: MANUAL`.
     `PROMO_BANNER`, `AD_SLOT`, `DEVELOPER_CTA`, `RECENTLY_PLAYED` and `FAVORITES` are also types the API
     offers.
+  - **Built:** `HomepageSectionDialog` and `section-settings-fields.tsx`. The form schema checks `settings`
+    against `HOMEPAGE_SECTION_SETTINGS[type]` (errors on `settings.<field>`, worded for admins) and needs a
+    game when `usesManualGames`. The fields come from the type's schema keys; a new type starts from the
+    API's `defaultSettings` (each field's default and blanks where the API sends `null`). Hand-picked games:
+    a sortable list with Remove and the game picker (at most 48). Saving sends only the changed fields
+    (`type` always with its `settings`), then `PUT …/games` with the newest `updatedAt`; a create whose
+    games fail still closes, with an error toast, so the section is not added twice. The collection select
+    reads published collections (`readPublishedCollections` in `components/pickers/catalogue.ts`) and needs
+    `collections.manage`; every built-in role with `homepage.manage` has it, and the field says so for a
+    role without.
+  - **Tests (passed):** `homepage-section-dialog.test.tsx` (6: a new custom list needs a game, then creates
+    and saves its games in order; the fields follow the type, and the games only when hand-picked; settings
+    checked before saving; only changed fields sent, then the games with the new `updatedAt`; only the games
+    when nothing else changed; an API settings error on its field), `catalogue.test.ts` (published
+    collections). Delete asks first: `homepage-screen.test.tsx`.
 
 ### Collections
 
@@ -232,3 +258,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | Step P3-AD-10 added (P3-BE-12): the player settings screen for the `registration` and `player` groups. |
 | 2026-12-15 | P3-AD-10 also shows `progressMaxBytes` (P3-BE-13, [BE-0023](../../backend/decisions/BE-0023-saved-progress-rules.md)). |
 | 2026-12-15 | **P3-AD-01 done:** the game picker dialog in `components/pickers/`. |
+| 2026-12-15 | **P3-AD-02 and P3-AD-03 done:** the `/homepage` screen and the section dialog; the Website sidebar group. |

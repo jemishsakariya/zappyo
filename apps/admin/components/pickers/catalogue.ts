@@ -1,8 +1,11 @@
 import {
   AdminCategorySchema,
+  AdminCollectionSummarySchema,
   AdminGameListItemSchema,
   AdminTagSchema,
+  PAGE_SIZE_MAX,
   type AdminCategory,
+  type AdminCollectionSummary,
   type AdminGameListItem,
   type AdminTag,
 } from '@zappyo/validation';
@@ -46,6 +49,19 @@ export function searchGames(
       pageSize: SHOWN_GAME_MATCHES,
       sort: 'title',
     },
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/**
+ * `GET /collections` (`collections.manage`) for a collection select: the published collections by title,
+ * the first `PAGE_SIZE_MAX` of them.
+ */
+export function readPublishedCollections(
+  signal?: AbortSignal,
+): Promise<ListResult<AdminCollectionSummary>> {
+  return apiClient.list('/collections', AdminCollectionSummarySchema, {
+    query: { status: 'PUBLISHED', page: 1, pageSize: PAGE_SIZE_MAX, sort: 'title' },
     ...(signal === undefined ? {} : { signal }),
   });
 }

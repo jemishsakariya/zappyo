@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleCategory } from '@/test/category-samples';
 import { sampleTag } from '@/test/tag-samples';
 
-import { categoryPathOptions, readCategoryTree, searchTags, SHOWN_TAG_MATCHES } from './catalogue';
+import {
+  categoryPathOptions,
+  readCategoryTree,
+  readPublishedCollections,
+  searchTags,
+  SHOWN_TAG_MATCHES,
+} from './catalogue';
 
 const client = vi.hoisted(() => ({
   get: vi.fn<(path: string, schema: z.ZodType, options: unknown) => Promise<unknown>>(),
@@ -43,6 +49,19 @@ describe('the picker calls', () => {
     await searchTags('');
     expect(client.list).toHaveBeenLastCalledWith('/tags', expect.anything(), {
       query: { page: 1, pageSize: SHOWN_TAG_MATCHES + 1, sort: 'name' },
+    });
+  });
+
+  it('read the published collections by title, one full page', async () => {
+    const signal = new AbortController().signal;
+    await readPublishedCollections(signal);
+    expect(client.list).toHaveBeenCalledWith('/collections', expect.anything(), {
+      query: { status: 'PUBLISHED', page: 1, pageSize: 100, sort: 'title' },
+      signal,
+    });
+    await readPublishedCollections();
+    expect(client.list).toHaveBeenLastCalledWith('/collections', expect.anything(), {
+      query: { status: 'PUBLISHED', page: 1, pageSize: 100, sort: 'title' },
     });
   });
 

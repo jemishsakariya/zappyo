@@ -6,6 +6,7 @@ import { Controller, useFormContext, type FieldValues } from 'react-hook-form';
 import { Field, Select, cn, hintId } from '@zappyo/ui';
 
 import { FieldMessage } from './field-message';
+import { Switch } from './switch';
 import { labelText, useField, type BaseFieldProps } from './use-field';
 
 export type FieldOption = { value: string; label: string };
@@ -236,31 +237,15 @@ export function SwitchField<Values extends FieldValues>({
         return (
           <div className={cn('flex flex-col gap-1.5', className)}>
             <div className="flex items-center gap-3">
-              <button
+              <Switch
                 id={id}
                 ref={field.ref}
-                type="button"
-                role="switch"
-                aria-checked={isOn}
+                checked={isOn}
                 disabled={readOnly}
                 onBlur={field.onBlur}
-                onClick={() => {
-                  field.onChange(!isOn);
-                }}
-                className={cn(
-                  'relative inline-flex h-6 w-10 shrink-0 items-center rounded-pill transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc disabled:cursor-not-allowed disabled:opacity-50',
-                  isOn ? 'bg-acc' : 'bg-mute',
-                )}
+                onCheckedChange={field.onChange}
                 {...ariaProps}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-4.5 rounded-pill bg-bg transition-transform motion-reduce:transition-none',
-                    isOn ? 'translate-x-5' : 'translate-x-0.75',
-                  )}
-                />
-              </button>
+              />
               <label htmlFor={id} className="text-body-sm">
                 {label}
               </label>

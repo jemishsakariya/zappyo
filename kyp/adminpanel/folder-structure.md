@@ -68,7 +68,10 @@ apps/admin/
 │   ├── collections/
 │   ├── media/                      The media library screen and its details panel (P2-AD-03)
 │   ├── submissions/
-│   ├── homepage/
+│   ├── homepage/                   The homepage sections (P3-AD-02, P3-AD-03): homepage.api.ts and
+│   │                               homepage.queries.ts, lib/section-types.ts (type names, the summary
+│   │                               line, starting settings, the form schema), the screen, the row,
+│   │                               HomepageSectionDialog and the per-type settings fields
 │   ├── navigation/
 │   ├── pages/
 │   ├── blog/
@@ -116,6 +119,7 @@ apps/admin/
 │   │                               category picker and tag input with their own calls
 │   │                               (category-picker.tsx, tag-input.tsx, catalogue.ts, P2-AD-12);
 │   │                               game picker (game-picker.tsx: GamePickerDialog, P3-AD-01);
+│   │                               the published collections for a select (P3-AD-03);
 │   │                               date-range picker later
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),
@@ -157,6 +161,8 @@ apps/admin/
 │   ├── url-table-state.ts          A list page's URL query: parse (each key on its own) and write back
 │   ├── transfer-rate.ts            An upload's speed and time left from its recent progress
 │   ├── game-type-labels.ts         The engine names, shared by the games and game-builds features
+│   ├── public-site.ts              What admins are told about the website ("The website updates within a
+│   │                               few seconds.", P3-AD-02)
 │   └── format.ts                   Admin-only formatting (file sizes, durations)
 │
 ├── styles/
