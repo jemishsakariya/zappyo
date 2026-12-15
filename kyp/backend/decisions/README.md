@@ -24,6 +24,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0010](./BE-0010-worker-starts-scheduled-publish-through-the-api.md) | The worker starts the scheduled publish through `POST /internal/publish-scheduled`; the API does it with the publish button's own functions | Accepted |
 | [BE-0011](./BE-0011-minimal-public-game-resource-in-phase-2.md) | A minimal public game resource (`GET /v1/games/{slug}`) comes in Phase 2, with its own select and mapper | Accepted |
 | [BE-0012](./BE-0012-delete-forever-queues-the-file-job-first.md) | "Delete forever" queues the file job inside the transaction, then deletes the row; the job waits until the row is gone | Accepted |
+| [BE-0013](./BE-0013-public-game-orders-badge-and-new-game-position.md) | Public game lists take named orders (`popular`, `new`, `trending`, `rated`), follow the manual order until Phase 7, give only the NEW badge, and a new game ranks with the unplaced games | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

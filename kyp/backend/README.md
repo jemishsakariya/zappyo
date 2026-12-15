@@ -16,7 +16,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > build, Gzip and uncompressed with variants re-packed from it, 2026-12-15).
 > Phase 3 is in progress: P3-BE-01 added its tables (collections, homepage sections, players, favorites,
 > play history, votes, saved progress) and the search columns, whose keywords database triggers keep
-> current (2026-12-15).
+> current; P3-BE-02 the public game list, page, related games and `…/play`
+> ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)) (2026-12-15).
 
 ## What the backend is
 

@@ -231,7 +231,10 @@ export interface GamesRepository {
   isGameKeyTaken(database: Database, gameKey: string): Promise<boolean>;
   /** The row stays locked until the transaction ends; `null` when the game does not exist. */
   lock(transaction: Transaction, gameId: string): Promise<boolean>;
-  create(transaction: Transaction, game: GameFields & { gameKey: string }): Promise<{ id: string }>;
+  create(
+    transaction: Transaction,
+    game: GameFields & { gameKey: string; sortOrder: number },
+  ): Promise<{ id: string }>;
   /** Writes the change if the game still has the `updatedAt` the caller read. */
   update(
     transaction: Transaction,
@@ -265,6 +268,12 @@ export interface GamesRepository {
   existingGameIds(database: Database, gameIds: readonly string[]): Promise<string[]>;
   /** One manual-order save at a time, so two saves cannot interleave. */
   lockOrder(transaction: Transaction): Promise<void>;
+  /**
+   * The position a new game takes in the manual order: the one every game nobody placed holds (the largest
+   * `sort_order`), so it ranks with them, newest first, and not with the placed games. Call it under
+   * `lockOrder`. When every game was placed, it is the last placed game's position (P3-BE-02).
+   */
+  unplacedSortOrder(transaction: Transaction): Promise<number>;
   /**
    * The manual order: the listed games take `sort_order` 0, 1, 2… in list order and every other game
    * (also in the bin) takes the next number, so it comes after them. Rows that already hold their number
@@ -501,6 +510,11 @@ export function createGamesRepository(): GamesRepository {
 
     async lockOrder(transaction) {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('zappyo:games-order'))`;
+    },
+
+    async unplacedSortOrder(transaction) {
+      const { _max } = await transaction.game.aggregate({ _max: { sortOrder: true } });
+      return _max.sortOrder ?? 0;
     },
 
     async setSortOrders(transaction, orderedGameIds) {

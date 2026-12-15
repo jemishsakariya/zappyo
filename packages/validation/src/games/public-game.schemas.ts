@@ -1,19 +1,24 @@
 /**
- * The public game resource, `GET /v1/games/{slug}` (kyp/backend/api-design.md, games; decision BE-0011). In
- * Phase 2 it holds only what the minimal game page needs: the page's few texts and images, and `play`, every
- * field the player's `PlayableGame` reads (kyp/frontend/game-player.md section 2). Phase 3 (P3-BE-02) adds
- * the rest of the page. No internal field (storage keys, scan results, admin ids, notes) is ever part of it.
+ * The public game resources (kyp/backend/api-design.md, games): the game page `GET /v1/games/{slug}`
+ * (decision BE-0011, grown in P3-BE-02), the lists `GET /v1/games` and `…/related`, and `…/play`, every field
+ * the player's `PlayableGame` reads (kyp/frontend/game-player.md section 2). Decision BE-0013 sets the list
+ * orders and the badge rule. No internal field (storage keys, scan results, admin ids, notes) is ever part of
+ * them.
  */
 import { z } from 'zod';
 
-import { SlugParamsSchema } from '../common/slug.js';
+import { CalendarDateSchema } from '../common/formats.js';
 import { IdSchema } from '../common/ids.js';
+import { PaginationQuerySchema } from '../common/pagination.js';
+import { SlugParamsSchema, SlugSchema } from '../common/slug.js';
 import {
+  AgeClassificationSchema,
   GAME_KEY_PATTERN,
   GameOrientationSchema,
   GameTypeSchema,
   SupportedDeviceSchema,
 } from './game-enums.js';
+import { GameControlSchema } from './games.schemas.js';
 import {
   AspectRatioSchema,
   GamePermissionSchema,
@@ -73,7 +78,78 @@ export const GamePlaySchema = z.discriminatedUnion('integrationMethod', [
   ExternalGamePlaySchema,
 ]);
 
-/** `GET /v1/games/{slug}`: one published game. */
+// ── Lists ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The orders of a public game list (decision BE-0013). They are ranking rules, not columns, so they are
+ * named rather than written `-field`: `popular` (the default), `new`, `trending` and `rated`.
+ */
+export const PUBLIC_GAME_SORTS = ['popular', 'new', 'trending', 'rated'] as const;
+export const PublicGameSortSchema = z.enum(PUBLIC_GAME_SORTS);
+
+/** The one badge a game tile may show (kyp/frontend/ui-ux-design-system.md), from a real rule only. */
+export const GAME_BADGES = ['NEW', 'HOT', 'TOP'] as const;
+export const GameBadgeSchema = z.enum(GAME_BADGES);
+
+/** `GET /v1/games`: published games, filtered and in one of the public orders. */
+export const ListPublicGamesQuerySchema = PaginationQuerySchema.extend({
+  /** Games in this category (any of a game's categories, not only its primary one). */
+  category: SlugSchema.optional(),
+  /** Games with this tag. */
+  tag: SlugSchema.optional(),
+  /** Games that run on this device. */
+  device: SupportedDeviceSchema.optional(),
+  sort: PublicGameSortSchema.default('popular'),
+});
+
+/** The most related games one answer gives. */
+export const RELATED_GAMES_MAX = 24;
+export const RELATED_GAMES_DEFAULT = 12;
+
+/** `GET /v1/games/{slug}/related`: a short list, so a limit and no pages. */
+export const RelatedGamesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(RELATED_GAMES_MAX).default(RELATED_GAMES_DEFAULT),
+});
+
+/** A category as a game shows it: for the breadcrumb, the pills and the placeholder colour. */
+export const PublicCategoryRefSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  /** The hue (0–359) of the category's colour, or `null` for the default colour. */
+  colorHue: z.number().int().min(0).max(359).nullable(),
+});
+
+export const PublicTagRefSchema = z.object({ slug: z.string(), name: z.string() });
+
+/** What a tile or card shows of a game. */
+export const PublicGameSummarySchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  shortDescription: z.string(),
+  /** The icon's image, or `null` before it is processed. */
+  iconUrl: z.url().nullable(),
+  /** The tile and card image, or `null` (the category colour stands in). */
+  thumbnailUrl: z.url().nullable(),
+  primaryCategory: PublicCategoryRefSchema.nullable(),
+  /** At most one badge; `null` when no rule gives one. */
+  badge: GameBadgeSchema.nullable(),
+  /** Counted plays; `0` until plays are counted (Phase 7), and the website shows no count then. */
+  playsCount: z.number().int().min(0),
+  supportedDevices: z.array(SupportedDeviceSchema),
+  publishedAt: z.iso.datetime(),
+});
+
+// ── One game ──────────────────────────────────────────────────────────────────────────────────────────
+
+/** A screenshot, ready to show: its main image and size. */
+export const PublicScreenshotSchema = z.object({
+  url: z.url(),
+  width: z.number().int().min(1),
+  height: z.number().int().min(1),
+  altText: z.string(),
+});
+
+/** `GET /v1/games/{slug}`: one published game, everything its page shows. */
 export const PublicGameSchema = z.object({
   slug: z.string(),
   title: z.string(),
@@ -83,7 +159,31 @@ export const PublicGameSchema = z.object({
   /** The large image for the player's Play screen (the thumbnail), or `null`. */
   artworkUrl: z.url().nullable(),
   /** For the breadcrumb. */
-  primaryCategory: z.object({ slug: z.string(), name: z.string() }).nullable(),
+  primaryCategory: PublicCategoryRefSchema.nullable(),
+  /** Every visible category, the primary one first. */
+  categories: z.array(PublicCategoryRefSchema),
+  /** Every visible tag, by name. */
+  tags: z.array(PublicTagRefSchema),
+  /** Sanitised when saved (kyp/security.md); empty blocks are not shown. */
+  longDescriptionHtml: z.string(),
+  howToPlayHtml: z.string(),
+  featuresHtml: z.string(),
+  tipsHtml: z.string(),
+  additionalContentHtml: z.string(),
+  controls: z.array(GameControlSchema),
+  screenshots: z.array(PublicScreenshotSchema),
+  developerName: z.string(),
+  developerWebsite: z.url().nullable(),
+  publisher: z.string(),
+  /** A BCP 47 language tag. */
+  language: z.string(),
+  ageClassification: AgeClassificationSchema,
+  releasedAt: CalendarDateSchema.nullable(),
+  publishedAt: z.iso.datetime(),
+  /** When the page's content last changed, or `null`. */
+  contentUpdatedAt: z.iso.datetime().nullable(),
+  badge: GameBadgeSchema.nullable(),
+  playsCount: z.number().int().min(0),
   play: GamePlaySchema,
 });
 
@@ -92,4 +192,12 @@ export const PublicGameParamsSchema = SlugParamsSchema;
 export type HostedGamePlay = z.infer<typeof HostedGamePlaySchema>;
 export type ExternalGamePlay = z.infer<typeof ExternalGamePlaySchema>;
 export type GamePlay = z.infer<typeof GamePlaySchema>;
+export type PublicGameSort = z.infer<typeof PublicGameSortSchema>;
+export type GameBadge = z.infer<typeof GameBadgeSchema>;
+export type ListPublicGamesQuery = z.infer<typeof ListPublicGamesQuerySchema>;
+export type RelatedGamesQuery = z.infer<typeof RelatedGamesQuerySchema>;
+export type PublicCategoryRef = z.infer<typeof PublicCategoryRefSchema>;
+export type PublicTagRef = z.infer<typeof PublicTagRefSchema>;
+export type PublicGameSummary = z.infer<typeof PublicGameSummarySchema>;
+export type PublicScreenshot = z.infer<typeof PublicScreenshotSchema>;
 export type PublicGame = z.infer<typeof PublicGameSchema>;

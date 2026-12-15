@@ -663,9 +663,12 @@ export function createGamesService({
       }
       return runInTransaction(database, async (transaction) => {
         await requireFreeSlug(transaction, slug);
+        await repository.lockOrder(transaction);
+        const sortOrder = await repository.unplacedSortOrder(transaction);
         const { id } = await withSlugCheck(async () =>
           repository.create(transaction, {
             gameKey: await newGameKey(transaction),
+            sortOrder,
             title: body.title,
             slug,
             integrationMethod: body.integrationMethod,
@@ -1031,9 +1034,12 @@ export function createGamesService({
         if (slug === null) {
           throw new ConflictError('SLUG_TAKEN', 'Too many copies of this game already exist.');
         }
+        await repository.lockOrder(transaction);
+        const sortOrder = await repository.unplacedSortOrder(transaction);
         const { id } = await withSlugCheck(async () =>
           repository.create(transaction, {
             gameKey: await newGameKey(transaction),
+            sortOrder,
             title: copyTitleOf(source.title),
             slug,
             shortDescription: source.shortDescription,

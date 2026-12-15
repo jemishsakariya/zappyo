@@ -62,6 +62,11 @@ owner's prototype.
   - **Done when:** the grids match the prototype at 118px tiles and 180px cards and reflow fluidly.
   - **Tests:** component — link `href`, title, badge variant, no badge when none, rating hidden when the
     API returns none, 2×2 span, skeleton sizes. Playwright — gallery screenshots in both themes.
+  - **Plan change (P3-BE-02, 2026-12-15):** tiles and cards read `PublicGameSummarySchema`
+    (`GET /v1/games`, `…/related`): `thumbnailUrl`, `iconUrl`, `primaryCategory.colorHue` (the placeholder
+    swatch; `null` means the default colour), `badge` and `playsCount`. Until Phase 7 the API gives only the
+    `NEW` badge ([BE-0013](../../backend/decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)).
+    No rating field exists before P3-BE-12, so the rating stays hidden.
 
 - [ ] **P3-FE-03 — Section and row components**
   - **Do:** Build `SectionHeader`, `Hero`, `PlayPill`, `ContinueCard`, `MostPlayedRow`, `CategoryCard`,
@@ -124,6 +129,10 @@ owner's prototype.
   - **Done when:** each lists published games in its order with working pagination.
   - **Tests:** Playwright — each page renders and paginates; only published games appear (the seeded draft
     and hidden games are absent).
+  - **Plan change (P3-BE-02, 2026-12-15):** the website's `?sort=` values pass to the API unchanged
+    (`popular`, `new`, `rated`), and `/trending-games` asks for `sort=trending`. The API orders are in
+    [BE-0013](../../backend/decisions/BE-0013-public-game-orders-badge-and-new-game-position.md); a list's
+    `meta.totalPages` tells the page whether `?page=` is beyond the last.
 
 - [ ] **P3-FE-08 — Tag and collection pages**
   - **Do:** Build `/tag/{slug}` and `/collection/{slug}` (collection keeps the admin's order; no sort
@@ -204,6 +213,12 @@ owner's prototype.
     4:3 GIF preview. Show each at that shape here and in P3-FE-02 (the thumbnail and its hover preview on
     cards). If the design needs another shape, change the advice in the admin's
     `features/games/lib/game-media.ts` and that table together.
+  - **Plan change (P3-BE-02, 2026-12-15):** `GET /v1/games/{slug}` now gives every block of the page
+    (sanitised HTML blocks, `controls`, `screenshots` with their size, `categories` with the primary first,
+    `tags`, developer, `releasedAt`, `publishedAt`, `contentUpdatedAt`, `badge`, `playsCount`) and
+    `…/related` gives the "More like this" games. Game FAQs come with the FAQ module in Phase 4; until then
+    the FAQ block has no data and is not rendered. Update `toPlayableGame`'s test fixtures only if the
+    player starts reading a new field.
 
 - [ ] **P3-FE-13 — Action bar: votes, favorite and share**
   - **Do:** Complete `PlayerActionBar`: like with count, dislike, favorite, Share (Web Share API with a
@@ -329,3 +344,4 @@ owner's prototype.
 | 2026-12-12 | Note from P2-AD-13 on P3-FE-12: the shapes and sizes the admin asks for each game image. |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-FE-11 (where `onReady` comes from) and P3-FE-16 (progress requests are refused inside `packages/game-adapters`). The `(personal)` route group does not exist yet; P3-FE-10 creates it. P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-FE-03 (no play count until there are plays) and P3-FE-09 (where `SearchBox` is). The homepage section types the renderer maps are in the backend plan's P3-BE-06 note. |
+| 2026-12-15 | Notes from P3-BE-02 on P3-FE-02 (the tile fields; only the NEW badge until Phase 7), P3-FE-07 (the `sort` values and `sort=trending`) and P3-FE-12 (the page fields; game FAQs in Phase 4). The website's game test fixtures gained the new page fields. |

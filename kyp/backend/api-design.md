@@ -13,7 +13,8 @@ this file is the map and must list every route.
 > `uploads` row for game ZIP and media uploads (P2-BE-05, P2-BE-07; folders in P2-BE-06; the limits in P2-BE-28) and every `media` row
 > (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
 > delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
-> order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows.
+> order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
+> Phase 3, the four public `games` rows (P3-BE-02).
 > Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
@@ -131,10 +132,10 @@ Public:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/games` | public | List published games. Filters: `category`, `tag`, `list` (`new`, `popular`, `trending`), `device`. | 3 |
-| GET | `/v1/games/{slug}` | public | One published game page: content, media, categories, tags, FAQs, play info. Phase 2 gives the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). | 2, 3 |
-| GET | `/v1/games/{slug}/related` | public | Related games. | 3 |
-| GET | `/v1/games/{slug}/play` | public | Play info only: active build URL, adapter type, runtime config, SDK capabilities. Not cached long. | 3 |
+| GET | `/v1/games` | public | List published games, paginated. Filters: `category` (any of a game's categories), `tag`, `device` (`DESKTOP`, `TABLET`, `PHONE`; a desktop-only game only on `DESKTOP`). `sort`: `popular` (default), `new`, `trending`, `rated` ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)); anything else `400`. Items: slug, title, short description, icon and thumbnail URLs, primary category with its hue, badge, play count, devices, publication time. `Cache-Control: public, max-age=60`. | 3 |
+| GET | `/v1/games/{slug}` | public | One published game page: content blocks, controls, screenshots, visible categories and tags, developer and dates, badge, play count, play info. FAQs come with the FAQ module (Phase 4). Phase 2 gave the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). `Cache-Control: public, max-age=60`. | 2, 3 |
+| GET | `/v1/games/{slug}/related` | public | Related published games, best first: same primary category and shared visible tags ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)). `?limit=` 1–24, default 12; no pages. `404` when the game is not public. | 3 |
+| GET | `/v1/games/{slug}/play` | public | Play info only: the page's `play` object (active build or external address, engine, runtime settings, SDK capabilities). `Cache-Control: public, max-age=30`. | 3 |
 
 Admin:
 

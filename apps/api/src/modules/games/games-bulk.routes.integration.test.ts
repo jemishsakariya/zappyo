@@ -1,8 +1,8 @@
 /**
  * P2-BE-24: bulk game actions and the manual order against a real database and Redis. Bulk: a result per
  * game in request order, a refused game is left exactly as it was (also when it fails half-way), and each
- * action needs its own permission. Order: listed games first, every other game after them, nothing saved
- * when an id is wrong. Every test makes its own games and catalogue entries.
+ * action needs its own permission. Order: listed games first, every other game after them (new and copied
+ * games too), nothing saved when an id is wrong. Every test makes its own games and catalogue entries.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -650,6 +650,35 @@ describe('PUT /v1/admin/games/order', () => {
     expect(responses.map((response) => response.statusCode)).toEqual([204, 204]);
     const orders = await sortOrders();
     expect([orders.get(left.id), orders.get(right.id)].sort()).toEqual([0, 1]);
+  });
+
+  it('gives a new or copied game the position of the games nobody placed (P3-BE-02)', async () => {
+    const [first, second] = await Promise.all([createBareGame(), createBareGame()]);
+    expect((await order([first.id, second.id])).statusCode).toBe(204);
+
+    const created = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/admin/games',
+      cookies: admin.cookies,
+      headers: admin.writeHeaders,
+      payload: { title: `Ordered ${unique()}`, integrationMethod: 'ZIP_UPLOAD' },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const createdId = created.json<{ data: { id: string } }>().data.id;
+
+    const copied = await testApp.app.inject({
+      method: 'POST',
+      url: `/v1/admin/games/${first.id}/duplicate`,
+      cookies: admin.cookies,
+      headers: admin.writeHeaders,
+    });
+    expect(copied.statusCode, copied.body).toBe(201);
+    const copiedId = copied.json<{ data: { id: string } }>().data.id;
+
+    const orders = await sortOrders();
+    expect([orders.get(first.id), orders.get(second.id)]).toEqual([0, 1]);
+    // Not 0, as before: the new games rank with the unplaced ones, not with the placed ones.
+    expect([orders.get(createdId), orders.get(copiedId)]).toEqual([2, 2]);
   });
 
   it('needs games.edit and refuses a repeated or empty list', async () => {

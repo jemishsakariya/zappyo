@@ -1,11 +1,27 @@
-import { PublicGameSchema } from '@zappyo/validation';
+import { PublicGameSchema, PublicGameSummarySchema } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
-import { toGamePlay, toPublicGame } from './games.public-mapper.js';
-import type { PublicGameRow } from './games.public-repository.js';
+import {
+  badgeOf,
+  NEW_BADGE_DAYS,
+  toGamePlay,
+  toPublicGame,
+  toPublicGameSummary,
+} from './games.public-mapper.js';
+import type { PublicGameRow, PublicGameSummaryRow } from './games.public-repository.js';
 
 const BUILD_ID = '0190f0f0-0000-7000-8000-000000000001';
 const publicUrls = { media: (key: string) => `https://assets.example.com/${key}` };
+const PUBLISHED_AT = new Date('2026-12-01T10:00:00.000Z');
+/** Twenty days after publication: past the NEW badge. */
+const NOW = new Date('2026-12-21T10:00:00.000Z');
+const RACING = {
+  slug: 'racing',
+  name: 'Racing',
+  colorHue: 25,
+  isVisible: true,
+  deletedAt: null,
+};
 
 function variants(name: string) {
   return [
@@ -25,7 +41,28 @@ function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
     gameType: 'PHASER',
     externalUrl: null,
     supportedDevices: ['DESKTOP', 'PHONE', 'WATCH'],
-    primaryCategory: { slug: 'racing', name: 'Racing', isVisible: true },
+    longDescriptionHtml: '<p>Race.</p>',
+    howToPlayHtml: '<p>Steer.</p>',
+    featuresHtml: '',
+    tipsHtml: '',
+    additionalContentHtml: '',
+    controls: [{ key: 'Arrow keys', action: 'Steer' }, { bad: true }],
+    developerName: 'Zappyo Studio',
+    developerWebsite: 'https://studio.example.com/',
+    publisher: '',
+    language: 'en',
+    ageClassification: 'ALL_AGES',
+    releasedAt: new Date('2026-11-20T00:00:00.000Z'),
+    publishedAt: PUBLISHED_AT,
+    contentUpdatedAt: null,
+    playsCount: 1234n,
+    primaryCategory: RACING,
+    categories: [
+      { category: { ...RACING, slug: 'arcade', name: 'Arcade', colorHue: null } },
+      { category: RACING },
+      { category: { ...RACING, slug: 'hidden', name: 'Hidden', isVisible: false } },
+    ],
+    tags: [{ tag: { slug: '3d', name: '3D' } }],
     activeBuild: {
       id: BUILD_ID,
       entryPoint: 'game/index.html',
@@ -46,9 +83,26 @@ function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
       minMemoryMb: 256,
     },
     media: [
-      { role: 'ICON', mediaAsset: { variants: variants('icon') } },
-      { role: 'THUMBNAIL', mediaAsset: { variants: variants('thumbnail') } },
+      { role: 'ICON', mediaAsset: { variants: variants('icon'), altText: '' } },
+      { role: 'THUMBNAIL', mediaAsset: { variants: variants('thumbnail'), altText: '' } },
+      { role: 'SCREENSHOT', mediaAsset: { variants: variants('shot'), altText: 'The track' } },
+      { role: 'SCREENSHOT', mediaAsset: { variants: [], altText: 'Not processed yet' } },
     ],
+    ...change,
+  };
+}
+
+function summaryRow(change: Partial<PublicGameSummaryRow> = {}): PublicGameSummaryRow {
+  return {
+    slug: 'car-racing',
+    title: 'Car Racing',
+    shortDescription: 'Race cars.',
+    supportedDevices: ['DESKTOP', 'PHONE', 'WATCH'],
+    playsCount: 0n,
+    publishedAt: PUBLISHED_AT,
+    primaryCategory: RACING,
+    runtimeConfig: null,
+    media: [{ role: 'THUMBNAIL', mediaAsset: { variants: variants('thumbnail') } }],
     ...change,
   };
 }
@@ -88,21 +142,58 @@ const INTERNAL_FIELDS = [
   'extraHeaders',
   'externalCheckStatus',
   'externalCheckReason',
-  'playsCount',
   'likesCount',
+  'dislikesCount',
+  'favoritesCount',
+  'trendingScore',
+  'popularityScore',
+  'sortOrder',
+  'searchKeywords',
+  'searchVector',
   'licenseInfo',
+  'isLicenseConfirmed',
+  'scheduledPublishAt',
 ];
 
 describe('the public game mapper', () => {
   it('gives a hosted game with its images, category and everything the player needs', () => {
-    const game = toPublicGame(row(), publicUrls);
+    const game = toPublicGame(row(), publicUrls, NOW);
     expect(game).toEqual({
       slug: 'car-racing',
       title: 'Car Racing',
       shortDescription: 'Race cars.',
       iconUrl: 'https://assets.example.com/media/icon-512.webp',
       artworkUrl: 'https://assets.example.com/media/thumbnail-512.webp',
-      primaryCategory: { slug: 'racing', name: 'Racing' },
+      primaryCategory: { slug: 'racing', name: 'Racing', colorHue: 25 },
+      categories: [
+        { slug: 'racing', name: 'Racing', colorHue: 25 },
+        { slug: 'arcade', name: 'Arcade', colorHue: null },
+      ],
+      tags: [{ slug: '3d', name: '3D' }],
+      longDescriptionHtml: '<p>Race.</p>',
+      howToPlayHtml: '<p>Steer.</p>',
+      featuresHtml: '',
+      tipsHtml: '',
+      additionalContentHtml: '',
+      controls: [],
+      screenshots: [
+        {
+          url: 'https://assets.example.com/media/shot-512.webp',
+          width: 512,
+          height: 512,
+          altText: 'The track',
+        },
+      ],
+      developerName: 'Zappyo Studio',
+      developerWebsite: 'https://studio.example.com/',
+      publisher: '',
+      language: 'en',
+      ageClassification: 'ALL_AGES',
+      releasedAt: '2026-11-20',
+      publishedAt: '2026-12-01T10:00:00.000Z',
+      contentUpdatedAt: null,
+      badge: null,
+      playsCount: 1234,
       play: {
         gameKey: 'g7k2m9xq4',
         engine: 'PHASER',
@@ -128,8 +219,16 @@ describe('the public game mapper', () => {
   });
 
   it('never gives an internal field', () => {
-    const keys = new Set(keysOf(toPublicGame(row(), publicUrls)));
+    const keys = new Set([
+      ...keysOf(toPublicGame(row(), publicUrls, NOW)),
+      ...keysOf(toPublicGameSummary(summaryRow(), publicUrls, NOW)),
+    ]);
     expect(INTERNAL_FIELDS.filter((field) => keys.has(field))).toEqual([]);
+  });
+
+  it('gives the controls when every line is valid, and none otherwise', () => {
+    const controls = [{ key: 'Space', action: 'Jump' }];
+    expect(toPublicGame(row({ controls }), publicUrls, NOW)?.controls).toEqual(controls);
   });
 
   it('gives an external game its address and no build', () => {
@@ -228,15 +327,78 @@ describe('the public game mapper', () => {
       { integrationMethod: 'EXTERNAL_URL', externalUrl: null },
     ],
   ] as const)('has nothing to play with %s', (_name, change) => {
-    expect(toPublicGame(row(change), publicUrls)).toBeNull();
+    expect(toPublicGame(row(change), publicUrls, NOW)).toBeNull();
   });
 
-  it('leaves out a hidden category and missing images', () => {
+  it('leaves out a hidden or deleted category and missing images', () => {
     const game = toPublicGame(
-      row({ primaryCategory: { slug: 'racing', name: 'Racing', isVisible: false }, media: [] }),
+      row({ primaryCategory: { ...RACING, isVisible: false }, categories: [], media: [] }),
       publicUrls,
+      NOW,
     );
-    expect(game).toMatchObject({ primaryCategory: null, iconUrl: null, artworkUrl: null });
-    expect(toPublicGame(row({ primaryCategory: null }), publicUrls)?.primaryCategory).toBeNull();
+    expect(game).toMatchObject({
+      primaryCategory: null,
+      categories: [],
+      iconUrl: null,
+      artworkUrl: null,
+      screenshots: [],
+    });
+    const deleted = toPublicGame(
+      row({ primaryCategory: { ...RACING, deletedAt: new Date() } }),
+      publicUrls,
+      NOW,
+    );
+    expect(deleted?.primaryCategory).toBeNull();
+    expect(
+      toPublicGame(row({ primaryCategory: null }), publicUrls, NOW)?.primaryCategory,
+    ).toBeNull();
+  });
+});
+
+describe('the public game summary mapper', () => {
+  it('gives what a tile shows', () => {
+    const summary = toPublicGameSummary(summaryRow(), publicUrls, NOW);
+    expect(summary).toEqual({
+      slug: 'car-racing',
+      title: 'Car Racing',
+      shortDescription: 'Race cars.',
+      iconUrl: null,
+      thumbnailUrl: 'https://assets.example.com/media/thumbnail-512.webp',
+      primaryCategory: { slug: 'racing', name: 'Racing', colorHue: 25 },
+      badge: null,
+      playsCount: 0,
+      supportedDevices: ['DESKTOP', 'PHONE'],
+      publishedAt: '2026-12-01T10:00:00.000Z',
+    });
+    expect(PublicGameSummarySchema.parse(summary)).toEqual(summary);
+  });
+
+  it('runs a desktop-only game on a desktop alone', () => {
+    const summary = toPublicGameSummary(
+      summaryRow({ runtimeConfig: { isDesktopOnly: true } }),
+      publicUrls,
+      NOW,
+    );
+    expect(summary?.supportedDevices).toEqual(['DESKTOP']);
+  });
+});
+
+describe('the badge rule', () => {
+  const day = 86_400_000;
+
+  it(`gives NEW for ${NEW_BADGE_DAYS} days after publication, then nothing`, () => {
+    expect(badgeOf(PUBLISHED_AT, PUBLISHED_AT)).toBe('NEW');
+    expect(badgeOf(PUBLISHED_AT, new Date(PUBLISHED_AT.getTime() + NEW_BADGE_DAYS * day))).toBe(
+      'NEW',
+    );
+    expect(
+      badgeOf(PUBLISHED_AT, new Date(PUBLISHED_AT.getTime() + NEW_BADGE_DAYS * day + 1)),
+    ).toBeNull();
+  });
+
+  it('puts the badge on the page and the tile alike', () => {
+    const soon = new Date(PUBLISHED_AT.getTime() + day);
+    expect(toPublicGame(row(), publicUrls, soon)?.badge).toBe('NEW');
+    expect(toPublicGameSummary(summaryRow(), publicUrls, soon)?.badge).toBe('NEW');
   });
 });

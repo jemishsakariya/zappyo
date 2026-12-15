@@ -76,7 +76,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
 
 ### Public catalogue
 
-- [ ] **P3-BE-02 — Public game endpoints**
+- [x] **P3-BE-02 — Public game endpoints**
   - **Do:** `GET /v1/games` (filters `category`, `tag`, `list`, `device`), `GET /v1/games/{slug}`,
     `…/related`, `…/play`. Public mappers that include only public fields and ready-to-use media URLs.
     Related = same primary category and shared tags, excluding the game itself. Only `PUBLISHED`, not
@@ -100,6 +100,34 @@ carry the fields the website needs, so nothing changes for the frontend later.
     `PublicGameSchema`, `games.public-repository.ts` and `games.public-mapper.ts` rather than starting
     again, keep the mapper's denylist test (`games.public-mapper.test.ts`) and its rule of what is public
     (published, not in the bin, not disabled, something to play). `…/play` gives the same `play` object.
+  - **Built (2026-12-15):** decision [BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md).
+    `GET /v1/games` (filters `category` — any of a game's categories —, `tag`, `device`; `sort` =
+    `popular` (default), `new`, `trending`, `rated`, which is the `list` filter named above; `listOf`
+    meta), the grown `GET /v1/games/{slug}` (content blocks, controls, screenshots, visible categories with
+    their hue and tags, developer, dates, badge, play count), `…/related?limit=` (same primary category and
+    shared visible tags, best first; 12 by default, at most 24) and `…/play` (`public, max-age=30`). Contracts
+    in `packages/validation/src/games/public-game.schemas.ts` (`ListPublicGamesQuerySchema`,
+    `PublicGameSummarySchema`, `RelatedGamesQuerySchema`, `GAME_BADGES`). The public rule is one Prisma
+    filter in `games.public-repository.ts` (the related query repeats it in SQL); hidden or deleted
+    categories and tags are left out everywhere. Orders until Phase 7: `new` by publication; `popular` and
+    `trending` by `sort_order`, then newest first; `rated` by likes, then Popular. Badge: `NEW` for 14 days
+    after publication; `HOT` and `TOP` wait for Phase 7. **`sort_order` decision:** a new or copied game takes
+    the largest `sort_order` (the unplaced games' position), read under the order lock, so it ranks with the
+    unplaced games, newest first. Game FAQs come with the FAQ module (P4). `playsCount` is public now and
+    left the mapper's denylist. `@zappyo/database/testing` gains `createQueryCountingClient` (Prisma query
+    events) for query-count tests.
+  - **Tests (2026-12-15):** unit — `games.public-mapper.test.ts` 26 (page and tile output, the denylist over
+    both, invalid controls dropped, hidden or deleted categories, desktop-only devices, the badge boundary);
+    `public-game.schemas.test.ts` 12 (query defaults and refusals, the related limit, an unknown badge).
+    Integration — `games.public.integration.test.ts` 47: the full page; the list shows only public games
+    (draft, in review, scheduled, hidden, archived, in the bin, disabled, build files deleted all absent);
+    each filter, a hidden category or tag matching nothing; the four orders; pagination meta and a page
+    beyond the last; `400` for an unknown sort, device, non-slug category, page size 101 and page 0;
+    related ranking, limit and `404` for every non-public game; `…/play` follows an activation and is
+    `404` for every non-public game; cache headers; the statement count of a list and of related games
+    does not change from 1 to 6 games. `games-bulk.routes.integration.test.ts`: a created and a copied game
+    take the unplaced position after an order save. A fault check (the related query without the build
+    files test) failed as expected. API integration 412/412, API unit 358, validation 342.
 
 - [ ] **P3-BE-03 — Public categories and tags**
   - **Do:** `GET /v1/categories` (tree with published-game counts), `GET /v1/categories/{slug}`,
@@ -242,6 +270,11 @@ carry the fields the website needs, so nothing changes for the frontend later.
     visitor. Choose a stable voter id here (for example a random first-party cookie set only when the
     visitor votes, stored as a keyed hash so the raw value never reaches the database), check it against
     the consent rules, and record it in a decision record.
+  - **Plan change (P3-BE-02, 2026-12-15):** the `rated` list order sorts by `likes_count` descending, then
+    `dislikes_count`, then the Popular order ([BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)).
+    If the summary needs a minimum number of votes, decide here whether `rated` should follow the same
+    rule (for example a stored score), and add the rating summary to `PublicGameSummarySchema` and
+    `PublicGameSchema`.
 
 - [ ] **P3-BE-13 — Saved progress**
   - **Do:** Load and save endpoints for SDK-capable games only, with a size limit per save (setting).
@@ -305,3 +338,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-BE-01 (the vote and favorite counters exist), P3-BE-07 (Phase 2's other write paths; the website endpoint exists), P3-BE-08 (the Redis cache helper exists) and P3-BE-13 (the capability name and the player's current refusal). P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-BE-05 (collection covers in the media "in use" check), P3-BE-06 (prototype blocks to section types; the new `CATEGORY` type; Most played until Phase 7) and P3-BE-12 (a stable anonymous voter id, with a decision record). |
 | 2026-12-15 | P3-BE-01 built: the Phase 3 tables, the search columns and indexes, and the triggers that keep `search_keywords` current (the method is recorded in database-design.md section 12). |
+| 2026-12-15 | P3-BE-02 built: the public game list, page, related games and `…/play` ([BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md): named orders, the NEW badge rule, new games take the unplaced position). Note added to P3-BE-12 (the Top rated order). |

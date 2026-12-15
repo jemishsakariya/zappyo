@@ -61,6 +61,10 @@ What we **do** replace:
 - To prove that a failure half-way through a write leaves nothing behind, a test may add a PostgreSQL trigger
   to its own private database that raises for one row (for example on `audit_logs`, the last write of a
   change) and drop it in `finally` (`games-bulk.routes.integration.test.ts`, P2-BE-24).
+- To prove a read sends no query per item (no N+1), a test builds the service on
+  `createQueryCountingClient(database.url)` from `@zappyo/database/testing` (it counts Prisma's query events)
+  and compares the statement count of a small and a larger answer (`games.public.integration.test.ts`,
+  P3-BE-02).
 - `buildTestApp()` captures the jobs the app adds in `testApp.jobs` (`{ name, payload }`), so a test checks
   what was queued without Redis queues; pass `jobs` to use another producer.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.

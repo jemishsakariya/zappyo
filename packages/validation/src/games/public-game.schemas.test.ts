@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { GamePlaySchema, PublicGameParamsSchema, PublicGameSchema } from './public-game.schemas.js';
+import {
+  GamePlaySchema,
+  ListPublicGamesQuerySchema,
+  PublicGameParamsSchema,
+  PublicGameSchema,
+  PublicGameSummarySchema,
+  RelatedGamesQuerySchema,
+} from './public-game.schemas.js';
 
 const COMMON = {
   gameKey: 'g7k2m9xq4',
@@ -34,6 +41,8 @@ const EXTERNAL = {
   externalUrl: 'https://games.example.com/play',
 };
 
+const RACING = { slug: 'racing', name: 'Racing', colorHue: 25 };
+
 describe('the public game contract', () => {
   it('accepts a hosted and an external game', () => {
     const game = {
@@ -42,7 +51,28 @@ describe('the public game contract', () => {
       shortDescription: 'Race cars.',
       iconUrl: 'https://assets.example.com/icon.webp',
       artworkUrl: null,
-      primaryCategory: { slug: 'racing', name: 'Racing' },
+      primaryCategory: RACING,
+      categories: [RACING],
+      tags: [{ slug: '3d', name: '3D' }],
+      longDescriptionHtml: '<p>Race.</p>',
+      howToPlayHtml: '',
+      featuresHtml: '',
+      tipsHtml: '',
+      additionalContentHtml: '',
+      controls: [{ key: 'Arrow keys', action: 'Steer' }],
+      screenshots: [
+        { url: 'https://assets.example.com/shot.webp', width: 1280, height: 720, altText: '' },
+      ],
+      developerName: 'Zappyo',
+      developerWebsite: null,
+      publisher: '',
+      language: 'en',
+      ageClassification: 'ALL_AGES',
+      releasedAt: '2026-12-01',
+      publishedAt: '2026-12-10T10:00:00.000Z',
+      contentUpdatedAt: null,
+      badge: 'NEW',
+      playsCount: 0,
       play: HOSTED,
     };
     expect(PublicGameSchema.parse(game)).toEqual(game);
@@ -74,5 +104,62 @@ describe('the public game contract', () => {
   it('takes a slug as its only parameter', () => {
     expect(PublicGameParamsSchema.safeParse({ slug: 'car-racing' }).success).toBe(true);
     expect(PublicGameParamsSchema.safeParse({ slug: 'Car Racing' }).success).toBe(false);
+  });
+});
+
+describe('the public game lists', () => {
+  it('reads the list query, with the popular order and the first page by default', () => {
+    expect(ListPublicGamesQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 24,
+      sort: 'popular',
+    });
+    expect(
+      ListPublicGamesQuerySchema.parse({
+        category: 'racing',
+        tag: '3d',
+        device: 'PHONE',
+        sort: 'new',
+        page: '2',
+      }),
+    ).toEqual({
+      category: 'racing',
+      tag: '3d',
+      device: 'PHONE',
+      sort: 'new',
+      page: 2,
+      pageSize: 24,
+    });
+  });
+
+  it.each([
+    ['an unknown order', { sort: '-publishedAt' }],
+    ['an unknown device', { device: 'WATCH' }],
+    ['a category that is not a slug', { category: 'Racing Games' }],
+    ['a page size over the maximum', { pageSize: '101' }],
+  ])('refuses %s', (_name, query) => {
+    expect(ListPublicGamesQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it('gives related games a limit of 12 by default and at most 24', () => {
+    expect(RelatedGamesQuerySchema.parse({})).toEqual({ limit: 12 });
+    expect(RelatedGamesQuerySchema.safeParse({ limit: '25' }).success).toBe(false);
+  });
+
+  it('accepts a tile with no images and no badge, and refuses an unknown badge', () => {
+    const tile = {
+      slug: 'car-racing',
+      title: 'Car Racing',
+      shortDescription: '',
+      iconUrl: null,
+      thumbnailUrl: null,
+      primaryCategory: null,
+      badge: null,
+      playsCount: 0,
+      supportedDevices: ['DESKTOP'],
+      publishedAt: '2026-12-10T10:00:00.000Z',
+    };
+    expect(PublicGameSummarySchema.parse(tile)).toEqual(tile);
+    expect(PublicGameSummarySchema.safeParse({ ...tile, badge: 'HOTTEST' }).success).toBe(false);
   });
 });

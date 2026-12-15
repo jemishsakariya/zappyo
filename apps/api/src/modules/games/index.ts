@@ -69,6 +69,7 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     service: createPublicGamesService({
       database: dependencies.database,
       publicUrls: dependencies.publicUrls,
+      clock: dependencies.clock,
       repository: createPublicGamesRepository(),
     }),
   });
