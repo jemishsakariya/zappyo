@@ -51,7 +51,8 @@ apps/web/
 │
 ├── features/                     One folder per feature. Most code lives here.
 │   ├── home/                     Homepage sections and the section renderer
-│   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination
+│   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination; lib: format.ts
+│   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
@@ -82,9 +83,14 @@ apps/web/
 │   ├── api-errors.ts             Typed errors: one class per status, contract and network errors
 │   ├── api-base-url.server.ts    `#api-base-url` for server code: the private API address (config)
 │   ├── api-base-url.ts           `#api-base-url` for client code: `/api` (package.json `imports` picks)
+│   ├── catalog-request.ts        `cachedRead` and `readItemBySlug`, shared by the catalogue services
 │   ├── settings.service.ts
-│   ├── games.service.ts          `getGame(slug)`: `GET /v1/games/{slug}` under `game:{slug}`
-│   ├── categories.service.ts
+│   ├── games.service.ts          `getGame(slug)`, `listGames(filter)`, `listRelatedGames(slug)`
+│   ├── categories.service.ts     `listCategories()`, `getCategory(slug)`
+│   ├── tags.service.ts           `listTags(filter)`, `getTag(slug)`
+│   ├── collections.service.ts    `getCollectionPage(slug, page)`: the collection and one page of its games
+│   ├── homepage.service.ts       `getHomepage()`: the homepage sections
+│   ├── search.service.ts         `searchGames(text, page)` (never cached), `searchSuggestions(text)`
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
@@ -281,8 +287,9 @@ Example: a page `/collection/{slug}` that lists the games of a collection.
 1. **Plan.** Find or add the step in the phase plan. It must list its tests.
 2. **Contract.** Check that the request and response schemas exist in `packages/validation`. If not, that is
    backend work first.
-3. **Service.** Add `getCollectionBySlug` and `listCollectionGames` to `services/collections.service.ts`.
-   They call the API client and set cache tags from `lib/cache-tags.ts`.
+3. **Service.** Add `getCollectionPage(slug, page)` to `services/collections.service.ts` (the API sends the
+   collection and one page of its games in one answer). It calls the API client and sets cache tags from
+   `lib/cache-tags.ts`.
 4. **Route helper.** Add `routes.collection(slug)` to `lib/routes.ts`.
 5. **Feature.** If the page needs new pieces, add them under `features/catalog/`. Reuse `ListBanner`,
    `GameGrid`, `Pagination`.

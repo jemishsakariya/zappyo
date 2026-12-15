@@ -185,7 +185,10 @@ to build next. Code and `kyp` must always tell the same story.
 > [plan](./plans/phase-3-public-experience.md)): its four plans were reviewed against the code (P3-PL-01);
 > the backend has the Phase 3 tables and search columns (P3-BE-01) and the public game list, page, related
 > games and `…/play` (P3-BE-02), the public categories and tags (P3-BE-03), search (P3-BE-04),
-> collections (P3-BE-05) and homepage sections (P3-BE-06).
+> collections (P3-BE-05), homepage sections (P3-BE-06), cache refresh and Redis caching (P3-BE-07 and
+> P3-BE-08), player accounts (P3-BE-09), favorites and plays (P3-BE-10 and P3-BE-11), ratings
+> (P3-BE-12), saved progress (P3-BE-13) and account settings and deletion (P3-BE-14) — every backend
+> step is built. The website has its catalogue services and formatting helpers (P3-FE-01).
 
 ---
 

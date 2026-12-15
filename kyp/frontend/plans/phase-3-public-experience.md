@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress — P3-FE-01 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -42,7 +42,7 @@ owner's prototype.
 
 ### Catalogue building blocks
 
-- [ ] **P3-FE-01 — Catalogue services and formatting helpers**
+- [x] **P3-FE-01 — Catalogue services and formatting helpers**
   - **Do:** Add services for game lists, categories, tags, collections and homepage sections, with cache
     tags. Add helpers: compact play counts (`133K`, `4.9M`), relative and absolute dates with `Intl`, and
     the list query parser (`page`, `sort`).
@@ -51,6 +51,18 @@ owner's prototype.
   - **Done when:** every list page can get typed, paginated data with one call.
   - **Tests:** unit — formatting at boundaries (999, 1,000, 999,999, 1,000,000); parser defaults, invalid
     values, unknown parameters; services set the documented tags.
+  - **Built:** `features/catalog/lib/format.ts` (`formatCompactCount`, `formatCount`, `formatDate` in UTC,
+    `formatRelativeDate`) and `list-query.ts` (`parsePage`, `parseSort`, `parseListQuery`,
+    `isBeyondLastPage`: a bad value becomes the default; a page past the last is a 404 for the page to
+    return). One service per resource: `games` (`listGames`, `listRelatedGames`), `categories`, `tags`,
+    `collections` (`getCollectionPage`), `homepage`, `search` (`searchGames` is never cached;
+    `searchSuggestions` asks nothing under 2 characters). `services/catalog-request.ts` holds the shared
+    cached read and the "null on 404 or a bad slug" rule. Lists use the list cache time, single items the
+    item time. Packages were not needed: nothing here is shared with the admin panel yet.
+  - **Tests (passed):** 13 test files, 83 tests in `apps/web` — compact counts at 999, 1,000, 999,999 and
+    1,000,000; dates in UTC and relative units; parser defaults, bad values, unknown parameters and the
+    last page; every service's path, query and cache tags (`games`, `category:{slug}`, `tag:{slug}`,
+    `collection:{slug}`, `home`, …). Fault check: removing the category tag from `listGames` failed 2 tests.
 
 - [ ] **P3-FE-02 — Game tiles, cards and grids**
   - **Do:** Build `GameTile` (1×1 and 2×2), `HeroSideTile`, `GameCard` (4:3 and 16:10), `TileGrid`,
@@ -414,3 +426,4 @@ owner's prototype.
 | 2026-12-15 | Notes from P3-BE-12 on P3-FE-02 and P3-FE-13: `rating` on tiles and the game page, and the rating routes. |
 | 2026-12-15 | Note from P3-BE-13 on P3-FE-16: the saved progress routes and how the player answers the game. |
 | 2026-12-15 | Note from P3-BE-14 on P3-FE-15: `preferences` on the player, and the account change and deletion routes. |
+| 2026-12-15 | **P3-FE-01 done:** catalogue services (one per resource) with cache tags, count and date formatting, and the `page`/`sort` parser. |
