@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-03 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -64,7 +64,7 @@ owner's prototype.
     last page; every service's path, query and cache tags (`games`, `category:{slug}`, `tag:{slug}`,
     `collection:{slug}`, `home`, …). Fault check: removing the category tag from `listGames` failed 2 tests.
 
-- [ ] **P3-FE-02 — Game tiles, cards and grids**
+- [x] **P3-FE-02 — Game tiles, cards and grids**
   - **Do:** Build `GameTile` (1×1 and 2×2), `HeroSideTile`, `GameCard` (4:3 and 16:10), `TileGrid`,
     `GameGrid` and their skeletons. Images with `next/image`, correct `sizes`, the category swatch as
     placeholder. One badge at most, from API data. Every tile and card is a link. The favorite heart marker
@@ -88,8 +88,17 @@ owner's prototype.
     island that reads `useFavorites`. The hover preview (the admin's 4:3 GIF) waits until the API sends it:
     `PublicGameSummarySchema` has no preview field yet. Game images use the variant loader of
     [FE-0023](../decisions/FE-0023-game-images-pick-their-media-variant.md).
+  - **Built:** in `features/catalog/components/`: `GameArt` (the swatch box with the image on top, the
+    variant loader, `alt=""` because the link names the game), `GameBadge`, `GameRating`, `GameTile` (1×1 and
+    2×2), `HeroSideTile`, `GameCard` (4:3 list and 16:10 strip), `HeartMarker`, `TileGrid` (118px tiles, the
+    large positions span 2×2), `GameGrid` (180px cards) and the skeletons. The gallery page
+    `/internal/gallery/games` shows each of them.
+  - **Tests (passed):** 2 files, 22 tests — link `href`, title, each badge variant, no badge when none, no
+    rating when the API sends `null`, the 2×2 span, skeleton sizes, the variant picked per width. Playwright
+    (Desktop and Phone Chromium): axe on the gallery page, and its screenshots in both themes (the baselines
+    were drawn by CI's Chromium, see [testing](../../testing.md)).
 
-- [ ] **P3-FE-03 — Section and row components**
+- [x] **P3-FE-03 — Section and row components**
   - **Do:** Build `SectionHeader`, `Hero`, `PlayPill`, `ContinueCard`, `MostPlayedRow`, `CategoryCard`,
     `ContentPanel`, and the horizontal strip container (keyboard and touch scrolling, no page-level
     sideways scroll).
@@ -101,6 +110,14 @@ owner's prototype.
   - **Plan change (P3-PL-01 review, 2026-12-15):** `plays_count` stays 0 until Phase 7 counts plays. Show a
     play count (hero, Most played, cards) only when the API gives more than 0, as with ratings: no number
     is ever invented.
+  - **Built:** `SectionHeader`, `HorizontalStrip` (a named, focusable region: arrow keys and touch scroll
+    it, the page itself never scrolls sideways), `CategoryCard` (the category hue) and `ContentPanel` in
+    `features/catalog/components/`; `PlayPill`, `Hero` (one link; plays only when more than 0),
+    `ContinueCard` and `MostPlayedRow` in `features/home/components/`. The gallery page
+    `/internal/gallery/sections` shows each of them.
+  - **Tests (passed):** 2 files, 14 tests — content and links, the hue on the category card, no play count
+    at 0, the strip is focusable and named. Playwright (Desktop and Phone Chromium): the strip scrolls with
+    the arrow key and the page has no sideways scroll; axe; screenshots in both themes (drawn by CI).
 
 ### Homepage
 
@@ -433,3 +450,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-14 on P3-FE-15: `preferences` on the player, and the account change and deletion routes. |
 | 2026-12-15 | **P3-FE-01 done:** catalogue services (one per resource) with cache tags, count and date formatting, and the `page`/`sort` parser. |
 | 2026-12-15 | Note from P3-FE-02 on itself: the heart marker slot (filled by P3-FE-10), no hover preview until the API sends one, and the image variant loader (FE-0023). |
+| 2026-12-15 | **P3-FE-02 and P3-FE-03 done:** game tiles, cards, grids and the section components, with gallery screenshots drawn by CI. |

@@ -188,7 +188,8 @@ to build next. Code and `kyp` must always tell the same story.
 > collections (P3-BE-05), homepage sections (P3-BE-06), cache refresh and Redis caching (P3-BE-07 and
 > P3-BE-08), player accounts (P3-BE-09), favorites and plays (P3-BE-10 and P3-BE-11), ratings
 > (P3-BE-12), saved progress (P3-BE-13) and account settings and deletion (P3-BE-14) — every backend
-> step is built. The website has its catalogue services and formatting helpers (P3-FE-01).
+> step is built. The website has its catalogue services and formatting helpers (P3-FE-01), its game
+> tiles, cards and grids (P3-FE-02) and its section components (P3-FE-03).
 
 ---
 
