@@ -101,6 +101,7 @@ new decision record.
 | Phaser | The Phaser example games of the Game SDK, which are also the Phaser test builds; copied into those builds, shipped by no Zappyo app | [frontend/decisions/FE-0019](./frontend/decisions/FE-0019-example-games-and-their-browser-check.md) | Phase 2 |
 | Three.js, PlayCanvas | The engines of the Three.js and PlayCanvas test samples; copied into those test builds, shipped by no Zappyo app | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) | Phase 2 |
 | Godot editor (downloaded) | Exports the Godot test sample (the official Pong demo) in tests; downloaded from the Godot release on GitHub and checked against pinned hashes, never installed in an app | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) | Phase 2 |
+| Unity WebGL sample build (downloaded) | The Unity WebGL test sample (the MIT `UnityWebGL-LoadingTest` project's published Unity 6 build); downloaded in tests from its author's site and checked against pinned hashes, never committed or shipped | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) | Phase 2 |
 
 ## Version rules
 
@@ -138,6 +139,7 @@ will install.
 | Phaser | 4.2.1 | Installed | Development dependency of `packages/game-sdk` only (FE-0019) |
 | Three.js / PlayCanvas | 0.187.0 / 2.24.4 | Installed | Development dependencies of `tests/fixtures` only (decision 0023) |
 | Godot editor and web export template | 4.8-stable (`Godot_v4.8-stable_linux.x86_64`, `web_nothreads_release.zip`) | Downloaded by tests | Fetched by `tests/fixtures/src/godot-sample.ts` into the git-ignored `generated/godot/`, hashes pinned there (decision 0023) |
+| Unity WebGL sample build | Unity `6000.0.74f1`, WebGL 2, Brotli (`deml.io/experiments/unity-webgl/6000.0.74f1-webgl2/`) | Downloaded by tests | Fetched by `tests/fixtures/src/unity-sample.ts` into the git-ignored `generated/unity/`, a SHA-256 pinned per file (decision 0023) |
 | pg / ioredis / `@aws-sdk/client-s3` | 8.23.1 / 6.1.1 / 3.1185.0 | Installed | pg by the database package, ioredis by the API and BullMQ, the S3 client only by `packages/storage` (and the services smoke test). `apps/web` and `apps/admin` have pg and ioredis as dev dependencies for their browser-test helpers only (`tests/support/`); `apps/admin` also has otpauth there, to make two-factor codes for test admins |
 | `@aws-sdk/s3-request-presigner` / `@aws-sdk/lib-storage` | 3.1185.0 / 3.1185.0 | Installed | Only in `packages/storage`: signed URLs, and streamed uploads in parts |
 | PostgreSQL | 18 (`postgres:18-alpine`, 18.7 when checked) | Installed (Docker) | PostgreSQL 19 exists; the sheet says 18 |

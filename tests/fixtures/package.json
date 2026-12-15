@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "fixtures": "tsx src/write-all.ts",
-    "godot-sample": "tsx src/write-godot-sample.ts"
+    "godot-sample": "tsx src/write-godot-sample.ts",
+    "unity-sample": "tsx src/write-unity-sample.ts"
   },
   "dependencies": {
     "@zappyo/validation": "workspace:*"

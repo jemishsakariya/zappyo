@@ -7,7 +7,7 @@
  * list, and the web template (`templates/web_nothreads_release.zip`, read with HTTP range requests from
  * the 1.3 GB template archive, so only its 10 MB are downloaded) against the SHA-256 we recorded. Everything
  * is kept in `generated/godot/`, so the work is done once per machine (about 80 MB of downloads and a few
- * seconds of export). Several test processes may ask at once: one builds, the others wait for its file.
+ * seconds of export), by one test process while the others wait (`buildOnce`).
  *
  * The editor is the Linux x86-64 one, so the sample is built there only (`GODOT_SAMPLE_SUPPORTED`).
  */
@@ -22,12 +22,12 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
+import { buildOnce } from './build-once.js';
 import { GENERATED_FOLDER } from './generate.js';
 import { readZipDirectory, readZipEntry } from './read-zip.js';
 import { folderFiles, SAMPLES_FOLDER } from './samples.js';
@@ -56,8 +56,6 @@ export const GODOT_SAMPLE_SUPPORTED = process.platform === 'linux' && process.ar
 
 const PROJECT_FOLDER = join(SAMPLES_FOLDER, 'godot-pong');
 const GODOT_FOLDER = join(GENERATED_FOLDER, 'godot');
-/** Another process building the sample longer than this has died, and its lock is taken over. */
-const STALE_LOCK_MS = 15 * 60_000;
 
 /** The path of `sample-godot-pong.zip`, built first if this machine does not have it yet. */
 export function godotSamplePath(): string {
@@ -65,23 +63,11 @@ export function godotSamplePath(): string {
     throw new Error('The Godot sample is built with the Linux x86-64 Godot editor; run it there.');
   }
   // The name carries a hash of what goes in, so a changed demo or version is built again.
-  const target = join(GODOT_FOLDER, `sample-godot-pong-${inputsHash()}.zip`);
-  mkdirSync(GODOT_FOLDER, { recursive: true });
-  const lock = join(GODOT_FOLDER, 'build.lock');
-  while (!existsSync(target)) {
-    if (takeLock(lock)) {
-      try {
-        if (!existsSync(target)) {
-          buildSample(target);
-        }
-      } finally {
-        rmSync(lock, { recursive: true, force: true });
-      }
-    } else {
-      sleep(1_000);
-    }
-  }
-  return target;
+  return buildOnce(
+    GODOT_FOLDER,
+    join(GODOT_FOLDER, `sample-godot-pong-${inputsHash()}.zip`),
+    buildSample,
+  );
 }
 
 function inputsHash(): string {
@@ -90,23 +76,6 @@ function inputsHash(): string {
     hash.update(`${file.path}\n`).update(file.data ?? '');
   }
   return hash.digest('hex').slice(0, 12);
-}
-
-function takeLock(lock: string): boolean {
-  try {
-    mkdirSync(lock);
-    return true;
-  } catch {
-    const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
-    if (since !== undefined && Date.now() - since > STALE_LOCK_MS) {
-      rmSync(lock, { recursive: true, force: true });
-    }
-    return false;
-  }
-}
-
-function sleep(milliseconds: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 }
 
 function buildSample(target: string): void {

@@ -6,17 +6,19 @@
  * API's game-origin check and serves the files from storage with the per-game headers
  * (`fixtures/game-host.ts`). Nothing about the game is answered by the test itself.
  *
- * Unity WebGL and an external game wait for the owner (a real Unity build, an authorised address); they are
- * listed as not verified in kyp/frontend/game-player.md section 14.
+ * The engine samples (decision 0023) add Three.js, PlayCanvas, Godot and a Unity WebGL build with Brotli
+ * compression. Unity's Gzip, uncompressed and decompression-fallback builds still wait for the owner; they
+ * are listed as not verified in kyp/frontend/game-player.md section 14.
  */
 import { readFileSync } from 'node:fs';
 
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { godotSamplePath } from '@zappyo/test-fixtures';
+import { godotSamplePath, UNITY_SAMPLE_FILES, unitySamplePath } from '@zappyo/test-fixtures';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import { deleteTestGames } from '../fixtures/game-builds';
 import {
+  publishedFileUrl,
   routeGameHostsToProxy,
   startGameHost,
   watchGameHostRequests,
@@ -228,24 +230,40 @@ async function framesDrawn(page: Page): Promise<number> {
   return Number(frames ?? 0);
 }
 
-/** Whether this browser can make a WebGL context, as the player's own check asks (`checks/environment.ts`). */
-async function browserHasWebGl(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
+/** Whether this browser can make the WebGL context a game needs, as the player's own check asks
+ * (`checks/environment.ts`). */
+async function browserHasWebGl(page: Page, level: WebGlLevel): Promise<boolean> {
+  return page.evaluate((needed) => {
     const canvas = document.createElement('canvas');
-    return canvas.getContext('webgl2') !== null || canvas.getContext('webgl') !== null;
-  });
+    return (
+      canvas.getContext('webgl2') !== null ||
+      (needed === 'webgl' && canvas.getContext('webgl') !== null)
+    );
+  }, level);
 }
+
+type WebGlLevel = 'webgl' | 'webgl2';
+
+/** The player's message when the browser lacks the WebGL a game needs (Unity always needs WebGL 2). */
+const NO_WEBGL_MESSAGE: Record<WebGlLevel, string> = {
+  webgl: 'Your browser does not support WebGL.',
+  webgl2: 'Your browser does not support WebGL 2.',
+};
 
 /**
  * Plays a WebGL game. A browser without WebGL (headless Firefox in the development sandbox has none) must
  * get the player's message instead of the game; the test then checks that and stops as skipped, so it never
  * reports a game it did not play.
  */
-async function playWebGlGame(page: Page, game: PublishedTestGame): Promise<void> {
-  if (!(await browserHasWebGl(page))) {
+async function playWebGlGame(
+  page: Page,
+  game: PublishedTestGame,
+  level: WebGlLevel = 'webgl',
+): Promise<void> {
+  if (!(await browserHasWebGl(page, level))) {
     await pressPlay(page, game);
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Your browser does not support WebGL.' }),
+      page.getByRole('alert').filter({ hasText: NO_WEBGL_MESSAGE[level] }),
     ).toBeVisible();
     await expect(gameFrame(page)).toHaveCount(0);
     test.skip(
@@ -291,4 +309,52 @@ test('the Godot sample (the official Pong demo, exported by Godot) starts its en
   await expect(frame.locator('#status')).toBeHidden();
   await expect(frame.locator('#status-notice')).toBeHidden();
   await expect(frame.locator('canvas#canvas')).toBeVisible();
+});
+
+test('the Unity WebGL sample (a Unity 6 build with Brotli files) loads its engine and plays', async ({
+  page,
+}) => {
+  test.setTimeout(360_000);
+  const archive = { name: 'unity-loading-test.zip', buffer: readFileSync(unitySamplePath()) };
+  const game = await publishRealBuild(page, archive);
+  const consoleLines: string[] = [];
+  page.on('console', (message) => consoleLines.push(message.text()));
+  const { requests } = await openGamePage(page, game);
+  await playWebGlGame(page, game, 'webgl2');
+  // The sample's own page marks its loading screen finished once `createUnityInstance` has started the
+  // engine: the WebAssembly, framework and data files were all fetched, unpacked by the browser and run.
+  const frame = page.frameLocator('iframe');
+  await expect(frame.locator('#unity-loading-container')).toHaveClass(/\bfinished\b/u, {
+    timeout: 90_000,
+  });
+  await expect(frame.locator('canvas#unity-canvas')).toBeVisible();
+  // Unity's loader warns when it has to compile the WebAssembly without streaming (a wrong content type or
+  // encoding) and when a file arrives still compressed or compressed twice; none of that happened.
+  expect(
+    consoleLines.filter((line) =>
+      /streaming compil|wasm streaming compile failed|double-compress|Malformed|Unable to parse/iu.test(
+        line,
+      ),
+    ),
+  ).toEqual([]);
+
+  // Each Brotli file came from the game host with `Content-Encoding: br` and the type of what is inside
+  // (kyp/backend/game-pipeline.md section 10), so the browser unpacked it and Unity's loader did not have
+  // to (the sample has no decompression fallback: it stops with an error otherwise).
+  // (The sample's page also preloads `Build//….data.br`, a typo in its template; that hint finds nothing
+  // and Unity loads the file from its real address.)
+  for (const path of [
+    UNITY_SAMPLE_FILES.framework,
+    UNITY_SAMPLE_FILES.data,
+    UNITY_SAMPLE_FILES.wasm,
+  ]) {
+    const url = publishedFileUrl(game.gameKey, game.buildId, path).href;
+    const request = requests.find((sent) => sent.url() === url);
+    const response = await request?.response();
+    expect({
+      url,
+      status: response?.status(),
+      encoding: response?.headers()['content-encoding'],
+    }).toEqual({ url, status: 200, encoding: 'br' });
+  }
 });

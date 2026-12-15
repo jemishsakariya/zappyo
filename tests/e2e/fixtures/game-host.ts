@@ -5,9 +5,15 @@
  *
  * Browsers cannot reach `*.games.localhost:8080` here (that port is the developer's own proxy, which asks
  * the development API), so a test forwards those requests to the test proxy with the same Host header and
- * hands its answer back unchanged: the browser enforces the proxy's real headers.
+ * hands its answer back with its real headers: the browser enforces them.
+ *
+ * One thing the browser's network layer would do is done here: a browser never decodes an answer handed to
+ * it (`route.fulfill`), so a file stored pre-compressed (`Content-Encoding: br` or `gzip`, kyp/backend/
+ * game-pipeline.md section 10) is decoded before it is handed over, keeping every header. That is what a
+ * page sees on a real connection: the decoded file, with the `Content-Encoding` header still on the answer.
  */
 import http from 'node:http';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 import { expect, type Frame, type Page, type Request, type Route } from '@playwright/test';
 import { requiredEnv } from '@admin-tests/test-env';
@@ -66,6 +72,24 @@ export async function askProxy(proxy: ProxyContainer, url: URL): Promise<ProxyAn
   });
 }
 
+const DECODERS: Record<string, (body: Buffer) => Buffer> = {
+  br: brotliDecompressSync,
+  gzip: gunzipSync,
+};
+
+/**
+ * The answer as a page sees it after the browser's network layer: the body decoded when it was sent with a
+ * `Content-Encoding`, every header kept except the length, which was the encoded one.
+ */
+export function asTheBrowserReceivesIt(answer: ProxyAnswer): Pick<ProxyAnswer, 'headers' | 'body'> {
+  const decode = DECODERS[answer.headers['content-encoding'] ?? ''];
+  if (decode === undefined) {
+    return { headers: answer.headers, body: answer.body };
+  }
+  const { 'content-length': _encodedLength, ...headers } = answer.headers;
+  return { headers, body: decode(answer.body) };
+}
+
 /** Whether a URL is on a game host (`{gameKey}.games.localhost` or `preview-{gameKey}.games.localhost`). */
 export function isGameHost(url: URL): boolean {
   return url.hostname.endsWith('.games.localhost');
@@ -100,7 +124,7 @@ export async function routeGameHostsToProxy(
     if (slowPaths?.test(new URL(url).pathname) === true) {
       await new Promise((resolve) => setTimeout(resolve, SLOW_ANSWER_MS));
     }
-    await route.fulfill({ status: answer.status, headers: answer.headers, body: answer.body });
+    await route.fulfill({ status: answer.status, ...asTheBrowserReceivesIt(answer) });
     if (answer.status === 200) {
       served.push(url);
     }

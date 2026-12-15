@@ -1,11 +1,12 @@
 /**
  * The admin half of scenarios 13 and 14 (kyp/testing.md section 4): a game made with an engine we support
  * is uploaded, processed by the real worker, made live, and played in the admin panel's private preview
- * through the real game-host proxy. The website half (the game page) is P2-FE-15.
+ * through the real game-host proxy. The website half (the game page) is P2-FE-15. Returns the game frame,
+ * for a check that the engine really started.
  */
 import { randomBytes } from 'node:crypto';
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Frame, type Page } from '@playwright/test';
 import {
   buildDetail,
   buildIdOf,
@@ -28,7 +29,7 @@ export async function integrateEngineGame(
   page: Page,
   proxy: ProxyContainer,
   { fixture, engine, usesSdk }: EngineGameCase,
-): Promise<void> {
+): Promise<Frame> {
   const title = `${engine} Game ${randomBytes(3).toString('hex')}`;
   const game = await createTestGame(page, title, []);
   await page.goto(`/games/${game.id}/builds`);
@@ -57,4 +58,5 @@ export async function integrateEngineGame(
   const frame = await playInPreviewScreen(page, game.id, buildId, 1);
   expect(new URL(frame.url()).hostname).toBe(`preview-${game.gameKey}.games.localhost`);
   await expect(frame.locator('canvas').first()).toBeVisible();
+  return frame;
 }

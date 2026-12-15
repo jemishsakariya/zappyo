@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
+| **Status** | Blocked — the open steps wait for the owner's Construct build and Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes; Unity with Brotli files is verified with an open-source build (2026-12-15) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -846,6 +846,28 @@ panel can reuse the same player for build preview.
     CI (2026-12-14, commit 5bd7c28): the same, 24 passed and 6 skipped; GitHub's headless Firefox has no
     WebGL either. Construct has no open-source export (its runtime is Scirra's), so it still waits for the
     owner, with Unity WebGL.
+  - **Built, part 4 — Unity WebGL with Brotli files (2026-12-15, at the owner's request):** a test in
+    `tests/e2e/real-builds/game-page.spec.ts` uploads the open-source Unity sample (decision 0023, amended: a
+    Unity 6 WebGL 2 build of `UnityWebGL-LoadingTest`, MIT, Brotli, no decompression fallback), publishes it
+    and plays it on the game page: the sample's page marks its loading screen `finished` once
+    `createUnityInstance` has started, its canvas shows, its three Brotli files came from the game host with
+    `200` and `Content-Encoding: br`, and the loader printed none of its warnings about WebAssembly streaming
+    or still-compressed data. `engine-samples-preview.spec.ts` previews it in the admin panel to the same
+    `finished` mark. A browser without WebGL 2 gets the player's "Your browser does not support WebGL 2."
+    (`playWebGlGame` now takes the WebGL level a game needs). One fix in the harness: a browser never decodes
+    an answer handed to it with `route.fulfill`, so Unity first stopped with "Unable to parse …
+    framework.js.br"; `fixtures/game-host.ts` now decodes a `br` or `gzip` answer before handing it over and
+    keeps every header, as a real connection would (a real connection from the browser to the test proxy
+    was tried first: Chromium's Local Network Access check blocks it, because the handed page counts as
+    public). Still open here: Unity's Gzip, uncompressed and decompression-fallback builds and the Unity
+    bridge (`packages/game-sdk/examples/unity/`), which needs a build made with it; all wait for the owner.
+  - **Tests (part 4):** in the sandbox the Unity tests pass in Desktop Chromium and WebKit and Phone Chromium
+    and WebKit; headless Desktop Firefox has no WebGL, so there the website test checks the "WebGL 2"
+    message and is skipped, and the preview test is skipped. All of `tests/e2e/real-builds/` on the five
+    projects: 57 passed and 8 skipped (Firefox's WebGL tests). The whole Desktop Chromium suite passes with
+    the decoding helper (one run of the Three.js sample test failed once under load and passed 3 of 3 on
+    its own). Checked against a real fault: handing the Brotli files over undecoded made Unity stop and the
+    test fail.
 
 ## Testing summary
 
@@ -876,7 +898,7 @@ panel can reuse the same player for build preview.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-FE-15 (Unity part) | A real Unity WebGL build from the owner (open question 3 in the root README) | 2026-12-04 |
+| P2-FE-15 (Unity part) | Unity WebGL builds from the owner in the Gzip, uncompressed and decompression-fallback modes, and one made with our Unity bridge (open question 3 in the root README). Brotli is verified with an open-source Unity 6 build (2026-12-15) | 2026-12-04 |
 | Construct "verified" status | A Construct build from the owner (no open-source export exists, decision 0023). It uses the hosted HTML5 adapter but is not called verified until tested. Godot, PlayCanvas and Three.js were verified with open-source samples on 2026-12-14. | 2026-12-04 |
 
 ## Change log
@@ -912,3 +934,4 @@ panel can reuse the same player for build preview.
 | 2026-12-14 | P2-FE-15: CI result recorded for parts 2 and 3 (scenario 15 passes in all five projects; the samples in the four with WebGL). |
 | 2026-12-14 | Blocked items: Godot, PlayCanvas and Three.js are verified (part 3); only Construct and the Unity part wait. |
 | 2026-12-14 | P2-PL-07 review, frontend part: game-player.md, security.md, folder-structure.md, routing-and-rendering.md and the README match the player, the SDK and the game page as built. Status `Blocked`: P2-FE-15 waits for the Unity WebGL and Construct builds. |
+| 2026-12-15 | P2-FE-15 part 4: the open-source Unity 6 Brotli sample (decision 0023, amended) is previewed and played on the game page until Unity has started, with its Brotli files served `Content-Encoding: br`; the game-host helper decodes encoded answers as a browser would; `playWebGlGame` takes the WebGL level. game-player.md section 14 and testing.md flow 5 updated. Unity's other modes and the bridge still wait. |

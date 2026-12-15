@@ -103,7 +103,7 @@ release and nightly.
 | 2 | Theme switch changes the theme, survives a reload, and causes no flash | 1 |
 | 3 | 404 page for an unknown URL with a real 404 status | 1 |
 | 4 | A real HTML5 game: Play → loading → playing; Restart; Fullscreen and exit (Play, playing and Restart on the game page: `tests/game-page.spec.ts`, P2-FE-13; the real upload and serving, and Fullscreen: `tests/e2e/real-builds/game-page.spec.ts`, P2-FE-15) | 2 |
-| 5 | A real Phaser game and a real Unity WebGL game reach `playing` (Phaser: `tests/e2e/real-builds/game-page.spec.ts`; Unity waits for the owner's build) | 2 |
+| 5 | A real Phaser game and a real Unity WebGL game reach `playing` (both in `tests/e2e/real-builds/game-page.spec.ts`; Unity with an open-source Brotli build, decision 0023; the other Unity compression modes wait for the owner's builds) | 2 |
 | 6 | An SDK game reports progress and `game_ready`; the progress bar moves (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
 | 7 | A game that never becomes ready shows the timeout state; Retry works (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |
 | 8 | A desktop-only game on a phone shows the unsupported state and creates no iframe (`tests/e2e/real-builds/game-page.spec.ts`) | 2 |

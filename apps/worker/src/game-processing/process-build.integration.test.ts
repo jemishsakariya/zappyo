@@ -18,6 +18,9 @@ import {
   eicarTestFile,
   createZip,
   minimalGameFiles,
+  readZipDirectory,
+  UNITY_SAMPLE_FILES,
+  unitySamplePath,
   type FixtureName,
 } from '@zappyo/test-fixtures';
 import {
@@ -425,6 +428,63 @@ describe('process-build', { timeout: 120_000 }, () => {
       }
     },
   );
+
+  // The Unity WebGL sample (decision 0023): a real Unity 6 build with Brotli compression. Its compressed
+  // files are stored as they are, with `Content-Encoding: br` and the type of what is inside
+  // (kyp/backend/game-pipeline.md section 10), so the browser unpacks them and Unity's loader never has to.
+  it('detects the Unity sample, stores its Brotli files with their encoding and suggests its memory', async () => {
+    const archive = readFileSync(unitySamplePath());
+    const build = await createBuild({ kind: 'ZIP', archive });
+    await run(build.buildId);
+    await expectReady(build);
+    const row = await buildRow(build.buildId);
+    expect(row).toMatchObject({ detectedGameType: 'UNITY_WEBGL', entryPoint: 'index.html' });
+    const details = row.detectionDetails;
+    const evidence: unknown =
+      typeof details === 'object' && details !== null && 'evidence' in details
+        ? details.evidence
+        : undefined;
+    expect(evidence).toEqual(
+      expect.arrayContaining([
+        `${UNITY_SAMPLE_FILES.loader} is a Unity loader.`,
+        'The entry page starts a Unity instance.',
+        `${UNITY_SAMPLE_FILES.framework} is a Unity framework file.`,
+      ]),
+    );
+
+    const immutable = 'public, max-age=31536000, immutable';
+    const expected = new Map<string, { contentType: string; encoding: string | null }>([
+      [UNITY_SAMPLE_FILES.wasm, { contentType: 'application/wasm', encoding: 'br' }],
+      [UNITY_SAMPLE_FILES.framework, { contentType: 'text/javascript', encoding: 'br' }],
+      [UNITY_SAMPLE_FILES.data, { contentType: 'application/octet-stream', encoding: 'br' }],
+      [UNITY_SAMPLE_FILES.loader, { contentType: 'text/javascript', encoding: null }],
+    ]);
+    const stored = await keysUnder('games', build.storagePrefix);
+    expect(stored).toHaveLength(UNITY_SAMPLE_FILES.count);
+    for (const [path, { contentType, encoding }] of expected) {
+      const info = await storage.headObject('games', `${build.storagePrefix}${path}`);
+      expect({
+        path,
+        contentType: info?.contentType,
+        encoding: info?.contentEncoding ?? null,
+      }).toEqual({ path, contentType, encoding });
+      // Pre-compressed files are also marked no-transform, so no proxy re-encodes them.
+      expect(info?.cacheControl).toBe(encoding === null ? immutable : `${immutable}, no-transform`);
+    }
+
+    // The memory hint is the size of the data and WebAssembly files, in MB rounded up.
+    const sizes = new Map(
+      readZipDirectory(archive)?.map((entry) => [entry.path, entry.declaredSize]),
+    );
+    const bytes =
+      (sizes.get(UNITY_SAMPLE_FILES.data) ?? 0) + (sizes.get(UNITY_SAMPLE_FILES.wasm) ?? 0);
+    expect(bytes).toBeGreaterThan(0);
+    expect(
+      await database.client.gameRuntimeConfig.findUniqueOrThrow({
+        where: { gameId: build.gameId },
+      }),
+    ).toMatchObject({ minMemoryMb: Math.ceil(bytes / (1024 * 1024)) });
+  });
 
   it('keeps the scan result of an infected archive', async () => {
     const build = await zipBuild('evil-eicar.zip');

@@ -4,8 +4,8 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-14 |
-| **Decided by** | Owner (2026-12-14: "use open-source samples") / Team |
-| **Affects** | `tests/fixtures/` (`samples/`, `src/samples.ts`, `src/godot-sample.ts`), `pnpm-workspace.yaml` (`three`, `playcanvas`), the worker's pipeline test, `tests/e2e/real-builds/`; [tech-stack.md](../tech-stack.md), [testing.md](../testing.md) section 5, [backend/game-pipeline.md](../backend/game-pipeline.md) section 15, [frontend/game-player.md](../frontend/game-player.md) section 14 |
+| **Decided by** | Owner (2026-12-14: "use open-source samples"; 2026-12-15: "use an open-source Unity sample for the Unity tests") / Team |
+| **Affects** | `tests/fixtures/` (`samples/`, `src/samples.ts`, `src/godot-sample.ts`, `src/unity-sample.ts`, `src/build-once.ts`), `pnpm-workspace.yaml` (`three`, `playcanvas`), the worker's pipeline test, `tests/e2e/real-builds/`; [tech-stack.md](../tech-stack.md), [testing.md](../testing.md) section 5, [backend/game-pipeline.md](../backend/game-pipeline.md) section 15, [frontend/game-player.md](../frontend/game-player.md) section 14 |
 
 ## Context
 
@@ -29,8 +29,16 @@ samples instead.
    10 MB) is never committed.
 3. **Construct:** no sample. Construct's runtime is not open source and an export needs the Construct
    editor, so a Construct build still waits for the owner.
-4. **Unity WebGL:** still waits for the owner's build; an open-source Unity sample is possible if the owner
-   asks for it (it needs the Unity editor and a licence to export).
+4. **Unity WebGL** (amended 2026-12-15, at the owner's request): the published build of
+   `JohannesDeml/UnityWebGL-LoadingTest` (MIT, © 2022 Johannes Deml), a Unity 6 (`6000.0.74f1`) WebGL 2
+   build with Brotli compression and no decompression fallback, made by the project's own CI (game-ci) and
+   published only on its author's site, `deml.io/experiments/unity-webgl/6000.0.74f1-webgl2/`. Its 8 files
+   are downloaded the first time a test asks for the sample (`unitySamplePath()` in `src/unity-sample.ts`,
+   about 3.5 MB), each checked against a pinned SHA-256, zipped (the `.br` files stored as they are) and kept
+   in the git-ignored `tests/fixtures/generated/unity/`. Nothing of it is committed. It covers the Brotli
+   mode only: the project publishes no Gzip, uncompressed or decompression-fallback build, so those modes
+   still wait for the owner's builds, and so does a check of our Unity bridge (`.jslib`), which needs a
+   build made with it.
 
 ## Why
 
@@ -38,6 +46,12 @@ samples instead.
   engine script, WebAssembly, the game pack and the real start-up.
 - Building the Godot sample from pinned official downloads keeps a 32 MB WebAssembly file out of Git and
   still gives the same bytes everywhere. GitHub is reachable from CI and from the development sandbox.
+- Exporting a Unity build ourselves needs the Unity editor and a Unity licence, which CI and the sandbox do
+  not have. The loading-test project is MIT, made to test Unity's web loading, built by public CI from its
+  public sources, and current (Unity 6). The Unity runtime inside it is Unity's, licensed to developers to
+  ship in their games; we only download it for tests and never commit or serve it to anyone.
+- Pinned hashes make the download as safe as a committed file: changed bytes stop the test with a clear
+  message instead of running something else.
 
 ## Options we considered
 
@@ -46,6 +60,8 @@ samples instead.
 | Commit the exported Godot build | A 10 MB binary in the history for good, and a new copy with every Godot update |
 | A Godot game someone else exported, from GitHub | None found with a clear licence and a current Godot; we could not check how it was built |
 | A Construct game from GitHub | None found that is an export under an open licence; the runtime itself is Scirra's |
+| A Unity build from a GitHub repository or release | The ones found were either not under an open licence (one "MIT" project forbids commercial use and ships a third party's game art), had no build in them, or had only the page without the Unity files |
+| Commit the Unity build | A 3.5 MB binary of Unity's runtime in the history for good; we keep third-party builds out of Git |
 
 ## Consequences
 
@@ -53,7 +69,16 @@ samples instead.
   reuse `generated/godot/`. CI downloads it once per job that needs it.
 - The editor is the Linux x86-64 one: the Godot sample is built on Linux x86-64 only (CI and the sandbox).
 - To move to a new Godot version, change `GODOT_VERSION` and both hashes in `src/godot-sample.ts`.
+- The first Unity test on a machine downloads about 3.5 MB from `deml.io` (allowed in the development
+  sandbox's network settings; CI has open internet). If the author changes or removes that build, the hash
+  check or the download fails and says so; then pin another published version in `src/unity-sample.ts`
+  after checking its files.
+- The Playwright tests hand the proxy's answers to the browser (`route.fulfill`), and a browser never
+  decodes an answer handed to it. `tests/e2e/fixtures/game-host.ts` therefore decodes a `br` or `gzip`
+  answer before handing it over and keeps every header, which is what a page sees on a real connection
+  (checked by hand: Chromium decodes `Content-Encoding: br` sent by a local server over plain HTTP).
 
 ## When to revisit
 
-When the owner sends real Unity, Godot or Construct builds: test those as well.
+When the owner sends real Unity, Godot or Construct builds: test those as well, the Unity Gzip,
+uncompressed and decompression-fallback modes and the Unity bridge first.

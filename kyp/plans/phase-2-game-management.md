@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
+| **Status** | Blocked — the open steps wait for the owner's Construct build and Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes; Unity with Brotli files is verified with an open-source build (2026-12-15) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -111,6 +111,15 @@ important phase: it delivers the core promise of the platform.
     Construct has no open-source export; Construct and Unity builds still wait for the owner. Tests: the
     fixture self-checks for the samples (their files, the Three.js banner, the scripts loaded from the
     build itself).
+  - **Built, Unity WebGL sample (2026-12-15, at the owner's request):** `src/unity-sample.ts`
+    (`unitySamplePath()`, `pnpm unity-sample`) downloads the published Unity 6 WebGL 2 build of
+    `JohannesDeml/UnityWebGL-LoadingTest` (MIT; Brotli, no decompression fallback) from its author's site,
+    checks each of its 8 files against a pinned SHA-256 and zips it into the git-ignored `generated/unity/`
+    ([decision 0023](../decisions/0023-open-source-engine-samples-as-test-builds.md), amended). The lock
+    that lets parallel test workers build a sample once moved from `godot-sample.ts` to `src/build-once.ts`,
+    shared by both. Gzip, uncompressed and decompression-fallback Unity builds and Construct still wait for
+    the owner. Tests: the fixture checks pass (34); a first download took 7.6 seconds, a second call reuses
+    the ZIP.
 
 - [x] **P2-PL-03 — ClamAV and local game hosts**
   - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
@@ -193,6 +202,12 @@ important phase: it delivers the core promise of the platform.
   - **Status (2026-12-14):** scenario 15 passes in CI on the five projects with a MarketJS demo game
     (decision 0022; it checks that the game's page loads in our frame). Only scenario 3, a real Unity ZIP,
     waits for the owner's build.
+  - **Status (2026-12-15):** scenario 3 is built with the open-source Unity sample (decision 0023): the admin
+    uploads the real Unity ZIP, the worker processes it (ClamAV included) and finds Unity WebGL, it is made
+    live and played in the private preview until Unity has started
+    (`tests/e2e/real-builds/engine-samples-preview.spec.ts`), and it is published and played on the website
+    (`real-builds/game-page.spec.ts`). Passes in the sandbox on Desktop Chromium and WebKit and Phone
+    Chromium and WebKit (skipped in headless Firefox, which has no WebGL); the step is ticked once CI passes.
 
 - [ ] **P2-PL-06 — Engine verification record**
   - **Do:** For each engine in the spec, run a real representative build through upload, processing,
@@ -216,6 +231,11 @@ important phase: it delivers the core promise of the platform.
     (decision 0023), detected right, previewed and played in the browser projects that have WebGL. The
     external iframe row records the CI run of scenario 15 (the game's page loads in our frame). Unity WebGL
     and Construct stay `Blocked — no build available`.
+  - **Status (2026-12-15):** the Unity WebGL, Brotli row is filled with the open-source Unity 6 sample
+    (decision 0023): detected right (its loader, the `createUnityInstance` start-up, its framework file),
+    its Brotli files stored with their encoding, previewed and played. The Unity Gzip, uncompressed and
+    decompression-fallback rows and Construct stay `Blocked — no build available`: no open-source build
+    exists in those modes.
 
 - [ ] **P2-PL-07 — Phase review and kyp update**
   - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
@@ -264,7 +284,7 @@ important phase: it delivers the core promise of the platform.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-PL-02, P2-PL-05 (scenario 3), P2-PL-06 (Unity and Construct) | A real Unity WebGL build and a Construct build from the owner. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14); Construct has no open-source export. | 2026-12-04 |
+| P2-PL-02, P2-PL-06 (Unity Gzip, uncompressed and fallback; Construct) | Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes and a Construct build from the owner. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14), and Unity WebGL with Brotli files with an open-source Unity 6 build (2026-12-15); Construct has no open-source export, and no open-source Unity build exists in the other modes. | 2026-12-04 |
 
 ## Change log
 
@@ -285,3 +305,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-14 | P2-PL-02 and P2-PL-06: open-source Three.js, PlayCanvas and Godot samples added and verified (decision 0023); Construct has no open-source export and waits for the owner with Unity. |
 | 2026-12-14 | Status notes: P2-PL-05 has only scenario 3 (Unity) left; the blocked items and the engine-table exit criterion name what is verified now and what waits (Unity, Construct). |
 | 2026-12-14 | P2-PL-07 part 1: the Phase 2 docs and decision records were checked against the code in every area and fixed; two code fixes came out of it (storage keys through `storageKeys`, preview tokens audit-logged). Phase 2 status is now `Blocked`: every open step waits for the Unity WebGL and Construct builds. |
+| 2026-12-15 | Owner's request: an open-source Unity sample for the Unity tests. P2-PL-02 adds the Unity 6 Brotli build of `UnityWebGL-LoadingTest` (MIT, downloaded with pinned hashes; decision 0023 amended); P2-PL-05 scenario 3 is built with it; P2-PL-06's Unity Brotli row is filled. Blocked items and the status now name only Construct and the other Unity modes. |

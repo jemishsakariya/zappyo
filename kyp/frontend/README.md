@@ -11,7 +11,9 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 > and placeholder home pages. Phase 2 ([plan](./plans/phase-2-game-management.md)) has built P2-FE-01 to
 > P2-FE-14: the `packages/game-adapters` player (state machine, adapters, checks, host messenger, frame
 > builder, React stage), the `packages/game-sdk` script and the minimal `/games/{slug}` page. Only P2-FE-15
-> (sign-off with real builds) is open; it waits for the owner's Unity WebGL and Construct builds.
+> (sign-off with real builds) is open; it waits for the owner's Construct build, Unity WebGL builds in the
+> Gzip, uncompressed and fallback modes and one made with our Unity bridge (Unity with Brotli files plays,
+> with an open-source build, 2026-12-15).
 
 ## What "frontend" covers
 

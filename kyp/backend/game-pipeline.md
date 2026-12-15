@@ -4,8 +4,10 @@ How a game goes from an admin's computer to a player's browser: upload → quara
 extract → detect → store → preview → publish → roll back. This is the most important part of the backend.
 
 > **Status:** built in Phase 2. Verified end to end with real HTML5 Canvas and Phaser builds (2026-12-12),
-> open-source Godot, PlayCanvas and Three.js samples and an external iframe game (2026-12-14, section 15).
-> Unity WebGL and Construct wait for the owner's builds; nothing about them is verified until they run.
+> open-source Godot, PlayCanvas and Three.js samples and an external iframe game (2026-12-14), and an
+> open-source Unity WebGL build with Brotli files (2026-12-15, section 15). Unity's Gzip, uncompressed and
+> decompression-fallback modes and Construct wait for the owner's builds; nothing about them is verified
+> until they run.
 
 Related docs: [storage.md](./storage.md), [jobs-and-worker.md](./jobs-and-worker.md),
 [security.md](./security.md), [../frontend/game-player.md](../frontend/game-player.md) (how the browser loads
@@ -672,7 +674,7 @@ Fill this in during Phase 2. Do not tick a row without running a real build end 
 
 | Engine / case | Uploaded | Processed | Previewed | Played on the game domain | Date | Notes |
 |---|---|---|---|---|---|---|
-| Unity WebGL, Brotli | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
+| Unity WebGL, Brotli | Yes | Yes | Yes | Yes | 2026-12-15 | Open-source sample (decision 0023): the published build of `JohannesDeml/UnityWebGL-LoadingTest` (MIT), Unity 6 `6000.0.74f1`, WebGL 2, Brotli, no decompression fallback (`unitySamplePath()`, 8 files, a 2.9 MB `.wasm.br`). Detected as Unity WebGL from its loader, the `createUnityInstance` start-up and its framework file; the worker's pipeline test checks that `.wasm.br`, `.framework.js.br` and `.data.br` are stored with `Content-Encoding: br`, the type of what is inside and `no-transform`, the loader without encoding, and the memory hint (4 MB). Previewed in the admin panel and played on the game page: the sample's page marks its loading screen finished once `createUnityInstance` has started, so the browser decoded each file once and Unity ran it (the sample has no fallback: a file sent without the encoding, or twice compressed, stops it with an error). Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL, where the test checks the player's "does not support WebGL 2" message and is skipped |
 | Unity WebGL, Gzip | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
 | Unity WebGL, uncompressed | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |
 | Unity WebGL, decompression fallback (`.unityweb`) | — | — | — | — | — | Blocked — no build available: waiting for the owner's build (root README open question 3) |

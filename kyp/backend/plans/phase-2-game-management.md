@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
+| **Status** | Blocked — the open steps wait for the owner's Construct build and Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes; Unity with Brotli files is verified with an open-source build (2026-12-15) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -1065,6 +1065,24 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
     export, so it waits for the owner with the Unity builds; the step stays open.
   - **Tests (part 2):** the worker's `process-build.integration.test.ts` passes (75 of 75, the three samples
     included); preview and play in `tests/e2e/real-builds/` (frontend P2-FE-15 part 3).
+  - **Built, part 3 — Unity WebGL with Brotli files (2026-12-15, at the owner's request):** the pipeline test
+    runs the open-source Unity sample (decision 0023, amended): the published Unity 6 WebGL 2 build of
+    `JohannesDeml/UnityWebGL-LoadingTest` (MIT), Brotli, no decompression fallback, downloaded with pinned
+    hashes (`unitySamplePath()`). It must be `READY` as `UNITY_WEBGL` with `index.html` as its entry point and
+    the three evidence lines (the loader, the entry page's `createUnityInstance`, the framework file); 8 files
+    stored; `.wasm.br` as `application/wasm`, `.framework.js.br` as `text/javascript` and `.data.br` as
+    `application/octet-stream`, each with `Content-Encoding: br` and
+    `public, max-age=31536000, immutable, no-transform`; the loader as `text/javascript` with no encoding; and
+    the memory hint, the `.data` and `.wasm` sizes in MB rounded up (4). The detector was right, so no signal
+    changed. **No double compression and WebAssembly streaming:** on the website the browser decodes each
+    file once and Unity starts (the sample has no fallback, so a file sent without its encoding or compressed
+    twice stops it), and the test fails on any of the loader's warnings about streaming compilation or
+    compressed data (frontend P2-FE-15 part 4). The Unity Gzip, uncompressed and decompression-fallback
+    builds and Construct still wait for the owner: no open-source build exists in those modes; the step
+    stays open.
+  - **Tests (part 3):** `process-build.integration.test.ts` passes, 76 of 76. Its first run expected the cache
+    rule without `no-transform`, which the header table adds to every pre-compressed file on purpose
+    (section 10 of [../game-pipeline.md](../game-pipeline.md)); the test was wrong, not the pipeline.
 
 ### Public game page
 
@@ -1215,7 +1233,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-BE-26 (Unity, Construct) | Real builds from the owner: Unity WebGL (each compression mode) and Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12); Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
+| P2-BE-26 (Unity Gzip, uncompressed and fallback; Construct) | Real builds from the owner: Unity WebGL in the Gzip, uncompressed and decompression-fallback modes (Brotli is verified with an open-source Unity 6 build, 2026-12-15) and Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12); Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
 
 ## Change log
 
@@ -1268,3 +1286,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-14 | Blocked items: P2-BE-26 waits only for Unity and Construct builds. |
 | 2026-12-14 | P2-PL-07 docs review, backend part: api-design, database-design, jobs-and-worker, storage, game-pipeline, the README and decisions BE-0004, BE-0005 and BE-0007 now match the code. Code fix found by the review (storage.md rule 3): the last hand-written storage keys now use `storageKeys` (new `storageKeys.uploadPrefix`, and `mediaVariant` for the media original); `cleanup-upload-sessions` only reads folders named by a real UUID. Tests: `keys.test.ts`, the housekeeping integration test (a stray folder is skipped), the API upload, build and media integration tests. |
 | 2026-12-14 | P2-PL-07 review: `POST …/preview-token` now writes `game_builds.preview_issued` to the audit log (the build, its version and the admin; never the token), as AD-0006 requires; api-design and game-pipeline updated. Status `Blocked`: P2-BE-26 waits for the Unity WebGL and Construct builds. |
+| 2026-12-15 | P2-BE-26 part 3: the open-source Unity 6 Brotli sample (decision 0023, amended) passes the pipeline test (engine, evidence, Brotli files stored with `Content-Encoding: br` and `no-transform`, memory hint); the Unity Brotli row of game-pipeline.md section 15 is filled. Status and blocked items now name only Construct and the other Unity modes. |

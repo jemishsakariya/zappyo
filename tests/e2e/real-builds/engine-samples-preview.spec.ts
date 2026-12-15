@@ -6,8 +6,8 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { test } from '@playwright/test';
-import { godotSamplePath } from '@zappyo/test-fixtures';
+import { expect, test, type Frame } from '@playwright/test';
+import { godotSamplePath, unitySamplePath } from '@zappyo/test-fixtures';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import { deleteTestGames, type BuildArchive } from '../fixtures/game-builds';
@@ -37,20 +37,42 @@ test.beforeEach(async ({ context, page }) => {
   await signInThroughApi(context, await createTestAdmin());
 });
 
-const samples: readonly { engine: string; archive: () => BuildArchive }[] = [
+interface Sample {
+  engine: string;
+  archive: () => BuildArchive;
+  /** What shows, beyond a canvas, that the engine really started. */
+  started?: (frame: Frame) => Promise<void>;
+}
+
+const samples: readonly Sample[] = [
   { engine: 'Three.js', archive: () => 'sample-threejs-cubes.zip' },
   { engine: 'PlayCanvas', archive: () => 'sample-playcanvas-orbs.zip' },
   {
     engine: 'Godot',
     archive: () => ({ name: 'godot-pong.zip', buffer: readFileSync(godotSamplePath()) }),
   },
+  {
+    engine: 'Unity WebGL',
+    archive: () => ({ name: 'unity-loading-test.zip', buffer: readFileSync(unitySamplePath()) }),
+    // The sample's page marks its loading screen finished once `createUnityInstance` has started.
+    started: async (frame) => {
+      await expect(frame.locator('#unity-loading-container')).toHaveClass(/\bfinished\b/u, {
+        timeout: 90_000,
+      });
+    },
+  },
 ];
 
-for (const { engine, archive } of samples) {
+for (const { engine, archive, started } of samples) {
   test(`the ${engine} sample is processed as ${engine}, made live and played in the preview`, async ({
     page,
   }) => {
     test.setTimeout(360_000);
-    await integrateEngineGame(page, proxy, { fixture: archive(), engine, usesSdk: false });
+    const frame = await integrateEngineGame(page, proxy, {
+      fixture: archive(),
+      engine,
+      usesSdk: false,
+    });
+    await started?.(frame);
   });
 }

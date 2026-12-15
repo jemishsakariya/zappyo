@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — every open step waits for the owner's Unity WebGL and Construct builds; everything else is built and tested (2026-12-14) |
+| **Status** | In progress — only P2-AD-24 is open: its Unity part (scenario 3, built 2026-12-15 with an open-source Unity build) is ticked once it passes in CI; everything else is built and tested |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 1 done. Backend Phase 2 (games, builds, upload sessions, processing pipeline, preview tokens, categories, tags, media). `packages/game-adapters` with the hosted HTML5, Unity WebGL and external iframe adapters (frontend Phase 2). |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -1718,6 +1718,14 @@ it — all without touching code. Categories, tags and the media library are man
     Godot sample is made at test time). Tests: passes in Desktop Chromium and WebKit and Phone Chromium and
     WebKit, in the sandbox and in CI (2026-12-14); skipped in headless Desktop Firefox, which has no WebGL
     in either.
+  - **Built, part E — scenario 3 and the Unity variants of 4 and 5 (2026-12-15, at the owner's request):**
+    the open-source Unity sample (decision 0023, amended: a real Unity 6 WebGL 2 build with Brotli files)
+    joins `engine-samples-preview.spec.ts`: the admin uploads the Unity ZIP, the worker processes it (ClamAV
+    included) and the build detail and Game configuration tab show "Unity WebGL", it is made live, and in the
+    private preview its page marks its loading screen finished once Unity has started.
+    `integrateEngineGame` now returns the game's frame for that check. Tests: passes in the sandbox in
+    Desktop Chromium and WebKit and Phone Chromium and WebKit; skipped in headless Desktop Firefox (no
+    WebGL). The step is ticked once it passes in CI.
 
 ## Testing summary
 
@@ -1748,7 +1756,7 @@ it — all without touching code. Categories, tags and the media library are man
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-AD-24 (Unity scenarios 3–5) | A real Unity WebGL build from the owner. Scenarios 13 and 14 use the Phaser and HTML5 Canvas games we make (P2-FE-12); scenario 15 uses a MarketJS demo game in CI (decision 0022); the open-source engine samples are previewed in part D. | 2026-12-04 |
+| P2-AD-24 (Unity scenarios 3–5) | A CI run of part E (built 2026-12-15 with an open-source Unity 6 build, decision 0023). Scenarios 13 and 14 use the Phaser and HTML5 Canvas games we make (P2-FE-12); scenario 15 uses a MarketJS demo game in CI (decision 0022); the open-source engine samples are previewed in part D. | 2026-12-04 |
 
 ## Change log
 
@@ -1807,3 +1815,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-14 | P2-AD-24 parts C and D: CI passed scenario 15 on all five projects and the sample previews in the four projects with WebGL. |
 | 2026-12-14 | Blocked items: only the Unity scenarios wait. |
 | 2026-12-14 | P2-PL-07 review, admin part: the preview token is now audit-logged as `game_builds.preview_issued` (AD-0006 required it; `createPreview` wrote nothing), with an integration test. game-management-flow, screens, roles-and-permissions, folder-structure, security.md, AD-0006 and getting-started now match the code. Status `Blocked`: P2-AD-24 waits for the Unity WebGL and Construct builds. |
+| 2026-12-15 | P2-AD-24 part E: scenario 3 and the Unity variants of 4 and 5 run with the open-source Unity 6 Brotli build (decision 0023, amended), previewed until Unity has started; ticked once CI passes. |
