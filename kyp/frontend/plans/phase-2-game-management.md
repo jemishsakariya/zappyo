@@ -881,6 +881,15 @@ panel can reuse the same player for build preview.
     passed and 12 skipped. Checked against a real fault: with the
     game-host helper no longer decoding gzip (the browser then gets the compressed bytes, as with a missing
     `Content-Encoding`), the Gzip game-page test fails: Unity never starts.
+  - **Built, part 6 — Unity from upload to published through the panel (2026-12-15):** for the phase's exit
+    criterion, `publishRealBuild` in `tests/e2e/fixtures/website.ts` takes `publishWith: 'panel'`: after the
+    build is processed and made live it uploads an image, fills every publish requirement (after
+    processing, so the worker's Unity settings are kept) and presses Publish on the Publication tab, where
+    the default still publishes straight in PostgreSQL. The Unity Brotli game-page test uses it, so one
+    test takes a real Unity build from upload to published and playing.
+  - **Tests (part 6):** the Unity Brotli test passes on Desktop Chromium and WebKit and Phone Chromium and
+    WebKit and is skipped in Firefox (no WebGL); the Gzip and uncompressed tests still pass on both
+    Chromium projects.
 
 ## Testing summary
 
@@ -950,3 +959,4 @@ panel can reuse the same player for build preview.
 | 2026-12-15 | P2-FE-15 part 4: the open-source Unity 6 Brotli sample (decision 0023, amended) is previewed and played on the game page until Unity has started, with its Brotli files served `Content-Encoding: br`; the game-host helper decodes encoded answers as a browser would; `playWebGlGame` takes the WebGL level. game-player.md section 14 and testing.md flow 5 updated. Unity's other modes and the bridge still wait. |
 | 2026-12-15 | P2-FE-15 part 4 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15): the Unity tests on Desktop Chromium and WebKit and Phone Chromium and WebKit, skipped in Firefox; the scenarios job 182 passed, 8 skipped. |
 | 2026-12-15 | P2-FE-15 part 5: the Unity preview and game-page tests run for Brotli and the re-packed Gzip and uncompressed variants; game-player.md section 14 updated. Status and blocked items name only the Unity decompression fallback, the bridge and Construct. |
+| 2026-12-15 | P2-FE-15 part 6: the Unity Brotli game-page test publishes with the panel's Publish button, so a real Unity build goes from upload to published and playing in one test (the phase's exit criterion). |

@@ -19,7 +19,14 @@ import {
   markPublished,
   uploadReadyVersion,
 } from './game-builds';
-import { createTestCategory } from './publication';
+import {
+  confirmStatusAction,
+  createTestCategory,
+  fillPublishRequirements,
+  openPublication,
+  requiredLines,
+  uploadGameImage,
+} from './publication';
 
 export const WEB_TEST_PORT = 3102;
 export const WEB_TEST_ORIGIN = `http://localhost:${String(WEB_TEST_PORT)}`;
@@ -48,6 +55,12 @@ export interface PublishedTestGame {
 export interface PublishOptions {
   /** Player settings to change after processing (the worker's suggestions are kept otherwise). */
   playerSettings?: Record<string, unknown>;
+  /**
+   * How the game is published: straight in PostgreSQL (the default, for tests about builds), or through
+   * the admin panel, the way an admin does it: every publish requirement filled, then Publish on the
+   * Publication tab.
+   */
+  publishWith?: 'database' | 'panel';
 }
 
 async function csrfHeaders(page: Page): Promise<Record<string, string>> {
@@ -65,13 +78,16 @@ async function csrfHeaders(page: Page): Promise<Record<string, string>> {
 /**
  * A published game playing a real build: made in a new category through the API, the build uploaded on its
  * Builds tab, processed by the real worker and made live, every device supported, the player settings
- * changed if asked, then published (straight in PostgreSQL: scenario 7 covers the Publish button) and
- * refreshed on the website. The signed-in admin's page is left on the Builds tab.
+ * changed if asked, then published and refreshed on the website. By default it is published straight in
+ * PostgreSQL (scenario 7 covers the Publish button); with `publishWith: 'panel'` the rest of what
+ * publishing needs is filled in after processing, so the worker's suggested settings are kept, and the
+ * game is published from the Publication tab. The signed-in admin's page is left on the Builds tab, or on
+ * the Publication tab when published through the panel.
  */
 export async function publishRealBuild(
   page: Page,
   fixture: BuildArchive,
-  { playerSettings }: PublishOptions = {},
+  { playerSettings, publishWith = 'database' }: PublishOptions = {},
 ): Promise<PublishedTestGame> {
   const suffix = randomBytes(3).toString('hex');
   const title = `Real Build ${suffix}`;
@@ -81,6 +97,9 @@ export async function publishRealBuild(
   await uploadReadyVersion(page, fixture, 1);
   await makeLive(page, title, 1);
   const buildId = await buildIdOf(page, 1);
+  if (publishWith === 'panel') {
+    await fillPublishRequirements(page, game.id, await uploadGameImage(page), { external: false });
+  }
 
   const headers = await csrfHeaders(page);
   const devices = await page.request.patch(`/api/v1/admin/games/${game.id}`, {
@@ -104,7 +123,14 @@ export async function publishRealBuild(
     expect(saved.status(), await saved.text()).toBe(200);
   }
 
-  await markPublished(game.id);
+  if (publishWith === 'panel') {
+    await openPublication(page, game.id);
+    await expect(requiredLines(page).filter({ hasText: 'Missing' })).toHaveCount(0);
+    await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+    await expect(page.getByText('Game published')).toBeVisible();
+  } else {
+    await markPublished(game.id);
+  }
   await refreshGameOnWebsite(game.slug);
   return { id: game.id, slug: game.slug, gameKey: game.gameKey, title, buildId };
 }

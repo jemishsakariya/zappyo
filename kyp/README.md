@@ -174,7 +174,8 @@ to build next. Code and `kyp` must always tell the same story.
 > fullscreen and the desktop-only notice (P2-AD-24 part B, P2-FE-15 part 1); open-source Godot, PlayCanvas
 > and Three.js samples play too, an open-source Unity 6 build with Brotli files and its Gzip and
 > uncompressed variants re-packed from it are uploaded, previewed and played until Unity has started
-> (2026-12-15), and CI frames a real external game (scenario 15). The security code meets its
+> (2026-12-15), the Brotli one published with the panel's Publish button, so a real Unity build goes from
+> upload to published and playing, and CI frames a real external game (scenario 15). The security code meets its
 > 95% coverage floors. The Phase 2 docs and the Phase 3 plans were reviewed against the code (P2-PL-07, part
 > 1), which also moved the last hand-written storage keys onto `storageKeys` and audit-logs every preview
 > token. **What is left of Phase 2 waits only for the owner's Construct build and a Unity WebGL build with

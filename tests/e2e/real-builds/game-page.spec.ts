@@ -7,8 +7,10 @@
  * (`fixtures/game-host.ts`). Nothing about the game is answered by the test itself.
  *
  * The engine samples (decision 0023) add Three.js, PlayCanvas, Godot and a Unity WebGL build with Brotli
- * compression. Unity's Gzip, uncompressed and decompression-fallback builds still wait for the owner; they
- * are listed as not verified in kyp/frontend/game-player.md section 14.
+ * compression, with Gzip and uncompressed variants re-packed from it. The Brotli one is published through
+ * the admin panel's Publish button, so one test takes a real Unity build from upload to published and
+ * playing without touching code. A Unity build with the decompression fallback still waits for the owner;
+ * it is listed as not verified in kyp/frontend/game-player.md section 14.
  */
 import { readFileSync } from 'node:fs';
 
@@ -312,20 +314,24 @@ test('the Godot sample (the official Pong demo, exported by Godot) starts its en
 });
 
 // The Unity sample (decision 0023): the published Unity 6 build with Brotli files, and its Gzip and
-// uncompressed variants re-packed from it.
-for (const [compression, encoding] of [
-  ['brotli', 'br'],
-  ['gzip', 'gzip'],
-  ['uncompressed', undefined],
+// uncompressed variants re-packed from it. The Brotli one is published with the panel's Publish button: the
+// whole way an admin takes a Unity build, from upload to published and playing (the phase's exit criterion).
+for (const [compression, encoding, publishWith] of [
+  ['brotli', 'br', 'panel'],
+  ['gzip', 'gzip', 'database'],
+  ['uncompressed', undefined, 'database'],
 ] as const) {
-  test(`the Unity WebGL sample (${compression}) loads its engine and plays`, async ({ page }) => {
+  const how = publishWith === 'panel' ? ', published through the admin panel,' : '';
+  test(`the Unity WebGL sample (${compression})${how} loads its engine and plays`, async ({
+    page,
+  }) => {
     test.setTimeout(360_000);
     const files = unitySampleFiles(compression);
     const archive = {
       name: `unity-loading-test-${compression}.zip`,
       buffer: readFileSync(unitySamplePath(compression)),
     };
-    const game = await publishRealBuild(page, archive);
+    const game = await publishRealBuild(page, archive, { publishWith });
     const consoleLines: string[] = [];
     page.on('console', (message) => consoleLines.push(message.text()));
     const { requests } = await openGamePage(page, game);
