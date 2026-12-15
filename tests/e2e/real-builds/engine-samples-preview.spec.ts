@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test, type Frame } from '@playwright/test';
-import { godotSamplePath, unitySamplePath } from '@zappyo/test-fixtures';
+import { godotSamplePath, UNITY_SAMPLE_COMPRESSIONS, unitySamplePath } from '@zappyo/test-fixtures';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import { deleteTestGames, type BuildArchive } from '../fixtures/game-builds';
@@ -38,6 +38,8 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 interface Sample {
+  /** The sample's name in the test's title, when it is not the engine's. */
+  name?: string;
   engine: string;
   archive: () => BuildArchive;
   /** What shows, beyond a canvas, that the engine really started. */
@@ -51,20 +53,25 @@ const samples: readonly Sample[] = [
     engine: 'Godot',
     archive: () => ({ name: 'godot-pong.zip', buffer: readFileSync(godotSamplePath()) }),
   },
-  {
+  // The published Brotli build and the Gzip and uncompressed variants re-packed from it (decision 0023).
+  ...UNITY_SAMPLE_COMPRESSIONS.map((compression): Sample => ({
+    name: `Unity WebGL (${compression})`,
     engine: 'Unity WebGL',
-    archive: () => ({ name: 'unity-loading-test.zip', buffer: readFileSync(unitySamplePath()) }),
+    archive: () => ({
+      name: `unity-loading-test-${compression}.zip`,
+      buffer: readFileSync(unitySamplePath(compression)),
+    }),
     // The sample's page marks its loading screen finished once `createUnityInstance` has started.
     started: async (frame) => {
       await expect(frame.locator('#unity-loading-container')).toHaveClass(/\bfinished\b/u, {
         timeout: 90_000,
       });
     },
-  },
+  })),
 ];
 
-for (const { engine, archive, started } of samples) {
-  test(`the ${engine} sample is processed as ${engine}, made live and played in the preview`, async ({
+for (const { name, engine, archive, started } of samples) {
+  test(`the ${name ?? engine} sample is processed as ${engine}, made live and played in the preview`, async ({
     page,
   }) => {
     test.setTimeout(360_000);

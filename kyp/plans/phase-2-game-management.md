@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — the open steps wait for the owner's Construct build and Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes; Unity with Brotli files is verified with an open-source build (2026-12-15) |
+| **Status** | Blocked — the open steps wait for the owner's Construct build and a Unity WebGL build with the decompression fallback; Unity with Brotli files (an open-source build) and with Gzip and no compression (re-packed from it) are verified (2026-12-15) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 1 done |
 | **Last updated** | 2026-12-15 |
@@ -120,6 +120,12 @@ important phase: it delivers the core promise of the platform.
     shared by both. Gzip, uncompressed and decompression-fallback Unity builds and Construct still wait for
     the owner. Tests: the fixture checks pass (34); a first download took 7.6 seconds, a second call reuses
     the ZIP.
+  - **Built, re-packed Unity variants (2026-12-15, at the owner's request):** `unitySamplePath('gzip')` and
+    `unitySamplePath('uncompressed')` re-pack the Brotli sample: its three `.br` files decompressed and
+    checked against pinned hashes, written as `.gz` or with no suffix, and `index.html` changed to load them
+    (decision 0023, point 5). Not Unity exports. The decompression-fallback mode cannot be re-packed and
+    waits for the owner with Construct. Tests: the worker's pipeline test and the e2e preview and game page
+    run all three modes (backend P2-BE-26 part 4, frontend P2-FE-15 part 5).
 
 - [x] **P2-PL-03 — ClamAV and local game hosts**
   - **Do:** Add ClamAV to Docker Compose. Add the reverse proxy to Docker Compose and configure it so that
@@ -240,6 +246,9 @@ important phase: it delivers the core promise of the platform.
     its Brotli files stored with their encoding, previewed and played. The Unity Gzip, uncompressed and
     decompression-fallback rows and Construct stay `Blocked — no build available`: no open-source build
     exists in those modes.
+  - **Status (2026-12-15, later):** at the owner's request the Gzip and uncompressed rows are filled with
+    variants re-packed from the Unity sample (marked "re-packed", not Unity exports). Only the Unity
+    decompression-fallback row and Construct stay `Blocked — no build available`.
 
 - [ ] **P2-PL-07 — Phase review and kyp update**
   - **Do:** Update the roadmap, the "Current state" line, and any doc the phase changed. Review the Phase 3
@@ -288,7 +297,7 @@ important phase: it delivers the core promise of the platform.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-PL-02, P2-PL-06 (Unity Gzip, uncompressed and fallback; Construct) | Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes and a Construct build from the owner. Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14), and Unity WebGL with Brotli files with an open-source Unity 6 build (2026-12-15); Construct has no open-source export, and no open-source Unity build exists in the other modes. | 2026-12-04 |
+| P2-PL-02, P2-PL-06 (Unity fallback; Construct) | A Unity WebGL build with the decompression fallback and a Construct build from the owner (Unity Gzip and uncompressed are verified with variants re-packed from the open-source sample, 2026-12-15). Phaser and HTML5 Canvas games are made by us (P2-FE-12), as [../testing.md](../testing.md) section 5 allows; Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14), and Unity WebGL with Brotli files with an open-source Unity 6 build (2026-12-15); Construct has no open-source export, and no open-source Unity build exists in the other modes. | 2026-12-04 |
 
 ## Change log
 
@@ -311,3 +320,4 @@ important phase: it delivers the core promise of the platform.
 | 2026-12-14 | P2-PL-07 part 1: the Phase 2 docs and decision records were checked against the code in every area and fixed; two code fixes came out of it (storage keys through `storageKeys`, preview tokens audit-logged). Phase 2 status is now `Blocked`: every open step waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | Owner's request: an open-source Unity sample for the Unity tests. P2-PL-02 adds the Unity 6 Brotli build of `UnityWebGL-LoadingTest` (MIT, downloaded with pinned hashes; decision 0023 amended); P2-PL-05 scenario 3 is built with it; P2-PL-06's Unity Brotli row is filled. Blocked items and the status now name only Construct and the other Unity modes. |
 | 2026-12-15 | P2-PL-05 ticked: scenario 3 (a real Unity ZIP, the open-source Unity 6 build) passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Exit criteria notes updated: the Unity header and engine-table lines name the Unity sample; the "real Unity ZIP from upload to published" line says what is proven and what is not. |
+| 2026-12-15 | Owner's request: re-packed Gzip and uncompressed Unity variants (decision 0023, point 5). P2-PL-02 and P2-PL-06 record them; status and blocked items now name only the Unity decompression fallback and Construct. |

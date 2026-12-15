@@ -11,9 +11,9 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > Phase 2 ([plan](./plans/phase-2-game-management.md)) has built every step but one: categories, tags,
 > uploads, media, the sanitiser, games, archive safety, engine detection, the build pipeline and its jobs,
 > previews, activation, publication, external URLs, bulk actions, the dashboard counts and the public game
-> resource. P2-BE-26 (every engine played for real) waits only for the owner's Construct build and Unity
-> WebGL builds in the Gzip, uncompressed and fallback modes (Unity with Brotli files is verified with an
-> open-source build, 2026-12-15).
+> resource. P2-BE-26 (every engine played for real) waits only for the owner's Construct build and a Unity
+> WebGL build with the decompression fallback (Unity with Brotli files is verified with an open-source
+> build, Gzip and uncompressed with variants re-packed from it, 2026-12-15).
 
 ## What the backend is
 

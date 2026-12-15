@@ -1,7 +1,9 @@
 /**
- * `pnpm --filter @zappyo/test-fixtures unity-sample`: downloads and checks the Unity sample (once per
- * machine) and prints its path. Tests fetch it themselves when they first ask for it.
+ * `pnpm --filter @zappyo/test-fixtures unity-sample`: downloads and checks the Unity sample, re-packs its Gzip
+ * and uncompressed variants (once per machine) and prints their paths. Tests make them when they first ask.
  */
-import { unitySamplePath } from './unity-sample.js';
+import { UNITY_SAMPLE_COMPRESSIONS, unitySamplePath } from './unity-sample.js';
 
-process.stdout.write(`${unitySamplePath()}\n`);
+for (const compression of UNITY_SAMPLE_COMPRESSIONS) {
+  process.stdout.write(`${compression}: ${unitySamplePath(compression)}\n`);
+}

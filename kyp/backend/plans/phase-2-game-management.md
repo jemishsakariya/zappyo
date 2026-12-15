@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — the open steps wait for the owner's Construct build and Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes; Unity with Brotli files is verified with an open-source build (2026-12-15) |
+| **Status** | Blocked — the open steps wait for the owner's Construct build and a Unity WebGL build with the decompression fallback; Unity with Brotli files (an open-source build) and with Gzip and no compression (re-packed from it) are verified (2026-12-15) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 1 done; platform steps P2-PL-01 to P2-PL-03 in [../../plans/phase-2-game-management.md](../../plans/phase-2-game-management.md) (plan review, fixtures, ClamAV and local game hosts) |
 | **Last updated** | 2026-12-15 |
@@ -1083,6 +1083,26 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
   - **Tests (part 3):** `process-build.integration.test.ts` passes, 76 of 76, in the sandbox and in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Its first run expected the cache
     rule without `no-transform`, which the header table adds to every pre-compressed file on purpose
     (section 10 of [../game-pipeline.md](../game-pipeline.md)); the test was wrong, not the pipeline.
+  - **Plan change (owner, 2026-12-15): re-packed Unity variants.** No open-source Unity build exists with
+    Gzip or without compression, so the fixtures make both from the Brotli sample: the three `.br` files
+    are decompressed (their SHA-256 pinned, so an unexpected change stops the build), written again as
+    `.gz` (gzip) or with no suffix, and `index.html` is changed to load the new names. These are not Unity
+    exports, so the game-pipeline.md rows say "re-packed"; the decompression-fallback mode cannot be made
+    this way (its loader and framework carry Unity's own decompressor) and still waits for the owner.
+    Tests: the pipeline test runs both variants (engine, evidence, every stored file's type, encoding and
+    cache rule, the memory hint); the e2e preview and game page play both until Unity has started.
+  - **Built, part 4 — re-packed Gzip and uncompressed Unity (2026-12-15):** `unitySamplePath(compression)`
+    and `unitySampleFiles(compression)` in `@zappyo/test-fixtures`; the Unity pipeline test runs once per
+    mode. Gzip: `.wasm.gz`, `.framework.js.gz` and `.data.gz` stored with `Content-Encoding: gzip`, the inner
+    type and `no-transform`, memory hint 5 MB. Uncompressed: `.wasm` as `application/wasm` (so the browser
+    can compile it while it streams), `.framework.js` as `text/javascript` and `.data` as
+    `application/octet-stream`, no encoding, the plain immutable rule, memory hint 15 MB. The detector and the
+    header table were right for both, so nothing in the pipeline changed. The Unity Gzip and uncompressed
+    rows of [../game-pipeline.md](../game-pipeline.md) section 15 are filled and marked re-packed. Only the
+    decompression-fallback build and Construct still wait for the owner; the step stays open.
+  - **Tests (part 4):** `process-build.integration.test.ts` passes, 78 of 78 (the Unity test for each of
+    the three modes).
+
 
 ### Public game page
 
@@ -1233,7 +1253,7 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-BE-26 (Unity Gzip, uncompressed and fallback; Construct) | Real builds from the owner: Unity WebGL in the Gzip, uncompressed and decompression-fallback modes (Brotli is verified with an open-source Unity 6 build, 2026-12-15) and Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12); Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
+| P2-BE-26 (Unity fallback; Construct) | Real builds from the owner: Unity WebGL with the decompression fallback (Brotli is verified with an open-source Unity 6 build, Gzip and uncompressed with variants re-packed from it, 2026-12-15) and Construct. Phaser and HTML5 Canvas builds are made by us (P2-FE-12); Godot, PlayCanvas and Three.js are verified with open-source samples (decision 0023, 2026-12-14). Detection and pipeline code can be built with small samples; **verification cannot**. | 2026-12-04 |
 
 ## Change log
 
@@ -1288,3 +1308,4 @@ back. Categories, tags and media exist. The pipeline is proven with real builds,
 | 2026-12-14 | P2-PL-07 review: `POST …/preview-token` now writes `game_builds.preview_issued` to the audit log (the build, its version and the admin; never the token), as AD-0006 requires; api-design and game-pipeline updated. Status `Blocked`: P2-BE-26 waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | P2-BE-26 part 3: the open-source Unity 6 Brotli sample (decision 0023, amended) passes the pipeline test (engine, evidence, Brotli files stored with `Content-Encoding: br` and `no-transform`, memory hint); the Unity Brotli row of game-pipeline.md section 15 is filled. Status and blocked items now name only Construct and the other Unity modes. |
 | 2026-12-15 | P2-BE-26 part 3 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). |
+| 2026-12-15 | P2-BE-26 part 4: the re-packed Gzip and uncompressed Unity variants pass the pipeline test (78 of 78); their rows of game-pipeline.md section 15 are filled. Status and blocked items name only the Unity decompression fallback and Construct. |

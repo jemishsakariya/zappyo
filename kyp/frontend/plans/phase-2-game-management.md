@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Blocked — the open steps wait for the owner's Construct build and Unity WebGL builds in the Gzip, uncompressed and decompression-fallback modes; Unity with Brotli files is verified with an open-source build (2026-12-15) |
+| **Status** | Blocked — the open steps wait for the owner's Construct build and a Unity WebGL build with the decompression fallback; Unity with Brotli files (an open-source build) and with Gzip and no compression (re-packed from it) are verified (2026-12-15) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 1 done. Backend Phase 2: playable game data for a published game, and game files served on the game domain with correct headers. Real game builds from the owner. |
 | **Last updated** | 2026-12-15 |
@@ -870,6 +870,17 @@ panel can reuse the same player for build preview.
     test fail.
     CI (CI run 49459434323, commit cf021d3, 2026-12-15): the same, the Unity tests passed on the four projects with WebGL and were skipped in
     Firefox.
+  - **Built, part 5 — re-packed Gzip and uncompressed Unity (2026-12-15, at the owner's request):** the
+    Unity tests in `game-page.spec.ts` and `engine-samples-preview.spec.ts` run once per mode (Brotli, Gzip,
+    uncompressed; the last two re-packed from the sample, decision 0023). Each plays until Unity has
+    started, its framework, data and WebAssembly files come from the game host with `200` and the right
+    `Content-Encoding` (`br`, `gzip` or none), and the loader prints no warning about streaming compilation
+    or compressed data. The decompression-fallback mode and the Unity bridge still wait for the owner.
+  - **Tests (part 5):** the six Unity tests pass in Desktop Chromium and WebKit and Phone Chromium and
+    WebKit and are skipped in Firefox (no WebGL); all of `tests/e2e/real-builds/` on the five projects: 73
+    passed and 12 skipped. Checked against a real fault: with the
+    game-host helper no longer decoding gzip (the browser then gets the compressed bytes, as with a missing
+    `Content-Encoding`), the Gzip game-page test fails: Unity never starts.
 
 ## Testing summary
 
@@ -900,7 +911,7 @@ panel can reuse the same player for build preview.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P2-FE-15 (Unity part) | Unity WebGL builds from the owner in the Gzip, uncompressed and decompression-fallback modes, and one made with our Unity bridge (open question 3 in the root README). Brotli is verified with an open-source Unity 6 build (2026-12-15) | 2026-12-04 |
+| P2-FE-15 (Unity part) | A Unity WebGL build from the owner with the decompression fallback, and one made with our Unity bridge (open question 3 in the root README). Brotli is verified with an open-source Unity 6 build, Gzip and uncompressed with variants re-packed from it (2026-12-15) | 2026-12-04 |
 | Construct "verified" status | A Construct build from the owner (no open-source export exists, decision 0023). It uses the hosted HTML5 adapter but is not called verified until tested. Godot, PlayCanvas and Three.js were verified with open-source samples on 2026-12-14. | 2026-12-04 |
 
 ## Change log
@@ -938,3 +949,4 @@ panel can reuse the same player for build preview.
 | 2026-12-14 | P2-PL-07 review, frontend part: game-player.md, security.md, folder-structure.md, routing-and-rendering.md and the README match the player, the SDK and the game page as built. Status `Blocked`: P2-FE-15 waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | P2-FE-15 part 4: the open-source Unity 6 Brotli sample (decision 0023, amended) is previewed and played on the game page until Unity has started, with its Brotli files served `Content-Encoding: br`; the game-host helper decodes encoded answers as a browser would; `playWebGlGame` takes the WebGL level. game-player.md section 14 and testing.md flow 5 updated. Unity's other modes and the bridge still wait. |
 | 2026-12-15 | P2-FE-15 part 4 passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15): the Unity tests on Desktop Chromium and WebKit and Phone Chromium and WebKit, skipped in Firefox; the scenarios job 182 passed, 8 skipped. |
+| 2026-12-15 | P2-FE-15 part 5: the Unity preview and game-page tests run for Brotli and the re-packed Gzip and uncompressed variants; game-player.md section 14 updated. Status and blocked items name only the Unity decompression fallback, the bridge and Construct. |

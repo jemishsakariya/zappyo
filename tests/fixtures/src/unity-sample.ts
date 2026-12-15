@@ -9,16 +9,23 @@
  * 2026-12-15, and zipped as Unity writes a build: `index.html` beside a `Build/` folder. The ZIP (about
  * 3.5 MB) is kept in the git-ignored `generated/unity/`.
  *
- * This build has no Gzip, uncompressed or decompression-fallback twin: those Unity builds still wait for the
- * owner (kyp/backend/game-pipeline.md section 15).
+ * The project publishes no Gzip or uncompressed build, so those two are re-packed from this one
+ * (`unitySamplePath('gzip' | 'uncompressed')`): the three `.br` files are decompressed, checked against the
+ * SHA-256 of their content we recorded, and written as `.gz` or with no suffix, with `index.html` changed to
+ * load the new names. Unity writes the same framework, data and WebAssembly for every compression mode
+ * without the decompression fallback, so they are what a Unity export would hold, but they are not one.
+ * The fallback mode (`.unityweb`) cannot be made this way: its loader carries Unity's own decompressor. It
+ * still waits for the owner (kyp/backend/game-pipeline.md section 15).
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { brotliDecompressSync, gzipSync } from 'node:zlib';
 
 import { buildOnce } from './build-once.js';
 import { GENERATED_FOLDER } from './generate.js';
+import { readZipDirectory, readZipEntry } from './read-zip.js';
 import { createZip, type ZipEntry } from './zip-writer.js';
 
 export const UNITY_SAMPLE_VERSION = '6000.0.74f1';
@@ -61,26 +68,148 @@ const FILES: readonly { path: string; sha256: string }[] = [
   },
 ];
 
-/** The files of the sample, by kind, for tests that check what the pipeline made of each. */
-export const UNITY_SAMPLE_FILES = {
-  loader: 'Build/4b674935184f3baf6ea24c33ff80067f.loader.js',
-  framework: 'Build/0d3fba1d906516edf1bce42e25d8a7db.framework.js.br',
-  data: 'Build/246e2c54cdd8a4fcce9015c52b6ce173.data.br',
-  wasm: 'Build/5f10207c26fad83d0cb6ce22539d9057.wasm.br',
-  count: FILES.length,
-} as const;
+/** How the sample's framework, data and WebAssembly files are compressed. Brotli is the published build. */
+export type UnitySampleCompression = 'brotli' | 'gzip' | 'uncompressed';
+
+export const UNITY_SAMPLE_COMPRESSIONS: readonly UnitySampleCompression[] = [
+  'brotli',
+  'gzip',
+  'uncompressed',
+];
+
+/** The three compressed files of the published build, with the SHA-256 of their decompressed content. */
+const COMPRESSED: readonly { kind: 'framework' | 'data' | 'wasm'; path: string; sha256: string }[] =
+  [
+    {
+      kind: 'framework',
+      path: 'Build/0d3fba1d906516edf1bce42e25d8a7db.framework.js.br',
+      sha256: '0c1c6f18cf64a2c69ab6c1e3aab514e7818b134fe4d3d5cc4f4e502b829d5174',
+    },
+    {
+      kind: 'data',
+      path: 'Build/246e2c54cdd8a4fcce9015c52b6ce173.data.br',
+      sha256: '58c2847bb645841f690619f851355eba3be2d65007dda034c3f0e7208f6eaf12',
+    },
+    {
+      kind: 'wasm',
+      path: 'Build/5f10207c26fad83d0cb6ce22539d9057.wasm.br',
+      sha256: '04678339a4ddd08122d5e220b69ee2ea7f5252a8082caf3b334fc1377af418ab',
+    },
+  ];
+
+const SUFFIXES: Record<UnitySampleCompression, string> = {
+  brotli: '.br',
+  gzip: '.gz',
+  uncompressed: '',
+};
+
+export interface UnitySampleFiles {
+  loader: string;
+  framework: string;
+  data: string;
+  wasm: string;
+  /** How many files the build has. */
+  count: number;
+}
+
+/** The files of a sample, by kind, for tests that check what the pipeline made of each. */
+export function unitySampleFiles(compression: UnitySampleCompression): UnitySampleFiles {
+  const named = (kind: 'framework' | 'data' | 'wasm'): string =>
+    renamed(compressedFile(kind).path, compression);
+  return {
+    loader: 'Build/4b674935184f3baf6ea24c33ff80067f.loader.js',
+    framework: named('framework'),
+    data: named('data'),
+    wasm: named('wasm'),
+    count: FILES.length,
+  };
+}
+
+/** The files of the published (Brotli) sample. */
+export const UNITY_SAMPLE_FILES = unitySampleFiles('brotli');
 
 const UNITY_FOLDER = join(GENERATED_FOLDER, 'unity');
 
-/** The path of `sample-unity-loading-test.zip`, downloaded and checked first if this machine lacks it. */
-export function unitySamplePath(): string {
-  // The name carries the version and the pinned hashes, so a changed pin is downloaded again.
+/**
+ * The path of the sample's ZIP with its files compressed as asked, made first if this machine lacks it:
+ * the published Brotli build is downloaded and checked, the others are re-packed from it.
+ */
+export function unitySamplePath(compression: UnitySampleCompression = 'brotli'): string {
+  // The name carries the version and the pinned hashes, so a changed pin is made again. The published
+  // build's name depends on its own files only, so changing the re-packing does not download it again.
+  const pinned = compression === 'brotli' ? FILES : [...FILES, ...COMPRESSED];
   const pins = createHash('sha256')
-    .update(FILES.map((file) => `${file.path} ${file.sha256}`).join('\n'))
+    .update(pinned.map((file) => `${file.path} ${file.sha256}`).join('\n'))
     .digest('hex')
     .slice(0, 12);
-  const name = `sample-unity-loading-test-${UNITY_SAMPLE_VERSION}-${pins}.zip`;
-  return buildOnce(UNITY_FOLDER, join(UNITY_FOLDER, name), buildSample);
+  const variant = compression === 'brotli' ? '' : `-${compression}`;
+  const name = `sample-unity-loading-test-${UNITY_SAMPLE_VERSION}${variant}-${pins}.zip`;
+  if (compression === 'brotli') {
+    return buildOnce(UNITY_FOLDER, join(UNITY_FOLDER, name), buildSample);
+  }
+  // Made before the lock is taken: making it takes the same lock.
+  const published = unitySamplePath('brotli');
+  return buildOnce(UNITY_FOLDER, join(UNITY_FOLDER, name), (target) =>
+    repack(target, published, compression),
+  );
+}
+
+function compressedFile(kind: 'framework' | 'data' | 'wasm'): (typeof COMPRESSED)[number] {
+  const file = COMPRESSED.find((candidate) => candidate.kind === kind);
+  if (file === undefined) {
+    throw new Error(`The Unity sample has no ${kind} file.`);
+  }
+  return file;
+}
+
+function renamed(brotliPath: string, compression: UnitySampleCompression): string {
+  return `${brotliPath.slice(0, -'.br'.length)}${SUFFIXES[compression]}`;
+}
+
+/** Re-packs the published build: its Brotli files decompressed, then gzipped or left as they are. */
+function repack(target: string, published: string, compression: 'gzip' | 'uncompressed'): void {
+  const archive = readFileSync(published);
+  const directory = readZipDirectory(archive);
+  if (directory === undefined) {
+    throw new Error('The Unity sample ZIP cannot be read.');
+  }
+  const entries = directory.map((entry): ZipEntry => {
+    const data = readZipEntry(archive, entry);
+    const compressed = COMPRESSED.find((file) => file.path === entry.path);
+    if (compressed !== undefined) {
+      const content = brotliDecompressSync(data);
+      if (createHash('sha256').update(content).digest('hex') !== compressed.sha256) {
+        throw new Error(`${entry.path} does not decompress to the content we recorded.`);
+      }
+      return compression === 'gzip'
+        ? {
+            path: renamed(entry.path, compression),
+            data: gzipSync(content, { level: 9 }),
+            method: 'store',
+          }
+        : { path: renamed(entry.path, compression), data: content, method: 'deflate' };
+    }
+    if (entry.path === 'index.html') {
+      return { path: entry.path, data: pageLoading(data.toString('utf8'), compression) };
+    }
+    return { path: entry.path, data };
+  });
+  writeFileSync(`${target}.tmp`, createZip(entries));
+  renameSync(`${target}.tmp`, target);
+}
+
+/** The sample's `index.html`, changed to load (and preload) the re-packed files' names. */
+function pageLoading(page: string, compression: 'gzip' | 'uncompressed'): string {
+  let changed = page;
+  for (const { path } of COMPRESSED) {
+    const brotliName = path.slice('Build/'.length);
+    const name = renamed(brotliName, compression);
+    if (!changed.includes(brotliName)) {
+      throw new Error(`The Unity sample's index.html no longer loads ${brotliName}.`);
+    }
+    changed = changed.replaceAll(brotliName, name);
+  }
+  return changed;
 }
 
 function buildSample(target: string): void {

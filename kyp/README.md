@@ -172,12 +172,13 @@ to build next. Code and `kyp` must always tell the same story.
 > the role matrix every Phase 2 route (P2-AD-24, part A). The website plays the uploaded Canvas, Phaser and
 > SDK builds on the real game page in every browser, with the progress bar, the time limit and Retry,
 > fullscreen and the desktop-only notice (P2-AD-24 part B, P2-FE-15 part 1); open-source Godot, PlayCanvas
-> and Three.js samples play too, an open-source Unity 6 build with Brotli files is uploaded, previewed and
-> played until Unity has started (2026-12-15), and CI frames a real external game (scenario 15). The security code meets its
+> and Three.js samples play too, an open-source Unity 6 build with Brotli files and its Gzip and
+> uncompressed variants re-packed from it are uploaded, previewed and played until Unity has started
+> (2026-12-15), and CI frames a real external game (scenario 15). The security code meets its
 > 95% coverage floors. The Phase 2 docs and the Phase 3 plans were reviewed against the code (P2-PL-07, part
 > 1), which also moved the last hand-written storage keys onto `storageKeys` and audit-logs every preview
-> token. **What is left of Phase 2 waits only for the owner's Construct build and Unity WebGL builds in the
-> Gzip, uncompressed and decompression-fallback modes.** Every admin panel step of Phase 2 is ticked.
+> token. **What is left of Phase 2 waits only for the owner's Construct build and a Unity WebGL build with
+> the decompression fallback.** Every admin panel step of Phase 2 is ticked.
 
 ---
 
@@ -314,7 +315,7 @@ The numbers stay fixed so that plans can refer to them; gaps are questions alrea
 
 | # | Still open | Needed by |
 |---|----------|-----------|
-| 3 | **Game builds for testing:** Unity WebGL (Gzip, uncompressed and with the decompression fallback, and one made with our Unity bridge) and Construct. The owner will send them later. Unity WebGL with Brotli files is covered by an open-source Unity 6 build (verified 2026-12-15, decision 0023); no open-source Unity build exists in the other modes. Phaser and HTML5 Canvas are covered by our own example builds (verified 2026-12-12); Godot, PlayCanvas and Three.js by open-source samples (verified 2026-12-14, [decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)); the external game by a MarketJS demo game in CI (decision 0022). Construct has no open-source export. | Phase 2 |
+| 3 | **Game builds for testing:** Unity WebGL with the decompression fallback, one made with our Unity bridge, and Construct. The owner will send them later. Unity WebGL with Brotli files is covered by an open-source Unity 6 build, and Gzip and uncompressed by variants re-packed from it (verified 2026-12-15, decision 0023); Unity exports in those two modes are still welcome. Phaser and HTML5 Canvas are covered by our own example builds (verified 2026-12-12); Godot, PlayCanvas and Three.js by open-source samples (verified 2026-12-14, [decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)); the external game by a MarketJS demo game in CI (decision 0022). Construct has no open-source export. | Phase 2 |
 | 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
 | 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
 | 7 | **Hosting.** Not decided. The owner will choose after the platform is built. | Phase 8 |
@@ -352,3 +353,4 @@ A record of what was decided and where it is written down.
 | 2026-12-05 | Start Phase 1 development. | The "Current state" line at the top, [plans/phase-1-foundation.md](./plans/phase-1-foundation.md) |
 | 2026-12-14 | Use open-source sample builds for the engines the owner has no build for, and run the external game test in CI. | [plans/phase-2-game-management.md](./plans/phase-2-game-management.md) blocked items, [decisions/0022](./decisions/0022-third-party-game-test-runs-only-in-ci.md), [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |
 | 2026-12-15 | Use an open-source Unity sample for the Unity tests. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md), [plans/phase-2-game-management.md](./plans/phase-2-game-management.md) |
+| 2026-12-15 | Make re-packed Gzip and uncompressed Unity variants from the sample. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |

@@ -17,8 +17,11 @@ The Unity WebGL sample has no folder here: nothing of it is committed. `src/unit
 project's CI and published at `deml.io/experiments/unity-webgl/6000.0.74f1-webgl2/`. Each of its 8 files is
 checked against a pinned SHA-256 and the ZIP is kept in the git-ignored `generated/unity/`. The Unity
 runtime in it is Unity's; it is used here only to test that our pipeline and player run a real Unity
-build. It is Brotli only: Gzip, uncompressed and decompression-fallback Unity builds still wait for the
-owner ([decision 0023](../../../kyp/decisions/0023-open-source-engine-samples-as-test-builds.md)).
+build. The project publishes it with Brotli only, so `unitySamplePath('gzip')` and
+`unitySamplePath('uncompressed')` re-pack it: its three `.br` files decompressed (checked against pinned
+hashes), written as `.gz` or with no suffix, and `index.html` changed to load them. These two are not Unity
+exports. A decompression-fallback Unity build cannot be made this way and still waits for the owner
+([decision 0023](../../../kyp/decisions/0023-open-source-engine-samples-as-test-builds.md)).
 
 Construct has no sample: its runtime is not open source and an export needs the Construct editor, so a
 Construct build still waits for the owner.

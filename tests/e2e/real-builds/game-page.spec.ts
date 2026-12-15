@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { godotSamplePath, UNITY_SAMPLE_FILES, unitySamplePath } from '@zappyo/test-fixtures';
+import { godotSamplePath, unitySampleFiles, unitySamplePath } from '@zappyo/test-fixtures';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import { deleteTestGames } from '../fixtures/game-builds';
@@ -311,50 +311,56 @@ test('the Godot sample (the official Pong demo, exported by Godot) starts its en
   await expect(frame.locator('canvas#canvas')).toBeVisible();
 });
 
-test('the Unity WebGL sample (a Unity 6 build with Brotli files) loads its engine and plays', async ({
-  page,
-}) => {
-  test.setTimeout(360_000);
-  const archive = { name: 'unity-loading-test.zip', buffer: readFileSync(unitySamplePath()) };
-  const game = await publishRealBuild(page, archive);
-  const consoleLines: string[] = [];
-  page.on('console', (message) => consoleLines.push(message.text()));
-  const { requests } = await openGamePage(page, game);
-  await playWebGlGame(page, game, 'webgl2');
-  // The sample's own page marks its loading screen finished once `createUnityInstance` has started the
-  // engine: the WebAssembly, framework and data files were all fetched, unpacked by the browser and run.
-  const frame = page.frameLocator('iframe');
-  await expect(frame.locator('#unity-loading-container')).toHaveClass(/\bfinished\b/u, {
-    timeout: 90_000,
-  });
-  await expect(frame.locator('canvas#unity-canvas')).toBeVisible();
-  // Unity's loader warns when it has to compile the WebAssembly without streaming (a wrong content type or
-  // encoding) and when a file arrives still compressed or compressed twice; none of that happened.
-  expect(
-    consoleLines.filter((line) =>
-      /streaming compil|wasm streaming compile failed|double-compress|Malformed|Unable to parse/iu.test(
-        line,
+// The Unity sample (decision 0023): the published Unity 6 build with Brotli files, and its Gzip and
+// uncompressed variants re-packed from it.
+for (const [compression, encoding] of [
+  ['brotli', 'br'],
+  ['gzip', 'gzip'],
+  ['uncompressed', undefined],
+] as const) {
+  test(`the Unity WebGL sample (${compression}) loads its engine and plays`, async ({ page }) => {
+    test.setTimeout(360_000);
+    const files = unitySampleFiles(compression);
+    const archive = {
+      name: `unity-loading-test-${compression}.zip`,
+      buffer: readFileSync(unitySamplePath(compression)),
+    };
+    const game = await publishRealBuild(page, archive);
+    const consoleLines: string[] = [];
+    page.on('console', (message) => consoleLines.push(message.text()));
+    const { requests } = await openGamePage(page, game);
+    await playWebGlGame(page, game, 'webgl2');
+    // The sample's own page marks its loading screen finished once `createUnityInstance` has started the
+    // engine: the WebAssembly, framework and data files were all fetched, unpacked by the browser and run.
+    const frame = page.frameLocator('iframe');
+    await expect(frame.locator('#unity-loading-container')).toHaveClass(/\bfinished\b/u, {
+      timeout: 90_000,
+    });
+    await expect(frame.locator('canvas#unity-canvas')).toBeVisible();
+    // Unity's loader warns when it has to compile the WebAssembly without streaming (a wrong content type or
+    // encoding) and when a file arrives still compressed or compressed twice; none of that happened.
+    expect(
+      consoleLines.filter((line) =>
+        /streaming compil|wasm streaming compile failed|double-compress|Malformed|Unable to parse/iu.test(
+          line,
+        ),
       ),
-    ),
-  ).toEqual([]);
+    ).toEqual([]);
 
-  // Each Brotli file came from the game host with `Content-Encoding: br` and the type of what is inside
-  // (kyp/backend/game-pipeline.md section 10), so the browser unpacked it and Unity's loader did not have
-  // to (the sample has no decompression fallback: it stops with an error otherwise).
-  // (The sample's page also preloads `Build//….data.br`, a typo in its template; that hint finds nothing
-  // and Unity loads the file from its real address.)
-  for (const path of [
-    UNITY_SAMPLE_FILES.framework,
-    UNITY_SAMPLE_FILES.data,
-    UNITY_SAMPLE_FILES.wasm,
-  ]) {
-    const url = publishedFileUrl(game.gameKey, game.buildId, path).href;
-    const request = requests.find((sent) => sent.url() === url);
-    const response = await request?.response();
-    expect({
-      url,
-      status: response?.status(),
-      encoding: response?.headers()['content-encoding'],
-    }).toEqual({ url, status: 200, encoding: 'br' });
-  }
-});
+    // Each compressed file came from the game host with its `Content-Encoding` and the type of what is
+    // inside (kyp/backend/game-pipeline.md section 10), so the browser unpacked it and Unity's loader did not
+    // have to (the sample has no decompression fallback: it stops with an error otherwise); uncompressed
+    // files come with none. (The sample's page also preloads `Build//….data…`, a typo in its template; that
+    // hint finds nothing and Unity loads the file from its real address.)
+    for (const path of [files.framework, files.data, files.wasm]) {
+      const url = publishedFileUrl(game.gameKey, game.buildId, path).href;
+      const request = requests.find((sent) => sent.url() === url);
+      const response = await request?.response();
+      expect({
+        url,
+        status: response?.status(),
+        encoding: response?.headers()['content-encoding'],
+      }).toEqual({ url, status: 200, encoding });
+    }
+  });
+}

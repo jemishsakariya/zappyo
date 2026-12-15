@@ -36,9 +36,16 @@ samples instead.
    are downloaded the first time a test asks for the sample (`unitySamplePath()` in `src/unity-sample.ts`,
    about 3.5 MB), each checked against a pinned SHA-256, zipped (the `.br` files stored as they are) and kept
    in the git-ignored `tests/fixtures/generated/unity/`. Nothing of it is committed. It covers the Brotli
-   mode only: the project publishes no Gzip, uncompressed or decompression-fallback build, so those modes
-   still wait for the owner's builds, and so does a check of our Unity bridge (`.jslib`), which needs a
-   build made with it.
+   mode only: the project publishes no Gzip, uncompressed or decompression-fallback build.
+5. **Unity WebGL, Gzip and uncompressed** (amended 2026-12-15, at the owner's request): re-packed from the
+   Brotli sample by `src/unity-sample.ts` (`unitySamplePath('gzip' | 'uncompressed')`). The three `.br`
+   files are decompressed, checked against the SHA-256 of their content (pinned), and written as `.gz`
+   (gzip, level 9) or with no suffix; `index.html` is changed to load those names. Unity writes the same
+   framework, data and WebAssembly whatever the compression when the decompression fallback is off, so
+   these are the files a Unity export in those modes would hold, but they are **not Unity exports**: the
+   records say "re-packed". The decompression-fallback mode (`.unityweb`) cannot be made this way, because
+   its loader and framework carry Unity's own decompressor; it still waits for the owner's build, and so
+   does a check of our Unity bridge (`.jslib`), which needs a build made with it.
 
 ## Why
 
@@ -62,6 +69,7 @@ samples instead.
 | A Construct game from GitHub | None found that is an export under an open licence; the runtime itself is Scirra's |
 | A Unity build from a GitHub repository or release | The ones found were either not under an open licence (one "MIT" project forbids commercial use and ships a third party's game art), had no build in them, or had only the page without the Unity files |
 | Commit the Unity build | A 3.5 MB binary of Unity's runtime in the history for good; we keep third-party builds out of Git |
+| Wait for the owner's Gzip and uncompressed Unity builds | The owner asked for re-packed variants (2026-12-15): they test the pipeline's gzip and uncompressed paths with real Unity files now; the owner's builds are still welcome |
 
 ## Consequences
 
@@ -73,6 +81,10 @@ samples instead.
   sandbox's network settings; CI has open internet). If the author changes or removes that build, the hash
   check or the download fails and says so; then pin another published version in `src/unity-sample.ts`
   after checking its files.
+- The Gzip and uncompressed variants are made from the Brotli ZIP on first use (a few seconds, about 5 MB
+  each) and kept beside it. A re-packed build proves our pipeline and player with real Unity files in each
+  mode; it does not prove that a build the Unity editor exports in that mode looks the same, which only
+  the owner's builds can.
 - The Playwright tests hand the proxy's answers to the browser (`route.fulfill`), and a browser never
   decodes an answer handed to it. `tests/e2e/fixtures/game-host.ts` therefore decodes a `br` or `gzip`
   answer before handing it over and keeps every header, which is what a page sees on a real connection
@@ -80,5 +92,6 @@ samples instead.
 
 ## When to revisit
 
-When the owner sends real Unity, Godot or Construct builds: test those as well, the Unity Gzip,
-uncompressed and decompression-fallback modes and the Unity bridge first.
+When the owner sends real Unity, Godot or Construct builds: test those as well, the Unity
+decompression-fallback mode and the Unity bridge first, then Unity Gzip and uncompressed exports beside
+the re-packed variants.

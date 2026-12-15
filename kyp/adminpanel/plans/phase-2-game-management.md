@@ -1731,6 +1731,9 @@ it — all without touching code. Categories, tags and the media library are man
     in CI with real Unity WebGL, Phaser and HTML5 Canvas builds and an authorised external URL, so the step
     is ticked. Unity's other compression modes are recorded in the frontend's P2-FE-15 and the backend's
     P2-BE-26.
+  - **Extended (2026-12-15):** `engine-samples-preview.spec.ts` also previews the Gzip and uncompressed
+    Unity variants re-packed from the sample (decision 0023), each to the "Unity started" mark; they pass in
+    Desktop Chromium and WebKit and Phone Chromium and WebKit (skipped in Firefox, no WebGL).
 
 ## Testing summary
 
@@ -1822,3 +1825,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-14 | P2-PL-07 review, admin part: the preview token is now audit-logged as `game_builds.preview_issued` (AD-0006 required it; `createPreview` wrote nothing), with an integration test. game-management-flow, screens, roles-and-permissions, folder-structure, security.md, AD-0006 and getting-started now match the code. Status `Blocked`: P2-AD-24 waits for the Unity WebGL and Construct builds. |
 | 2026-12-15 | P2-AD-24 part E: scenario 3 and the Unity variants of 4 and 5 run with the open-source Unity 6 Brotli build (decision 0023, amended), previewed until Unity has started; ticked once CI passes. |
 | 2026-12-15 | P2-AD-24 ticked: part E passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Status: every step ticked; no blocked items. |
+| 2026-12-15 | P2-AD-24 extended: the preview test also runs the re-packed Gzip and uncompressed Unity variants. |
