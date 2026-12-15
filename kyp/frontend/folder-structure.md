@@ -68,7 +68,10 @@ apps/web/
 │   │                             components import its index, so nothing in it reads server-only code
 │   ├── fixed-lists/              FixedListPage and fixedListMetadata: /games, /new-games, /popular-games,
 │   │                             /trending-games (P3-FE-07; server only, so out of catalog/)
-│   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
+│   ├── game/                     Game page (P3-FE-12): GameInfoPanel (server only: rich text), GameScreenshots,
+│   │                             RelatedPanel, PopularStrip; lib: playable-game.ts (`toPlayableGame`),
+│   │                             game-details.ts (engine, age, language, release month); the report dialog
+│   │                             comes with Phase 6
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar`, `LazyPlayerFrame` (its own file, FE-0020) and
 │   │                             `GamePagePlayer` (records a play when the game is ready, P3-FE-11)
@@ -141,6 +144,7 @@ apps/web/
 │   ├── search.spec.ts            Search from the header, with and without JavaScript (P3-FE-09)
 │   ├── favorites.spec.ts         Heart, header count, card marks and /favorites on games of its own (P3-FE-10)
 │   ├── recently-played.spec.ts   A real game played joins /recently-played after Play only (P3-FE-11)
+│   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
@@ -151,7 +155,7 @@ apps/web/
 │                                 for the list pages; cache-refresh.ts makes the API's and website's caches
 │                                 stale; screenshots.ts hides what other tests change
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
-│                                 fixtures/ (`gameSummary()`, a tile's game)
+│                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
 ├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)

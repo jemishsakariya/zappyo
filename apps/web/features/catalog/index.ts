@@ -32,7 +32,13 @@ export {
   categoryTitle,
   hasRichText,
 } from './lib/category-page';
-export { formatCompactCount, formatCount, formatDate, formatRelativeDate } from './lib/format';
+export {
+  formatCompactCount,
+  formatCount,
+  formatDate,
+  formatRelativeDate,
+  SITE_LOCALE,
+} from './lib/format';
 export {
   isBeyondLastPage,
   parseListQuery,
@@ -49,4 +55,5 @@ export {
   tagTitle,
 } from './lib/tag-and-collection-pages';
 export { LIST_PAGE_SIZE } from './lib/list-page-size';
+export { mediaImageLoader } from './lib/media-image-loader';
 export { SORT_LABELS, sortOptions } from './lib/sort-options';

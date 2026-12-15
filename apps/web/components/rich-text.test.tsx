@@ -21,4 +21,9 @@ describe('RichText', () => {
     const { container } = render(<RichText html={'<p> </p><script>alert(1)</script>'} />);
     expect(container.innerHTML).toBe('');
   });
+
+  it('puts no space above its first block, whatever it is (a list, a heading)', () => {
+    const { container } = render(<RichText html={'<ul><li>Ten tracks</li></ul>'} />);
+    expect(container.firstElementChild?.className).toContain('[&>:first-child]:mt-0');
+  });
 });

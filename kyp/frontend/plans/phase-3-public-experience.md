@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-11 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-12 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -416,7 +416,7 @@ owner's prototype.
 
 ### Game page
 
-- [ ] **P3-FE-12 — Full game page content**
+- [x] **P3-FE-12 — Full game page content**
   - **Do:** Extend `/games/{slug}`: `GameInfoPanel` (h1, meta row, long description, how to play, controls
     with `KeyCap`, features, tips, screenshots, supported devices, category and tag pills, game FAQ,
     developer and dates), `RelatedPanel`, `PopularStrip`, the two-column layout that wraps on small
@@ -446,6 +446,32 @@ owner's prototype.
     `…/related` gives the "More like this" games. Game FAQs come with the FAQ module in Phase 4; until then
     the FAQ block has no data and is not rendered. Update `toPlayableGame`'s test fixtures only if the
     player starts reading a new field.
+  - **Plan change (2026-12-15):** "Report a problem" is Phase 6's (`ReportGameDialog`), so the credits row
+    has no link yet. The cache lifetime goes back to `CACHE_LIFETIME_SECONDS.item` in P3-PL-02, once the
+    end-to-end run proves the API's refresh of `game:{slug}`. The prototype's whole-page screenshot cannot
+    be compared: "Popular right now" shows every game in the database. The screenshots are of the info
+    panel and "More like this", on games of the test's own, reviewed against the prototype.
+  - **Built:** `features/game/`: `GameInfoPanel` (server component: `h1`; meta row with the like share,
+    plays, "Updated … ago" from `contentUpdatedAt` or `publishedAt`, and the engine; the long description,
+    or the short one without it; "How to play" beside "Controls" with `KeyCap`; features; tips; additional
+    content; screenshots; details — plays on (the player's own device line), age rating, language;
+    category pills (primary first, with their hue) and tag pills; credits — developer linked `nofollow`,
+    publisher when it differs, release month), `GameScreenshots` (media variants by width),
+    `RelatedPanel` ("More like this", six), `PopularStrip` ("Popular right now": 16 trending games
+    without this one, first tile 2×2), `lib/game-details.ts` (engine, age and language names, release
+    month). The page has the two columns that wrap (`flex: 999 1 600px` and `1 1 300px`), reads the game,
+    the related and the trending games at once, and leaves a list it cannot read out (logged). It is
+    indexed, with its canonical address on `WEB_ORIGIN`. `RichText` no longer puts space above a first
+    block that is not a paragraph. Test fixture `test/fixtures/public-game.ts`.
+  - **Tests (passed):** Vitest `game-info-panel.test.tsx` (7: every block in order; key caps; pills and
+    links; details and credits; no script from a description; every empty block left out; no engine for
+    an external game and no publisher equal to the developer), `related-panel.test.tsx` (3),
+    `popular-strip.test.tsx` (2), `game-details.test.ts` (4), `page.test.tsx` (indexed with its canonical
+    address), `rich-text.test.tsx`. Playwright `game-page-content.spec.ts` (4, Desktop Chromium): every
+    block in the server HTML with JavaScript off; "More like this" links to the test's six other games and
+    "Popular right now" to up to 16 games without this one; a `<script>` and an `onerror` in a
+    description never run and are not in the HTML; screenshots of the info panel and "More like this"
+    (drawn by CI's Chromium). `game-page.spec.ts` checks the canonical link instead of `noindex`.
 
 - [ ] **P3-FE-13 — Action bar: votes, favorite and share**
   - **Do:** Complete `PlayerActionBar`: like with count, dislike, favorite, Share (Web Share API with a
@@ -622,3 +648,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-10 done:** favorites on the device: the heart in the player bar, the header count, the marks on cards and `/favorites`, with tiles from the new `POST /v1/games/lookup` (backend P3-BE-15). `FixedListPage` moved to `features/fixed-lists/`; the Playwright servers get the test port's `WEB_ORIGIN`. |
 | 2026-12-15 | **P3-FE-11 done:** recently played on the device: a play is recorded when the game reaches its ready screen, the homepage's "Continue playing" strip and `/recently-played`. `ContinueCard` moved to `features/recently-played/`; the account sync of plays comes with the login steps. |
 | 2026-12-15 | Fix: `/favorites` (P3-FE-10) read the configuration when its module loaded, which broke the Docker image build (no environment at build time). It and `/recently-played` now use `generateMetadata()`, with tests; the rule is in [conventions](../conventions.md). |
+| 2026-12-15 | **P3-FE-12 done:** the full game page: info panel with every block the game has, "More like this", "Popular right now" and the two columns; indexed with its canonical address. Report a problem stays with Phase 6. |

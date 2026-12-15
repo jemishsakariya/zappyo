@@ -49,7 +49,11 @@ test.describe('a game', () => {
     await expect(page.getByRole('button', { name: `Play ${game.title}` })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Restart the game' })).toBeDisabled();
     await expect(page).toHaveTitle(new RegExp(game.title));
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    // Indexed in production, with its address on the site's origin; tests run with indexing off.
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`/games/${game.slug}$`),
+    );
     // The game is never downloaded before Play.
     await expect(page.locator('iframe')).toHaveCount(0);
   });

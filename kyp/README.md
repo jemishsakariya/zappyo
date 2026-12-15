@@ -192,7 +192,7 @@ to build next. Code and `kyp` must always tell the same story.
 > tiles, cards and grids (P3-FE-02), its section components (P3-FE-03), the homepage (P3-FE-04), the
 > list page template (P3-FE-05), the category pages (P3-FE-06) and the all, new, popular and trending
 > lists (P3-FE-07), the tag and collection pages (P3-FE-08), search (P3-FE-09), favorites kept on the
-> device (P3-FE-10) and recently played on the device (P3-FE-11).
+> device (P3-FE-10) recently played on the device (P3-FE-11) and the full game page (P3-FE-12).
 
 ---
 
