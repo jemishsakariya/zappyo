@@ -21,15 +21,3 @@ export function FavoritesButton(): JSX.Element {
     </Link>
   );
 }
-
-/** The solid "Log in" button. Shown only when player registration is on. */
-export function LoginButton(): JSX.Element {
-  return (
-    <Link
-      href={routes.login()}
-      className="flex h-10 shrink-0 items-center rounded-md bg-ink px-4.5 text-body-sm font-bold text-bg no-underline"
-    >
-      Log in
-    </Link>
-  );
-}

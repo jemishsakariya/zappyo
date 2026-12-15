@@ -37,7 +37,7 @@ test('the shell shows the brand from the settings, the header, the menus and the
   await expect(header.getByRole('search')).toBeVisible();
   await expect(header.getByRole('link', { name: 'Favorites' })).toBeVisible();
   await expect(header.getByRole('button', { name: /Switch to (light|dark) theme/ })).toBeVisible();
-  // Player registration is off until Phase 3.
+  // Registration is closed by default; the account tests open it in a project of their own.
   await expect(header.getByRole('link', { name: 'Log in' })).toHaveCount(0);
 
   const footer = page.getByRole('contentinfo');

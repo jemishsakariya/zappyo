@@ -13,6 +13,7 @@ import {
   SiteShell,
 } from '@/features/navigation';
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
+import { accountsOpen } from '@/lib/accounts';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { robotsFor } from '@/lib/robots';
 import { NONCE_HEADER } from '@/lib/security-headers';
@@ -42,10 +43,11 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // Pages render per request and read their API data from the tagged data cache (FE-0012). This also
   // keeps `next build` from calling the API.
   await connection();
-  const [defaultTheme, brand, sidebarCategories] = await Promise.all([
+  const [defaultTheme, brand, sidebarCategories, registrationEnabled] = await Promise.all([
     loadDefaultTheme(),
     loadBrand(),
     loadSidebarCategories(),
+    accountsOpen(),
   ]);
   // Set by proxy.ts for every page; Next.js puts the same nonce on its own scripts.
   const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
@@ -67,11 +69,11 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
         <StyleNonce nonce={nonce} />
         <ToastProvider>
           {/* The menus are fixed until the navigation resource exists (backend Phase 4); the sidebar's
-              categories come from the API. Player registration, which shows "Log in", arrives in Phase 3. */}
+              categories come from the API. "Log in" shows only while player accounts are open. */}
           <SiteShell
             brand={brand}
             navigation={{ ...DEFAULT_NAVIGATION, categories: sidebarCategories }}
-            registrationEnabled={false}
+            registrationEnabled={registrationEnabled}
           >
             {children}
           </SiteShell>

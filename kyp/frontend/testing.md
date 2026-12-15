@@ -77,9 +77,12 @@ Server components that only compose other components are covered by Playwright i
 | Desktop WebKit | WebKit | 1440×900 |
 | Phone Chromium | Chromium, emulating a recent Android phone | Device default |
 | Phone WebKit | WebKit, emulating a recent iPhone | Device default |
+| Accounts Chromium | Chromium, 1440×900: only `tests/accounts/`, after the two Chromium projects | 1440×900 |
 
 Every flow runs on Desktop Chromium and Phone Chromium on each pull request. The full matrix runs before a
-release and nightly.
+release and nightly. The player account tests open registration, a setting that changes every page's
+header, so they run in "Accounts Chromium" once the others are done (on each pull request too; locally
+`--project="Accounts Chromium" --no-deps` runs them alone). They close registration again at the end.
 
 ### Test data
 

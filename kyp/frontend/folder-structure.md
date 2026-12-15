@@ -32,9 +32,12 @@ apps/web/
 │   ├── (personal)/               Route group: pages that depend on the visitor (noindex)
 │   │   ├── favorites/page.tsx
 │   │   ├── recently-played/page.tsx
-│   │   ├── login/page.tsx
+│   │   ├── login/page.tsx                  The six account pages: 404 while registration is closed
 │   │   ├── register/page.tsx
-│   │   └── account/page.tsx
+│   │   ├── account/page.tsx
+│   │   ├── verify-email/page.tsx           The emailed links land on these two
+│   │   ├── reset-password/page.tsx
+│   │   └── forgot-password/page.tsx
 │   ├── (content)/                Route group: CMS and blog
 │   │   ├── blog/page.tsx
 │   │   ├── blog/[slug]/page.tsx
@@ -85,7 +88,11 @@ apps/web/
 │   ├── recently-played/          Recently played on the device (P3-FE-11): storage and store (lib),
 │   │                             useRecentlyPlayed, recordPlay, ContinueCard, RecentlyPlayedSection (the
 │   │                             homepage's RECENTLY_PLAYED section), RecentlyPlayedList, page texts
-│   ├── account/                  Login, register, account pages, session hook
+│   ├── account/                  Player accounts (P3-FE-15, FE-0025): session store and useSession (who is
+│   │                             logged in, read in the browser), the forms (login, register, forgot and
+│   │                             reset password, account details), VerifyEmail, AccountPanel,
+│   │                             DeleteAccountDialog, AccountButton (the header corner), safeNextPath,
+│   │                             account messages
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
 │   │                             Logo, SearchBox (also on /search, filled in), Sidebar (+ nav, drawer, state, before-paint script),
 │   │                             SidebarCategories (the "Categories" group, P3-FE-06), SiteFooter; lib:
@@ -152,6 +159,8 @@ apps/web/
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
 │   ├── ad-slots.spec.ts          Each ad placement's size per device, and no layout shift (P3-FE-14)
+│   ├── accounts/accounts.spec.ts Player accounts with registration opened, in the "Accounts Chromium"
+│   │                             project that runs after the others (P3-FE-15)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
@@ -160,7 +169,8 @@ apps/web/
 │                                 homepage-state.ts makes fixed home content, swaps the homepage layout and
 │                                 puts it back; catalog-state.ts makes categories, tags and published games
 │                                 for the list pages; cache-refresh.ts makes the API's and website's caches
-│                                 stale; screenshots.ts hides what other tests change
+│                                 stale; screenshots.ts hides what other tests change; account-state.ts
+│                                 opens and closes registration and makes email link tokens
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off

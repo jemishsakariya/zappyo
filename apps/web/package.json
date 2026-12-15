@@ -22,6 +22,7 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "catalog:",
     "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@hookform/resolvers": "catalog:",
     "@zappyo/game-adapters": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",
@@ -29,6 +30,7 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
     "sanitize-html": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"

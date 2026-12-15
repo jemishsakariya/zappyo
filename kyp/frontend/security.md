@@ -185,8 +185,12 @@ Rules:
 - Every state-changing request (`POST`, `PATCH`, `PUT`, `DELETE`) sends the `X-CSRF-Token` header. The API
   client adds it; nobody adds it by hand. The token is obtained from the API together with the session
   state and kept in memory only.
-- On `401`, the API client clears the in-memory session state and the UI shows the logged-out state. On
-  `403 CSRF_FAILED`, it fetches a fresh token once and retries once.
+- On `403 CSRF_FAILED`, the API client reads the session again and repeats the request once, only when
+  that gives a new token (`services/api-client.ts`, `services/csrf-token.ts`;
+  [FE-0025](./decisions/FE-0025-player-session-in-the-browser-and-closed-registration.md)). Logout and
+  account deletion clear the in-memory session and token; the page then shows the logged-out state.
+- After login, `next` is followed only when it is a path on this site (`safeNextPath`), so a link cannot
+  send a player to another site.
 - Login and register forms: no autocomplete tricks, correct `autocomplete` attributes, error messages that
   do not reveal whether an email exists.
 - Anonymous visitors have no session. Their favorites and recently played stay on the device.

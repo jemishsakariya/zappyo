@@ -31,6 +31,16 @@ const isCi = process.env.CI === 'true';
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 const chromiumLaunch =
   chromiumPath === undefined ? {} : { launchOptions: { executablePath: chromiumPath } };
+/**
+ * The player account tests open and close registration, a setting of the whole site that changes every
+ * page's header. They run in a project of their own, after the others, so no other test sees it open.
+ */
+const ACCOUNT_TESTS = '**/accounts/*.spec.ts';
+const desktopChrome = {
+  ...devices['Desktop Chrome'],
+  viewport: { width: 1440, height: 900 },
+  ...chromiumLaunch,
+};
 
 export default defineConfig({
   testDir: 'tests',
@@ -50,27 +60,35 @@ export default defineConfig({
   projects: [
     {
       name: 'Desktop Chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1440, height: 900 },
-        ...chromiumLaunch,
-      },
+      testIgnore: ACCOUNT_TESTS,
+      use: desktopChrome,
     },
     {
       name: 'Phone Chromium',
+      testIgnore: ACCOUNT_TESTS,
       use: { ...devices['Pixel 7'], ...chromiumLaunch },
     },
     {
       name: 'Desktop Firefox',
+      testIgnore: ACCOUNT_TESTS,
       use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'Desktop WebKit',
+      testIgnore: ACCOUNT_TESTS,
       use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'Phone WebKit',
+      testIgnore: ACCOUNT_TESTS,
       use: { ...devices['iPhone 15'] },
+    },
+    {
+      // Run with `--project="Accounts Chromium"`; the two Chromium projects run first.
+      name: 'Accounts Chromium',
+      testMatch: ACCOUNT_TESTS,
+      dependencies: ['Desktop Chromium', 'Phone Chromium'],
+      use: desktopChrome,
     },
   ],
   webServer: [

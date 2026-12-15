@@ -1,16 +1,17 @@
 import type { JSX } from 'react';
 
+import { AccountButton } from '@/features/account';
 import { ThemeToggle } from '@/features/theme';
 
 import type { SiteBrand } from '../lib/load-brand';
-import { FavoritesButton, LoginButton } from './header-buttons';
+import { FavoritesButton } from './header-buttons';
 import { Logo } from './logo';
 import { SearchBox } from './search-box';
 import { SidebarToggle } from './sidebar-toggle';
 
 type SiteHeaderProps = {
   readonly brand: SiteBrand;
-  /** Player accounts are optional; the setting arrives with them in Phase 3. */
+  /** Player accounts are open (`registrationOpen`): the header shows "Log in" or the player. */
   readonly registrationEnabled: boolean;
 };
 
@@ -26,7 +27,7 @@ export function SiteHeader({ brand, registrationEnabled }: SiteHeaderProps): JSX
       <div className="flex shrink-0 items-center gap-2">
         <FavoritesButton />
         <ThemeToggle />
-        {registrationEnabled ? <LoginButton /> : null}
+        {registrationEnabled ? <AccountButton /> : null}
       </div>
     </header>
   );

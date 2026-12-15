@@ -1,10 +1,16 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import type { CacheTag } from '@/lib/cache-tags';
 
 import { apiBaseUrl, serverOnlyHeaders } from '#api-base-url';
 
-import { ApiContractError, ApiNetworkError, apiErrorFromResponse } from './api-errors';
+import {
+  ApiContractError,
+  ApiForbiddenError,
+  ApiNetworkError,
+  apiErrorFromResponse,
+} from './api-errors';
+import { csrfToken, setCsrfToken } from './csrf-token';
 
 /*
  * The only place in the website that calls `fetch` (kyp/frontend/conventions.md section 2). Services call
@@ -41,7 +47,10 @@ export type ApiRequestOptions<Schema extends z.ZodType> = {
   /** Sent as JSON. */
   body?: unknown;
   cache?: CachePolicy;
-  /** The session's CSRF token; sent only with state-changing methods. */
+  /**
+   * The session's CSRF token; sent only with state-changing methods. In the browser the signed-in player's
+   * token (`csrf-token.ts`) is sent when this is not given.
+   */
   csrfToken?: string;
   /** For requests that create something from a form (submissions, contact messages). */
   idempotencyKey?: string;
@@ -143,8 +152,8 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** Calls the API and returns the checked success body. Throws a typed error otherwise. */
-export async function apiRequest<Schema extends z.ZodType>(
+/** Calls the API once and returns the checked success body. Throws a typed error otherwise. */
+async function requestOnce<Schema extends z.ZodType>(
   path: string,
   options: ApiRequestOptions<Schema>,
 ): Promise<z.infer<Schema>> {
@@ -175,4 +184,45 @@ export async function apiRequest<Schema extends z.ZodType>(
     );
   }
   return parsed.data;
+}
+
+const SessionTokenResponseSchema = z.object({
+  data: z.object({ csrfToken: z.string().nullable() }),
+});
+
+function isCsrfRefusal(error: unknown): boolean {
+  return error instanceof ApiForbiddenError && error.code === 'CSRF_FAILED';
+}
+
+/**
+ * Calls the API and returns the checked success body. Throws a typed error otherwise.
+ *
+ * In the browser a request that changes something carries the signed-in player's CSRF token
+ * (`csrf-token.ts`). If the API refuses the token — a page that never asked who is signed in, or a session
+ * that changed in another tab — the token is read again from `GET /v1/auth/session` and the request is
+ * sent once more.
+ */
+export async function apiRequest<Schema extends z.ZodType>(
+  path: string,
+  options: ApiRequestOptions<Schema>,
+): Promise<z.infer<Schema>> {
+  const inBrowser = isBrowser();
+  const sessionToken = inBrowser ? csrfToken() : null;
+  const withToken =
+    options.csrfToken === undefined && sessionToken !== null
+      ? { ...options, csrfToken: sessionToken }
+      : options;
+  try {
+    return await requestOnce(path, withToken);
+  } catch (error) {
+    if (!inBrowser || options.csrfToken !== undefined || !isCsrfRefusal(error)) {
+      throw error;
+    }
+    const session = await requestOnce('/v1/auth/session', { schema: SessionTokenResponseSchema });
+    setCsrfToken(session.data.csrfToken);
+    if (session.data.csrfToken === null || session.data.csrfToken === sessionToken) {
+      throw error;
+    }
+    return requestOnce(path, { ...options, csrfToken: session.data.csrfToken });
+  }
 }

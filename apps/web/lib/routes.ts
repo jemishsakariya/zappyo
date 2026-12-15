@@ -39,6 +39,9 @@ export const RESERVED_SLUGS = [
   'login',
   'register',
   'account',
+  'forgot-password',
+  'reset-password',
+  'verify-email',
   'faq',
   'submit-game',
   'contact-us',
@@ -123,9 +126,14 @@ export const routes = {
   // Personal
   favorites: (): string => '/favorites',
   recentlyPlayed: (): string => '/recently-played',
-  login: (): string => '/login',
+  /** `next`: the page to return to after logging in (checked again by the login page). */
+  login: (next?: string): string =>
+    next === undefined ? '/login' : `/login?${new URLSearchParams({ next }).toString()}`,
   register: (): string => '/register',
   account: (): string => '/account',
+  forgotPassword: (): string => '/forgot-password',
+  resetPassword: (): string => '/reset-password',
+  verifyEmail: (): string => '/verify-email',
 
   // Content
   blog: (position?: PagePosition): string => withListQuery('/blog', position),

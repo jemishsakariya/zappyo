@@ -5,10 +5,8 @@ import { useSyncExternalStore, type JSX } from 'react';
 
 import { IconButton } from '@zappyo/ui';
 
-import { oppositeTheme, storeTheme, type Theme } from '../lib/theme-storage';
-
-/** Fired on the document when the theme changes in this tab. */
-const THEME_CHANGE_EVENT = 'zappyo:theme-change';
+import { applyTheme, THEME_CHANGE_EVENT } from '../lib/apply-theme';
+import { oppositeTheme, type Theme } from '../lib/theme-storage';
 
 function readDocumentTheme(): Theme {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
@@ -24,13 +22,6 @@ function subscribe(onChange: () => void): () => void {
 /** On the server the theme is not known yet (the saved choice lives on the device). */
 function serverSnapshot(): null {
   return null;
-}
-
-/** Switches the page to a theme at once and remembers the choice on this device. */
-function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = theme;
-  storeTheme(window.localStorage, theme);
-  document.dispatchEvent(new Event(THEME_CHANGE_EVENT));
 }
 
 /** The header button that switches between dark and light. */

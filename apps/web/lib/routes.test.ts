@@ -19,6 +19,10 @@ describe('routes', () => {
     [routes.recentlyPlayed(), '/recently-played'],
     [routes.login(), '/login'],
     [routes.register(), '/register'],
+    [routes.login('/account'), '/login?next=%2Faccount'],
+    [routes.forgotPassword(), '/forgot-password'],
+    [routes.resetPassword(), '/reset-password'],
+    [routes.verifyEmail(), '/verify-email'],
     [routes.account(), '/account'],
     [routes.blog(), '/blog'],
     [routes.blogPost('how-we-test'), '/blog/how-we-test'],
@@ -70,7 +74,7 @@ describe('routes', () => {
 
 describe('reserved slugs', () => {
   it('lists every first-level path of the website', () => {
-    expect(RESERVED_SLUGS).toHaveLength(20);
+    expect(RESERVED_SLUGS).toHaveLength(23);
     for (const slug of ['games', 'category', 'internal', 'api', 'sitemaps', 'new-games']) {
       expect(isReservedSlug(slug)).toBe(true);
     }

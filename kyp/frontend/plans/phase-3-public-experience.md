@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-14 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-15 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -550,7 +550,7 @@ owner's prototype.
 
 ### Player accounts
 
-- [ ] **P3-FE-15 — Player accounts**
+- [x] **P3-FE-15 — Player accounts**
   - **Do:** Build the session hook (asks the API for the session state and CSRF token; memory only),
     `/login`, `/register`, `/account` (preferences), logout, and the header login state with reserved
     space. All hidden (404 and no button) when registration is off in settings. Forms use React Hook Form
@@ -577,6 +577,36 @@ owner's prototype.
   - **Plan change (P3-FE-13, 2026-12-15):** once a player is logged in, the API refuses a vote without the
     `X-CSRF-Token` header. Add it to every browser request that changes something (`services/api-client.ts`,
     so the votes of `services/ratings.service.ts` get it too), and test a vote while logged in.
+  - **Built:** decision [FE-0025](../decisions/FE-0025-player-session-in-the-browser-and-closed-registration.md).
+    `features/account/`: `lib/session-store.ts` (`loading` / `visitor` / `player`, one
+    `GET /v1/auth/session` per page load; `signedIn`, `signedOut`, `playerChanged`) with `useSession`;
+    `LoginForm`, `RegisterForm` (shows the API's one message and "Go to log in"), `ForgotPasswordForm`,
+    `ResetPasswordForm`, `VerifyEmail` (sends the token once on open), `AccountPanel` (a visitor goes to
+    `/login?next=%2Faccount`; "Email me a new link" for an unconfirmed email; Log out and
+    `DeleteAccountDialog`, password required, go to the homepage), `AccountDetailsForm` (name and theme,
+    applied at once), `AccountButton` (the header corner, fixed width, placeholder while loading),
+    `safeNextPath`, `account-messages.ts` (messages that never say whether an email exists). React Hook Form
+    with the shared Zod schemas. `services/player-auth.service.ts`; `services/csrf-token.ts` (memory only);
+    `apiRequest` adds `X-CSRF-Token` to every browser request that changes something and, on
+    `403 CSRF_FAILED`, reads the session again and repeats the request once. The six pages in
+    `app/(personal)/` call `requireAccountsOpen()` (`lib/accounts.ts`, 404 while registration is closed)
+    and are `noindex, nofollow`; the layout passes `registrationOpen` to the header. `applyTheme` moved to
+    `features/theme/lib/apply-theme.ts`. `lib/routes.ts`: the three new pages and their reserved slugs,
+    `login(next)`. The account browser tests run in a Playwright project of their own ("Accounts
+    Chromium", after the two Chromium projects, also in CI), because opening registration changes every
+    page's header.
+  - **Tests (passed):** Vitest `session-store.test.ts` (3), `account-messages.test.ts` (1),
+    `safe-next-path.test.ts`, `login-form.test.tsx` (3: validation messages and nothing sent; the button is
+    disabled while sending, then the player's theme and `next`; the wrong-credentials message),
+    `register-form.test.tsx` (2), `account-button.test.tsx` (1), `account-panel.test.tsx` (3: a visitor is
+    sent to log in; logout goes to the homepage, not to login; logout works offline), `api-client.test.ts`
+    (3 new: the token on writes only; read again and repeat once on `CSRF_FAILED`; give up after one try or
+    with nobody logged in), `routes.test.ts`. Playwright `tests/accounts/accounts.spec.ts` (10): register
+    from the header and log in, the initial in the header and `/account`; a wrong password; `/account`
+    sends a visitor to log in and back; an external `next` is ignored; log out (also after a reload); the
+    confirmation link confirms the email once; forgot and reset password with a new password; delete the
+    account (a wrong password refused, then gone); a vote while logged in carries the CSRF token and is
+    kept; with registration closed the pages are 404 and the header has no "Log in".
 
 - [ ] **P3-FE-16 — Sync favorites, history and progress on login**
   - **Do:** On first login, merge the device favorites and recently played into the account through the
@@ -699,3 +729,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-12 done:** the full game page: info panel with every block the game has, "More like this", "Popular right now" and the two columns; indexed with its canonical address. Report a problem stays with Phase 6. |
 | 2026-12-15 | **P3-FE-13 done:** the action bar's votes (read in the browser, shown at once, put back on error, a toast on a refused or rate-limited vote), the favorite heart and Share (share sheet or copied link), and the "by {developer}" line. |
 | 2026-12-15 | **P3-FE-14 done:** ad slot placeholders with the reserved size of the four prototype placements, per device by CSS, on the home, list and game pages, only when `WEB_SHOW_AD_PLACEHOLDERS` is on (FE-0024). |
+| 2026-12-15 | **P3-FE-15 done:** player accounts: login, register, account (name, theme, delete), log out, the email-link pages and the header corner; the session and CSRF token in the browser's memory; every account page 404 while registration is closed (FE-0025). The account browser tests run in a project of their own. |

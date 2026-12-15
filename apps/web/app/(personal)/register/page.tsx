@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import type { JSX } from 'react';
+
+import { AccountCard, RegisterForm } from '@/features/account';
+import { requireAccountsOpen } from '@/lib/accounts';
+import { robotsFor } from '@/lib/robots';
+
+/** Never indexed. Read per request: `next build` runs without the environment. */
+export function generateMetadata(): Metadata {
+  return { title: 'Create an account', robots: robotsFor({ index: false, follow: false }) };
+}
+
+/** `/register` (P3-FE-15). */
+export default async function RegisterPage(): Promise<JSX.Element> {
+  await requireAccountsOpen();
+  return (
+    <AccountCard
+      title="Create an account"
+      intro="Free. Save your favorite games and pick up where you left off on any device."
+    >
+      <RegisterForm />
+    </AccountCard>
+  );
+}

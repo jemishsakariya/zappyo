@@ -98,13 +98,17 @@ pages), so a missed refresh heals itself.
 | `/recently-played` | Client page | Recent ids from the device or the account, then the game cards | No | 3 |
 | `/login` | Static shell + form island | — | No | 3 |
 | `/register` | Static shell + form island | — | No | 3 |
-| `/account` | Dynamic, needs a player session | Player profile and preferences | No | 3 |
+| `/account` | Static shell + client island (the session is read in the browser) | Player profile and preferences | No | 3 |
 | `/verify-email` | Static shell + island | The `token` from the emailed link, sent to `POST /v1/auth/verify-email` | No | 3 |
 | `/forgot-password` | Static shell + form island | — | No | 3 |
 | `/reset-password` | Static shell + form island | The `token` from the emailed link | No | 3 |
 
-`/login`, `/register` and `/account` exist only when player registration is turned on in settings
-(`registrationOpen` in `GET /v1/settings`). Otherwise they return 404 and the "Log in" button is hidden.
+All six account pages (`/login`, `/register`, `/account`, `/verify-email`, `/forgot-password`,
+`/reset-password`) exist only when player registration is turned on in settings (`registrationOpen` in
+`GET /v1/settings`). Otherwise they return 404 and the header has no account corner
+([FE-0025](./decisions/FE-0025-player-session-in-the-browser-and-closed-registration.md)). They are never
+indexed. Who is logged in is known only in the browser: `/account` sends a visitor to
+`/login?next=%2Faccount`, and `next` is followed only when it is a path on this site.
 The emailed links point to `/verify-email?token=…` and `/reset-password?token=…`; the "account exists" email
 links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020-player-account-rules.md)).
 
@@ -138,7 +142,8 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 
 Fixed routes win over the catch-all CMS route. `/{slug}` is only tried after every other route. Admins
 cannot create a CMS page whose slug is a reserved word (`games`, `category`, `tag`, `collection`, `blog`,
-`search`, `favorites`, `recently-played`, `login`, `register`, `account`, `faq`, `submit-game`,
+`search`, `favorites`, `recently-played`, `login`, `register`, `account`, `verify-email`,
+`forgot-password`, `reset-password`, `faq`, `submit-game`,
 `contact-us`, `new-games`, `popular-games`, `trending-games`, `api`, `internal`, `sitemaps`). The backend
 enforces this list; the website keeps the same list in `lib/routes.ts`.
 

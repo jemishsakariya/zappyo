@@ -12,6 +12,7 @@ import {
   ApiUnauthenticatedError,
   ApiUnavailableError,
 } from './api-errors';
+import { csrfToken, setCsrfToken } from './csrf-token';
 
 /* These tests run in jsdom, so the client takes its browser branch. api-client.server.test.ts covers the server. */
 
@@ -181,5 +182,66 @@ describe('buildApiUrl', () => {
       '/api/v1/games?q=car+racing',
     );
     expect(buildApiUrl('http://api:4000', '/v1/settings')).toBe('http://api:4000/v1/settings');
+  });
+});
+
+describe('the signed-in player’s CSRF token', () => {
+  afterEach(() => {
+    setCsrfToken(null);
+    vi.unstubAllGlobals();
+  });
+
+  function headerOf(fetchMock: ReturnType<typeof vi.fn>, call: number): string | null {
+    const init: unknown = fetchMock.mock.calls[call]?.[1];
+    return init instanceof Object && 'headers' in init && init.headers instanceof Headers
+      ? init.headers.get('x-csrf-token')
+      : null;
+  }
+
+  it('goes with every browser request that changes something, never with a read', async () => {
+    setCsrfToken('token-1');
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(200, { data: { id: 'a' } })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiRequest('/v1/things', { schema: ItemSchema, method: 'PUT', body: {} });
+    await apiRequest('/v1/things', { schema: ItemSchema });
+
+    expect(headerOf(fetchMock, 0)).toBe('token-1');
+    expect(headerOf(fetchMock, 1)).toBeNull();
+  });
+
+  it('reads the token again and sends the request once more when the API refuses it', async () => {
+    const answers = [
+      jsonResponse(403, errorBody('CSRF_FAILED', 'r1')),
+      jsonResponse(200, { data: { player: null, csrfToken: 'token-2' } }),
+      jsonResponse(200, { data: { id: 'a' } }),
+    ];
+    const fetchMock = vi.fn(() => Promise.resolve(answers.shift() ?? jsonResponse(500, {})));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await apiRequest('/v1/things', { schema: ItemSchema, method: 'POST' });
+
+    expect(result.data.id).toBe('a');
+    expect(fetchMock.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      '/api/v1/things',
+      '/api/v1/auth/session',
+      '/api/v1/things',
+    ]);
+    expect(headerOf(fetchMock, 2)).toBe('token-2');
+    expect(csrfToken()).toBe('token-2');
+  });
+
+  it('gives up after one new try, and when nobody is signed in', async () => {
+    const answers = [
+      jsonResponse(403, errorBody('CSRF_FAILED', 'r1')),
+      jsonResponse(200, { data: { player: null, csrfToken: null } }),
+    ];
+    const fetchMock = vi.fn(() => Promise.resolve(answers.shift() ?? jsonResponse(500, {})));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      apiRequest('/v1/things', { schema: ItemSchema, method: 'POST' }),
+    ).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
