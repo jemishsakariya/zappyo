@@ -174,7 +174,7 @@ sequenceDiagram
 |---|---|
 | Admin endpoints | `no-store` (the admin route guard sets it on every answer, errors included) |
 | Auth and `/v1/me/…` endpoints | `no-store` |
-| Public lists and single items | `public, max-age=60` (the website's tagged cache is the main cache) |
+| Public lists and single items, search and suggestions | `public, max-age=60` (the website's tagged cache is the main cache) |
 | Public settings, navigation, categories | `public, max-age=300` |
 | `/v1/games/{slug}/play` | `public, max-age=30` |
 | `/v1/ads/config` | `public, max-age=60` |

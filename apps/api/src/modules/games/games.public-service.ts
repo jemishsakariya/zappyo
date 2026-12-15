@@ -35,6 +35,10 @@ export interface PublicGamesService {
   getPlay(slug: string): Promise<GamePlay>;
   /** Public games related to a public game, best first; `404` when the game itself is not public. */
   listRelated(slug: string, limit: number): Promise<PublicGameSummary[]>;
+  /**
+   * The tiles of these games in the order given (search ranks them); a game that is not public is left out.
+   */
+  summariesByIds(ids: readonly string[]): Promise<PublicGameSummary[]>;
 }
 
 export function createPublicGamesService({
@@ -86,6 +90,10 @@ export function createPublicGamesService({
     async listRelated(slug, limit) {
       await requireGame(slug);
       return summariesOf(await repository.findRelated(database, slug, limit));
+    },
+
+    async summariesByIds(ids) {
+      return summariesOf(await repository.findSummariesByIds(database, ids));
     },
   };
 }

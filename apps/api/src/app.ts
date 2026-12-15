@@ -49,6 +49,7 @@ import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
 import { healthModule } from './modules/health/index.js';
 import { mediaModule } from './modules/media/index.js';
+import { searchModule } from './modules/search/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { tagsModule } from './modules/tags/index.js';
 import { uploadsModule } from './modules/uploads/index.js';
@@ -199,7 +200,7 @@ export async function buildApp({
   });
   tagsModule(app, { database, audit, clock });
   analyticsModule(app, { database });
-  gamesModule(app, {
+  const games = gamesModule(app, {
     database,
     publicUrls: fileStorage.publicUrls,
     sanitizeHtml,
@@ -214,6 +215,7 @@ export async function buildApp({
     webOrigin: config.sites.webOrigin,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
+  searchModule(app, { database, publicGames: games.publicGames });
   uploadsModule(app, {
     database,
     storage: fileStorage,

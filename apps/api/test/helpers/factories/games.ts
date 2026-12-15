@@ -15,6 +15,10 @@ export interface CreateReadyGameOptions {
   /** More categories besides the primary one. */
   otherCategoryIds?: readonly string[];
   tagIds?: readonly string[];
+  /** Text a search can match (P3-BE-04); every game is "Car Racing" otherwise. */
+  title?: string;
+  shortDescription?: string;
+  longDescriptionHtml?: string;
 }
 
 export interface CreatedReadyGame {
@@ -29,16 +33,24 @@ function unique(): string {
 /** A `DRAFT` with a primary category, icon, thumbnail, licence, devices and a ready active build. */
 export async function createReadyGame(
   database: DatabaseClient,
-  { adminUserId, categoryId, otherCategoryIds = [], tagIds = [] }: CreateReadyGameOptions,
+  {
+    adminUserId,
+    categoryId,
+    otherCategoryIds = [],
+    tagIds = [],
+    title = 'Car Racing',
+    shortDescription = 'Race cars.',
+    longDescriptionHtml = '<p>Race cars around the track.</p>',
+  }: CreateReadyGameOptions,
 ): Promise<CreatedReadyGame> {
   const game = await database.game.create({
     data: {
       gameKey: `g${unique()}`,
       slug: `game-${unique()}`,
-      title: 'Car Racing',
+      title,
       integrationMethod: 'ZIP_UPLOAD',
-      shortDescription: 'Race cars.',
-      longDescriptionHtml: '<p>Race cars around the track.</p>',
+      shortDescription,
+      longDescriptionHtml,
       primaryCategoryId: categoryId,
       licenseInfo: 'Licensed from the developer.',
       isLicenseConfirmed: true,

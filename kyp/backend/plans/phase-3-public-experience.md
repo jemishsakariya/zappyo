@@ -163,7 +163,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     gives an empty list; `400`s; the tag page and its `404`s. A fault check (no recount on disable) failed
     both count tests as expected. API integration 427/427, API unit 361, validation 346.
 
-- [ ] **P3-BE-04 — Search**
+- [x] **P3-BE-04 — Search**
   - **Do:** `GET /v1/search` with `websearch_to_tsquery`, rank by text match then popularity, paginated.
     `GET /v1/search/suggestions` with trigram matching, maximum 8 results. Rate limited. Query length capped.
   - **Where:** `apps/api/src/modules/search/`.
@@ -172,6 +172,28 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Tests:** integration — title match ranks above description match; tag and category words match;
     suggestion with one typo; unpublished games never returned; empty and too-long queries handled; special
     characters do not error; rate limit triggers.
+  - **Built (2026-12-15):** decision [BE-0015](../decisions/BE-0015-search-query-rules.md). `GET /v1/search`
+    (`websearch_to_tsquery('english', q)` on `search_vector`, ranked by `ts_rank_cd`, then
+    `popularity_score`, then the Popular order; paginated tiles) and `GET /v1/search/suggestions` (`q <% title`
+    with the word-similarity threshold set to 0.4 for the transaction, closest first, at most 8, none under 2
+    characters). `q` is trimmed, at most 100 characters (`SEARCH_QUERY_MAX_LENGTH`), control characters
+    `400`, blank gives an empty page. Both use the `search` bucket and `public, max-age=60`. Contracts in
+    `packages/validation/src/search/search.schemas.ts`. The search module ranks ids in SQL with the shared
+    public rule; the games module's new `summariesByIds` (repository `findSummariesByIds`, also used by
+    related games) loads the tiles in that order and checks the rule again. `gamesModule` now returns
+    `{ publicGames }` for it. `createReadyGame` takes a title and descriptions.
+  - **Tests (2026-12-15):** unit — `search.schemas.test.ts` 6 (blank, trimming, special characters kept, the
+    length limit after trimming, control characters); `phase-3-json-schema.test.ts` (every Phase 3 contract
+    converts to JSON Schema both ways). Integration — `search.integration.test.ts` 14: a title match above a
+    short-description match above a long-description match, even when newer; tag and category names
+    match; equal matches by popularity, then newest; stemming, phrases and exclusions; draft, disabled, in
+    the bin, unpublished and build-files-deleted games never returned and not counted; pages; missing, blank
+    and stop-word queries give an empty page; twelve special-character queries answer `200`; too long and
+    control characters `400` (`no-store`); a prefix and a one-letter typo suggest the game; at most eight,
+    only public suggestions; none under two characters; the bucket counts both routes per address and leaves
+    other routes alone (`429 RATE_LIMITED`). Fault checks (the default 0.6 threshold; the search query
+    without the public rule) each failed one test as expected. API integration 441/441, API unit 361,
+    validation 364.
 
 - [ ] **P3-BE-05 — Collections**
   - **Do:** Admin CRUD and ordered game list; public list and detail (paginated games). Content status
@@ -365,3 +387,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-01 built: the Phase 3 tables, the search columns and indexes, and the triggers that keep `search_keywords` current (the method is recorded in database-design.md section 12). |
 | 2026-12-15 | P3-BE-02 built: the public game list, page, related games and `…/play` ([BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md): named orders, the NEW badge rule, new games take the unplaced position). Note added to P3-BE-12 (the Top rated order). |
 | 2026-12-15 | P3-BE-03 built: public categories and tags ([BE-0014](../decisions/BE-0014-public-catalogue-counts-and-category-tree.md): stored counts leave out disabled games and are recounted on disable and enable; tag counts within a category are live; the tree is flat and a hidden parent hides its branch). The public game rule moved to `apps/api/src/common/catalogue/public-games.ts`. |
+| 2026-12-15 | P3-BE-04 built: search and suggestions ([BE-0015](../decisions/BE-0015-search-query-rules.md): blank text is an empty answer, 100-character limit, text rank then popularity, trigram suggestions at word similarity 0.4). |

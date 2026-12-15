@@ -165,6 +165,12 @@ owner's prototype.
   - **Plan change (P3-PL-01 review, 2026-12-15):** `SearchBox` exists in
     `features/navigation/components/search-box.tsx` (P1-FE-11, in the header). Finish it there, or move it
     to `features/search/` with the results page and update [../folder-structure.md](../folder-structure.md).
+  - **Plan change (P3-BE-04, 2026-12-15):** the page reads `GET /v1/search?q=&page=` (game tiles with `listOf`
+    meta; `meta.total` is the "{n} games found" count) and a search-as-you-type list may read
+    `GET /v1/search/suggestions?q=` (at most 8 tiles, none under 2 characters). Use `SEARCH_QUERY_MAX_LENGTH`
+    (100) from `@zappyo/validation` for the box and the page; the API refuses longer text and control
+    characters with `400`, so trim and check before calling. Visitors may type "phrases", `or` and `-word`
+    ([BE-0015](../../backend/decisions/BE-0015-search-query-rules.md)).
 
 ### Visitor features
 
@@ -353,3 +359,4 @@ owner's prototype.
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-FE-03 (no play count until there are plays) and P3-FE-09 (where `SearchBox` is). The homepage section types the renderer maps are in the backend plan's P3-BE-06 note. |
 | 2026-12-15 | Notes from P3-BE-02 on P3-FE-02 (the tile fields; only the NEW badge until Phase 7), P3-FE-07 (the `sort` values and `sort=trending`) and P3-FE-12 (the page fields; game FAQs in Phase 4). The website's game test fixtures gained the new page fields. |
 | 2026-12-15 | Note from P3-BE-03 on P3-FE-06: the category page, tag pills and sidebar group read `GET /v1/categories/{slug}`, `GET /v1/tags?category=` and `GET /v1/categories`; category FAQs come with Phase 4. |
+| 2026-12-15 | Note from P3-BE-04 on P3-FE-09: the results page and suggestions read `GET /v1/search` and `/v1/search/suggestions`; the shared length limit is `SEARCH_QUERY_MAX_LENGTH`. |

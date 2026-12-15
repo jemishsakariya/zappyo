@@ -210,15 +210,26 @@ async function findRelated(database: DatabaseClient, slug: string, limit: number
     SELECT id FROM scored WHERE score > 0
     ORDER BY score DESC, sort_order ASC, published_at DESC, id DESC
     LIMIT ${limit}`);
-  if (ranked.length === 0) {
+  return findSummariesByIds(
+    database,
+    ranked.map((row) => row.id),
+  );
+}
+
+/**
+ * The tile rows of these games, in the order given. The ids come from a ranking query that already applied
+ * the public rule; the rule is checked again here, so a game that stopped being public in between is left out.
+ */
+async function findSummariesByIds(database: DatabaseClient, ids: readonly string[]) {
+  if (ids.length === 0) {
     return [];
   }
   const rows = await database.game.findMany({
-    where: { id: { in: ranked.map((row) => row.id) } },
+    where: { AND: [{ id: { in: [...ids] } }, PUBLIC_GAME_WHERE] },
     select: { id: true, ...SUMMARY_SELECT },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return ranked.flatMap(({ id }) => {
+  return ids.flatMap((id) => {
     const row = byId.get(id);
     return row === undefined ? [] : [row];
   });
@@ -240,6 +251,11 @@ export interface PublicGamesRepository {
    * is `toGamePlay`'s to say.
    */
   findPublishedBySlug(database: DatabaseClient, slug: string): Promise<PublicGameRow | null>;
+  /** The tile rows of these public games, in the order given; a game that is not public is left out. */
+  findSummariesByIds(
+    database: DatabaseClient,
+    ids: readonly string[],
+  ): Promise<PublicGameSummaryRow[]>;
   /** Up to `limit` public games related to this one, best first. */
   findRelated(
     database: DatabaseClient,
@@ -249,5 +265,5 @@ export interface PublicGamesRepository {
 }
 
 export function createPublicGamesRepository(): PublicGamesRepository {
-  return { findPage, findPublishedBySlug, findRelated };
+  return { findPage, findPublishedBySlug, findSummariesByIds, findRelated };
 }

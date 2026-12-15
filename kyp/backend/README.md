@@ -19,7 +19,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > current; P3-BE-02 the public game list, page, related games and `…/play`
 > ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)); P3-BE-03 the public
 > categories and tags, whose counts leave out disabled games
-> ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)) (2026-12-15).
+> ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)); P3-BE-04 search and
+> suggestions ([BE-0015](./decisions/BE-0015-search-query-rules.md)) (2026-12-15).
 
 ## What the backend is
 

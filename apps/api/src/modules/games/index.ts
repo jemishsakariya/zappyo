@@ -19,7 +19,7 @@ import { registerGamesRoutes } from './games.admin-routes.js';
 import { registerGamesInternalRoutes } from './games.internal-routes.js';
 import { createPublicGamesRepository } from './games.public-repository.js';
 import { registerPublicGamesRoutes } from './games.routes.js';
-import { createPublicGamesService } from './games.public-service.js';
+import { createPublicGamesService, type PublicGamesService } from './games.public-service.js';
 import { createGamesRepository } from './games.repository.js';
 import { createGamesService } from './games.service.js';
 
@@ -42,7 +42,12 @@ export interface GamesModuleDependencies {
   externalFetch?: ExternalCheckOptions['fetch'];
 }
 
-export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencies): void {
+/** What other modules may use: the public game reads (search turns its ranked ids into tiles with it). */
+export interface GamesModule {
+  publicGames: PublicGamesService;
+}
+
+export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencies): GamesModule {
   const { internalSecret, readTrustedDomains, webOrigin, externalFetch, ...serviceDependencies } =
     dependencies;
   const repository = createGamesRepository();
@@ -65,12 +70,12 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
   });
   registerGamesRoutes(app, { service, externalSource, bulk });
   registerGamesInternalRoutes(app, { service, externalSource, internalSecret });
-  registerPublicGamesRoutes(app, {
-    service: createPublicGamesService({
-      database: dependencies.database,
-      publicUrls: dependencies.publicUrls,
-      clock: dependencies.clock,
-      repository: createPublicGamesRepository(),
-    }),
+  const publicGames = createPublicGamesService({
+    database: dependencies.database,
+    publicUrls: dependencies.publicUrls,
+    clock: dependencies.clock,
+    repository: createPublicGamesRepository(),
   });
+  registerPublicGamesRoutes(app, { service: publicGames });
+  return { publicGames };
 }

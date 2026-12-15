@@ -14,7 +14,8 @@ this file is the map and must list every route.
 > (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
 > delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
 > order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
-> Phase 3, the four public `games` rows (P3-BE-02) and the public `categories` and `tags` rows (P3-BE-03).
+> Phase 3, the four public `games` rows (P3-BE-02), the public `categories` and `tags` rows (P3-BE-03) and the
+> two `search` rows (P3-BE-04).
 > Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
@@ -257,8 +258,8 @@ unknown key is a `400`.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/search` | public (rate limited) | Search published games by `q`. Paginated. | 3 |
-| GET | `/v1/search/suggestions` | public (rate limited) | Up to 8 quick matches while typing. | 3 |
+| GET | `/v1/search` | public (rate limited, `search`) | Public games matching `q` (trimmed, at most 100 characters; words, "phrases", `or`, `-excluded`), best match first: text rank, then popularity, then the Popular order. Paginated game tiles (`listOf`). A missing or blank `q` gives an empty page; a longer one or control characters `400` ([BE-0015](./decisions/BE-0015-search-query-rules.md)). `Cache-Control: public, max-age=60`. | 3 |
+| GET | `/v1/search/suggestions` | public (rate limited, `search`) | Up to 8 game tiles whose title is close to `q` (a prefix or one typo still matches), closest first; none for fewer than 2 characters. `Cache-Control: public, max-age=60`. | 3 |
 
 ## player-auth
 

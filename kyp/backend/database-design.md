@@ -291,8 +291,11 @@ Details and formulas: [analytics.md](./analytics.md).
   configuration: title (weight A), tag and category names (weight B), short description (weight C), long
   description with its HTML tags removed (weight D). The app never writes it.
 - A GIN index on `search_vector` serves `GET /v1/search`.
-- The query uses `websearch_to_tsquery` and ranks with `ts_rank_cd`, then by `popularity_score`.
-- Suggestions (search-as-you-type) use a trigram index (`pg_trgm`) on `title` for prefix and typo tolerance.
+- The query uses `websearch_to_tsquery` and ranks with `ts_rank_cd`, then by `popularity_score` (built in
+  P3-BE-04, [BE-0015](./decisions/BE-0015-search-query-rules.md)).
+- Suggestions (search-as-you-type) use a trigram index (`pg_trgm`) on `title` for prefix and typo tolerance:
+  `q <% title` with `pg_trgm.word_similarity_threshold` set to 0.4 for that transaction only (the default,
+  0.6, misses one wrong letter in a short word).
 - Tag and category names live in other tables, so `games.search_keywords` holds them (sorted, joined with
   spaces) for the generated column. **Decided in P3-BE-01: database triggers keep it current**, not the
   services, so every path that changes them is covered (the game editor, bulk "Set category", merges,
