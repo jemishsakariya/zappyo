@@ -191,7 +191,7 @@ to build next. Code and `kyp` must always tell the same story.
 > step is built. The website has its catalogue services and formatting helpers (P3-FE-01), its game
 > tiles, cards and grids (P3-FE-02), its section components (P3-FE-03), the homepage (P3-FE-04), the
 > list page template (P3-FE-05), the category pages (P3-FE-06) and the all, new, popular and trending
-> lists (P3-FE-07) and the tag and collection pages (P3-FE-08).
+> lists (P3-FE-07), the tag and collection pages (P3-FE-08) and search (P3-FE-09).
 
 ---
 

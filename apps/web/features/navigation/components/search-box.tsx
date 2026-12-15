@@ -3,6 +3,8 @@
 import { Search } from 'lucide-react';
 import { useRef, useState, type JSX } from 'react';
 
+import { SEARCH_QUERY_MAX_LENGTH } from '@zappyo/validation';
+
 import { routes } from '@/lib/routes';
 
 /**
@@ -12,10 +14,15 @@ import { routes } from '@/lib/routes';
 type SearchBoxProps = {
   /** Names the search landmark; a page with a second search box gives it its own name. */
   readonly label?: string;
+  /** The text the box starts with: the search page fills in its query. */
+  readonly initialText?: string;
 };
 
-export function SearchBox({ label = 'Site search' }: SearchBoxProps): JSX.Element {
-  const [text, setText] = useState('');
+export function SearchBox({
+  label = 'Site search',
+  initialText = '',
+}: SearchBoxProps): JSX.Element {
+  const [text, setText] = useState(initialText);
   const input = useRef<HTMLInputElement>(null);
 
   return (
@@ -38,6 +45,7 @@ export function SearchBox({ label = 'Site search' }: SearchBoxProps): JSX.Elemen
         aria-label="Search games"
         placeholder="Search games"
         enterKeyHint="search"
+        maxLength={SEARCH_QUERY_MAX_LENGTH}
         autoComplete="off"
         className="h-full min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-mute focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
       />

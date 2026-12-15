@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-08 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-09 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -284,7 +284,7 @@ owner's prototype.
 
 ### Search
 
-- [ ] **P3-FE-09 — Search**
+- [x] **P3-FE-09 — Search**
   - **Do:** Finish `SearchBox` (real `<form role="search">`, Clear button, keeps the current query on the
     results page). Build `/search?q=`: dynamic, `noindex`, results grid, count line, empty state text from
     the prototype, pagination. Validate and trim the query; an empty query redirects home.
@@ -303,6 +303,21 @@ owner's prototype.
     (100) from `@zappyo/validation` for the box and the page; the API refuses longer text and control
     characters with `400`, so trim and check before calling. Visitors may type "phrases", `or` and `-word`
     ([BE-0015](../../backend/decisions/BE-0015-search-query-rules.md)).
+  - **Plan change (P3-FE-09, 2026-12-15):** `SearchBox` stays in `features/navigation/` (the header owns
+    it); `features/search/` holds the results page's texts. The header box is in the shared layout, which
+    cannot read the query without making every page dynamic, so the results page draws a second box,
+    "Search again", filled with the query (the header box starts empty). It is a plain `GET` form, so it
+    works before or without JavaScript. Search-as-you-type suggestions are optional and left out for now.
+  - **Built (2026-12-15):** `app/(catalog)/search/page.tsx` on `ListPage` (hue 275, "{n} games found.",
+    `noindex`, an empty or blank query redirects home, `cleanSearchText` before the API); `SearchBox` takes
+    `initialText` and `maxLength` 100; `features/search/lib/search-texts.ts`.
+  - **Tests (passed):** Vitest `search/page.test.tsx` (4: trimmed text, count, filled box and page links;
+    empty state; blank query goes home without asking the API; `noindex`), `search-texts.test.ts` (1),
+    `search-box.test.tsx` (+1: starting text, length limit), with the existing `cleanSearchText` tests (trim,
+    control characters, 100 characters). Playwright `search.spec.ts` (5, Desktop Chromium): the header search
+    finds the two published games, not the draft, and the results page keeps the text; an unknown word shows
+    "No games match that search"; the form works with JavaScript off; markup in the query is shown as text;
+    the page is `noindex` and a blank search goes home.
 
 ### Visitor features
 
@@ -540,3 +555,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-07 done:** `/games`, `/new-games`, `/popular-games` and `/trending-games` on one fixed-list page, with their own texts and hues for `/games` and `/trending-games`. |
 | 2026-12-15 | **P3-FE-04 and P3-FE-06 done:** CI drew the category screenshots and passed the homepage and shell ones. |
 | 2026-12-15 | **P3-FE-08 done:** tag and collection pages, with fixed banner hues and the collection's description below its games. |
+| 2026-12-15 | **P3-FE-09 done:** the search results page, with a "Search again" box that keeps the query; the header box gains the length limit. |

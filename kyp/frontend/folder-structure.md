@@ -69,12 +69,12 @@ apps/web/
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
-│   ├── search/                   Search box and search results
+│   ├── search/                   The results page's texts (hue, count line); the box is `SearchBox` in navigation/
 │   ├── favorites/                Favorites store, heart button, favorites page
 │   ├── recently-played/          Recently played store, continue-playing strip
 │   ├── account/                  Login, register, account pages, session hook
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
-│   │                             Logo, SearchBox, Sidebar (+ nav, drawer, state, before-paint script),
+│   │                             Logo, SearchBox (also on /search, filled in), Sidebar (+ nav, drawer, state, before-paint script),
 │   │                             SidebarCategories (the "Categories" group, P3-FE-06), SiteFooter; lib:
 │   │                             menus (DEFAULT_NAVIGATION until Phase 4), sidebar storage, brand from
 │   │                             settings, sidebar-categories.ts (the top-level categories, loaded in the layout)
@@ -128,6 +128,7 @@ apps/web/
 │   ├── category.spec.ts          The category page on categories and 29 games of its own (P3-FE-06)
 │   ├── lists.spec.ts             /games, /new-games, /popular-games, /trending-games walked page by page
 │   ├── tag-collection.spec.ts    Tag and collection pages (P3-FE-08)
+│   ├── search.spec.ts            Search from the header, with and without JavaScript (P3-FE-09)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);

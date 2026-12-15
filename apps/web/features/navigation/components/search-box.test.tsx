@@ -30,4 +30,12 @@ describe('SearchBox', () => {
     expect(document.activeElement).toBe(input);
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
   });
+
+  it('starts with the given text and keeps to the API’s length limit', () => {
+    render(<SearchBox label="Search again" initialText="neon" />);
+    const input = screen.getByRole('searchbox', { name: 'Search games' });
+    expect(input).toHaveProperty('value', 'neon');
+    expect(input.getAttribute('maxlength')).toBe('100');
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDefined();
+  });
 });

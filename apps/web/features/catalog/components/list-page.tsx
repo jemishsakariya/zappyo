@@ -31,7 +31,7 @@ export type ListPageProps = {
   hue: number | null;
   /** The sort switch; left out on lists with one order (collections, favorites, recently played). */
   sort?: { current: GameSort; hrefForSort: (sort: GameSort) => string } | undefined;
-  /** Drawn under the banner: the category's tag pills. */
+  /** Drawn under the banner: the category's tag pills, or the search page's search box. */
   pills?: ReactNode;
   games: readonly PublicGameSummary[];
   /** Page links; a page beyond the last is a 404. Left out on lists that are not paged. */
