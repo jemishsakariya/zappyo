@@ -95,6 +95,9 @@ function tokenFromEmail(testApp: TestApp, index = 0): string {
   if (email === undefined) {
     throw new Error('No email was queued.');
   }
+  if (email.template !== 'admin-invite' && email.template !== 'admin-password-reset') {
+    throw new Error(`Unexpected email: ${email.template}`);
+  }
   const link =
     email.template === 'admin-invite' ? email.variables.inviteUrl : email.variables.resetUrl;
   return new URL(link).searchParams.get('token') ?? '';

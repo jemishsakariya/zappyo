@@ -378,7 +378,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
 
 ### Players
 
-- [ ] **P3-BE-09 — Player authentication**
+- [x] **P3-BE-09 — Player authentication**
   - **Do:** Register (only when the `registration` setting is on), verify email, login, logout, session,
     forgot and reset password, change password. `__Host-zappyo_session` cookie, `playerSession` plugin,
     CSRF, rate limits. Email templates: verification, password reset. Add the `registration` settings group.
@@ -389,6 +389,34 @@ carry the fields the website needs, so nothing changes for the frontend later.
     revealing it exists; verification token single-use and expiring; login, logout, expiry; reset ends
     sessions; a player cookie on an admin route is `401`; an admin cookie on a player route is ignored; rate
     limits.
+  - **Built (2026-12-15):** decision [BE-0020](../decisions/BE-0020-player-account-rules.md). Contracts in
+    `packages/validation/src/player-auth/` (and `PlayerNewPasswordSchema`, 8–128 characters, not common;
+    error code `REGISTRATION_CLOSED`; the `registration` settings group with `isOpen`, off by default, and
+    `registrationOpen` in the public settings; three email templates). `common/auth/player-session.ts`: the
+    player guard with `config.player` (`'required'` or `'optional'`), `no-store` on those routes, startup
+    checks (`/v1/me/` must be `'required'`; no admin route reads it); `playerSessionCookie`; the CSRF hook
+    checks the player session's token. `modules/player-auth/`: sessions (30 days idle, 90 absolute, Redis
+    copy), register (one answer for every email; a used email gets an "account exists" email), confirm,
+    resend, login (one answer; per address and per email), session, logout, log out everywhere, forgot,
+    reset (confirms the email, ends every session), change (renews the token). Routes added beyond the plan:
+    `POST /v1/auth/verify-email/resend` and `POST /v1/auth/logout-everywhere` (section 11 promises "log out
+    everywhere"). The worker renders `player-verify-email`, `player-password-reset` and
+    `player-account-exists`. Real delivery still waits for the Gmail app password (Blocked items).
+  - **Tests (2026-12-15):** integration — `player-auth.routes.integration.test.ts` 27: registration off is
+    `403 REGISTRATION_CLOSED` with no row and no email; a new email gets an unconfirmed account and a 24-hour
+    link to the website, no cookie; a used email gets the same answer, no second account and the "account
+    exists" email; weak passwords, bad email and blank name refused; another origin refused; the link
+    confirms once, then `400 INVALID_TOKEN`; an expired link refused; resend replaces the old link and
+    updates an open session at once; login sets the `__Host-` cookie (HttpOnly, Secure, Lax, 90 days) and the
+    session read matches; one answer for unknown, wrong and disabled; unconfirmed may log in; nulls for a
+    visitor; logout needs the CSRF token, ends the session and clears the cookie; a new login replaces the
+    old session; 30-day idle and 90-day absolute expiry; log out everywhere; forgot answers the same and
+    emails only an active account; reset once, confirms the email and ends sessions; expired reset refused;
+    change needs the current password, ends other sessions and renews the token; a player cookie on an admin
+    route is `401`; an admin cookie on a player route is ignored; login limited per email from many
+    addresses, registration per address, reset emails per email. Unit — `player-session.test.ts` (the
+    startup checks, `401` before the handler), worker `templates.test.ts` (the three emails), validation
+    (player passwords, player contracts, the email payloads).
 
 - [ ] **P3-BE-10 — Favorites**
   - **Do:** List, add, remove, and a sync endpoint that merges the browser's list once after login.
@@ -497,3 +525,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-06 built: homepage sections ([BE-0017](../decisions/BE-0017-homepage-section-rules.md): a settings schema per type, automatic rules until Phase 7, a typed public answer, sections with nothing to show left out, a fixed query budget; `GET /v1/admin/homepage/section-types` added; the seed creates the prototype layout on an empty homepage). |
 | 2026-12-15 | P3-BE-07 built: the website cache refresh ([BE-0018](../decisions/BE-0018-cache-refresh-rules.md): game tags from before-and-after facts, one `*.cache-tags.ts` per module, one job per bulk action or scheduled run, a refresh that never fails the request; tag names shared through `@zappyo/validation`; the worker's website client). |
 | 2026-12-15 | P3-BE-08 built: Redis caching of the homepage, the category tree, the first page of each unfiltered list and the suggestions ([BE-0019](../decisions/BE-0019-cached-public-reads.md): measured first; version-counter groups in `createCache`; cleared through the cache invalidator by the website's tags; suggestions now cleared on game changes too). |
+| 2026-12-15 | P3-BE-09 built: player accounts ([BE-0020](../decisions/BE-0020-player-account-rules.md): one answer for every email, unconfirmed accounts may log in, `config.player` on each route with startup checks, player CSRF; resend and log-out-everywhere routes added). |

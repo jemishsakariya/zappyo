@@ -90,7 +90,7 @@ inside a route.
 |---|---|---|
 | `ValidationError` | 400 | `VALIDATION_ERROR` |
 | `UnauthenticatedError` | 401 | `UNAUTHENTICATED`, `TOTP_REQUIRED`, `INVALID_CREDENTIALS` |
-| `ForbiddenError` | 403 | `FORBIDDEN`, `CSRF_FAILED` |
+| `ForbiddenError` | 403 | `FORBIDDEN`, `CSRF_FAILED`, `REGISTRATION_CLOSED` |
 | `NotFoundError` | 404 | `GAME_NOT_FOUND`, `CATEGORY_NOT_FOUND` |
 | `ConflictError` | 409 | `SLUG_TAKEN`, `STALE_UPDATE`, `INVALID_STATE_TRANSITION`, `ALREADY_EXISTS`, `ROLE_IN_USE` |
 | `PayloadTooLargeError` | 413 | `UPLOAD_TOO_LARGE` |

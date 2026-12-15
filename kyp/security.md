@@ -80,7 +80,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | Cross-site request forgery (CSRF) | Exact `Origin` check and a CSRF token on every state-changing request. `SameSite` cookies help against other sites but are **not** counted on, because game hosts are the same site |
 | SQL injection | Prisma parameterised queries only; no string-built SQL |
 | Brute-force login, credential stuffing | Rate limits per IP and per account, growing delays, lockout with notification |
-| Form spam (contact, submission, report) | Rate limits, bot protection (Cloudflare Turnstile or equivalent), email verification for submissions |
+| Form spam (contact, submission, report, player registration) | Rate limits, bot protection (Cloudflare Turnstile or equivalent, from Phase 6; registration has rate limits per address and per email until then), email verification for submissions |
 | Scraping and denial of service | Cloudflare in front of every domain; rate limits; pagination with a maximum page size; request timeouts |
 | Draft or hidden content leaks | Public endpoints return published data only and answer `404` for everything else |
 | Data leaks through error messages | One error handler; public responses never include stack traces, SQL or paths |
@@ -136,6 +136,8 @@ never a global setting.
 - Session id in an HTTP-only, Secure, SameSite=Lax, host-only cookie. The server stores the session; the
   cookie holds only a random id.
 - Separate cookies, tables and sites for admins and players.
+- Sign-up, login and forgot-password never tell whether an email has an account
+  ([BE-0020](./backend/decisions/BE-0020-player-account-rules.md)).
 - Optional TOTP for admins, with recovery codes: off by default, turned on and off on My account
   ([0019](./decisions/0019-optional-admin-two-factor.md)).
 - Details: [backend/auth-and-permissions.md](./backend/auth-and-permissions.md).

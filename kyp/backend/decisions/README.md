@@ -31,6 +31,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0017](./BE-0017-homepage-section-rules.md) | Homepage sections have one settings schema per type, automatic rules until Phase 7, a public answer typed by section, skip what has nothing to show, and build the page in a fixed number of queries | Accepted |
 | [BE-0018](./BE-0018-cache-refresh-rules.md) | Website cache refresh: game tags from before-and-after facts, one shared tag list, one job per bulk action, and a refresh that never fails the request | Accepted |
 | [BE-0019](./BE-0019-cached-public-reads.md) | Cached public reads: the homepage, the category tree, the first page of each list and the suggestions, measured first, in version-counter groups cleared by the website's tags | Accepted |
+| [BE-0020](./BE-0020-player-account-rules.md) | Player accounts: one answer for every email at register, login and forgot; unconfirmed accounts may log in; `config.player` on each route with startup checks; player CSRF; no bot check until Phase 6 | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

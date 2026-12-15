@@ -24,7 +24,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > ([BE-0016](./decisions/BE-0016-collection-rules.md)); P3-BE-06 homepage sections
 > ([BE-0017](./decisions/BE-0017-homepage-section-rules.md)); P3-BE-07 the website cache refresh after every
 > public change ([BE-0018](./decisions/BE-0018-cache-refresh-rules.md)); P3-BE-08 the Redis cache of the hot
-> public reads ([BE-0019](./decisions/BE-0019-cached-public-reads.md)) (2026-12-15).
+> public reads ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-09 player accounts
+> ([BE-0020](./decisions/BE-0020-player-account-rules.md)) (2026-12-15).
 
 ## What the backend is
 

@@ -11,3 +11,9 @@ export {
   type CreatedAdminSession,
 } from './admin-sessions.js';
 export { createReadyGame, type CreateReadyGameOptions, type CreatedReadyGame } from './games.js';
+export {
+  createPlayerUser,
+  TEST_PLAYER_PASSWORD,
+  type CreatePlayerUserOptions,
+  type CreatedPlayerUser,
+} from './player-users.js';

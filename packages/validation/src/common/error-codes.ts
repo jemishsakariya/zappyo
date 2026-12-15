@@ -14,6 +14,8 @@ export const ERROR_CODES = [
   // 403
   'FORBIDDEN',
   'CSRF_FAILED',
+  /** Player registration is turned off in settings (group `registration`). */
+  'REGISTRATION_CLOSED',
   // 404
   'NOT_FOUND',
   'ROUTE_NOT_FOUND',

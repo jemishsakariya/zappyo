@@ -6,7 +6,12 @@
 import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
-import { GamesSettingsSchema, queuePrefixOf, UploadsSettingsSchema } from '@zappyo/validation';
+import {
+  GamesSettingsSchema,
+  queuePrefixOf,
+  RegistrationSettingsSchema,
+  UploadsSettingsSchema,
+} from '@zappyo/validation';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
@@ -17,7 +22,8 @@ import type { Logger } from 'pino';
 
 import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
-import { adminSessionCookie } from './common/auth/session-cookie.js';
+import { registerPlayerGuard } from './common/auth/player-session.js';
+import { adminSessionCookie, playerSessionCookie } from './common/auth/session-cookie.js';
 import { createCache } from './common/cache/cache.js';
 import { cachedReadGroupsFor } from './common/cache/cached-reads.js';
 import { createCacheInvalidator } from './common/cache/cache-invalidator.js';
@@ -53,6 +59,7 @@ import { gameBuildsModule } from './modules/game-builds/index.js';
 import { healthModule } from './modules/health/index.js';
 import { homepageModule } from './modules/homepage/index.js';
 import { mediaModule } from './modules/media/index.js';
+import { createPlayerAuthModule } from './modules/player-auth/index.js';
 import { searchModule } from './modules/search/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { tagsModule } from './modules/tags/index.js';
@@ -176,7 +183,24 @@ export async function buildApp({
     rateLimiter,
     adminOrigin: config.sites.adminOrigin,
   });
+  const playerCookie = playerSessionCookie(config.cookies.webSecure);
+  const playerAuth = createPlayerAuthModule({
+    database,
+    redis,
+    redisKeys,
+    logger,
+    clock,
+    cookie: playerCookie,
+    emailOutbox: outbox,
+    rateLimiter,
+    webOrigin: config.sites.webOrigin,
+    // `settings` is created below; this runs only when someone registers.
+    readRegistrationOpen: async () =>
+      RegistrationSettingsSchema.parse((await settings.getGroup('registration')).values).isOpen,
+  });
   registerAdminGuard(app, { authenticator: adminAuth.sessions, cookie: adminCookie });
+  registerPlayerGuard(app, { authenticator: playerAuth.sessions, cookie: playerCookie });
+  // After both guards: it checks the CSRF token of the session they put on the request.
   registerCsrfProtection(app, config.sites);
 
   healthModule(app, { database, redis, storage: fileStorage });
@@ -192,6 +216,7 @@ export async function buildApp({
     clock,
   });
   adminAuth.registerRoutes(app);
+  playerAuth.registerRoutes(app);
   adminUsersModule(app, {
     database,
     sessions: adminAuth.sessions,

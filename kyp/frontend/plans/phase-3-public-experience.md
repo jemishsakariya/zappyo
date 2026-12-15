@@ -282,6 +282,14 @@ owner's prototype.
   - **Tests:** component — validation messages; submit disabled while sending. Playwright — register, log
     in, wrong password message, log out; `/account` redirects to login when logged out; with registration
     off, the pages are 404 and the button is absent; `next` with an external URL is ignored.
+  - **Note from P3-BE-09 (2026-12-15):** the API is built ([BE-0020](../../backend/decisions/BE-0020-player-account-rules.md)).
+    Also build `/verify-email`, `/forgot-password` and `/reset-password`: the emails link to them. Register
+    answers `202` with one message for every email (show it, do not log in); login answers the player and
+    the CSRF token and sets the cookie; `GET /v1/auth/session` gives `{ player, csrfToken }` or nulls;
+    unconfirmed players may log in (`isEmailVerified` false: show a "confirm your email" notice with
+    `POST /v1/auth/verify-email/resend`); `registrationOpen` comes from `GET /v1/settings`. The API still
+    lets existing players log in while registration is closed; whether `/login` stays reachable then is this
+    step's choice.
 
 - [ ] **P3-FE-16 — Sync favorites, history and progress on login**
   - **Do:** On first login, merge the device favorites and recently played into the account through the
@@ -374,3 +382,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-04 on P3-FE-09: the results page and suggestions read `GET /v1/search` and `/v1/search/suggestions`; the shared length limit is `SEARCH_QUERY_MAX_LENGTH`. |
 | 2026-12-15 | Note from P3-BE-05 on P3-FE-08: the collection page reads `GET /v1/collections/{slug}` (the collection and one page of its game tiles in one answer). |
 | 2026-12-15 | Note from P3-BE-06 on P3-FE-04: the homepage reads `GET /v1/homepage` (a union on `type`; empty sections already left out). |
+| 2026-12-15 | Note from P3-BE-09 on P3-FE-15: the player auth API, the three pages the emails link to, and `registrationOpen` in the public settings. |

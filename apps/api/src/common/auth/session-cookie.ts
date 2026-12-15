@@ -15,6 +15,11 @@ export function adminSessionCookie(secure: boolean): SessionCookie {
   return { name: secure ? '__Host-zappyo_admin' : 'zappyo_admin', secure };
 }
 
+/** The player session cookie, on the public website only (auth-and-permissions.md section 1). */
+export function playerSessionCookie(secure: boolean): SessionCookie {
+  return { name: secure ? '__Host-zappyo_session' : 'zappyo_session', secure };
+}
+
 /** Session tokens are 32 random bytes in base64url: exactly 43 characters. */
 const TOKEN_PATTERN = /^[\w-]{43}$/;
 

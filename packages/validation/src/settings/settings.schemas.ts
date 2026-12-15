@@ -142,12 +142,21 @@ export const GamesSettingsSchema = z.strictObject({
   inactiveBuildMinAgeDays: z.number().int().min(0).max(365),
 });
 
+/**
+ * Player accounts (kyp/backend/auth-and-permissions.md section 11). Off by default: the website then hides
+ * Log in, and `POST /v1/auth/register` is refused. Players who already have an account can still sign in.
+ */
+export const RegistrationSettingsSchema = z.strictObject({
+  isOpen: z.boolean(),
+});
+
 export const SETTINGS_GROUPS = {
   general: GeneralSettingsSchema,
   branding: BrandingSettingsSchema,
   maintenance: MaintenanceSettingsSchema,
   uploads: UploadsSettingsSchema,
   games: GamesSettingsSchema,
+  registration: RegistrationSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -157,6 +166,7 @@ export const SETTINGS_GROUP_KEYS = [
   'maintenance',
   'uploads',
   'games',
+  'registration',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
@@ -165,6 +175,7 @@ export type BrandingSettings = z.infer<typeof BrandingSettingsSchema>;
 export type MaintenanceSettings = z.infer<typeof MaintenanceSettingsSchema>;
 export type UploadsSettings = z.infer<typeof UploadsSettingsSchema>;
 export type GamesSettings = z.infer<typeof GamesSettingsSchema>;
+export type RegistrationSettings = z.infer<typeof RegistrationSettingsSchema>;
 export type SettingsValues<Group extends SettingsGroupKey> = z.infer<
   (typeof SETTINGS_GROUPS)[Group]
 >;
@@ -217,6 +228,7 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
   },
   // Admins add the domains of the sites whose games they may embed (game-pipeline.md section 12).
   games: { trustedExternalDomains: [], keptInactiveBuilds: 5, inactiveBuildMinAgeDays: 7 },
+  registration: { isOpen: false },
 };
 
 /**
@@ -230,6 +242,7 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   maintenance: [],
   uploads: [],
   games: [],
+  registration: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────
@@ -286,6 +299,11 @@ export const PublicSettingsSchema = z.object({
    * answer saved before this field existed (the website's data cache) reads as none: no external frames.
    */
   trustedExternalDomains: z.array(z.string()).default([]),
+  /**
+   * Whether visitors may create player accounts (settings group `registration`): the website shows Log in and
+   * the account pages only when it is on. An answer saved before this field existed reads as off.
+   */
+  registrationOpen: z.boolean().default(false),
 });
 
 export type PublicSettings = z.infer<typeof PublicSettingsSchema>;

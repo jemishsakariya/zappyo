@@ -20,6 +20,7 @@ import {
   GamesSettingsSchema,
   MaintenanceSettingsSchema,
   PublicSettingsSchema,
+  RegistrationSettingsSchema,
   type PublicSettings,
   type SaveSettingsBody,
   type SettingsGroup,
@@ -198,6 +199,7 @@ export function createSettingsService({
     const branding = BrandingSettingsSchema.parse(read('branding'));
     const maintenance = MaintenanceSettingsSchema.parse(read('maintenance'));
     const games = GamesSettingsSchema.parse(read('games'));
+    const registration = RegistrationSettingsSchema.parse(read('registration'));
     const mediaUrl = (key: string | null): string | null =>
       key === null ? null : publicUrls.media(key);
     return {
@@ -215,6 +217,7 @@ export function createSettingsService({
         retryAfterSeconds: maintenance.retryAfterSeconds,
       },
       trustedExternalDomains: games.trustedExternalDomains,
+      registrationOpen: registration.isOpen,
     };
   }
 

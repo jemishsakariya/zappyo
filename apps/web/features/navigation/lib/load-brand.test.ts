@@ -20,6 +20,7 @@ describe('loadBrand', () => {
       },
       maintenance: { isEnabled: false, message: '', retryAfterSeconds: 0 },
       trustedExternalDomains: [],
+      registrationOpen: false,
     });
     expect(await loadBrand()).toEqual({
       siteName: 'Zappyo Games',

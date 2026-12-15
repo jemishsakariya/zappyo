@@ -99,9 +99,14 @@ pages), so a missed refresh heals itself.
 | `/login` | Static shell + form island | — | No | 3 |
 | `/register` | Static shell + form island | — | No | 3 |
 | `/account` | Dynamic, needs a player session | Player profile and preferences | No | 3 |
+| `/verify-email` | Static shell + island | The `token` from the emailed link, sent to `POST /v1/auth/verify-email` | No | 3 |
+| `/forgot-password` | Static shell + form island | — | No | 3 |
+| `/reset-password` | Static shell + form island | The `token` from the emailed link | No | 3 |
 
-`/login`, `/register` and `/account` exist only when player registration is turned on in settings.
-Otherwise they return 404 and the "Log in" button is hidden.
+`/login`, `/register` and `/account` exist only when player registration is turned on in settings
+(`registrationOpen` in `GET /v1/settings`). Otherwise they return 404 and the "Log in" button is hidden.
+The emailed links point to `/verify-email?token=…` and `/reset-password?token=…`; the "account exists" email
+links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020-player-account-rules.md)).
 
 ### Content
 

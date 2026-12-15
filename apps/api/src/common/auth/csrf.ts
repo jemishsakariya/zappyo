@@ -4,10 +4,12 @@
  *
  * 1. The `Origin` header must be exactly our site's origin: the admin origin for `/v1/admin/…`, the website
  *    origin for every other route. A missing origin, another site or a game host is refused.
- * 2. When the request has a session, the `X-CSRF-Token` header must match the session's token. Public
- *    routes (login, forgot and reset password) have no session to protect and rely on the origin check.
+ * 2. When the request has a session, the `X-CSRF-Token` header must match the session's token: the admin
+ *    session on admin routes, the player session on the routes that read it (`config.player`). Public routes
+ *    (login, register, forgot and reset password) have no session to protect and rely on the origin check.
  *
- * Runs after the admin guard, which puts the session on the request. Failures are `403 CSRF_FAILED`.
+ * Runs after the admin and player guards, which put the sessions on the request. Failures are
+ * `403 CSRF_FAILED`.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
@@ -56,7 +58,7 @@ export function registerCsrfProtection(
     if (request.headers.origin !== (isAdmin ? adminOrigin : webOrigin)) {
       refuse();
     }
-    const session = isAdmin ? request.adminSession : null;
+    const session = isAdmin ? request.adminSession : request.playerSession;
     if (session === null || request.routeOptions.config.permission === 'public') {
       return;
     }

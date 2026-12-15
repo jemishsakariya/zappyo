@@ -276,6 +276,7 @@ describe('public settings', () => {
         },
         maintenance: SETTINGS_DEFAULTS.maintenance,
         trustedExternalDomains: [],
+        registrationOpen: false,
       },
     });
     expect(settings.branding.logoUrl).toContain('assets.zappyo.test');
@@ -297,6 +298,22 @@ describe('public settings', () => {
     const { settings } = await publicSettings(testApp);
 
     expect(settings.trustedExternalDomains).toEqual(['gamezop.com', 'example.org']);
+    await testApp.close();
+  });
+
+  it('shows whether new player accounts can be created, for the website to show the form', async () => {
+    const testApp = await settingsApp();
+    const actor = await settingsAdmin();
+    const registration = await readGroup(testApp, actor, 'registration');
+    expect(registration.values).toEqual({ isOpen: false });
+    await save(testApp, actor, 'registration', {
+      values: { isOpen: true },
+      updatedAt: registration.updatedAt,
+    });
+
+    const { settings } = await publicSettings(testApp);
+
+    expect(settings.registrationOpen).toBe(true);
     await testApp.close();
   });
 

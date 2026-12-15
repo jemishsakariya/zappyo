@@ -4,10 +4,12 @@ How people log in, how sessions work, and how the API decides who may do what. W
 ([decision 0007](../decisions/0007-self-built-session-auth.md)). Cross-cutting rules are in
 [../security.md](../security.md) and [../api-design.md](../api-design.md).
 
-> **Status:** being built in Phase 1 (admins); players in Phase 3. Built so far: admin login, sessions (Postgres
+> **Status:** admins built in Phase 1; players being built in Phase 3. Built so far: admin login, sessions (Postgres
 > with a Redis copy), the session cookie, logout, my sessions, optional two-factor (on, off, status) and recovery codes, account
 > lockout, and the admin route guard with its startup check
-> (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`).
+> (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`); player register, email confirmation,
+> login, logout, sessions, forgotten, reset and changed passwords, and the player guard (P3-BE-09,
+> `apps/api/src/modules/player-auth/`, `apps/api/src/common/auth/player-session.ts`).
 
 ## 1. Two kinds of account, fully separate
 
@@ -366,6 +368,26 @@ differences:
 | Anonymous visitors | No account and no session. Favorites and recently played stay in the browser. On login the browser lists are merged into the account once. |
 | Account deletion | The player can delete their account. Favorites, history, progress and ratings tied to it are removed. |
 | Games | A game never receives the session token or any player identity. SDK calls such as save-progress go game → host page (`postMessage`) → API. |
+
+How it is built (P3-BE-09, [BE-0020](./decisions/BE-0020-player-account-rules.md)):
+
+- **Register** answers the same for a new and a used email; a used email gets an "account exists" email
+  with links to log in and reset the password. A new account starts unconfirmed with a 24-hour confirmation
+  link (`/verify-email?token=…` on the website). Registering does not log in. Closed (`403
+  REGISTRATION_CLOSED`) while the `registration` setting is off.
+- **Unconfirmed accounts may log in**; the session's `isEmailVerified` tells the features that need a
+  confirmed email. `POST /v1/auth/verify-email/resend` sends a new link. A password reset confirms the email.
+- **Login** gives one answer for every failure and always runs the hash; limited per address and per email.
+  No lockout: the per-email limit plays that part. A new login ends the browser's previous session.
+- **Sessions** as in section 3, in `player_sessions`, with a 60-second Redis copy (`sess:player:{hash}`).
+- **Routes** declare `config.player`: `'required'` (401 without a session) or `'optional'`. Only those read the
+  cookie, and they answer `no-store`. Startup checks: every `/v1/me/` route is `'required'`; no admin route
+  reads the player session. The CSRF hook checks the player session's token like the admin one.
+- **Forgot** answers the same for every email; an active account gets a 30-minute link
+  (`/reset-password?token=…`). **Reset** sets the password once, confirms the email and ends every session.
+  **Change** needs the current password, ends the other sessions and renews this one's token. **Log out
+  everywhere** ends them all.
+- Registration has no bot check until Phase 6 (Turnstile); rate limits protect it meanwhile.
 
 ## 12. Preview and other special tokens
 

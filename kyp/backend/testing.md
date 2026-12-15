@@ -177,7 +177,7 @@ For **each job**:
 | `categories`, `tags` | Tree rules (depth, cycles); delete with games refused; merge moves games and creates a redirect; counts stay right |
 | `media` | Variants created; non-image refused; in-use asset cannot be deleted |
 | `search` | Ranking order, typo tolerance for suggestions, unpublished games never returned |
-| `player-auth`, `player-library` | Registration off → refused; email verification; a player can never read or write another player's data; one rating per voter; favorites sync merges without duplicates |
+| `player-auth`, `player-library` | Registration off → refused; email verification; a player can never read or write another player's data; one rating per voter; favorites sync merges without duplicates. Factory `createPlayerUser` and helper `test/helpers/player-requests.ts` (`PLAYER_COOKIE`, `playerWriteHeaders`, `WEB_ORIGIN_HEADER`) |
 | `seo` | Redirect loops and chains refused; sitemap contains only indexable published items and updates after publish, unpublish, delete and slug change |
 | `pages`, `blogs` | Sanitiser strips scripts and event attributes (a list of attack strings); revisions and restore; scheduled publishing fires at the right time |
 | `advertisements` | Public ad config never contains secrets; disabled provider or placement is absent; emergency off switch empties the config; `ads.txt` validation; campaign date windows |

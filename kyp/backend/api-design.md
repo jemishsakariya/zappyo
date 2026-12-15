@@ -271,15 +271,17 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/auth/register` | public (rate limited) | Create a player account and email a verification link. Refused when registration is off. | 3 |
-| POST | `/v1/auth/verify-email` | public | Confirm the email with a token. | 3 |
-| POST | `/v1/auth/login` | public (rate limited) | Log in. | 3 |
-| POST | `/v1/auth/logout` | player | Log out. | 3 |
-| GET | `/v1/auth/session` | public | Current player (or `null`) and the CSRF token. | 3 |
-| POST | `/v1/auth/password/forgot` | public (rate limited) | Email a reset link. | 3 |
-| POST | `/v1/auth/password/reset` | public (rate limited) | Set a new password. | 3 |
+| POST | `/v1/auth/register` | public (rate limited, `register`; also per email) | Create a player account and email a 24-hour confirmation link. `202` with the same message whether the email is new or used; a used email gets a "you already have an account" email instead ([BE-0020](./decisions/BE-0020-player-account-rules.md)). Does not log in. `403 REGISTRATION_CLOSED` when the `registration` setting is off. | 3 |
+| POST | `/v1/auth/verify-email` | public | Confirm the email with the token from the link (single use; `400 INVALID_TOKEN` when used or expired). `204`. | 3 |
+| POST | `/v1/auth/verify-email/resend` | player (rate limited, `email-resend`) | Email a new confirmation link; older links stop working. Nothing is sent when the email is confirmed. `204`. | 3 |
+| POST | `/v1/auth/login` | public (rate limited, `player-login`; also per email) | Log in: sets `__Host-zappyo_session` and answers the player and the CSRF token. One `401 INVALID_CREDENTIALS` for every failure. Unconfirmed accounts may log in. Ends the session the browser already had. | 3 |
+| POST | `/v1/auth/logout` | player or nobody | End this session (if any) and clear the cookie. `204`. | 3 |
+| POST | `/v1/auth/logout-everywhere` | player | End every session of the player and clear the cookie. `204`. | 3 |
+| GET | `/v1/auth/session` | public | Current player (`id`, `email`, `displayName`, `isEmailVerified`) and the CSRF token, or `null` for both. `no-store`. | 3 |
+| POST | `/v1/auth/password/forgot` | public (rate limited, `password-reset`; also per email) | Email a 30-minute reset link to an active account. The same answer for every email. | 3 |
+| POST | `/v1/auth/password/reset` | public (rate limited, `player-login`) | Set a new password with the token (single use); confirms the email and ends every session. `204`. | 3 |
 | PATCH | `/v1/auth/account` | player | Change display name and preferences. | 3 |
-| POST | `/v1/auth/password/change` | player | Change password. | 3 |
+| POST | `/v1/auth/password/change` | player (rate limited, `player-login`) | Change password: needs the current one (`401 INVALID_CREDENTIALS`), ends my other sessions and gives this one a new token (new cookie). `204`. | 3 |
 | DELETE | `/v1/auth/account` | player | Delete my account and my data. | 3 |
 
 ## player-library
@@ -503,7 +505,8 @@ session lifetime) and `games` (P2-BE-22: `trustedExternalDomains`, the trusted e
 200 domain names, lowercased, each once, no scheme, path, wildcard or IP address; a domain also covers its
 subdomains; empty by default, so no external URL passes until an admin adds its domain; and, from
 P2-BE-23, the build retention: `keptInactiveBuilds`, 1–50, default 5, and `inactiveBuildMinAgeDays`, 0–365,
-default 7). Other groups are added by the phase that needs them. Phase 7 completes the list.
+default 7). Phase 3 adds `registration` (P3-BE-09: `isOpen`, off by default; `GET /v1/settings` gives it as
+`registrationOpen`). Other groups are added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 

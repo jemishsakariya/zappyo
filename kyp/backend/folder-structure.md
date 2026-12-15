@@ -21,7 +21,8 @@ apps/api/
 │   ├── common/                    Code shared by all modules. No business rules here.
 │   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
 │   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL)
-│   │   ├── auth/                  Session plugins, permission guard, CSRF check
+│   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
+│   │   │                          (player-session.ts, `config.player`), the CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
 │   │   ├── cache/                 Redis client, cache helper (groups with version counters),
 │   │   │                          cached-reads.ts (what is cached, for how long, cleared by which tags),
@@ -58,7 +59,7 @@ apps/api/
 │       ├── collections/
 │       ├── homepage/
 │       ├── search/
-│       ├── player-auth/
+│       ├── player-auth/           Player sessions, register, email confirmation, login, passwords (P3-BE-09)
 │       ├── player-library/
 │       ├── seo/
 │       ├── pages/
