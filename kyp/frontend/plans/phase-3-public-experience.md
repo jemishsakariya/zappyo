@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-17 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-18 done; the definition of done is checked once CI is green |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -685,7 +685,7 @@ owner's prototype.
     the page tests (new phone baselines from CI); `gallery.spec.ts` now scrolls each lazy image into view
     before checking it loaded.
 
-- [ ] **P3-FE-18 — Visual and state review against the prototype**
+- [x] **P3-FE-18 — Visual and state review against the prototype**
   - **Do:** Compare built home, category and game pages with the three prototype screenshots, in dark.
     Review light theme by eye. Check the owner's logo in the header in both themes, the generated favicons at
     16 and 32 pixels, and the logo-based colours of FE-0008 on every screen. Confirm each data block has loading, empty and error states. Fix
@@ -696,6 +696,19 @@ owner's prototype.
   - **Tests:** Playwright — screenshot baselines for home, category, game (idle and playing), favorites
     empty, search empty, in both themes; axe passes on each in both themes; forced API failure shows the
     error state with "Try again" on a list page.
+  - **Built (2026-12-15):** the review is written down in
+    [../prototype-reference.md](../prototype-reference.md) ("Review against the prototype"): what matches,
+    the accepted differences with their reasons, and the loading, empty and error state of every data block.
+    Fixed: the big Play button has the filled ▶ icon (`packages/game-adapters` `GamePlayerStage`); Restart and
+    Fullscreen in `PlayerActionBar` show their words beside the icon; the favicons were missing and are now
+    made from the owner's icon in `apps/web/app/` (`favicon.ico`, `icon.png`, `apple-icon.png`). The logo
+    reads in the header on both themes and the accent colours are the logo's (FE-0008).
+  - **Tests (passed):** Playwright `tests/visual-review.spec.ts` (8): the player before and after Play, the
+    empty favorites page and a search with no results, each with a screenshot and axe in both themes; the
+    favicons are linked from the page and served; `/favorites` whose `POST /v1/games/lookup` fails shows
+    "We could not load your favorites" and "Try again" loads the games. Home and category keep their
+    screenshots and axe in `home.spec.ts` and `category.spec.ts`. Vitest `player-action-bar.test.tsx` (+1:
+    the visible words sit inside the spoken names).
 
 ## Testing summary
 
@@ -772,3 +785,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-15 done:** player accounts: login, register, account (name, theme, delete), log out, the email-link pages and the header corner; the session and CSRF token in the browser's memory; every account page 404 while registration is closed (FE-0025). The account browser tests run in a project of their own. |
 | 2026-12-15 | **P3-FE-16 done:** a logged-in player's favorites and recently played follow the account (merged at login, a copy on the device, emptied at logout), and saved game progress goes through the player to the API for a confirmed email (FE-0026). |
 | 2026-12-15 | **P3-FE-17 done:** responsive pass: no sideways overflow from 360 to 1920px, 44px touch areas on coarse pointers, and a phone header whose search folds to a pill and whose favorites count is a badge (FE-0027). |
+| 2026-12-15 | **P3-FE-18 done:** review against the prototype written down in prototype-reference.md; the Play icon, Restart and Fullscreen words and the favicons added; baselines and axe for the player, empty favorites and empty search, and a failing list's "Try again". |

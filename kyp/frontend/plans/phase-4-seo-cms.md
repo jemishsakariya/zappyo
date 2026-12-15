@@ -47,6 +47,10 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** unit — override beats content beats default; title template; "— Page 2" suffix;
     description cut does not split a word; OG image falls back to the default. Playwright — title,
     description and OG tags on home, game, category, tag, collection, list pages.
+  - **Note from P3-FE-18 (2026-12-15):** default favicons already exist as Next.js file conventions in
+    `apps/web/app/` (`favicon.ico` 16/32/48, `icon.png` 32, `apple-icon.png` 180; ui-ux-design-system.md,
+    "Logo"). The icons builder must use the favicon from settings when one is uploaded and fall back to these;
+    add the 192 and 512 app icons with a web manifest here.
 
 - [ ] **P4-FE-02 — Canonical and robots rules**
   - **Do:** Implement the canonical table and the indexing table from [../seo.md](../seo.md): self

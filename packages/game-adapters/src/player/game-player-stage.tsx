@@ -11,7 +11,7 @@
  * - In fullscreen, the stage covers the screen and the game keeps its shape, letterboxed.
  */
 import { Button, cn } from '@zappyo/ui';
-import { Minimize2 } from 'lucide-react';
+import { Minimize2, Play } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties, type JSX, type ReactNode } from 'react';
 
 import {
@@ -126,6 +126,7 @@ function IdleScreen({ player }: { player: GamePlayerHandle }): JSX.Element {
           aria-label={`Play ${game.title}`}
           data-player-focus=""
         >
+          <Play aria-hidden="true" className="size-5 fill-current" />
           Play
         </Button>
         <p className="text-meta text-white/80">{deviceLine(game)}</p>

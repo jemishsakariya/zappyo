@@ -54,6 +54,13 @@ From asset 3 we generate the rest ourselves: `favicon.ico`, the SVG favicon, the
 the 192 and 512 app icons. The owner does not need to make those. 724 pixels is enough for all of them. At
 16 and 32 pixels the spark lines may blur; the bold "Z" stays readable.
 
+**Made (P3-FE-18, 2026-12-15):** the rounded square cut from asset 3 (its corners masked, the grey
+background gone) is in `apps/web/app/` as Next.js file conventions, so every page links them: `favicon.ico`
+(16, 32 and 48 pixels), `icon.png` (32) and `apple-icon.png` (180). Checked by eye at 16 and 32 on dark and
+light: the "Z" reads, the sparks blur as expected. Still to come: the SVG favicon waits for a vector logo
+(open question 9); the 192 and 512 app icons come with the web manifest, and a favicon uploaded in settings
+replaces these, both in P4-FE-01.
+
 Nice to have, not blocking (open question 9 in the root README): vector (SVG) versions of both logos, which
 stay sharp at every size; the icon with a transparent background; and the name of the font in the logo.
 
@@ -433,11 +440,11 @@ games). Names below are the component names to use in code.
 |---|---|
 | `PlayerFrame` | A card: radius 22, `bg-surf`, border `--line`, overflow hidden. Top: the stage. Bottom: the action bar. |
 | Player stage | `aspect-ratio: 16/9` by default (the game's own aspect ratio wins when set). Background `oklch(0.18 0.03 265)`. |
-| Stage — idle | Artwork at 45% opacity, dark gradient on top. Centre column, gap 16px: game icon 112×112 (radius 28, white 3px border, `shadow-icon`), name 28px/800 white, big Play button, device line 13px white at 80%. |
+| Stage — idle | Artwork at 45% opacity, dark gradient on top. Centre column, gap 16px: game icon 112×112 (radius 28, white 3px border, `shadow-icon`), name 28px/800 white, big Play button (a filled ▶ icon and "Play"), device line 13px white at 80%. |
 | Stage — loading | Centre column, gap 14px, width `min(320px, 70%)`: icon 72×72 radius 18, "Loading {name}… {n}%" white 700, progress bar 8px high, radius 8, track white 15%, fill `--acc`. When the game gives no progress, the bar is indeterminate and no number is shown. |
 | Stage — playing | The game iframe fills the stage. Nothing overlaps it. |
 | Stage — error, timeout, unsupported, rotate | Same centre column as loading: icon, a short title, one line of help, and a Retry button where it makes sense. See [game-player.md](./game-player.md). |
-| `PlayerActionBar` | Padding 12px 14px, gap 12px, wraps. Left: icon 40×40 radius 10, name 17px/800, "by {developer}" 12px `--mute`. Right, gap 6px, height 38, radius 10: Like (with count), Dislike, Favorite (heart), Share, Restart — all Soft; Fullscreen — Solid. Active like: `bg-acc-fill`, white. Active dislike: `bg-ink text-bg`. Favorite on: heart filled in `--acc`. Share shows "Link copied" for a moment after use. |
+| `PlayerActionBar` | Padding 12px 14px, gap 12px, wraps. Left: icon 40×40 radius 10, name 17px/800, "by {developer}" 12px `--mute`. Right, gap 6px, height 38, radius 10: Like (with count), Dislike, Favorite (heart), Share (icon + "Share"), Restart (icon + "Restart") — all Soft; Fullscreen (icon + "Fullscreen") — Solid. Restart and Fullscreen keep the spoken names "Restart the game" and "Play fullscreen" / "Leave fullscreen", which contain the visible words. Active like: `bg-acc-fill`, white. Active dislike: `bg-ink text-bg`. Favorite on: heart filled in `--acc`. Share shows "Link copied" for a moment after use. |
 | `GameInfoPanel` | Radius 22, `bg-surf`, padding 28px, blocks 24px apart. Order: `h1` + meta row (rating, plays, updated, engine; 13px `--mute`, gap 16px) + description (16px/1.65, max-width 720px) → two columns "How to play" and "Controls" (`minmax(min(100%, 260px), 1fr)`, gap 24px) → category pill and tag pills → FAQ → footer row with a top border: "Developer · Released" on the left, "Report a problem" link on the right (13px). |
 | `RelatedPanel` | Radius 20, `bg-surf`, padding 16px, gap 10px. Heading 17px/800 "More like this", then six `RelatedRow`. |
 | `PopularStrip` | Section "Popular right now": the same tile grid as Trending, first tile `2×2`. |

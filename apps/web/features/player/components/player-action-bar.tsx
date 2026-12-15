@@ -1,4 +1,4 @@
-import { IconButton } from '@zappyo/ui';
+import { Button } from '@zappyo/ui';
 import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import Image from 'next/image';
 import type { JSX, ReactNode } from 'react';
@@ -65,24 +65,30 @@ export function PlayerActionBar({
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {actions}
-        <IconButton
+        <Button
           size="action"
           aria-label="Restart the game"
           disabled={!canRestart}
           onClick={onRestart}
         >
-          <RotateCcw aria-hidden="true" />
-        </IconButton>
+          <RotateCcw aria-hidden="true" className="size-4" />
+          Restart
+        </Button>
         {canFullscreen ? (
-          <IconButton
+          <Button
             size="action"
             variant="solid"
             aria-label={isFullscreen ? 'Leave fullscreen' : 'Play fullscreen'}
             aria-pressed={isFullscreen}
             onClick={onToggleFullscreen}
           >
-            {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-          </IconButton>
+            {isFullscreen ? (
+              <Minimize2 aria-hidden="true" className="size-4" />
+            ) : (
+              <Maximize2 aria-hidden="true" className="size-4" />
+            )}
+            Fullscreen
+          </Button>
         ) : null}
       </div>
     </div>

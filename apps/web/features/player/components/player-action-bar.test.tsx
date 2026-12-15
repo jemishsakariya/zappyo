@@ -35,8 +35,16 @@ describe('PlayerActionBar', () => {
     renderBar({ actions: <button type="button">Add to favorites</button> });
     const names = screen
       .getAllByRole('button')
-      .map((button) => button.textContent || button.getAttribute('aria-label'));
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
     expect(names.slice(0, 2)).toEqual(['Add to favorites', 'Restart the game']);
+  });
+
+  it('labels Restart and Fullscreen as the prototype does, inside their spoken names (P3-FE-18)', () => {
+    renderBar({});
+    const restart = screen.getByRole('button', { name: 'Restart the game' });
+    const fullscreen = screen.getByRole('button', { name: 'Play fullscreen' });
+    expect(restart.textContent).toBe('Restart');
+    expect(fullscreen.textContent).toBe('Fullscreen');
   });
 
   it('shows the game and calls the player for Restart and Fullscreen', async () => {

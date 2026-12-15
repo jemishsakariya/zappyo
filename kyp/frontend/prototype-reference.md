@@ -176,6 +176,39 @@ Things in the prototype that the real page adds or changes:
 | Log in | A button that does nothing | Optional player accounts; the button hides when registration is off |
 | Fonts | Loaded from Google Fonts at runtime | Self-hosted with `next/font` |
 
+### Review against the prototype (P3-FE-18, 2026-12-15)
+
+The built home, category and game pages were compared with the three screenshots above in dark, and the
+light theme was reviewed by eye (the page baselines in `apps/web/tests/__screenshots__/`). Layout, spacing,
+colours, type, component shapes and labels match. Fixed in the review:
+
+- The big Play button on the player now has the filled ▶ icon, as the prototype's "▶ Play".
+- Restart and Fullscreen in the action bar show their words beside the icon, as the prototype's "Restart"
+  and "⛶ Fullscreen" (they were icon-only).
+- The favicons did not exist; they are now made from the owner's icon (ui-ux-design-system.md, "Logo").
+
+The owner's logo sits in the header on both themes, and the accent colours are the logo's purple, yellow and
+orange (FE-0008) on every screen. Accepted differences, each with its reason:
+
+| Topic | Prototype | Real build | Why |
+|---|---|---|---|
+| Numbers on tiles, cards and the hero | A rating and play count on every game | Shown only when the API has them | Section 6: the prototype's numbers are made up |
+| Header heart with no favorites | "♥ 2" | The heart and an empty space; on phones, no badge | The count's space is kept so the header does not move when the device is read (`FavoritesButton`) |
+| Header search on phones | A full search box | A 44px pill that opens across the header | "Log in" and the touch sizes fit at 360px (FE-0027) |
+| Hero label | "featured key art · 1280×720" placeholder text | The game's real artwork | It labels the placeholder only |
+| Loading on page navigation | None (one page) | The current page stays until the next one is ready; client lists show skeletons | No route-level `loading.tsx` where a page can 404 (FE-0013) |
+| Personal sections on the home page | "Continue playing" always filled | Hidden while loading, after a failure and when empty | A new visitor never sees an empty block |
+
+Every data block has its three states:
+
+| Block | Loading | Empty | Error |
+|---|---|---|---|
+| Server-drawn pages (home, lists, search, game page) | The current page stays (FE-0013); islands such as the player load lazily | `EmptyState` in `ListPage`, search with no results; empty home sections are left out | `app/error.tsx`: "Something went wrong" with "Try again" |
+| `/favorites`, `/recently-played` | `GameGridSkeleton` | `EmptyState` with "Browse all games" | `ErrorState` with "Try again" |
+| Home "Continue playing" and favorites strips | Hidden | Hidden | Hidden |
+| Header account corner | A skeleton the size of "Log in" | — | Shows "Log in" |
+| Player | The loading screen with progress | — | The error, timeout and unsupported screens |
+
 ## 6. Prototype sample data — do not copy
 
 The prototype makes up its numbers with small formulas so the screens look full. **None of this logic or

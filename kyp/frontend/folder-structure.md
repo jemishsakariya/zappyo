@@ -16,6 +16,7 @@ apps/web/
 │   ├── not-found.tsx             404 page
 │   ├── error.tsx                 Error boundary for a route
 │   ├── global-error.tsx          Last-resort error page
+│   ├── favicon.ico, icon.png, apple-icon.png   Favicons made from the owner's icon (P3-FE-18)
 │   ├── robots.ts                 /robots.txt
 │   ├── sitemap.xml/route.ts      Sitemap index
 │   ├── sitemaps/[name]/route.ts  Child sitemaps
@@ -161,6 +162,7 @@ apps/web/
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
 │   ├── ad-slots.spec.ts          Each ad placement's size per device, and no layout shift (P3-FE-14)
 │   ├── responsive.spec.ts        No sideways scroll at five widths, 44px tap areas and fullscreen on a phone (P3-FE-17)
+│   ├── visual-review.spec.ts     Player, empty favorites and empty search in both themes; favicons; a failing list (P3-FE-18)
 │   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
 │   │                             after the others, one file at a time: accounts.spec.ts (P3-FE-15) and
 │   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)
