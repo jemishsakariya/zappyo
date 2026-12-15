@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-09 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-10 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -145,7 +145,7 @@ owner's prototype.
   - **Plan change (P3-FE-04, 2026-12-15):** no section streams on its own with `Suspense`: the API resolves
     every section in one answer with a fixed number of queries (BE-0017), so there is nothing slower to wait
     for; the page's loading state is the one the shell already has. The visitor's own sections
-    (`RECENTLY_PLAYED`, `FAVORITES`) are drawn by P3-FE-11 and P3-FE-10, and `AD_SLOT` by P3-FE-14; until
+    (`RECENTLY_PLAYED`, `FAVORITES`) are drawn by P3-FE-11 and P3-FE-10 (done), and `AD_SLOT` by P3-FE-14; until
     then the renderer draws nothing for them. The homepage service reads each section on its own, so a
     section the website cannot read is skipped and logged (`logServerWarning`) and the rest still show. The
     intro text and the developer block share one panel, as in the prototype, when they come one after the
@@ -321,7 +321,7 @@ owner's prototype.
 
 ### Visitor features
 
-- [ ] **P3-FE-10 — Favorites**
+- [x] **P3-FE-10 — Favorites**
   - **Do:** Build the favorites storage module (validated, versioned, limit 500), the `useFavorites` hook
     on `useSyncExternalStore`, `FavoriteButton`, the header count (reserved width), the heart marker on
     cards, and `/favorites` (client page, `noindex`, empty state "No favorites yet").
@@ -339,6 +339,39 @@ owner's prototype.
   - **Note from P3-BE-15 (2026-12-15):** a visitor's device list becomes tiles through `POST /v1/games/lookup`
     (`{ slugs }`, up to 500, in the order given, only public games, never cached); `/v1/me/favorites/sync`
     takes 200 slugs a call, so a longer device list is sent in parts.
+  - **Plan change (P3-FE-10, 2026-12-15):** the heart is in the player's action bar (`PlayerFrame` and
+    `PlayerActionBar` take `actions`, drawn before Restart). A full list (500) refuses a new game rather than
+    dropping an old one unseen. The header count stays empty at zero (and before the page reads the device),
+    so the shell looks the same for a visitor without favorites. A game players can no longer see leaves
+    the page but stays on the device, in case it comes back; the header counts saved games. `FixedListPage`
+    moved to its own feature, `features/fixed-lists/`: client components import `@/features/catalog`, so
+    that index must hold nothing that reads server-only code. The website's Playwright config gives both
+    servers `WEB_ORIGIN=http://localhost:3100`, the port the tests use, since the API accepts a browser's
+    `POST` only from the website's origin. The account side (login merge, logout clearing) is P3-FE-17's.
+  - **Built (2026-12-15):** `features/favorites/`: `lib/favorites-storage.ts` (`zappyo:favorites:v1`, slugs
+    newest first, read leniently: not JSON, not a list, bad or repeated slugs and anything past 500 are
+    dropped; blocked storage never throws; pure `addFavorite` and `removeFavorite`), `lib/favorites-store.ts`
+    (one snapshot for `useSyncExternalStore`, a change event for this tab and the `storage` event for
+    others), `hooks/use-favorites.ts`, `FavoriteButton` (`aria-pressed`, disabled until the device is read),
+    `FavoritesCount` (two digits reserved, "N saved" for screen readers), `FavoriteMarker` with
+    `favoriteMarkerFor` (in a plain file so server pages can call it) on every list page and the home strips,
+    `FavoritesList` (skeleton, empty, error with Try again; a heart on each card removes the game) and
+    `FavoritesSection`, the homepage's `FAVORITES` section (the newest favorites up to its `limit`, "See all",
+    drawn only when there is a game to show). Both read tiles through `hooks/use-game-tiles.ts`
+    (`services/game-lookup.service.ts`, `POST /v1/games/lookup`, each game asked for once), which P3-FE-11
+    reuses. The page
+    `app/(personal)/favorites/page.tsx` draws the breadcrumb and banner on the server (hue 350, `noindex,
+    follow`).
+  - **Tests (passed):** Vitest `favorites-storage.test.ts` (8: key and limit, add first and once, bad slug,
+    remove, limit, corrupted storage, blocked storage, round trip), `favorite-button.test.tsx` (4: label and
+    `aria-pressed` change with the count and the card mark at once; another tab's change; full list;
+    corrupted storage), `favorites-list.test.tsx` (4: empty without a call; order and a game no longer public
+    left out; remove without a new call; error and Try again), `game-lookup.service.test.ts` (2),
+    `player-action-bar.test.tsx` (the actions come before Restart), `favorites-section.test.tsx` (3: nothing
+    and no call without favorites; the newest up to the limit with "See all"; hidden when nothing is public
+    or the call fails), `homepage-sections.test.tsx` (nothing for a visitor without favorites). Playwright `favorites.spec.ts` (4):
+    heart, count, page, reload and the header's width unchanged; the heart mark on a category page's cards;
+    remove on the page and a hidden game leaving it; the banner in the server HTML and `noindex`.
 
 - [ ] **P3-FE-11 — Recently played**
   - **Do:** Build the storage module (latest 50, newest first), `useRecentlyPlayed`, the wiring from the
@@ -559,3 +592,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-04 and P3-FE-06 done:** CI drew the category screenshots and passed the homepage and shell ones. |
 | 2026-12-15 | **P3-FE-08 done:** tag and collection pages, with fixed banner hues and the collection's description below its games. |
 | 2026-12-15 | **P3-FE-09 done:** the search results page, with a "Search again" box that keeps the query; the header box gains the length limit. |
+| 2026-12-15 | **P3-FE-10 done:** favorites on the device: the heart in the player bar, the header count, the marks on cards and `/favorites`, with tiles from the new `POST /v1/games/lookup` (backend P3-BE-15). `FixedListPage` moved to `features/fixed-lists/`; the Playwright servers get the test port's `WEB_ORIGIN`. |

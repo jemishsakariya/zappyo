@@ -1,19 +1,24 @@
 import type { Metadata } from 'next';
-import type { JSX } from 'react';
+import type { PublicGameSummary } from '@zappyo/validation';
+import type { JSX, ReactNode } from 'react';
 
+import {
+  FIXED_LISTS,
+  LIST_PAGE_SIZE,
+  ListPage,
+  parseListQuery,
+  type FixedListKey,
+  type SearchParams,
+} from '@/features/catalog';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 
-import { FIXED_LISTS, type FixedListKey } from '../lib/fixed-lists';
-import { LIST_PAGE_SIZE } from '../lib/list-page-size';
-import { parseListQuery, type SearchParams } from '../lib/list-query';
-
-import { ListPage } from './list-page';
-
 export type FixedListPageProps = {
   list: FixedListKey;
   searchParams: SearchParams;
+  /** The card markers: the page passes the favorite heart. */
+  markerFor?: (game: PublicGameSummary) => ReactNode;
 };
 
 /** A fixed list's title and description; Phase 4 adds the SEO settings' own. */
@@ -33,6 +38,7 @@ export function fixedListMetadata(list: FixedListKey): Metadata {
 export async function FixedListPage({
   list,
   searchParams,
+  markerFor,
 }: FixedListPageProps): Promise<JSX.Element> {
   const definition = FIXED_LISTS[list];
   const query = parseListQuery(searchParams);
@@ -55,6 +61,7 @@ export async function FixedListPage({
           : undefined
       }
       games={games.data}
+      {...(markerFor === undefined ? {} : { markerFor })}
       pagination={{
         currentPage: query.page,
         totalPages: games.meta.totalPages,

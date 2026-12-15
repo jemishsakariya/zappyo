@@ -23,6 +23,14 @@ function renderBar(change: Partial<PlayerActionBarProps> = {}) {
 }
 
 describe('PlayerActionBar', () => {
+  it('draws the extra actions (the favorite heart) before Restart', () => {
+    renderBar({ actions: <button type="button">Add to favorites</button> });
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent || button.getAttribute('aria-label'));
+    expect(names.slice(0, 2)).toEqual(['Add to favorites', 'Restart the game']);
+  });
+
   it('shows the game and calls the player for Restart and Fullscreen', async () => {
     const onRestart = vi.fn();
     const onToggleFullscreen = vi.fn();

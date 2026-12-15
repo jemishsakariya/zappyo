@@ -191,22 +191,23 @@ import { IconButton } from '@zappyo/ui';
 import { useFavorites } from '../hooks/use-favorites';
 
 type FavoriteButtonProps = {
-  /** Id of the game this button saves or removes. */
-  gameId: string;
+  /** The game this button saves or removes. */
+  slug: string;
 };
 
 /** Heart button that adds or removes a game from the visitor's favorites. */
-export function FavoriteButton({ gameId }: FavoriteButtonProps) {
-  const { isFavorite, toggleFavorite } = useFavorites();
-  const isSaved = isFavorite(gameId);
+export function FavoriteButton({ slug }: FavoriteButtonProps) {
+  const { slugs, isFavorite, toggle } = useFavorites();
+  const isSaved = isFavorite(slug);
 
   return (
     <IconButton
       aria-label={isSaved ? 'Remove from favorites' : 'Add to favorites'}
       aria-pressed={isSaved}
-      onClick={() => toggleFavorite(gameId)}
+      disabled={slugs === null}
+      onClick={() => toggle(slug)}
     >
-      <Heart className={isSaved ? 'fill-acc text-acc' : 'text-ink'} />
+      <Heart className={isSaved ? 'fill-current text-acc' : undefined} />
     </IconButton>
   );
 }

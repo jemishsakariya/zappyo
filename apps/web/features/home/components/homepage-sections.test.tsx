@@ -96,7 +96,7 @@ describe('HomepageSections', () => {
     expect(screen.getByRole('heading', { name: 'Winter games' })).toBeDefined();
   });
 
-  it('draws nothing yet for the visitor sections and ad slots', () => {
+  it('draws nothing for a visitor without favorites, nor yet for recently played and ad slots', () => {
     const { container } = render(
       <HomepageSections
         sections={[

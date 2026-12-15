@@ -2,21 +2,22 @@ import { Heart } from 'lucide-react';
 import Link from 'next/link';
 import type { JSX } from 'react';
 
+import { FavoritesCount } from '@/features/favorites';
 import { routes } from '@/lib/routes';
 
 /**
- * The favorites link. The count is kept on the device (Phase 3), so the server cannot know it: its space
- * is reserved now so the header does not move when the browser fills it in.
+ * The favorites link with the number of favorites. The count is kept on the device (FE-0005), so the
+ * server cannot know it: `FavoritesCount` reserves its space so the header does not move when it fills in.
  */
 export function FavoritesButton(): JSX.Element {
   return (
     <Link
       href={routes.favorites()}
-      aria-label="Favorites"
       className="flex h-10 shrink-0 items-center gap-2 rounded-md bg-surf2 px-3.5 text-body-sm font-semibold text-ink no-underline"
     >
       <Heart aria-hidden className="size-4 fill-current text-acc" />
-      <span className="min-w-[2ch] tabular-nums" />
+      <span className="sr-only">Favorites</span>
+      <FavoritesCount />
     </Link>
   );
 }

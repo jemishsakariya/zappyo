@@ -12,6 +12,7 @@ import {
   parsePage,
   type SearchParams,
 } from '@/features/catalog';
+import { favoriteMarkerFor } from '@/features/favorites';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 import { getCollectionPage } from '@/services/collections.service';
@@ -52,6 +53,7 @@ export default async function CollectionPage({
 
   return (
     <ListPage
+      markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: collection.title }]}
       title={collection.title}
       description={collectionTagline(collection.gamesCount)}

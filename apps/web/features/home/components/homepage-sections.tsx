@@ -13,6 +13,7 @@ import {
   SectionHeader,
   TileGrid,
 } from '@/features/catalog';
+import { FavoriteMarker, FavoritesSection } from '@/features/favorites';
 import { routes } from '@/lib/routes';
 
 import { largeTileIndexes, toHomepageBlocks, type HomepageBlock } from '../lib/homepage-blocks';
@@ -122,7 +123,7 @@ function GameStripSection({
       <HorizontalStrip label={`${section.title}, scrolls sideways`}>
         {section.games.map((game) => (
           <li key={game.slug}>
-            <GameCard game={game} variant="strip" />
+            <GameCard game={game} variant="strip" marker={<FavoriteMarker slug={game.slug} />} />
           </li>
         ))}
       </HorizontalStrip>
@@ -234,9 +235,16 @@ function HomepageSection({ section }: { section: PublicHomepageSection }): JSX.E
           <DeveloperBlock developer={section} />
         </ContentPanel>
       );
-    // The visitor's own games (P3-FE-10, P3-FE-11) and ad slots (P3-FE-14) are drawn by their own steps.
-    case 'RECENTLY_PLAYED':
     case 'FAVORITES':
+      return (
+        <FavoritesSection
+          title={section.title}
+          headingId={headingIdOf(section.key)}
+          limit={section.limit}
+        />
+      );
+    // Recently played (P3-FE-11) and ad slots (P3-FE-14) are drawn by their own steps.
+    case 'RECENTLY_PLAYED':
     case 'AD_SLOT':
       return null;
   }

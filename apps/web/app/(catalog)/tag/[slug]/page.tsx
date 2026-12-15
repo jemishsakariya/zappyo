@@ -11,6 +11,7 @@ import {
   tagTitle,
   type SearchParams,
 } from '@/features/catalog';
+import { favoriteMarkerFor } from '@/features/favorites';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
@@ -57,6 +58,7 @@ export default async function TagPage({
 
   return (
     <ListPage
+      markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: `# ${tag.name}` }]}
       title={tagTitle(tag.name)}
       description={tagTagline(tag)}

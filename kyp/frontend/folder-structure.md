@@ -60,17 +60,23 @@ apps/web/
 │   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
 │   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker, SectionHeader,
 │   │                             HorizontalStrip, CategoryCard, ContentPanel, ListBanner, ListPage (the one
-│   │                             list page template, P3-FE-05), FixedListPage (P3-FE-07), TagPills; lib: sort-options.ts, format.ts
+│   │                             list page template, P3-FE-05), TagPills; lib: sort-options.ts, format.ts
 │   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`),
 │   │                             media-image-loader.ts (the media variant for a width, FE-0023),
 │   │                             list-page-size.ts (24), category-page.ts (title, tagline, breadcrumb),
 │   │                             fixed-lists.ts (the all, new, popular and trending lists),
-│   │                             tag-and-collection-pages.ts (their hues and banner texts)
+│   │                             tag-and-collection-pages.ts (their hues and banner texts). Client
+│   │                             components import its index, so nothing in it reads server-only code
+│   ├── fixed-lists/              FixedListPage and fixedListMetadata: /games, /new-games, /popular-games,
+│   │                             /trending-games (P3-FE-07; server only, so out of catalog/)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
 │   ├── search/                   The results page's texts (hue, count line); the box is `SearchBox` in navigation/
-│   ├── favorites/                Favorites store, heart button, favorites page
+│   ├── favorites/                Favorites on the device (P3-FE-10): storage and store (lib), useFavorites,
+│   │                             FavoriteButton, FavoritesCount (header), FavoriteMarker and
+│   │                             favoriteMarkerFor (cards), FavoritesList (the page's games),
+│   │                             FavoritesSection (the homepage's FAVORITES section), page texts
 │   ├── recently-played/          Recently played store, continue-playing strip
 │   ├── account/                  Login, register, account pages, session hook
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
@@ -93,6 +99,7 @@ apps/web/
 │   ├── page-skeleton.tsx         GridSkeleton: the Suspense fallback for game grids (FE-0013)
 │   └── rich-text.tsx             RichText: the one renderer of rich text, cleaned again on the server
 ├── hooks/                        Hooks shared by several features of this app only
+│   └── use-game-tiles.ts         useGameTiles(slugs): the tiles of a device list, each game asked for once
 ├── services/                     The typed API client and one file per API resource
 │   ├── api-client.ts             The only place that calls fetch
 │   ├── api-errors.ts             Typed errors: one class per status, contract and network errors
@@ -106,6 +113,7 @@ apps/web/
 │   ├── collections.service.ts    `getCollectionPage(slug, page)`: the collection and one page of its games
 │   ├── homepage.service.ts       `getHomepage()`: the homepage sections
 │   ├── search.service.ts         `searchGames(text, page)` (never cached), `searchSuggestions(text)`
+│   ├── game-lookup.service.ts    `lookupGames(slugs)`: tiles for the device's lists, from the browser
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
@@ -129,6 +137,7 @@ apps/web/
 │   ├── lists.spec.ts             /games, /new-games, /popular-games, /trending-games walked page by page
 │   ├── tag-collection.spec.ts    Tag and collection pages (P3-FE-08)
 │   ├── search.spec.ts            Search from the header, with and without JavaScript (P3-FE-09)
+│   ├── favorites.spec.ts         Heart, header count, card marks and /favorites on games of its own (P3-FE-10)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
@@ -174,6 +183,10 @@ Rules:
   rules, no markup details.
 - A feature imports from `packages/*`, `services/`, `lib/`, `components/`, `hooks/`. A feature may import
   another feature **only** through that feature's `index.ts`.
+- A feature whose `index.ts` client components import (`catalog`) exports nothing that reads server-only
+  code (`lib/config`, `services/` on the server); such parts go in a feature of their own (`fixed-lists`).
+- A function a server component calls is never exported from a `'use client'` file (it would arrive as a
+  client reference); put it in a plain file next to it (`favorite-marker-for.tsx`).
 - `services/` is the only place that knows API paths. `lib/routes.ts` is the only place that knows site
   URLs. Components never build a URL string by hand.
 - Tests sit next to the file they test.

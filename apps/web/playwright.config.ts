@@ -21,6 +21,11 @@ if (existsSync(rootEnvFile)) {
 }
 
 const PORT = 3100;
+/**
+ * The website's address in these tests, for both servers: the API accepts a browser's `POST` only from the
+ * website's own origin (security.md), and `.env` names the development port.
+ */
+const WEB_ORIGIN = `http://localhost:${String(PORT)}`;
 const isCi = process.env.CI === 'true';
 /** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
@@ -74,6 +79,7 @@ export default defineConfig({
       command:
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../api',
+      env: { WEB_ORIGIN },
       url: 'http://localhost:4000/health/live',
       reuseExistingServer: !isCi,
       timeout: 60_000,
@@ -82,7 +88,7 @@ export default defineConfig({
       command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
       url: `http://localhost:${PORT}/internal/health`,
       // The component gallery answers only when this is on (never in production).
-      env: { WEB_ENABLE_GALLERY: 'true' },
+      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

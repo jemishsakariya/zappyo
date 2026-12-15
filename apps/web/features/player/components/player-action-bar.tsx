@@ -1,7 +1,7 @@
 import { IconButton } from '@zappyo/ui';
 import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import Image from 'next/image';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 export type PlayerActionBarProps = {
   title: string;
@@ -13,11 +13,14 @@ export type PlayerActionBarProps = {
   canFullscreen: boolean;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  /** More buttons, drawn before Restart: the favorite heart. */
+  actions?: ReactNode;
 };
 
 /**
  * The bar under the player stage (kyp/frontend/ui-ux-design-system.md, `PlayerActionBar`). Phase 2 shows
- * the game's icon and name, Restart and Fullscreen; votes, favourite and Share come in Phase 3.
+ * the game's icon and name, Restart and Fullscreen; Phase 3 adds the favorite heart through `actions`, then
+ * votes and Share.
  */
 export function PlayerActionBar({
   title,
@@ -27,6 +30,7 @@ export function PlayerActionBar({
   canFullscreen,
   isFullscreen,
   onToggleFullscreen,
+  actions,
 }: PlayerActionBarProps): JSX.Element {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3">
@@ -52,6 +56,7 @@ export function PlayerActionBar({
         <p className="truncate text-title-small">{title}</p>
       </div>
       <div className="flex items-center gap-1.5">
+        {actions}
         <IconButton
           size="action"
           aria-label="Restart the game"

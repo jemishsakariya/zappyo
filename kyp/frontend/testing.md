@@ -88,6 +88,8 @@ release and nightly.
   Redis and revalidation secret as the servers they start. When a test must change what the API serves
   (until admin flows can be driven), it uses the helpers in `apps/web/tests/support/` and restores the
   value in `finally`. Such a test runs in one project only, so parallel projects never fight over the data.
+- The config starts the website on port 3100 and gives both servers `WEB_ORIGIN=http://localhost:3100`
+  (`.env` names the development port): the API accepts a browser's `POST` only from the website's origin.
 - The seed has: a few categories with hues, about 30 published games across them, one draft game, one
   hidden game, one desktop-only game, one game with ads disabled, a collection, tags (one indexable, one
   not), CMS pages, blog posts, navigation and footer menus, homepage sections, ad placements using the

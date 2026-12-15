@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 
 import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
 
+import { FavoriteButton } from '@/features/favorites';
 import { toPlayableGame } from '@/features/game';
 import { LazyPlayerFrame } from '@/features/player';
 import { getConfig } from '@/lib/config';
@@ -59,6 +60,7 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
           protocol: config.gameDomainProtocol,
           siteOrigin: config.webOrigin,
         }}
+        actions={<FavoriteButton slug={game.slug} />}
       />
       <section className="flex flex-col gap-3 rounded-2xl bg-surf p-7">
         <h1 className="text-display-game">{game.title}</h1>

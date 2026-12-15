@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { ListPage, parsePage, type SearchParams } from '@/features/catalog';
 import { SearchBox } from '@/features/navigation';
 import { searchResultsCount, SEARCH_HUE } from '@/features/search';
+import { favoriteMarkerFor } from '@/features/favorites';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 import { cleanSearchText, searchGames } from '@/services/search.service';
@@ -35,6 +36,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps): Pro
 
   return (
     <ListPage
+      markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: 'Search' }]}
       title={`Results for “${text}”`}
       description={searchResultsCount(results.meta.total)}

@@ -58,6 +58,18 @@ Rules that follow:
   island.
 - The merge rule on login must be tested (duplicates, limits, unpublished games).
 
+## As built (P3-FE-10, 2026-12-15)
+
+- Games are kept by **slug**, not id: the API names public games by slug. The tiles come from
+  `POST /v1/games/lookup` (backend P3-BE-15), which leaves out games players cannot see.
+- A full list (500) refuses a new game; nothing is dropped unseen. A game that is no longer public leaves
+  the page but stays on the device, in case it comes back; the header counts saved games.
+- The header count is empty at zero, so the server HTML and the hydrated page look the same for a visitor
+  without favorites.
+- The homepage's favorites section is drawn only when there is a game to show. Its space is not reserved:
+  that would leave an empty gap for every visitor without favorites, who are most visitors. The header
+  count's space is reserved (two digits).
+
 ## When to revisit
 
 If the owner wants recommendations based on anonymous history, or if registration becomes required for

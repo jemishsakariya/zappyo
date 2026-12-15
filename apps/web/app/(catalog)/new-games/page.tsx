@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
-import { FixedListPage, fixedListMetadata, type SearchParams } from '@/features/catalog';
+import type { SearchParams } from '@/features/catalog';
+import { favoriteMarkerFor } from '@/features/favorites';
+import { FixedListPage, fixedListMetadata } from '@/features/fixed-lists';
 
 /** Read at request time, so the robots rule follows the running server's settings. */
 export function generateMetadata(): Metadata {
@@ -12,5 +14,7 @@ type PageProps = { searchParams: Promise<SearchParams> };
 
 /** `/new-games` (P3-FE-07). */
 export default async function NewGamesPage({ searchParams }: PageProps): Promise<JSX.Element> {
-  return <FixedListPage list="new" searchParams={await searchParams} />;
+  return (
+    <FixedListPage list="new" searchParams={await searchParams} markerFor={favoriteMarkerFor} />
+  );
 }

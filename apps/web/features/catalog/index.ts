@@ -1,4 +1,8 @@
-/** The game catalogue: tiles, cards and grids, sections, and the helpers for lists. */
+/**
+ * The game catalogue: tiles, cards and grids, sections, and the helpers for lists. Client components import
+ * this file, so nothing here may read server-only code (config, services): server page parts that do live
+ * in a feature of their own, such as `fixed-lists`.
+ */
 export { CategoryCard, gamesCountLabel, type CategoryCardProps } from './components/category-card';
 export { ContentPanel, type ContentPanelProps } from './components/content-panel';
 export { HorizontalStrip, type HorizontalStripProps } from './components/horizontal-strip';
@@ -19,11 +23,6 @@ export { GameCardSkeleton, GameGridSkeleton, TileGridSkeleton } from './componen
 export { GameTile, type GameTileProps, type GameTileSize } from './components/game-tile';
 export { HeartMarker } from './components/heart-marker';
 export { HeroSideTile, type HeroSideTileProps } from './components/hero-side-tile';
-export {
-  FixedListPage,
-  fixedListMetadata,
-  type FixedListPageProps,
-} from './components/fixed-list-page';
 export { ListBanner, type ListBannerProps } from './components/list-banner';
 export { AD_SLOT_MIN_GAMES, ListPage, type ListPageProps } from './components/list-page';
 export {

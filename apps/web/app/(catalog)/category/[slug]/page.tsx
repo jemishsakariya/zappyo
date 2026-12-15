@@ -18,6 +18,7 @@ import {
   TagPills,
   type SearchParams,
 } from '@/features/catalog';
+import { favoriteMarkerFor } from '@/features/favorites';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 import { getCategory } from '@/services/categories.service';
@@ -64,6 +65,7 @@ export default async function CategoryPage({
 
   return (
     <ListPage
+      markerFor={favoriteMarkerFor}
       breadcrumb={categoryBreadcrumb(category)}
       title={categoryTitle(category.name)}
       description={categoryTagline(category.name)}

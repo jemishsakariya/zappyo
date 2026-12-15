@@ -6,7 +6,7 @@ import {
   type FrameHosting,
   type PlayableGame,
 } from '@zappyo/game-adapters';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import { PlayerActionBar } from './player-action-bar';
 
@@ -14,6 +14,8 @@ export type PlayerFrameProps = {
   game: PlayableGame;
   /** Where hosted games live, from the server's configuration. */
   hosting: FrameHosting;
+  /** More buttons for the action bar, drawn before Restart: the favorite heart. */
+  actions?: ReactNode;
 };
 
 /**
@@ -22,7 +24,7 @@ export type PlayerFrameProps = {
  * Problems that stop the game show on the stage's error screen; the website has no error reporting yet
  * (decision 0011), so they are not sent anywhere.
  */
-export function PlayerFrame({ game, hosting }: PlayerFrameProps): JSX.Element {
+export function PlayerFrame({ game, hosting, actions }: PlayerFrameProps): JSX.Element {
   const player = useGamePlayer({ game, hosting });
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surf">
@@ -35,6 +37,7 @@ export function PlayerFrame({ game, hosting }: PlayerFrameProps): JSX.Element {
         canFullscreen={player.canFullscreen}
         isFullscreen={player.fullscreen.mode !== 'off'}
         onToggleFullscreen={player.fullscreen.toggle}
+        actions={actions}
       />
     </div>
   );
