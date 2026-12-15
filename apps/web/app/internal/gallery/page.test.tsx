@@ -4,6 +4,7 @@ import { getConfig } from '@/lib/config';
 
 import GameSurfacesGalleryPage from './games/page';
 import GalleryPage from './page';
+import SectionsGalleryPage from './sections/page';
 
 vi.mock('@/lib/config', () => ({ getConfig: vi.fn() }));
 
@@ -24,5 +25,6 @@ describe('GalleryPage', () => {
     });
     expect(() => GalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     expect(() => GameSurfacesGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    expect(() => SectionsGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });
 });

@@ -1,4 +1,8 @@
-/** The game catalogue: tiles, cards and grids, and the helpers for lists. */
+/** The game catalogue: tiles, cards and grids, sections, and the helpers for lists. */
+export { CategoryCard, gamesCountLabel, type CategoryCardProps } from './components/category-card';
+export { ContentPanel, type ContentPanelProps } from './components/content-panel';
+export { HorizontalStrip, type HorizontalStripProps } from './components/horizontal-strip';
+export { SectionHeader, type SectionHeaderProps } from './components/section-header';
 export { GameArt, type GameArtProps } from './components/game-art';
 export { GameBadge, type GameBadgeProps } from './components/game-badge';
 export { GameCard, type GameCardProps, type GameCardVariant } from './components/game-card';

@@ -35,22 +35,43 @@ for (const theme of THEMES) {
   });
 }
 
-// P3-FE-02: tiles, cards, grids and their skeletons.
-for (const theme of THEMES) {
-  test(`game surfaces look as approved in the ${theme} theme`, async ({ page }) => {
-    await openGallery(page, theme, '/internal/gallery/games');
-    for (const image of await page.locator('main img').all()) {
-      await expect(image).toHaveJSProperty('complete', true);
-    }
-    await expect(page).toHaveScreenshot(`game-surfaces-${theme}.png`, { fullPage: true });
-  });
+// P3-FE-02 and P3-FE-03: tiles, cards, grids and their skeletons; sections and rows.
+const PAGES = [
+  { name: 'game-surfaces', path: '/internal/gallery/games' },
+  { name: 'sections', path: '/internal/gallery/sections' },
+] as const;
 
-  test(`game surfaces have no accessibility violations in the ${theme} theme`, async ({ page }) => {
-    await openGallery(page, theme, '/internal/gallery/games');
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
-  });
+for (const { name, path } of PAGES) {
+  for (const theme of THEMES) {
+    test(`${name} look as approved in the ${theme} theme`, async ({ page }) => {
+      await openGallery(page, theme, path);
+      for (const image of await page.locator('main img').all()) {
+        await expect(image).toHaveJSProperty('complete', true);
+      }
+      await expect(page).toHaveScreenshot(`${name}-${theme}.png`, { fullPage: true });
+    });
+
+    test(`${name} have no accessibility violations in the ${theme} theme`, async ({ page }) => {
+      await openGallery(page, theme, path);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual(
+        [],
+      );
+    });
+  }
 }
+
+test('a strip scrolls sideways with the keyboard and the page does not', async ({ page }) => {
+  await page.goto('/internal/gallery/sections');
+  const strip = page.getByRole('region', { name: 'New this week' });
+  await strip.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  const pageScrollsSideways = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(pageScrollsSideways).toBe(false);
+});
 
 test('the gallery is not indexed', async ({ page }) => {
   await page.goto('/internal/gallery');

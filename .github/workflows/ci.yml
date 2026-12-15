@@ -94,6 +94,18 @@ jobs:
           CI: 'true'
           # Scenario 15 plays a real game from a third-party site, which only CI can reach (decision 0022).
           E2E_EXTERNAL_GAMES: 'true'
+      # The screenshots a failed screenshot test drew, in the log as base64 between markers, so a new or
+      # changed image can be reviewed and accepted from CI's own Chromium (kyp/frontend/testing.md section 6).
+      - name: Print the drawn screenshots
+        if: failure()
+        working-directory: ${{ matrix.folder }}
+        run: |
+          find test-results -name '*-actual.png' -print 2>/dev/null | sort | while read -r file; do
+            echo "=== SCREENSHOT $file"
+            base64 -w 0 "$file"
+            echo
+            echo "=== END SCREENSHOT"
+          done
       - name: Keep the Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

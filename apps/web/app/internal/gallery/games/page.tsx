@@ -1,7 +1,6 @@
-import type { PublicGameSummary } from '@zappyo/validation';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 
 import {
   GameCard,
@@ -15,80 +14,18 @@ import {
 } from '@/features/catalog';
 import { getConfig } from '@/lib/config';
 
+import { GallerySection as Section } from '../_parts/gallery-section';
+import { BADGED_GAMES as BADGED, SAMPLE_GAMES as GAMES } from '../_parts/sample-games';
+
 /*
  * The game surfaces of the gallery (P3-FE-02): tiles, cards and grids with sample games, for review and for
- * the screenshot tests. Like the main gallery it answers only when WEB_ENABLE_GALLERY is true. The sample
- * games are invented; their artwork is the category swatch, plus our own icon on two of them.
+ * the screenshot tests. Like the main gallery it answers only when WEB_ENABLE_GALLERY is true.
  */
 
 export const metadata: Metadata = {
   title: 'Game surfaces · Component gallery · Zappyo',
   robots: { index: false, follow: false },
 };
-
-const ICON = '/brand/zappyo-icon.webp';
-
-const CATEGORIES = [
-  { slug: 'action', name: 'Action', colorHue: 25 },
-  { slug: 'puzzle', name: 'Puzzle', colorHue: 200 },
-  { slug: 'racing', name: 'Racing', colorHue: 60 },
-  { slug: 'arcade', name: 'Arcade', colorHue: 330 },
-  { slug: 'sports', name: 'Sports', colorHue: 145 },
-  { slug: 'strategy', name: 'Strategy', colorHue: 275 },
-] as const;
-
-const TITLES = [
-  'Block Drop',
-  'Neon Drift',
-  'Pocket Golf',
-  'Star Hopper',
-  'Tower Siege',
-  'Word Garden',
-  'Pixel Rally',
-  'Bubble Pop Deluxe With A Long Name',
-  'Moon Miner',
-  'Card Clash',
-  'Jelly Jump',
-  'River Raft',
-  'Sky Builder',
-  'Maze Runner',
-  'Fruit Stack',
-  'Rocket Dash',
-];
-
-function sampleGame(title: string, index: number): PublicGameSummary {
-  const category = index === 5 ? null : (CATEGORIES[index % CATEGORIES.length] ?? null);
-  return {
-    slug: title.toLowerCase().replaceAll(' ', '-'),
-    title,
-    shortDescription: `${title}: a sample game for the gallery.`,
-    iconUrl: null,
-    thumbnailUrl: index === 2 || index === 9 ? ICON : null,
-    primaryCategory: category === null ? null : { ...category },
-    badge: index % 7 === 0 ? 'NEW' : null,
-    playsCount: 0,
-    rating: index % 3 === 0 ? { likes: 90 + index, dislikes: 10, likePercent: 90 - index } : null,
-    supportedDevices: ['DESKTOP', 'TABLET', 'PHONE'],
-    publishedAt: '2026-12-01T10:00:00.000Z',
-  };
-}
-
-const GAMES = TITLES.map(sampleGame);
-
-/** Every badge, so the screenshot shows all three. */
-const BADGED = GAMES.slice(0, 3).map((game, index) => ({
-  ...game,
-  badge: (['NEW', 'HOT', 'TOP'] as const)[index] ?? null,
-}));
-
-function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
-  return (
-    <section className="flex flex-col gap-3.5 border-t border-line pt-6">
-      <h2 className="text-title-section">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 /** `/internal/gallery/games`. */
 export default function GameSurfacesGalleryPage(): JSX.Element {

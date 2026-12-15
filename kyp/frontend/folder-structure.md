@@ -46,15 +46,18 @@ apps/web/
 │   └── internal/                 Server-only endpoints called by our own systems
 │       ├── health/route.ts       Health check for Docker and the proxy
 │       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true);
-│       │                         games/ shows the game tiles, cards and grids with sample games;
+│       │                         games/ shows the game tiles, cards and grids, sections/ the homepage
+│       │                         sections and rows, both with the sample games in _parts/;
 │       │                         error-check/ fails on purpose for the error-page tests
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
-│   ├── home/                     Homepage sections and the section renderer
+│   ├── home/                     Homepage sections and the section renderer; components: Hero, PlayPill,
+│   │                             ContinueCard, MostPlayedRow
 │   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination. components:
 │   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
-│   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker; lib: format.ts
+│   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker, SectionHeader,
+│   │                             HorizontalStrip, CategoryCard, ContentPanel; lib: format.ts
 │   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`),
 │   │                             media-image-loader.ts (the media variant for a width, FE-0023)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)

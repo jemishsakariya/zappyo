@@ -159,7 +159,8 @@ The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-u
 
 - A small "component gallery" page (`/internal/gallery`) shows every `packages/ui` component and the main
   feature components in all their states. `/internal/gallery/games` shows the game tiles, cards, grids and their
-  skeletons with sample games (P3-FE-02). It answers only when `WEB_ENABLE_GALLERY=true` (local `.env` and
+  skeletons with sample games (P3-FE-02), and `/internal/gallery/sections` the section and row components
+  (P3-FE-03). It answers only when `WEB_ENABLE_GALLERY=true` (local `.env` and
   the Playwright server; never production). Run the browser tests with
   `pnpm turbo run test:e2e --filter=@zappyo/web`, which builds the packages first.
 - Playwright takes screenshots of the gallery and of the key pages (home, category, game page idle, game
@@ -169,7 +170,9 @@ The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-u
   is what CI uses. A different Chromium build (`PLAYWRIGHT_CHROMIUM_PATH`) smooths text a little
   differently: the phone gallery images then differ by about 2% and fail locally, though they look the
   same. Accept new images from a CI run, not from such a browser (2026-12-05: the two phone gallery images
-  were replaced with CI's after exactly this).
+  were replaced with CI's after exactly this). When a screenshot test fails in CI, the step "Print the drawn screenshots"
+  writes every drawn image into the job log as base64 between `=== SCREENSHOT <path>` and `=== END
+  SCREENSHOT`, so a new image can be taken from the log, looked at, and committed as the approved one.
 - Screenshots use seeded data and fixture thumbnails so they are stable. Animations are disabled.
 - A lint rule forbids raw colour values and default palette colours in app code, so token drift is caught
   before the screenshots.

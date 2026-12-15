@@ -37,7 +37,9 @@ export function GameArt({ game, sizes, priority = false, className }: GameArtPro
           alt=""
           fill
           sizes={sizes}
-          priority={priority}
+          // The page's largest paint loads at once and first (`priority` is deprecated in Next.js 16).
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
           loader={mediaImageLoader}
           className="object-cover"
         />
