@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-03 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-03 and P3-FE-05 done; P3-FE-04 built |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -162,7 +162,7 @@ owner's prototype.
 
 ### List pages
 
-- [ ] **P3-FE-05 — List page layout**
+- [x] **P3-FE-05 — List page layout**
   - **Do:** Build `ListBanner`, the list page template (breadcrumb, banner, optional tag pills, grid, empty
     state, ad slot position, pagination) and wire `SortSwitch` and `Pagination` to `?sort=` and `?page=`.
     A page beyond the last returns 404.
@@ -171,6 +171,19 @@ owner's prototype.
   - **Done when:** one template renders every list variant from props.
   - **Tests:** component — banner with hue, title, description; sort links keep other parameters and drop
     `page`; pagination links are correct at the first, middle and last page.
+  - **Built:** `ListBanner` (tint, tilted swatch shape, `h1`, description, the sort switch on the right;
+    neutral colours without a hue) and `ListPage`, the one template: breadcrumb, banner, optional pills,
+    `GameGrid` or the empty state ("Browse all games" by default), the in-feed ad slot only from seven
+    games (`AD_SLOT_MIN_GAMES`; the `AdSlot` itself comes with P3-FE-14), `Pagination`, then extra blocks.
+    A list passes `hrefForSort` and `hrefForPage` built with `routes.*`, so the links keep the list's own
+    parts (slug, search text), a new sort starts at page 1, and page 1 and the default sort never appear in
+    a URL. A page beyond the last calls `notFound()` inside the template, so every list gets the 404.
+    `lib/sort-options.ts` holds the switch's labels (Popular, Newest, Top rated).
+  - **Tests (passed):** `list-page.test.tsx`, 12 tests — banner hue, title and description, and the
+    neutral banner; sort links (same list, page 1, current one marked); no switch on a one-order list;
+    pagination links on the first, middle and last page; 404 past the last page but not on an empty page 1
+    (fault check: without the `notFound()` call that test fails); empty state; ad slot only from seven
+    games; pills and extra blocks.
 
 - [ ] **P3-FE-06 — Category pages**
   - **Do:** Build `/category/{slug}`: banner with the category hue and description, related tag pills,
@@ -469,3 +482,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-FE-02 on itself: the heart marker slot (filled by P3-FE-10), no hover preview until the API sends one, and the image variant loader (FE-0023). |
 | 2026-12-15 | **P3-FE-02 and P3-FE-03 done:** game tiles, cards, grids and the section components, with gallery screenshots drawn by CI. |
 | 2026-12-15 | P3-FE-04 built (ticked once CI draws its screenshots): the homepage renderer, `RichText` with a server-side sanitiser, the homepage service that skips a section it cannot read, and `tests/home.spec.ts`. The shell screenshots (P1-FE-11) now use the 404 page, because the home page's content changes. |
+| 2026-12-15 | **P3-FE-05 done:** `ListBanner` and the `ListPage` template, with the 404 past the last page inside it. |

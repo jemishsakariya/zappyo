@@ -59,7 +59,8 @@ apps/web/
 │   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination. components:
 │   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
 │   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker, SectionHeader,
-│   │                             HorizontalStrip, CategoryCard, ContentPanel; lib: format.ts
+│   │                             HorizontalStrip, CategoryCard, ContentPanel, ListBanner, ListPage (the one
+│   │                             list page template, P3-FE-05); lib: sort-options.ts, format.ts
 │   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`),
 │   │                             media-image-loader.ts (the media variant for a width, FE-0023)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)

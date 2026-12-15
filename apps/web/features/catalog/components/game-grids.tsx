@@ -60,7 +60,7 @@ export function TileGrid({
 export type GameGridProps = {
   games: readonly PublicGameSummary[];
   /** The marker of each card, for example the favourite heart, by game slug. */
-  markerFor?: (game: PublicGameSummary) => ReactNode;
+  markerFor?: ((game: PublicGameSummary) => ReactNode) | undefined;
   priorityFirst?: boolean;
   className?: string;
 };
