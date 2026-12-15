@@ -8,11 +8,11 @@ import {
   type HomepageSectionTypeInfo,
   type UpdateHomepageSectionBody,
 } from '@zappyo/validation';
-import { ListPlus, X } from 'lucide-react';
+import { ListPlus } from 'lucide-react';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { useController, useFormContext, useWatch } from 'react-hook-form';
 
-import { Button, Dialog, DialogContent, IconButton } from '@zappyo/ui';
+import { Button, Dialog, DialogContent } from '@zappyo/ui';
 
 import { toast } from '@/components/feedback/toast-store';
 import { AppForm, SelectField, SwitchField, TextField, useAppForm } from '@/components/form';
@@ -20,8 +20,8 @@ import { FieldMessage, messageIdOf } from '@/components/form/field-message';
 import { readableValue } from '@/components/form/form-helpers';
 import { useField } from '@/components/form/use-field';
 import { GamePickerDialog, type PickedGame } from '@/components/pickers/game-picker';
+import { PickedGameRow } from '@/components/pickers/picked-game-row';
 import { SortableList } from '@/components/sortable';
-import { StatusBadge } from '@/components/status-badge';
 import { UNSAVED_CHANGES_MESSAGE } from '@/hooks/use-unsaved-guard';
 import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
 
@@ -117,28 +117,6 @@ function useSettingsFollowType(types: readonly HomepageSectionTypeInfo[]): void 
   }, [types, watch, setValue]);
 }
 
-/** One chosen game: title, status, a warning when players cannot see it, and Remove. */
-function ChosenGameRow({
-  game,
-  onRemove,
-}: {
-  game: PickedGame;
-  onRemove: () => void;
-}): JSX.Element {
-  return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="min-w-0 flex-1 truncate text-body font-medium">{game.title}</span>
-      {game.isVisibleToPlayers ? null : (
-        <span className="text-body-sm text-warning">Not visible to players</span>
-      )}
-      <StatusBadge kind="game" status={game.status} />
-      <IconButton aria-label={`Remove ${game.title}`} className="size-8" onClick={onRemove}>
-        <X />
-      </IconButton>
-    </div>
-  );
-}
-
 /** The hand-picked games: chosen with the game picker, ordered by dragging, removed one by one. */
 function SectionGamesField({ sectionTitle }: { sectionTitle: string }): JSX.Element {
   const { control } = useFormContext<SectionFormValues>();
@@ -172,7 +150,7 @@ function SectionGamesField({ sectionTitle }: { sectionTitle: string }): JSX.Elem
             return Promise.resolve();
           }}
           renderItem={(game) => (
-            <ChosenGameRow
+            <PickedGameRow
               game={game}
               onRemove={() => {
                 change(games.filter((item) => item.id !== game.id));

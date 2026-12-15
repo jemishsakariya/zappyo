@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-AD-01 to P3-AD-03 done |
+| **Status** | In progress — P3-AD-01 to P3-AD-05 done |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
 | **Last updated** | 2026-12-15 |
@@ -119,7 +119,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### Collections
 
-- [ ] **P3-AD-04 — Collections list**
+- [x] **P3-AD-04 — Collections list**
   - **Do:** Build `/collections` table: title, slug, number of games, visibility, updated.
   - **Where:** `features/collections/`, `app/(panel)/collections/`
   - **Depends on:** Phase 1 `DataTable`; backend collections endpoints.
@@ -128,8 +128,17 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Plan change (P3-BE-05, 2026-12-15):** read `GET /v1/admin/collections` (filters `q` and `status`; sorts
     `title`, `createdAt`, `updatedAt`). "Visibility" is the content status (`DRAFT` / `PUBLISHED`); the row
     has `gamesCount` (games not in the bin) and the cover.
+  - **Built:** `CollectionsScreen` on the shared `DataTable`: title (links to the editor) with its
+    `/collection/<slug>` address, Visibility (the content badge), Games, Updated; search by title or slug, a
+    Visibility filter, paging, all on the server through the address. Row actions Edit and Delete… (asked
+    first). New collection links to `/collections/new`, also from the empty state. The three pages call
+    `requirePermission('collections.manage')`; the Catalogue menu shows Collections with that permission.
+  - **Tests (passed):** `collections-screen.test.tsx` (5: loading then rows, error with request id, empty
+    state, the Visibility filter sent to the API, delete after asking), `collections/page.test.tsx` (the
+    three pages gated by `collections.manage`), `collections.api.test.ts`, `navigation.test.ts`,
+    `routes.test.ts`.
 
-- [ ] **P3-AD-05 — Collection editor**
+- [x] **P3-AD-05 — Collection editor**
   - **Do:** Form: title, slug, description (rich text), cover image, visibility, and the ordered games list
     (add with the game picker, drag to reorder, remove). Delete with confirm.
   - **Where:** `features/collections/components/collection-form.tsx`
@@ -143,6 +152,20 @@ and manual ordering — so nothing on the homepage is hardcoded.
     `isVisibleToPlayers`. The game picker must not offer games in the bin (the API refuses them); a binned game
     drops out of the list and comes back at the end if restored. The cover uses the media picker, which is open
     to `collections.manage` ([BE-0016](../../backend/decisions/BE-0016-collection-rules.md)).
+  - **Built:** `/collections/new` creates the collection (title, slug following the title, rich-text
+    description, cover from the media picker, Draft or Published, "Search engines may list its page") and
+    opens it for its games. `/collections/[collectionId]` holds `CollectionForm` and `CollectionGamesPanel`,
+    which share the collection last saved so each save sends the newest `updatedAt`. The games list is a
+    `SortableList` of `PickedGameRow`s (`components/pickers/picked-game-row.tsx`, shared with the homepage
+    dialog): drag or keyboard to reorder, Remove, Choose games… with the game picker (at most 200); each
+    change saves the whole list with `PUT …/games`. A game players cannot see says "Not visible to players",
+    and the count line says the website leaves it out. Delete in the header asks first and returns to the
+    list. A `409 SLUG_TAKEN` goes on the slug field; a `409 STALE_UPDATE` opens the shared reload dialog.
+    The public page showing the chosen order is checked by P3-AD-09.
+  - **Tests (passed):** `collection-form-screen.test.tsx` (9: create as a draft and open; a taken slug on
+    the slug field when creating and when editing; loading, then the games with the hidden one marked; not
+    found; a reorder saved with the `updatedAt` loaded; remove saved, and the next change sends the newer
+    `updatedAt`; games added from the picker; delete after asking).
 
 ### Featured and ordering
 
@@ -259,3 +282,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | P3-AD-10 also shows `progressMaxBytes` (P3-BE-13, [BE-0023](../../backend/decisions/BE-0023-saved-progress-rules.md)). |
 | 2026-12-15 | **P3-AD-01 done:** the game picker dialog in `components/pickers/`. |
 | 2026-12-15 | **P3-AD-02 and P3-AD-03 done:** the `/homepage` screen and the section dialog; the Website sidebar group. |
+| 2026-12-15 | **P3-AD-04 and P3-AD-05 done.** The collections list and editor, `PickedGameRow` shared with the homepage dialog. |

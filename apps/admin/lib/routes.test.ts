@@ -38,8 +38,11 @@ describe('routes', () => {
     }
   });
 
-  it('builds the homepage path', () => {
+  it('builds the homepage and collection paths', () => {
     expect(routes.homepage()).toBe('/homepage');
+    expect(routes.collections()).toBe('/collections');
+    expect(routes.newCollection()).toBe('/collections/new');
+    expect(routes.collection('a/b')).toBe('/collections/a%2Fb');
   });
 
   it('builds the settings paths, the screen and each group', () => {

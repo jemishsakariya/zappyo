@@ -65,7 +65,9 @@ apps/admin/
 │   │                               activate, roll back, delete (P2-AD-20: lib/build-actions.ts)
 │   ├── categories/
 │   ├── tags/
-│   ├── collections/
+│   ├── collections/                The collections list and editor (P3-AD-04, P3-AD-05): collections.api.ts
+│   │                               and collections.queries.ts, the screen and columns, CollectionForm,
+│   │                               CollectionGamesPanel (the ordered games) and the screens that hold them
 │   ├── media/                      The media library screen and its details panel (P2-AD-03)
 │   ├── submissions/
 │   ├── homepage/                   The homepage sections (P3-AD-02, P3-AD-03): homepage.api.ts and
@@ -120,6 +122,7 @@ apps/admin/
 │   │                               (category-picker.tsx, tag-input.tsx, catalogue.ts, P2-AD-12);
 │   │                               game picker (game-picker.tsx: GamePickerDialog, P3-AD-01);
 │   │                               the published collections for a select (P3-AD-03);
+│   │                               a chosen game's row (picked-game-row.tsx, P3-AD-03, P3-AD-05);
 │   │                               date-range picker later
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),

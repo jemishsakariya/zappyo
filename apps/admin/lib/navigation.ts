@@ -5,6 +5,7 @@ import {
   House,
   Image,
   LayoutList,
+  Library,
   Settings,
   ShieldCheck,
   Tags,
@@ -74,6 +75,13 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: Tags,
         permission: 'tags.manage',
         description: 'Add and rename tags, merge duplicates and delete unused ones.',
+      },
+      {
+        label: 'Collections',
+        href: routes.collections(),
+        icon: Library,
+        permission: 'collections.manage',
+        description: 'Hand-picked lists of games, each with its own page on the website.',
       },
       {
         label: 'Media',
