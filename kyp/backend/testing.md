@@ -65,6 +65,9 @@ What we **do** replace:
   `createQueryCountingClient(database.url)` from `@zappyo/database/testing` (it counts Prisma's query events)
   and compares the statement count of a small and a larger answer (`games.public.integration.test.ts`,
   P3-BE-02).
+- A test that needs a publishable game uses `createReadyGame(database, { adminUserId, categoryId, … })` from
+  `#test/helpers/factories` (a draft with a ready active build and every publish requirement met), then
+  publishes it through the API so the counts and checks run as in production (P3-BE-03).
 - `buildTestApp()` captures the jobs the app adds in `testApp.jobs` (`{ name, payload }`), so a test checks
   what was queued without Redis queues; pass `jobs` to use another producer.
 - Test helpers are imported with the `#test/…` alias (`package.json` `imports`), never with `../../../`.

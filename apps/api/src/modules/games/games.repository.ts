@@ -258,7 +258,10 @@ export interface GamesRepository {
     categoryIds: readonly string[],
   ): Promise<void>;
   replaceTags(transaction: Transaction, gameId: string, tagIds: readonly string[]): Promise<void>;
-  /** Recounts the published games of these categories and tags (database-design.md section 5). */
+  /**
+   * Recounts the public games (published, not in the bin, not disabled) of these categories and tags
+   * (database-design.md section 5).
+   */
   recountCatalogue(
     transaction: Transaction,
     categoryIds: readonly string[],
@@ -487,6 +490,7 @@ export function createGamesRepository(): GamesRepository {
           UPDATE categories c SET games_count = (
             SELECT count(*) FROM game_categories gc JOIN games g ON g.id = gc.game_id
             WHERE gc.category_id = c.id AND g.status = 'PUBLISHED' AND g.deleted_at IS NULL
+            AND NOT g.is_disabled
           )
           WHERE c.id = ANY(${[...categoryIds]}::uuid[])`;
       }
@@ -495,6 +499,7 @@ export function createGamesRepository(): GamesRepository {
           UPDATE tags t SET games_count = (
             SELECT count(*) FROM game_tags gt JOIN games g ON g.id = gt.game_id
             WHERE gt.tag_id = t.id AND g.status = 'PUBLISHED' AND g.deleted_at IS NULL
+            AND NOT g.is_disabled
           )
           WHERE t.id = ANY(${[...tagIds]}::uuid[])`;
       }

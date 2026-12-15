@@ -1,6 +1,6 @@
 /**
  * Contracts of the admin category routes, `/v1/admin/categories…` (kyp/backend/api-design.md, categories).
- * The public shapes arrive with the public catalogue in Phase 3.
+ * The public shapes are in public-category.schemas.ts.
  */
 import { z } from 'zod';
 
@@ -47,7 +47,7 @@ export const AdminCategorySchema = z.object({
   isFeatured: z.boolean(),
   isIndexable: z.boolean(),
   sortOrder: z.number().int(),
-  /** Published games in the category. */
+  /** Published games in the category that the public sees (a disabled game is not counted). */
   gamesCount: z.number().int().min(0),
   /** All games in the category, any status: deleting it needs a target when this is above zero. */
   allGamesCount: z.number().int().min(0),

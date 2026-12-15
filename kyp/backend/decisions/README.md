@@ -25,6 +25,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0011](./BE-0011-minimal-public-game-resource-in-phase-2.md) | A minimal public game resource (`GET /v1/games/{slug}`) comes in Phase 2, with its own select and mapper | Accepted |
 | [BE-0012](./BE-0012-delete-forever-queues-the-file-job-first.md) | "Delete forever" queues the file job inside the transaction, then deletes the row; the job waits until the row is gone | Accepted |
 | [BE-0013](./BE-0013-public-game-orders-badge-and-new-game-position.md) | Public game lists take named orders (`popular`, `new`, `trending`, `rated`), follow the manual order until Phase 7, give only the NEW badge, and a new game ranks with the unplaced games | Accepted |
+| [BE-0014](./BE-0014-public-catalogue-counts-and-category-tree.md) | Category and tag `games_count` counts only games the public sees (a disabled game is not counted) and is recounted on disable and enable; tag counts within a category are live; the public category tree is flat in tree order and a hidden parent hides its branch | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

@@ -1,11 +1,14 @@
-/** The tags module: the tags of the catalogue (kyp/backend/api-design.md, tags). */
+/** The tags module: the tags of the catalogue (kyp/backend/api-design.md, tags), for admins and the public. */
 import type { DatabaseClient } from '@zappyo/database';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerTagsRoutes } from './tags.admin-routes.js';
+import { createPublicTagsRepository } from './tags.public-repository.js';
+import { createPublicTagsService } from './tags.public-service.js';
 import { createTagsRepository } from './tags.repository.js';
+import { registerPublicTagsRoutes } from './tags.routes.js';
 import { createTagsService } from './tags.service.js';
 
 export interface TagsModuleDependencies {
@@ -25,5 +28,8 @@ export function tagsModule(
       audit,
       clock,
     }),
+  });
+  registerPublicTagsRoutes(app, {
+    service: createPublicTagsService({ database, repository: createPublicTagsRepository() }),
   });
 }

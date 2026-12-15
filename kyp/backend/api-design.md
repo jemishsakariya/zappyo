@@ -14,7 +14,7 @@ this file is the map and must list every route.
 > (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
 > delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
 > order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
-> Phase 3, the four public `games` rows (P3-BE-02).
+> Phase 3, the four public `games` rows (P3-BE-02) and the public `categories` and `tags` rows (P3-BE-03).
 > Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
@@ -191,8 +191,8 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/categories` | public | Visible categories with game counts (tree). | 3 |
-| GET | `/v1/categories/{slug}` | public | One category: description, banner, FAQs, SEO data. | 3 |
+| GET | `/v1/categories` | public | Visible categories as a tree: flat, in tree order, each with `parentSlug`, `depth`, hue, icon, featured and indexable flags and `gamesCount` (published games the public sees, [BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). A category under a hidden parent is hidden too. `Cache-Control: public, max-age=300`. | 3 |
+| GET | `/v1/categories/{slug}` | public | One visible category: the list item's fields plus description, banner and `ancestors` (for breadcrumbs); `404` when hidden, deleted, under a hidden parent or unknown. FAQs and SEO data come with Phase 4. `Cache-Control: public, max-age=300`. | 3 |
 | GET | `/v1/admin/categories` | `categories.manage` or `games.view` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. `games.view` reads it too, for the game table's category filter and the game editor's category picker (`CATEGORY_TREE_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. `descriptionHtml` is sanitised on save, here and on change (backend security.md section 1). | 2 |
 | GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. Like every admin category answer, it gives the icon and banner as media summaries (`icon`, `banner`: id, public URL, size, alt text, or `null`) next to their ids. | 2 |
@@ -205,8 +205,8 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/tags` | public | Visible tags with counts. | 3 |
-| GET | `/v1/tags/{slug}` | public | One tag. | 3 |
+| GET | `/v1/tags` | public | Visible tags with `gamesCount`, paginated; `sort` by `gamesCount` (default `-gamesCount`) or `name`. `?category=<slug>` lists only the tags of that category's public games, counted there (the category page's tag pills; empty for a hidden or unknown category) ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). `Cache-Control: public, max-age=60`. | 3 |
+| GET | `/v1/tags/{slug}` | public | One visible tag: name, description, indexable flag, `gamesCount`; `404` when hidden, deleted or unknown. `Cache-Control: public, max-age=60`. | 3 |
 | GET | `/v1/admin/tags` | `tags.manage` or `games.edit` | List and search tags (`q` matches name or slug; `sort` by `name`, `gamesCount` or `createdAt`). `games.edit` reads it too, for the game editor's tag input (`TAG_LIST_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/tags` | `tags.manage` | Create. | 2 |
 | PATCH | `/v1/admin/tags/{tagId}` | `tags.manage` | Edit. | 2 |

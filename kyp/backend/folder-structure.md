@@ -31,6 +31,9 @@ apps/api/
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
 │   │   │                          from @zappyo/validation's rich-text rules (shared with the admin panel)
 │   │   ├── media/                 Media variant keys to URLs on the assets host, for every module that shows media
+│   │   ├── catalogue/             public-games.ts: the query filters for what the public sees (a public game, a
+│   │   │                          visible category or tag), as Prisma `where` objects and an SQL fragment,
+│   │   │                          shared by the games, categories and tags repositories (BE-0014)
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
 │   │   └── openapi/               Swagger setup
@@ -106,6 +109,8 @@ Rules:
 - A module never imports another module's repository. It calls the other module's service.
 - Request and response schemas are not in the module. They live in `packages/validation/src/<module>/`.
 - Public and admin routes are in separate files so a public file can never mount an admin handler by mistake.
+  A module with public reads keeps them in their own `*.public-repository.ts`, `*.public-mapper.ts` and
+  `*.public-service.ts` (games, categories, tags), so a public answer never reuses an admin select.
 
 ## `apps/worker` — background jobs
 

@@ -55,7 +55,7 @@ export interface TagsRepository {
   moveGames(transaction: Transaction, fromId: string, toId: string, now: Date): Promise<void>;
   /** Take the tag off every game. */
   removeFromGames(transaction: Transaction, tagId: string): Promise<void>;
-  /** Recount `games_count` (published games, not in the bin). */
+  /** Recount `games_count` (published games, not in the bin, not disabled). */
   recountGames(transaction: Transaction, tagId: string): Promise<void>;
   softDelete(transaction: Transaction, tagId: string, now: Date): Promise<void>;
 }
@@ -145,6 +145,7 @@ export function createTagsRepository(database: DatabaseClient): TagsRepository {
         UPDATE tags SET games_count = (
           SELECT count(*) FROM game_tags gt JOIN games g ON g.id = gt.game_id
           WHERE gt.tag_id = ${tagId}::uuid AND g.status = 'PUBLISHED' AND g.deleted_at IS NULL
+            AND NOT g.is_disabled
         )
         WHERE id = ${tagId}::uuid`;
     },

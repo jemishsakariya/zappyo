@@ -1,41 +1,27 @@
 /**
  * The database reads behind the public game resources (decisions BE-0011 and BE-0013). They select only the
  * columns the public mapper may show, so an internal field cannot reach a public answer by accident, and every
- * read applies the one rule of what is public: published, not in the bin, not disabled, something to play.
+ * list applies the one rule of what is public (common/catalogue/public-games.ts).
  */
-import type { DatabaseClient } from '@zappyo/database';
+import { sql, type DatabaseClient } from '@zappyo/database';
 import type { PublicGameSort, SupportedDevice } from '@zappyo/validation';
 
-/** Prisma's filter and column-choice types for games, which `@zappyo/database` does not export by name. */
-type GameFindMany = NonNullable<Parameters<DatabaseClient['game']['findMany']>[0]>;
-type GameWhere = NonNullable<GameFindMany['where']>;
-type GameSelect = NonNullable<GameFindMany['select']>;
+import {
+  PUBLIC_GAME_SQL,
+  PUBLIC_GAME_WHERE,
+  VISIBLE_CATALOGUE_WHERE as VISIBLE,
+  type GameWhere,
+} from '../../common/catalogue/public-games.js';
+
+/** Prisma's column-choice type for games, which `@zappyo/database` does not export by name. */
+type GameSelect = NonNullable<
+  NonNullable<Parameters<DatabaseClient['game']['findMany']>[0]>['select']
+>;
 
 /** The media roles a tile or card shows. */
 export const PUBLIC_GAME_MEDIA_ROLES = ['ICON', 'THUMBNAIL'] as const;
 /** The media roles the game page shows. */
 export const PUBLIC_GAME_PAGE_MEDIA_ROLES = ['ICON', 'THUMBNAIL', 'SCREENSHOT'] as const;
-
-/**
- * What is public, as a query: published, not in the bin, not disabled, and something to play (an external
- * address, or an active build that is ready and still has its files). `toGamePlay` applies the same rule to
- * one game; the related-games query below repeats it in SQL.
- */
-const PUBLIC_GAME_WHERE: GameWhere = {
-  status: 'PUBLISHED',
-  deletedAt: null,
-  isDisabled: false,
-  OR: [
-    { integrationMethod: 'EXTERNAL_URL', externalUrl: { not: null } },
-    {
-      integrationMethod: { not: 'EXTERNAL_URL' },
-      activeBuild: { is: { status: 'READY', filesDeletedAt: null, entryPoint: { not: null } } },
-    },
-  ],
-};
-
-/** A category or tag a visitor may see. */
-const VISIBLE = { isVisible: true, deletedAt: null } as const;
 
 const CATEGORY_REF_SELECT = {
   slug: true,
@@ -203,7 +189,7 @@ async function findPublishedBySlug(database: DatabaseClient, slug: string) {
  * visible tag scores 1 more; ties follow the Popular order. Only public games, never the game itself.
  */
 async function findRelated(database: DatabaseClient, slug: string, limit: number) {
-  const ranked = await database.$queryRaw<{ id: string }[]>`
+  const ranked = await database.$queryRaw<{ id: string }[]>(sql`
     WITH source AS (
       SELECT g.id, g.primary_category_id,
         ARRAY(
@@ -219,18 +205,11 @@ async function findRelated(database: DatabaseClient, slug: string, limit: number
           + (SELECT count(*) FROM game_tags gt WHERE gt.game_id = g.id AND gt.tag_id = ANY(s.tag_ids))
           AS score
       FROM games g CROSS JOIN source s
-      LEFT JOIN game_builds b ON b.id = g.active_build_id
-      WHERE g.id <> s.id
-        AND g.status = 'PUBLISHED' AND g.deleted_at IS NULL AND NOT g.is_disabled
-        AND (
-          (g.integration_method = 'EXTERNAL_URL' AND g.external_url IS NOT NULL)
-          OR (g.integration_method <> 'EXTERNAL_URL' AND b.status = 'READY'
-            AND b.files_deleted_at IS NULL AND b.entry_point IS NOT NULL)
-        )
+      WHERE g.id <> s.id AND ${PUBLIC_GAME_SQL}
     )
     SELECT id FROM scored WHERE score > 0
     ORDER BY score DESC, sort_order ASC, published_at DESC, id DESC
-    LIMIT ${limit}`;
+    LIMIT ${limit}`);
   if (ranked.length === 0) {
     return [];
   }

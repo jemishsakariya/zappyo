@@ -67,7 +67,7 @@ export interface CategoriesRepository {
   setSortOrders(transaction: Transaction, orderedIds: readonly string[], now: Date): Promise<void>;
   /** Give every game of `fromId` the category `toId` instead (once), primary category included. */
   moveGames(transaction: Transaction, fromId: string, toId: string, now: Date): Promise<void>;
-  /** Recount `games_count` (published games, not in the bin) for these categories. */
+  /** Recount `games_count` (published games, not in the bin, not disabled) for these categories. */
   recountGames(transaction: Transaction, categoryIds: readonly string[]): Promise<void>;
   softDelete(transaction: Transaction, categoryId: string, now: Date): Promise<void>;
   /** The ids, from those given, of images in the library that are not in the bin. */
@@ -186,6 +186,7 @@ export function createCategoriesRepository(): CategoriesRepository {
           UPDATE categories SET games_count = (
             SELECT count(*) FROM game_categories gc JOIN games g ON g.id = gc.game_id
             WHERE gc.category_id = ${categoryId}::uuid AND g.status = 'PUBLISHED' AND g.deleted_at IS NULL
+            AND NOT g.is_disabled
           )
           WHERE id = ${categoryId}::uuid`;
       }

@@ -196,8 +196,10 @@ As built in P2-BE-01:
 | `homepage_sections` | `key`, `title`, `type` (`FEATURED`, `TRENDING`, `NEW`, `MOST_PLAYED`, `RECOMMENDED`, `RECENTLY_PLAYED`, `FAVORITES`, `CATEGORIES`, `CATEGORY`, `COLLECTION`, `MANUAL`, `PROMO_BANNER`, `SEO_TEXT`, `AD_SLOT`, `DEVELOPER_CTA`), `settings` (jsonb), `is_visible`, `sort_order` | Unique `key`; index `sort_order` | 3 |
 | `homepage_section_games` | `section_id`, `game_id`, `sort_order` | Composite PK | 3 |
 
-`games_count` on categories and tags counts **published** games. It is recalculated in the same transaction
-that publishes, unpublishes or re-categorises a game.
+`games_count` on categories and tags counts the games the public sees: **published**, not in the bin and not
+disabled ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). It is recalculated in
+the same transaction that publishes, unpublishes, re-categorises, bins, restores, disables or enables a game.
+Counts within one category (the tag pills) are counted live instead.
 
 ## 6. Players and feedback (Phase 3 and 6)
 

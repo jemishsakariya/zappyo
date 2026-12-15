@@ -1,4 +1,7 @@
-/** The categories module: the category tree of the catalogue (kyp/backend/api-design.md, categories). */
+/**
+ * The categories module: the category tree of the catalogue (kyp/backend/api-design.md, categories), for
+ * admins and, read-only, for the public.
+ */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 
@@ -7,7 +10,10 @@ import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerCategoriesRoutes } from './categories.admin-routes.js';
+import { createPublicCategoriesRepository } from './categories.public-repository.js';
+import { createPublicCategoriesService } from './categories.public-service.js';
 import { createCategoriesRepository } from './categories.repository.js';
+import { registerPublicCategoriesRoutes } from './categories.routes.js';
 import { createCategoriesService } from './categories.service.js';
 
 export interface CategoriesModuleDependencies {
@@ -30,6 +36,13 @@ export function categoriesModule(
       clock,
       sanitizeHtml,
       publicUrls,
+    }),
+  });
+  registerPublicCategoriesRoutes(app, {
+    service: createPublicCategoriesService({
+      database,
+      publicUrls,
+      repository: createPublicCategoriesRepository(),
     }),
   });
 }

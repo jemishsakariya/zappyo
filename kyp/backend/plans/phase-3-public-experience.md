@@ -108,7 +108,8 @@ carry the fields the website needs, so nothing changes for the frontend later.
     shared visible tags, best first; 12 by default, at most 24) and `…/play` (`public, max-age=30`). Contracts
     in `packages/validation/src/games/public-game.schemas.ts` (`ListPublicGamesQuerySchema`,
     `PublicGameSummarySchema`, `RelatedGamesQuerySchema`, `GAME_BADGES`). The public rule is one Prisma
-    filter in `games.public-repository.ts` (the related query repeats it in SQL); hidden or deleted
+    filter in `games.public-repository.ts` (the related query repeats it in SQL; both moved to
+    `common/catalogue/public-games.ts` at P3-BE-03); hidden or deleted
     categories and tags are left out everywhere. Orders until Phase 7: `new` by publication; `popular` and
     `trending` by `sort_order`, then newest first; `rated` by likes, then Popular. Badge: `NEW` for 14 days
     after publication; `HOT` and `TOP` wait for Phase 7. **`sort_order` decision:** a new or copied game takes
@@ -129,7 +130,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     take the unplaced position after an order save. A fault check (the related query without the build
     files test) failed as expected. API integration 412/412, API unit 358, validation 342.
 
-- [ ] **P3-BE-03 — Public categories and tags**
+- [x] **P3-BE-03 — Public categories and tags**
   - **Do:** `GET /v1/categories` (tree with published-game counts), `GET /v1/categories/{slug}`,
     `GET /v1/tags`, `GET /v1/tags/{slug}`. Only visible items. Include `isIndexable`.
   - **Where:** `apps/api/src/modules/categories/`, `modules/tags/`.
@@ -137,6 +138,30 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Done when:** counts are right after every publish, unpublish and re-categorise.
   - **Tests:** integration — hidden category absent and `404`; counts change with game status; empty
     category returns an empty list, not an error.
+  - **Built (2026-12-15):** decision [BE-0014](../decisions/BE-0014-public-catalogue-counts-and-category-tree.md).
+    `GET /v1/categories` (visible categories, flat in tree order with `parentSlug` and `depth`, hue, icon,
+    featured and indexable flags, `gamesCount`; a category under a hidden parent is hidden too;
+    `public, max-age=300`), `GET /v1/categories/{slug}` (plus description, banner and `ancestors`; FAQs and
+    SEO data come with Phase 4), `GET /v1/tags` (paginated; `sort` by `gamesCount` (default `-gamesCount`)
+    or `name`; `?category=<slug>` lists the tags of that category's public games with live counts there)
+    and `GET /v1/tags/{slug}` (`public, max-age=60`). Contracts in
+    `packages/validation/src/categories/public-category.schemas.ts` and `tags/public-tag.schemas.ts`.
+    **Count decision:** the stored `games_count` now counts only the games the public sees (a disabled game
+    is not counted), disabling and enabling a published game recounts it, and the migration
+    `20261215140000_recount_catalogue_without_disabled_games` recounts existing rows. The public rule moved
+    to `apps/api/src/common/catalogue/public-games.ts` (a Prisma filter and an SQL fragment), and
+    `@zappyo/database` exports Prisma's `sql` tag. Tests get a `createReadyGame` factory (a draft that meets
+    the publish requirements).
+  - **Tests (2026-12-15):** unit — `categories.public-mapper.test.ts` 3 (tree order and depth, a hidden
+    parent hides its branch, ancestors and images only when ready); `public-tag.schemas.test.ts` 4 (sort
+    default and refusals, category slug). Integration — `categories.public.integration.test.ts` 7: tree
+    order; hidden, deleted and under-hidden categories absent from the tree and `404`; the page with
+    ancestors and banner; `400` for a non-slug; the count follows publish, re-categorise, disable, enable,
+    bin, restore and unpublish, and always equals the category's public game list total; an empty
+    category gives an empty list. `tags.public.integration.test.ts` 8: most used first with a disabled game
+    not counted; `sort=name`; counts within a category (a draft not counted); a hidden or unknown category
+    gives an empty list; `400`s; the tag page and its `404`s. A fault check (no recount on disable) failed
+    both count tests as expected. API integration 427/427, API unit 361, validation 346.
 
 - [ ] **P3-BE-04 — Search**
   - **Do:** `GET /v1/search` with `websearch_to_tsquery`, rank by text match then popularity, paginated.
@@ -339,3 +364,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-BE-05 (collection covers in the media "in use" check), P3-BE-06 (prototype blocks to section types; the new `CATEGORY` type; Most played until Phase 7) and P3-BE-12 (a stable anonymous voter id, with a decision record). |
 | 2026-12-15 | P3-BE-01 built: the Phase 3 tables, the search columns and indexes, and the triggers that keep `search_keywords` current (the method is recorded in database-design.md section 12). |
 | 2026-12-15 | P3-BE-02 built: the public game list, page, related games and `…/play` ([BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md): named orders, the NEW badge rule, new games take the unplaced position). Note added to P3-BE-12 (the Top rated order). |
+| 2026-12-15 | P3-BE-03 built: public categories and tags ([BE-0014](../decisions/BE-0014-public-catalogue-counts-and-category-tree.md): stored counts leave out disabled games and are recounted on disable and enable; tag counts within a category are live; the tree is flat and a hidden parent hides its branch). The public game rule moved to `apps/api/src/common/catalogue/public-games.ts`. |

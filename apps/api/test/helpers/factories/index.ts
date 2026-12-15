@@ -10,3 +10,4 @@ export {
   type CreateAdminSessionOptions,
   type CreatedAdminSession,
 } from './admin-sessions.js';
+export { createReadyGame, type CreateReadyGameOptions, type CreatedReadyGame } from './games.js';

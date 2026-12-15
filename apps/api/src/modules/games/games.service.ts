@@ -9,8 +9,9 @@
  * - Edits send the `updatedAt` they loaded; a different one is `409 STALE_UPDATE`.
  * - The primary category must be one of the game's categories; categories and tags must exist.
  * - HTML fields pass through the rich-text sanitiser on create, edit and duplicate.
- * - `games_count` of categories and tags counts published games: it is recounted in the same transaction
- *   whenever a published game changes categories or tags, goes to the bin or comes back.
+ * - `games_count` of categories and tags counts public games (published, not in the bin, not disabled):
+ *   it is recounted in the same transaction whenever a published game changes categories or tags, goes to
+ *   the bin or comes back, or is disabled or enabled.
  * - A duplicate is a new draft with the same fields, categories, tags, media and runtime configuration, but
  *   no builds, a new `gameKey` and a free `…-copy` slug.
  * - Media roles take `READY` assets of a fitting kind (`games.rules.ts`). A media save is a game edit: it
@@ -1261,6 +1262,13 @@ export function createGamesService({
           );
         }
         await repository.setDisabled(transaction, gameId, isDisabled, clock.now());
+        if (game.status === 'PUBLISHED') {
+          await repository.recountCatalogue(
+            transaction,
+            game.categories.map((link) => link.category.id),
+            game.tags.map((link) => link.tag.id),
+          );
+        }
         await audit.record(
           {
             adminUserId: actor.adminUserId,

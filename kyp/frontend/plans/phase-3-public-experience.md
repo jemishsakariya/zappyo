@@ -120,6 +120,13 @@ owner's prototype.
   - **Tests:** Playwright — games listed; sort changes URL and order; page 2 link works; beyond-last page
     is 404; unknown or hidden category is 404; the panel is absent when there is no long description;
     screenshot vs the prototype layout.
+  - **Plan change (P3-BE-03, 2026-12-15):** the page reads `GET /v1/categories/{slug}` (description,
+    banner, hue, `ancestors` for the breadcrumb; `404` for a hidden category or one under a hidden parent),
+    the tag pills read `GET /v1/tags?category=<slug>` (only the tags of that category's games, each counted
+    there, most used first), and the sidebar group reads `GET /v1/categories` (a flat list in tree order with
+    `depth` and `parentSlug`; `gamesCount` counts the games a visitor can open, so it matches the list). The
+    category's FAQs, and so the "FAQ" half of the panel, come with Phase 4; until then the panel shows the
+    description only ([BE-0014](../../backend/decisions/BE-0014-public-catalogue-counts-and-category-tree.md)).
 
 - [ ] **P3-FE-07 — All, new, popular and trending pages**
   - **Do:** Build `/games`, `/new-games`, `/popular-games`, `/trending-games` with the template, the fixed
@@ -345,3 +352,4 @@ owner's prototype.
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-FE-11 (where `onReady` comes from) and P3-FE-16 (progress requests are refused inside `packages/game-adapters`). The `(personal)` route group does not exist yet; P3-FE-10 creates it. P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-FE-03 (no play count until there are plays) and P3-FE-09 (where `SearchBox` is). The homepage section types the renderer maps are in the backend plan's P3-BE-06 note. |
 | 2026-12-15 | Notes from P3-BE-02 on P3-FE-02 (the tile fields; only the NEW badge until Phase 7), P3-FE-07 (the `sort` values and `sort=trending`) and P3-FE-12 (the page fields; game FAQs in Phase 4). The website's game test fixtures gained the new page fields. |
+| 2026-12-15 | Note from P3-BE-03 on P3-FE-06: the category page, tag pills and sidebar group read `GET /v1/categories/{slug}`, `GET /v1/tags?category=` and `GET /v1/categories`; category FAQs come with Phase 4. |

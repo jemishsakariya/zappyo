@@ -21,7 +21,7 @@ export const AdminTagSchema = z.object({
   description: z.string(),
   isVisible: z.boolean(),
   isIndexable: z.boolean(),
-  /** Published games with the tag. */
+  /** Published games with the tag that the public sees (a disabled game is not counted). */
   gamesCount: z.number().int().min(0),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
