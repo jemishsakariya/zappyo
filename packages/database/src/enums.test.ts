@@ -7,11 +7,13 @@ import {
   AGE_CLASSIFICATIONS,
   BUILD_PROCESSING_STAGES,
   BUILD_STATUSES,
+  CONTENT_STATUSES,
   EXTERNAL_CHECK_STATUSES,
   GAME_MEDIA_ROLES,
   GAME_ORIENTATIONS,
   GAME_STATUSES,
   GAME_TYPES,
+  HOMEPAGE_SECTION_TYPES,
   INTEGRATION_METHODS,
   MEDIA_KINDS,
   MEDIA_STATUSES,
@@ -54,6 +56,12 @@ const PAIRS = [
   { name: 'UploadPurpose', database: databaseEnums.UploadPurpose, contract: UPLOAD_PURPOSES },
   { name: 'UploadKind', database: databaseEnums.UploadKind, contract: UPLOAD_KINDS },
   { name: 'UploadStatus', database: databaseEnums.UploadStatus, contract: UPLOAD_STATUSES },
+  { name: 'ContentStatus', database: databaseEnums.ContentStatus, contract: CONTENT_STATUSES },
+  {
+    name: 'HomepageSectionType',
+    database: databaseEnums.HomepageSectionType,
+    contract: HOMEPAGE_SECTION_TYPES,
+  },
 ];
 
 describe('database enums', () => {

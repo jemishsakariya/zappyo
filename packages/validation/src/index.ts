@@ -9,6 +9,7 @@ export * from './web-cache/web-cache.schemas.js';
 export * from './categories/categories.schemas.js';
 export * from './tags/tags.schemas.js';
 export * from './media/media.schemas.js';
+export * from './homepage/homepage-sections.schemas.js';
 export * from './games/game-enums.js';
 export * from './games/game-play.js';
 export * from './games/games.schemas.js';

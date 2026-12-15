@@ -14,6 +14,9 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > resource. P2-BE-26 (every engine played for real) waits only for the owner's Construct build and a Unity
 > WebGL build with the decompression fallback (Unity with Brotli files is verified with an open-source
 > build, Gzip and uncompressed with variants re-packed from it, 2026-12-15).
+> Phase 3 is in progress: P3-BE-01 added its tables (collections, homepage sections, players, favorites,
+> play history, votes, saved progress) and the search columns, whose keywords database triggers keep
+> current (2026-12-15).
 
 ## What the backend is
 

@@ -285,15 +285,20 @@ Details and formulas: [analytics.md](./analytics.md).
 
 ## 12. Full-text search
 
-- `games.search_vector` is a generated `tsvector` column:
-  title (weight A), tags and category names (weight B), short description (weight C), long description
-  text (weight D).
+- `games.search_vector` is a stored generated `tsvector` column with the `english` text search
+  configuration: title (weight A), tag and category names (weight B), short description (weight C), long
+  description with its HTML tags removed (weight D). The app never writes it.
 - A GIN index on `search_vector` serves `GET /v1/search`.
 - The query uses `websearch_to_tsquery` and ranks with `ts_rank_cd`, then by `popularity_score`.
 - Suggestions (search-as-you-type) use a trigram index (`pg_trgm`) on `title` for prefix and typo tolerance.
-- Because tag and category names live in other tables, a small trigger or the service refreshes a
-  `search_keywords` text column on `games` whenever a game's tags or categories change. The method is decided
-  in Phase 3 and recorded here.
+- Tag and category names live in other tables, so `games.search_keywords` holds them (sorted, joined with
+  spaces) for the generated column. **Decided in P3-BE-01: database triggers keep it current**, not the
+  services, so every path that changes them is covered (the game editor, bulk "Set category", merges,
+  renames, deletes): statement-level triggers on `game_tags` and `game_categories` (insert and delete) and
+  row triggers on `tags` and `categories` (a change of `name` or `deleted_at`) call
+  `refresh_games_search_keywords(game_ids)`, which writes only rows whose keywords changed. It does not touch
+  `updated_at`, so an admin's open form is not reported as changed by someone else. Soft-deleted tags and
+  categories are left out. The app never writes the column.
 - `blog_posts.search_vector` works the same way for blog search.
 - Search only returns `PUBLISHED`, not deleted, not disabled games.
 - When the catalogue reaches thousands of games, revisit a search engine

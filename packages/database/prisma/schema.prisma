@@ -317,10 +317,11 @@ model MediaAsset {
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
-  uploadedByAdmin AdminUser?  @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
-  categoryIcons   Category[]  @relation("CategoryIcon")
-  categoryBanners Category[]  @relation("CategoryBanner")
-  gameMedia       GameMedia[]
+  uploadedByAdmin  AdminUser?   @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
+  categoryIcons    Category[]   @relation("CategoryIcon")
+  categoryBanners  Category[]   @relation("CategoryBanner")
+  gameMedia        GameMedia[]
+  collectionCovers Collection[]
 
   @@index([kind, createdAt(sort: Desc)])
   @@index([checksumSha256])
@@ -455,65 +456,78 @@ enum GameMediaRole {
 /// A game. `active_build_id` alone decides which build the public sees (BE-0005); `game_key` never changes
 /// (decision 0013). Check constraints in the migration: a PUBLISHED game has `published_at` and an active
 /// build or an external URL; a SCHEDULED game has `scheduled_publish_at`; key and slug formats.
-/// `developer_id` (Phase 6) and `search_vector` (Phase 3) are added by the phases that use them.
+/// `developer_id` (Phase 6) is added by the phase that uses it.
+/// Search (section 12): `search_keywords` holds the names of the game's tags and categories, kept up to date
+/// by database triggers, never by the app; `search_vector` is a stored generated column over the title, the
+/// keywords and the descriptions, with a GIN index. A trigram index on `title` serves suggestions.
 model Game {
-  id                    String               @id @default(uuid(7)) @db.Uuid
-  gameKey               String               @unique @map("game_key")
+  id                    String                   @id @default(uuid(7)) @db.Uuid
+  gameKey               String                   @unique @map("game_key")
   slug                  String
   title                 String
-  shortDescription      String               @default("") @map("short_description")
-  longDescriptionHtml   String               @default("") @map("long_description_html")
-  howToPlayHtml         String               @default("") @map("how_to_play_html")
-  featuresHtml          String               @default("") @map("features_html")
-  tipsHtml              String               @default("") @map("tips_html")
-  additionalContentHtml String               @default("") @map("additional_content_html")
+  shortDescription      String                   @default("") @map("short_description")
+  longDescriptionHtml   String                   @default("") @map("long_description_html")
+  howToPlayHtml         String                   @default("") @map("how_to_play_html")
+  featuresHtml          String                   @default("") @map("features_html")
+  tipsHtml              String                   @default("") @map("tips_html")
+  additionalContentHtml String                   @default("") @map("additional_content_html")
   /// A list of `{ key, action }` pairs, checked by the game schema in @zappyo/validation.
-  controls              Json                 @default("[]")
-  status                GameStatus           @default(DRAFT)
-  integrationMethod     IntegrationMethod    @map("integration_method")
+  controls              Json                     @default("[]")
+  status                GameStatus               @default(DRAFT)
+  integrationMethod     IntegrationMethod        @map("integration_method")
   /// Detected from the active build or chosen by an admin; empty until known.
-  gameType              GameType?            @map("game_type")
-  activeBuildId         String?              @unique @map("active_build_id") @db.Uuid
-  externalUrl           String?              @map("external_url")
-  externalCheckStatus   ExternalCheckStatus? @map("external_check_status")
-  externalCheckReason   String?              @map("external_check_reason")
-  externalCheckedAt     DateTime?            @map("external_checked_at") @db.Timestamptz(3)
-  primaryCategoryId     String?              @map("primary_category_id") @db.Uuid
-  developerName         String               @default("") @map("developer_name")
-  developerWebsite      String?              @map("developer_website")
-  publisher             String               @default("")
+  gameType              GameType?                @map("game_type")
+  activeBuildId         String?                  @unique @map("active_build_id") @db.Uuid
+  externalUrl           String?                  @map("external_url")
+  externalCheckStatus   ExternalCheckStatus?     @map("external_check_status")
+  externalCheckReason   String?                  @map("external_check_reason")
+  externalCheckedAt     DateTime?                @map("external_checked_at") @db.Timestamptz(3)
+  primaryCategoryId     String?                  @map("primary_category_id") @db.Uuid
+  developerName         String                   @default("") @map("developer_name")
+  developerWebsite      String?                  @map("developer_website")
+  publisher             String                   @default("")
   /// A BCP 47 language tag, for example `en`.
-  language              String               @default("en")
-  ageClassification     AgeClassification    @default(ALL_AGES) @map("age_classification")
-  licenseInfo           String               @default("") @map("license_info")
-  isLicenseConfirmed    Boolean              @default(false) @map("is_license_confirmed")
-  isFeatured            Boolean              @default(false) @map("is_featured")
-  isAdsEnabled          Boolean              @default(true) @map("is_ads_enabled")
-  isDisabled            Boolean              @default(false) @map("is_disabled")
-  supportedDevices      String[]             @default([]) @map("supported_devices")
-  sortOrder             Int                  @default(0) @map("sort_order")
-  releasedAt            DateTime?            @map("released_at") @db.Date
-  publishedAt           DateTime?            @map("published_at") @db.Timestamptz(3)
-  scheduledPublishAt    DateTime?            @map("scheduled_publish_at") @db.Timestamptz(3)
-  contentUpdatedAt      DateTime?            @map("content_updated_at") @db.Timestamptz(3)
-  playsCount            BigInt               @default(0) @map("plays_count")
-  likesCount            BigInt               @default(0) @map("likes_count")
-  dislikesCount         BigInt               @default(0) @map("dislikes_count")
-  favoritesCount        BigInt               @default(0) @map("favorites_count")
-  trendingScore         Float                @default(0) @map("trending_score")
-  popularityScore       Float                @default(0) @map("popularity_score")
-  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt             DateTime?            @map("deleted_at") @db.Timestamptz(3)
+  language              String                   @default("en")
+  ageClassification     AgeClassification        @default(ALL_AGES) @map("age_classification")
+  licenseInfo           String                   @default("") @map("license_info")
+  isLicenseConfirmed    Boolean                  @default(false) @map("is_license_confirmed")
+  isFeatured            Boolean                  @default(false) @map("is_featured")
+  isAdsEnabled          Boolean                  @default(true) @map("is_ads_enabled")
+  isDisabled            Boolean                  @default(false) @map("is_disabled")
+  supportedDevices      String[]                 @default([]) @map("supported_devices")
+  sortOrder             Int                      @default(0) @map("sort_order")
+  releasedAt            DateTime?                @map("released_at") @db.Date
+  publishedAt           DateTime?                @map("published_at") @db.Timestamptz(3)
+  scheduledPublishAt    DateTime?                @map("scheduled_publish_at") @db.Timestamptz(3)
+  contentUpdatedAt      DateTime?                @map("content_updated_at") @db.Timestamptz(3)
+  playsCount            BigInt                   @default(0) @map("plays_count")
+  likesCount            BigInt                   @default(0) @map("likes_count")
+  dislikesCount         BigInt                   @default(0) @map("dislikes_count")
+  favoritesCount        BigInt                   @default(0) @map("favorites_count")
+  trendingScore         Float                    @default(0) @map("trending_score")
+  popularityScore       Float                    @default(0) @map("popularity_score")
+  /// Tag and category names, written by the `refresh_games_search_keywords` triggers only.
+  searchKeywords        String                   @default("") @map("search_keywords")
+  /// Generated by PostgreSQL from the title, keywords and descriptions; never written by the app.
+  searchVector          Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt             DateTime?                @map("deleted_at") @db.Timestamptz(3)
 
-  activeBuild     GameBuild?         @relation("ActiveBuild", fields: [activeBuildId], references: [id], onDelete: SetNull)
-  primaryCategory Category?          @relation(fields: [primaryCategoryId], references: [id], onDelete: Restrict)
-  builds          GameBuild[]        @relation("GameBuilds")
-  runtimeConfig   GameRuntimeConfig?
-  uploadSessions  UploadSession[]
-  media           GameMedia[]
-  categories      GameCategory[]
-  tags            GameTag[]
+  activeBuild      GameBuild?            @relation("ActiveBuild", fields: [activeBuildId], references: [id], onDelete: SetNull)
+  primaryCategory  Category?             @relation(fields: [primaryCategoryId], references: [id], onDelete: Restrict)
+  builds           GameBuild[]           @relation("GameBuilds")
+  runtimeConfig    GameRuntimeConfig?
+  uploadSessions   UploadSession[]
+  media            GameMedia[]
+  categories       GameCategory[]
+  tags             GameTag[]
+  collections      CollectionGame[]
+  homepageSections HomepageSectionGame[]
+  favorites        GameFavorite[]
+  playHistory      GamePlayHistory[]
+  ratings          GameRating[]
+  progress         GameProgress[]
 
   @@unique([slug], map: "games_slug_key", where: raw("deleted_at IS NULL"))
   @@index([status, publishedAt(sort: Desc)])
@@ -522,6 +536,8 @@ model Game {
   @@index([status, sortOrder])
   @@index([primaryCategoryId])
   @@index([scheduledPublishAt], map: "games_scheduled_publish_at_idx", where: raw("status = 'SCHEDULED'"))
+  @@index([searchVector], map: "games_search_vector_idx", type: Gin)
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "games_title_trgm_idx", type: Gin)
   @@map("games")
 }
 
@@ -671,4 +687,250 @@ model GameTag {
   @@id([gameId, tagId])
   @@index([tagId, gameId])
   @@map("game_tags")
+}
+
+// ── Collections and the homepage (kyp/backend/database-design.md section 5, Phase 3) ────────────────────
+
+/// The publication state of content that is not a game: collections now, CMS pages and blog posts in
+/// Phase 4 (kyp/glossary.md). Collections use DRAFT and PUBLISHED.
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  UNPUBLISHED
+
+  @@map("content_status")
+}
+
+/// What a homepage section shows. The website renders one component per type (kyp/frontend/prototype-reference.md
+/// section 2); `settings` holds the type's options, checked by its schema in @zappyo/validation.
+enum HomepageSectionType {
+  FEATURED
+  TRENDING
+  NEW
+  MOST_PLAYED
+  RECOMMENDED
+  RECENTLY_PLAYED
+  FAVORITES
+  CATEGORIES
+  CATEGORY
+  COLLECTION
+  MANUAL
+  PROMO_BANNER
+  SEO_TEXT
+  AD_SLOT
+  DEVELOPER_CTA
+
+  @@map("homepage_section_type")
+}
+
+/// A curated, ordered list of games with its own public page (`/collection/{slug}`).
+model Collection {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  slug            String
+  title           String
+  descriptionHtml String        @default("") @map("description_html")
+  coverMediaId    String?       @map("cover_media_id") @db.Uuid
+  status          ContentStatus @default(DRAFT)
+  isIndexable     Boolean       @default(true) @map("is_indexable")
+  publishedAt     DateTime?     @map("published_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  coverMedia MediaAsset?      @relation(fields: [coverMediaId], references: [id], onDelete: Restrict)
+  games      CollectionGame[]
+
+  @@unique([slug], map: "collections_slug_key", where: raw("deleted_at IS NULL"))
+  @@index([coverMediaId])
+  @@map("collections")
+}
+
+model CollectionGame {
+  collectionId String   @map("collection_id") @db.Uuid
+  gameId       String   @map("game_id") @db.Uuid
+  sortOrder    Int      @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  game       Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, gameId])
+  @@index([collectionId, sortOrder])
+  @@index([gameId])
+  @@map("collection_games")
+}
+
+/// One block of the public homepage. Admins order, rename, hide and configure them (P3-BE-06).
+model HomepageSection {
+  id        String              @id @default(uuid(7)) @db.Uuid
+  /// A stable name for seeded sections (`hero`, `trending`), so the seed can find them again.
+  key       String              @unique
+  title     String
+  type      HomepageSectionType
+  settings  Json                @default("{}")
+  isVisible Boolean             @default(true) @map("is_visible")
+  sortOrder Int                 @default(0) @map("sort_order")
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  games HomepageSectionGame[]
+
+  @@index([sortOrder])
+  @@map("homepage_sections")
+}
+
+/// The hand-picked games of a section, in order.
+model HomepageSectionGame {
+  sectionId String   @map("section_id") @db.Uuid
+  gameId    String   @map("game_id") @db.Uuid
+  sortOrder Int      @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  section HomepageSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  game    Game            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, gameId])
+  @@index([sectionId, sortOrder])
+  @@index([gameId])
+  @@map("homepage_section_games")
+}
+
+// ── Players (kyp/backend/database-design.md sections 3 and 6, Phase 3) ──────────────────────────────────
+
+enum PlayerAuthTokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+
+  @@map("player_auth_token_purpose")
+}
+
+/// A visitor who registered (BE-0002: separate from admin accounts). Deleting the account deletes the row and
+/// everything linked to it (P3-BE-14), so the email can register again.
+model PlayerUser {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String
+  passwordHash    String    @map("password_hash")
+  displayName     String    @map("display_name")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  preferences     Json      @default("{}")
+  isActive        Boolean   @default(true) @map("is_active")
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  sessions    PlayerSession[]
+  authTokens  PlayerAuthToken[]
+  favorites   GameFavorite[]
+  playHistory GamePlayHistory[]
+  ratings     GameRating[]
+  progress    GameProgress[]
+
+  @@unique([email], map: "player_users_email_key", where: raw("deleted_at IS NULL"))
+  @@map("player_users")
+}
+
+/// A player's login session. Only hashes of the session token and the CSRF token are stored (BE-0003).
+model PlayerSession {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  playerUserId  String    @map("player_user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  csrfTokenHash String    @map("csrf_token_hash")
+  userAgent     String?   @map("user_agent")
+  lastSeenAt    DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  playerUser PlayerUser @relation(fields: [playerUserId], references: [id], onDelete: Cascade)
+
+  @@index([playerUserId, revokedAt])
+  @@index([expiresAt])
+  @@map("player_sessions")
+}
+
+/// Email verification and password-reset tokens, stored hashed, single-use.
+model PlayerAuthToken {
+  id           String                 @id @default(uuid(7)) @db.Uuid
+  playerUserId String                 @map("player_user_id") @db.Uuid
+  purpose      PlayerAuthTokenPurpose
+  tokenHash    String                 @unique @map("token_hash")
+  expiresAt    DateTime               @map("expires_at") @db.Timestamptz(3)
+  usedAt       DateTime?              @map("used_at") @db.Timestamptz(3)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  playerUser PlayerUser @relation(fields: [playerUserId], references: [id], onDelete: Cascade)
+
+  @@index([playerUserId])
+  @@map("player_auth_tokens")
+}
+
+model GameFavorite {
+  playerUserId String   @map("player_user_id") @db.Uuid
+  gameId       String   @map("game_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  playerUser PlayerUser @relation(fields: [playerUserId], references: [id], onDelete: Cascade)
+  game       Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([playerUserId, gameId])
+  @@index([playerUserId, createdAt(sort: Desc)])
+  @@index([gameId])
+  @@map("game_favorites")
+}
+
+model GamePlayHistory {
+  playerUserId String   @map("player_user_id") @db.Uuid
+  gameId       String   @map("game_id") @db.Uuid
+  lastPlayedAt DateTime @map("last_played_at") @db.Timestamptz(3)
+  playCount    Int      @default(1) @map("play_count")
+
+  playerUser PlayerUser @relation(fields: [playerUserId], references: [id], onDelete: Cascade)
+  game       Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([playerUserId, gameId])
+  @@index([playerUserId, lastPlayedAt(sort: Desc)])
+  @@index([gameId])
+  @@map("game_play_history")
+}
+
+/// A like (`1`) or dislike (`-1`). Exactly one voter column is set (a check in the migration): a player, or
+/// an anonymous visitor's hash (P3-BE-12). One vote per voter per game.
+model GameRating {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  gameId       String   @map("game_id") @db.Uuid
+  playerUserId String?  @map("player_user_id") @db.Uuid
+  visitorHash  String?  @map("visitor_hash")
+  value        Int      @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game       Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  playerUser PlayerUser? @relation(fields: [playerUserId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, playerUserId], map: "game_ratings_game_player_key")
+  @@unique([gameId, visitorHash], map: "game_ratings_game_visitor_key")
+  @@index([playerUserId])
+  @@map("game_ratings")
+}
+
+/// One save per player per game, for games with the `PROGRESS` capability (P3-BE-13).
+model GameProgress {
+  playerUserId String   @map("player_user_id") @db.Uuid
+  gameId       String   @map("game_id") @db.Uuid
+  data         Json
+  sizeBytes    Int      @map("size_bytes")
+  savedAt      DateTime @map("saved_at") @db.Timestamptz(3)
+
+  playerUser PlayerUser @relation(fields: [playerUserId], references: [id], onDelete: Cascade)
+  game       Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([playerUserId, gameId])
+  @@index([gameId])
+  @@map("game_progress")
 }

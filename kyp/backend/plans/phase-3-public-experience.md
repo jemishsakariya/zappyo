@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 2 done; platform step P3-PL-01 in [../../plans/phase-3-public-experience.md](../../plans/phase-3-public-experience.md) (plan review) |
 | **Last updated** | 2026-12-15 |
@@ -39,7 +39,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
 
 ### Schema
 
-- [ ] **P3-BE-01 — Tables for this phase**
+- [x] **P3-BE-01 — Tables for this phase**
   - **Do:** Migration for `collections`, `collection_games`, `homepage_sections`, `homepage_section_games`,
     `player_users`, `player_sessions`, `player_auth_tokens`, `game_favorites`, `game_play_history`,
     `game_ratings`, `game_progress`. Add `games.search_vector`, the keyword column it needs, the GIN index
@@ -53,6 +53,26 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Plan change (P2-PL-07 review, 2026-12-14):** `games.likes_count`, `dislikes_count` and
     `favorites_count` exist already (Phase 2 migration, `BigInt`, default 0); only `search_vector` and its
     indexes are new on `games` (the schema comment on the `Game` model says so). Add the tables only.
+  - **Built (2026-12-15):** migration `20261215100450_add_collections_homepage_and_players`: the eleven
+    tables, the `content_status`, `homepage_section_type` (with `CATEGORY`) and
+    `player_auth_token_purpose` enums, `games.search_keywords` and the stored generated
+    `games.search_vector` with its GIN index, and the trigram index on `games.title`. Search keywords are
+    kept by database triggers (decided here, [../database-design.md](../database-design.md) section 12).
+    Checks by hand: collection slug format and publication time, lowercase player emails, section key
+    format, vote value and exactly one voter, play count, progress size, list order. Deleting a player
+    deletes their sessions, tokens, favorites, history, progress and votes (`CASCADE`, so the email can
+    register again, P3-BE-14 adjusts the counters first); deleting a game forever removes it from
+    collections and sections. In Prisma, `searchVector` is `Unsupported("tsvector")` with
+    `@default(dbgenerated())`, so `migrate diff` sees no change. `HOMEPAGE_SECTION_TYPES` is in
+    `@zappyo/validation` (`homepage/`), and the enum drift test checks it and `CONTENT_STATUSES`.
+  - **Tests (passed):** `packages/database/src/public-experience-schema.integration.test.ts` (15): one vote
+    per player and per visitor per game; exactly one voter; vote values; player emails lowercase and
+    unique; a deleted player's rows go with them; play count; collection slugs and publication time; a game
+    deleted forever leaves collections and sections; a collection cover keeps its media asset; the search
+    vector follows the title and both descriptions (markup is not searchable), the tags (added, renamed,
+    soft-deleted, restored, removed) and the categories, with many links changed in one statement; the GIN
+    and trigram indexes exist. Checked against a real fault: without the tag-rename trigger the tag test
+    fails.
 
 ### Public catalogue
 
@@ -284,3 +304,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-06 | P2-BE-27: `GET /v1/games/{slug}` was built in Phase 2 (minimal page and `play`, [BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow it) and P3-BE-07 (refresh `game:{slug}` on every change that affects it). |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-BE-01 (the vote and favorite counters exist), P3-BE-07 (Phase 2's other write paths; the website endpoint exists), P3-BE-08 (the Redis cache helper exists) and P3-BE-13 (the capability name and the player's current refusal). P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-BE-05 (collection covers in the media "in use" check), P3-BE-06 (prototype blocks to section types; the new `CATEGORY` type; Most played until Phase 7) and P3-BE-12 (a stable anonymous voter id, with a decision record). |
+| 2026-12-15 | P3-BE-01 built: the Phase 3 tables, the search columns and indexes, and the triggers that keep `search_keywords` current (the method is recorded in database-design.md section 12). |
