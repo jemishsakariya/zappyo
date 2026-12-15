@@ -28,7 +28,9 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > ([BE-0020](./decisions/BE-0020-player-account-rules.md)); P3-BE-10 and P3-BE-11 favorites and recently played
 > ([BE-0021](./decisions/BE-0021-player-library-rules.md)); P3-BE-12 ratings and the anonymous voter
 > ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)); P3-BE-13 saved progress
-> ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)) (2026-12-15).
+> ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)); P3-BE-14 account settings and deletion
+> ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)) (2026-12-15). Every Phase 3
+> backend step is built; the phase closes with CI green and the platform steps.
 
 ## What the backend is
 

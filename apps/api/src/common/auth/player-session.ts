@@ -12,6 +12,7 @@
  * here, and a player cookie means nothing on an admin route. Answers of routes that read the session are
  * `Cache-Control: no-store`. Startup check: a `/v1/me/` route without `player: 'required'` stops the API.
  */
+import type { PlayerPreferences } from '@zappyo/validation';
 import type { FastifyInstance } from 'fastify';
 
 import { ForbiddenError, UnauthenticatedError } from '../errors/index.js';
@@ -26,6 +27,8 @@ export interface PlayerSessionContext {
   readonly email: string;
   readonly displayName: string;
   readonly isEmailVerified: boolean;
+  /** What the player chose on the website (decision BE-0024). */
+  readonly preferences: PlayerPreferences;
   /** SHA-256 of the session's CSRF token. */
   readonly csrfTokenHash: string;
   readonly expiresAt: Date;

@@ -23,6 +23,8 @@ export interface SessionWithPlayer {
     email: string;
     displayName: string;
     emailVerifiedAt: Date | null;
+    /** As stored; read it with `playerPreferencesOf`. */
+    preferences: unknown;
   };
 }
 
@@ -47,7 +49,9 @@ export interface PlayerSessionsRepository {
 }
 
 const WITH_PLAYER = {
-  playerUser: { select: { id: true, email: true, displayName: true, emailVerifiedAt: true } },
+  playerUser: {
+    select: { id: true, email: true, displayName: true, emailVerifiedAt: true, preferences: true },
+  },
 } as const;
 
 export function createPlayerSessionsRepository(database: DatabaseClient): PlayerSessionsRepository {

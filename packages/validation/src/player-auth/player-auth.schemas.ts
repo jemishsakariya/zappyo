@@ -7,6 +7,10 @@ import { z } from 'zod';
 import { EmailSchema } from '../common/email.js';
 import { IdSchema } from '../common/ids.js';
 import { PASSWORD_MAX_LENGTH_LIMIT, PlayerNewPasswordSchema } from '../common/passwords.js';
+import {
+  PlayerPreferencesChangeSchema,
+  PlayerPreferencesSchema,
+} from './player-preferences.schemas.js';
 
 /** A player's public name, as they choose it. */
 export const PlayerDisplayNameSchema = z
@@ -52,6 +56,8 @@ export const PlayerSchema = z.object({
   displayName: z.string(),
   /** Login-only features (cloud favorites, saved progress) need a confirmed email. */
   isEmailVerified: z.boolean(),
+  /** What the player chose on the website (decision BE-0024). */
+  preferences: PlayerPreferencesSchema,
 });
 
 /**
@@ -79,6 +85,20 @@ export const PlayerChangePasswordBodySchema = z.strictObject({
   newPassword: PlayerNewPasswordSchema,
 });
 
+/** `PATCH /v1/auth/account`: a new name, some preferences, or both (decision BE-0024). */
+export const UpdatePlayerAccountBodySchema = z
+  .strictObject({
+    displayName: PlayerDisplayNameSchema,
+    preferences: PlayerPreferencesChangeSchema,
+  })
+  .partial()
+  .refine((body) => body.displayName !== undefined || body.preferences !== undefined, {
+    message: 'Send a display name or preferences.',
+  });
+
+/** `DELETE /v1/auth/account`: the current password, so a session left open cannot delete the account. */
+export const DeletePlayerAccountBodySchema = z.strictObject({ password: CurrentPasswordSchema });
+
 export type PlayerRegisterBody = z.infer<typeof PlayerRegisterBodySchema>;
 export type PlayerAuthMessage = z.infer<typeof PlayerAuthMessageSchema>;
 export type VerifyEmailBody = z.infer<typeof VerifyEmailBodySchema>;
@@ -88,3 +108,5 @@ export type PlayerCurrentSession = z.infer<typeof PlayerCurrentSessionSchema>;
 export type PlayerForgotPasswordBody = z.infer<typeof PlayerForgotPasswordBodySchema>;
 export type PlayerResetPasswordBody = z.infer<typeof PlayerResetPasswordBodySchema>;
 export type PlayerChangePasswordBody = z.infer<typeof PlayerChangePasswordBodySchema>;
+export type UpdatePlayerAccountBody = z.infer<typeof UpdatePlayerAccountBodySchema>;
+export type DeletePlayerAccountBody = z.infer<typeof DeletePlayerAccountBodySchema>;

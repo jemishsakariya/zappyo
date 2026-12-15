@@ -16,7 +16,12 @@ import {
   type DatabaseClient,
   type Transaction,
 } from '@zappyo/database';
-import type { Player, PlayerAuthMessage, PlayerRegisterBody } from '@zappyo/validation';
+import {
+  playerPreferencesOf,
+  type Player,
+  type PlayerAuthMessage,
+  type PlayerRegisterBody,
+} from '@zappyo/validation';
 import type { Logger } from 'pino';
 
 import { deriveCsrfToken } from '../../common/auth/csrf-token.js';
@@ -301,6 +306,7 @@ export function createPlayerAuthService({
             email: player.email,
             displayName: player.displayName,
             isEmailVerified: player.emailVerifiedAt !== null,
+            preferences: playerPreferencesOf(player.preferences),
           },
           csrfToken: deriveCsrfToken(started.token),
         },
@@ -321,6 +327,7 @@ export function createPlayerAuthService({
           email: session.email,
           displayName: session.displayName,
           isEmailVerified: session.isEmailVerified,
+          preferences: session.preferences,
         },
         csrfToken: deriveCsrfToken(token),
       };

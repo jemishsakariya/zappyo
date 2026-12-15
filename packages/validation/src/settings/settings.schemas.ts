@@ -4,8 +4,8 @@
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
  * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`; Phase 3 adds
- * `registration` and `player`. File settings
- * hold storage keys, never URLs: the API turns them into URLs when it answers.
+ * `registration` and `player`. File settings hold storage keys, never URLs: the API turns them into URLs
+ * when it answers.
  */
 import { z } from 'zod';
 

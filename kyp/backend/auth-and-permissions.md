@@ -9,7 +9,8 @@ How people log in, how sessions work, and how the API decides who may do what. W
 > lockout, and the admin route guard with its startup check
 > (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`); player register, email confirmation,
 > login, logout, sessions, forgotten, reset and changed passwords, and the player guard (P3-BE-09,
-> `apps/api/src/modules/player-auth/`, `apps/api/src/common/auth/player-session.ts`).
+> `apps/api/src/modules/player-auth/`, `apps/api/src/common/auth/player-session.ts`); account name,
+> preferences and deletion (P3-BE-14, `account.*` in the same folder).
 
 ## 1. Two kinds of account, fully separate
 
@@ -366,7 +367,7 @@ differences:
 | Sessions | Long-lived (30 days idle, 90 days absolute). "Log out everywhere" is available. |
 | Permissions | None. A player can only reach their own data under `/v1/me`. Every query filters by the session's `player_user_id`. |
 | Anonymous visitors | No account and no session. Favorites and recently played stay in the browser. On login the browser lists are merged into the account once. |
-| Account deletion | The player can delete their account. Favorites, history, progress and ratings tied to it are removed. |
+| Account deletion | The player can delete their account (with the password). Favorites, history, progress and ratings tied to it are removed, the game counters lowered, and the account row itself deleted ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)). |
 | Games | A game never receives the session token or any player identity. SDK calls such as save-progress go game → host page (`postMessage`) → API. |
 
 How it is built (P3-BE-09, [BE-0020](./decisions/BE-0020-player-account-rules.md)):
@@ -388,6 +389,11 @@ How it is built (P3-BE-09, [BE-0020](./decisions/BE-0020-player-account-rules.md
   **Change** needs the current password, ends the other sessions and renews this one's token. **Log out
   everywhere** ends them all.
 - Registration has no bot check until Phase 6 (Turnstile); rate limits protect it meanwhile.
+- **Account** (P3-BE-14, [BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)): the
+  session and the player answers carry `preferences` (`{ theme }`). `PATCH /v1/auth/account` changes the
+  name or preferences and makes every open session reload. `DELETE /v1/auth/account` needs the password,
+  ends every session (Redis copies too), then deletes the account and all of its rows in one transaction,
+  lowering the game counters; the email can register again.
 
 ## 12. Preview and other special tokens
 

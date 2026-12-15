@@ -118,7 +118,7 @@ become `admin_users`, `admin_user_roles`, plus `player_users`.
 | `permissions` | `key` (`games.publish`), `description`, `group_name` | Unique `key`. Seeded, not editable. | 1 |
 | `admin_user_roles` | `admin_user_id`, `role_id` | Composite PK; index `role_id` | 1 |
 | `role_permissions` | `role_id`, `permission_id` | Composite PK | 1 |
-| `player_users` | `email`, `password_hash`, `display_name`, `email_verified_at`, `preferences` (jsonb), `is_active`, `last_login_at`, `deleted_at` | `email` stored lowercase; unique `email` where not deleted (as `admin_users`) | 3 |
+| `player_users` | `email`, `password_hash`, `display_name`, `email_verified_at`, `preferences` (jsonb), `is_active`, `last_login_at`, `deleted_at` | `email` stored lowercase; unique `email` where not deleted (as `admin_users`). `preferences` holds `{ theme }` (P3-BE-14); a deleted account's row is removed, not marked, so `deleted_at` stays unused for players ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)) | 3 |
 | `player_sessions` | `player_user_id`, `token_hash`, `csrf_token_hash`, `user_agent`, `last_seen_at`, `expires_at`, `revoked_at` | Unique `token_hash`; index `(player_user_id, revoked_at)` | 3 |
 | `player_auth_tokens` | `player_user_id`, `purpose` (`EMAIL_VERIFY`, `PASSWORD_RESET`), `token_hash`, `expires_at`, `used_at` | Unique `token_hash` | 3 |
 

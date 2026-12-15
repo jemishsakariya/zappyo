@@ -27,8 +27,6 @@ export interface RatingsRepository {
    * the player already voted, the player's vote stays and the visitor's is removed (and uncounted).
    */
   mergeVisitorIntoPlayer(visitorHash: string, playerUserId: string): Promise<void>;
-  /** Remove every vote of this voter and lower the counters (account deletion). */
-  removeAllVotesOf(voter: Voter): Promise<void>;
   countsOf(gameId: string): Promise<VoteCounts>;
 }
 
@@ -180,10 +178,6 @@ export function createRatingsRepository(database: DatabaseClient): RatingsReposi
         // What is left are games the player already voted on: the player's vote wins.
         await removeVotesWhere(transaction, voterIs({ visitorHash }));
       });
-    },
-
-    async removeAllVotesOf(voter) {
-      await removeVotesWhere(database, voterIs(voter));
     },
 
     async countsOf(gameId) {

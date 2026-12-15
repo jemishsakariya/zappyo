@@ -339,6 +339,7 @@ describe('login, session and logout', () => {
       email: player.email,
       displayName: 'Robin',
       isEmailVerified: true,
+      preferences: { theme: 'dark' },
     });
 
     const session = await testApp.app.inject({

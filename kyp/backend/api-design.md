@@ -277,12 +277,12 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 | POST | `/v1/auth/login` | public (rate limited, `player-login`; also per email) | Log in: sets `__Host-zappyo_session` and answers the player and the CSRF token. One `401 INVALID_CREDENTIALS` for every failure. Unconfirmed accounts may log in. Ends the session the browser already had. | 3 |
 | POST | `/v1/auth/logout` | player or nobody | End this session (if any) and clear the cookie. `204`. | 3 |
 | POST | `/v1/auth/logout-everywhere` | player | End every session of the player and clear the cookie. `204`. | 3 |
-| GET | `/v1/auth/session` | public | Current player (`id`, `email`, `displayName`, `isEmailVerified`) and the CSRF token, or `null` for both. `no-store`. | 3 |
+| GET | `/v1/auth/session` | public | Current player (`id`, `email`, `displayName`, `isEmailVerified`, `preferences`) and the CSRF token, or `null` for both. `no-store`. | 3 |
 | POST | `/v1/auth/password/forgot` | public (rate limited, `password-reset`; also per email) | Email a 30-minute reset link to an active account. The same answer for every email. | 3 |
 | POST | `/v1/auth/password/reset` | public (rate limited, `player-login`) | Set a new password with the token (single use); confirms the email and ends every session. `204`. | 3 |
-| PATCH | `/v1/auth/account` | player | Change display name and preferences. | 3 |
+| PATCH | `/v1/auth/account` | player | Change `displayName`, `preferences` (`{ theme: 'dark' \| 'light' }`; only the keys sent change), or both. Answers the player; every open session of the player sees the change on its next request ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)). | 3 |
 | POST | `/v1/auth/password/change` | player (rate limited, `player-login`) | Change password: needs the current one (`401 INVALID_CREDENTIALS`), ends my other sessions and gives this one a new token (new cookie). `204`. | 3 |
-| DELETE | `/v1/auth/account` | player | Delete my account and my data. | 3 |
+| DELETE | `/v1/auth/account` | player (rate limited, `player-login`) | Delete my account and all of my data: `{ password }` (`401 INVALID_CREDENTIALS` when wrong). Ends every session, removes favorites, votes, play history and saved progress, lowers the game counters, deletes the account; the email can register again. `204`, cookie cleared. | 3 |
 
 ## player-library
 

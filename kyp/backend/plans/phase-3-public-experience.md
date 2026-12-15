@@ -523,13 +523,29 @@ carry the fields the website needs, so nothing changes for the frontend later.
     validation `progress.schemas.test.ts` (5), `ratings.schemas.test.ts`; game-adapters
     `progress-limits.test.ts` (the API's limit equals the SDK's `MAX_PROGRESS_BYTES`).
 
-- [ ] **P3-BE-14 — Account settings and deletion**
+- [x] **P3-BE-14 — Account settings and deletion**
   - **Do:** Update display name and preferences; delete account with its favorites, history, progress and
     rating links; end all sessions.
   - **Where:** `apps/api/src/modules/player-auth/account.*`.
   - **Depends on:** P3-BE-10 to P3-BE-13.
   - **Done when:** after deletion no personal data of that player remains, and vote counters stay consistent.
   - **Tests:** integration — all rows removed; counters adjusted; the email can register again.
+  - **Built (2026-12-15):** `PATCH` and `DELETE /v1/auth/account` in `account.repository.ts`,
+    `account.service.ts` and `account.routes.ts`; preferences in
+    `packages/validation/src/player-auth/player-preferences.schemas.ts` (`{ theme }`, dark by default, read
+    leniently by `playerPreferencesOf`) and carried by the session, its Redis copy and `PlayerSchema`.
+    Deletion needs the password, ends every session first, then in one transaction locks the account row,
+    removes favorites and votes while lowering their counters, and deletes the account (the foreign keys
+    take the rest). The unused `removeAllVotesOf` of the ratings repository is gone (decision
+    [BE-0024](../decisions/BE-0024-player-account-settings-and-deletion.md)).
+  - **Tests (passed):** `account.integration.test.ts` (6): name and preferences change and another
+    device's session sees them; empty change, unknown field and bad theme `400`; `401` without a session;
+    a wrong or missing password changes nothing; deletion removes the account, its sessions, tokens,
+    favorites, play history, votes and saves, lowers `favorites_count`, `likes_count` and
+    `dislikes_count` by exactly its share (another player's stay), and logs out both devices at once; the
+    email registers again as a new account. Fault checks (no favorites counter decrease; sessions not
+    ended first) each failed the deletion test. `player-auth.routes.integration.test.ts` (login answers
+    `preferences`); validation `player-preferences.schemas.test.ts` (5).
 
 ## Testing summary
 
@@ -542,10 +558,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
 
 ## Definition of done
 
-- [ ] All steps ticked.
+- [x] All steps ticked.
 - [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] No public endpoint returns unpublished data or internal fields (covered by tests).
+- [x] Lint and type-check pass.
+- [x] No public endpoint returns unpublished data or internal fields (covered by tests).
 - [ ] kyp docs updated (list below).
 
 ## Docs to update when this plan is finished
@@ -584,3 +600,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-10 and P3-BE-11 built: favorites and recently played ([BE-0021](../decisions/BE-0021-player-library-rules.md): games by slug, only public games, favorites need a confirmed email, counters in the same SQL statement, 1,000 favorites, 50 recent games). |
 | 2026-12-15 | P3-BE-12 built: ratings with the anonymous voter cookie, the merge after login and the settings group `player` ([BE-0022](../decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Admin step P3-AD-10 added for the group's screen. |
 | 2026-12-15 | P3-BE-13 built: saved progress for games with the `PROGRESS` capability, a confirmed email needed, size from the setting `progressMaxBytes` ([BE-0023](../decisions/BE-0023-saved-progress-rules.md)). |
+| 2026-12-15 | P3-BE-14 built: account name and preferences, and deletion with the password that removes every row and lowers the counters ([BE-0024](../decisions/BE-0024-player-account-settings-and-deletion.md)). All backend steps are built; the definition of done waits for CI. |

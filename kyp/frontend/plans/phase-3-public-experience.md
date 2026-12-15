@@ -307,6 +307,11 @@ owner's prototype.
     `POST /v1/auth/verify-email/resend`); `registrationOpen` comes from `GET /v1/settings`. The API still
     lets existing players log in while registration is closed; whether `/login` stays reachable then is this
     step's choice.
+  - **Plan change (P3-BE-14, 2026-12-15):** the player now carries `preferences` (`{ theme: 'dark' | 'light' }`,
+    dark by default). `/account` changes the name and theme with `PATCH /v1/auth/account` (only the keys
+    sent change) and offers "Delete my account" with `DELETE /v1/auth/account { password }` (`401` when the
+    password is wrong; `204` clears the cookie, then clear the device lists as on logout)
+    ([BE-0024](../../backend/decisions/BE-0024-player-account-settings-and-deletion.md)).
 
 - [ ] **P3-FE-16 — Sync favorites, history and progress on login**
   - **Do:** On first login, merge the device favorites and recently played into the account through the
@@ -408,3 +413,4 @@ owner's prototype.
 | 2026-12-15 | Notes from P3-BE-10 and P3-BE-11 on P3-FE-10 and P3-FE-11: favorites and plays by slug, and the account routes. |
 | 2026-12-15 | Notes from P3-BE-12 on P3-FE-02 and P3-FE-13: `rating` on tiles and the game page, and the rating routes. |
 | 2026-12-15 | Note from P3-BE-13 on P3-FE-16: the saved progress routes and how the player answers the game. |
+| 2026-12-15 | Note from P3-BE-14 on P3-FE-15: `preferences` on the player, and the account change and deletion routes. |

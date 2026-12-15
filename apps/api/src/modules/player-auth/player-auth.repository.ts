@@ -12,6 +12,8 @@ export interface PlayerForLogin {
   passwordHash: string;
   emailVerifiedAt: Date | null;
   isActive: boolean;
+  /** As stored; read it with `playerPreferencesOf`. */
+  preferences: unknown;
 }
 
 export interface PlayerAuthRepository {
@@ -54,6 +56,7 @@ const PLAYER_FIELDS = {
   passwordHash: true,
   emailVerifiedAt: true,
   isActive: true,
+  preferences: true,
 } as const;
 
 export function createPlayerAuthRepository(database: DatabaseClient): PlayerAuthRepository {

@@ -1,7 +1,8 @@
 /**
  * The player-auth module: player accounts and sessions (kyp/backend/auth-and-permissions.md section 11,
- * decision BE-0020). `sessions` is also the authenticator the player guard uses, so the module is created
- * before the guard and its routes are registered later.
+ * decision BE-0020), and the player's own account settings and deletion (decision BE-0024). `sessions` is
+ * also the authenticator the player guard uses, so the module is created before the guard and its routes
+ * are registered later.
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { Logger } from 'pino';
@@ -12,6 +13,9 @@ import type { EmailOutbox } from '../../common/email/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { RateLimiter } from '../../common/rate-limit/rate-limiter.js';
 import type { Clock } from '../../common/time/clock.js';
+import { createAccountRepository } from './account.repository.js';
+import { registerAccountRoutes } from './account.routes.js';
+import { createAccountService } from './account.service.js';
 import { createPlayerAuthRepository } from './player-auth.repository.js';
 import { registerPlayerAuthRoutes } from './player-auth.routes.js';
 import { createPlayerAuthService } from './player-auth.service.js';
@@ -60,9 +64,10 @@ export function createPlayerAuthModule({
     logger,
     clock,
   });
+  const players = createPlayerAuthRepository(database);
   const service = createPlayerAuthService({
     database,
-    repository: createPlayerAuthRepository(database),
+    repository: players,
     sessions,
     emailOutbox,
     rateLimiter,
@@ -75,6 +80,14 @@ export function createPlayerAuthModule({
     sessions,
     registerRoutes: (app) => {
       registerPlayerAuthRoutes(app, { service, cookie, clock });
+      registerAccountRoutes(app, {
+        account: createAccountService({
+          repository: createAccountRepository(database),
+          players,
+          sessions,
+        }),
+        cookie,
+      });
     },
   };
 }

@@ -4,6 +4,7 @@
  * only hashes of the session token and of the CSRF token are stored. Players stay signed in much longer:
  * 30 days without a visit, 90 days at most.
  */
+import { playerPreferencesOf, PlayerPreferencesSchema } from '@zappyo/validation';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 
@@ -46,6 +47,7 @@ const CachedSessionSchema = z.object({
   email: z.string(),
   displayName: z.string(),
   isEmailVerified: z.boolean(),
+  preferences: PlayerPreferencesSchema,
   csrfTokenHash: z.string(),
   expiresAt: z.number(),
   lastSeenAt: z.number(),
@@ -93,6 +95,7 @@ function toCached(row: SessionWithPlayer): CachedSession {
     email: row.playerUser.email,
     displayName: row.playerUser.displayName,
     isEmailVerified: row.playerUser.emailVerifiedAt !== null,
+    preferences: playerPreferencesOf(row.playerUser.preferences),
     csrfTokenHash: row.csrfTokenHash,
     expiresAt: row.expiresAt.getTime(),
     lastSeenAt: row.lastSeenAt.getTime(),
@@ -106,6 +109,7 @@ function toContext(cached: CachedSession): PlayerSessionContext {
     email: cached.email,
     displayName: cached.displayName,
     isEmailVerified: cached.isEmailVerified,
+    preferences: cached.preferences,
     csrfTokenHash: cached.csrfTokenHash,
     expiresAt: new Date(cached.expiresAt),
   };
