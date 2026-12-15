@@ -4,7 +4,7 @@
  * into variants by the worker's `process-image` job.
  *
  * Rules:
- * - Listing is also open to `games.edit` and `categories.manage`: the media picker inside those forms needs
+ * - Listing is also open to `games.edit`, `categories.manage` and `collections.manage`: the media picker inside those forms needs
  *   only the form's permission (kyp/adminpanel/roles-and-permissions.md). Everything else needs
  *   `media.manage`.
  * - An asset that a game or category uses cannot be deleted (`422 MEDIA_IN_USE`, with where it is used).
@@ -63,7 +63,12 @@ export interface MediaServiceDependencies {
 }
 
 /** The permissions that may list the library: its own, and the forms that hold a media picker. */
-export const MEDIA_LIST_PERMISSIONS = ['media.manage', 'games.edit', 'categories.manage'] as const;
+export const MEDIA_LIST_PERMISSIONS = [
+  'media.manage',
+  'games.edit',
+  'categories.manage',
+  'collections.manage',
+] as const;
 
 const STALE_MESSAGE = 'Someone else changed this file. Reload and try again.';
 

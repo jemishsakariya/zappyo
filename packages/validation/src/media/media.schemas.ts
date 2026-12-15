@@ -82,10 +82,10 @@ export const MediaAssetSummarySchema = z.object({
 
 /** Where an asset is used; deleting it is refused while this list is not empty. */
 export const MediaUsageSchema = z.object({
-  type: z.enum(['GAME', 'CATEGORY']),
+  type: z.enum(['GAME', 'CATEGORY', 'COLLECTION']),
   id: IdSchema,
   title: z.string(),
-  /** The game media role, or `ICON` / `BANNER` for a category. */
+  /** The game media role, `ICON` / `BANNER` for a category, or `COVER` for a collection. */
   role: z.string(),
 });
 

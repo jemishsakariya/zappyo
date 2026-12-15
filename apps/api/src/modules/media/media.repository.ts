@@ -24,7 +24,7 @@ export interface MediaAssetRow {
 }
 
 export interface MediaUsageRow {
-  type: 'GAME' | 'CATEGORY';
+  type: 'GAME' | 'CATEGORY' | 'COLLECTION';
   id: string;
   title: string;
   role: string;
@@ -111,7 +111,7 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
     },
 
     async usageOf(client, mediaAssetId) {
-      const [games, icons, banners] = await Promise.all([
+      const [games, icons, banners, covers] = await Promise.all([
         client.gameMedia.findMany({
           where: { mediaAssetId },
           select: { role: true, game: { select: { id: true, title: true } } },
@@ -124,6 +124,10 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
         client.category.findMany({
           where: { bannerMediaId: mediaAssetId, deletedAt: null },
           select: { id: true, name: true },
+        }),
+        client.collection.findMany({
+          where: { coverMediaId: mediaAssetId, deletedAt: null },
+          select: { id: true, title: true },
         }),
       ]);
       return [
@@ -144,6 +148,12 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
           id,
           title: name,
           role: 'BANNER',
+        })),
+        ...covers.map(({ id, title }) => ({
+          type: 'COLLECTION' as const,
+          id,
+          title,
+          role: 'COVER',
         })),
       ];
     },

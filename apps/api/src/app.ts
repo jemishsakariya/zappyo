@@ -44,6 +44,7 @@ import {
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { analyticsModule } from './modules/analytics/index.js';
 import { categoriesModule } from './modules/categories/index.js';
+import { collectionsModule } from './modules/collections/index.js';
 import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
 import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
@@ -216,6 +217,14 @@ export async function buildApp({
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames });
+  collectionsModule(app, {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    publicUrls: fileStorage.publicUrls,
+    publicGames: games.publicGames,
+  });
   uploadsModule(app, {
     database,
     storage: fileStorage,

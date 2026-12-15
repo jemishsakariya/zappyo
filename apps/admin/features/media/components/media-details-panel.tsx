@@ -36,7 +36,11 @@ type MediaValues = z.input<typeof UpdateMediaAssetBodySchema>;
 
 const FIELD_LABELS = { title: 'Title', altText: 'Alt text' };
 
-const USAGE_TYPES: Record<MediaUsage['type'], string> = { GAME: 'Game', CATEGORY: 'Category' };
+const USAGE_TYPES: Record<MediaUsage['type'], string> = {
+  GAME: 'Game',
+  CATEGORY: 'Category',
+  COLLECTION: 'Collection',
+};
 
 /** "Game “Rocket Run”, icon". */
 export function usageText(usage: MediaUsage): string {

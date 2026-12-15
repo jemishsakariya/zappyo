@@ -346,6 +346,16 @@ describe('the media library', () => {
       usage: [{ type: 'CATEGORY', role: 'BANNER' }],
     });
 
+    const cover = await createAsset();
+    await database.client.collection.create({
+      data: { slug: `c-${unique()}`, title: 'Best racing', coverMediaId: cover.id },
+    });
+    const coverRefused = await send(testApp, actor, 'DELETE', `/v1/admin/media/${cover.id}`);
+    expect(coverRefused.statusCode).toBe(422);
+    expect(ErrorBodySchema.parse(coverRefused.json()).error.details).toMatchObject({
+      usage: [{ type: 'COLLECTION', role: 'COVER', title: 'Best racing' }],
+    });
+
     const unused = await createAsset();
     const removed = await send(testApp, actor, 'DELETE', `/v1/admin/media/${unused.id}`);
     expect(removed.statusCode).toBe(204);
@@ -370,13 +380,16 @@ describe('the media library', () => {
     const asset = await createAsset();
     const editor = await loginAsAdmin(database.client, { permissions: ['games.edit'] });
     const categories = await loginAsAdmin(database.client, { permissions: ['categories.manage'] });
+    const collections = await loginAsAdmin(database.client, {
+      permissions: ['collections.manage'],
+    });
     const viewer = await loginAsAdmin(database.client, { permissions: ['games.view'] });
     const lists = await Promise.all(
-      [editor, categories, viewer].map(async (admin) =>
+      [editor, categories, collections, viewer].map(async (admin) =>
         send(testApp, admin, 'GET', '/v1/admin/media'),
       ),
     );
-    expect(lists.map((response) => response.statusCode)).toEqual([200, 200, 403]);
+    expect(lists.map((response) => response.statusCode)).toEqual([200, 200, 200, 403]);
     const attempts = await Promise.all([
       send(testApp, editor, 'GET', `/v1/admin/media/${asset.id}`),
       send(testApp, editor, 'PATCH', `/v1/admin/media/${asset.id}`, {

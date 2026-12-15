@@ -78,6 +78,9 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Depends on:** Phase 1 `DataTable`; backend collections endpoints.
   - **Done when:** the list filters and pages on the server.
   - **Tests:** component — four states, gated by `collections.manage`.
+  - **Plan change (P3-BE-05, 2026-12-15):** read `GET /v1/admin/collections` (filters `q` and `status`; sorts
+    `title`, `createdAt`, `updatedAt`). "Visibility" is the content status (`DRAFT` / `PUBLISHED`); the row
+    has `gamesCount` (games not in the bin) and the cover.
 
 - [ ] **P3-AD-05 — Collection editor**
   - **Do:** Form: title, slug, description (rich text), cover image, visibility, and the ordered games list
@@ -87,6 +90,12 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Done when:** a collection page on the public site shows the games in the chosen order.
   - **Tests:** component — reorder and remove save; duplicate slug error; a hidden game in the list is marked
     as "not visible to players".
+  - **Plan change (P3-BE-05, 2026-12-15):** the form saves fields with `PATCH` and the game list with
+    `PUT …/games` (the whole ordered list, at most 200), each with the `updatedAt` it read: a `409
+    STALE_UPDATE` asks the admin to reload, `409 SLUG_TAKEN` goes on the slug field. Each listed game has
+    `isVisibleToPlayers`. The game picker must not offer games in the bin (the API refuses them); a binned game
+    drops out of the list and comes back at the end if restored. The cover uses the media picker, which is open
+    to `collections.manage` ([BE-0016](../../backend/decisions/BE-0016-collection-rules.md)).
 
 ### Featured and ordering
 
@@ -179,3 +188,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-04 | Plan created. |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-AD-01 (the pickers folder), P3-AD-06 (the manual order mode and `is_featured` exist), P3-AD-08 ("View on site" exists for games) and P3-AD-09 (the suite's real folder). P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-AD-03 (the API's section type names, with the new `CATEGORY`) and P3-AD-06 (the featured flag is saved with `games.edit` today). |
+| 2026-12-15 | Notes from P3-BE-05 on P3-AD-04 and P3-AD-05: the collection routes, the stale and slug errors, `isVisibleToPlayers`, games in the bin, and the media picker open to `collections.manage`. |

@@ -1,7 +1,7 @@
 /**
  * Media library routes, `/v1/admin/media…` (kyp/backend/api-design.md, media). HTTP only: the rules are in
  * the service. Every route needs `media.manage`, except the list: it asks for a full session and the service
- * also lets the forms with a media picker (`games.edit`, `categories.manage`) read it.
+ * also lets the forms with a media picker (`games.edit`, `categories.manage`, `collections.manage`) read it.
  */
 import {
   AdminMediaAssetDetailSchema,

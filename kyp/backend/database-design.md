@@ -192,7 +192,7 @@ As built in P2-BE-01:
 | `tags` | `slug`, `name`, `description`, `is_visible`, `is_indexable`, `games_count`, `deleted_at` | Unique `slug` where not deleted | 2 |
 | `media_assets` | `kind` (`IMAGE`, `VIDEO`, `GIF`), `status` (`PROCESSING`, `READY`, `FAILED`), `storage_prefix`, `original_file_name`, `mime_type`, `width`, `height`, `size_bytes`, `variants` (jsonb), `alt_text`, `title`, `checksum_sha256`, `uploaded_by_admin_id`, `deleted_at` | Index `(kind, created_at DESC)`; index `checksum_sha256` | 2 |
 | `collections` | `slug`, `title`, `description_html`, `cover_media_id`, `status` (content status), `is_indexable`, `published_at`, `deleted_at` | Unique `slug` where not deleted | 3 |
-| `collection_games` | `collection_id`, `game_id`, `sort_order` | Composite PK; index `(collection_id, sort_order)` | 3 |
+| `collection_games` | `collection_id`, `game_id`, `sort_order` | Composite PK; index `(collection_id, sort_order)`. A game in the bin keeps its row, moved after the saved list ([BE-0016](./decisions/BE-0016-collection-rules.md)) | 3 |
 | `homepage_sections` | `key`, `title`, `type` (`FEATURED`, `TRENDING`, `NEW`, `MOST_PLAYED`, `RECOMMENDED`, `RECENTLY_PLAYED`, `FAVORITES`, `CATEGORIES`, `CATEGORY`, `COLLECTION`, `MANUAL`, `PROMO_BANNER`, `SEO_TEXT`, `AD_SLOT`, `DEVELOPER_CTA`), `settings` (jsonb), `is_visible`, `sort_order` | Unique `key`; index `sort_order` | 3 |
 | `homepage_section_games` | `section_id`, `game_id`, `sort_order` | Composite PK | 3 |
 

@@ -15,7 +15,7 @@ this file is the map and must list every route.
 > delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
 > order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
 > Phase 3, the four public `games` rows (P3-BE-02), the public `categories` and `tags` rows (P3-BE-03) and the
-> two `search` rows (P3-BE-04).
+> two `search` rows (P3-BE-04) and every `collections` row (P3-BE-05).
 > Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 
@@ -218,10 +218,10 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/media` | `media.manage`, `games.edit` or `categories.manage` (the route asks for a full session and the service checks; the picker inside a form needs only the form's permission) | Media library. Filters: kind, status, search (title, alt text, file name). Sorts: `createdAt`, `title`, `sizeBytes`. `url` is the widest WebP variant on the assets host, `null` until processed. | 2 |
+| GET | `/v1/admin/media` | `media.manage`, `games.edit`, `categories.manage` or `collections.manage` (the route asks for a full session and the service checks; the picker inside a form needs only the form's permission) | Media library. Filters: kind, status, search (title, alt text, file name). Sorts: `createdAt`, `title`, `sizeBytes`. `url` is the widest WebP variant on the assets host, `null` until processed. | 2 |
 | GET | `/v1/admin/media/{mediaAssetId}` | `media.manage` | One asset with its variants and where it is used. | 2 |
 | PATCH | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Edit alt text and title. | 2 |
-| DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while a game or category uses the asset (`422 MEDIA_IN_USE`, `details.usage`). Hides it at once and queues `delete-media-files`, which removes its files and row. `204`. | 2 |
+| DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while a game, a category or a collection (cover) uses the asset (`422 MEDIA_IN_USE`, `details.usage`). Hides it at once and queues `delete-media-files`, which removes its files and row. `204`. | 2 |
 
 Media files are uploaded through the `uploads` module with purpose `MEDIA`.
 
@@ -233,14 +233,16 @@ unknown key is a `400`.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/collections` | public | Published collections. | 3 |
-| GET | `/v1/collections/{slug}` | public | One collection with its games (paginated). | 3 |
-| GET | `/v1/admin/collections` | `collections.manage` | List. | 3 |
-| POST | `/v1/admin/collections` | `collections.manage` | Create. | 3 |
-| GET | `/v1/admin/collections/{collectionId}` | `collections.manage` | One collection. | 3 |
-| PATCH | `/v1/admin/collections/{collectionId}` | `collections.manage` | Edit. | 3 |
-| PUT | `/v1/admin/collections/{collectionId}/games` | `collections.manage` | Replace the ordered game list. | 3 |
-| DELETE | `/v1/admin/collections/{collectionId}` | `collections.manage` | Delete. | 3 |
+| GET | `/v1/collections` | public | Published collections, newest first (`publishedAt`), paginated, with the live count of public games and the cover URL. `public, max-age=60`. | 3 |
+| GET | `/v1/collections/{slug}` | public | One published collection: `{ data: { …, gamesCount, games }, meta }`, where `games` is one page of game tiles in the admins' order (games the public cannot see left out) and `meta` pages them. A draft or deleted collection is `404`. `public, max-age=60`. | 3 |
+| GET | `/v1/admin/collections` | `collections.manage` | List. Filters: `q` (title, slug), `status`. Sorts: `title`, `createdAt`, `updatedAt` (default `-updatedAt`). | 3 |
+| POST | `/v1/admin/collections` | `collections.manage` | Create (`DRAFT` unless sent `PUBLISHED`; slug from the title when not given; `409 SLUG_TAKEN`). | 3 |
+| GET | `/v1/admin/collections/{collectionId}` | `collections.manage` | One collection with its whole game list; each game has `isVisibleToPlayers`. | 3 |
+| PATCH | `/v1/admin/collections/{collectionId}` | `collections.manage` | Edit, with the `updatedAt` read (`409 STALE_UPDATE`). The first publication sets `publishedAt`, which is then kept. | 3 |
+| PUT | `/v1/admin/collections/{collectionId}/games` | `collections.manage` | Replace the ordered game list (at most 200, no repeats, with `updatedAt`). Games must exist and not be in the bin (`400`). | 3 |
+| DELETE | `/v1/admin/collections/{collectionId}` | `collections.manage` | Delete (soft). `204`. | 3 |
+
+Rules: [BE-0016](./decisions/BE-0016-collection-rules.md). Contracts: `packages/validation/src/collections/`.
 
 ## homepage
 

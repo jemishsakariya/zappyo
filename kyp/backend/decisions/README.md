@@ -27,6 +27,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0013](./BE-0013-public-game-orders-badge-and-new-game-position.md) | Public game lists take named orders (`popular`, `new`, `trending`, `rated`), follow the manual order until Phase 7, give only the NEW badge, and a new game ranks with the unplaced games | Accepted |
 | [BE-0014](./BE-0014-public-catalogue-counts-and-category-tree.md) | Category and tag `games_count` counts only games the public sees (a disabled game is not counted) and is recounted on disable and enable; tag counts within a category are live; the public category tree is flat in tree order and a hidden parent hides its branch | Accepted |
 | [BE-0015](./BE-0015-search-query-rules.md) | Search takes trimmed text up to 100 characters (blank is an empty answer), ranks by text match then popularity, and suggests titles by trigram word similarity at 0.4 so one typo still matches | Accepted |
+| [BE-0016](./BE-0016-collection-rules.md) | Collections keep their first publication date, may hold games players cannot see (the public never sees them), keep binned games' links at the end, answer the page with game tiles and a live count, and their cover is a media usage | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

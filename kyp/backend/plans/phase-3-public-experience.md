@@ -195,7 +195,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     without the public rule) each failed one test as expected. API integration 441/441, API unit 361,
     validation 364.
 
-- [ ] **P3-BE-05 — Collections**
+- [x] **P3-BE-05 — Collections**
   - **Do:** Admin CRUD and ordered game list; public list and detail (paginated games). Content status
     `DRAFT` / `PUBLISHED`.
   - **Where:** `apps/api/src/modules/collections/`.
@@ -207,6 +207,35 @@ carry the fields the website needs, so nothing changes for the frontend later.
     library refuses to delete an asset in use (`MEDIA_IN_USE`, `usageOf` in
     `apps/api/src/modules/media/media.repository.ts`, games and categories today): add collection covers to
     it, with a test.
+  - **Built (2026-12-15):** decision [BE-0016](../decisions/BE-0016-collection-rules.md). The eight routes of
+    [../api-design.md](../api-design.md) (collections) in `apps/api/src/modules/collections/` (repository,
+    mapper, admin service and routes, public service and routes). Admin: list with `q`, `status` and sorts;
+    create (`DRAFT` by default, slug from the title, sanitised description, the cover must be an image); edit
+    with the `updatedAt` check (`409 STALE_UPDATE`, `409 SLUG_TAKEN`); the first publication sets
+    `publishedAt`, which is kept; `PUT …/games` replaces the ordered list (at most 200, games must exist and
+    not be in the bin); soft delete; four audit actions. A game in the bin keeps its link, moved after the
+    saved list. Public: the list (newest first, live public game count, cover URL) and the page (the
+    collection plus one page of game tiles in the admins' order through `summariesByIds`), both `public,
+    max-age=60`. Contracts in `packages/validation/src/collections/`. Media: collection covers are in
+    `usageOf` (`COLLECTION` / `COVER`), the media list is open to `collections.manage`, and the admin media
+    details name the usage type. `readyImageUrlOf` moved to `apps/api/src/common/media/media-urls.ts` for
+    categories and collections.
+  - **Tests (2026-12-15):** unit — `collections.schemas.test.ts` 7 (create defaults and refusals, the update
+    needs `updatedAt` and a change, the game list limit and repeats, list defaults and sorts);
+    `phase-3-json-schema.test.ts` now covers the collection contracts. Integration —
+    `collections.integration.test.ts` 10: create with slug, sanitised description, cover and audit row; slug
+    taken, missing cover and stale edit; the game list keeps the order sent, marks a draft game
+    `isVisibleToPlayers: false` and refuses a stale list; unknown and binned games refused, a binned game
+    drops out and returns at the end when restored; admin list search and status filter; delete (`404` for
+    admins and the public, the slug free again, audit row); `403` for each of the six admin routes without
+    `collections.manage`, `401` without a session; the public page leaves out draft and disabled games,
+    keeps the order, pages the games, counts only public games, sends `public, max-age=60` and no ids; a
+    draft, a collection moved back to draft (with `publishedAt` kept) and an unknown slug are `404`; the
+    public list leaves out drafts, puts the newest first and counts public games. `media.routes.integration.test.ts`:
+    a `collections.manage` admin may list media, and deleting a collection cover is `422 MEDIA_IN_USE` with
+    the usage. Fault checks: with the public game rule removed from the public game ids, or the `PUBLISHED`
+    rule removed from public collections, a test fails. API integration 451/451, API unit 361, validation 386,
+    admin media component tests 15; typecheck and lint pass in every package.
 
 - [ ] **P3-BE-06 — Homepage sections**
   - **Do:** Section types from [../database-design.md](../database-design.md); per-type `settings` schema
@@ -388,3 +417,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-02 built: the public game list, page, related games and `…/play` ([BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md): named orders, the NEW badge rule, new games take the unplaced position). Note added to P3-BE-12 (the Top rated order). |
 | 2026-12-15 | P3-BE-03 built: public categories and tags ([BE-0014](../decisions/BE-0014-public-catalogue-counts-and-category-tree.md): stored counts leave out disabled games and are recounted on disable and enable; tag counts within a category are live; the tree is flat and a hidden parent hides its branch). The public game rule moved to `apps/api/src/common/catalogue/public-games.ts`. |
 | 2026-12-15 | P3-BE-04 built: search and suggestions ([BE-0015](../decisions/BE-0015-search-query-rules.md): blank text is an empty answer, 100-character limit, text rank then popularity, trigram suggestions at word similarity 0.4). |
+| 2026-12-15 | P3-BE-05 built: collections ([BE-0016](../decisions/BE-0016-collection-rules.md): the first publication date is kept, games players cannot see may be listed but are never public, a binned game keeps its link at the end, the page returns game tiles with a live count, the cover is a media usage and the media list is open to `collections.manage`). |

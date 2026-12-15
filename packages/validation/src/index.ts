@@ -11,6 +11,8 @@ export * from './categories/public-category.schemas.js';
 export * from './tags/tags.schemas.js';
 export * from './tags/public-tag.schemas.js';
 export * from './search/search.schemas.js';
+export * from './collections/collections.schemas.js';
+export * from './collections/public-collection.schemas.js';
 export * from './media/media.schemas.js';
 export * from './homepage/homepage-sections.schemas.js';
 export * from './games/game-enums.js';

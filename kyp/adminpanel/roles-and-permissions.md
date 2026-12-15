@@ -65,7 +65,8 @@ Notes:
 - Some actions need **two** permissions (convert a submission needs `submissions.review` and `games.create`).
   The button shows only when the user has both.
 - The **media picker** inside a form needs only that form's permission: `GET /v1/admin/media` takes
-  `media.manage`, `games.edit` or `categories.manage` (`MEDIA_LIST_PERMISSIONS` in the API). A new form
+  `media.manage`, `games.edit`, `categories.manage` or `collections.manage` (`MEDIA_LIST_PERMISSIONS` in the
+  API; collections from P3-BE-05). A new form
   with a picker and another permission adds that permission there. Managing the library needs
   `media.manage`, and so does the picker's "Upload a new image", which is hidden without it (P2-AD-03).
 - The **category tree** (`GET /v1/admin/categories`) is read with `categories.manage` or `games.view`

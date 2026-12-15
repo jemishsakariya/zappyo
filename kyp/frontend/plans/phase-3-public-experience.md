@@ -149,6 +149,10 @@ owner's prototype.
   - **Done when:** both render with real data and 404 correctly.
   - **Tests:** Playwright — tag page lists its games; collection keeps the configured order; unknown slug
     is 404.
+  - **Plan change (P3-BE-05, 2026-12-15):** the collection page reads `GET /v1/collections/{slug}?page=`: one
+    answer with the collection (`title`, `descriptionHtml`, `coverUrl`, `coverAltText`, `isIndexable`,
+    `gamesCount`) and `games`, one page of game tiles in the admins' order, with `meta` paging those games. A
+    draft or deleted collection is `404` ([BE-0016](../../backend/decisions/BE-0016-collection-rules.md)).
 
 ### Search
 
@@ -360,3 +364,4 @@ owner's prototype.
 | 2026-12-15 | Notes from P3-BE-02 on P3-FE-02 (the tile fields; only the NEW badge until Phase 7), P3-FE-07 (the `sort` values and `sort=trending`) and P3-FE-12 (the page fields; game FAQs in Phase 4). The website's game test fixtures gained the new page fields. |
 | 2026-12-15 | Note from P3-BE-03 on P3-FE-06: the category page, tag pills and sidebar group read `GET /v1/categories/{slug}`, `GET /v1/tags?category=` and `GET /v1/categories`; category FAQs come with Phase 4. |
 | 2026-12-15 | Note from P3-BE-04 on P3-FE-09: the results page and suggestions read `GET /v1/search` and `/v1/search/suggestions`; the shared length limit is `SEARCH_QUERY_MAX_LENGTH`. |
+| 2026-12-15 | Note from P3-BE-05 on P3-FE-08: the collection page reads `GET /v1/collections/{slug}` (the collection and one page of its game tiles in one answer). |

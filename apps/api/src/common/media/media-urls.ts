@@ -51,6 +51,16 @@ export function mainUrlOf(variants: readonly MediaVariant[]): string | null {
   return widest?.url ?? null;
 }
 
+/** An image's main URL for the public, or `null` when there is none or it is not processed yet. */
+export function readyImageUrlOf(
+  image: { status: string; variants: unknown } | null,
+  publicUrls: Pick<PublicUrls, 'media'>,
+): string | null {
+  return image === null || image.status !== 'READY'
+    ? null
+    : mainUrlOf(variantsOf(image, publicUrls));
+}
+
 /** The short asset shape that responses embed (`MediaAssetSummarySchema`). */
 export function toMediaAssetSummary(
   asset: MediaAssetUrlFields,

@@ -6,21 +6,11 @@
 import type { PublicUrls } from '@zappyo/storage';
 import type { PublicCategory, PublicCategoryListItem } from '@zappyo/validation';
 
-import { mainUrlOf, variantsOf } from '../../common/media/media-urls.js';
+import { readyImageUrlOf } from '../../common/media/media-urls.js';
 import type { PublicCategoryPageRow, PublicCategoryRow } from './categories.public-repository.js';
 import { inTreeOrder } from './categories.rules.js';
 
 type Urls = Pick<PublicUrls, 'media'>;
-
-/** An image's main URL, or `null` when there is none or it is not processed. */
-function imageUrlOf(
-  image: { status: string; variants: unknown } | null,
-  publicUrls: Urls,
-): string | null {
-  return image === null || image.status !== 'READY'
-    ? null
-    : mainUrlOf(variantsOf(image, publicUrls));
-}
 
 /** A visible category of the tree, with what the public tree needs to place it. */
 export interface PublicTreeEntry {
@@ -52,7 +42,7 @@ export function toPublicCategoryListItem(
     parentSlug: parent?.slug ?? null,
     depth,
     colorHue: row.colorHue,
-    iconUrl: imageUrlOf(row.iconMedia, publicUrls),
+    iconUrl: readyImageUrlOf(row.iconMedia, publicUrls),
     isFeatured: row.isFeatured,
     isIndexable: row.isIndexable,
     gamesCount: Number(row.gamesCount),
@@ -75,7 +65,7 @@ export function toPublicCategory(
   return {
     ...toPublicCategoryListItem(entry, publicUrls),
     descriptionHtml: page.descriptionHtml,
-    bannerUrl: imageUrlOf(page.bannerMedia, publicUrls),
+    bannerUrl: readyImageUrlOf(page.bannerMedia, publicUrls),
     ancestors,
   };
 }

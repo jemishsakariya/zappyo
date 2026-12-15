@@ -33,7 +33,8 @@ apps/api/
 │   │   ├── media/                 Media variant keys to URLs on the assets host, for every module that shows media
 │   │   ├── catalogue/             public-games.ts: the query filters for what the public sees (a public game, a
 │   │   │                          visible category or tag), as Prisma `where` objects and an SQL fragment,
-│   │   │                          shared by the games, categories and tags repositories (BE-0014)
+│   │   │                          shared by the games, categories, tags, search and collections
+│   │   │                          repositories (BE-0014)
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
 │   │   └── openapi/               Swagger setup
