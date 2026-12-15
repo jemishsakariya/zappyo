@@ -37,7 +37,7 @@ export function Breadcrumb({
               ) : (
                 <Link
                   href={item.href}
-                  className="text-acc no-underline hover:text-acc-hi hover:underline"
+                  className="relative touch-target text-acc no-underline hover:text-acc-hi hover:underline"
                 >
                   {item.label}
                 </Link>

@@ -23,7 +23,7 @@ export function SidebarToggle(): JSX.Element {
       aria-expanded={expanded}
       aria-controls={mode === 'drawer' ? undefined : 'site-sidebar'}
       onClick={toggle}
-      className="flex size-10 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md bg-surf2"
+      className="relative flex size-10 shrink-0 cursor-pointer touch-target flex-col items-center justify-center gap-1 rounded-md bg-surf2"
     >
       <span className="h-0.5 w-4 rounded-pill bg-ink" />
       <span className="h-0.5 w-4 rounded-pill bg-ink" />

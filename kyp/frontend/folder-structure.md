@@ -160,6 +160,7 @@ apps/web/
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
 │   ├── ad-slots.spec.ts          Each ad placement's size per device, and no layout shift (P3-FE-14)
+│   ├── responsive.spec.ts        No sideways scroll at five widths, 44px tap areas and fullscreen on a phone (P3-FE-17)
 │   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
 │   │                             after the others, one file at a time: accounts.spec.ts (P3-FE-15) and
 │   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)

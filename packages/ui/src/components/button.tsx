@@ -9,7 +9,7 @@ import { cn } from '../lib/cn.js';
  * Play only.
  */
 export const buttonVariants = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap no-underline transition-[transform,background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
+  'relative inline-flex shrink-0 cursor-pointer touch-target items-center justify-center gap-2 whitespace-nowrap no-underline transition-[transform,background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {

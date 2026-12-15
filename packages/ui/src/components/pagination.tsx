@@ -16,7 +16,7 @@ export type PaginationProps = {
 };
 
 const BUTTON =
-  'inline-flex h-10 min-w-10 items-center justify-center rounded-md px-3 text-body-sm font-semibold no-underline transition-colors';
+  'relative inline-flex h-10 min-w-10 touch-target items-center justify-center rounded-md px-3 text-body-sm font-semibold no-underline transition-colors';
 
 /** Page links under a list: "← Previous", page numbers, "Next →". Draws nothing for a single page. */
 export function Pagination({

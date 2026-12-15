@@ -47,9 +47,12 @@ for (const { name, path } of PAGES) {
   for (const theme of THEMES) {
     test(`${name} look as approved in the ${theme} theme`, async ({ page }) => {
       await openGallery(page, theme, path);
+      // Lazy images load only near the screen, so bring each one into view first.
       for (const image of await page.locator('main img').all()) {
+        await image.scrollIntoViewIfNeeded();
         await expect(image).toHaveJSProperty('complete', true);
       }
+      await page.evaluate(() => window.scrollTo(0, 0));
       await hideSidebarCategories(page);
       await expect(page).toHaveScreenshot(`${name}-${theme}.png`, { fullPage: true });
     });

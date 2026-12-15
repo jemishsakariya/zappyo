@@ -37,7 +37,7 @@ export function SortSwitch({
                 href={option.href}
                 aria-current={isCurrent ? 'true' : undefined}
                 className={cn(
-                  'inline-flex h-8.5 items-center rounded-pill px-3.5 text-meta font-semibold no-underline transition-colors',
+                  'relative inline-flex h-8.5 touch-target items-center rounded-pill px-3.5 text-meta font-semibold no-underline transition-colors',
                   isCurrent ? 'bg-ink text-bg' : 'text-ink hover:bg-surf2',
                 )}
               >

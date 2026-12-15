@@ -6,7 +6,7 @@ import { hueStyle } from '../lib/hue.js';
 import type { LinkComponent } from '../lib/link.js';
 
 const tagPillVariants = cva(
-  'inline-flex h-8 items-center rounded-pill px-3 text-meta font-semibold text-ink no-underline transition-colors',
+  'relative inline-flex h-8 touch-target items-center rounded-pill px-3 text-meta font-semibold text-ink no-underline transition-colors',
   {
     variants: {
       surface: {

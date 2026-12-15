@@ -28,7 +28,10 @@ export function Logo({ brand, placement }: LogoProps): JSX.Element {
   const iconUrl = brand.iconUrl ?? DEFAULT_ICON;
 
   return (
-    <Link href={routes.home()} className="flex shrink-0 items-center rounded-sm no-underline">
+    <Link
+      href={routes.home()}
+      className="relative flex shrink-0 touch-target items-center rounded-sm no-underline"
+    >
       <span
         className={cn(
           'relative',

@@ -21,12 +21,13 @@ export function SiteFooter({ brand, sections }: SiteFooterProps): JSX.Element {
       {sections.map((section) => (
         <section key={section.title} className="flex flex-col gap-2">
           <h2 className="text-body-sm font-bold">{section.title}</h2>
-          <ul className="flex flex-col gap-2">
+          {/* On touch screens each link is a 44px row (P3-FE-17). */}
+          <ul className="flex flex-col gap-2 pointer-coarse:gap-0">
             {section.links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="text-body-sm text-acc no-underline hover:text-acc-hi hover:underline"
+                  className="inline-flex items-center text-body-sm text-acc no-underline hover:text-acc-hi hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 >
                   {link.label}
                 </Link>

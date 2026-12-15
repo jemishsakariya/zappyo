@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-16 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-17 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -660,7 +660,7 @@ owner's prototype.
 
 ### Polish
 
-- [ ] **P3-FE-17 — Responsive pass**
+- [x] **P3-FE-17 — Responsive pass**
   - **Do:** Check and fix every page at 360px, 768px, 1024px, 1440px and 1920px: header on small screens,
     drawer, grids, the game page column wrap, action bar wrap, touch target sizes, horizontal strips, the
     sidebar's full-height background, fullscreen on phones.
@@ -669,6 +669,21 @@ owner's prototype.
   - **Done when:** no page scrolls sideways, nothing overlaps, and every control is usable by touch.
   - **Tests:** Playwright — each key page at each width has no horizontal overflow; touch targets are at
     least 44px on the phone project; screenshots at phone and desktop widths.
+  - **Built (2026-12-15, [FE-0027](../decisions/FE-0027-touch-targets-and-the-phone-header.md)):** no
+    page scrolled sideways at any width before or after the pass. The `touch-target` utility in
+    `packages/ui/src/tokens/theme.css` gives `Button`, `IconButton`, `TagPill`, `Chip`, the sort switch,
+    pagination, breadcrumb links and the header controls an invisible 44×44 touch area on a coarse
+    pointer; footer links and drawer rows grow with `pointer-coarse:` because their neighbours are too
+    close. On phones the header search folds to a 44px pill that opens across the header while it has
+    focus (`SearchBox collapsesOnPhone`, CSS only), and the favorites count becomes a badge on the heart,
+    so "Log in" fits at 360px.
+  - **Tests (passed):** Playwright `tests/responsive.spec.ts` (3): nine key pages with 30 long-titled games
+    and the open drawer have no sideways overflow at 360, 768, 1024, 1440 and 1920; on the phone project a
+    44×44 square around every visible control hits that control on every page and in the drawer; a game
+    fills the phone screen in fullscreen and leaves it. `tests/accounts/accounts.spec.ts` (+1): at 360px
+    the header fits with "Log in" and the search opens across it. Phone and desktop screenshots stay in
+    the page tests (new phone baselines from CI); `gallery.spec.ts` now scrolls each lazy image into view
+    before checking it loaded.
 
 - [ ] **P3-FE-18 — Visual and state review against the prototype**
   - **Do:** Compare built home, category and game pages with the three prototype screenshots, in dark.
@@ -756,3 +771,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-14 done:** ad slot placeholders with the reserved size of the four prototype placements, per device by CSS, on the home, list and game pages, only when `WEB_SHOW_AD_PLACEHOLDERS` is on (FE-0024). |
 | 2026-12-15 | **P3-FE-15 done:** player accounts: login, register, account (name, theme, delete), log out, the email-link pages and the header corner; the session and CSRF token in the browser's memory; every account page 404 while registration is closed (FE-0025). The account browser tests run in a project of their own. |
 | 2026-12-15 | **P3-FE-16 done:** a logged-in player's favorites and recently played follow the account (merged at login, a copy on the device, emptied at logout), and saved game progress goes through the player to the API for a confirmed email (FE-0026). |
+| 2026-12-15 | **P3-FE-17 done:** responsive pass: no sideways overflow from 360 to 1920px, 44px touch areas on coarse pointers, and a phone header whose search folds to a pill and whose favorites count is a badge (FE-0027). |

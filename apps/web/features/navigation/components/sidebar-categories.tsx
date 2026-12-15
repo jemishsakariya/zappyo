@@ -45,7 +45,7 @@ export function SidebarCategories({
                 title={category.name}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate?.()}
-                className="flex h-9.5 items-center gap-3 overflow-hidden rounded-md px-2.25 text-body-sm font-medium whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2"
+                className="flex h-9.5 items-center gap-3 overflow-hidden rounded-md pointer-coarse:h-11 px-2.25 text-body-sm font-medium whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2"
               >
                 <span
                   aria-hidden="true"

@@ -35,7 +35,7 @@ export function SidebarNav({ links, onNavigate }: SidebarNavProps): JSX.Element 
                 title={link.label}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate?.()}
-                className="flex h-10.5 items-center gap-3 overflow-hidden rounded-md px-2.25 text-body font-semibold whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2"
+                className="flex h-10.5 items-center gap-3 overflow-hidden rounded-md pointer-coarse:h-11 px-2.25 text-body font-semibold whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-surf2 text-acc [&_svg]:size-3.5">
                   {Icon === null ? null : <Icon aria-hidden />}

@@ -22,7 +22,7 @@ export function AccountButton(): JSX.Element {
       {session.status === 'visitor' ? (
         <Link
           href={routes.login()}
-          className="flex h-10 shrink-0 items-center rounded-md bg-ink px-4.5 text-body-sm font-bold text-bg no-underline"
+          className="relative flex h-10 shrink-0 touch-target items-center rounded-md bg-ink px-4.5 text-body-sm font-bold text-bg no-underline"
         >
           Log in
         </Link>
@@ -31,7 +31,7 @@ export function AccountButton(): JSX.Element {
         <Link
           href={routes.account()}
           aria-label={`Your account (${session.player.displayName})`}
-          className="grid size-10 place-items-center rounded-pill bg-acc-fill text-body-sm font-extrabold text-white no-underline"
+          className="relative grid size-10 touch-target place-items-center rounded-pill bg-acc-fill text-body-sm font-extrabold text-white no-underline"
         >
           {session.player.displayName.charAt(0).toUpperCase()}
         </Link>

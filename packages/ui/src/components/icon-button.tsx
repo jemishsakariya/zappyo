@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes, JSX, Ref } from 'react';
 import { cn } from '../lib/cn.js';
 
 const iconButtonVariants = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4.5',
+  'relative inline-flex shrink-0 cursor-pointer touch-target items-center justify-center no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4.5',
   {
     variants: {
       variant: {

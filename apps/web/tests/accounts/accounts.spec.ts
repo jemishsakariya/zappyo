@@ -225,6 +225,27 @@ test.describe('with a game', () => {
   });
 });
 
+test('at 360px the header fits with "Log in", and the search opens across it', async ({ page }) => {
+  // P3-FE-17: the fullest header (registration open) on the narrowest phone.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+
+  const search = header.getByRole('search');
+  expect((await search.boundingBox())?.width).toBe(44);
+  await header.getByRole('searchbox', { name: 'Search games' }).click();
+  expect((await search.boundingBox())?.width).toBeGreaterThan(300);
+  await page.keyboard.type('star');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/search?q=star');
+});
+
 test('with registration closed the account pages are gone and the header has no "Log in"', async ({
   page,
   request,

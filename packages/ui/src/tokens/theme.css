@@ -149,3 +149,22 @@
   border: 1.5px dashed var(--line);
   background: repeating-linear-gradient(135deg, transparent 0 8px, var(--surf2) 8px 9px);
 }
+
+/*
+ * A tap area of at least 44×44px on touch screens (section 9, P3-FE-17), without changing the look: an
+ * invisible ::after centred on the control. The control must be positioned (`relative` or `absolute`), and
+ * its neighbours far enough apart that the areas do not overlap; the phone browser tests check both.
+ */
+@utility touch-target {
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}

@@ -22,7 +22,7 @@ export function SiteHeader({ brand, registrationEnabled }: SiteHeaderProps): JSX
       <SidebarToggle />
       <Logo brand={brand} placement="header" />
       <div className="flex min-w-0 flex-1 justify-center">
-        <SearchBox />
+        <SearchBox collapsesOnPhone />
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <FavoritesButton />

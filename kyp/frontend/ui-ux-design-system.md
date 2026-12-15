@@ -347,7 +347,7 @@ breakpoints (`theme.css` removes the default ones): `tablet:` (640px), `desktop:
 
 | Name | Width | What changes |
 |---|---|---|
-| Phone | below 640px | Sidebar becomes a drawer opened by the menu button. Search shrinks; the wordmark may hide and leave only the logo mark. Action-bar buttons wrap. |
+| Phone | below 640px | Sidebar becomes a drawer opened by the menu button. The wordmark hides and leaves only the logo mark. The header search is a 44px magnifier pill that opens across the header while it has focus; the favorites count is a badge on the heart ([FE-0027](./decisions/FE-0027-touch-targets-and-the-phone-header.md)). Action-bar buttons wrap. |
 | Tablet | 640px to 899px | Sidebar is the 64px icon rail by default. |
 | Desktop | 900px and up | Sidebar is open (232px) by default. This matches the prototype (`innerWidth > 900`). |
 | Wide | 1400px and up | Content stops growing at 1400px and centres. |
@@ -366,7 +366,10 @@ Rules:
   cause the page itself to scroll sideways.
 - The game page is two columns (`flex: 999 1 600px` and `flex: 1 1 300px`) that wrap to one column when
   there is no room.
-- Touch targets are at least 44×44px on phones, even when the visible shape is smaller.
+- Touch targets are at least 44×44px on phones, even when the visible shape is smaller: the `touch-target`
+  utility grows the tap area invisibly on touch screens, and controls whose neighbours are too close grow
+  themselves (footer links, sidebar rows) ([FE-0027](./decisions/FE-0027-touch-targets-and-the-phone-header.md)).
+- No page scrolls sideways at 360, 768, 1024, 1440 or 1920px (`tests/responsive.spec.ts`).
 
 ## 7. Components
 
@@ -380,8 +383,8 @@ games). Names below are the component names to use in code.
 | `SiteHeader` | Height 64px, sticky top, `bg-surf`, bottom border, padding 0 16px, gap 14px. Contents left to right: `SidebarToggle`, `Logo`, `SearchBox` (centred, grows), `FavoritesButton`, `ThemeToggle`, `LoginButton`. |
 | `SidebarToggle` | 40×40, radius 12, `bg-surf2`. Three bars 16×2px, 4px apart, `bg-ink`. `aria-label="Toggle menu"`, `aria-expanded`. |
 | `Logo` | The full logo image in a 99×44 box (`object-fit: contain`), or the icon at 34×34 below 640px; the footer shows the full logo in an 81×36 box. Alt text is the site name. The image is the uploaded one from settings, else the work copy in `apps/web/public/brand/`. Links to `/`. |
-| `SearchBox` | Max width 520px, height 44px, pill, `bg-surf2`, padding `0 6px 0 16px`, gap 10px. Magnifier icon in `--mute`. Input 15px, no border, transparent. Placeholder "Search games". A "Clear" button appears when there is text: height 32, pill, `bg-line`, 13px. It is a real `<form role="search">` that submits to `/search?q=`. |
-| `FavoritesButton` | Height 40, padding 0 14px, radius 12, `bg-surf2`, 14px/600. Heart in `--acc` + count. Links to `/favorites`. Count width is reserved to avoid a jump after hydration. |
+| `SearchBox` | Max width 520px, height 44px, pill, `bg-surf2`, padding `0 6px 0 16px`, gap 10px. Magnifier icon in `--mute`. Input 15px, no border, transparent. Placeholder "Search games". A "Clear" button appears when there is text: height 32, pill, `bg-line`, 13px. It is a real `<form role="search">` that submits to `/search?q=`. In the header below 640px it is a 44×44 magnifier pill that opens across the header while it has focus (`collapsesOnPhone`, FE-0027). |
+| `FavoritesButton` | Height 40, padding 0 14px, radius 12, `bg-surf2`, 14px/600. Heart in `--acc` + count. Links to `/favorites`. Count width is reserved to avoid a jump after hydration. Below 640px: 40×40, icon only, the count a 20px badge (`bg-acc-fill`, 11px) on the top right corner. |
 | `ThemeToggle` | Same shape as `FavoritesButton`, icon only, 40×40. Not in the prototype header; added because the real site has both themes. Shows a sun in dark (switch to light) and a moon in light; `aria-label` "Switch to light theme" / "Switch to dark theme". The choice is saved on the device (`zappyo:theme:v1`) and applied before first paint; without a choice the site's default theme from settings is used. |
 | `LoginButton` | Height 40, padding 0 18px, radius 12, **solid**: `bg-ink text-bg`, 14px/700. Hidden when player registration is turned off in settings. |
 | `Sidebar` | Sticky at top 64px, height `calc(100vh - 64px)`, own vertical scroll, `bg-surf`, right border, width transition 0.2s ease. Two groups split by a 1px divider (margin 12px 6px): main nav, then "CATEGORIES" label (`label-mono`, padding 4px 10px 8px) and category list. Content comes from the navigation API, not from code. |
@@ -508,7 +511,7 @@ Rules:
 - **Images:** game artwork has `alt` text (the game title). Inside a tile or card the link already says the
   title, so the artwork there has `alt=""` ([FE-0023](./decisions/FE-0023-game-images-pick-their-media-variant.md)).
   Decorative shapes have `alt=""` or are CSS.
-- **Touch:** targets are at least 44×44px on phones.
+- **Touch:** targets are at least 44×44px on phones (`touch-target`, section 6), and no neighbour covers them.
 - **The game iframe** has a `title` ("{game title} game"). A visible control lets keyboard users leave the
   game and exit fullscreen.
 - **Links in text:** a link inside running text is underlined at rest, not only on hover, so it does not

@@ -25,7 +25,7 @@ export function Chip({
     <Link
       href={href}
       className={cn(
-        'inline-flex h-8.5 items-center gap-2 rounded-pill border border-line bg-surf px-3.5 text-meta font-semibold text-ink no-underline transition-colors hover:border-ink',
+        'relative inline-flex h-8.5 touch-target items-center gap-2 rounded-pill border border-line bg-surf px-3.5 text-meta font-semibold text-ink no-underline transition-colors hover:border-ink',
         className,
       )}
     >
