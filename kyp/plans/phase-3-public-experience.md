@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 done |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -50,7 +50,7 @@ games. The site looks and behaves like the owner's prototype, built on real data
 
 ## Steps
 
-- [ ] **P3-PL-01 — Review this phase's plans**
+- [x] **P3-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 3 plans against the code from Phases 1–2 and correct them. Confirm the
     `Proposed` decisions this phase depends on. The owner supplied the Zappyo logo on 2026-12-05
     (`kyp/reference/brand/`); use it from the start, with no placeholder.
@@ -58,6 +58,15 @@ games. The site looks and behaves like the owner's prototype, built on real data
   - **Depends on:** Phase 2.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
+  - **Done (2026-12-15):** started at the owner's request while Phase 2 waits only for the owner's builds (a
+    Unity WebGL build with the decompression fallback, one with our Unity bridge, and Construct); nothing in
+    Phase 3 needs them. No decision this phase uses is still `Proposed` (FE-0005, FE-0006, FE-0007, BE-0002,
+    BE-0003 and the rest are `Accepted`). The logo is already in the header (`features/navigation/components/logo.tsx`).
+    Plan changes: database-design.md gains a `CATEGORY` homepage section type (a row of one category's
+    games, which the admin plan's "category row" needs); notes on P3-BE-05 (collection covers in the media
+    "in use" check), P3-BE-06 (section types against the prototype, Most played until Phase 7), P3-BE-12
+    (anonymous votes need a stable voter id), P3-FE-03 (no invented play counts), P3-FE-09 (where the search
+    box lives), P3-AD-03 (type names) and P3-AD-06 (the featured flag's permission), and on P3-PL-03 below.
 
 - [ ] **P3-PL-02 — Prove on-demand cache refresh end to end**
   - **Do:** Wire the path "admin changes something → API signals the website → the cached page refreshes".
@@ -84,6 +93,11 @@ games. The site looks and behaves like the owner's prototype, built on real data
   - **Done when:** every pull request shows the three pages' scores, and the numbers are recorded in
     [../frontend/performance.md](../frontend/performance.md).
   - **Tests:** the Lighthouse run itself; a check that layout shift stays at or under 0.1 with empty ad slots.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** no demo content exists yet: `pnpm db:seed`
+    (`packages/database/prisma/seed/seed.ts`) seeds permissions and roles, settings and the first admin
+    only. The "Demo categories and games" seed of [../backend/database-design.md](../backend/database-design.md)
+    section 15 (development only) is built here, with images we are allowed to use (made by us or
+    generated), never copied from other sites.
 
 - [ ] **P3-PL-04 — End-to-end scenarios for the public site**
   - **Do:** Write Playwright scenario 8 (a visitor discovers a game from the homepage, from a category and
@@ -150,3 +164,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so branding is no longer blocked. |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-PL-02 (the website's refresh endpoint and secret exist; only the sending side is missing) and P3-PL-04 (use the `tests/e2e/` harness). P3-PL-01 still runs at phase start. |
+| 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Phase 3 started at the owner's request with Phase 2 waiting only for the owner's builds. No `Proposed` decisions. Plan changes in the four plans and a `CATEGORY` homepage section type in database-design.md (see the P3-PL-01 note). |

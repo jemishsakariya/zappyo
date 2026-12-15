@@ -180,6 +180,9 @@ to build next. Code and `kyp` must always tell the same story.
 > 1), which also moved the last hand-written storage keys onto `storageKeys` and audit-logs every preview
 > token. **What is left of Phase 2 waits only for the owner's Construct build and a Unity WebGL build with
 > the decompression fallback.** Every admin panel step of Phase 2 is ticked.
+>
+> **Phase 3 — Public Gaming Experience is in progress** (started 2026-12-15 at the owner's request,
+> [plan](./plans/phase-3-public-experience.md)): its four plans were reviewed against the code (P3-PL-01).
 
 ---
 
@@ -355,3 +358,4 @@ A record of what was decided and where it is written down.
 | 2026-12-14 | Use open-source sample builds for the engines the owner has no build for, and run the external game test in CI. | [plans/phase-2-game-management.md](./plans/phase-2-game-management.md) blocked items, [decisions/0022](./decisions/0022-third-party-game-test-runs-only-in-ci.md), [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |
 | 2026-12-15 | Use an open-source Unity sample for the Unity tests. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md), [plans/phase-2-game-management.md](./plans/phase-2-game-management.md) |
 | 2026-12-15 | Make re-packed Gzip and uncompressed Unity variants from the sample. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |
+| 2026-12-15 | Start Phase 3 development. | The "Current state" line at the top, [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) |

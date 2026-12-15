@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 2 done; platform step P3-PL-01 in [../../plans/phase-3-public-experience.md](../../plans/phase-3-public-experience.md) (plan review) |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -108,6 +108,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Done when:** all collection routes in [../api-design.md](../api-design.md) work.
   - **Tests:** integration — order kept; unpublished games inside a collection are left out publicly; draft
     collection `404` publicly; permission refusals.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** a collection has a cover image (`cover_media_id`). The media
+    library refuses to delete an asset in use (`MEDIA_IN_USE`, `usageOf` in
+    `apps/api/src/modules/media/media.repository.ts`, games and categories today): add collection covers to
+    it, with a test.
 
 - [ ] **P3-BE-06 — Homepage sections**
   - **Do:** Section types from [../database-design.md](../database-design.md); per-type `settings` schema
@@ -120,6 +124,14 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Done when:** an admin can reorder, rename, hide and add sections without code changes.
   - **Tests:** unit — settings schema per type. Integration — order and visibility respected; a section
     pointing at a deleted collection is skipped, not an error; query count is bounded.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** the prototype's home blocks map to these types: hero and
+    side tiles `FEATURED` (the hero is a featured game, `games.is_featured`), Continue playing
+    `RECENTLY_PLAYED`, Trending now `TRENDING`, the leaderboard ad `AD_SLOT` (seeded; the website shows only
+    the reserved space until Phase 5), New this week `NEW`, Popular categories `CATEGORIES` (featured
+    categories), Most played `MOST_PLAYED`, the intro panel `SEO_TEXT` with `DEVELOPER_CTA` beside it. The
+    admin plan's "category row" is the new `CATEGORY` type (one category's games; database-design.md
+    section 5). `MOST_PLAYED` orders by `plays_count`, which stays 0 until Phase 7 counts plays, so until
+    then it falls back to the temporary Popular rule.
 
 ### Cache refresh
 
@@ -205,6 +217,11 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Tests:** integration — changing a vote moves both counters correctly; removing a vote; two requests at
     once leave correct counters; below the minimum the summary is `null`; rate limit; anonymous vote merges
     into the account vote after login without double counting.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** nothing defines the anonymous voter yet. The visitor hash
+    of [../analytics.md](../analytics.md) section 4 changes every day, so it cannot keep one vote per
+    visitor. Choose a stable voter id here (for example a random first-party cookie set only when the
+    visitor votes, stored as a keyed hash so the raw value never reaches the database), check it against
+    the consent rules, and record it in a decision record.
 
 - [ ] **P3-BE-13 — Saved progress**
   - **Do:** Load and save endpoints for SDK-capable games only, with a size limit per save (setting).
@@ -266,3 +283,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-06 | P2-BE-24: notes added to P3-BE-02 (what `sort_order` holds after a manual-order save; new games keep `0`) and P3-BE-07 (bulk actions run one game at a time; the order route needs tags). |
 | 2026-12-06 | P2-BE-27: `GET /v1/games/{slug}` was built in Phase 2 (minimal page and `play`, [BE-0011](../decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Notes added to P3-BE-02 (grow it) and P3-BE-07 (refresh `game:{slug}` on every change that affects it). |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-BE-01 (the vote and favorite counters exist), P3-BE-07 (Phase 2's other write paths; the website endpoint exists), P3-BE-08 (the Redis cache helper exists) and P3-BE-13 (the capability name and the player's current refusal). P3-PL-01 still runs at phase start. |
+| 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-BE-05 (collection covers in the media "in use" check), P3-BE-06 (prototype blocks to section types; the new `CATEGORY` type; Most played until Phase 7) and P3-BE-12 (a stable anonymous voter id, with a decision record). |

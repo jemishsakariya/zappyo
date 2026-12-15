@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -65,6 +65,10 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Done when:** each section type can be created, edited and removed.
   - **Tests:** component — fields follow the chosen type; a manual section needs at least one game; removing
     a section asks for confirmation.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** the types above are the API's `FEATURED`, `TRENDING`,
+    `MOST_PLAYED`, `NEW`, `CATEGORIES`, `RECOMMENDED`, `CATEGORY` (category row, added at this review),
+    `COLLECTION`, `MANUAL` (custom list) and `SEO_TEXT` (intro text); the backend's P3-BE-06 note maps them
+    to the prototype.
 
 ### Collections
 
@@ -98,6 +102,11 @@ and manual ordering — so nothing on the homepage is hardcoded.
     (`features/games/components/game-order-editor.tsx`, the first 100 games, saved with
     `PUT /v1/admin/games/order`, P2-BE-24). Do not add a second sort-order field to the Publication tab; link
     to that mode instead. `games.is_featured` exists in the database already.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** `isFeatured` is already in `UpdateGameBodySchema`, saved by
+    `PATCH /v1/admin/games/{gameId}`, which needs `games.edit`, while this step gates the toggle by
+    `games.publish`. Decide here: move the flag to a route that needs `games.publish` (add the backend work
+    and its tests to the backend plan first) or gate it by `games.edit`, and make the API and the panel
+    agree.
 
 - [ ] **P3-AD-07 — Featured categories check**
   - **Do:** Confirm the category featured flag and order from Phase 2 drive the public sidebar and the
@@ -169,3 +178,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-AD-01 (the pickers folder), P3-AD-06 (the manual order mode and `is_featured` exist), P3-AD-08 ("View on site" exists for games) and P3-AD-09 (the suite's real folder). P3-PL-01 still runs at phase start. |
+| 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-AD-03 (the API's section type names, with the new `CATEGORY`) and P3-AD-06 (the featured flag is saved with `games.edit` today). |

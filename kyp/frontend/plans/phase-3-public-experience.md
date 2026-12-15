@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 |
 
 ## Goal
 
@@ -72,6 +72,9 @@ owner's prototype.
   - **Done when:** each matches its spec in the design system.
   - **Tests:** component — content and links; category card uses the hue; the strip is reachable and
     scrollable with the keyboard. Playwright — gallery screenshots.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** `plays_count` stays 0 until Phase 7 counts plays. Show a
+    play count (hero, Most played, cards) only when the API gives more than 0, as with ratings: no number
+    is ever invented.
 
 ### Homepage
 
@@ -143,6 +146,9 @@ owner's prototype.
   - **Tests:** unit — query validation and length limit. Playwright — a query finds a seeded game; an
     unknown query shows "No games match that search"; the form works with JavaScript disabled; markup in
     the query is shown as text; the page is `noindex`.
+  - **Plan change (P3-PL-01 review, 2026-12-15):** `SearchBox` exists in
+    `features/navigation/components/search-box.tsx` (P1-FE-11, in the header). Finish it there, or move it
+    to `features/search/` with the results page and update [../folder-structure.md](../folder-structure.md).
 
 ### Visitor features
 
@@ -322,3 +328,4 @@ owner's prototype.
 | 2026-12-06 | Notes from P2-FE-13 on P3-FE-12 (the minimal page exists: make it indexed, link the category, the cache lifetime) and P3-FE-13 (`PlayerActionBar` already exists in `features/player`). |
 | 2026-12-12 | Note from P2-AD-13 on P3-FE-12: the shapes and sizes the admin asks for each game image. |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-FE-11 (where `onReady` comes from) and P3-FE-16 (progress requests are refused inside `packages/game-adapters`). The `(personal)` route group does not exist yet; P3-FE-10 creates it. P3-PL-01 still runs at phase start. |
+| 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Notes on P3-FE-03 (no play count until there are plays) and P3-FE-09 (where `SearchBox` is). The homepage section types the renderer maps are in the backend plan's P3-BE-06 note. |
