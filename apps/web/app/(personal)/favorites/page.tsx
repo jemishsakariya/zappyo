@@ -14,11 +14,13 @@ import {
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
 
-/** Never indexed: the list is the visitor's own (FE-0005). */
-export const metadata: Metadata = {
-  title: FAVORITES_TITLE,
-  robots: robotsFor({ index: false, follow: true }),
-};
+/**
+ * Never indexed: the list is the visitor's own (FE-0005). A function, so the configuration is read for each
+ * request and not when the module loads: `next build` runs without the environment.
+ */
+export function generateMetadata(): Metadata {
+  return { title: FAVORITES_TITLE, robots: robotsFor({ index: false, follow: true }) };
+}
 
 /**
  * `/favorites` (P3-FE-10): the banner is in the server HTML; the games come from the device list, so they

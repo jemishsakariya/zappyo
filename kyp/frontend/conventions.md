@@ -34,6 +34,10 @@ See [decisions/FE-0003-server-components-by-default.md](./decisions/FE-0003-serv
   `ApiUnavailableError`, … with `code` and `requestId`), `ApiContractError` when an answer breaks its schema,
   and `ApiNetworkError` when the API cannot be reached.
 - The website never imports `@zappyo/database` or `@zappyo/storage`. ESLint blocks it.
+- **Configuration is read per request, never when a module loads.** `next build` (and the Docker image
+  build) runs without the environment, and loads every page module to collect its settings. A page whose
+  metadata needs the configuration (`robotsFor`) uses `generateMetadata()`, not a top-level `metadata`
+  object.
 - Fetch in parallel when two requests do not depend on each other.
 - Every response is validated. If the API sends something the schema does not expect, that is an error we
   want to see, not hide.
