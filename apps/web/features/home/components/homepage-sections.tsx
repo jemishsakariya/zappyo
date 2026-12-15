@@ -14,6 +14,7 @@ import {
   TileGrid,
 } from '@/features/catalog';
 import { FavoriteMarker, FavoritesSection } from '@/features/favorites';
+import { RecentlyPlayedSection } from '@/features/recently-played';
 import { routes } from '@/lib/routes';
 
 import { largeTileIndexes, toHomepageBlocks, type HomepageBlock } from '../lib/homepage-blocks';
@@ -243,8 +244,15 @@ function HomepageSection({ section }: { section: PublicHomepageSection }): JSX.E
           limit={section.limit}
         />
       );
-    // Recently played (P3-FE-11) and ad slots (P3-FE-14) are drawn by their own steps.
     case 'RECENTLY_PLAYED':
+      return (
+        <RecentlyPlayedSection
+          title={section.title}
+          headingId={headingIdOf(section.key)}
+          limit={section.limit}
+        />
+      );
+    // Ad slots are drawn by P3-FE-14.
     case 'AD_SLOT':
       return null;
   }

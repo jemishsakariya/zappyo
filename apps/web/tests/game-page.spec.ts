@@ -5,69 +5,13 @@
  * (`packages/game-sdk/dist/examples/canvas-sdk`), so the page goes from Play to a game that is playing. The
  * real upload, processing and serving through the proxy are P2-FE-15's.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { expect, test } from '@playwright/test';
 
-import { REVALIDATE_SECRET_HEADER } from '@zappyo/validation';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-
-import { revalidateSecret } from './support/backend-state';
+import { gameDomain, refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from './support/game-state';
 
-const EXAMPLE_FOLDER = path.join(
-  import.meta.dirname,
-  '../../../packages/game-sdk/dist/examples/canvas-sdk',
-);
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-};
-
-function gameDomain(): string {
-  // eslint-disable-next-line no-restricted-properties -- the test reads the .env the website started with
-  const value = process.env['GAME_DOMAIN'];
-  if (value === undefined || value === '') {
-    throw new Error('GAME_DOMAIN must be set for this test (see .env.example).');
-  }
-  return value;
-}
-
-async function refreshGame(request: APIRequestContext, slug: string): Promise<void> {
-  const response = await request.post('/internal/revalidate', {
-    data: { tags: [`game:${slug}`] },
-    headers: { [REVALIDATE_SECRET_HEADER]: revalidateSecret() },
-  });
-  expect(response.status()).toBe(200);
-}
-
-/** Answers the game's address with the Canvas SDK example; returns the paths the frame asked for. */
-async function serveExample(page: Page, game: TestGame, siteOrigin: string): Promise<string[]> {
-  const requested: string[] = [];
-  await page.route(`http://${game.gameKey}.${gameDomain()}/**`, (route) => {
-    const { pathname } = new URL(route.request().url());
-    requested.push(pathname);
-    const prefix = `/${game.buildId}/`;
-    const file = path.join(EXAMPLE_FOLDER, pathname.slice(prefix.length));
-    if (!pathname.startsWith(prefix) || !file.startsWith(EXAMPLE_FOLDER) || !existsSync(file)) {
-      return route.fulfill({ status: 404, body: 'Not found' });
-    }
-    return route.fulfill({
-      body: readFileSync(file),
-      contentType: CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream',
-      headers: {
-        'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors ${siteOrigin}`,
-      },
-    });
-  });
-  return requested;
-}
-
 test.beforeAll(() => {
-  if (!existsSync(EXAMPLE_FOLDER)) {
-    throw new Error('Build the examples first: pnpm --filter @zappyo/game-sdk build');
-  }
+  requireExample();
 });
 
 test('an unknown slug and a value that is not a slug answer 404', async ({ page }) => {

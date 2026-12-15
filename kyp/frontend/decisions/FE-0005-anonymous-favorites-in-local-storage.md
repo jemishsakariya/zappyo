@@ -70,6 +70,16 @@ Rules that follow:
   that would leave an empty gap for every visitor without favorites, who are most visitors. The header
   count's space is reserved (two digits).
 
+## As built (P3-FE-11, 2026-12-15)
+
+- Recently played keeps `{ slug, playedAt }` per game, newest first; playing a game again moves it to the
+  front with the new time, and the oldest game leaves past 50 (the account's limit too).
+- A play is recorded when the game reaches its ready screen (the player's `onReady`), not when its page
+  opens or Play is pressed: a game that never loads was not played.
+- The homepage's "Continue playing" strip is drawn only when there is a game to show, like favorites.
+- Until the login steps, plays stay on the device; the account sync (`POST /v1/me/recently-played/sync`)
+  comes with them.
+
 ## When to revisit
 
 If the owner wants recommendations based on anonymous history, or if registration becomes required for

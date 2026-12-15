@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-10 done |
+| **Status** | In progress — P3-FE-01 to P3-FE-11 done |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -347,7 +347,7 @@ owner's prototype.
     moved to its own feature, `features/fixed-lists/`: client components import `@/features/catalog`, so
     that index must hold nothing that reads server-only code. The website's Playwright config gives both
     servers `WEB_ORIGIN=http://localhost:3100`, the port the tests use, since the API accepts a browser's
-    `POST` only from the website's origin. The account side (login merge, logout clearing) is P3-FE-17's.
+    `POST` only from the website's origin. The account side (login merge, logout clearing) is P3-FE-16's.
   - **Built (2026-12-15):** `features/favorites/`: `lib/favorites-storage.ts` (`zappyo:favorites:v1`, slugs
     newest first, read leniently: not JSON, not a list, bad or repeated slugs and anything past 500 are
     dropped; blocked storage never throws; pure `addFavorite` and `removeFavorite`), `lib/favorites-store.ts`
@@ -373,7 +373,7 @@ owner's prototype.
     heart, count, page, reload and the header's width unchanged; the heart mark on a category page's cards;
     remove on the page and a hidden game leaving it; the banner in the server HTML and `noindex`.
 
-- [ ] **P3-FE-11 — Recently played**
+- [x] **P3-FE-11 — Recently played**
   - **Do:** Build the storage module (latest 50, newest first), `useRecentlyPlayed`, the wiring from the
     player's `onReady` event, the "Continue playing" strip on home (hidden when empty), and
     `/recently-played` (client page, `noindex`, empty state "Nothing played yet").
@@ -389,6 +389,30 @@ owner's prototype.
   - **Note from P3-BE-11 (2026-12-15):** keep plays by slug with the time. For a logged-in player, send a
     new play with `POST /v1/me/recently-played/sync` (`{ plays: [{ slug, playedAt }] }`, one entry); the
     answer is the account's list (newest first, 50 at most).
+  - **Plan change (2026-12-15):** the account sync of a new play comes with the login steps (P3-FE-15 and
+    P3-FE-16), because the website has no player session yet; until then plays stay on the device. The
+    homepage strip is checked in `home.spec.ts`, the only test that may give the shared homepage a layout:
+    it reads the same device list the played game was written to.
+  - **Built:** `features/recently-played/`: `lib/recently-played-storage.ts` (key
+    `zappyo:recently-played:v1`, `{ slug, playedAt }` entries, newest first, each game once, 50 at most =
+    the account's `RECENTLY_PLAYED_LIMIT`; read leniently), `lib/recently-played-store.ts`
+    (`useSyncExternalStore` source with a change event and the `storage` event; `recordPlay(slug)`),
+    `useRecentlyPlayed`, `RecentlyPlayedSection` (the homepage's `RECENTLY_PLAYED` section: `ContinueCard`s
+    with "History", drawn only when there is a game to show), `RecentlyPlayedList` (the page's grid with the
+    favorite marks, "Nothing played yet", Try again) and the page texts. `ContinueCard` moved here from
+    `features/home`. `PlayerFrame` takes `onReady`; `GamePagePlayer` (`features/player`) records the play
+    when the game reaches its ready screen, so opening a page adds nothing. The page
+    `app/(personal)/recently-played/page.tsx` draws the breadcrumb and banner (hue 255) on the server,
+    `noindex, follow`. The Canvas SDK example helpers moved to `tests/support/example-game.ts`.
+  - **Tests (passed):** Vitest `recently-played-storage.test.ts` (8: key and limit, newest first, each game
+    once with the new time, the oldest leaves past 50, bad slug, broken and partly broken storage, blocked
+    storage, round trip), `recently-played-section.test.tsx` (3), `recently-played-list.test.tsx` (3: empty
+    without a call; newest first without a hidden game; Try again), `continue-card.test.tsx` (2),
+    `game-page-player.test.tsx` (nothing on open, the play on ready), `player-frame.test.tsx` (`onReady`
+    passed on). Playwright `recently-played.spec.ts`: a real game played with the Canvas SDK example joins
+    the list only after Play and comes first on `/recently-played` (`noindex`, "Nothing played yet"
+    before); `home.spec.ts`: "Continue playing" shows the device's games newest first with "History", and is
+    absent for a new visitor.
 
 ### Game page
 
@@ -501,6 +525,9 @@ owner's prototype.
     save. Answer `progress_load` with `data` (or `null`) and `progress_saved` with `ok: true` only after a
     `200`; `401`, `403 EMAIL_NOT_VERIFIED`, `413` and `422 PROGRESS_NOT_SUPPORTED` answer the refusal
     ([BE-0023](../../backend/decisions/BE-0023-saved-progress-rules.md)).
+  - **Note from P3-FE-11 (2026-12-15):** a logged-in player's new play (`recordPlay` in
+    `features/recently-played/lib/recently-played-store.ts`, called from `GamePagePlayer`) is also sent with
+    `POST /v1/me/recently-played/sync` as one entry; the answer replaces the device copy.
 
 ### Polish
 
@@ -593,3 +620,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-08 done:** tag and collection pages, with fixed banner hues and the collection's description below its games. |
 | 2026-12-15 | **P3-FE-09 done:** the search results page, with a "Search again" box that keeps the query; the header box gains the length limit. |
 | 2026-12-15 | **P3-FE-10 done:** favorites on the device: the heart in the player bar, the header count, the marks on cards and `/favorites`, with tiles from the new `POST /v1/games/lookup` (backend P3-BE-15). `FixedListPage` moved to `features/fixed-lists/`; the Playwright servers get the test port's `WEB_ORIGIN`. |
+| 2026-12-15 | **P3-FE-11 done:** recently played on the device: a play is recorded when the game reaches its ready screen, the homepage's "Continue playing" strip and `/recently-played`. `ContinueCard` moved to `features/recently-played/`; the account sync of plays comes with the login steps. |

@@ -1,5 +1,4 @@
 /** The homepage: its sections and the pieces only it uses. */
-export { ContinueCard, type ContinueCardProps } from './components/continue-card';
 export { Hero, type HeroProps } from './components/hero';
 export {
   MostPlayedRow,

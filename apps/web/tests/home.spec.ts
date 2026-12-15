@@ -160,11 +160,44 @@ test.describe('the homepage', () => {
     expect(await sectionHeadings(page)).toEqual(HEADINGS_IN_ORDER);
   });
 
-  test('leaves out a hidden section and the sections this step does not draw', async ({ page }) => {
+  test('leaves out a hidden section, an empty "Continue playing" and the ad slot', async ({
+    page,
+  }) => {
     await openHome(page);
     await expect(page.getByText('Hidden picks')).toHaveCount(0);
     await expect(page.getByText('Continue playing')).toHaveCount(0);
     await expect(page.getByText('Advertisement')).toHaveCount(0);
+  });
+
+  test('"Continue playing" shows the games this device played, newest first (P3-FE-11)', async ({
+    page,
+  }) => {
+    const played = [content?.games[3], content?.games[0]].map((game) => game?.slug ?? '');
+    await page.addInitScript(
+      ([key, value]) => {
+        window.localStorage.setItem(key, value);
+      },
+      [
+        'zappyo:recently-played:v1',
+        JSON.stringify([
+          { slug: played[0], playedAt: '2026-12-15T10:00:00.000Z' },
+          { slug: played[1], playedAt: '2026-12-14T10:00:00.000Z' },
+        ]),
+      ] as const,
+    );
+    await openHome(page);
+
+    const strip = page.getByRole('region', { name: 'Continue playing' });
+    await expect(strip.getByRole('link', { name: 'History' })).toHaveAttribute(
+      'href',
+      '/recently-played',
+    );
+    const cards = strip.locator('li a');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText('Star Hopper');
+    expect(
+      await cards.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+    ).toEqual(played.map((slug) => `/games/${slug}`));
   });
 
   test('the hero is one link to its game, and its image loads first', async ({ page }) => {

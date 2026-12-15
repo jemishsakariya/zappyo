@@ -53,8 +53,7 @@ apps/web/
 │
 ├── features/                     One folder per feature. Most code lives here.
 │   ├── home/                     Homepage sections and the section renderer; components: HomepageSections
-│   │                             (the renderer, P3-FE-04), PromoBanner, Hero, PlayPill, ContinueCard,
-│   │                             MostPlayedRow; lib: homepage-blocks.ts (the intro text and the developer
+│   │                             (the renderer, P3-FE-04), PromoBanner, Hero, PlayPill, MostPlayedRow; lib: homepage-blocks.ts (the intro text and the developer
 │   │                             block share one panel; 1-based large tile positions to indexes)
 │   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination. components:
 │   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
@@ -71,13 +70,16 @@ apps/web/
 │   │                             /trending-games (P3-FE-07; server only, so out of catalog/)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
-│   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
+│   │                             `PlayerActionBar`, `LazyPlayerFrame` (its own file, FE-0020) and
+│   │                             `GamePagePlayer` (records a play when the game is ready, P3-FE-11)
 │   ├── search/                   The results page's texts (hue, count line); the box is `SearchBox` in navigation/
 │   ├── favorites/                Favorites on the device (P3-FE-10): storage and store (lib), useFavorites,
 │   │                             FavoriteButton, FavoritesCount (header), FavoriteMarker and
 │   │                             favoriteMarkerFor (cards), FavoritesList (the page's games),
 │   │                             FavoritesSection (the homepage's FAVORITES section), page texts
-│   ├── recently-played/          Recently played store, continue-playing strip
+│   ├── recently-played/          Recently played on the device (P3-FE-11): storage and store (lib),
+│   │                             useRecentlyPlayed, recordPlay, ContinueCard, RecentlyPlayedSection (the
+│   │                             homepage's RECENTLY_PLAYED section), RecentlyPlayedList, page texts
 │   ├── account/                  Login, register, account pages, session hook
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
 │   │                             Logo, SearchBox (also on /search, filled in), Sidebar (+ nav, drawer, state, before-paint script),
@@ -138,10 +140,12 @@ apps/web/
 │   ├── tag-collection.spec.ts    Tag and collection pages (P3-FE-08)
 │   ├── search.spec.ts            Search from the header, with and without JavaScript (P3-FE-09)
 │   ├── favorites.spec.ts         Heart, header count, card marks and /favorites on games of its own (P3-FE-10)
+│   ├── recently-played.spec.ts   A real game played joins /recently-played after Play only (P3-FE-11)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 database.ts (the connection); game-state.ts creates and publishes a game;
+│                                 example-game.ts answers its address with the Canvas SDK example;
 │                                 homepage-state.ts makes fixed home content, swaps the homepage layout and
 │                                 puts it back; catalog-state.ts makes categories, tags and published games
 │                                 for the list pages; cache-refresh.ts makes the API's and website's caches

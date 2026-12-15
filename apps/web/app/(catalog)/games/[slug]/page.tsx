@@ -7,7 +7,7 @@ import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
 
 import { FavoriteButton } from '@/features/favorites';
 import { toPlayableGame } from '@/features/game';
-import { LazyPlayerFrame } from '@/features/player';
+import { GamePagePlayer } from '@/features/player';
 import { getConfig } from '@/lib/config';
 import { robotsFor } from '@/lib/robots';
 import { routes } from '@/lib/routes';
@@ -52,8 +52,9 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
   return (
     <article className="flex flex-col gap-4">
       <Breadcrumb items={breadcrumb} linkComponent={Link} />
-      <LazyPlayerFrame
+      <GamePagePlayer
         key={game.play.gameKey}
+        slug={game.slug}
         game={toPlayableGame(game)}
         hosting={{
           gameDomain: config.gameDomain,

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { gameSummary } from '@/test/fixtures/game-summary';
 
-import { ContinueCard } from './continue-card';
 import { Hero } from './hero';
 import { MostPlayedRow, mostPlayedMeta } from './most-played-row';
 
@@ -35,15 +34,6 @@ describe('Hero', () => {
     expect(container.querySelector('img')?.getAttribute('fetchpriority')).toBe('high');
     rerender(<Hero game={gameSummary()} label="Hot" imageUrl={null} />);
     expect(container.querySelector('img')?.getAttribute('srcset')).toContain('/block-drop/');
-  });
-});
-
-describe('ContinueCard', () => {
-  it('links to the game with its title and category', () => {
-    render(<ContinueCard game={gameSummary()} />);
-    const link = screen.getByRole('link');
-    expect(link.getAttribute('href')).toBe('/games/block-drop');
-    expect(link.textContent).toBe('Block DropPuzzle');
   });
 });
 

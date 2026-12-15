@@ -74,4 +74,10 @@ describe('PlayerFrame', () => {
     expect(player.restart).toHaveBeenCalledOnce();
     expect(player.toggle).toHaveBeenCalledOnce();
   });
+
+  it('passes the ready event on to the player', () => {
+    const onReady = vi.fn();
+    render(<PlayerFrame game={GAME} hosting={HOSTING} onReady={onReady} />);
+    expect(player.receivedOptions.at(-1)).toEqual({ game: GAME, hosting: HOSTING, onReady });
+  });
 });

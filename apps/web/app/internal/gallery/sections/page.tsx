@@ -11,7 +11,8 @@ import {
   HorizontalStrip,
   SectionHeader,
 } from '@/features/catalog';
-import { ContinueCard, Hero, MostPlayedRow } from '@/features/home';
+import { Hero, MostPlayedRow } from '@/features/home';
+import { ContinueCard } from '@/features/recently-played';
 import { getConfig } from '@/lib/config';
 import { routes } from '@/lib/routes';
 
