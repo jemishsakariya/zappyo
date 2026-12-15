@@ -210,7 +210,10 @@ test('a desktop-only game says so on a phone, and plays on a desktop', async ({
   });
   const { requests } = await openGamePage(page, game);
 
-  await expect(page.getByText('Desktop only · keyboard required')).toBeVisible();
+  // On the player's start screen; the info panel under the player names it too.
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Desktop only · keyboard required' }),
+  ).toBeVisible();
   if (testInfo.project.use.isMobile === true) {
     // The checks run when Play is pressed (kyp/frontend/game-player.md section 7). A desktop-only game
     // plays on desktops alone, so the device check answers first.

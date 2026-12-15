@@ -11,7 +11,9 @@ test('every request of the page goes to our own origin (no third-party font host
   const requestedUrls: string[] = [];
   page.on('request', (request) => requestedUrls.push(request.url()));
 
-  await page.goto('/');
+  // A page with the whole shell and no game images: other tests give the homepage games whose images come
+  // from the media host, which is not a font host.
+  await page.goto('/favorites');
   await page.evaluate(() => document.fonts.ready);
 
   const foreignUrls = requestedUrls.filter((url) => new URL(url).origin !== baseURL);
