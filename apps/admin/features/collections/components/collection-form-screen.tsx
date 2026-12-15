@@ -12,9 +12,11 @@ import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
 import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
+import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
+import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
 import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
-import { routes } from '@/lib/routes';
+import { publicSite, routes } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
 import { useCollection, useDeleteCollection } from '../api/collections.queries';
@@ -66,13 +68,21 @@ function DeleteCollectionButton({ collection }: { collection: AdminCollection })
  */
 function CollectionEditor({ loaded }: { loaded: AdminCollection }): JSX.Element {
   const [collection, setCollection] = useState(loaded);
+  const { webOrigin } = usePanelConfig();
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={collection.title}
         description={`/collection/${collection.slug}`}
         status={<StatusBadge kind="content" status={collection.status} />}
-        actions={<DeleteCollectionButton collection={collection} />}
+        actions={
+          <>
+            {collection.status === 'PUBLISHED' ? (
+              <ViewOnSiteLink href={publicSite.collection(webOrigin, collection.slug)} />
+            ) : null}
+            <DeleteCollectionButton collection={collection} />
+          </>
+        }
       />
       {/* No new key when a refetch brings someone else's save: the form keeps the version it loaded and
           the stale-update dialog handles the rest. */}

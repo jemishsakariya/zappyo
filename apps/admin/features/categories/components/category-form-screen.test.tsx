@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import type { AdminCategory, MediaAssetSummary, UpdateCategoryBody } from '@zappyo/validation';
 import type { JSX } from 'react';
 import { useController, useFormContext } from 'react-hook-form';
@@ -228,6 +228,20 @@ describe('a new category', () => {
 });
 
 describe('editing a category', () => {
+  it('links to the category on the website only while it is visible', async () => {
+    api.getCategory.mockResolvedValue(tree()[1] ?? sampleCategory());
+    renderEdit(ID.shooter);
+    const view = await screen.findByRole('link', { name: 'View on site (opens in a new tab)' });
+    expect(view.getAttribute('href')).toBe('https://site.example.test/category/shooter');
+    expect(view.getAttribute('target')).toBe('_blank');
+    cleanup();
+
+    api.getCategory.mockResolvedValue({ ...(tree()[1] ?? sampleCategory()), isVisible: false });
+    renderEdit(ID.shooter);
+    await screen.findByRole('heading', { level: 1, name: 'Shooter' });
+    expect(screen.queryByRole('link', { name: /View on site/ })).toBeNull();
+  });
+
   it('shows the category, and never offers itself or its subcategories as its parent', async () => {
     api.getCategory.mockResolvedValue(tree()[1] ?? sampleCategory());
     renderEdit(ID.shooter);
@@ -273,7 +287,9 @@ describe('editing a category', () => {
         updatedAt: shooter.updatedAt,
       });
     });
-    expect(await screen.findByText('Category saved')).toBeDefined();
+    expect(
+      await screen.findByText('Category saved. The website updates within a few seconds.'),
+    ).toBeDefined();
 
     await user.selectOptions(await screen.findByLabelText('Parent'), 'Puzzle');
     await user.click(screen.getByRole('button', { name: 'Save' }));

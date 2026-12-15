@@ -1,7 +1,7 @@
 'use client';
 
 import type { AdminGame } from '@zappyo/validation';
-import { ExternalLink, Lock, RotateCcw } from 'lucide-react';
+import { Lock, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, use, useMemo, type JSX, type ReactNode } from 'react';
@@ -13,10 +13,11 @@ import { toast } from '@/components/feedback/toast-store';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
 import { PageBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { PageHeader } from '@/components/layout/page-header';
+import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
 import { useCan } from '@/hooks/use-can';
-import { isBuildPreviewPath, routes, type GameEditorTab } from '@/lib/routes';
+import { isBuildPreviewPath, publicSite, routes, type GameEditorTab } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
 import { useGame, usePublishCheck, useRestoreGame } from '../api/games.queries';
@@ -179,17 +180,7 @@ function EditorHeader({ game }: { game: AdminGame }): JSX.Element {
       }
       actions={
         game.status === 'PUBLISHED' && game.deletedAt === null ? (
-          <Button asChild variant="soft">
-            <a
-              href={`${webOrigin}/games/${game.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="View on site (opens in a new tab)"
-            >
-              <ExternalLink aria-hidden="true" />
-              View on site
-            </a>
-          </Button>
+          <ViewOnSiteLink href={publicSite.game(webOrigin, game.slug)} />
         ) : undefined
       }
     />

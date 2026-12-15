@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isBuildPreviewPath, routes } from './routes';
+import { isBuildPreviewPath, publicSite, routes } from './routes';
 
 describe('routes', () => {
   it('builds the sign-in paths with an encoded page to return to', () => {
@@ -48,5 +48,17 @@ describe('routes', () => {
   it('builds the settings paths, the screen and each group', () => {
     expect(routes.settings()).toBe('/system/settings');
     expect(routes.settingsGroup('games')).toBe('/system/settings/games');
+  });
+
+  it('builds the public addresses of games, categories and collections from the website origin', () => {
+    const origin = 'https://site.example.test';
+    expect(publicSite.game(origin, 'car-racing')).toBe(
+      'https://site.example.test/games/car-racing',
+    );
+    expect(publicSite.category(origin, 'action')).toBe('https://site.example.test/category/action');
+    expect(publicSite.collection(origin, 'racing-picks')).toBe(
+      'https://site.example.test/collection/racing-picks',
+    );
+    expect(publicSite.game(origin, 'a/b')).toBe('https://site.example.test/games/a%2Fb');
   });
 });

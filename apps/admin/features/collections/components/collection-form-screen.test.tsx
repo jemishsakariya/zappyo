@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type {
   AdminCategory,
   AdminCollection,
@@ -174,6 +174,18 @@ describe('editing a collection', () => {
     expect(
       screen.getByText(/1 game not visible to players is left out of the website/),
     ).toBeDefined();
+  });
+
+  it('links to the collection on the website only while it is published', async () => {
+    renderEdit();
+    const view = await screen.findByRole('link', { name: 'View on site (opens in a new tab)' });
+    expect(view.getAttribute('href')).toBe('https://site.example.test/collection/racing-picks');
+    cleanup();
+
+    api.getCollection.mockResolvedValue(sampleCollection({ status: 'DRAFT' }));
+    renderEdit();
+    await screen.findByRole('heading', { name: 'Racing picks' });
+    expect(screen.queryByRole('link', { name: /View on site/ })).toBeNull();
   });
 
   it('says when the collection does not exist', async () => {

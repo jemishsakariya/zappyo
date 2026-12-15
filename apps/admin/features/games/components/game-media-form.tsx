@@ -15,6 +15,7 @@ import {
   MediaListFormField,
   useAppForm,
 } from '@/components/form';
+import { savedMessageFor } from '@/lib/public-site';
 
 import { useFetchLatestGame, useSaveGameMedia } from '../api/games.queries';
 import {
@@ -111,7 +112,7 @@ export function GameMediaForm({ game, canEdit }: GameMediaFormProps): JSX.Elemen
         return mediaValuesOf(saved);
       }}
       saveLabel="Save"
-      savedMessage="Images saved"
+      savedMessage={savedMessageFor('Images saved', game.status === 'PUBLISHED')}
       fieldLabels={FIELD_LABELS}
       valueText={(name, value) => (name === 'screenshots' ? screenshotsText(value) : undefined)}
       readOnly={readOnly}

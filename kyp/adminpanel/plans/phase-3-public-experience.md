@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-AD-01 to P3-AD-06 done |
+| **Status** | In progress — P3-AD-01 to P3-AD-06 and P3-AD-08 done; P3-AD-07 built |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
 | **Last updated** | 2026-12-15 |
@@ -218,7 +218,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### Links to the public site
 
-- [ ] **P3-AD-08 — "View on site" links and freshness note**
+- [x] **P3-AD-08 — "View on site" links and freshness note**
   - **Do:** Add "View on site" to published games, categories and collections (opens the public URL in a new
     tab, built from the configured public site address). After a change that affects the public site, the
     success toast says "Saved. The website updates within a few seconds."
@@ -229,6 +229,18 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Plan change (P2-PL-07 review, 2026-12-14):** the game editor's header already shows "View on site" for
     a live game, built from `WEB_ORIGIN` (`lib/env.ts`, `features/games/components/game-editor-shell.tsx`).
     Move that address helper into `lib/routes.ts` and use it for categories and collections too.
+  - **Built:** `publicSite.game|category|collection(origin, slug)` in `lib/routes.ts` (the origin stays
+    `webOrigin` from `usePanelConfig()`, read from `WEB_ORIGIN` on the server); `ViewOnSiteLink` in
+    `components/layout/` (new tab, `noopener noreferrer`, "View on site (opens in a new tab)"). Shown in the
+    game editor while published and not in the bin, on a visible category, and on a published collection.
+    `savedMessageFor(message, isOnWebsite)` in `lib/public-site.ts` adds "The website updates within a few
+    seconds." to the saves of a published game (Basic, Media, Game configuration, Content), a visible
+    category and a visible tag; the homepage, collection and featured toasts already had it.
+  - **Tests (passed):** `routes.test.ts` (the public addresses, a slug made safe), `public-site.test.ts`,
+    `category-form-screen.test.tsx` and `collection-form-screen.test.tsx` (the link for a visible or
+    published item, none for a hidden category or a draft collection), `game-editor-shell.test.tsx` (the
+    game's link, unchanged), `tags-screen.test.tsx` and the category save (the new toast). Admin unit suite
+    green.
 
 ### Settings
 
@@ -305,3 +317,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | **P3-AD-02 and P3-AD-03 done:** the `/homepage` screen and the section dialog; the Website sidebar group. |
 | 2026-12-15 | **P3-AD-04 and P3-AD-05 done.** The collections list and editor, `PickedGameRow` shared with the homepage dialog. |
 | 2026-12-15 | **P3-AD-06 done.** Featuring is a `games.edit` change for published games ([AD-0012](../decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); the Featured filter came with P3-BE-17. |
+| 2026-12-15 | **P3-AD-08 done:** `publicSite` and `ViewOnSiteLink`, and the website note on public-facing saves. P3-AD-07 built (the note); ticked with P3-AD-09. |

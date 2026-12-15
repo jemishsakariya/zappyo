@@ -30,6 +30,7 @@ import {
 import { categoryPathOptions } from '@/components/pickers/catalogue';
 import { useCategoryTreeChoices } from '@/components/pickers/catalogue.queries';
 import { RichTextField } from '@/components/rich-text';
+import { savedMessageFor } from '@/lib/public-site';
 
 import { useFetchLatestGame, useUpdateGame } from '../api/games.queries';
 import { useGameEditor } from './game-editor-shell';
@@ -203,7 +204,7 @@ export function GameBasicForm({ game, canEdit }: GameBasicFormProps): JSX.Elemen
       label="Basic"
       onSave={save}
       saveLabel="Save"
-      savedMessage="Game saved"
+      savedMessage={savedMessageFor('Game saved', game.status === 'PUBLISHED')}
       fieldLabels={FIELD_LABELS}
       valueText={(name, value) =>
         name === 'categories' ? categoriesText(value, categoryNames) : undefined

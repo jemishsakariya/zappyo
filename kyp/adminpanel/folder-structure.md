@@ -96,7 +96,8 @@ apps/admin/
 │   │                               URL, for the rich-text image rule)
 │   ├── permissions/                <Can permission="…">
 │   ├── layout/                     Shell, sidebar (state, saved choice, before-paint script), top bar,
-│   │                               breadcrumbs, page header, the sign-in card
+│   │                               breadcrumbs, page header, the sign-in card, View on site link
+│   │                               (view-on-site-link.tsx, P3-AD-08)
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       AppForm and useAppForm, the fields, sections, action bar, error banner
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
@@ -156,7 +157,9 @@ apps/admin/
 │   ├── public-paths.ts             The pages that open without a session (sign-in screens, robots.txt)
 │   ├── request-path.ts             The asked-for page, passed from proxy.ts to the guards as x-admin-path
 │   ├── browser-navigation.ts       A full page load (sign-out)
-│   ├── routes.ts                   Every admin route as a typed function: routes.game(id), routes.gameTab(id, tab)
+│   ├── routes.ts                   Every admin route as a typed function: routes.game(id), routes.gameTab(id, tab);
+│   │                               publicSite: the website's addresses of games, categories and
+│   │                               collections (P3-AD-08)
 │   ├── navigation.ts               The sidebar definition: groups, items, icon, route, permission
 │   ├── permissions.ts              can(granted, rule): one permission, allOf or anyOf (names from
 │   │                               @zappyo/validation); used by the browser and the server
@@ -165,7 +168,7 @@ apps/admin/
 │   ├── transfer-rate.ts            An upload's speed and time left from its recent progress
 │   ├── game-type-labels.ts         The engine names, shared by the games and game-builds features
 │   ├── public-site.ts              What admins are told about the website ("The website updates within a
-│   │                               few seconds.", P3-AD-02)
+│   │                               few seconds.", P3-AD-02; savedMessageFor, P3-AD-08)
 │   └── format.ts                   Admin-only formatting (file sizes, durations)
 │
 ├── styles/

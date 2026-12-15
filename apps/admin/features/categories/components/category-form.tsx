@@ -27,6 +27,7 @@ import {
 } from '@/components/form';
 import { RichTextField } from '@/components/rich-text';
 import { routes } from '@/lib/routes';
+import { savedMessageFor } from '@/lib/public-site';
 
 import {
   useCategoryTree,
@@ -185,7 +186,9 @@ export function CategoryForm(props: CategoryFormProps): JSX.Element {
       label={loaded === null ? 'New category' : 'Category'}
       onSave={save}
       saveLabel={loaded === null ? 'Create category' : 'Save'}
-      savedMessage={loaded === null ? 'Category created' : 'Category saved'}
+      savedMessage={
+        loaded === null ? 'Category created' : savedMessageFor('Category saved', loaded.isVisible)
+      }
       fieldLabels={FIELD_LABELS}
       onCancel={() => {
         router.push(routes.categories());

@@ -5,7 +5,10 @@ import type { JSX } from 'react';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
 import { PageHeader } from '@/components/layout/page-header';
+import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
+import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
+import { publicSite } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
 import { useCategory } from '../api/categories.queries';
@@ -27,6 +30,7 @@ export function NewCategoryScreen(): JSX.Element {
 /** `/categories/[categoryId]`: the category form, filled in. */
 export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.Element {
   const query = useCategory(categoryId);
+  const { webOrigin } = usePanelConfig();
 
   if (query.isPending) {
     return (
@@ -56,6 +60,7 @@ export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.
   }
 
   const category = query.data;
+  // A visible category under a hidden parent is hidden on the website too; its page then says so.
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -63,6 +68,11 @@ export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.
         description={`/category/${category.slug}`}
         status={
           <StatusBadge kind="visibility" status={category.isVisible ? 'VISIBLE' : 'HIDDEN'} />
+        }
+        actions={
+          category.isVisible ? (
+            <ViewOnSiteLink href={publicSite.category(webOrigin, category.slug)} />
+          ) : undefined
         }
       />
       {/* No new key when a refetch brings someone else's save: the form keeps the version it loaded and

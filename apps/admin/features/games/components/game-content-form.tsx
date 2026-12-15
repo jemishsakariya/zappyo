@@ -5,6 +5,7 @@ import { useState, type JSX } from 'react';
 
 import { AppForm, FormSection, useAppForm } from '@/components/form';
 import { RichTextField } from '@/components/rich-text';
+import { savedMessageFor } from '@/lib/public-site';
 
 import { useFetchLatestGame, useUpdateGame } from '../api/games.queries';
 import {
@@ -60,7 +61,7 @@ export function GameContentForm({ game, canEdit }: GameContentFormProps): JSX.El
       label="Content"
       onSave={save}
       saveLabel="Save"
-      savedMessage="Game saved"
+      savedMessage={savedMessageFor('Game saved', game.status === 'PUBLISHED')}
       fieldLabels={FIELD_LABELS}
       valueText={(name, value) => (name === 'controls' ? controlsText(value) : undefined)}
       readOnly={readOnly}

@@ -26,6 +26,7 @@ import {
   useAppForm,
 } from '@/components/form';
 import { routes } from '@/lib/routes';
+import { savedMessageFor } from '@/lib/public-site';
 
 import {
   useFetchLatestGame,
@@ -156,7 +157,7 @@ function GameSetupForm({ game, canEdit, updatedAt, onSaved }: GameFormProps): JS
       form={form}
       label="Game setup"
       saveLabel="Save"
-      savedMessage="Game setup saved"
+      savedMessage={savedMessageFor('Game setup saved', game.status === 'PUBLISHED')}
       fieldLabels={SETUP_LABELS}
       valueText={(name, value) =>
         name === 'gameType' && value === null ? 'The engine found in the version' : undefined

@@ -17,6 +17,18 @@ export type GameEditorTab =
 /** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
 export type SettingsGroup = 'games';
 
+/**
+ * The public website's address of an item, for "View on site" (P3-AD-08). `origin` is the website's
+ * origin (`WEB_ORIGIN`, from `usePanelConfig()`); the paths are the website's own (apps/web/lib/routes.ts).
+ */
+export const publicSite = {
+  game: (origin: string, slug: string): string => `${origin}/games/${encodeURIComponent(slug)}`,
+  category: (origin: string, slug: string): string =>
+    `${origin}/category/${encodeURIComponent(slug)}`,
+  collection: (origin: string, slug: string): string =>
+    `${origin}/collection/${encodeURIComponent(slug)}`,
+};
+
 export const routes = {
   dashboard: (): string => '/',
   login: (next?: string | null): string => withNext('/login', next),

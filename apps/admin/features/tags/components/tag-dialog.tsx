@@ -16,6 +16,7 @@ import {
   useAppForm,
 } from '@/components/form';
 import { UNSAVED_CHANGES_MESSAGE } from '@/hooks/use-unsaved-guard';
+import { savedMessageFor } from '@/lib/public-site';
 
 import { useCreateTag, useUpdateTag } from '../api/tags.queries';
 
@@ -128,7 +129,7 @@ export function TagDialog({
           label={tag === null ? 'New tag' : 'Tag'}
           onSave={save}
           saveLabel={tag === null ? 'Create tag' : 'Save'}
-          savedMessage={tag === null ? 'Tag created' : 'Tag saved'}
+          savedMessage={tag === null ? 'Tag created' : savedMessageFor('Tag saved', tag.isVisible)}
           fieldLabels={FIELD_LABELS}
           onCancel={onClose}
           onReloadLatest={onStale}

@@ -237,7 +237,7 @@ describe('creating and editing a tag', () => {
       isVisible: true,
       updatedAt: '2026-11-02T10:00:00.000Z',
     });
-    expect(successToasts()).toEqual(['Tag saved']);
+    expect(successToasts()).toEqual(['Tag saved. The website updates within a few seconds.']);
     expect(await screen.findByRole('button', { name: 'Logic games' })).toBeDefined();
     await waitFor(() => {
       expect(document.activeElement?.textContent).toBe('Logic games');
