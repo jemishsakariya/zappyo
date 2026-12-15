@@ -112,6 +112,36 @@ describe('worker config', () => {
     );
   });
 
+  it('reaches the website only when its address and the refresh secret are set, and needs it in production', () => {
+    expect(parseConfig(REQUIRED).website).toBeNull();
+    const secret = 'worker-config-revalidate-secret-0123456789';
+    expect(
+      parseConfig({
+        ...REQUIRED,
+        WEB_INTERNAL_URL: 'http://localhost:3000',
+        REVALIDATE_SECRET: secret,
+      }).website,
+    ).toEqual({ url: 'http://localhost:3000', revalidateSecret: secret });
+    expect(() => parseConfig({ ...REQUIRED, WEB_INTERNAL_URL: 'http://localhost:3000' })).toThrow(
+      /REVALIDATE_SECRET: is required when WEB_INTERNAL_URL is set/,
+    );
+    expect(() =>
+      parseConfig({
+        ...REQUIRED,
+        WEB_INTERNAL_URL: 'http://localhost:3000/path',
+        REVALIDATE_SECRET: secret,
+      }),
+    ).toThrow(/WEB_INTERNAL_URL: must be an http/);
+    expect(() =>
+      parseConfig({
+        ...REQUIRED,
+        WEB_INTERNAL_URL: 'http://localhost:3000',
+        REVALIDATE_SECRET: 'short',
+      }),
+    ).toThrow(/REVALIDATE_SECRET: must be at least 32 characters/);
+    expect(() => parseConfig({ ...REQUIRED, NODE_ENV: 'production' })).toThrow(/WEB_INTERNAL_URL/);
+  });
+
   it('names every wrong variable', () => {
     expect(() => parseConfig({ REDIS_URL: 'http://x', WORKER_CONCURRENCY_EMAIL: '0' })).toThrow(
       ConfigError,

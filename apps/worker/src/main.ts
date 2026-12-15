@@ -11,6 +11,7 @@ import { Redis } from 'ioredis';
 import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
 import { createInternalApi } from './common/internal-api.js';
+import { createWebsite } from './common/website.js';
 import { registerSchedules } from './common/scheduler.js';
 import { createStatusServer } from './common/status-server.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
@@ -56,6 +57,10 @@ const runtime = createWorkerRuntime({
       baseUrl: config.internalApi.url,
       secret: config.internalApi.secret,
     }),
+    website:
+      config.website === null
+        ? null
+        : createWebsite({ baseUrl: config.website.url, secret: config.website.revalidateSecret }),
     now: () => new Date(),
   },
   jobs: JOBS,

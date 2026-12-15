@@ -62,6 +62,7 @@ function setUp(options: { failures?: Record<string, Error>; categoryExists?: boo
     },
   );
   const service = createGamesBulkService({
+    cacheInvalidator: { combine: (work) => work() },
     games: {
       changeStatus: (_actor, gameId, action) => {
         record(action, gameId);

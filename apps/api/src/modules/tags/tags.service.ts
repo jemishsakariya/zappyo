@@ -16,12 +16,15 @@ import {
   parseSort,
   TAG_SORT_FIELDS,
   type AdminTag,
+  type CacheTag,
   type CreateTagBody,
   type ListTagsQuery,
   type UpdateTagBody,
 } from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { publicGameSlugsIn } from '../../common/catalogue/public-game-slugs.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
   ConflictError,
@@ -32,6 +35,7 @@ import {
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForTagChange } from './tags.cache-tags.js';
 import { auditSnapshot, toAdminTag } from './tags.mapper.js';
 import type { Database, TagRow, TagsRepository } from './tags.repository.js';
 
@@ -70,6 +74,7 @@ export interface TagsServiceDependencies {
   repository: TagsRepository;
   audit: AuditLog;
   clock: Clock;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 const NOT_FOUND_MESSAGE = 'This tag does not exist.';
@@ -80,7 +85,13 @@ export function createTagsService({
   repository,
   audit,
   clock,
+  cacheInvalidator,
 }: TagsServiceDependencies): TagsService {
+  /** Call after the commit: the website's tag pages follow at once. */
+  async function refresh(tags: CacheTag[], context: RequestContext): Promise<void> {
+    await cacheInvalidator.invalidate(tags, context);
+  }
+
   async function loadTag(client: Database, tagId: string): Promise<TagRow> {
     const tag = await repository.findById(client, tagId);
     if (tag === null) {
@@ -123,7 +134,7 @@ export function createTagsService({
           'The name gives no slug. Type a slug with letters or digits.',
         );
       }
-      return runInTransaction(database, async (transaction) => {
+      const created = await runInTransaction(database, async (transaction) => {
         const created = await withSlugCheck(async () =>
           repository.create(transaction, {
             slug,
@@ -145,12 +156,14 @@ export function createTagsService({
           },
           transaction,
         );
-        return toAdminTag(created);
+        return created;
       });
+      await refresh(tagsForTagChange([created.slug]), context);
+      return toAdminTag(created);
     },
 
     async update(actor, tagId, { updatedAt, ...change }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { tags, after } = await runInTransaction(database, async (transaction) => {
         const before = await loadTag(transaction, tagId);
         if (updatedAt !== before.updatedAt.toISOString()) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
@@ -174,12 +187,25 @@ export function createTagsService({
           },
           transaction,
         );
-        return toAdminTag(after);
+        // Game pages show the tag: a new name, slug or visibility changes them.
+        const shownOnGamePages =
+          before.name !== after.name ||
+          before.slug !== after.slug ||
+          before.isVisible !== after.isVisible;
+        return {
+          tags: tagsForTagChange(
+            [before.slug, after.slug],
+            shownOnGamePages ? await publicGameSlugsIn(transaction, { tagIds: [tagId] }) : [],
+          ),
+          after,
+        };
       });
+      await refresh(tags, context);
+      return toAdminTag(after);
     },
 
     async merge(actor, tagId, targetTagId, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { tags, merged } = await runInTransaction(database, async (transaction) => {
         const source = await loadTag(transaction, tagId);
         if (targetTagId === tagId) {
           throw new ValidationError('VALIDATION_ERROR', 'Choose a different tag to merge into.');
@@ -188,6 +214,7 @@ export function createTagsService({
         if (target === null) {
           throw new ValidationError('VALIDATION_ERROR', 'The target tag does not exist.');
         }
+        const gameSlugs = await publicGameSlugsIn(transaction, { tagIds: [source.id] });
         const now = clock.now();
         await repository.moveGames(transaction, source.id, target.id, now);
         await repository.softDelete(transaction, source.id, now);
@@ -208,13 +235,19 @@ export function createTagsService({
           },
           transaction,
         );
-        return toAdminTag(await loadTag(transaction, target.id));
+        return {
+          tags: tagsForTagChange([source.slug, target.slug], gameSlugs),
+          merged: await loadTag(transaction, target.id),
+        };
       });
+      await refresh(tags, context);
+      return toAdminTag(merged);
     },
 
     async remove(actor, tagId, context) {
-      await runInTransaction(database, async (transaction) => {
+      const tags = await runInTransaction(database, async (transaction) => {
         const tag = await loadTag(transaction, tagId);
+        const gameSlugs = await publicGameSlugsIn(transaction, { tagIds: [tag.id] });
         const now = clock.now();
         await repository.removeFromGames(transaction, tag.id);
         await repository.softDelete(transaction, tag.id, now);
@@ -230,7 +263,9 @@ export function createTagsService({
           },
           transaction,
         );
+        return tagsForTagChange([tag.slug], gameSlugs);
       });
+      await refresh(tags, context);
     },
   };
 }

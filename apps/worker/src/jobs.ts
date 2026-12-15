@@ -25,6 +25,7 @@ import { cleanupUploadSessionsJob } from './maintenance/cleanup-upload-sessions.
 import { publishScheduledContentJob } from './maintenance/publish-scheduled-content.job.js';
 import { purgeInactiveBuildsJob } from './maintenance/purge-inactive-builds.job.js';
 import { requeueStuckBuildsJob } from './maintenance/requeue-stuck-builds.job.js';
+import { revalidateWebCacheJob } from './maintenance/revalidate-web-cache.job.js';
 import { deleteMediaFilesJob } from './media-processing/delete-media-files.job.js';
 import { processImageJob } from './media-processing/process-image.job.js';
 
@@ -45,6 +46,7 @@ export const JOBS: readonly JobDefinition[] = [
   requeueStuckBuildsJob,
   cleanupUploadSessionsJob,
   cleanupTempFilesJob,
+  revalidateWebCacheJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [

@@ -9,6 +9,7 @@ import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { Cache } from '../../common/cache/cache.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -29,6 +30,7 @@ export interface GameBuildsModuleDependencies {
   jobs: JobProducer;
   audit: AuditLog;
   cache: Cache;
+  cacheInvalidator: CacheInvalidator;
   logger: Logger;
   clock: Clock;
   /** The current `ENCRYPTION_KEY`; the preview token key is derived from it. */
@@ -58,6 +60,7 @@ export function gameBuildsModule(app: ZappyoApp, dependencies: GameBuildsModuleD
     publicUrls: storage.publicUrls,
     previewTokens,
     cache,
+    cacheInvalidator: dependencies.cacheInvalidator,
     clock,
     readRetention: dependencies.readRetention,
   });

@@ -30,9 +30,9 @@ Rules:
 
 ## 2. Cache tags
 
-The website caches API data with tags. After an admin action, the API calls the website's internal
-revalidation endpoint with the tags to refresh ([../backend/caching.md](../backend/caching.md) lists which
-action refreshes which tags). Tag names are built in `apps/web/lib/cache-tags.ts`.
+The website caches API data with tags. After an admin action, the API queues a job and the worker calls the
+website's internal revalidation endpoint with the tags to refresh ([../backend/caching.md](../backend/caching.md) lists which
+action refreshes which tags). Tag names are built by `cacheTags` in `@zappyo/validation` (`packages/validation/src/web-cache/cache-tags.ts`), so the API and the website use the same functions; `apps/web/lib/cache-tags.ts` re-exports them.
 
 | Tag | Covers |
 |---|---|

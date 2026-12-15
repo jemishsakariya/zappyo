@@ -17,6 +17,7 @@ import type { EmailTransport } from '../email/transport.js';
 
 import type { ClamavClient } from '../security-scanning/clamav-client.js';
 import type { InternalApi } from './internal-api.js';
+import type { Website } from './website.js';
 
 /** What the worker gives every job. */
 export interface JobServices {
@@ -31,6 +32,8 @@ export interface JobServices {
   tempDir: string;
   /** The API's `/internal/*` routes (decision BE-0010). */
   internalApi: InternalApi;
+  /** The website's cache refresh endpoint; `null` when `WEB_INTERNAL_URL` is not set. */
+  website: Website | null;
   now: () => Date;
 }
 

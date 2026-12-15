@@ -39,6 +39,7 @@ function services(): JobServices & { lines: Array<Record<string, unknown>> } {
     clamav: unusedClamav(),
     tempDir: tmpdir(),
     internalApi: unusedInternalApi(),
+    website: null,
     now: () => new Date(),
     lines,
   };

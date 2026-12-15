@@ -6,6 +6,7 @@ import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -24,11 +25,20 @@ export interface CollectionsModuleDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   /** The games module's public reads, which turn a collection's ordered ids into tiles. */
   publicGames: Pick<PublicGamesService, 'summariesByIds'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 export function collectionsModule(
   app: ZappyoApp,
-  { database, audit, clock, sanitizeHtml, publicUrls, publicGames }: CollectionsModuleDependencies,
+  {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    publicUrls,
+    publicGames,
+    cacheInvalidator,
+  }: CollectionsModuleDependencies,
 ): void {
   const repository = createCollectionsRepository(database);
   registerCollectionsAdminRoutes(app, {
@@ -39,6 +49,7 @@ export function collectionsModule(
       sanitizeHtml,
       audit,
       clock,
+      cacheInvalidator,
     }),
   });
   registerPublicCollectionsRoutes(app, {

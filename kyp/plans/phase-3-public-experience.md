@@ -83,6 +83,10 @@ games. The site looks and behaves like the owner's prototype, built on real data
     the tags it is sent and refuses a call without the `REVALIDATE_SECRET` header (FE-0012). Nothing in the API
     or worker calls it yet (the Phase 2 end-to-end tests call it themselves, `refreshGameOnWebsite` in
     `tests/e2e/fixtures/website.ts`); this step proves the sending side that P3-BE-07 builds.
+  - **Plan change (P3-BE-07, 2026-12-15):** the sending side is built (BE-0018) and the browser tests' worker
+    has `WEB_INTERNAL_URL`. Once the end-to-end test passes, set the website's game-page lifetime
+    (`GAME_LIFETIME_SECONDS` in `apps/web/services/games.service.ts`, 60 seconds since P2-FE-13) back to
+    `CACHE_LIFETIME_SECONDS.item`, and drop `refreshGameOnWebsite` where the API's own refresh now covers it.
 
 - [ ] **P3-PL-03 — Performance baseline**
   - **Do:** Add Lighthouse CI for the homepage, a category page and a game page (before Play), on mobile

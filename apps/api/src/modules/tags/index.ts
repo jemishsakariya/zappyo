@@ -2,6 +2,7 @@
 import type { DatabaseClient } from '@zappyo/database';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerTagsRoutes } from './tags.admin-routes.js';
@@ -15,11 +16,12 @@ export interface TagsModuleDependencies {
   database: DatabaseClient;
   audit: AuditLog;
   clock: Clock;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 export function tagsModule(
   app: ZappyoApp,
-  { database, audit, clock }: TagsModuleDependencies,
+  { database, audit, clock, cacheInvalidator }: TagsModuleDependencies,
 ): void {
   registerTagsRoutes(app, {
     service: createTagsService({
@@ -27,6 +29,7 @@ export function tagsModule(
       repository: createTagsRepository(database),
       audit,
       clock,
+      cacheInvalidator,
     }),
   });
   registerPublicTagsRoutes(app, {

@@ -6,6 +6,7 @@ import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -25,6 +26,7 @@ export interface CategoriesModuleDependencies {
   clock: Clock;
   sanitizeHtml: SanitizeHtml;
   publicUrls: Pick<PublicUrls, 'media'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 export interface CategoriesModule {
@@ -34,7 +36,14 @@ export interface CategoriesModule {
 
 export function categoriesModule(
   app: ZappyoApp,
-  { database, audit, clock, sanitizeHtml, publicUrls }: CategoriesModuleDependencies,
+  {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    publicUrls,
+    cacheInvalidator,
+  }: CategoriesModuleDependencies,
 ): CategoriesModule {
   registerCategoriesRoutes(app, {
     service: createCategoriesService({
@@ -44,6 +53,7 @@ export function categoriesModule(
       clock,
       sanitizeHtml,
       publicUrls,
+      cacheInvalidator,
     }),
   });
   const publicCategories = createPublicCategoriesService({

@@ -23,6 +23,8 @@ import {
 } from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { runGameChange } from '../../common/catalogue/game-cache-tags.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import { BusinessRuleError, ConflictError, NotFoundError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
@@ -54,6 +56,7 @@ export interface ExternalSourceServiceDependencies {
   audit: AuditLog;
   clock: Clock;
   jobs: JobProducer;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   /** The trusted external domains setting, read for every check so a change applies at once. */
   readTrustedDomains: () => Promise<readonly string[]>;
   /** The website's origin, which the external page must let frame it. */
@@ -90,6 +93,7 @@ export function createExternalSourceService({
   audit,
   clock,
   jobs,
+  cacheInvalidator,
   readTrustedDomains,
   webOrigin,
   fetchOptions,
@@ -124,55 +128,62 @@ export function createExternalSourceService({
         throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
       }
       const result = await check(body.externalUrl);
-      return runInTransaction(database, async (transaction) => {
-        if (!(await repository.lock(transaction, gameId))) {
-          throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
-        }
-        const game = await repository.findById(transaction, gameId);
-        if (game === null) {
-          throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
-        }
-        if (body.updatedAt !== game.updatedAt.toISOString()) {
-          throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
-        }
-        const isNewAddress = game.externalUrl !== body.externalUrl;
-        if (game.status === 'PUBLISHED' && isNewAddress && result.status !== 'VALID') {
-          throw new BusinessRuleError(
-            'EXTERNAL_URL_INVALID',
-            `${result.reason ?? 'The address failed its check.'} The published game keeps its current address.`,
-            { externalCheckStatus: result.status, failure: result.failure },
+      // The play address is part of the game page; a first address can also make the game playable.
+      return runGameChange(
+        { database, cacheInvalidator },
+        [gameId],
+        'page',
+        context,
+        async (transaction) => {
+          if (!(await repository.lock(transaction, gameId))) {
+            throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+          }
+          const game = await repository.findById(transaction, gameId);
+          if (game === null) {
+            throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+          }
+          if (body.updatedAt !== game.updatedAt.toISOString()) {
+            throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+          }
+          const isNewAddress = game.externalUrl !== body.externalUrl;
+          if (game.status === 'PUBLISHED' && isNewAddress && result.status !== 'VALID') {
+            throw new BusinessRuleError(
+              'EXTERNAL_URL_INVALID',
+              `${result.reason ?? 'The address failed its check.'} The published game keeps its current address.`,
+              { externalCheckStatus: result.status, failure: result.failure },
+            );
+          }
+          const now = clock.now();
+          await repository.setExternalSource(
+            transaction,
+            gameId,
+            {
+              externalUrl: body.externalUrl,
+              externalCheckStatus: result.status,
+              externalCheckReason: result.reason,
+              externalCheckedAt: now,
+            },
+            now,
           );
-        }
-        const now = clock.now();
-        await repository.setExternalSource(
-          transaction,
-          gameId,
-          {
-            externalUrl: body.externalUrl,
-            externalCheckStatus: result.status,
-            externalCheckReason: result.reason,
-            externalCheckedAt: now,
-          },
-          now,
-        );
-        const after = await repository.findById(transaction, gameId);
-        if (after === null) {
-          throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
-        }
-        await audit.record(
-          {
-            adminUserId: actor.adminUserId,
-            action: 'games.external_source_updated',
-            entityType: 'game',
-            entityId: gameId,
-            summary: `Set the external URL of ${game.title} (${result.status})`,
-            details: { before: checkSnapshotOf(game), after: checkSnapshotOf(after) },
-            context,
-          },
-          transaction,
-        );
-        return externalSourceOf(after, result);
-      });
+          const after = await repository.findById(transaction, gameId);
+          if (after === null) {
+            throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+          }
+          await audit.record(
+            {
+              adminUserId: actor.adminUserId,
+              action: 'games.external_source_updated',
+              entityType: 'game',
+              entityId: gameId,
+              summary: `Set the external URL of ${game.title} (${result.status})`,
+              details: { before: checkSnapshotOf(game), after: checkSnapshotOf(after) },
+              context,
+            },
+            transaction,
+          );
+          return externalSourceOf(after, result);
+        },
+      );
     },
 
     async recheck(gameId, context) {

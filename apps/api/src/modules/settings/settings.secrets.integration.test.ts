@@ -62,6 +62,7 @@ function serviceWithSecretGroup(): SettingsService {
       keys: redis.keys,
       logger: pino({ level: 'silent' }),
     }),
+    cacheInvalidator: { invalidate: () => Promise.resolve() },
     publicUrls: { media: (key) => `https://assets.zappyo.test/${key}` },
     logger: pino({ level: 'silent' }),
     clock: systemClock,

@@ -30,6 +30,7 @@ import {
 
 import { z } from 'zod';
 
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { AuditLog, JsonObject } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
@@ -41,6 +42,7 @@ import {
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForHomepageChange } from './homepage.cache-tags.js';
 import { auditSnapshot, toAdminHomepageSection } from './homepage.mapper.js';
 import type { Database, HomepageRepository, HomepageSectionRow } from './homepage.repository.js';
 
@@ -79,6 +81,7 @@ export interface HomepageServiceDependencies {
   sanitizeHtml: SanitizeHtml;
   audit: AuditLog;
   clock: Clock;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 /** Settings checked by their type's schema are plain JSON; this gives them the stored type. */
@@ -101,7 +104,13 @@ export function createHomepageService({
   sanitizeHtml,
   audit,
   clock,
+  cacheInvalidator,
 }: HomepageServiceDependencies): HomepageService {
+  /** Call after the commit: the website's homepage follows at once. */
+  async function refreshHomepage(context: RequestContext): Promise<void> {
+    await cacheInvalidator.invalidate(tagsForHomepageChange(), context);
+  }
+
   async function loadSection(client: Database, sectionId: string): Promise<HomepageSectionRow> {
     const row = await repository.findById(client, sectionId);
     if (row === null) {
@@ -222,7 +231,7 @@ export function createHomepageService({
     },
 
     async create(actor, body, context) {
-      return runInTransaction(database, async (transaction) => {
+      const result = await runInTransaction(database, async (transaction) => {
         if ((await repository.list(transaction)).length >= HOMEPAGE_MAX_SECTIONS) {
           throw new BusinessRuleError(
             'BUSINESS_RULE_FAILED',
@@ -250,10 +259,12 @@ export function createHomepageService({
         });
         return toAdminHomepageSection(created, [], publicUrls);
       });
+      await refreshHomepage(context);
+      return result;
     },
 
     async update(actor, sectionId, { updatedAt, ...change }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const result = await runInTransaction(database, async (transaction) => {
         const before = await loadSection(transaction, sectionId);
         if (updatedAt !== before.updatedAt.toISOString()) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
@@ -287,10 +298,12 @@ export function createHomepageService({
         });
         return loadFull(transaction, sectionId);
       });
+      await refreshHomepage(context);
+      return result;
     },
 
     async reorder(actor, { sectionIds }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const result = await runInTransaction(database, async (transaction) => {
         const rows = await repository.list(transaction);
         const known = new Set(rows.map((row) => row.id));
         if (sectionIds.length !== rows.length || sectionIds.some((id) => !known.has(id))) {
@@ -308,10 +321,12 @@ export function createHomepageService({
         });
         return listAll(transaction);
       });
+      await refreshHomepage(context);
+      return result;
     },
 
     async replaceGames(actor, sectionId, { gameIds, updatedAt }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const result = await runInTransaction(database, async (transaction) => {
         const section = await loadSection(transaction, sectionId);
         if (updatedAt !== section.updatedAt.toISOString()) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
@@ -350,6 +365,8 @@ export function createHomepageService({
         });
         return loadFull(transaction, sectionId);
       });
+      await refreshHomepage(context);
+      return result;
     },
 
     async remove(actor, sectionId, context) {
@@ -363,6 +380,7 @@ export function createHomepageService({
           details: { before: auditSnapshot(section) },
         });
       });
+      await refreshHomepage(context);
     },
   };
 }

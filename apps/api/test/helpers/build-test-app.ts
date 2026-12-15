@@ -5,7 +5,7 @@
 import { Writable } from 'node:stream';
 
 import { createDatabaseClient, type DatabaseClient } from '@zappyo/database';
-import type { SendEmailPayload } from '@zappyo/validation';
+import { REVALIDATE_WEB_CACHE, type SendEmailPayload } from '@zappyo/validation';
 import { z } from 'zod';
 
 import { buildApp, type AppDependencies } from '../../src/app.js';
@@ -90,8 +90,13 @@ export interface TestApp {
   logLines: LogLine[];
   /** Every email the app queued (unless the test passed its own `emailOutbox`). */
   emails: SendEmailPayload[];
-  /** Every job the app added (unless the test passed its own `jobs`). Emails go to `emails` instead. */
+  /**
+   * Every job the app added (unless the test passed its own `jobs`). Emails go to `emails` and website
+   * cache refreshes to `cacheRefreshes` instead.
+   */
   jobs: QueuedJob[];
+  /** The tags of each `revalidate-web-cache` job the app added, one list per job. */
+  cacheRefreshes: string[][];
   /** Close the app, and the clients the helper created itself. */
   close(): Promise<void>;
 }
@@ -134,8 +139,13 @@ export async function buildTestApp({
     },
   };
   const queuedJobs: QueuedJob[] = [];
+  const cacheRefreshes: string[][] = [];
   const capturingJobs: JobProducer = {
     enqueue(spec, payload, options) {
+      if (spec.name === REVALIDATE_WEB_CACHE.name) {
+        cacheRefreshes.push(REVALIDATE_WEB_CACHE.payload.parse(payload).tags);
+        return Promise.resolve(`${spec.name}.${String(cacheRefreshes.length)}`);
+      }
       queuedJobs.push({
         name: spec.name,
         payload,
@@ -167,6 +177,7 @@ export async function buildTestApp({
     logLines,
     emails,
     jobs: queuedJobs,
+    cacheRefreshes,
     close: async () => {
       await app.close();
       if (isOwnDatabase) {

@@ -39,6 +39,7 @@ async function run(): Promise<{ sessions: unknown; tokens: unknown }> {
       clamav: unusedClamav(),
       tempDir: tmpdir(),
       internalApi: unusedInternalApi(),
+      website: null,
       now: () => NOW,
     },
     new AbortController().signal,

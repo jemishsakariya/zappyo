@@ -39,3 +39,26 @@ export const CHECK_EXTERNAL_URLS = maintenanceJob('check-external-urls', 5);
 export const REQUEUE_STUCK_BUILDS = maintenanceJob('requeue-stuck-builds', 5);
 /** Removes worker temp folders left behind by crashes. */
 export const CLEANUP_TEMP_FILES = maintenanceJob('cleanup-temp-files', 15);
+
+/**
+ * The most tags one `revalidate-web-cache` job carries. A bulk action over many games combines its tags into
+ * one job; the worker sends them to the website `REVALIDATE_MAX_TAGS` at a time.
+ */
+export const REVALIDATE_JOB_MAX_TAGS = 5_000;
+
+/**
+ * Refreshes website cache tags after an admin change (kyp/backend/caching.md section 7). The API adds it
+ * after the commit; the worker calls the website's `POST /internal/revalidate`. Retried while the website
+ * is restarting; after the last attempt the failure is logged at `error`, and the website's own time limit
+ * on each cached call heals the stale page.
+ */
+export const REVALIDATE_WEB_CACHE = defineJobSpec({
+  name: 'revalidate-web-cache',
+  queue: 'maintenance',
+  payload: z.strictObject({
+    tags: z.array(z.string().min(1).max(256)).min(1).max(REVALIDATE_JOB_MAX_TAGS),
+  }),
+  attempts: 6,
+  backoff: { type: 'exponential', delayMs: 2_000 },
+  timeoutMs: 2 * MINUTE_MS,
+});

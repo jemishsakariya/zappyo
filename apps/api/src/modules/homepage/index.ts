@@ -6,6 +6,7 @@ import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -25,6 +26,7 @@ export interface HomepageModuleDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   publicGames: Pick<PublicGamesService, 'summariesById'>;
   publicCategories: Pick<PublicCategoriesService, 'listTreeWithIds'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 export function homepageModule(
@@ -37,6 +39,7 @@ export function homepageModule(
     publicUrls,
     publicGames,
     publicCategories,
+    cacheInvalidator,
   }: HomepageModuleDependencies,
 ): void {
   const repository = createHomepageRepository();
@@ -48,6 +51,7 @@ export function homepageModule(
       sanitizeHtml,
       audit,
       clock,
+      cacheInvalidator,
     }),
   });
   registerPublicHomepageRoutes(app, {

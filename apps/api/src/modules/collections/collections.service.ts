@@ -25,6 +25,7 @@ import {
   type UpdateCollectionBody,
 } from '@zappyo/validation';
 
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index.js';
@@ -37,6 +38,7 @@ import {
   toAdminCollection,
   toAdminCollectionSummary,
 } from './collections.mapper.js';
+import { tagsForCollectionChange } from './collections.cache-tags.js';
 import type { CollectionRow, CollectionsRepository, Database } from './collections.repository.js';
 
 export interface CollectionsService {
@@ -69,6 +71,7 @@ export interface CollectionsServiceDependencies {
   sanitizeHtml: SanitizeHtml;
   audit: AuditLog;
   clock: Clock;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 const NOT_FOUND_MESSAGE = 'This collection does not exist.';
@@ -81,7 +84,17 @@ export function createCollectionsService({
   sanitizeHtml,
   audit,
   clock,
+  cacheInvalidator,
 }: CollectionsServiceDependencies): CollectionsService {
+  /** Call after the commit: the website's collection pages follow at once. */
+  async function refresh(
+    before: CollectionRow | null,
+    after: CollectionRow | null,
+    context: RequestContext,
+  ): Promise<void> {
+    await cacheInvalidator.invalidate(tagsForCollectionChange(before, after), context);
+  }
+
   async function loadCollection(client: Database, collectionId: string): Promise<CollectionRow> {
     const row = await repository.findById(client, collectionId);
     if (row === null) {
@@ -161,7 +174,7 @@ export function createCollectionsService({
           'The title gives no slug. Type a slug with letters or digits.',
         );
       }
-      return runInTransaction(database, async (transaction) => {
+      const created = await runInTransaction(database, async (transaction) => {
         await requireCover(transaction, body.coverMediaId);
         const { id } = await withSlugCheck(async () =>
           repository.create(
@@ -190,12 +203,14 @@ export function createCollectionsService({
           },
           transaction,
         );
-        return toAdminCollection(created, [], publicUrls);
+        return created;
       });
+      await refresh(null, created, context);
+      return toAdminCollection(created, [], publicUrls);
     },
 
     async update(actor, collectionId, { updatedAt, descriptionHtml, ...change }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { before, after, result } = await runInTransaction(database, async (transaction) => {
         const before = await loadForChange(transaction, collectionId, updatedAt);
         await requireCover(transaction, change.coverMediaId);
         const now = clock.now();
@@ -231,16 +246,22 @@ export function createCollectionsService({
           },
           transaction,
         );
-        return toAdminCollection(
+        return {
+          before,
           after,
-          await repository.findGames(transaction, collectionId),
-          publicUrls,
-        );
+          result: toAdminCollection(
+            after,
+            await repository.findGames(transaction, collectionId),
+            publicUrls,
+          ),
+        };
       });
+      await refresh(before, after, context);
+      return result;
     },
 
     async replaceGames(actor, collectionId, { gameIds, updatedAt }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { collection, result } = await runInTransaction(database, async (transaction) => {
         const collection = await loadForChange(transaction, collectionId, updatedAt);
         const existing = await repository.existingGameIds(transaction, gameIds);
         if (existing.length !== gameIds.length) {
@@ -274,12 +295,14 @@ export function createCollectionsService({
           },
           transaction,
         );
-        return loadFull(transaction, collectionId);
+        return { collection, result: await loadFull(transaction, collectionId) };
       });
+      await refresh(collection, collection, context);
+      return result;
     },
 
     async remove(actor, collectionId, context) {
-      await runInTransaction(database, async (transaction) => {
+      const collection = await runInTransaction(database, async (transaction) => {
         const collection = await loadCollection(transaction, collectionId);
         await repository.softDelete(transaction, collectionId, clock.now());
         await audit.record(
@@ -294,7 +317,9 @@ export function createCollectionsService({
           },
           transaction,
         );
+        return collection;
       });
+      await refresh(collection, null, context);
     },
   };
 }

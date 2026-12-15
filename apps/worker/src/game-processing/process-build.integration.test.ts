@@ -82,6 +82,7 @@ function contextOf(options: RunOptions): JobContext {
     clamav: options.clamav ?? clamav,
     tempDir,
     internalApi: unusedInternalApi(),
+    website: null,
     now: () => new Date(),
   };
 }
@@ -842,6 +843,7 @@ describe('process-build', { timeout: 120_000 }, () => {
         clamav,
         tempDir,
         internalApi: unusedInternalApi(),
+        website: null,
         now: () => new Date(),
       },
       new AbortController().signal,

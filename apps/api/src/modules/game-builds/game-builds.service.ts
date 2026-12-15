@@ -55,6 +55,8 @@ import {
 } from '@zappyo/validation';
 import type { Logger } from 'pino';
 
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { runGameChange } from '../../common/catalogue/game-cache-tags.js';
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import type { Cache } from '../../common/cache/cache.js';
@@ -137,6 +139,7 @@ export interface GameBuildsServiceDependencies {
   publicUrls: PublicUrls;
   previewTokens: PreviewTokens;
   cache: Cache;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   clock: Clock;
   /** Read for every purge, so a changed setting applies at the next run. */
   readRetention: () => Promise<BuildRetention>;
@@ -183,6 +186,7 @@ export function createGameBuildsService({
   publicUrls,
   previewTokens,
   cache,
+  cacheInvalidator,
   clock,
   readRetention,
 }: GameBuildsServiceDependencies): GameBuildsService {
@@ -432,57 +436,64 @@ export function createGameBuildsService({
     },
 
     async activate(actor, gameId, buildId, context) {
-      const { result, gameKey } = await runInTransaction(database, async (transaction) => {
-        const game = await repository.lockGame(transaction, gameId);
-        if (game === null) {
-          throw new NotFoundError('NOT_FOUND', GAME_NOT_FOUND);
-        }
-        const build = await repository.findById(transaction, gameId, buildId);
-        if (build === null) {
-          throw new NotFoundError('NOT_FOUND', BUILD_NOT_FOUND);
-        }
-        if (build.status !== 'READY') {
-          throw invalidState('Only a ready build can be activated.');
-        }
-        if (build.filesDeletedAt !== null) {
-          throw invalidState("This build's files were deleted, so it cannot be activated.");
-        }
-        const previousBuildId = game.activeBuildId;
-        const activated = { gameId, activeBuildId: buildId, previousBuildId };
-        if (previousBuildId === buildId) {
-          return { result: activated, gameKey: game.gameKey };
-        }
-        const previous =
-          previousBuildId === null
-            ? null
-            : await repository.findById(transaction, gameId, previousBuildId);
-        await repository.activate(transaction, {
-          gameId,
-          buildId,
-          gameType: build.gameTypeOverride ?? build.detectedGameType,
-          gameUpdatedAt: game.updatedAt,
-          now: clock.now(),
-        });
-        await audit.record(
-          {
-            adminUserId: actor.adminUserId,
-            action: 'game_builds.activated',
-            entityType: 'game_build',
-            entityId: buildId,
-            summary: activationSummary(build.versionNumber, previous?.versionNumber ?? null),
-            details: {
-              gameId,
-              fromBuildId: previousBuildId,
-              fromVersion: previous?.versionNumber ?? null,
-              toBuildId: buildId,
-              toVersion: build.versionNumber,
+      // A new live build changes the game page; the first one can make the game playable at all.
+      const { result, gameKey } = await runGameChange(
+        { database, cacheInvalidator },
+        [gameId],
+        'page',
+        context,
+        async (transaction) => {
+          const game = await repository.lockGame(transaction, gameId);
+          if (game === null) {
+            throw new NotFoundError('NOT_FOUND', GAME_NOT_FOUND);
+          }
+          const build = await repository.findById(transaction, gameId, buildId);
+          if (build === null) {
+            throw new NotFoundError('NOT_FOUND', BUILD_NOT_FOUND);
+          }
+          if (build.status !== 'READY') {
+            throw invalidState('Only a ready build can be activated.');
+          }
+          if (build.filesDeletedAt !== null) {
+            throw invalidState("This build's files were deleted, so it cannot be activated.");
+          }
+          const previousBuildId = game.activeBuildId;
+          const activated = { gameId, activeBuildId: buildId, previousBuildId };
+          if (previousBuildId === buildId) {
+            return { result: activated, gameKey: game.gameKey };
+          }
+          const previous =
+            previousBuildId === null
+              ? null
+              : await repository.findById(transaction, gameId, previousBuildId);
+          await repository.activate(transaction, {
+            gameId,
+            buildId,
+            gameType: build.gameTypeOverride ?? build.detectedGameType,
+            gameUpdatedAt: game.updatedAt,
+            now: clock.now(),
+          });
+          await audit.record(
+            {
+              adminUserId: actor.adminUserId,
+              action: 'game_builds.activated',
+              entityType: 'game_build',
+              entityId: buildId,
+              summary: activationSummary(build.versionNumber, previous?.versionNumber ?? null),
+              details: {
+                gameId,
+                fromBuildId: previousBuildId,
+                fromVersion: previous?.versionNumber ?? null,
+                toBuildId: buildId,
+                toVersion: build.versionNumber,
+              },
+              context,
             },
-            context,
-          },
-          transaction,
-        );
-        return { result: activated, gameKey: game.gameKey };
-      });
+            transaction,
+          );
+          return { result: activated, gameKey: game.gameKey };
+        },
+      );
       await cache.invalidate([gameOriginCacheName(gameKey)]);
       return result;
     },

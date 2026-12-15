@@ -91,7 +91,7 @@ apps/web/
 │   ├── config.ts                 Reads and validates environment variables once
 │   ├── external-frame-sources.ts The trusted external domains as `frame-src` sources, cached for the proxy
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
-│   ├── cache-tags.ts             Every cache tag name, as functions, and the cache time limits
+│   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
 │   ├── routes.ts                 Every URL of the site, as functions
 │   └── security-headers.ts       The CSP builder, the nonce, and the headers that never change
@@ -267,7 +267,7 @@ packages/ad-providers/
 | A generic component (button, dialog, chip) | `packages/ui/src/components/` |
 | A hook used by one feature | `apps/web/features/<feature>/hooks/` |
 | A call to the API | `apps/web/services/<resource>.service.ts` |
-| A cache tag | `apps/web/lib/cache-tags.ts` |
+| A cache tag | `packages/validation/src/web-cache/cache-tags.ts` (shared with the API), re-exported by `apps/web/lib/cache-tags.ts` |
 | A site URL | `apps/web/lib/routes.ts` |
 | A colour, radius, font or shadow | `packages/ui/src/tokens/` and [ui-ux-design-system.md](./ui-ux-design-system.md) |
 | A new kind of game loader | `packages/game-adapters/src/adapters/` and register it |

@@ -19,6 +19,7 @@ import { registerCsrfProtection } from './common/auth/csrf.js';
 import { registerAdminGuard } from './common/auth/permission-guard.js';
 import { adminSessionCookie } from './common/auth/session-cookie.js';
 import { createCache } from './common/cache/cache.js';
+import { createCacheInvalidator } from './common/cache/cache-invalidator.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
 import { createIpHasher, secretBoxFromConfig } from './common/crypto/index.js';
@@ -149,6 +150,7 @@ export async function buildApp({
   const hashIp = createIpHasher(config.encryption.current.keyHex);
   const secretBox = secretBoxFromConfig(config.encryption);
   const cache = createCache({ redis, keys: redisKeys, logger });
+  const cacheInvalidator = createCacheInvalidator({ jobs: jobProducer, logger });
   const audit = createAuditLog({ database, hashIp });
   const sanitizeHtml = createHtmlSanitizer({
     webOrigin: config.sites.webOrigin,
@@ -179,6 +181,7 @@ export async function buildApp({
     secretBox,
     audit,
     cache,
+    cacheInvalidator,
     publicUrls: fileStorage.publicUrls,
     logger,
     clock,
@@ -199,8 +202,9 @@ export async function buildApp({
     clock,
     sanitizeHtml,
     publicUrls: fileStorage.publicUrls,
+    cacheInvalidator,
   });
-  tagsModule(app, { database, audit, clock });
+  tagsModule(app, { database, audit, clock, cacheInvalidator });
   analyticsModule(app, { database });
   const games = gamesModule(app, {
     database,
@@ -209,6 +213,7 @@ export async function buildApp({
     audit,
     clock,
     cache,
+    cacheInvalidator,
     jobs: jobProducer,
     logger,
     internalSecret: config.internal.secret,
@@ -225,6 +230,7 @@ export async function buildApp({
     sanitizeHtml,
     publicUrls: fileStorage.publicUrls,
     publicGames: games.publicGames,
+    cacheInvalidator,
   });
   homepageModule(app, {
     database,
@@ -234,6 +240,7 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     publicGames: games.publicGames,
     publicCategories: categories.publicCategories,
+    cacheInvalidator,
   });
   uploadsModule(app, {
     database,
@@ -251,6 +258,7 @@ export async function buildApp({
     jobs: jobProducer,
     audit,
     cache,
+    cacheInvalidator,
     logger,
     clock,
     encryptionKeyHex: config.encryption.current.keyHex,

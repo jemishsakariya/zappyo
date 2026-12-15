@@ -42,6 +42,7 @@ async function run(job: JobDefinition, mediaAssetId: string): Promise<void> {
       clamav: unusedClamav(),
       tempDir: tmpdir(),
       internalApi: unusedInternalApi(),
+      website: null,
       now: () => new Date(),
     },
     new AbortController().signal,

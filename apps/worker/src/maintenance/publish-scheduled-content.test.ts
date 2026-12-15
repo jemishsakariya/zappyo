@@ -39,6 +39,7 @@ function run(internalApi: InternalApi) {
       clamav: unusedClamav(),
       tempDir: tmpdir(),
       internalApi,
+      website: null,
       now: () => new Date(),
     },
     new AbortController().signal,

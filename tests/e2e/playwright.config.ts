@@ -78,7 +78,12 @@ export default defineConfig({
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../../apps/worker',
       url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
-      env: { WORKER_STATUS_PORT: String(WORKER_TEST_PORT), API_INTERNAL_URL: API_TEST_URL },
+      // WEB_INTERNAL_URL: admin changes refresh the test website's cache (P3-BE-07).
+      env: {
+        WORKER_STATUS_PORT: String(WORKER_TEST_PORT),
+        API_INTERNAL_URL: API_TEST_URL,
+        WEB_INTERNAL_URL: WEB_TEST_ORIGIN,
+      },
       reuseExistingServer: !isCi,
       timeout: 60_000,
     },

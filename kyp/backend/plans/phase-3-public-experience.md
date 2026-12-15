@@ -286,7 +286,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
 
 ### Cache refresh
 
-- [ ] **P3-BE-07 — Cache invalidator and website refresh job**
+- [x] **P3-BE-07 — Cache invalidator and website refresh job**
   - **Do:** `cacheInvalidator.invalidate(tags)`; `revalidate-web-cache` job that calls the website's
     `/internal/revalidate` with the shared secret; one `tagsFor…Change()` function per module; wire every
     Phase 2 and Phase 3 write path (publish, unpublish, edit, activate, category and tag changes,
@@ -313,6 +313,35 @@ carry the fields the website needs, so nothing changes for the frontend later.
     through the API's own service (`publish-scheduled-content` calls `internalApi.publishScheduled`), so
     wiring the service covers it. The website's endpoint and secret exist (P3-PL-02 note); the worker needs
     the website's address and `REVALIDATE_SECRET` in its config.
+  - **Built (2026-12-15):** decision [BE-0018](../decisions/BE-0018-cache-refresh-rules.md). The tag names
+    moved to `packages/validation/src/web-cache/cache-tags.ts` (the website re-exports them) and the job
+    contract `REVALIDATE_WEB_CACHE` (1–5,000 tags, 6 attempts) to `maintenance.jobs.ts`.
+    `common/cache/cache-invalidator.ts`: `invalidate` (known tags only, de-duplicated, never throws, a
+    `clearCachedReads` hook for P3-BE-08) and `combine` (one job for everything inside it).
+    `common/catalogue/game-cache-tags.ts`: `runGameChange` loads the game's public facts before and after the
+    change in its transaction and `tagsForGameChange` compares them. One `*.cache-tags.ts` per module
+    (games, categories, tags, collections, homepage, settings). Wired: game edit (listing or page fields),
+    status actions, trash and restore, primary category, media, disable, runtime config, external address,
+    build activation and rollback, manual order, the bulk runner and the scheduled-publish run (each one job
+    through `combine`), category and tag create, edit, order, merge and delete, collections, homepage
+    sections and settings. Delete forever refreshes nothing: the game is already in the bin. The worker:
+    `common/website.ts` (`WEB_INTERNAL_URL` and `REVALIDATE_SECRET`, required in production) and
+    `maintenance/revalidate-web-cache.job.ts` (100 tags per call; `5xx` or down is retried, `4xx` is not).
+    The browser tests' worker gets `WEB_INTERNAL_URL`. The website's 60-second lifetime for game pages stays
+    until P3-PL-02 has proved the refresh end to end.
+  - **Tests (2026-12-15):** unit — `cache-invalidator.test.ts` 10 (unknown tags dropped, duplicates removed,
+    5,000 per job, never throws, `combine` sends one job, also when the work fails, nested calls join);
+    `cache-tag-rules.test.ts` (every module rule; games: not public → nothing, publish, hide, page vs listing,
+    slug change, collections); `phase-3-jobs.test.ts` (the job contract); the worker's
+    `revalidate-web-cache.test.ts` (100 tags per call; no website → a warning) and `config.test.ts` (the
+    website settings). Integration — `cache-refresh.integration.test.ts` 14 (publish queues one job with the
+    expected tags; hide, disable, bin; a refused change and a stale edit roll back and queue nothing; a draft
+    edit queues nothing; a page edit; a slug change; a bulk action and the scheduled run queue one combined
+    job; order; category rename; tag delete; collection draft then publish; homepage; settings; a queue that
+    refuses the job still answers `200` and logs an error); the worker's
+    `revalidate-web-cache.integration.test.ts` 3 on a real queue (retries `503` and `502` then succeeds; down
+    → failed after its attempts with an `error` log; `400` → failed at once). Fault check: removing `combine`
+    from the bulk runner fails the bulk test.
 
 - [ ] **P3-BE-08 — Redis caching of hot reads**
   - **Do:** Cache homepage, category tree, first pages of list endpoints and suggestions as listed in
@@ -446,3 +475,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-04 built: search and suggestions ([BE-0015](../decisions/BE-0015-search-query-rules.md): blank text is an empty answer, 100-character limit, text rank then popularity, trigram suggestions at word similarity 0.4). |
 | 2026-12-15 | P3-BE-05 built: collections ([BE-0016](../decisions/BE-0016-collection-rules.md): the first publication date is kept, games players cannot see may be listed but are never public, a binned game keeps its link at the end, the page returns game tiles with a live count, the cover is a media usage and the media list is open to `collections.manage`). |
 | 2026-12-15 | P3-BE-06 built: homepage sections ([BE-0017](../decisions/BE-0017-homepage-section-rules.md): a settings schema per type, automatic rules until Phase 7, a typed public answer, sections with nothing to show left out, a fixed query budget; `GET /v1/admin/homepage/section-types` added; the seed creates the prototype layout on an empty homepage). |
+| 2026-12-15 | P3-BE-07 built: the website cache refresh ([BE-0018](../decisions/BE-0018-cache-refresh-rules.md): game tags from before-and-after facts, one `*.cache-tags.ts` per module, one job per bulk action or scheduled run, a refresh that never fails the request; tag names shared through `@zappyo/validation`; the worker's website client). |

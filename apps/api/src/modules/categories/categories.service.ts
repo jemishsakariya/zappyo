@@ -26,12 +26,15 @@ import { createSlug } from '@zappyo/utilities';
 import {
   CATEGORY_MAX_COUNT,
   type AdminCategory,
+  type CacheTag,
   type CreateCategoryBody,
   type ReorderCategoriesBody,
   type UpdateCategoryBody,
 } from '@zappyo/validation';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { publicGameSlugsIn } from '../../common/catalogue/public-game-slugs.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import {
@@ -43,6 +46,7 @@ import {
 } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForCategoryChange } from './categories.cache-tags.js';
 import { auditSnapshot, toAdminCategory } from './categories.mapper.js';
 import type {
   CategoriesRepository,
@@ -109,6 +113,7 @@ export interface CategoriesServiceDependencies {
   sanitizeHtml: SanitizeHtml;
   /** Turns the icon and banner keys into URLs on the assets host. */
   publicUrls: Pick<PublicUrls, 'media'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
 }
 
 const NOT_FOUND_MESSAGE = 'This category does not exist.';
@@ -139,7 +144,13 @@ export function createCategoriesService({
   clock,
   sanitizeHtml,
   publicUrls,
+  cacheInvalidator,
 }: CategoriesServiceDependencies): CategoriesService {
+  /** Call after the commit: the website's category pages and menus follow at once. */
+  async function refresh(tags: CacheTag[], context: RequestContext): Promise<void> {
+    await cacheInvalidator.invalidate(tags, context);
+  }
+
   async function loadCategory(client: Database, categoryId: string): Promise<CategoryRow> {
     const category = await repository.findById(client, categoryId);
     if (category === null) {
@@ -236,7 +247,7 @@ export function createCategoriesService({
           'The name gives no slug. Type a slug with letters or digits.',
         );
       }
-      return runInTransaction(database, async (transaction) => {
+      const { created, result } = await runInTransaction(database, async (transaction) => {
         await repository.lockTree(transaction);
         const all = await repository.listAll(transaction);
         if (all.length >= CATEGORY_MAX_COUNT) {
@@ -283,12 +294,14 @@ export function createCategoriesService({
           },
           transaction,
         );
-        return present(transaction, created);
+        return { created, result: await present(transaction, created) };
       });
+      await refresh(tagsForCategoryChange([created.slug]), context);
+      return result;
     },
 
     async update(actor, categoryId, { updatedAt, ...change }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { tags, result } = await runInTransaction(database, async (transaction) => {
         await repository.lockTree(transaction);
         const before = await loadCategory(transaction, categoryId);
         if (updatedAt !== before.updatedAt.toISOString()) {
@@ -335,12 +348,28 @@ export function createCategoriesService({
           },
           transaction,
         );
-        return present(transaction, after);
+        // Game pages name the category: a new name, slug or place changes them.
+        const shownOnGamePages =
+          before.name !== after.name ||
+          before.slug !== after.slug ||
+          before.isVisible !== after.isVisible ||
+          before.parentId !== after.parentId;
+        return {
+          tags: tagsForCategoryChange(
+            [before.slug, after.slug],
+            shownOnGamePages
+              ? await publicGameSlugsIn(transaction, { categoryIds: [categoryId] })
+              : [],
+          ),
+          result: await present(transaction, after),
+        };
       });
+      await refresh(tags, context);
+      return result;
     },
 
     async reorder(actor, { parentId, orderedIds }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const result = await runInTransaction(database, async (transaction) => {
         await repository.lockTree(transaction);
         const all = await repository.listAll(transaction);
         if (!isCompleteSiblingList(parentId, orderedIds, all)) {
@@ -365,14 +394,17 @@ export function createCategoriesService({
         );
         return presentTree(transaction);
       });
+      await refresh(tagsForCategoryChange([]), context);
+      return result;
     },
 
     async merge(actor, categoryId, targetCategoryId, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { tags, result } = await runInTransaction(database, async (transaction) => {
         await repository.lockTree(transaction);
         const source = await loadCategory(transaction, categoryId);
         const target = await loadTarget(transaction, categoryId, targetCategoryId);
         refuseIfHasChildren(source, await repository.listAll(transaction));
+        const gameSlugs = await publicGameSlugsIn(transaction, { categoryIds: [source.id] });
         const now = clock.now();
         await repository.moveGames(transaction, source.id, target.id, now);
         await repository.softDelete(transaction, source.id, now);
@@ -393,12 +425,17 @@ export function createCategoriesService({
           },
           transaction,
         );
-        return present(transaction, await loadCategory(transaction, target.id));
+        return {
+          tags: tagsForCategoryChange([source.slug, target.slug], gameSlugs),
+          result: await present(transaction, await loadCategory(transaction, target.id)),
+        };
       });
+      await refresh(tags, context);
+      return result;
     },
 
     async remove(actor, categoryId, targetCategoryId, context) {
-      await runInTransaction(database, async (transaction) => {
+      const tags = await runInTransaction(database, async (transaction) => {
         await repository.lockTree(transaction);
         const source = await loadCategory(transaction, categoryId);
         refuseIfHasChildren(source, await repository.listAll(transaction));
@@ -413,6 +450,7 @@ export function createCategoriesService({
             { gamesCount: source._count.games },
           );
         }
+        const gameSlugs = await publicGameSlugsIn(transaction, { categoryIds: [source.id] });
         if (target !== null) {
           await repository.moveGames(transaction, source.id, target.id, now);
           await repository.recountGames(transaction, [target.id]);
@@ -434,7 +472,12 @@ export function createCategoriesService({
           },
           transaction,
         );
+        return tagsForCategoryChange(
+          target === null ? [source.slug] : [source.slug, target.slug],
+          gameSlugs,
+        );
       });
+      await refresh(tags, context);
     },
   };
 }

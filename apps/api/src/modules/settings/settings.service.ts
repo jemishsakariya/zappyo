@@ -31,10 +31,12 @@ import { z } from 'zod';
 import type { AuditLog, JsonObject } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import type { Cache } from '../../common/cache/cache.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SecretBox } from '../../common/crypto/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForSettingsChange } from './settings.cache-tags.js';
 import type { SettingsGroupDefinition, SettingsGroupDefinitions } from './settings.groups.js';
 import type { SettingsRepository, SiteSettingRow } from './settings.repository.js';
 
@@ -68,6 +70,7 @@ export interface SettingsServiceDependencies {
   secretBox: SecretBox;
   audit: AuditLog;
   cache: Cache;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   publicUrls: Pick<PublicUrls, 'media'>;
   logger: Logger;
   clock: Clock;
@@ -91,6 +94,7 @@ export function createSettingsService({
   secretBox,
   audit,
   cache,
+  cacheInvalidator,
   publicUrls,
   logger,
   clock,
@@ -296,6 +300,7 @@ export function createSettingsService({
       });
 
       await cache.invalidate([PUBLIC_SETTINGS_CACHE]);
+      await cacheInvalidator.invalidate(tagsForSettingsChange(), context);
       return toGroup(definition, saved);
     },
 

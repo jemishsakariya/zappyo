@@ -33,6 +33,7 @@ function servicesWith(internalApi: InternalApi) {
       clamav: unusedClamav(),
       tempDir: tmpdir(),
       internalApi,
+      website: null,
       now: () => new Date(),
     },
   };

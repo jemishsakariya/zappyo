@@ -68,6 +68,7 @@ function contextOf() {
     clamav: unusedClamav(),
     tempDir,
     internalApi: unusedInternalApi(),
+    website: null,
     now: () => new Date(),
   };
   return { context, lines: captured.lines };

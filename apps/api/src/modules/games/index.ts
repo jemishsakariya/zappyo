@@ -8,6 +8,7 @@ import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { Cache } from '../../common/cache/cache.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
@@ -30,6 +31,7 @@ export interface GamesModuleDependencies {
   audit: AuditLog;
   clock: Clock;
   cache: Cache;
+  cacheInvalidator: CacheInvalidator;
   jobs: JobProducer;
   logger: Logger;
   /** `API_INTERNAL_SECRET`, sent by the worker to start the scheduled publish and the URL rechecks. */
@@ -58,12 +60,14 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     audit: dependencies.audit,
     clock: dependencies.clock,
     jobs: dependencies.jobs,
+    cacheInvalidator: dependencies.cacheInvalidator,
     readTrustedDomains,
     webOrigin,
     ...(externalFetch === undefined ? {} : { fetchOptions: externalFetch }),
   });
   const bulk = createGamesBulkService({
     games: service,
+    cacheInvalidator: dependencies.cacheInvalidator,
     categoryExists: async (categoryId) =>
       (await repository.existingCategoryIds(dependencies.database, [categoryId])).length === 1,
     logger: dependencies.logger,

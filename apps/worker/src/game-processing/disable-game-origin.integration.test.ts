@@ -33,6 +33,7 @@ async function run(gameId: string) {
       clamav: unusedClamav(),
       tempDir: tmpdir(),
       internalApi: unusedInternalApi(),
+      website: null,
       now: () => new Date(),
     },
     new AbortController().signal,

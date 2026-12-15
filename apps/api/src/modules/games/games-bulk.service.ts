@@ -21,6 +21,7 @@ import type {
 } from '@zappyo/validation';
 import type { Logger } from 'pino';
 
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import { AppError, ForbiddenError, ValidationError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
@@ -49,12 +50,15 @@ export interface GamesBulkServiceDependencies {
   games: Pick<GamesService, 'changeStatus' | 'remove' | 'setPrimaryCategory'>;
   /** Does this category exist (and is it not deleted)? */
   categoryExists: (categoryId: string) => Promise<boolean>;
+  /** Combines the website refreshes of every game into one job (kyp/backend/caching.md section 7). */
+  cacheInvalidator: Pick<CacheInvalidator, 'combine'>;
   logger: Logger;
 }
 
 export function createGamesBulkService({
   games,
   categoryExists,
+  cacheInvalidator,
   logger,
 }: GamesBulkServiceDependencies): GamesBulkService {
   async function runOne(
@@ -93,31 +97,33 @@ export function createGamesBulkService({
         });
       }
       const results: BulkGameResult[] = [];
-      for (const gameId of body.gameIds) {
-        try {
-          await runOne(actor, body, gameId, context);
-          results.push({ gameId, isSuccess: true, error: null });
-        } catch (error) {
-          if (error instanceof AppError) {
-            results.push({
-              gameId,
-              isSuccess: false,
-              error: {
-                code: error.code,
-                message: error.message,
-                ...(error.details === undefined ? {} : { details: error.details }),
-              },
-            });
-          } else {
-            logger.error({ err: error, gameId, action: body.action }, 'bulk game action failed');
-            results.push({
-              gameId,
-              isSuccess: false,
-              error: { code: 'INTERNAL_ERROR', message: UNEXPECTED_MESSAGE },
-            });
+      await cacheInvalidator.combine(async () => {
+        for (const gameId of body.gameIds) {
+          try {
+            await runOne(actor, body, gameId, context);
+            results.push({ gameId, isSuccess: true, error: null });
+          } catch (error) {
+            if (error instanceof AppError) {
+              results.push({
+                gameId,
+                isSuccess: false,
+                error: {
+                  code: error.code,
+                  message: error.message,
+                  ...(error.details === undefined ? {} : { details: error.details }),
+                },
+              });
+            } else {
+              logger.error({ err: error, gameId, action: body.action }, 'bulk game action failed');
+              results.push({
+                gameId,
+                isSuccess: false,
+                error: { code: 'INTERNAL_ERROR', message: UNEXPECTED_MESSAGE },
+              });
+            }
           }
         }
-      }
+      }, context);
       return results;
     },
   };

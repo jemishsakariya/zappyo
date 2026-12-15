@@ -114,14 +114,17 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 
 | Action | Tags |
 |---|---|
-| Game published, unpublished, archived, disabled, deleted, restored | `game:{slug}`, `games`, `home`, `categories`, `category:{slug}` for each of its categories, `tag:{slug}` for each of its tags, `collection:{slug}` for each collection it is in |
-| Published game edited (content, media, SEO, FAQs) | `game:{slug}`; plus `games` and `home` if the title, thumbnail or badge data changed |
-| Game slug changed | Old and new `game:{slug}`, `games`, `home`, `seo` |
+| Game published, unpublished, archived, disabled, deleted, restored | `game:{slug}`, `games`, `home`, `categories`, `tags`, `category:{slug}` for each of its categories, `tag:{slug}` for each of its tags, `collection:{slug}` for each published collection it is in, and `collections` when there is one |
+| Public game edited: a listing field (title, slug, short description, categories, primary category, tags, featured, devices, game type, integration method), media or status | The same full set as above |
+| Public game edited: anything else (description, content, SEO, FAQs, runtime config, external source) | `game:{slug}` |
+| Game that is not public before or after the change (a draft, a refused change) | Nothing |
+| Game slug changed | Old and new `game:{slug}`, the full set above, and `seo` |
 | Active build changed (new version or rollback) | `game:{slug}` |
 | Runtime config saved | `game:{slug}` |
-| Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation` |
-| Tag created, edited, merged, deleted | `tags`, `tag:{slug}` |
-| Collection changed | `collections`, `collection:{slug}`, `home` |
+| Manual game order changed | `games`, `home` |
+| Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation`, `games`; when a category is renamed, moved, hidden, merged or deleted, also `game:{slug}` of each public game in it (the game page shows its categories) |
+| Tag created, edited, merged, deleted | `tags`, `tag:{slug}`; when a tag is renamed, hidden, merged or deleted, also `game:{slug}` of each public game with it |
+| Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home` |
 | Homepage section changed | `home` |
 | Trending or popularity recomputed | `games`, `home` |
 | Navigation changed | `navigation` |
@@ -133,8 +136,12 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Per-page SEO override changed | The tag of that page |
 | Public settings changed | `settings` |
 
-Each service keeps this mapping in one small function per module (for example `tagsForGameChange(game)`),
-with a unit test, so the list is not rebuilt by hand at every call site.
+Each module keeps this mapping in one small function in `<module>.cache-tags.ts` (for example
+`tagsForCollectionChange(before, after)`), with a unit test, so the list is not rebuilt by hand at every call
+site. Games use `common/catalogue/game-cache-tags.ts`: `runGameChange` loads the game's public facts (status,
+slug, category, tag and published-collection slugs) inside the transaction before and after the change, and
+`tagsForGameChange(before, after, 'listing' | 'page')` compares them, so a refused change or a draft edit
+refreshes nothing. The rules are recorded in [BE-0018](./decisions/BE-0018-cache-refresh-rules.md).
 
 ## 7. How the refresh reaches the website
 
@@ -160,11 +167,22 @@ sequenceDiagram
   the internet.
 - It is sent **through a job**, not directly from the request, so it is retried if the website is restarting
   and a failed call is never lost silently. Normal delay is well under a second.
-- `cacheInvalidator.invalidate(tags)` is the one function services call. It does both steps: Redis keys and
-  the job.
-- Tags are de-duplicated. Bulk actions send one job with the combined tag list.
-- If the job fails after all retries, it is logged at `error`. The website's own time limit on each cached
-  fetch is the safety net: stale data heals itself.
+- `cacheInvalidator.invalidate(tags, { requestId })` (`apps/api/src/common/cache/cache-invalidator.ts`) is
+  the one function services call, **after** the transaction commits. It does both steps: Redis keys (through
+  the `clearCachedReads` hook, P3-BE-08) and the job. It never throws: the change is already saved, so a
+  failed enqueue is logged at `error` and the website's time limit heals it.
+- Tags are de-duplicated. A tag not in the list in section 5 is dropped and logged at `error`. One job holds at
+  most 5,000 tags; the worker sends them to the website 100 at a time.
+- `cacheInvalidator.combine(work)` collects every tag added while `work` runs and sends one job at the end
+  (also when `work` fails half way). Bulk actions and the scheduled-publish run use it, so they send one job
+  with the combined tag list.
+- The job (`revalidate-web-cache`, maintenance queue) has 6 attempts with exponential back-off from 2 s. The
+  website being down or answering `5xx` is retried; a `4xx` (wrong secret, unknown tag) is not retried. If the
+  job fails for good, it is logged at `error`. The website's own time limit on each cached fetch is the safety
+  net: stale data heals itself.
+- The worker finds the website at `WEB_INTERNAL_URL` with `REVALIDATE_SECRET`. Both are required in
+  production; elsewhere, without `WEB_INTERNAL_URL` the job only logs a warning, so the API and worker run
+  without the website.
 - Scheduled publishing and the trending job use the same function, so the website updates without anyone
   clicking.
 
@@ -183,7 +201,16 @@ sequenceDiagram
 
 ## 9. Tests
 
-- Each invalidation mapping function has a unit test.
+- Each invalidation mapping function has a unit test (`common/catalogue/cache-tag-rules.test.ts`), and so does
+  the invalidator (`common/cache/cache-invalidator.test.ts`).
+- `common/cache/cache-refresh.integration.test.ts` drives real admin requests and checks the tags of the job
+  each one adds: publish, hide, disable, bin, a refused change and a draft edit (no job), a page edit, a slug
+  change, a bulk action and the scheduled-publish run (one job each), the manual order, a category rename, a
+  tag delete, a collection, a homepage section, settings, and a queue that refuses the job (the request still
+  succeeds and the failure is logged).
+- The worker's `revalidate-web-cache.integration.test.ts` runs the job on a real queue against a stand-in
+  website: `5xx` is retried until it works, a website that is down fails after its attempts with an `error`
+  log, and a `400` fails at once.
 - An integration test publishes a game and checks: the Redis keys are gone and a `revalidate-web-cache` job
   with the right tags was added.
 - An integration test stops Redis and checks that public reads still answer from the database.

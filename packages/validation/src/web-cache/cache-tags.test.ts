@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cacheTags, isKnownCacheTag } from './cache-tags';
+import { cacheTags, isKnownCacheTag } from './cache-tags.js';
 
 describe('cacheTags', () => {
   it.each([

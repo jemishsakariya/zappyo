@@ -23,7 +23,8 @@ apps/api/
 │   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL)
 │   │   ├── auth/                  Session plugins, permission guard, CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
-│   │   ├── cache/                 Redis client, cache helper, cache invalidator
+│   │   ├── cache/                 Redis client, cache helper, cache-invalidator.ts (invalidate and combine:
+│   │   │                          the website refresh after a commit, caching.md section 7)
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
 │   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
@@ -34,7 +35,9 @@ apps/api/
 │   │   ├── catalogue/             public-games.ts: the query filters for what the public sees (a public game, a
 │   │   │                          visible category or tag), as Prisma `where` objects and an SQL fragment,
 │   │   │                          shared by the games, categories, tags, search and collections
-│   │   │                          repositories (BE-0014)
+│   │   │                          repositories (BE-0014); game-cache-tags.ts: the game refresh rules and
+│   │   │                          runGameChange (BE-0018); public-game-slugs.ts: the public games of some
+│   │   │                          categories or tags
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list
 │   │   └── openapi/               Swagger setup
@@ -103,6 +106,7 @@ modules/games/
 | `*.service.ts` | Business rules and state changes | Its own repository, other modules' **services**, `common/` helpers, `@zappyo/storage`, queue producers |
 | `*.repository.ts` | Queries | Prisma only |
 | `*.mapper.ts` | Shape conversion | Nothing |
+| `*.cache-tags.ts` | Which website cache tags a change refreshes, as pure functions with a unit test ([caching.md](./caching.md) section 6) | `@zappyo/validation` (`cacheTags`) |
 | `index.ts` | Wiring | Everything in its own module |
 
 Rules:
@@ -127,6 +131,7 @@ apps/worker/
 │   │   ├── logger/
 │   │   ├── uploads-settings.ts    The `uploads` settings group, stored values over the defaults
 │   │   ├── internal-api.ts        Calls to the API's /internal/* routes, with the shared secret (BE-0010)
+│   │   ├── website.ts             Calls to the website's /internal/revalidate, with the shared secret (P3-BE-07)
 │   │   └── scheduler.ts           Registers repeatable jobs
 │   │
 │   ├── game-processing/
@@ -287,8 +292,8 @@ Only this package imports `@aws-sdk/*` (the S3 client, the URL signer and the st
 6. **Routes.** Write `<module>.routes.ts` and/or `<module>.admin-routes.ts`. Every admin route declares its
    permission. Write integration tests.
 7. **Plugin.** Write `index.ts` that wires the three layers, and register it in `app.ts`.
-8. **Cache.** If the module changes data the website shows, call the cache invalidator with the right tags
-   ([caching.md](./caching.md)).
+8. **Cache.** If the module changes data the website shows, write `<module>.cache-tags.ts` and call
+   `cacheInvalidator.invalidate(tags, context)` after the transaction commits ([caching.md](./caching.md)).
 9. **Audit.** Every admin action that changes data records an audit log entry.
 10. **Docs.** Add the endpoints to [api-design.md](./api-design.md), add the module to the tables in
     [README.md](./README.md) and to this file, and tick the plan step.

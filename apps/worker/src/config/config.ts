@@ -66,6 +66,21 @@ const EnvironmentSchema = z.object({
     ),
   /** Sent with every internal call. The same value as the API's. */
   API_INTERNAL_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
+  /**
+   * How the worker reaches the website's `/internal/revalidate` (kyp/backend/caching.md section 7). Required
+   * in production; without it, outside production, admin changes reach the website only at its cache time
+   * limit.
+   */
+  WEB_INTERNAL_URL: optional(
+    z
+      .string()
+      .regex(
+        /^https?:\/\/[^/]+\/?$/,
+        'must be an http:// or https:// origin, for example http://localhost:3000',
+      ),
+  ),
+  /** Sent with every refresh. The same value as the website's. */
+  REVALIDATE_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
   /** Where builds are downloaded and extracted while they are processed. A private, local folder. */
   WORKER_TEMP_DIR: optional(z.string().min(1)),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
@@ -89,6 +104,8 @@ export interface Config {
   readonly tempDir: string;
   /** The API's `/internal/*` routes (`API_INTERNAL_URL`, `API_INTERNAL_SECRET`). */
   readonly internalApi: { readonly url: string; readonly secret: string };
+  /** The website's refresh endpoint (`WEB_INTERNAL_URL`, `REVALIDATE_SECRET`); `null` when not set. */
+  readonly website: { readonly url: string; readonly revalidateSecret: string } | null;
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -128,8 +145,13 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     ]);
   }
   const env = result.data;
+  if (env.WEB_INTERNAL_URL !== undefined && env.REVALIDATE_SECRET === undefined) {
+    throw new ConfigError([
+      { variable: 'REVALIDATE_SECRET', message: 'is required when WEB_INTERNAL_URL is set' },
+    ]);
+  }
   if (env.NODE_ENV === 'production') {
-    const missing = (['SMTP_HOST', 'EMAIL_FROM'] as const).filter(
+    const missing = (['SMTP_HOST', 'EMAIL_FROM', 'WEB_INTERNAL_URL'] as const).filter(
       (name) => env[name] === undefined,
     );
     if (missing.length > 0) {
@@ -156,6 +178,10 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
     clamav: Object.freeze({ host: env.CLAMAV_HOST, port: env.CLAMAV_PORT }),
     tempDir: env.WORKER_TEMP_DIR ?? join(tmpdir(), 'zappyo-worker'),
     internalApi: Object.freeze({ url: env.API_INTERNAL_URL, secret: env.API_INTERNAL_SECRET }),
+    website:
+      env.WEB_INTERNAL_URL === undefined || env.REVALIDATE_SECRET === undefined
+        ? null
+        : Object.freeze({ url: env.WEB_INTERNAL_URL, revalidateSecret: env.REVALIDATE_SECRET }),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

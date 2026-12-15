@@ -8,6 +8,7 @@ import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { Cache } from '../../common/cache/cache.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SecretBox } from '../../common/crypto/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -31,6 +32,7 @@ export interface SettingsModuleDependencies {
   secretBox: SecretBox;
   audit: AuditLog;
   cache: Cache;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   publicUrls: Pick<PublicUrls, 'media'>;
   logger: Logger;
   clock: Clock;

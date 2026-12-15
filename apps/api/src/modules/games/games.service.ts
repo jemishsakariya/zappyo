@@ -79,12 +79,15 @@ import {
   ValidationError,
 } from '../../common/errors/index.js';
 import type { Cache } from '../../common/cache/cache.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { runGameChange, type GameCacheChange } from '../../common/catalogue/game-cache-tags.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
 import { gameOriginCacheName } from '../game-builds/index.js';
+import { changeKindOf, tagsForGameOrderChange } from './games.cache-tags.js';
 import { toAdminGame, toAdminGameListItem, toRuntimeConfig } from './games.mapper.js';
 import type {
   Database,
@@ -187,6 +190,7 @@ export interface GamesServiceDependencies {
   audit: AuditLog;
   clock: Clock;
   cache: Pick<Cache, 'invalidate'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate' | 'combine'>;
   jobs: Pick<JobProducer, 'enqueue'>;
   logger: Logger;
 }
@@ -365,6 +369,7 @@ export function createGamesService({
   audit,
   clock,
   cache,
+  cacheInvalidator,
   jobs,
   logger,
 }: GamesServiceDependencies): GamesService {
@@ -439,6 +444,16 @@ export function createGamesService({
   /** Call after the commit: the game's pages follow its new state at once (game-pipeline.md section 10). */
   async function refreshGameOrigin(gameKey: string): Promise<void> {
     await cache.invalidate([gameOriginCacheName(gameKey)]);
+  }
+
+  /** A change to games, with the website refresh after the commit (`runGameChange`). */
+  async function changeGames<Result>(
+    gameIds: readonly string[],
+    change: GameCacheChange,
+    context: RequestContext,
+    work: (transaction: Transaction) => Promise<Result>,
+  ): Promise<Result> {
+    return runGameChange({ database, cacheInvalidator }, gameIds, change, context, work);
   }
 
   async function missingRequirementsOf(client: Database, game: GameRow) {
@@ -537,7 +552,7 @@ export function createGamesService({
     publishAt: Date | null,
     context: RequestContext,
   ): Promise<AdminGame> {
-    const after = await runInTransaction(database, async (transaction) => {
+    const after = await changeGames([gameId], 'listing', context, async (transaction) => {
       const game = await lockAndLoad(transaction, gameId);
       const to = nextStatus(action, game.status);
       if (to === null) {
@@ -581,7 +596,7 @@ export function createGamesService({
     now: Date,
     context: RequestContext,
   ): Promise<{ gameKey: string; published: boolean } | null> {
-    return runInTransaction(database, async (transaction) => {
+    return changeGames([gameId], 'listing', context, async (transaction) => {
       if (!(await repository.lock(transaction, gameId))) {
         return null;
       }
@@ -716,7 +731,7 @@ export function createGamesService({
 
     async update(actor, gameId, body, context) {
       const { updatedAt, categoryIds, tagIds, releasedAt, ...fields } = body;
-      return runInTransaction(database, async (transaction) => {
+      return changeGames([gameId], changeKindOf(body), context, async (transaction) => {
         // An engine edit also writes the active build, so it waits for an activation in progress.
         const before =
           fields.gameType === undefined
@@ -819,7 +834,7 @@ export function createGamesService({
     },
 
     async remove(actor, gameId, context) {
-      const gameKey = await runInTransaction(database, async (transaction) => {
+      const gameKey = await changeGames([gameId], 'listing', context, async (transaction) => {
         // The lock orders this with activate, publish and the build routes, which take it too.
         const game = await lockAndLoad(transaction, gameId);
         await repository.softDelete(transaction, gameId, clock.now());
@@ -848,7 +863,7 @@ export function createGamesService({
     },
 
     async setPrimaryCategory(actor, gameId, categoryId, context) {
-      await runInTransaction(database, async (transaction) => {
+      await changeGames([gameId], 'listing', context, async (transaction) => {
         const before = await lockAndLoad(transaction, gameId);
         if (before.primaryCategoryId === categoryId) {
           return;
@@ -919,10 +934,11 @@ export function createGamesService({
           transaction,
         );
       });
+      await cacheInvalidator.invalidate(tagsForGameOrderChange(), context);
     },
 
     async restore(actor, gameId, context) {
-      const restored = await runInTransaction(database, async (transaction) => {
+      const restored = await changeGames([gameId], 'listing', context, async (transaction) => {
         const game = await loadGame(transaction, gameId, { withDeleted: true });
         if (game.deletedAt === null) {
           throw new ConflictError('INVALID_STATE_TRANSITION', 'This game is not in the bin.');
@@ -1114,7 +1130,7 @@ export function createGamesService({
     },
 
     async putMedia(actor, gameId, { items, updatedAt }, context) {
-      return runInTransaction(database, async (transaction) => {
+      return changeGames([gameId], 'listing', context, async (transaction) => {
         // One media change at a time per game, so two saves cannot both fill a single-image role.
         if (!(await repository.lock(transaction, gameId))) {
           throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
@@ -1184,48 +1200,53 @@ export function createGamesService({
     },
 
     async putRuntimeConfig(actor, gameId, { updatedAt, ...values }, context) {
-      const { gameKey, config, rewrite } = await runInTransaction(database, async (transaction) => {
-        const { gameKey: key } = await lockAndLoad(transaction, gameId);
-        const current = await repository.findRuntimeConfig(transaction, gameId);
-        const loadedAt = current === null ? null : current.updatedAt.toISOString();
-        if (updatedAt !== loadedAt) {
-          throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
-        }
-        if (current === null) {
-          await repository.createRuntimeConfig(transaction, gameId, values);
-        } else if (
-          !(await repository.updateRuntimeConfig(
+      const { gameKey, config, rewrite } = await changeGames(
+        [gameId],
+        'page',
+        context,
+        async (transaction) => {
+          const { gameKey: key } = await lockAndLoad(transaction, gameId);
+          const current = await repository.findRuntimeConfig(transaction, gameId);
+          const loadedAt = current === null ? null : current.updatedAt.toISOString();
+          if (updatedAt !== loadedAt) {
+            throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+          }
+          if (current === null) {
+            await repository.createRuntimeConfig(transaction, gameId, values);
+          } else if (
+            !(await repository.updateRuntimeConfig(
+              transaction,
+              gameId,
+              values,
+              current.updatedAt,
+              clock.now(),
+            ))
+          ) {
+            throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+          }
+          const before = toRuntimeConfig(current);
+          const after = toRuntimeConfig(await repository.findRuntimeConfig(transaction, gameId));
+          const { updatedAt: _before, ...beforeValues } = before;
+          const { updatedAt: _after, ...afterValues } = after;
+          await audit.record(
+            {
+              adminUserId: actor.adminUserId,
+              action: 'games.runtime_config_updated',
+              entityType: 'game',
+              entityId: gameId,
+              summary: 'Changed the runtime configuration of a game',
+              details: changedOnly(beforeValues, afterValues),
+              context,
+            },
             transaction,
-            gameId,
-            values,
-            current.updatedAt,
-            clock.now(),
-          ))
-        ) {
-          throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
-        }
-        const before = toRuntimeConfig(current);
-        const after = toRuntimeConfig(await repository.findRuntimeConfig(transaction, gameId));
-        const { updatedAt: _before, ...beforeValues } = before;
-        const { updatedAt: _after, ...afterValues } = after;
-        await audit.record(
-          {
-            adminUserId: actor.adminUserId,
-            action: 'games.runtime_config_updated',
-            entityType: 'game',
-            entityId: gameId,
-            summary: 'Changed the runtime configuration of a game',
-            details: changedOnly(beforeValues, afterValues),
-            context,
-          },
-          transaction,
-        );
-        return {
-          gameKey: key,
-          config: after,
-          rewrite: await repository.findBuildsWithFiles(transaction, gameId),
-        };
-      });
+          );
+          return {
+            gameKey: key,
+            config: after,
+            rewrite: await repository.findBuildsWithFiles(transaction, gameId),
+          };
+        },
+      );
       // The game's headers come from this configuration.
       await refreshGameOrigin(gameKey);
       await queueHeaderRewrites(rewrite, context);
@@ -1253,7 +1274,7 @@ export function createGamesService({
     },
 
     async setDisabled(actor, gameId, isDisabled, reason, context) {
-      const after = await runInTransaction(database, async (transaction) => {
+      const after = await changeGames([gameId], 'listing', context, async (transaction) => {
         const game = await lockAndLoad(transaction, gameId);
         if (game.isDisabled === isDisabled) {
           throw new ConflictError(
@@ -1302,13 +1323,16 @@ export function createGamesService({
     async publishScheduled(context) {
       const now = clock.now();
       const result: ScheduledPublishResult = { published: [], skipped: [] };
-      for (const gameId of await repository.findDueScheduled(database, now, SCHEDULED_BATCH)) {
-        const outcome = await publishIfDue(gameId, now, context);
-        if (outcome !== null) {
-          await refreshGameOrigin(outcome.gameKey);
-          (outcome.published ? result.published : result.skipped).push(gameId);
+      // One website refresh for the whole run.
+      await cacheInvalidator.combine(async () => {
+        for (const gameId of await repository.findDueScheduled(database, now, SCHEDULED_BATCH)) {
+          const outcome = await publishIfDue(gameId, now, context);
+          if (outcome !== null) {
+            await refreshGameOrigin(outcome.gameKey);
+            (outcome.published ? result.published : result.skipped).push(gameId);
+          }
         }
-      }
+      }, context);
       return result;
     },
   };
