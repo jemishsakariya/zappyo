@@ -1,0 +1,112 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { PublicCategory } from '@zappyo/validation';
+
+import { getCategory } from '@/services/categories.service';
+import { listGames } from '@/services/games.service';
+import { listTags } from '@/services/tags.service';
+import { gameSummary } from '@/test/fixtures/game-summary';
+
+import CategoryPage, { generateMetadata } from './page';
+
+vi.mock('@/services/categories.service', () => ({ getCategory: vi.fn() }));
+vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
+vi.mock('@/services/tags.service', () => ({ listTags: vi.fn() }));
+vi.mock('@/lib/config', () => ({
+  getConfig: () => ({
+    allowIndexing: true,
+    webOrigin: 'http://localhost:3000',
+    mediaOrigin: 'http://localhost:8080',
+  }),
+}));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+  usePathname: () => '/category/racing',
+}));
+
+const RACING: PublicCategory = {
+  slug: 'racing',
+  name: 'Racing',
+  parentSlug: null,
+  depth: 1,
+  colorHue: 60,
+  iconUrl: null,
+  isFeatured: true,
+  isIndexable: true,
+  gamesCount: 1,
+  descriptionHtml: '<p>Fast cars and tight corners.</p>',
+  bannerUrl: null,
+  ancestors: [],
+};
+
+const params = Promise.resolve({ slug: 'racing' });
+
+function answers(category: PublicCategory | null, totalPages = 1): void {
+  vi.mocked(getCategory).mockResolvedValue(category);
+  vi.mocked(listGames).mockResolvedValue({
+    data: [gameSummary({ slug: 'neon-drift', title: 'Neon Drift' })],
+    meta: { page: 1, pageSize: 24, total: 1, totalPages },
+  });
+  vi.mocked(listTags).mockResolvedValue({
+    data: [{ slug: 'cars', name: 'Cars', description: '', isIndexable: true, gamesCount: 1 }],
+    meta: { page: 1, pageSize: 8, total: 1, totalPages: 1 },
+  });
+}
+
+async function renderPage(search: Record<string, string> = {}): Promise<void> {
+  render(await CategoryPage({ params, searchParams: Promise.resolve(search) }));
+}
+
+describe('the category page', () => {
+  it('names the category and follows its indexing choice', async () => {
+    answers({ ...RACING, isIndexable: false });
+    expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toEqual({
+      title: 'Racing Games',
+      description: 'Play free racing games online in your browser.',
+      robots: { index: false, follow: true },
+    });
+  });
+
+  it('reads the chosen sort and page of the category, with its tags', async () => {
+    answers(RACING, 3);
+    await renderPage({ sort: 'new', page: '2' });
+    expect(listGames).toHaveBeenLastCalledWith({
+      category: 'racing',
+      sort: 'new',
+      page: 2,
+      pageSize: 24,
+    });
+    expect(listTags).toHaveBeenLastCalledWith({ category: 'racing', pageSize: 8 });
+    expect(screen.getByRole('heading', { level: 1, name: 'Racing Games' })).toBeDefined();
+    expect(screen.getByRole('link', { name: /Neon Drift/ }).getAttribute('href')).toBe(
+      '/games/neon-drift',
+    );
+    expect(screen.getByRole('list', { name: 'Tags in Racing Games' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Page 3' }).getAttribute('href')).toBe(
+      '/category/racing?sort=new&page=3',
+    );
+  });
+
+  it('shows the About panel only when the category has a description', async () => {
+    answers(RACING);
+    await renderPage();
+    expect(screen.getByRole('heading', { level: 2, name: 'About Racing Games' })).toBeDefined();
+    expect(screen.getByText('Fast cars and tight corners.')).toBeDefined();
+  });
+
+  it('leaves the About panel out without a description', async () => {
+    answers({ ...RACING, descriptionHtml: '<p> </p>' });
+    await renderPage();
+    expect(screen.queryByRole('heading', { name: 'About Racing Games' })).toBeNull();
+  });
+
+  it('answers 404 for a hidden or unknown category, and past the last page', async () => {
+    answers(null);
+    await expect(renderPage()).rejects.toThrow('NEXT_NOT_FOUND');
+    answers(RACING, 1);
+    await expect(renderPage({ page: '2' })).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+});

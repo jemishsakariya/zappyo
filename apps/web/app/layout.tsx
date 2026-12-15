@@ -5,7 +5,13 @@ import type { JSX, ReactNode } from 'react';
 
 import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
-import { DEFAULT_NAVIGATION, loadBrand, SidebarScript, SiteShell } from '@/features/navigation';
+import {
+  DEFAULT_NAVIGATION,
+  loadBrand,
+  loadSidebarCategories,
+  SidebarScript,
+  SiteShell,
+} from '@/features/navigation';
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { robotsFor } from '@/lib/robots';
@@ -36,7 +42,11 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // Pages render per request and read their API data from the tagged data cache (FE-0012). This also
   // keeps `next build` from calling the API.
   await connection();
-  const [defaultTheme, brand] = await Promise.all([loadDefaultTheme(), loadBrand()]);
+  const [defaultTheme, brand, sidebarCategories] = await Promise.all([
+    loadDefaultTheme(),
+    loadBrand(),
+    loadSidebarCategories(),
+  ]);
   // Set by proxy.ts for every page; Next.js puts the same nonce on its own scripts.
   const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
 
@@ -56,9 +66,13 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       <body>
         <StyleNonce nonce={nonce} />
         <ToastProvider>
-          {/* The menus are fixed until the navigation resource exists (backend Phase 4). Player
-              registration, which shows "Log in", arrives in Phase 3. */}
-          <SiteShell brand={brand} navigation={DEFAULT_NAVIGATION} registrationEnabled={false}>
+          {/* The menus are fixed until the navigation resource exists (backend Phase 4); the sidebar's
+              categories come from the API. Player registration, which shows "Log in", arrives in Phase 3. */}
+          <SiteShell
+            brand={brand}
+            navigation={{ ...DEFAULT_NAVIGATION, categories: sidebarCategories }}
+            registrationEnabled={false}
+          >
             {children}
           </SiteShell>
         </ToastProvider>

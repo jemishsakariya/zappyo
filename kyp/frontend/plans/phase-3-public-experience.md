@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-03 and P3-FE-05 done; P3-FE-04 built |
+| **Status** | In progress — P3-FE-01 to P3-FE-03 and P3-FE-05 done; P3-FE-04 and P3-FE-06 built |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -203,6 +203,15 @@ owner's prototype.
     `depth` and `parentSlug`; `gamesCount` counts the games a visitor can open, so it matches the list). The
     category's FAQs, and so the "FAQ" half of the panel, come with Phase 4; until then the panel shows the
     description only ([BE-0014](../../backend/decisions/BE-0014-public-catalogue-counts-and-category-tree.md)).
+  - **Plan change (P3-FE-06, 2026-12-15):** the banner shows the prototype's line "Play free {name} games
+    online in your browser."; the category's description (its only text until Phase 4) goes in the "About
+    {Name} Games" panel through `RichText`, shown only when it has words. The sidebar group lists the
+    top-level categories in tree order, because no category setting says "show in the sidebar"; a failed
+    read leaves the group out and logs a warning. The game page's breadcrumb now links its category.
+  - **Built (2026-12-15):** `app/(catalog)/category/[slug]/page.tsx` on `ListPage` (hue, `TagPills` with up
+    to 8 tags, 24 games a page, sort and page links, `isIndexable` for robots); `SidebarCategories` in the
+    sidebar and the drawer; `tests/category.spec.ts` with `tests/support/catalog-state.ts`. Ticked once CI
+    draws the two screenshots.
 
 - [ ] **P3-FE-07 — All, new, popular and trending pages**
   - **Do:** Build `/games`, `/new-games`, `/popular-games`, `/trending-games` with the template, the fixed
@@ -484,3 +493,4 @@ owner's prototype.
 | 2026-12-15 | P3-FE-04 built (ticked once CI draws its screenshots): the homepage renderer, `RichText` with a server-side sanitiser, the homepage service that skips a section it cannot read, and `tests/home.spec.ts`. The shell screenshots (P1-FE-11) now use the 404 page, because the home page's content changes. |
 | 2026-12-15 | **P3-FE-05 done:** `ListBanner` and the `ListPage` template, with the 404 past the last page inside it. |
 | 2026-12-15 | P3-FE-04: the home and shell screenshots drawn by CI are committed. The font test reads its mono label on the component gallery, because the homepage has one only when its sections draw one. |
+| 2026-12-15 | P3-FE-06 built (ticked once CI draws its screenshots): the category page, its tag pills and About panel, the sidebar's "Categories" group and a linked category in the game page's breadcrumb. Screenshots hide the sidebar group, because other tests add categories. |

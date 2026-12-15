@@ -40,10 +40,11 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
     notFound();
   }
   const config = getConfig();
-  // The category has no page until Phase 3, so it is plain text.
   const breadcrumb: BreadcrumbItem[] = [
     { label: 'Home', href: routes.home() },
-    ...(game.primaryCategory === null ? [] : [{ label: game.primaryCategory.name }]),
+    ...(game.primaryCategory === null
+      ? []
+      : [{ label: game.primaryCategory.name, href: routes.category(game.primaryCategory.slug) }]),
     { label: game.title },
   ];
 

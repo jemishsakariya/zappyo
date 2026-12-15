@@ -3,7 +3,8 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SIDEBAR_STORAGE_KEY } from '../lib/sidebar-storage';
-import type { NavigationLink } from '../lib/navigation';
+import type { NavigationLink, SidebarCategory } from '../lib/navigation';
+import { SidebarCategories } from './sidebar-categories';
 import { SidebarDrawer } from './sidebar-drawer';
 import { SidebarNav } from './sidebar-nav';
 import { SidebarProvider } from './sidebar-state';
@@ -16,6 +17,11 @@ const LINKS: NavigationLink[] = [
   { label: 'Home', href: '/', icon: 'home' },
   { label: 'New games', href: '/new-games', icon: 'new-games' },
   { label: 'Favorites', href: '/favorites', icon: 'favorites' },
+];
+
+const CATEGORIES: SidebarCategory[] = [
+  { name: 'Racing', href: '/category/racing', colorHue: 60, gamesCount: 15 },
+  { name: 'Other', href: '/category/other', colorHue: null, gamesCount: 0 },
 ];
 
 /** jsdom has no `matchMedia`: answer the two shell queries for a chosen window width. */
@@ -61,12 +67,40 @@ describe('SidebarNav', () => {
   });
 });
 
+describe('SidebarCategories', () => {
+  it('lists each category with its swatch, name and number of games, under a heading', () => {
+    render(<SidebarCategories categories={CATEGORIES} />);
+    const group = screen.getByRole('navigation', { name: 'Categories' });
+    const links = within(group).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Racing, 15 games', '/category/racing'],
+      ['Other, 0 games', '/category/other'],
+    ]);
+    const [racingSwatch, otherSwatch] = links.map((link) => link.querySelector('[aria-hidden]'));
+    expect(racingSwatch?.getAttribute('style')).toContain('--hue: 60');
+    expect(racingSwatch?.className).toContain('bg-swatch');
+    expect(otherSwatch?.className).toContain('bg-line');
+  });
+
+  it('marks the category whose page is shown, and its pages below', () => {
+    pathname.current = '/category/racing';
+    render(<SidebarCategories categories={CATEGORIES} />);
+    expect(screen.getByRole('link', { name: /Racing/ }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: /Other/ }).getAttribute('aria-current')).toBeNull();
+  });
+
+  it('draws nothing without categories', () => {
+    const { container } = render(<SidebarCategories categories={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
+
 describe('SidebarToggle', () => {
   function Shell(): React.JSX.Element {
     return (
       <SidebarProvider>
         <SidebarToggle />
-        <SidebarDrawer links={LINKS} />
+        <SidebarDrawer links={LINKS} categories={CATEGORIES} />
       </SidebarProvider>
     );
   }

@@ -1,0 +1,106 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import type { JSX } from 'react';
+
+import type { PublicCategory } from '@zappyo/validation';
+
+import { RichText } from '@/components/rich-text';
+import {
+  CATEGORY_TAG_PILLS,
+  categoryBreadcrumb,
+  categoryTagline,
+  categoryTitle,
+  ContentPanel,
+  hasRichText,
+  LIST_PAGE_SIZE,
+  ListPage,
+  parseListQuery,
+  TagPills,
+  type SearchParams,
+} from '@/features/catalog';
+import { robotsFor } from '@/lib/robots';
+import { routes } from '@/lib/routes';
+import { getCategory } from '@/services/categories.service';
+import { listGames } from '@/services/games.service';
+import { listTags } from '@/services/tags.service';
+
+type CategoryPageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<SearchParams>;
+};
+
+/** The basic title and description; Phase 4 adds the category's own SEO fields. */
+export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+  const category = await getCategory((await params).slug);
+  if (category === null) {
+    return {};
+  }
+  return {
+    title: categoryTitle(category.name),
+    description: categoryTagline(category.name),
+    robots: robotsFor({ index: category.isIndexable, follow: true }),
+  };
+}
+
+/**
+ * A category (P3-FE-06): the list template with the category's hue, its tag pills, its games in the chosen
+ * order, and the "About" panel when the category has a description. Category FAQs join the panel in Phase 4.
+ * A hidden or unknown category, or a page past the last, is a 404.
+ */
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: CategoryPageProps): Promise<JSX.Element> {
+  const { slug } = await params;
+  const category = await getCategory(slug);
+  if (category === null) {
+    notFound();
+  }
+  const query = parseListQuery(await searchParams);
+  const [games, tags] = await Promise.all([
+    listGames({ category: slug, sort: query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
+    listTags({ category: slug, pageSize: CATEGORY_TAG_PILLS }),
+  ]);
+
+  return (
+    <ListPage
+      breadcrumb={categoryBreadcrumb(category)}
+      title={categoryTitle(category.name)}
+      description={categoryTagline(category.name)}
+      hue={category.colorHue}
+      sort={{ current: query.sort, hrefForSort: (sort) => routes.category(slug, { sort }) }}
+      pills={<TagPills tags={tags.data} label={`Tags in ${categoryTitle(category.name)}`} />}
+      games={games.data}
+      pagination={{
+        currentPage: query.page,
+        totalPages: games.meta.totalPages,
+        hrefForPage: (page) => routes.category(slug, { sort: query.sort, page }),
+      }}
+      empty={{
+        title: `No ${category.name.toLowerCase()} games yet`,
+        description: 'New games arrive often. Browse the whole catalogue in the meantime.',
+      }}
+    >
+      <AboutPanel category={category} />
+    </ListPage>
+  );
+}
+
+/** "About {Name} Games" with the category's description; nothing when it has none. */
+function AboutPanel({ category }: { category: PublicCategory }): JSX.Element | null {
+  if (!hasRichText(category.descriptionHtml)) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="category-about">
+      <ContentPanel>
+        <div className="flex flex-col gap-3">
+          <h2 id="category-about" className="text-title-intro">
+            About {categoryTitle(category.name)}
+          </h2>
+          <RichText html={category.descriptionHtml} className="text-body text-mute" />
+        </div>
+      </ContentPanel>
+    </section>
+  );
+}

@@ -60,9 +60,10 @@ apps/web/
 │   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
 │   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker, SectionHeader,
 │   │                             HorizontalStrip, CategoryCard, ContentPanel, ListBanner, ListPage (the one
-│   │                             list page template, P3-FE-05); lib: sort-options.ts, format.ts
+│   │                             list page template, P3-FE-05), TagPills; lib: sort-options.ts, format.ts
 │   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`),
-│   │                             media-image-loader.ts (the media variant for a width, FE-0023)
+│   │                             media-image-loader.ts (the media variant for a width, FE-0023),
+│   │                             list-page-size.ts (24), category-page.ts (title, tagline, breadcrumb)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
@@ -72,8 +73,9 @@ apps/web/
 │   ├── account/                  Login, register, account pages, session hook
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
 │   │                             Logo, SearchBox, Sidebar (+ nav, drawer, state, before-paint script),
-│   │                             SiteFooter; lib: menus (DEFAULT_NAVIGATION until Phase 4), sidebar storage,
-│   │                             brand from settings
+│   │                             SidebarCategories (the "Categories" group, P3-FE-06), SiteFooter; lib:
+│   │                             menus (DEFAULT_NAVIGATION until Phase 4), sidebar storage, brand from
+│   │                             settings, sidebar-categories.ts (the top-level categories, loaded in the layout)
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
 │   ├── ads/                      AdSlot wiring, consent gate (uses packages/ad-providers)
 │   ├── consent/                  Consent tool integration
@@ -121,11 +123,14 @@ apps/web/
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
 │   ├── game-page.spec.ts         The game page on the real website and API (P2-FE-13)
 │   ├── home.spec.ts              The homepage on a layout of its own (P3-FE-04)
+│   ├── category.spec.ts          The category page on categories and 29 games of its own (P3-FE-06)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
-│                                 game-state.ts creates and publishes a game; homepage-state.ts makes
-│                                 fixed home content, swaps the homepage layout and puts it back
+│                                 database.ts (the connection); game-state.ts creates and publishes a game;
+│                                 homepage-state.ts makes fixed home content, swaps the homepage layout and
+│                                 puts it back; catalog-state.ts makes categories, tags and published games
+│                                 for the list pages; screenshots.ts hides what other tests change
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off

@@ -8,6 +8,7 @@ import type { SiteNavigation } from './navigation';
  * Phase 5) wait for their features.
  */
 export const DEFAULT_NAVIGATION: SiteNavigation = {
+  categories: [],
   main: [
     { label: 'Home', href: routes.home(), icon: 'home' },
     { label: 'Recently played', href: routes.recentlyPlayed(), icon: 'recently-played' },

@@ -3,6 +3,7 @@ export { CategoryCard, gamesCountLabel, type CategoryCardProps } from './compone
 export { ContentPanel, type ContentPanelProps } from './components/content-panel';
 export { HorizontalStrip, type HorizontalStripProps } from './components/horizontal-strip';
 export { SectionHeader, type SectionHeaderProps } from './components/section-header';
+export { TagPills, type TagPillsProps } from './components/tag-pills';
 export { GameArt, type GameArtProps } from './components/game-art';
 export { GameBadge, type GameBadgeProps } from './components/game-badge';
 export { GameCard, type GameCardProps, type GameCardVariant } from './components/game-card';
@@ -20,6 +21,13 @@ export { HeartMarker } from './components/heart-marker';
 export { HeroSideTile, type HeroSideTileProps } from './components/hero-side-tile';
 export { ListBanner, type ListBannerProps } from './components/list-banner';
 export { AD_SLOT_MIN_GAMES, ListPage, type ListPageProps } from './components/list-page';
+export {
+  CATEGORY_TAG_PILLS,
+  categoryBreadcrumb,
+  categoryTagline,
+  categoryTitle,
+  hasRichText,
+} from './lib/category-page';
 export { formatCompactCount, formatCount, formatDate, formatRelativeDate } from './lib/format';
 export {
   isBeyondLastPage,
@@ -28,4 +36,5 @@ export {
   parseSort,
   type SearchParams,
 } from './lib/list-query';
+export { LIST_PAGE_SIZE } from './lib/list-page-size';
 export { SORT_LABELS, sortOptions } from './lib/sort-options';

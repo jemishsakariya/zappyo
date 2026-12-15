@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { readSiteName } from './support/backend-state';
+import { hideSidebarCategories } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;
 
@@ -182,6 +183,7 @@ for (const theme of THEMES) {
 
   test(`the shell looks as approved in the ${theme} theme`, async ({ page }) => {
     await openHome(page, theme, '/this-page-does-not-exist');
+    await hideSidebarCategories(page);
     await expect(page).toHaveScreenshot(`shell-${theme}.png`);
   });
 }

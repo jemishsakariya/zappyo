@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { readSiteName } from './support/backend-state';
+import { hideSidebarCategories } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;
 
@@ -25,6 +26,7 @@ async function openGallery(
 for (const theme of THEMES) {
   test(`gallery looks as approved in the ${theme} theme`, async ({ page }) => {
     await openGallery(page, theme);
+    await hideSidebarCategories(page);
     await expect(page).toHaveScreenshot(`gallery-${theme}.png`, { fullPage: true });
   });
 
@@ -48,6 +50,7 @@ for (const { name, path } of PAGES) {
       for (const image of await page.locator('main img').all()) {
         await expect(image).toHaveJSProperty('complete', true);
       }
+      await hideSidebarCategories(page);
       await expect(page).toHaveScreenshot(`${name}-${theme}.png`, { fullPage: true });
     });
 

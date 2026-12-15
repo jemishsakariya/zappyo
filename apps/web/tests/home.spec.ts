@@ -20,6 +20,7 @@ import {
   type SavedHomepage,
   type SectionSpec,
 } from './support/homepage-state';
+import { unstickHeader } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;
 
@@ -119,15 +120,6 @@ async function openHome(page: Page, theme?: (typeof THEMES)[number]): Promise<vo
       (image) => image instanceof HTMLImageElement && image.complete,
     ),
   );
-}
-
-/** The sticky header stays at the top of the page, so it does not cover the content in a screenshot. */
-async function unstickHeader(page: Page): Promise<void> {
-  await page.getByRole('banner').evaluate((header) => {
-    if (header instanceof HTMLElement) {
-      header.style.position = 'static';
-    }
-  });
 }
 
 async function sectionHeadings(page: Page): Promise<string[]> {

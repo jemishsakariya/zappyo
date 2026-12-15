@@ -16,29 +16,10 @@ import {
 } from '@zappyo/validation';
 import type { APIRequestContext } from '@playwright/test';
 import { Redis } from 'ioredis';
-import pg from 'pg';
 
 import { revalidateSecret } from './backend-state';
+import { requiredEnv, withClient } from './database';
 import { uuidV7 } from './game-state';
-
-function requiredEnv(name: string): string {
-  // eslint-disable-next-line no-restricted-properties -- test support reads the .env the config loaded
-  const value = process.env[name];
-  if (value === undefined || value === '') {
-    throw new Error(`${name} must be set for this test (see .env.example).`);
-  }
-  return value;
-}
-
-async function withClient<Result>(work: (client: pg.Client) => Promise<Result>): Promise<Result> {
-  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
-  await client.connect();
-  try {
-    return await work(client);
-  } finally {
-    await client.end();
-  }
-}
 
 /** The categories the home content uses, with the prototype's hues. */
 const CATEGORY_SPECS = [

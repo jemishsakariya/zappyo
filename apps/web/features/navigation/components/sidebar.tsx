@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import type { SiteNavigation } from '../lib/navigation';
+import { SidebarCategories } from './sidebar-categories';
 import { SidebarDrawer } from './sidebar-drawer';
 import { SidebarNav } from './sidebar-nav';
 
@@ -23,9 +24,10 @@ export function Sidebar({ navigation }: SidebarProps): JSX.Element {
       >
         <div className="@container/sidebar sticky top-16 h-[calc(100vh-64px)] overflow-x-hidden overflow-y-auto px-2.5 py-3.5">
           <SidebarNav links={navigation.main} />
+          <SidebarCategories categories={navigation.categories} />
         </div>
       </aside>
-      <SidebarDrawer links={navigation.main} />
+      <SidebarDrawer links={navigation.main} categories={navigation.categories} />
     </>
   );
 }

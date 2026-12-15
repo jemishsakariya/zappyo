@@ -13,6 +13,15 @@ export type NavigationLink = {
   readonly icon?: NavIconName | undefined;
 };
 
+/** One row of the sidebar's "Categories" group. */
+export type SidebarCategory = {
+  readonly name: string;
+  readonly href: string;
+  /** The swatch's hue, or `null` for the neutral colour. */
+  readonly colorHue: number | null;
+  readonly gamesCount: number;
+};
+
 /** A footer column: a heading and its links. */
 export type NavigationSection = {
   readonly title: string;
@@ -24,6 +33,8 @@ export type SiteNavigation = {
   readonly main: readonly NavigationLink[];
   /** The footer columns after the brand column. */
   readonly footer: readonly NavigationSection[];
+  /** The sidebar's "Categories" group (P3-FE-06); empty draws no group. */
+  readonly categories: readonly SidebarCategory[];
 };
 
 /**
