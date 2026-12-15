@@ -5,7 +5,7 @@ may index it, and which phase builds it.
 
 > **Status:** being built. Built in Phase 1: the placeholder home `/`, the 404 and error pages, `/internal/health`,
 > `/internal/revalidate`, and `/internal/gallery` (development and tests only). Built in Phase 2: the minimal
-> `/games/{slug}` page. The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
+> `/games/{slug}` page. Built in Phase 3: the real homepage `/` (P3-FE-04), replacing the placeholder. The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
 
 ## 1. Rendering modes
 

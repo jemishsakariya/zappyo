@@ -29,6 +29,7 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "sanitize-html": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
@@ -43,6 +44,7 @@
     "@types/pg": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/sanitize-html": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@zappyo/config": "workspace:*",
     "@zappyo/game-sdk": "workspace:*",

@@ -45,4 +45,20 @@ describe('getHomepage', () => {
       revalidate: CACHE_LIFETIME_SECONDS.list,
     });
   });
+
+  it('skips and logs a section it cannot read, and keeps the others', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    answer({
+      data: [
+        { key: 'future', type: 'SPINNING_WHEEL', title: 'Spin' },
+        { key: 'intro', type: 'SEO_TEXT', title: 'About', bodyHtml: '<p>Hi</p>' },
+        { key: 'broken', type: 'NEW', title: 'New' },
+      ],
+    });
+    const sections = await getHomepage();
+    expect(sections.map((section) => section.key)).toEqual(['intro']);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0]?.[0]).toContain('"type":"SPINNING_WHEEL"');
+    warn.mockRestore();
+  });
 });

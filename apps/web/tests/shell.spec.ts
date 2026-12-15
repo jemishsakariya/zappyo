@@ -9,9 +9,13 @@ import { readSiteName } from './support/backend-state';
 
 const THEMES = ['dark', 'light'] as const;
 
-async function openHome(page: Page, theme?: (typeof THEMES)[number]): Promise<void> {
+/**
+ * Opens a page in the shell. The home page by default; the screenshots use the 404 page, whose content
+ * never changes (the home page shows whatever games exist; tests/home.spec.ts draws it).
+ */
+async function openHome(page: Page, theme?: (typeof THEMES)[number], path = '/'): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto(path);
   if (theme !== undefined) {
     await page.evaluate((name) => {
       document.documentElement.dataset.theme = name;
@@ -177,7 +181,7 @@ for (const theme of THEMES) {
   });
 
   test(`the shell looks as approved in the ${theme} theme`, async ({ page }) => {
-    await openHome(page, theme);
+    await openHome(page, theme, '/this-page-does-not-exist');
     await expect(page).toHaveScreenshot(`shell-${theme}.png`);
   });
 }

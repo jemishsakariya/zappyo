@@ -147,6 +147,10 @@ Rules:
   `<iframe>`, `<object>`, event attributes, inline styles or `javascript:` links survive. The allow-list is
   the shared one in `@zappyo/validation` (`rich-text-rules.ts`), which the API sanitiser and the admin
   viewer already use ([AD-0010](../adminpanel/decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md)).
+  Built in P3-FE-04: `components/rich-text.tsx` is a server component that cleans the text with
+  `lib/sanitize-rich-text.ts` (sanitize-html, `server-only`, the same settings as the API sanitiser: links
+  only to `http`/`https`, our pages or `mailto:`, images only from our assets host, external links get
+  `rel="noopener nofollow"`), so no sanitiser is sent to the browser.
 - `dangerouslySetInnerHTML` is allowed in exactly four files: `rich-text.tsx` (after sanitising),
   `json-ld.tsx` (see below), and `theme-script.tsx` and `sidebar-script.tsx` (fixed scripts that run before
   first paint; a `<script>`'s text cannot be passed as React children without breaking it). ESLint forbids

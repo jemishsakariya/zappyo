@@ -142,6 +142,23 @@ owner's prototype.
     `DEVELOPER_CTA` give their text. The API already leaves out sections with nothing to show
     ([BE-0017](../../backend/decisions/BE-0017-homepage-section-rules.md)). `pnpm db:seed` creates the
     prototype's layout.
+  - **Plan change (P3-FE-04, 2026-12-15):** no section streams on its own with `Suspense`: the API resolves
+    every section in one answer with a fixed number of queries (BE-0017), so there is nothing slower to wait
+    for; the page's loading state is the one the shell already has. The visitor's own sections
+    (`RECENTLY_PLAYED`, `FAVORITES`) are drawn by P3-FE-11 and P3-FE-10, and `AD_SLOT` by P3-FE-14; until
+    then the renderer draws nothing for them. The homepage service reads each section on its own, so a
+    section the website cannot read is skipped and logged (`logServerWarning`) and the rest still show. The
+    intro text and the developer block share one panel, as in the prototype, when they come one after the
+    other. The page's one `h1` is "{site name}: {tagline}", read by screen readers and search engines only
+    (the prototype has no visible title). The seed has no games, so the browser tests use a layout of their
+    own with the seed's section types (see [testing](../testing.md)); the shell screenshots moved to the
+    404 page, which never changes.
+  - **Built:** `features/home/components/homepage-sections.tsx` (`HomepageSections`: hero with up to 4 side
+    tiles, trending tiles with category chips, game strips for new, hand-picked, category and collection
+    sections with their "See all" links, recommended tiles, most played, popular categories, promotional
+    banner, intro and developer panel), `promo-banner.tsx`, `lib/homepage-blocks.ts`; `components/rich-text.tsx`
+    with `lib/sanitize-rich-text.ts` for the intro text; `services/homepage.service.ts` reads each section
+    on its own; `app/page.tsx` is the real homepage (indexable in production; title "{site name}: {tagline}").
 
 ### List pages
 
@@ -451,3 +468,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-01 done:** catalogue services (one per resource) with cache tags, count and date formatting, and the `page`/`sort` parser. |
 | 2026-12-15 | Note from P3-FE-02 on itself: the heart marker slot (filled by P3-FE-10), no hover preview until the API sends one, and the image variant loader (FE-0023). |
 | 2026-12-15 | **P3-FE-02 and P3-FE-03 done:** game tiles, cards, grids and the section components, with gallery screenshots drawn by CI. |
+| 2026-12-15 | P3-FE-04 built (ticked once CI draws its screenshots): the homepage renderer, `RichText` with a server-side sanitiser, the homepage service that skips a section it cannot read, and `tests/home.spec.ts`. The shell screenshots (P1-FE-11) now use the 404 page, because the home page's content changes. |

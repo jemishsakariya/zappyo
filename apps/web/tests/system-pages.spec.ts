@@ -49,11 +49,11 @@ test.describe('a page that fails', () => {
   });
 });
 
-test('outside production every page says noindex, and the title is the site name', async ({
+test('outside production every page says noindex, and the home title starts with the site name', async ({
   page,
 }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle(await readSiteName());
+  const title = await page.title();
+  expect(title.startsWith(`${await readSiteName()}: `)).toBe(true);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
-  await expect(page.getByText('Coming soon')).toBeVisible();
 });

@@ -7,6 +7,12 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 
 import { readSiteName, revalidateSecret, storeSiteName } from './support/backend-state';
 
+/** The home page's heading is "{site name}: {tagline}". */
+function startsWithName(name: string): RegExp {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escaped}:`);
+}
+
 function revalidate(
   request: APIRequestContext,
   body: unknown,
@@ -55,18 +61,18 @@ test.describe('cached settings', () => {
     try {
       expect((await revalidate(request, { tags: ['settings'] })).status()).toBe(200);
       await page.goto('/');
-      await expect(heading).toHaveText(originalName);
+      await expect(heading).toHaveText(startsWithName(originalName));
 
       await storeSiteName(changedName);
       await page.reload();
-      await expect(heading).toHaveText(originalName);
+      await expect(heading).toHaveText(startsWithName(originalName));
 
       const response = await revalidate(request, { tags: ['settings'] });
       expect(response.status()).toBe(200);
       expect(await response.json()).toEqual({ refreshed: ['settings'] });
 
       await page.reload();
-      await expect(heading).toHaveText(changedName);
+      await expect(heading).toHaveText(startsWithName(changedName));
     } finally {
       await storeSiteName(originalName);
       await revalidate(request, { tags: ['settings'] });

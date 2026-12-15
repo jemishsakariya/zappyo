@@ -7,3 +7,5 @@ export {
   type MostPlayedRowProps,
 } from './components/most-played-row';
 export { PlayPill } from './components/play-pill';
+export { HomepageSections, type HomepageSectionsProps } from './components/homepage-sections';
+export { PromoBanner, type PromoBannerProps } from './components/promo-banner';

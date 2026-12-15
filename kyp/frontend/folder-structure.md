@@ -52,8 +52,10 @@ apps/web/
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
-│   ├── home/                     Homepage sections and the section renderer; components: Hero, PlayPill,
-│   │                             ContinueCard, MostPlayedRow
+│   ├── home/                     Homepage sections and the section renderer; components: HomepageSections
+│   │                             (the renderer, P3-FE-04), PromoBanner, Hero, PlayPill, ContinueCard,
+│   │                             MostPlayedRow; lib: homepage-blocks.ts (the intro text and the developer
+│   │                             block share one panel; 1-based large tile positions to indexes)
 │   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination. components:
 │   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
 │   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker, SectionHeader,
@@ -83,7 +85,8 @@ apps/web/
 │   └── analytics/                Event client
 │
 ├── components/                   Small pieces shared by several features of this app only
-│   └── page-skeleton.tsx         GridSkeleton: the Suspense fallback for game grids (FE-0013)
+│   ├── page-skeleton.tsx         GridSkeleton: the Suspense fallback for game grids (FE-0013)
+│   └── rich-text.tsx             RichText: the one renderer of rich text, cleaned again on the server
 ├── hooks/                        Hooks shared by several features of this app only
 ├── services/                     The typed API client and one file per API resource
 │   ├── api-client.ts             The only place that calls fetch
@@ -107,6 +110,8 @@ apps/web/
 │   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
 │   ├── routes.ts                 Every URL of the site, as functions
+│   ├── sanitize-rich-text.ts     Server only: sanitize-html on the shared rules (what RichText renders)
+│   ├── server-log.ts             `logServerWarning`: one JSON line on the server's console
 │   └── security-headers.ts       The CSP builder, the nonce, and the headers that never change
 ├── styles/
 │   └── globals.css               Imports Tailwind and the tokens from packages/ui
@@ -114,10 +119,12 @@ apps/web/
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
 │   ├── game-page.spec.ts         The game page on the real website and API (P2-FE-13)
+│   ├── home.spec.ts              The homepage on a layout of its own (P3-FE-04)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
-│                                 game-state.ts creates and publishes a game
+│                                 game-state.ts creates and publishes a game; homepage-state.ts makes
+│                                 fixed home content, swaps the homepage layout and puts it back
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off

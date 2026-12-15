@@ -173,7 +173,12 @@ The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-u
   were replaced with CI's after exactly this). When a screenshot test fails in CI, the step "Print the drawn screenshots"
   writes every drawn image into the job log as base64 between `=== SCREENSHOT <path>` and `=== END
   SCREENSHOT`, so a new image can be taken from the log, looked at, and committed as the approved one.
-- Screenshots use seeded data and fixture thumbnails so they are stable. Animations are disabled.
+- Screenshots use seeded data and fixture thumbnails so they are stable. Animations are disabled. The
+  homepage shows whatever games exist, and other tests publish games while it is drawn, so
+  `tests/home.spec.ts` gives the homepage a layout of its own (hand-picked games with fixed titles,
+  `support/homepage-state.ts`), runs in Desktop Chromium only, one test at a time, draws the phone images
+  from a Pixel 7 context of its own, and puts the saved layout back. The shell screenshots use the 404 page,
+  whose content never changes.
 - A lint rule forbids raw colour values and default palette colours in app code, so token drift is caught
   before the screenshots.
 - At the end of Phase 3, the built home, category and game pages are compared by eye against the three
