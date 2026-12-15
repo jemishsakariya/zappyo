@@ -138,7 +138,10 @@ describe('OpenAPI documentation', () => {
   });
 
   it('serves no Swagger UI in production', async () => {
-    const { app } = await start({ NODE_ENV: 'production' });
+    const { app } = await start({
+      NODE_ENV: 'production',
+      API_WEBSITE_SECRET: 'production-website-secret-0123456789',
+    });
 
     const page = await app.inject({ url: '/docs' });
     const json = await app.inject({ url: '/docs/json' });

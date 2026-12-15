@@ -57,7 +57,10 @@ other `/v1/` route against `global-public`; a route adds its own bucket with `co
 When Redis cannot be reached, `admin-login`, `player-login`, `register`, `password-reset`, `contact`,
 `game-report`, `submission-create` and `email-resend` refuse the request (`503 SERVICE_UNAVAILABLE`); the
 others let it through. `global-admin` counts per session when the request carries the admin session cookie (the token is hashed
-before it reaches Redis) and per IP otherwise; route buckets such as `admin-login` count per IP.
+before it reaches Redis) and per IP otherwise; route buckets such as `admin-login` count per IP. The
+website server's own requests (its page renders), which carry the right `X-Website-Secret`
+(`API_WEBSITE_SECRET`), are not counted in any IP bucket: they all come from one address
+([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)).
 
 | Bucket | Applies to | Limit | Key |
 |---|---|---|---|

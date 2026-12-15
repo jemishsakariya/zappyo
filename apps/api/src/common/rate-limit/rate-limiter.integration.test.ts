@@ -133,6 +133,57 @@ describe('rate limits on routes', () => {
     await testApp.close();
   });
 
+  it('does not count the website server’s own requests per IP, and only with the right secret', async () => {
+    const websiteSecret = 'test-website-secret-0123456789abcdef';
+    const limits: RateLimitRules = {
+      ...SMALL_LIMITS,
+      'global-public': { limit: 1, windowSeconds: 60, failClosed: false },
+      search: { limit: 1, windowSeconds: 60, failClosed: false },
+    };
+    const testApp = await buildTestApp({
+      redis,
+      rateLimits: limits,
+      environment: { API_WEBSITE_SECRET: websiteSecret },
+    });
+    testApp.app.get('/v1/test/render', { config: { rateLimit: 'search' } }, () => ({ ok: true }));
+    const send = (remoteAddress: string, secret?: string) =>
+      testApp.app.inject({
+        url: '/v1/test/render',
+        remoteAddress,
+        headers: secret === undefined ? {} : { 'x-website-secret': secret },
+      });
+
+    const website = await Promise.all([1, 2, 3].map(() => send('192.0.2.30', websiteSecret)));
+    const wrongSecret = [
+      await send('192.0.2.31', 'w'.repeat(36)),
+      await send('192.0.2.31', 'w'.repeat(36)),
+    ];
+    const visitor = [await send('192.0.2.32'), await send('192.0.2.32')];
+
+    expect(website.map((response) => response.statusCode)).toEqual([200, 200, 200]);
+    expect(wrongSecret.map((response) => response.statusCode)).toEqual([200, 429]);
+    expect(visitor.map((response) => response.statusCode)).toEqual([200, 429]);
+    await testApp.close();
+  });
+
+  it('exempts nobody when no website secret is configured', async () => {
+    const limits: RateLimitRules = {
+      ...SMALL_LIMITS,
+      'global-public': { limit: 1, windowSeconds: 60, failClosed: false },
+    };
+    const testApp = await buildTestApp({ redis, rateLimits: limits });
+    testApp.app.get('/v1/test/render', () => ({ ok: true }));
+    const send = () =>
+      testApp.app.inject({
+        url: '/v1/test/render',
+        remoteAddress: '192.0.2.33',
+        headers: { 'x-website-secret': '' },
+      });
+
+    expect([(await send()).statusCode, (await send()).statusCode]).toEqual([200, 429]);
+    await testApp.close();
+  });
+
   it('applies the global bucket to /v1/ routes but not to health checks', async () => {
     const limits: RateLimitRules = {
       ...SMALL_LIMITS,

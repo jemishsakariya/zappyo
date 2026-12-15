@@ -119,6 +119,10 @@ The proxy does five jobs:
    ([BE-0010](./backend/decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)), and
    `WEB_INTERNAL_URL`, the website's address on the private network, with `REVALIDATE_SECRET` (the same value
    as on the website) to refresh the website's cache ([backend/caching.md](./backend/caching.md) section 7).
+   `API_WEBSITE_SECRET` is set on the API and the website with the same value (a random string of at least
+   32 characters, required by the API in production): the website's server sends it so the API does not
+   count every page render against the website's one address
+   ([BE-0025](./backend/decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)).
 
 The proxy is Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)). The header table above
 is covered by an automated test (`infrastructure/proxy/test/game-headers.integration.test.ts`, P2-PL-04,

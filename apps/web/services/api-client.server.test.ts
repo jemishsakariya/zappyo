@@ -11,7 +11,10 @@ import { apiRequest, isBrowser } from './api-client';
  */
 
 vi.mock('@/lib/config', () => ({
-  getConfig: () => ({ apiInternalUrl: 'http://api.internal:4000' }),
+  getConfig: () => ({
+    apiInternalUrl: 'http://api.internal:4000',
+    apiWebsiteSecret: 'website-secret-for-the-unit-tests-0123',
+  }),
 }));
 vi.mock('#api-base-url', () => import('./api-base-url.server'));
 
@@ -28,7 +31,9 @@ describe('the API base URL', () => {
 describe('apiRequest on the server', () => {
   it('uses the internal API URL and the data cache', async () => {
     expect(isBrowser()).toBe(false);
-    const fetchMock = vi.fn(() => Promise.resolve(Response.json({ data: { siteName: 'Zappyo' } })));
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(Response.json({ data: { siteName: 'Zappyo' } })),
+    );
     vi.stubGlobal('fetch', fetchMock);
     await apiRequest('/v1/settings', {
       schema: z.object({ data: z.object({ siteName: z.string() }) }),
@@ -41,6 +46,10 @@ describe('apiRequest on the server', () => {
         cache: 'force-cache',
         next: { tags: ['settings'], revalidate: 3600 },
       }),
+    );
+    const sent = fetchMock.mock.calls[0]?.[1];
+    expect(new Headers(sent?.headers).get('x-website-secret')).toBe(
+      'website-secret-for-the-unit-tests-0123',
     );
   });
 });

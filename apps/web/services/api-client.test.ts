@@ -117,6 +117,14 @@ describe('apiRequest in the browser', () => {
 });
 
 describe('buildRequest', () => {
+  it('sends the website server’s own headers on the server only', () => {
+    const secret = { 'x-website-secret': 's'.repeat(36) };
+    const onServer = new Headers(buildRequest({}, true, secret).headers);
+    const inBrowser = new Headers(buildRequest({}, false, secret).headers);
+    expect(onServer.get('x-website-secret')).toBe('s'.repeat(36));
+    expect(inBrowser.has('x-website-secret')).toBe(false);
+  });
+
   it.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
     'adds the CSRF and idempotency headers on %s',
     (method) => {

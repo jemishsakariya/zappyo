@@ -19,6 +19,7 @@ describe('parseWebConfig', () => {
       webOrigin: 'https://zappyo.games',
       apiInternalUrl: 'http://api:4000',
       revalidateSecret: 'x'.repeat(32),
+      apiWebsiteSecret: null,
       allowIndexing: false,
       galleryEnabled: false,
       trustedDomainsMaxAgeMs: 300_000,
@@ -32,6 +33,16 @@ describe('parseWebConfig', () => {
     expect(
       parseWebConfig({ ...VALID, WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '2' }).trustedDomainsMaxAgeMs,
     ).toBe(2_000);
+  });
+
+  it('reads the website secret: none when empty or unset, at least 32 characters', () => {
+    expect(parseWebConfig({ ...VALID, API_WEBSITE_SECRET: '' }).apiWebsiteSecret).toBeNull();
+    expect(parseWebConfig({ ...VALID, API_WEBSITE_SECRET: 'w'.repeat(32) }).apiWebsiteSecret).toBe(
+      'w'.repeat(32),
+    );
+    expect(() => parseWebConfig({ ...VALID, API_WEBSITE_SECRET: 'short' })).toThrow(
+      /API_WEBSITE_SECRET: must be at least 32 characters/,
+    );
   });
 
   it('keeps the port of a local game domain in the frame source', () => {

@@ -15,6 +15,7 @@ describe('GalleryPage', () => {
       webOrigin: 'https://zappyo.games',
       apiInternalUrl: 'http://api:4000',
       revalidateSecret: 'x'.repeat(32),
+      apiWebsiteSecret: null,
       allowIndexing: true,
       galleryEnabled: false,
       trustedDomainsMaxAgeMs: 300_000,

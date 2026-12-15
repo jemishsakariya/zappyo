@@ -7,6 +7,11 @@
 /** The base the browser uses: same origin, sent to the API by the proxy (decision 0008). */
 export const BROWSER_API_BASE_URL = '/api';
 
+/** The browser sends no server headers: it never knows the website's secret. */
+export function serverOnlyHeaders(): Readonly<Record<string, string>> {
+  return {};
+}
+
 /**
  * `/api` in the browser. A client component calls the API from an effect or an event, never while it is
  * rendered on the server, so there is no server address here.

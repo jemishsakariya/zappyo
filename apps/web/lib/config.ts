@@ -20,6 +20,15 @@ const EnvironmentSchema = z.object({
   API_INTERNAL_URL: z.url(),
   /** Shared with the worker: the header `/internal/revalidate` requires. */
   REVALIDATE_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /**
+   * Shared with the API: sent with the server's own requests, which the API then does not count per IP
+   * (backend BE-0025). Optional here; the API requires it in production.
+   */
+  API_WEBSITE_SECRET: z
+    .string()
+    .min(32, 'must be at least 32 characters')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   /** Only production sets this to `true`; every other environment tells search engines `noindex`. */
   WEB_ALLOW_INDEXING: BooleanText,
   /** Turns on the component gallery at /internal/gallery. Development and browser tests only. */
@@ -43,6 +52,8 @@ export interface WebConfig {
   readonly webOrigin: string;
   readonly apiInternalUrl: string;
   readonly revalidateSecret: string;
+  /** Sent as `X-Website-Secret` with the server's API requests; `null` sends nothing. */
+  readonly apiWebsiteSecret: string | null;
   readonly allowIndexing: boolean;
   readonly galleryEnabled: boolean;
   /** How long the trusted external domains are cached, in milliseconds. */
@@ -79,6 +90,7 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     webOrigin: env.WEB_ORIGIN.replace(/\/$/, ''),
     apiInternalUrl: env.API_INTERNAL_URL.replace(/\/$/, ''),
     revalidateSecret: env.REVALIDATE_SECRET,
+    apiWebsiteSecret: env.API_WEBSITE_SECRET ?? null,
     allowIndexing: env.WEB_ALLOW_INDEXING,
     galleryEnabled: env.WEB_ENABLE_GALLERY,
     trustedDomainsMaxAgeMs: env.WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS * 1000,

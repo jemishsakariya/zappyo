@@ -570,6 +570,29 @@ carry the fields the website needs, so nothing changes for the frontend later.
   - **Tests (passed):** `games.public.integration.test.ts` (50 in the file): the four lookup tests above
     and the lookup in the query-count test (one slug and six slugs use the same number of queries).
 
+- [x] **P3-BE-16 — The website server's own requests are not rate limited per IP** *(added 2026-12-15)*
+  - **Do:** Stop the website's server, which makes every page render from one address, from using up the
+    `global-public` (and `search`) budget meant for one client.
+  - **Where:** `apps/api/src/common/rate-limit/rate-limit-hook.ts`, `common/http/internal-caller.ts`,
+    `config/config.ts`; the website's `lib/config.ts`, `services/api-base-url.server.ts` and `api-client.ts`;
+    `.env.example`.
+  - **Depends on:** P1-BE-07 (rate limits), P1-FE-05 (the API client).
+  - **Done when:** the website's server requests are never refused for its address, a browser's still are,
+    and the secret never reaches a browser bundle.
+  - **Tests:** integration — with the right secret three requests pass a bucket of one; a wrong secret and no
+    secret are counted; with no secret configured the header is ignored. Unit — the API config (optional,
+    empty is none, 32 characters, required in production); the website config; the API client sends the
+    header on the server only.
+  - **Built (2026-12-15):** `X-Website-Secret` from `API_WEBSITE_SECRET`, compared in constant time
+    (`isWebsiteServer`); a matching request skips every IP bucket and gains nothing else
+    ([BE-0025](../decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)). The website
+    adds it in `buildRequest` on the server only, from `serverOnlyHeaders()` in the `server-only` file; the
+    browser file's version returns nothing.
+  - **Tests (passed):** `rate-limiter.integration.test.ts` (8, 2 new); a fault check (the exemption turned
+    off) failed the new test. `config.test.ts` (20: required in production with the https rule in one
+    error; optional elsewhere). Website: `config.test.ts`, `api-client.test.ts` and
+    `api-client.server.test.ts` (330 website unit tests pass).
+
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -625,3 +648,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-13 built: saved progress for games with the `PROGRESS` capability, a confirmed email needed, size from the setting `progressMaxBytes` ([BE-0023](../decisions/BE-0023-saved-progress-rules.md)). |
 | 2026-12-15 | P3-BE-14 built: account name and preferences, and deletion with the password that removes every row and lowers the counters ([BE-0024](../decisions/BE-0024-player-account-settings-and-deletion.md)). All backend steps are built; the definition of done waits for CI. |
 | 2026-12-15 | P3-BE-15 added and built for the website's device favorites and recently played: `POST /v1/games/lookup` turns up to 500 slugs into public game tiles, in the order given, never cached. |
+| 2026-12-15 | P3-BE-16 added and built: the website server's own requests carry `X-Website-Secret` and are not counted per IP ([BE-0025](../decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)); the website's browser tests had hit `429`. |

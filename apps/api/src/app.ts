@@ -136,7 +136,10 @@ export async function buildApp({
   await app.register(fastifyCookie);
   const adminCookie = adminSessionCookie(config.cookies.adminSecure);
   const rateLimiter = createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger });
-  registerRateLimits(app, rateLimiter, { adminCookieName: adminCookie.name });
+  registerRateLimits(app, rateLimiter, {
+    adminCookieName: adminCookie.name,
+    websiteSecret: config.website.secret,
+  });
   await registerOpenApi(app, { serveUi: config.docs.enabled });
 
   // Connects to Redis only when the first job is added, so building the app stays cheap.

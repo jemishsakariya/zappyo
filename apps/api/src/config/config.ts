@@ -84,6 +84,11 @@ const EnvironmentSchema = z.object({
   WEB_ORIGIN: origin,
   ADMIN_ORIGIN: origin,
   API_INTERNAL_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
+  API_WEBSITE_SECRET: z
+    .string()
+    .min(32, 'must be at least 32 characters')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   ENCRYPTION_KEY: encryptionKeyHex,
   ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ENCRYPTION_KEYS_PREVIOUS: previousEncryptionKeys,
@@ -114,6 +119,12 @@ export interface Config {
   readonly cookies: { readonly adminSecure: boolean; readonly webSecure: boolean };
   /** The secret the reverse proxy sends with its checks (`/internal/*`, infrastructure/proxy/README.md). */
   readonly internal: { readonly secret: string };
+  /**
+   * The secret the website's server sends with its own requests (`X-Website-Secret`): they are not
+   * counted per IP, since every page render comes from the website's one address (BE-0025). `null`: no
+   * request is exempt (development and tests without it).
+   */
+  readonly website: { readonly secret: string | null };
   /** Keys for secrets stored in the database (kyp/backend/security.md section 5), as hex. */
   readonly encryption: {
     readonly current: { readonly version: number; readonly keyHex: string };
@@ -164,10 +175,16 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
   const httpOrigins = (['WEB_ORIGIN', 'ADMIN_ORIGIN'] as const).filter((name) =>
     env[name].startsWith('http:'),
   );
-  if (isProduction && httpOrigins.length > 0) {
-    throw new ConfigError(
-      httpOrigins.map((variable) => ({ variable, message: 'must use https in production' })),
-    );
+  const productionProblems = isProduction
+    ? [
+        ...httpOrigins.map((variable) => ({ variable, message: 'must use https in production' })),
+        ...(env.API_WEBSITE_SECRET === undefined
+          ? [{ variable: 'API_WEBSITE_SECRET', message: 'is required in production' }]
+          : []),
+      ]
+    : [];
+  if (productionProblems.length > 0) {
+    throw new ConfigError(productionProblems);
   }
 
   return deepFreeze({
@@ -184,6 +201,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       webSecure: env.WEB_ORIGIN.startsWith('https:'),
     },
     internal: { secret: env.API_INTERNAL_SECRET },
+    website: { secret: env.API_WEBSITE_SECRET ?? null },
     encryption: {
       current: { version: env.ENCRYPTION_KEY_VERSION, keyHex: env.ENCRYPTION_KEY },
       previous: env.ENCRYPTION_KEYS_PREVIOUS,

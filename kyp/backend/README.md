@@ -29,7 +29,9 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > ([BE-0021](./decisions/BE-0021-player-library-rules.md)); P3-BE-12 ratings and the anonymous voter
 > ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)); P3-BE-13 saved progress
 > ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)); P3-BE-14 account settings and deletion
-> ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)) (2026-12-15). Every Phase 3
+> ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)); P3-BE-15 game tiles for a list of
+> slugs (`POST /v1/games/lookup`); P3-BE-16 the website server's requests outside the per-IP rate limits
+> ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)) (2026-12-15). Every Phase 3
 > backend step is built; the phase closes with CI green and the platform steps.
 
 ## What the backend is

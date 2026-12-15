@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 import type { CacheTag } from '@/lib/cache-tags';
 
-import { apiBaseUrl } from '#api-base-url';
+import { apiBaseUrl, serverOnlyHeaders } from '#api-base-url';
 
 import { ApiContractError, ApiNetworkError, apiErrorFromResponse } from './api-errors';
 
@@ -77,13 +77,22 @@ export function buildApiUrl(
   return `${baseUrl}${path}${queryString === '' ? '' : `?${queryString}`}`;
 }
 
-/** Builds the `fetch` options. Pure, so the header and cache rules can be tested alone. */
+/**
+ * Builds the `fetch` options. Pure, so the header and cache rules can be tested alone. `serverHeaders` are
+ * the website server's own (`X-Website-Secret`, backend BE-0025), sent only on the server.
+ */
 export function buildRequest(
   options: Omit<ApiRequestOptions<z.ZodType>, 'schema' | 'query' | 'baseUrl'>,
   onServer: boolean,
+  serverHeaders: Readonly<Record<string, string>> = {},
 ): BuiltRequest {
   const method = options.method ?? 'GET';
   const headers = new Headers({ accept: 'application/json' });
+  if (onServer) {
+    for (const [name, value] of Object.entries(serverHeaders)) {
+      headers.set(name, value);
+    }
+  }
   if (options.body !== undefined) {
     headers.set('content-type', 'application/json');
   }
@@ -144,7 +153,10 @@ export async function apiRequest<Schema extends z.ZodType>(
 
   let response: Response;
   try {
-    response = await fetch(url, buildRequest(options, onServer));
+    response = await fetch(
+      url,
+      buildRequest(options, onServer, onServer ? serverOnlyHeaders() : undefined),
+    );
   } catch (error) {
     throw new ApiNetworkError(path, { cause: error });
   }

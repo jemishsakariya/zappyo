@@ -40,6 +40,7 @@ describe('parseConfig', () => {
       ADMIN_ORIGIN: 'https://admin.zappyo.games',
       ENCRYPTION_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       API_INTERNAL_SECRET: 'production-internal-secret-0123456789',
+      API_WEBSITE_SECRET: 'production-website-secret-0123456789',
       ENCRYPTION_KEY_VERSION: '3',
       ENCRYPTION_KEYS_PREVIOUS:
         '2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
@@ -60,6 +61,7 @@ describe('parseConfig', () => {
       redis: { url: 'rediss://cache:6380' },
       sites: { webOrigin: 'https://zappyo.games', adminOrigin: 'https://admin.zappyo.games' },
       internal: { secret: 'production-internal-secret-0123456789' },
+      website: { secret: 'production-website-secret-0123456789' },
       cookies: { adminSecure: true, webSecure: true },
       encryption: {
         current: {
@@ -124,9 +126,21 @@ describe('parseConfig', () => {
     expect(parseConfig(REQUIRED).cookies).toEqual({ adminSecure: false, webSecure: false });
   });
 
-  it('refuses http origins in production', () => {
+  it('refuses http origins and a missing website secret in production', () => {
     expect(() => parseConfig({ ...REQUIRED, NODE_ENV: 'production' })).toThrow(
-      /WEB_ORIGIN: must use https in production[\s\S]*ADMIN_ORIGIN/,
+      /WEB_ORIGIN: must use https in production[\s\S]*ADMIN_ORIGIN[\s\S]*API_WEBSITE_SECRET: is required in production/,
+    );
+  });
+
+  it('reads the website secret: optional outside production, empty is none, at least 32 characters', () => {
+    expect(parseConfig(REQUIRED).website).toEqual({ secret: null });
+    expect(parseConfig({ ...REQUIRED, API_WEBSITE_SECRET: '' }).website).toEqual({ secret: null });
+    expect(
+      parseConfig({ ...REQUIRED, API_WEBSITE_SECRET: 'local-website-secret-0123456789abcdef' })
+        .website,
+    ).toEqual({ secret: 'local-website-secret-0123456789abcdef' });
+    expect(() => parseConfig({ ...REQUIRED, API_WEBSITE_SECRET: 'short' })).toThrow(
+      /API_WEBSITE_SECRET: must be at least 32 characters/,
     );
   });
 
