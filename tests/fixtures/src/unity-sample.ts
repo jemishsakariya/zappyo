@@ -228,6 +228,24 @@ function buildSample(target: string): void {
   renameSync(`${target}.tmp`, target);
 }
 
+/**
+ * Short network trouble (CI once could not reach deml.io for two minutes) is retried; each attempt has a
+ * limit, as the download blocks the test that asked for the sample until it ends.
+ */
+const CURL_RETRY_OPTIONS = [
+  '--connect-timeout',
+  '20',
+  '--max-time',
+  '60',
+  '--retry',
+  '3',
+  '--retry-delay',
+  '5',
+  '--retry-all-errors',
+];
+
 function download(url: string): Buffer {
-  return execFileSync('curl', ['-sSLf', '-A', USER_AGENT, url], { maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync('curl', ['-sSLf', ...CURL_RETRY_OPTIONS, '-A', USER_AGENT, url], {
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }

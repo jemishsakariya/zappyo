@@ -15,7 +15,9 @@ The Unity WebGL sample has no folder here: nothing of it is committed. `src/unit
 [JohannesDeml/UnityWebGL-LoadingTest](https://github.com/JohannesDeml/UnityWebGL-LoadingTest) (MIT,
 © 2022 Johannes Deml): a Unity 6 (`6000.0.74f1`) WebGL 2 build with Brotli compression, made by that
 project's CI and published at `deml.io/experiments/unity-webgl/6000.0.74f1-webgl2/`. Each of its 8 files is
-checked against a pinned SHA-256 and the ZIP is kept in the git-ignored `generated/unity/`. The Unity
+checked against a pinned SHA-256 and the ZIP is kept in the git-ignored `generated/unity/`. Each download
+waits at most 20 seconds to connect and 60 seconds in all, and is tried up to four times, so a short
+outage of deml.io does not fail a test run. The Unity
 runtime in it is Unity's; it is used here only to test that our pipeline and player run a real Unity
 build. The project publishes it with Brotli only, so `unitySamplePath('gzip')` and
 `unitySamplePath('uncompressed')` re-pack it: its three `.br` files decompressed (checked against pinned
