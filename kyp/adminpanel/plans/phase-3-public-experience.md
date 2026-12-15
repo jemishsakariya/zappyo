@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-AD-01 to P3-AD-06 and P3-AD-08 done; P3-AD-07 built |
+| **Status** | In progress — P3-AD-01 to P3-AD-06, P3-AD-08 and P3-AD-10 done; P3-AD-07 built; P3-AD-09 left |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
 | **Last updated** | 2026-12-15 |
@@ -244,7 +244,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### Settings
 
-- [ ] **P3-AD-10 — Player settings: registration and ratings**
+- [x] **P3-AD-10 — Player settings: registration and ratings**
   - **Do:** A settings screen for the two Phase 3 groups, built like the games settings screen (P2-AD-26):
     `registration` (`isOpen`: "Visitors can create accounts") and `player` (`ratingMinimumVotes`: "Show a
     game's rating from this many votes", 0–10,000; `progressMaxBytes`: "Largest saved game progress, in bytes",
@@ -259,6 +259,16 @@ and manual ordering — so nothing on the homepage is hardcoded.
   - **Added (P3-BE-12, 2026-12-15):** no step covered these groups; the settings engine already serves them
     (`GET`/`PUT /v1/admin/settings/{group}`), so this is the screen only
     ([BE-0022](../../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
+  - **Built:** `PlayerSettingsScreen` at `/system/settings/players` ("Players" in `SettingsNav`), with
+    `RegistrationForm` (a switch) and `PlayerForm` (two numbers); `lib/player-settings.ts` (the group and form
+    schemas, `settingsBody`, `withFormFieldNames`, which turns the API's `values.<field>` paths into the form's
+    names so a `400` lands on its field: the Games form uses it too); the group calls and hooks in
+    `settings.api.ts` and `settings.queries.ts`. Each group loads and fails on its own. The public site
+    following the rating minimum is checked by P3-AD-09.
+  - **Tests (passed):** `player-settings-screen.test.tsx` (6: both groups load under Players; each group
+    saved whole with its `updatedAt`; limits checked before sending; a `400` on its field; the stale dialog on
+    `409`; one group failing leaves the other), `player-settings.test.ts` (2), `players/page.test.tsx` (gated
+    by `settings.manage`). Settings folder: 21 pass.
 
 ### End-to-end
 
@@ -318,3 +328,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | **P3-AD-04 and P3-AD-05 done.** The collections list and editor, `PickedGameRow` shared with the homepage dialog. |
 | 2026-12-15 | **P3-AD-06 done.** Featuring is a `games.edit` change for published games ([AD-0012](../decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); the Featured filter came with P3-BE-17. |
 | 2026-12-15 | **P3-AD-08 done:** `publicSite` and `ViewOnSiteLink`, and the website note on public-facing saves. P3-AD-07 built (the note); ticked with P3-AD-09. |
+| 2026-12-15 | **P3-AD-10 done:** the Players settings section (registration, rating minimum, saved-progress limit). |

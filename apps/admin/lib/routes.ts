@@ -15,7 +15,7 @@ export type GameEditorTab =
   'basic' | 'media' | 'configuration' | 'content' | 'publication' | 'builds';
 
 /** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
-export type SettingsGroup = 'games';
+export type SettingsGroup = 'games' | 'players';
 
 /**
  * The public website's address of an item, for "View on site" (P3-AD-08). `origin` is the website's

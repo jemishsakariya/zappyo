@@ -14,6 +14,10 @@ import { GamesSettingsScreen } from './games-settings-screen';
 const api = vi.hoisted(() => ({
   getGamesSettings: vi.fn<() => Promise<GamesSettingsGroup>>(),
   saveGamesSettings: vi.fn<(body: SaveSettingsBody) => Promise<GamesSettingsGroup>>(),
+  getRegistrationSettings: vi.fn(),
+  saveRegistrationSettings: vi.fn(),
+  getPlayerSettings: vi.fn(),
+  savePlayerSettings: vi.fn(),
 }));
 vi.mock('../api/settings.api', () => api);
 

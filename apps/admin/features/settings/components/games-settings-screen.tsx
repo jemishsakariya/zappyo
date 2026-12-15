@@ -22,10 +22,12 @@ import {
   type GamesSettingsGroup,
   type GamesSettingsValues,
 } from '../lib/games-settings';
+import { withFormFieldNames } from '../lib/player-settings';
 
 /** The settings groups built so far, in the order of the sub-navigation (P7-AD-07 adds the others). */
 const SETTINGS_SECTIONS: readonly { group: SettingsGroup; label: string }[] = [
   { group: 'games', label: 'Games' },
+  { group: 'players', label: 'Players' },
 ];
 
 /** The settings sub-navigation: one link per group, the open one marked. */
@@ -78,7 +80,11 @@ function GamesSettingsForm({ loaded }: { loaded: GamesSettingsGroup }): JSX.Elem
       savedMessage="Games settings saved"
       fieldLabels={FIELD_LABELS}
       onSave={async (values) => {
-        const saved = await save.mutateAsync(gamesSettingsBody(values, updatedAt));
+        const saved = await save
+          .mutateAsync(gamesSettingsBody(values, updatedAt))
+          .catch((error: unknown) => {
+            throw withFormFieldNames(error);
+          });
         setUpdatedAt(saved.updatedAt);
         return gamesSettingsValuesOf(saved.values);
       }}

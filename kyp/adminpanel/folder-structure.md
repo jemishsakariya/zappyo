@@ -85,7 +85,8 @@ apps/admin/
 │   ├── game-reports/
 │   ├── admin-users/                Admin accounts; roles/ inside it has the same file set for roles
 │   ├── audit-logs/
-│   ├── settings/
+│   ├── settings/                   The settings sections: Games (P2-AD-26) and Players (P3-AD-10,
+│   │                               lib/player-settings.ts), one form per group
 │   ├── jobs/
 │   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
