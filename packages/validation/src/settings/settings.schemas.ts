@@ -3,10 +3,16 @@
  * stores a group as one row of `site_settings`. To add a group: add its schema and defaults here, add it
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
- * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`. File settings
+ * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`; Phase 3 adds
+ * `registration` and `player`. File settings
  * hold storage keys, never URLs: the API turns them into URLs when it answers.
  */
 import { z } from 'zod';
+
+import {
+  PROGRESS_MAX_BYTES,
+  PROGRESS_MIN_LIMIT_BYTES,
+} from '../player-library/progress.schemas.js';
 
 /** A key in the media bucket (`media/…`), as `@zappyo/storage` builds them. Never a URL. */
 export const MediaKeySchema = z
@@ -152,10 +158,12 @@ export const RegistrationSettingsSchema = z.strictObject({
 
 /**
  * Player features (decision BE-0022): a game's rating is shown only once it has at least
- * `ratingMinimumVotes` votes (`0` shows it from the first vote).
+ * `ratingMinimumVotes` votes (`0` shows it from the first vote). Saved progress (decision BE-0023): one
+ * save may be at most `progressMaxBytes` bytes of JSON text, never more than the Game SDK's limit.
  */
 export const PlayerSettingsSchema = z.strictObject({
   ratingMinimumVotes: z.number().int().min(0).max(10_000),
+  progressMaxBytes: z.number().int().min(PROGRESS_MIN_LIMIT_BYTES).max(PROGRESS_MAX_BYTES),
 });
 
 export const SETTINGS_GROUPS = {
@@ -240,7 +248,7 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
   // Admins add the domains of the sites whose games they may embed (game-pipeline.md section 12).
   games: { trustedExternalDomains: [], keptInactiveBuilds: 5, inactiveBuildMinAgeDays: 7 },
   registration: { isOpen: false },
-  player: { ratingMinimumVotes: 10 },
+  player: { ratingMinimumVotes: 10, progressMaxBytes: PROGRESS_MAX_BYTES },
 };
 
 /**

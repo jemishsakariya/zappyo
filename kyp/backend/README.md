@@ -27,7 +27,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > public reads ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-09 player accounts
 > ([BE-0020](./decisions/BE-0020-player-account-rules.md)); P3-BE-10 and P3-BE-11 favorites and recently played
 > ([BE-0021](./decisions/BE-0021-player-library-rules.md)); P3-BE-12 ratings and the anonymous voter
-> ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)) (2026-12-15).
+> ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)); P3-BE-13 saved progress
+> ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)) (2026-12-15).
 
 ## What the backend is
 

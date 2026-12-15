@@ -155,7 +155,8 @@ and manual ordering — so nothing on the homepage is hardcoded.
 - [ ] **P3-AD-10 — Player settings: registration and ratings**
   - **Do:** A settings screen for the two Phase 3 groups, built like the games settings screen (P2-AD-26):
     `registration` (`isOpen`: "Visitors can create accounts") and `player` (`ratingMinimumVotes`: "Show a
-    game's rating from this many votes", 0–10,000). Each form sends its whole group with the `updatedAt` it
+    game's rating from this many votes", 0–10,000; `progressMaxBytes`: "Largest saved game progress, in bytes",
+    1,024–16,384, from P3-BE-13). Each form sends its whole group with the `updatedAt` it
     read; a stale save shows the usual "changed by someone else" message.
   - **Where:** `app/(panel)/system/settings/players/page.tsx`, `features/settings/components/`.
   - **Depends on:** P3-BE-09 and P3-BE-12 (the two groups).
@@ -219,3 +220,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | Notes from P3-BE-05 on P3-AD-04 and P3-AD-05: the collection routes, the stale and slug errors, `isVisibleToPlayers`, games in the bin, and the media picker open to `collections.manage`. |
 | 2026-12-15 | Notes from P3-BE-06 on P3-AD-02 and P3-AD-03: the homepage routes, `section-types`, the shared settings schemas and the hand-picked list rules. |
 | 2026-12-15 | Step P3-AD-10 added (P3-BE-12): the player settings screen for the `registration` and `player` groups. |
+| 2026-12-15 | P3-AD-10 also shows `progressMaxBytes` (P3-BE-13, [BE-0023](../../backend/decisions/BE-0023-saved-progress-rules.md)). |

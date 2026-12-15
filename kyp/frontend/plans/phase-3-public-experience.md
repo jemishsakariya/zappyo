@@ -324,6 +324,11 @@ owner's prototype.
     `REFUSED_ANSWERS` in `messaging/host-messenger.ts`). Routing them to the API means giving the controller
     a request handler that uses `messenger.answer`, in `packages/game-adapters` (with its 95% coverage floor),
     not only in `apps/web/features/player/`.
+  - **Plan change (P3-BE-13, 2026-12-15):** the routes are `GET` and `PUT /v1/me/progress/{slug}`, for a
+    logged-in player with a confirmed email; `PUT { data }` answers `{ data, savedAt }`, `null` clears the
+    save. Answer `progress_load` with `data` (or `null`) and `progress_saved` with `ok: true` only after a
+    `200`; `401`, `403 EMAIL_NOT_VERIFIED`, `413` and `422 PROGRESS_NOT_SUPPORTED` answer the refusal
+    ([BE-0023](../../backend/decisions/BE-0023-saved-progress-rules.md)).
 
 ### Polish
 
@@ -402,3 +407,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-09 on P3-FE-15: the player auth API, the three pages the emails link to, and `registrationOpen` in the public settings. |
 | 2026-12-15 | Notes from P3-BE-10 and P3-BE-11 on P3-FE-10 and P3-FE-11: favorites and plays by slug, and the account routes. |
 | 2026-12-15 | Notes from P3-BE-12 on P3-FE-02 and P3-FE-13: `rating` on tiles and the game page, and the rating routes. |
+| 2026-12-15 | Note from P3-BE-13 on P3-FE-16: the saved progress routes and how the player answers the game. |

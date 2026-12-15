@@ -47,7 +47,7 @@ describe('the rating contracts (decision BE-0022)', () => {
   });
 
   it('keeps the minimum in the player settings group, ten votes by default', () => {
-    expect(SETTINGS_DEFAULTS.player).toEqual({ ratingMinimumVotes: 10 });
+    expect(SETTINGS_DEFAULTS.player.ratingMinimumVotes).toBe(10);
     expect(PlayerSettingsSchema.safeParse({ ratingMinimumVotes: -1 }).success).toBe(false);
     expect(PlayerSettingsSchema.safeParse({ ratingMinimumVotes: 1.5 }).success).toBe(false);
   });

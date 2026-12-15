@@ -497,7 +497,7 @@ carry the fields the website needs, so nothing changes for the frontend later.
     (the summary and the minimum), `voter-hash.test.ts`, `cached-reads.test.ts`, `cache-tag-rules.test.ts`;
     validation `ratings.schemas.test.ts` (5).
 
-- [ ] **P3-BE-13 — Saved progress**
+- [x] **P3-BE-13 — Saved progress**
   - **Do:** Load and save endpoints for SDK-capable games only, with a size limit per save (setting).
   - **Where:** `apps/api/src/modules/player-library/progress.*`.
   - **Depends on:** P3-BE-09.
@@ -508,6 +508,20 @@ carry the fields the website needs, so nothing changes for the frontend later.
     `packages/validation/src/games/runtime-config.schemas.ts`; the player refuses `progress_save` and
     `progress_load` today (`REFUSED_ANSWERS` in `packages/game-adapters/src/messaging/host-messenger.ts`),
     with a rate limit of 6 saves a minute (`rate-limiter.ts`). Keep the API's limits in step with it.
+  - **Built (2026-12-15):** `GET`/`PUT /v1/me/progress/{slug}` in `progress.repository.ts`,
+    `progress.service.ts` and `progress.routes.ts`; contracts in
+    `packages/validation/src/player-library/progress.schemas.ts` (`PROGRESS_MAX_BYTES` 16 KB,
+    `progressSizeOf`); the setting `progressMaxBytes` in group `player` (1,024–16,384, default 16,384); error
+    code `PROGRESS_NOT_SUPPORTED`. A confirmed email is needed, as BE-0020 set for saved progress; `null`
+    clears the save; no extra rate bucket (decision
+    [BE-0023](../decisions/BE-0023-saved-progress-rules.md)).
+  - **Tests (passed):** `progress.integration.test.ts` (7): one save per player and game, the last winning,
+    `size_bytes` kept; `null` clears it; `422 PROGRESS_NOT_SUPPORTED` without the capability, `404` for a
+    hidden or unknown game; `413` past the SDK limit and past a lowered setting, the last save kept; another
+    player reads nothing and a visitor gets `401`; `403 EMAIL_NOT_VERIFIED`; `400` for broken JSON and a
+    body without `data`. A fault check (capability and size checks loosened) failed 2 of them. Unit:
+    validation `progress.schemas.test.ts` (5), `ratings.schemas.test.ts`; game-adapters
+    `progress-limits.test.ts` (the API's limit equals the SDK's `MAX_PROGRESS_BYTES`).
 
 - [ ] **P3-BE-14 — Account settings and deletion**
   - **Do:** Update display name and preferences; delete account with its favorites, history, progress and
@@ -569,3 +583,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-09 built: player accounts ([BE-0020](../decisions/BE-0020-player-account-rules.md): one answer for every email, unconfirmed accounts may log in, `config.player` on each route with startup checks, player CSRF; resend and log-out-everywhere routes added). |
 | 2026-12-15 | P3-BE-10 and P3-BE-11 built: favorites and recently played ([BE-0021](../decisions/BE-0021-player-library-rules.md): games by slug, only public games, favorites need a confirmed email, counters in the same SQL statement, 1,000 favorites, 50 recent games). |
 | 2026-12-15 | P3-BE-12 built: ratings with the anonymous voter cookie, the merge after login and the settings group `player` ([BE-0022](../decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Admin step P3-AD-10 added for the group's screen. |
+| 2026-12-15 | P3-BE-13 built: saved progress for games with the `PROGRESS` capability, a confirmed email needed, size from the setting `progressMaxBytes` ([BE-0023](../decisions/BE-0023-saved-progress-rules.md)). |

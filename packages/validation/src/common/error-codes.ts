@@ -58,6 +58,8 @@ export const ERROR_CODES = [
   'EXTERNAL_URL_INVALID',
   /** The player already keeps the most favorites allowed (`FAVORITES_MAX`). */
   'FAVORITES_LIMIT',
+  /** The game does not have the `PROGRESS` capability, so it cannot save progress (decision BE-0023). */
+  'PROGRESS_NOT_SUPPORTED',
   // 429
   'RATE_LIMITED',
   // 500

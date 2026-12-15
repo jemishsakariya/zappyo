@@ -329,7 +329,7 @@ offered as one script file, and as the workspace package `@zappyo/game-sdk` (not
 | `GameSDK.fatalError(message)` | The game cannot go on; the player shows its error screen. The text is only logged, never shown, and is cut to 500 characters. | — |
 | `GameSDK.requestAd("interstitial")` | Asks for an ad at a natural break. Returns a promise that resolves when the game may continue, with a result: `shown`, `skipped`, `unavailable`. **It always resolves**, also when no ad can be shown. | `ADS_INTERSTITIAL` |
 | `GameSDK.requestAd("rewarded")` | Asks for a rewarded ad. Resolves with `rewarded: true` only when the provider confirms the reward. | `ADS_REWARDED` |
-| `GameSDK.saveProgress(data)` | Saves a small JSON value for this visitor and game. | `PROGRESS` |
+| `GameSDK.saveProgress(data)` | Saves a small JSON value for this game, for a logged-in player with a confirmed email ([BE-0023](../backend/decisions/BE-0023-saved-progress-rules.md)); refused for visitors. | `PROGRESS` |
 | `GameSDK.loadProgress()` | Returns the saved value, or `null`. | `PROGRESS` |
 
 The host can also send to the game: `pause` and `resume` (for example around an ad, or when the tab is

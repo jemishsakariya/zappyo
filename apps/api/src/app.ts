@@ -9,6 +9,7 @@ import { createStorage, type Storage } from '@zappyo/storage';
 import {
   GamesSettingsSchema,
   PlayerSettingsSchema,
+  type PlayerSettings,
   queuePrefixOf,
   RegistrationSettingsSchema,
   UploadsSettingsSchema,
@@ -170,15 +171,14 @@ export async function buildApp({
     clearCachedReads: (tags) => cache.invalidateGroups(cachedReadGroupsFor(tags)),
   });
   // `settings` is created below. The `player` group is read on every game list, so it is kept in Redis.
-  const readRatingMinimum = async (): Promise<number> => {
+  const readPlayerSettings = async (): Promise<PlayerSettings> => {
     const { name, group, ttlSeconds } = CACHED_READS.playerSettings;
-    const player = await cache.getOrLoad(
-      name,
-      { ttlSeconds, group, schema: PlayerSettingsSchema },
-      async () => PlayerSettingsSchema.parse((await settings.getGroup('player')).values),
+    return cache.getOrLoad(name, { ttlSeconds, group, schema: PlayerSettingsSchema }, async () =>
+      PlayerSettingsSchema.parse((await settings.getGroup('player')).values),
     );
-    return player.ratingMinimumVotes;
   };
+  const readRatingMinimum = async (): Promise<number> =>
+    (await readPlayerSettings()).ratingMinimumVotes;
   const audit = createAuditLog({ database, hashIp });
   const sanitizeHtml = createHtmlSanitizer({
     webOrigin: config.sites.webOrigin,
@@ -276,6 +276,7 @@ export async function buildApp({
     publicGames: games.publicGames,
     clock,
     readRatingMinimum,
+    readProgressLimit: async () => (await readPlayerSettings()).progressMaxBytes,
     voterCookie: ratingVoterCookie(config.cookies.webSecure),
     hashVoter: createVoterHasher(config.encryption.current.keyHex),
   });

@@ -34,6 +34,7 @@ Decisions that affect only the backend (`apps/api`, `apps/worker`, `packages/dat
 | [BE-0020](./BE-0020-player-account-rules.md) | Player accounts: one answer for every email at register, login and forgot; unconfirmed accounts may log in; `config.player` on each route with startup checks; player CSRF; no bot check until Phase 6 | Accepted |
 | [BE-0021](./BE-0021-player-library-rules.md) | The player's library: games named by slug, only public games, favorites need a confirmed email, counters changed in the same SQL statement, 1,000 favorites, recently played merged by latest time and capped at 50 | Accepted |
 | [BE-0022](./BE-0022-ratings-and-the-anonymous-voter.md) | Ratings: `GET`/`PUT`/`DELETE` on a game, a player votes as the player, an anonymous voter by an HttpOnly cookie set only on a vote and stored as a keyed hash, visitor votes join the account after login, counters under a row lock, the summary only from `ratingMinimumVotes` (settings group `player`), tiles and pages carry it | Accepted |
+| [BE-0023](./BE-0023-saved-progress-rules.md) | Saved progress: `GET`/`PUT /v1/me/progress/{slug}`, a logged-in player with a confirmed email, only public games with the `PROGRESS` capability (`422 PROGRESS_NOT_SUPPORTED` otherwise), one save per player and game, at most `progressMaxBytes` (settings group `player`, default and ceiling the SDK's 16 KB, `413` above), `null` clears the save | Accepted |
 
 `Proposed` decisions are the working default until the owner confirms or changes them. Confirm each one
 before the phase that depends on it starts.

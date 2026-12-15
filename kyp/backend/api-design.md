@@ -297,8 +297,8 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 | GET | `/v1/games/{slug}/rating` | public (reads the player session) | `{ data: { myVote, summary } }`: this voter's vote (`1`, `-1` or `null`) and `{ likes, dislikes, likePercent }`, or `null` below `ratingMinimumVotes` (settings group `player`). Sets no cookie. `404` for a game players cannot see ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)). | 3 |
 | PUT | `/v1/games/{slug}/rating` | public (rate limited, `rating`) | Set or change the vote: `{ value: 1 }` (like) or `{ value: -1 }` (dislike). A player votes as the player; a visitor gets the `__Host-zappyo_voter` cookie with their first vote. One vote per voter per game. Same answer as `GET`. | 3 |
 | DELETE | `/v1/games/{slug}/rating` | public (rate limited, `rating`) | Take back the vote; none changes nothing. Same answer as `GET`. A request with both a player session and a voter cookie first moves the visitor's votes to the player (the player's own vote wins) and clears the cookie. | 3 |
-| GET | `/v1/me/progress/{gameId}` | player | Load saved progress (SDK-capable games only). | 3 |
-| PUT | `/v1/me/progress/{gameId}` | player | Save progress. Size limited. | 3 |
+| GET | `/v1/me/progress/{slug}` | player (confirmed email) | `{ data: { data, savedAt } }`: my save for this game, both `null` when there is none. Only public games with the `PROGRESS` capability: `422 PROGRESS_NOT_SUPPORTED` for another public game, `404` for a game players cannot see ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)). | 3 |
+| PUT | `/v1/me/progress/{slug}` | player (confirmed email) | Save progress: `{ data }`, any JSON, replacing the last save; `null` clears it. At most `progressMaxBytes` bytes of JSON text (settings group `player`), otherwise `413 PAYLOAD_TOO_LARGE` and nothing changes. Same answer as `GET`. | 3 |
 
 Anonymous visitors keep favorites and recently played in the browser only. No endpoint is called for them.
 
@@ -507,7 +507,9 @@ subdomains; empty by default, so no external URL passes until an admin adds its 
 P2-BE-23, the build retention: `keptInactiveBuilds`, 1–50, default 5, and `inactiveBuildMinAgeDays`, 0–365,
 default 7). Phase 3 adds `registration` (P3-BE-09: `isOpen`, off by default; `GET /v1/settings` gives it as
 `registrationOpen`) and `player` (P3-BE-12: `ratingMinimumVotes`, 0–10,000, default 10; saving it also
-refreshes the game lists and the homepage, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Other groups are added by the phase that needs them. Phase 7 completes the list.
+refreshes the game lists and the homepage, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md);
+P3-BE-13: `progressMaxBytes`, 1,024–16,384, default 16,384, the Game SDK's limit,
+[BE-0023](./decisions/BE-0023-saved-progress-rules.md)). Other groups are added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 

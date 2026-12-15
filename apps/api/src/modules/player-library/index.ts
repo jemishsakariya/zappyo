@@ -1,6 +1,6 @@
 /**
  * The player-library module: favorites and recently played (kyp/backend/api-design.md, player-library;
- * decision BE-0021) and game ratings (decision BE-0022). Saved progress joins it in P3-BE-13.
+ * decision BE-0021), game ratings (decision BE-0022) and saved progress (decision BE-0023).
  */
 import type { DatabaseClient } from '@zappyo/database';
 
@@ -13,6 +13,9 @@ import { createFavoritesRepository } from './favorites.repository.js';
 import { createFavoritesService } from './favorites.service.js';
 import { createLibraryGamesRepository } from './library.repository.js';
 import { registerPlayerLibraryRoutes } from './player-library.routes.js';
+import { createProgressRepository } from './progress.repository.js';
+import { registerProgressRoutes } from './progress.routes.js';
+import { createProgressService } from './progress.service.js';
 import { createRecentlyPlayedRepository } from './recently-played.repository.js';
 import { createRecentlyPlayedService } from './recently-played.service.js';
 import { createRatingsRepository } from './ratings.repository.js';
@@ -25,6 +28,8 @@ export interface PlayerLibraryModuleDependencies {
   clock: Clock;
   /** The fewest votes a shown rating needs (settings group `player`). */
   readRatingMinimum: () => Promise<number>;
+  /** The largest saved progress in bytes (settings group `player`). */
+  readProgressLimit: () => Promise<number>;
   /** The anonymous voter cookie and its keyed hash (decision BE-0022). */
   voterCookie: SessionCookie;
   hashVoter: VoterHasher;
@@ -37,6 +42,7 @@ export function playerLibraryModule(
     publicGames,
     clock,
     readRatingMinimum,
+    readProgressLimit,
     voterCookie,
     hashVoter,
   }: PlayerLibraryModuleDependencies,
@@ -64,5 +70,12 @@ export function playerLibraryModule(
     }),
     voterCookie,
     hashVoter,
+  });
+  registerProgressRoutes(app, {
+    progress: createProgressService({
+      repository: createProgressRepository(database),
+      clock,
+      readProgressLimit,
+    }),
   });
 }
