@@ -46,13 +46,17 @@ apps/web/
 │   └── internal/                 Server-only endpoints called by our own systems
 │       ├── health/route.ts       Health check for Docker and the proxy
 │       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true);
+│       │                         games/ shows the game tiles, cards and grids with sample games;
 │       │                         error-check/ fails on purpose for the error-page tests
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
 │   ├── home/                     Homepage sections and the section renderer
-│   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination; lib: format.ts
-│   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`)
+│   ├── catalog/                  Game lists, cards, tiles, list banner, sorting, pagination. components:
+│   │                             GameTile, HeroSideTile, GameCard, TileGrid, GameGrid, their skeletons,
+│   │                             GameArt (image + swatch), GameBadge, GameRating, HeartMarker; lib: format.ts
+│   │                             (play counts and dates with Intl), list-query.ts (`page` and `sort`),
+│   │                             media-image-loader.ts (the media variant for a width, FE-0023)
 │   ├── game/                     Game page: info panel, related, report dialog (Phase 2: `toPlayableGame`)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `LazyPlayerFrame` (its own file, FE-0020)
@@ -111,7 +115,8 @@ apps/web/
 │   │                             a bare page around the real player controller (FE-0019)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 game-state.ts creates and publishes a game
-├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`)
+├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
+│                                 fixtures/ (`gameSummary()`, a tile's game)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
 ├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)

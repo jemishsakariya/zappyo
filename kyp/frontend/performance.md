@@ -54,6 +54,9 @@ Vitals. We track it on its own as "game load duration".
 | Hero artwork | `(max-width: 900px) 100vw, 60vw` |
 | Small thumbnails (56–72px) | Fixed pixel size |
 
+- **Variants:** game images use the loader of [FE-0023](./decisions/FE-0023-game-images-pick-their-media-variant.md):
+  each `srcset` width maps to the smallest media variant (`w320`, `w640`, `w1280`) that covers it, never
+  wider than the URL the API gave. They do not go through the Next.js image optimizer.
 - **Priority:** only the LCP image of a page gets `priority`. Never more than one or two per page.
 - **Lazy:** everything below the fold loads lazily.
 - **Placeholder:** the category swatch colour fills the box until the image arrives. No blurry data URLs

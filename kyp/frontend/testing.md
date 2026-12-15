@@ -158,7 +158,8 @@ Flows 4–9 are also the frontend half of the spec's required end-to-end scenari
 The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-ux-design-system.md).
 
 - A small "component gallery" page (`/internal/gallery`) shows every `packages/ui` component and the main
-  feature components in all their states. It answers only when `WEB_ENABLE_GALLERY=true` (local `.env` and
+  feature components in all their states. `/internal/gallery/games` shows the game tiles, cards, grids and their
+  skeletons with sample games (P3-FE-02). It answers only when `WEB_ENABLE_GALLERY=true` (local `.env` and
   the Playwright server; never production). Run the browser tests with
   `pnpm turbo run test:e2e --filter=@zappyo/web`, which builds the packages first.
 - Playwright takes screenshots of the gallery and of the key pages (home, category, game page idle, game

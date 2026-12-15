@@ -83,6 +83,11 @@ owner's prototype.
     `{ likes, dislikes, likePercent }`, or `null` below the minimum number of votes (settings group `player`,
     [BE-0022](../../backend/decisions/BE-0022-ratings-and-the-anonymous-voter.md)). Show it only when it is
     not `null`.
+  - **Plan change (P3-FE-02, 2026-12-15):** the heart marker is built here as `HeartMarker`, drawn beside
+    the card's link through a `marker` slot (`GameGrid`'s `markerFor`); P3-FE-10 fills the slot with the
+    island that reads `useFavorites`. The hover preview (the admin's 4:3 GIF) waits until the API sends it:
+    `PublicGameSummarySchema` has no preview field yet. Game images use the variant loader of
+    [FE-0023](../decisions/FE-0023-game-images-pick-their-media-variant.md).
 
 - [ ] **P3-FE-03 — Section and row components**
   - **Do:** Build `SectionHeader`, `Hero`, `PlayPill`, `ContinueCard`, `MostPlayedRow`, `CategoryCard`,
@@ -427,3 +432,4 @@ owner's prototype.
 | 2026-12-15 | Note from P3-BE-13 on P3-FE-16: the saved progress routes and how the player answers the game. |
 | 2026-12-15 | Note from P3-BE-14 on P3-FE-15: `preferences` on the player, and the account change and deletion routes. |
 | 2026-12-15 | **P3-FE-01 done:** catalogue services (one per resource) with cache tags, count and date formatting, and the `page`/`sort` parser. |
+| 2026-12-15 | Note from P3-FE-02 on itself: the heart marker slot (filled by P3-FE-10), no hover preview until the API sends one, and the image variant loader (FE-0023). |

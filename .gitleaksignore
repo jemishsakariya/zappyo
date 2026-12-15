@@ -9,3 +9,6 @@
 # made-up preview token in the storage URL test (base64url of a short JSON text).
 2486eed8f8ea62abb7deb6d1c1616d2eff0a0fb4:apps/api/test/helpers/build-test-app.ts:generic-api-key:54
 2486eed8f8ea62abb7deb6d1c1616d2eff0a0fb4:packages/storage/src/public-urls.test.ts:generic-api-key:7
+# P3-FE-01: not a secret — the test API address `http://api.internal:4000/v1/categories` in a website
+# service test; the rule reads the word after "api" as a key.
+34acd37a2399c99b8916b0c10f6ae3410f6a0023:apps/web/services/categories.service.test.ts:generic-api-key:53

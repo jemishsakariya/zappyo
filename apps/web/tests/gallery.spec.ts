@@ -9,9 +9,13 @@ import { readSiteName } from './support/backend-state';
 
 const THEMES = ['dark', 'light'] as const;
 
-async function openGallery(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
+async function openGallery(
+  page: Page,
+  theme: (typeof THEMES)[number],
+  path = '/internal/gallery',
+): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/internal/gallery');
+  await page.goto(path);
   await page.evaluate((name) => {
     document.documentElement.dataset.theme = name;
   }, theme);
@@ -26,6 +30,23 @@ for (const theme of THEMES) {
 
   test(`gallery has no accessibility violations in the ${theme} theme`, async ({ page }) => {
     await openGallery(page, theme);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  });
+}
+
+// P3-FE-02: tiles, cards, grids and their skeletons.
+for (const theme of THEMES) {
+  test(`game surfaces look as approved in the ${theme} theme`, async ({ page }) => {
+    await openGallery(page, theme, '/internal/gallery/games');
+    for (const image of await page.locator('main img').all()) {
+      await expect(image).toHaveJSProperty('complete', true);
+    }
+    await expect(page).toHaveScreenshot(`game-surfaces-${theme}.png`, { fullPage: true });
+  });
+
+  test(`game surfaces have no accessibility violations in the ${theme} theme`, async ({ page }) => {
+    await openGallery(page, theme, '/internal/gallery/games');
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
   });

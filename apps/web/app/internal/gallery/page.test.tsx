@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { getConfig } from '@/lib/config';
 
+import GameSurfacesGalleryPage from './games/page';
 import GalleryPage from './page';
 
 vi.mock('@/lib/config', () => ({ getConfig: vi.fn() }));
@@ -22,5 +23,6 @@ describe('GalleryPage', () => {
       gameFrameSource: 'https://*.play.zappyo.games',
     });
     expect(() => GalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    expect(() => GameSurfacesGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });
 });

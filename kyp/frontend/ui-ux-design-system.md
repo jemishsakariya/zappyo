@@ -397,7 +397,7 @@ games). Names below are the component names to use in code.
 |---|---|
 | `GameTile` | Square tile in a dense grid. Radius 18, artwork fills it. Label bar at the bottom: inset 8px, `bg-surf`, radius 9, padding 5px 8px, 12px/700, one line with ellipsis. Optional `Badge` top-left at 8px. Hover: `translateY(-3px) scale(1.03)` + `shadow-tile-hover`, above neighbours. Sizes: `1×1` (default) and `2×2` (featured; spans two columns and two rows). The grid uses `grid-auto-flow: dense`. |
 | `HeroSideTile` | The four tiles beside the hero. Radius 20, min-height 150px. Label bar: inset 10px, radius 10, padding 7px 10px, 14px/700. Badge at 10px, 11px text. Hover: lift 3px. |
-| `GameCard` | Thumbnail + text below. Thumbnail `aspect-ratio: 4/3` on list pages, `16/10` in the "New this week" strip (card width 220px), radius 16, hover lift 3px. Below: title 15px/700 with ellipsis, and rating on the right (13px `--mute`) or "Category · rating" on a second line. Optional `Badge` top-left at 8px; a 26px round heart marker top-right when the game is a favorite (`bg-surf`, heart in `--acc`). |
+| `GameCard` | Thumbnail + text below. Thumbnail `aspect-ratio: 4/3` on list pages, `16/10` in the "New this week" strip (card width 220px), radius 16, hover lift 3px. Below: title 15px/700 with ellipsis, and rating on the right (13px `--mute`) or "Category · rating" on a second line. Optional `Badge` top-left at 8px; a 26px round heart marker top-right when the game is a favorite (`bg-surf`, heart in `--acc`; `HeartMarker`, drawn beside the link so an island can add it). The rating is the real share of likes: a 14px thumbs-up and "92%", only when the API gives a rating. |
 | `ContinueCard` | Width 250px, padding 10px, radius 16, `bg-surf`, border `--line`, gap 12px. Thumbnail 60×60 radius 12. Title 15px/700, category 12px `--mute`. Round play mark 32px, `bg-acc`, white. Hover: border becomes `--acc`. |
 | `MostPlayedRow` | Padding 8px, radius 16, gap 14px. Rank 28px wide, 22px/800 `--mute`, centred. Thumbnail 56×56 radius 12. Title 15px/700; "plays · category" 13px `--mute`. Hover: `bg-surf`. |
 | `RelatedRow` | In "More like this". Padding 6px, radius 14, gap 12px. Thumbnail 72×54 radius 10. Title 14px/700 ellipsis; "rating · plays" 12px `--mute`. Hover: `bg-surf2`. |
@@ -505,7 +505,9 @@ Rules:
   The sidebar is `<nav aria-label="Main">`, the page content is `<main>`.
 - **Names:** icon-only buttons have `aria-label`. Toggle buttons use `aria-pressed`. The sidebar toggle uses
   `aria-expanded`.
-- **Images:** game artwork has `alt` text (the game title). Decorative shapes have `alt=""` or are CSS.
+- **Images:** game artwork has `alt` text (the game title). Inside a tile or card the link already says the
+  title, so the artwork there has `alt=""` ([FE-0023](./decisions/FE-0023-game-images-pick-their-media-variant.md)).
+  Decorative shapes have `alt=""` or are CSS.
 - **Touch:** targets are at least 44×44px on phones.
 - **The game iframe** has a `title` ("{game title} game"). A visible control lets keyboard users leave the
   game and exit fullscreen.
