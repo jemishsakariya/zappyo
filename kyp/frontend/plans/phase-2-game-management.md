@@ -889,7 +889,7 @@ panel can reuse the same player for build preview.
     test takes a real Unity build from upload to published and playing.
   - **Tests (part 6):** the Unity Brotli test passes on Desktop Chromium and WebKit and Phone Chromium and
     WebKit and is skipped in Firefox (no WebGL); the Gzip and uncompressed tests still pass on both
-    Chromium projects.
+    Chromium projects. CI (CI run 49490592686, commit 6db8063, 2026-12-15): passed.
 
 ## Testing summary
 
