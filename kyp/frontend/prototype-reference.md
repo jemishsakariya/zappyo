@@ -86,7 +86,9 @@ Variants:
 | Search (`search`) | `/search?q=…` | "Results for “{query}”" + "{n} games found." | 275 | Empty state: "No games match that search" | Search results for `q`, paginated | No |
 
 The real site adds these list pages, which use the same layout: `/games` (all games), `/trending-games`,
-`/tag/{slug}`, `/collection/{slug}`.
+`/tag/{slug}`, `/collection/{slug}`. Their banners (P3-FE-07): `/games` "All Games — Every game on the site,
+ready to play in your browser.", hue 200, with the sort switch; `/trending-games` "Trending Games — The
+games rising fastest this week.", hue 330.
 
 Notes:
 

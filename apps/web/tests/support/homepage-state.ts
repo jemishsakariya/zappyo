@@ -9,16 +9,11 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import {
-  HOMEPAGE_SECTION_SETTINGS,
-  REVALIDATE_SECRET_HEADER,
-  type HomepageSectionType,
-} from '@zappyo/validation';
+import { HOMEPAGE_SECTION_SETTINGS, type HomepageSectionType } from '@zappyo/validation';
 import type { APIRequestContext } from '@playwright/test';
-import { Redis } from 'ioredis';
 
-import { revalidateSecret } from './backend-state';
-import { requiredEnv, withClient } from './database';
+import { refreshCaches } from './cache-refresh';
+import { withClient } from './database';
 import { uuidV7 } from './game-state';
 
 /** The categories the home content uses, with the prototype's hues. */
@@ -320,28 +315,8 @@ export async function restoreHomepage(saved: SavedHomepage): Promise<void> {
 
 /**
  * Makes the cached homepage stale everywhere, as the API's cache invalidator does after an admin save:
- * the API's Redis copies (the `homepage` and `categories` groups) and the website's `home` and
- * `categories` tags.
+ * the `home` and `categories` tags and the API's copies behind them.
  */
 export async function refreshHomepage(request: APIRequestContext): Promise<void> {
-  const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
-  await redis.connect();
-  try {
-    // The API's key prefix names its environment; the tests' API runs as development locally.
-    for (const environment of ['dev', 'test']) {
-      for (const group of ['homepage', 'categories']) {
-        await redis.incr(`zappyo:${environment}:cache:version:${group}`);
-      }
-    }
-  } finally {
-    redis.disconnect();
-  }
-
-  const response = await request.post('/internal/revalidate', {
-    data: { tags: ['home', 'categories'] },
-    headers: { [REVALIDATE_SECRET_HEADER]: revalidateSecret() },
-  });
-  if (response.status() !== 200) {
-    throw new Error(`Revalidation answered ${String(response.status())}.`);
-  }
+  await refreshCaches(request, ['home', 'categories']);
 }

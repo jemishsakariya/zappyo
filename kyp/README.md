@@ -189,7 +189,9 @@ to build next. Code and `kyp` must always tell the same story.
 > P3-BE-08), player accounts (P3-BE-09), favorites and plays (P3-BE-10 and P3-BE-11), ratings
 > (P3-BE-12), saved progress (P3-BE-13) and account settings and deletion (P3-BE-14) — every backend
 > step is built. The website has its catalogue services and formatting helpers (P3-FE-01), its game
-> tiles, cards and grids (P3-FE-02) and its section components (P3-FE-03).
+> tiles, cards and grids (P3-FE-02), its section components (P3-FE-03), the list page template
+> (P3-FE-05) and the all, new, popular and trending lists (P3-FE-07); the homepage (P3-FE-04) and the
+> category pages (P3-FE-06) are built and wait for their CI screenshots.
 
 ---
 

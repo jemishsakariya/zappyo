@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-03 and P3-FE-05 done; P3-FE-04 and P3-FE-06 built |
+| **Status** | In progress — P3-FE-01 to P3-FE-03, P3-FE-05 and P3-FE-07 done; P3-FE-04 and P3-FE-06 built |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
 | **Last updated** | 2026-12-15 |
@@ -213,7 +213,7 @@ owner's prototype.
     sidebar and the drawer; `tests/category.spec.ts` with `tests/support/catalog-state.ts`. Ticked once CI
     draws the two screenshots.
 
-- [ ] **P3-FE-07 — All, new, popular and trending pages**
+- [x] **P3-FE-07 — All, new, popular and trending pages**
   - **Do:** Build `/games`, `/new-games`, `/popular-games`, `/trending-games` with the template, the fixed
     banner hues and the texts from [../prototype-reference.md](../prototype-reference.md).
   - **Where:** `apps/web/app/(catalog)/`.
@@ -225,6 +225,20 @@ owner's prototype.
     (`popular`, `new`, `rated`), and `/trending-games` asks for `sort=trending`. The API orders are in
     [BE-0013](../../backend/decisions/BE-0013-public-game-orders-badge-and-new-game-position.md); a list's
     `meta.totalPages` tells the page whether `?page=` is beyond the last.
+  - **Plan change (P3-FE-07, 2026-12-15):** the prototype has no banner for `/games` and `/trending-games`,
+    so they use "All Games — Every game on the site, ready to play in your browser." (hue 200) and
+    "Trending Games — The games rising fastest this week." (hue 330), now in
+    [../prototype-reference.md](../prototype-reference.md). Only `/games` has the sort switch; the other
+    three lists have one order each.
+  - **Built (2026-12-15):** `features/catalog/lib/fixed-lists.ts` (title, text, hue, API order and address
+    of each list), `FixedListPage` and `fixedListMetadata` on `ListPage`, and the four pages under
+    `app/(catalog)/`. `tests/support/cache-refresh.ts` refreshes the API's and the website's caches for the
+    tests (the homepage helper now uses it).
+  - **Tests (passed):** Vitest `fixed-list-page.test.tsx` (5: each list's API order, the sort switch only on
+    `/games` with the sort kept in page links, 404 past the last page, metadata). Playwright `lists.spec.ts`
+    (6, Desktop Chromium): each of the four lists walked page by page with "Next" holds the test's 26
+    published games once each in the list's order, never its draft or hidden game; `/games`' "Newest" link
+    sets `?sort=new` and reverses the order; a page past the last is a 404.
 
 - [ ] **P3-FE-08 — Tag and collection pages**
   - **Do:** Build `/tag/{slug}` and `/collection/{slug}` (collection keeps the admin's order; no sort
@@ -494,3 +508,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-05 done:** `ListBanner` and the `ListPage` template, with the 404 past the last page inside it. |
 | 2026-12-15 | P3-FE-04: the home and shell screenshots drawn by CI are committed. The font test reads its mono label on the component gallery, because the homepage has one only when its sections draw one. |
 | 2026-12-15 | P3-FE-06 built (ticked once CI draws its screenshots): the category page, its tag pills and About panel, the sidebar's "Categories" group and a linked category in the game page's breadcrumb. Screenshots hide the sidebar group, because other tests add categories. |
+| 2026-12-15 | **P3-FE-07 done:** `/games`, `/new-games`, `/popular-games` and `/trending-games` on one fixed-list page, with their own texts and hues for `/games` and `/trending-games`. |

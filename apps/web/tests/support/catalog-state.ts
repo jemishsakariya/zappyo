@@ -26,6 +26,8 @@ export type GameSpec = {
   categories: readonly number[];
   /** Indexes into the tag specs. */
   tags?: readonly number[];
+  /** `PUBLISHED` unless set: a draft or hidden game checks that lists leave it out. */
+  status?: 'PUBLISHED' | 'DRAFT' | 'HIDDEN';
 };
 
 export type CatalogSpec = {
@@ -157,9 +159,9 @@ async function insertCatalog(spec: CatalogSpec, catalog: Catalog): Promise<void>
       );
       // A published game must have a ready build (games_published_is_playable_check), so publish last.
       await client.query(
-        `update games set active_build_id = $1, status = 'PUBLISHED',
+        `update games set active_build_id = $1, status = $4::game_status,
            published_at = now() - make_interval(mins => $3) where id = $2`,
-        [buildId, record.id, total - index],
+        [buildId, record.id, total - index, game.status ?? 'PUBLISHED'],
       );
     }
   });

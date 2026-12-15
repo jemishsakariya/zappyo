@@ -1,0 +1,45 @@
+/**
+ * Makes cached catalogue data stale everywhere, as the API's cache invalidator does after an admin save:
+ * the API's Redis copies (by group version, decision BE-0019) and the website's cache tags.
+ */
+import { REVALIDATE_SECRET_HEADER } from '@zappyo/validation';
+import type { APIRequestContext } from '@playwright/test';
+import { Redis } from 'ioredis';
+
+import { revalidateSecret } from './backend-state';
+import { requiredEnv } from './database';
+
+/** The website tags these helpers refresh, and the API's cached-read groups behind each. */
+const GROUPS_OF_TAG = {
+  home: ['homepage'],
+  categories: ['categories'],
+  games: ['games:list', 'search:suggest'],
+} as const;
+
+export type RefreshableTag = keyof typeof GROUPS_OF_TAG;
+
+export async function refreshCaches(
+  request: APIRequestContext,
+  tags: readonly RefreshableTag[],
+): Promise<void> {
+  const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
+  await redis.connect();
+  try {
+    // The API's key prefix names its environment; the tests' API runs as development locally.
+    for (const environment of ['dev', 'test']) {
+      for (const group of tags.flatMap((tag) => GROUPS_OF_TAG[tag])) {
+        await redis.incr(`zappyo:${environment}:cache:version:${group}`);
+      }
+    }
+  } finally {
+    redis.disconnect();
+  }
+
+  const response = await request.post('/internal/revalidate', {
+    data: { tags },
+    headers: { [REVALIDATE_SECRET_HEADER]: revalidateSecret() },
+  });
+  if (response.status() !== 200) {
+    throw new Error(`Revalidation answered ${String(response.status())}.`);
+  }
+}
