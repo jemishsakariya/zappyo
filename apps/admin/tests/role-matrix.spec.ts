@@ -1,8 +1,9 @@
 /**
  * P1-AD-21: the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1 and Phase 2 routes
  * (extended by P2-AD-24 with a game's own pages and a category's form, by P3-AD-09 with the homepage,
- * collections and player settings screens, and by P4-AD-17 with the content and SEO screens, a page's and a
- * post's editor and revisions, a game's SEO tab and their API reads). One admin per built-in role signs in
+ * collections and player settings screens, by P4-AD-17 with the content and SEO screens, a page's and a
+ * post's editor and revisions, a game's SEO tab and their API reads, and by P5-AD-11 with the advertising
+ * screens, a game's Advertising tab and their API reads). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -118,6 +119,17 @@ const GAME_SEO_EDITORS: readonly RoleKey[] = [
   'seo-manager',
 ];
 
+/** The roles with `ads.view` (P5-AD-01): the Analytics Viewer reads the advertising screens too. */
+const ADS_VIEWERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'advertising-manager',
+  'analytics-viewer',
+];
+
+/** The roles with `ads.manage` (P5-AD-01 to P5-AD-09). */
+const ADS_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'advertising-manager'];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -169,8 +181,20 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/games/:game/seo', allowed: GAME_VIEWERS },
   { route: '/games/:game/publication', allowed: GAME_VIEWERS },
   { route: '/games/:game/builds', allowed: GAME_VIEWERS },
+  { route: '/games/:game/advertising', allowed: GAME_VIEWERS },
   { route: '/games/:game/builds/:build', allowed: GAME_VIEWERS },
   { route: '/games/:game/builds/:build/preview', allowed: GAME_PREVIEWERS },
+  // Phase 5 (P5-AD-11): the advertising screens. A provider that does not exist shows its not-found text.
+  { route: '/ads', allowed: ADS_VIEWERS },
+  { route: '/ads/providers', allowed: ADS_VIEWERS },
+  { route: `/ads/providers/${UNKNOWN_ID}`, allowed: ADS_MANAGERS },
+  { route: '/ads/placements', allowed: ADS_VIEWERS },
+  { route: '/ads/units', allowed: ADS_VIEWERS },
+  { route: '/ads/campaigns', allowed: ADS_VIEWERS },
+  { route: '/ads/settings', allowed: ADS_MANAGERS },
+  { route: '/ads/ads-txt', allowed: ADS_MANAGERS },
+  { route: '/ads/consent', allowed: ADS_MANAGERS },
+  { route: '/ads/reports', allowed: ADS_VIEWERS },
   { route: '/categories/:category', allowed: CATEGORY_MANAGERS },
   // The editor's tabs (P2-AD-11): a game that does not exist still shows the editor's not-found heading.
   { route: `/games/${UNKNOWN_ID}/basic`, allowed: GAME_VIEWERS },
@@ -230,6 +254,19 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/seo/reports/broken-links', allowed: SEO_MANAGERS },
   { route: '/api/v1/admin/redirects', allowed: SEO_MANAGERS },
   { route: '/api/v1/admin/seo/metadata/game/:game', allowed: GAME_SEO_EDITORS },
+  // Phase 5 (P5-AD-11): the advertising reads. The top bar's status is read by every signed-in admin.
+  { route: '/api/v1/admin/ads/status', allowed: 'everyone' },
+  { route: '/api/v1/admin/ads/overview', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/settings', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/consent', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/ads-txt', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/providers', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/placements', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/units', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/campaigns', allowed: ADS_VIEWERS },
+  { route: '/api/v1/admin/ads/reports?from=2026-12-01&to=2026-12-16', allowed: ADS_VIEWERS },
+  // A game's ads: games.view or ads.view, which every built-in role has.
+  { route: '/api/v1/admin/games/:game/ads', allowed: GAME_VIEWERS },
 ];
 
 /** The sidebar of each role: every built-in role sees the dashboard. */
@@ -256,6 +293,11 @@ function sidebarOf(role: RoleKey): string[] {
     ...(SEO_MANAGERS.includes(role)
       ? ['SEO settings', 'Redirects', 'Robots and sitemap', 'Missing metadata', 'Broken links']
       : []),
+    ...(ADS_VIEWERS.includes(role)
+      ? ['Ads overview', 'Ad providers', 'Placements', 'Ad units', 'Campaigns']
+      : []),
+    ...(ADS_MANAGERS.includes(role) ? ['Ad rules', 'ads.txt', 'Consent'] : []),
+    ...(ADS_VIEWERS.includes(role) ? ['Ad reports'] : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
     ...(SETTINGS_MANAGERS.includes(role) ? ['Settings'] : []),
   ];
@@ -378,6 +420,8 @@ function withSeeded(route: string): string {
 
 for (const role of ROLES) {
   test(`role matrix: ${role}`, async ({ page, signInAs }) => {
+    // Each role visits every panel route (over 100 since the Advertising screens), each a page load.
+    test.setTimeout(90_000);
     const admin = await signInAs({ roles: [role], twoFactor: true });
     // A role id that exists, so an allowed editor shows the role and not "does not exist".
     const roleId = MANAGERS.includes(role) ? await someRoleId(page) : UNKNOWN_ID;

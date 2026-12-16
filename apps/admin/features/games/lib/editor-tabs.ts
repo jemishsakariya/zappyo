@@ -15,6 +15,7 @@ export const EDITOR_TABS: readonly EditorTabSpec[] = [
   { tab: 'seo', label: 'SEO' },
   { tab: 'publication', label: 'Publication' },
   { tab: 'builds', label: 'Builds' },
+  { tab: 'advertising', label: 'Advertising' },
 ];
 
 /**
@@ -29,15 +30,23 @@ export const BUILT_TABS: ReadonlySet<GameEditorTab> = new Set<GameEditorTab>([
   'seo',
   'publication',
   'builds',
+  'advertising',
 ]);
 
 /**
  * Who may change each tab (decision 0025 point 3): every tab needs `games.edit`, except the SEO tab, which
- * an SEO Manager may change with `seo.manage` too. The Publication and Builds tabs check their own actions'
- * permissions on top.
+ * an SEO Manager may change with `seo.manage` too, and the Advertising tab, which an Advertising Manager may
+ * change with `ads.manage` (P5-AD-07). The Publication and Builds tabs check their own actions' permissions
+ * on top.
  */
 export function tabEditRule(tab: GameEditorTab | null): PermissionRule {
-  return tab === 'seo' ? { anyOf: ['games.edit', 'seo.manage'] } : 'games.edit';
+  if (tab === 'seo') {
+    return { anyOf: ['games.edit', 'seo.manage'] };
+  }
+  if (tab === 'advertising') {
+    return { anyOf: ['games.edit', 'ads.manage'] };
+  }
+  return 'games.edit';
 }
 
 /** The tabs the tab bar shows, in order. */

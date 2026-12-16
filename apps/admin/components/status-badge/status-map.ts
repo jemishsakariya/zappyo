@@ -1,4 +1,6 @@
 import type {
+  AdCampaignStatus,
+  AdConnectionStatus,
   AdminUserStatus,
   BuildStatus,
   ContentStatus,
@@ -84,6 +86,27 @@ export const VISIBILITY_LOOKS: Record<'VISIBLE' | 'HIDDEN', StatusLook> = {
   HIDDEN: { label: 'Hidden', tone: 'warning' },
 };
 
+/** Whether an ad provider, placement or unit is switched on (P5-AD-01 to P5-AD-04). */
+export const SWITCH_LOOKS: Record<'ON' | 'OFF', StatusLook> = {
+  ON: { label: 'On', tone: 'success' },
+  OFF: { label: 'Off', tone: 'muted' },
+};
+
+/** A campaign's status, calculated from its dates and switch (`campaignStatusAt`, P5-AD-05). */
+export const CAMPAIGN_STATUS_LOOKS: Record<AdCampaignStatus, StatusLook> = {
+  SCHEDULED: { label: 'Scheduled', tone: 'accent' },
+  RUNNING: { label: 'Running', tone: 'success' },
+  ENDED: { label: 'Ended', tone: 'muted' },
+  OFF: { label: 'Off', tone: 'neutral' },
+};
+
+/** What the last check of an ad provider's configuration found (P5-AD-02). */
+export const AD_CONNECTION_LOOKS: Record<AdConnectionStatus, StatusLook> = {
+  NOT_CHECKED: { label: 'Not checked', tone: 'neutral' },
+  OK: { label: 'Checked', tone: 'success' },
+  PROBLEM: { label: 'Needs attention', tone: 'danger' },
+};
+
 export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
@@ -93,6 +116,9 @@ export const STATUS_LOOKS = {
   media: MEDIA_STATUS_LOOKS,
   twoFactor: TWO_FACTOR_LOOKS,
   visibility: VISIBILITY_LOOKS,
+  switch: SWITCH_LOOKS,
+  campaign: CAMPAIGN_STATUS_LOOKS,
+  adConnection: AD_CONNECTION_LOOKS,
 } as const;
 
 export type StatusKind = keyof typeof STATUS_LOOKS;

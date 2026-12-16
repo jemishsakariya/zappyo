@@ -3,6 +3,7 @@ import type {
   AdminGameListItem,
   BulkGameResult,
   AdminGame,
+  AdminGameAds,
   BulkGamesBody,
   CreateGameBody,
   ListGamesQuery,
@@ -12,6 +13,7 @@ import type {
   PutGameMediaBody,
   PutRuntimeConfigBody,
   RuntimeConfig,
+  SaveGameAdsBody,
   UpdateGameBody,
 } from '@zappyo/validation';
 import { useCallback } from 'react';
@@ -36,10 +38,12 @@ import {
   getPublishCheck,
   listGameCategories,
   listGames,
+  getGameAds,
   getRuntimeConfig,
   moveGameToBin,
   orderGames,
   putExternalSource,
+  putGameAds,
   putGameMedia,
   putRuntimeConfig,
   restoreGame,
@@ -60,6 +64,7 @@ export const gameKeys = {
   detail: (gameId: string) => [...gameKeys.all, 'detail', gameId] as const,
   publishCheck: (gameId: string) => [...gameKeys.detail(gameId), 'publish-check'] as const,
   runtimeConfig: (gameId: string) => [...gameKeys.detail(gameId), 'runtime-config'] as const,
+  ads: (gameId: string) => [...gameKeys.detail(gameId), 'ads'] as const,
 };
 
 /** One page of the game table; the previous page stays on screen while the next loads. */
@@ -335,6 +340,46 @@ export function useDeleteGameForever(): UseMutationResult<void, Error, string> {
     onSuccess: async (_nothing, gameId) => {
       queryClient.removeQueries({ queryKey: gameKeys.detail(gameId) });
       await queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+    },
+  });
+}
+
+// ── Advertising tab (P5-AD-07) ────────────────────────────────────────────────────────────────────────
+
+/** The game's ads switch and SDK capabilities (`games.view` or `ads.view` may read them). */
+export function useGameAds(gameId: string): UseQueryResult<AdminGameAds> {
+  return useQuery({
+    queryKey: gameKeys.ads(gameId),
+    queryFn: ({ signal }) => getGameAds(gameId, signal),
+  });
+}
+
+/** Reads the game's ads again, whatever the cache holds: to reload the latest after a stale save. */
+export function useFetchLatestGameAds(): (gameId: string) => Promise<AdminGameAds> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (gameId: string) =>
+      queryClient.fetchQuery({
+        queryKey: gameKeys.ads(gameId),
+        queryFn: ({ signal }) => getGameAds(gameId, signal),
+        staleTime: 0,
+      }),
+    [queryClient],
+  );
+}
+
+/** Turns the game's ads on or off. A game edit: the game is read again for its new `updatedAt`. */
+export function useSaveGameAds(): UseMutationResult<
+  AdminGameAds,
+  Error,
+  { gameId: string; body: SaveGameAdsBody }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, body }) => putGameAds(gameId, body),
+    onSuccess: async (saved, { gameId }) => {
+      queryClient.setQueryData(gameKeys.ads(gameId), saved);
+      await queryClient.invalidateQueries({ queryKey: gameKeys.detail(gameId), exact: true });
     },
   });
 }

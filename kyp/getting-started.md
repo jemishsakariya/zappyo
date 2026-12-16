@@ -91,7 +91,7 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | `pnpm db:migrate` | Creates and applies a database migration in development |
 | `pnpm db:deploy` | Applies pending migrations without creating new ones (what production and CI run) |
 | `pnpm db:seed` | Loads seed data |
-| `pnpm db:seed:demo` | Development only: adds 8 demo categories and 40 published demo games with pictures. Start the worker first (it makes the picture variants). Safe to run again |
+| `pnpm db:seed:demo` | Development only: adds 8 demo categories and 40 published demo games with pictures. Start the worker first (it makes the picture variants). On a database where no ad settings were saved yet, it also turns the ads' test mode on and enables the six system ad placements. Safe to run again |
 | `pnpm lighthouse` | Measures the homepage, a category page and a game page with Lighthouse (phone and desktop) against the website at `LIGHTHOUSE_BASE_URL` (default `http://localhost:3000`, a production build). Writes `lighthouse-report/`; fails only when layout shift is over 0.1 |
 | `pnpm db:studio` | Opens Prisma Studio to look at the database |
 | `pnpm check` | Lint + type-check + unit tests — run this before every commit |

@@ -102,6 +102,16 @@ describe('visibleNavigation', () => {
     expect(labels(['dashboard.view', 'collections.manage'])).toEqual(['Dashboard', 'Collections']);
     expect(labels(['dashboard.view', 'faqs.manage'])).toEqual(['Dashboard', 'FAQs']);
     expect(labels(['dashboard.view', 'navigation.manage'])).toEqual(['Dashboard', 'Navigation']);
+    expect(labels(['dashboard.view', 'ads.view'])).toEqual([
+      'Dashboard',
+      'Ads overview',
+      'Ad providers',
+      'Placements',
+      'Ad units',
+      'Campaigns',
+      'Ad reports',
+    ]);
+    expect(labels(['ads.manage'])).toEqual(['Ad rules', 'ads.txt', 'Consent']);
     expect(
       labels(['dashboard.view', 'categories.manage', 'tags.manage', 'media.manage', 'games.view']),
     ).toEqual(['Dashboard', 'Games', 'Categories', 'Tags', 'Media']);
@@ -120,5 +130,12 @@ describe('isActiveItem and activeItem', () => {
   it('finds the item a page belongs to', () => {
     expect(activeItem(GROUPS, '/system/admin-users/abc')?.label).toBe('Admin users');
     expect(activeItem(GROUPS, '/account')).toBeNull();
+  });
+
+  it('gives a page to the item with the longest matching address, not to the overview above it', () => {
+    expect(activeItem(NAVIGATION, '/ads')?.label).toBe('Ads overview');
+    expect(activeItem(NAVIGATION, '/ads/providers')?.label).toBe('Ad providers');
+    expect(activeItem(NAVIGATION, '/ads/providers/p1')?.label).toBe('Ad providers');
+    expect(activeItem(NAVIGATION, '/ads/ads-txt')?.label).toBe('ads.txt');
   });
 });

@@ -31,7 +31,7 @@ permission again on the server.
 | `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2: games by status, builds, and the latest builds with `games.view` too, P2-AD-23; the welcome page itself opens for every signed-in admin, as sign-in lands there) | — |
 | `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
 | `games.create` | — | `/games/new` | New game, Duplicate (row menu and Publication tab, P2-AD-22), Convert submission to draft (with `submissions.review`) |
-| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); the featured switch and Feature / Unfeature in the games list (P3-AD-06, [AD-0012](./decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); SEO tab save (also allowed by `seo.manage`) |
+| `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); the featured switch and Feature / Unfeature in the games list (P3-AD-06, [AD-0012](./decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); SEO tab save (also allowed by `seo.manage`); Advertising tab save (also allowed by `ads.manage`, P5-AD-07) |
 | `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
 | `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, "Hide game" in the reports inbox, bulk publish and hide |
 | `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
@@ -51,8 +51,8 @@ permission again on the server.
 | `homepage.manage` | Homepage | `/homepage` | Sections: order, visibility, content |
 | `seo.manage` | SEO settings, Robots and sitemap, Metadata report, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links`; the editors of collections (built, P4-AD-02), pages and posts open read only except their SEO card (decision 0025 point 3) | SEO fields on games (the SEO tab), categories, tags, collections, pages and posts, with the index switch; Rebuild sitemap |
 | `redirects.manage` | Redirects | `/seo/redirects` | Add, edit, delete redirects |
-| `ads.view` | Advertising group | `/ads`, lists under `/ads/…`, `/ads/reports` | Read-only |
-| `ads.manage` | — | Provider form, `/ads/ads-txt`, `/ads/consent`, `/ads/settings` | Edit providers, placements, units, campaigns, test mode, **emergency ads off**, per-game Advertising tab |
+| `ads.view` | Advertising: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports | `/ads`, `/ads/providers`, `/ads/placements`, `/ads/units`, `/ads/campaigns`, `/ads/reports` | Read-only (built, P5-AD-01 to 05 and 10) |
+| `ads.manage` | Advertising: Ad rules, ads.txt, Consent | `/ads/providers/[providerId]`, `/ads/settings`, `/ads/ads-txt`, `/ads/consent` | Edit providers, placements, units, campaigns, ad rules and test mode, `ads.txt`, consent; **turn all ads off** and back on; save a game's Advertising tab (also allowed by `games.edit`) |
 | `analytics.view` | Analytics | `/analytics…`, game Analytics tab | Read-only |
 | `reports.manage` | Game reports | `/inbox/game-reports` | Change status and priority, add notes, resolve |
 | `contact.manage` | Contact messages | `/inbox/contact` | Change status and priority, add notes, resolve |
@@ -81,6 +81,12 @@ Notes:
 - The **Publication tab** opens with `games.view` and shows the checklist to every viewer. Its actions show
   only with their permission: Send for review with `games.edit`, every other status change and the
   disable switch with `games.publish`; with neither, the tab says so (P2-AD-21).
+- The **ads status** (`GET /v1/admin/ads/status`: ads off and test mode) is read by every signed-in admin, so
+  the top-bar chips **Ads off** and **Test mode** show for every role; a chip links to its screen only for an
+  admin who may open it (P5-AD-01).
+- A game's **Advertising tab** opens with `games.view` (`GET /v1/admin/games/{gameId}/ads` takes `games.view`
+  or `ads.view`) and saves with `games.edit` or `ads.manage` (`tabEditRule('advertising')`), so an
+  Advertising Manager changes that tab only (P5-AD-07).
 - Screens that mix reading and changing (the game editor) open with the view permission and show fields
   read-only when the edit permission is missing.
 
@@ -98,9 +104,9 @@ group of its own (`apps/admin/lib/navigation.ts`). Groups of later phases appear
 | Game Manager | Dashboard, Catalogue (Games, Categories, Tags, Collections, Media), Website (Homepage); later also Jobs, Submissions, Insights and the reports Inbox |
 | Content Manager | Dashboard, Catalogue (Games, Collections, Media), Website |
 | SEO Manager | Dashboard, Catalogue (Games, Categories, Tags), SEO |
-| Advertising Manager | Dashboard, Catalogue (Games, Media), Advertising |
+| Advertising Manager | Dashboard, Catalogue (Games, Media), Advertising (all nine items) |
 | Submission Reviewer | Dashboard, Catalogue (Games), Submissions |
-| Analytics Viewer | Dashboard, Catalogue (Games), Insights |
+| Analytics Viewer | Dashboard, Catalogue (Games), Advertising (the `ads.view` items: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports), Insights |
 
 Super Admins can create custom roles on `/system/roles`. The UI needs no change for a new role, because it
 only reads permissions.

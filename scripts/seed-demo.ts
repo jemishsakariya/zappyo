@@ -20,9 +20,9 @@ import { seedDemo } from './src/demo/seed-demo.js';
 import { readAllEnv } from './src/lib/env.js';
 
 /** The API's cache groups the demo catalogue changes (apps/api/src/common/cache/cached-reads.ts). */
-const API_CACHE_GROUPS = ['homepage', 'categories', 'games:list', 'search:suggest'];
-/** The website's cache tags the demo catalogue changes (kyp/backend/caching.md section 6). */
-const WEBSITE_TAGS = ['home', 'categories', 'navigation', 'games'];
+const API_CACHE_GROUPS = ['homepage', 'categories', 'games:list', 'search:suggest', 'ads'];
+/** The website's cache tags the demo catalogue and the ads' test mode change (kyp/backend/caching.md section 6). */
+const WEBSITE_TAGS = ['home', 'categories', 'navigation', 'games', 'ads', 'settings'];
 
 const ENV_SHORT_NAMES = { development: 'dev', test: 'test', production: 'prod' } as const;
 
@@ -90,6 +90,9 @@ try {
     `Demo categories made: ${report.categoriesCreated.length === 0 ? 'none' : report.categoriesCreated.join(', ')}.`,
   );
   write(`Demo games published: ${String(report.gamesCreated.length)}.`);
+  write(
+    `Ad test mode: ${report.adPlacementsEnabled.length === 0 ? 'left as saved' : `on, with ${report.adPlacementsEnabled.join(', ')}`}.`,
+  );
 } finally {
   await database.end();
   redis.disconnect();

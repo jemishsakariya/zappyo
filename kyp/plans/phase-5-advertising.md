@@ -95,6 +95,7 @@ be switched on by configuration once Google approves the site.
     and asserts layout shift stays at or under 0.1 when ads load late or not at all.
   - **Plan change (P4-PL-05 review, 2026-12-16):** the Lighthouse layout-shift gate measures the empty slots that `WEB_SHOW_AD_PLACEHOLDERS=true` draws in CI (`.github/workflows/ci.yml`, decision 0024). Once Phase 5 replaces the placeholders, say whether CI seeds enabled placements filled by the test or internal provider, or keeps the flag as a fallback.
   - **Decided (P5-PL-01):** the demo seed turns test mode on and enables the six system placements; the flag goes ([decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 12).
+  - **Built so far (2026-12-16):** the demo seed part. `ensureTestAds` in `scripts/src/demo/seed-demo.ts` stores `{"testMode": true}` in the `ads` settings and enables the six system placements, only while no `ads` settings were ever saved, and the seed refreshes the `ads` and `settings` caches. **Tests (passed, 2026-12-16):** `scripts/src/demo/seed-demo-ads.integration.test.ts`, 3 tests in a rolled-back transaction (fresh database; settings already saved; second run). The checklist, the distance and layout-shift tests, and removing the flag (with the website wiring) are still to do.
 
 - [ ] **P5-PL-04 — End-to-end scenarios for advertising**
   - **Do:** Write Playwright scenario 19 (an admin creates a placement, assigns an internal campaign,
@@ -159,3 +160,4 @@ be switched on by configuration once Google approves the site.
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-PL-01, 03 and 04: one provider key list, the CI layout-shift gate's placeholders, and where scenarios 19 and 23 run. |
 | 2026-12-16 | Reviewed at phase start (P5-PL-01): decision 0027 written; the four plans and ads-and-consent.md corrected; P5-PL-01 ticked. |
+| 2026-12-16 | P5-PL-03 part: the demo seed turns the ads' test mode on and enables the six system placements on a fresh database (decision 0027 point 12), with an integration test. |
