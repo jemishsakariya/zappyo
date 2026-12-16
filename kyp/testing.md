@@ -187,7 +187,8 @@ Since P5-PL-04, scenario 19 (`19-admin-runs-an-ad-campaign.spec.ts`: our promoti
 the player" placement set to game pages on tablets and computers, a 728 × 90 banner uploaded and a campaign
 run on it, all on the panel's own screens; the website shows it, labelled, on a computer and not on a phone
 or other pages; the game's Advertising tab removes it from one game; the emergency switch, typed `ADS OFF`
-and a reason, removes every ad) and scenario 23 (`23-a-broken-ad-provider-never-breaks-the-site.spec.ts`: a
+and a reason, removes every ad; its second test: a campaign stops at its end, to the minute, and the ad
+rules and `ads.txt` saved in the panel are what the public ad configuration and `/ads.txt` give) and scenario 23 (`23-a-broken-ad-provider-never-breaks-the-site.spec.ts`: a
 real build of the Canvas SDK example with AdSense on the game page and Google's script blocked, never
 answering or empty; no ad script before consent where it is required; an interstitial at the game's natural
 break shown, held back by the frequency limit, and refused with every ad off, the game going on each time)

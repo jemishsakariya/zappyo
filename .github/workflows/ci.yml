@@ -50,7 +50,20 @@ jobs:
       - uses: ./.github/actions/services
       - name: Run the setup again (it must be safe to repeat)
         run: pnpm run setup
+      # The worker's build tests use the same Unity sample as the scenarios, from the same cache (decision 0023).
+      - name: Restore the Unity sample
+        id: unity-sample
+        uses: actions/cache/restore@v4
+        with:
+          path: tests/fixtures/generated/unity
+          key: unity-sample-${{ hashFiles('tests/fixtures/src/unity-sample.ts') }}
       - run: pnpm test:integration
+      - name: Keep the Unity sample
+        if: always() && steps.unity-sample.outputs.cache-hit != 'true' && hashFiles('tests/fixtures/generated/unity/*.zip') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: tests/fixtures/generated/unity
+          key: unity-sample-${{ hashFiles('tests/fixtures/src/unity-sample.ts') }}
       - name: Coverage floors (kyp/testing.md section 10)
         run: pnpm test:coverage
       - name: Service logs

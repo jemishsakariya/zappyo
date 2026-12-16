@@ -84,7 +84,7 @@ samples instead.
 - **Update (2026-12-16):** `deml.io` began answering some automated downloads with a "One moment, please..."
   bot-check page in place of `index.html`, so the hash check fails (CI run 49822367562, every attempt). We do
   not get around a bot check. CI now keeps the checked sample in the GitHub Actions cache under a key made
-  from `src/unity-sample.ts` (the pins), restored before and saved after the scenarios, so the author's site
+  from `src/unity-sample.ts` (the pins), restored before and saved after the scenarios and the integration tests (the worker's build tests use it too), so the author's site
   is asked only when the pins change or the cache is dropped. Until one run gets the real files, the Unity
   tests fail with the hash message.
 - The Gzip and uncompressed variants are made from the Brotli ZIP on first use (a few seconds, about 5 MB

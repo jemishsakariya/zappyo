@@ -64,6 +64,25 @@ export async function startWithNoAds(): Promise<void> {
   await refreshTestWebsiteAds();
 }
 
+/**
+ * Turns our own promotions on and lets them fill this placement on every device, shown, so a campaign is
+ * all it needs. The panel's screens for this are driven by the first test of scenario 19.
+ */
+export async function fillWithOurPromotions(placementKey: string): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `update ad_providers set is_enabled = true, updated_at = now() where key = 'internal_promo'`,
+    );
+    await client.query(
+      `update ad_placements set is_enabled = true, filled_by = 'internal_promo',
+         devices = '{DESKTOP,PHONE}', updated_at = now()
+       where key = $1`,
+      [placementKey],
+    );
+  });
+  await refreshTestWebsiteAds();
+}
+
 /** Makes the API's and the test website's cached ad data stale, as an admin save does. */
 export async function refreshTestWebsiteAds(): Promise<void> {
   const website = await websiteRequest();

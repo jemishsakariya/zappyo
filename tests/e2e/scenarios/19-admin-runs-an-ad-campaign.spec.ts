@@ -8,6 +8,10 @@
  * another game's still has. Last, the emergency switch, with the typed `ADS OFF` and a reason, removes
  * every ad.
  *
+ * The second test checks the rest of the panel's ad screens on the website (P5-AD-05, 06, 08 and 11): a
+ * campaign stops at its end, to the minute, the ad rules saved on "Ad rules" are in the public ad
+ * configuration, and the file saved on "ads.txt" is the website's `/ads.txt`.
+ *
  * Ads change the whole site, so this runs in "Site-wide Chromium" and puts every ad setting back after
  * the test (fixtures/ads.ts). Our own promotions load nothing from another site; any request bound for a
  * Google ad host fails the test.
@@ -15,17 +19,21 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForHydration } from '@admin-tests/hydration';
 import { openLibrary, uniqueName } from '@admin-tests/media-library';
+import { dataOf, PublicAdsConfigSchema } from '@zappyo/validation';
 
 import { createTestAdmin, signInThroughApi } from '../fixtures/admin-accounts';
 import {
   expectGoogleUntouched,
+  fillWithOurPromotions,
   guardGoogle,
   restoreAdsAfterTest,
   snapshotAds,
   startWithNoAds,
   uploadBannerImage,
+  websiteRequest,
   type AdsSnapshot,
 } from '../fixtures/ads';
+import { API_TEST_URL } from '../fixtures/admin-accounts';
 import { deleteTestContent, trackTestMedia } from '../fixtures/cms-content';
 import { deleteTestGames } from '../fixtures/game-builds';
 import { deleteTestCategories } from '../fixtures/publication';
@@ -219,4 +227,111 @@ test('an admin runs a campaign on game pages, turns ads off for one game, then t
     await expect(site.locator('[data-ad-placement]')).toHaveCount(0);
     await expect(site.getByText('Advertisement', { exact: true })).toHaveCount(0);
   });
+});
+
+/**
+ * A time about two minutes ahead on a whole minute (a campaign's dates are typed to the minute), as the
+ * campaign form's "Ends" field takes it in the browser's time zone, and the same moment in milliseconds.
+ */
+async function nextWholeMinuteBut(page: Page): Promise<{ typed: string; at: number }> {
+  return page.evaluate(() => {
+    const end = new Date(Date.now() + 120_000);
+    end.setSeconds(0, 0);
+    const two = (value: number): string => String(value).padStart(2, '0');
+    const typed = `${String(end.getFullYear())}-${two(end.getMonth() + 1)}-${two(end.getDate())}T${two(end.getHours())}:${two(end.getMinutes())}`;
+    return { typed, at: end.getTime() };
+  });
+}
+
+test('a campaign stops at its end, and the ad rules and ads.txt saved in the panel reach the website', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(360_000);
+  const suffix = uniqueSuffix();
+  const campaignName = `Weekend offer ${suffix}`;
+  campaignNames.push(campaignName);
+  const altText = `The weekend offer ${suffix}`;
+  const { games } = await publishedGamesInNewCategory(page, `Ad end ${suffix}`, [
+    `Quick Quiz ${suffix}`,
+  ]);
+  const [game] = games;
+  if (game === undefined) {
+    throw new Error('The test game was not published.');
+  }
+  await fillWithOurPromotions('game_below_player');
+
+  // A campaign that ends in one to two minutes, added in the panel.
+  const bannerName = uniqueName('weekend-banner');
+  await openLibrary(page);
+  trackTestMedia(page, await uploadBannerImage(page, bannerName));
+  await page.goto('/ads/campaigns');
+  const newCampaign = page.getByRole('button', { name: 'New campaign' });
+  await waitForHydration(newCampaign);
+  await newCampaign.click();
+  const campaign = page.getByRole('dialog', { name: 'New campaign' });
+  await campaign.getByLabel('Name').fill(campaignName);
+  await chooseBanner(page, bannerName);
+  await campaign.getByLabel('Image description').fill(altText);
+  await campaign.getByLabel('Where it leads').fill('/games');
+  const end = await nextWholeMinuteBut(page);
+  await campaign.getByLabel('Ends').fill(end.typed);
+  await campaign.getByRole('checkbox', { name: 'Below the player' }).check();
+  await campaign.getByRole('button', { name: 'Add campaign' }).click();
+  await expect(page.getByText(/^Campaign added\./)).toBeVisible();
+
+  // Running: the banner is under the player.
+  const site = await openWebsite(context);
+  await site.setViewportSize(COMPUTER);
+  await expectOnWebsite(site, gamePath(game), async () => {
+    await expect(belowPlayer(site)).toBeAttached();
+    await belowPlayer(site).scrollIntoViewIfNeeded();
+    await expect(belowPlayer(site)).toHaveAttribute('data-ad-state', 'filled');
+  });
+  await expect(belowPlayer(site).getByRole('link', { name: altText })).toBeVisible();
+
+  // Meanwhile, "Ad rules": the gap and the number of interstitials, in the public ad configuration.
+  await page.goto('/ads/settings');
+  const rules = page.getByRole('form', { name: 'Ad rules' });
+  await waitForHydration(rules);
+  await rules.getByLabel('Shortest gap between interstitials').fill('420');
+  await rules.getByLabel('Most interstitials in one visit').fill('2');
+  await rules.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Ad rules saved\./)).toBeVisible();
+  await expect(async () => {
+    const answer = await page.request.get(`${API_TEST_URL}/v1/ads/config`);
+    const config = dataOf(PublicAdsConfigSchema).parse(await answer.json());
+    expect(config.data.inGame.interstitialMinSeconds).toBe(420);
+    expect(config.data.inGame.interstitialMaxPerSession).toBe(2);
+  }).toPass({ timeout: 15_000 });
+
+  // "ads.txt": the saved file is the website's /ads.txt.
+  const adsTxtLine = 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0';
+  await page.goto('/ads/ads-txt');
+  const adsTxt = page.getByRole('form', { name: 'ads.txt' });
+  await waitForHydration(adsTxt);
+  await adsTxt.getByLabel('Contents of ads.txt').fill(`# Zappyo ${suffix}\n${adsTxtLine}`);
+  await adsTxt.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^ads\.txt saved\./)).toBeVisible();
+  const website = await websiteRequest();
+  try {
+    await expect(async () => {
+      const file = await website.get('/ads.txt');
+      expect(file.status()).toBe(200);
+      expect((await file.text()).split('\n').filter((line) => line !== '')).toEqual([
+        `# Zappyo ${suffix}`,
+        adsTxtLine,
+      ]);
+    }).toPass({ timeout: 30_000, intervals: [500, 1_000, 2_000] });
+  } finally {
+    await website.dispose();
+  }
+
+  // Ended: once its end has passed, and not before, the game page has no ad.
+  await expect(async () => {
+    await site.goto(`${WEB_TEST_ORIGIN}${gamePath(game)}`);
+    await expect(site.getByRole('heading', { level: 1 })).toHaveText(game.title);
+    await expect(site.locator('[data-ad-placement]')).toHaveCount(0);
+  }).toPass({ timeout: Math.max(end.at - Date.now(), 0) + 60_000, intervals: [5_000] });
+  expect(Date.now(), 'the campaign showed until its end').toBeGreaterThanOrEqual(end.at);
 });

@@ -167,3 +167,4 @@ be switched on by configuration once Google approves the site.
 | 2026-12-16 | Reviewed at phase start (P5-PL-01): decision 0027 written; the four plans and ads-and-consent.md corrected; P5-PL-01 ticked. |
 | 2026-12-16 | P5-PL-03 part: the demo seed turns the ads' test mode on and enables the six system placements on a fresh database (decision 0027 point 12), with an integration test. |
 | 2026-12-16 | P5-PL-03 done: the policy checklist (ads-and-consent.md section 12), the 24px and layout-shift tests on a computer and a phone, and FE-0029 for the shift a failed slot made. P5-PL-04 built: scenarios 19 and 23 in "Site-wide Chromium", passed locally. |
+| 2026-12-16 | CI keeps the Unity sample for the integration job too (the worker's build tests), and the last pages without ad placeholders are accepted from CI's screenshots. Scenario 19 gained its second test (P5-AD-05, 06, 08 and 11). |
