@@ -153,7 +153,7 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Homepage section changed | `home` |
 | Trending or popularity recomputed | `games`, `home` |
 | Navigation changed | `navigation` |
-| CMS page published, unpublished, edited | `page:{slug}`, `pages`, `navigation` |
+| CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing |
 | Blog post published, unpublished, edited | `blog-post:{slug}`, `blog` |
 | FAQ changed | `faqs`; or `game:{slug}` / `category:{slug}` for scoped FAQs |
 | Ad configuration changed | `ads` |

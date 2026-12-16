@@ -93,6 +93,12 @@ export const AUDIT_ACTIONS = [
   'redirects.created',
   'redirects.updated',
   'redirects.deleted',
+  'pages.created',
+  'pages.updated',
+  'pages.published',
+  'pages.unpublished',
+  'pages.revision_restored',
+  'pages.deleted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

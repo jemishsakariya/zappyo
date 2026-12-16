@@ -28,6 +28,11 @@ export const ERROR_CODES = [
   'INVALID_STATE_TRANSITION',
   /** A role that admins still hold cannot be deleted. */
   'ROLE_IN_USE',
+  /**
+   * The page is still marked for legal review (a seeded policy text, P4-BE-12): publish it again with
+   * `confirmLegalReviewPending: true`, or clear the mark first.
+   */
+  'LEGAL_REVIEW_PENDING',
   // 413
   'PAYLOAD_TOO_LARGE',
   'UPLOAD_TOO_LARGE',

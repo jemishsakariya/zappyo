@@ -41,6 +41,7 @@
     "@types/sanitize-html": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zappyo/config": "workspace:*",
+    "@zappyo/test-fixtures": "workspace:*",
     "eslint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

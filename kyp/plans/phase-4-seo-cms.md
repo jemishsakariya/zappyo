@@ -75,6 +75,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Tests:** unit tests on the sanitiser; an end-to-end test that saves hostile content in admin and
     confirms nothing executes on the public page.
   - **Plan change (P4-PL-01, 2026-12-16):** the sanitiser on save (`apps/api/src/common/html/sanitize.ts`) and the website's renderer (`apps/web/lib/sanitize-rich-text.ts`) already share one allow-list (`rich-text-rules.ts` in `@zappyo/validation`, AD-0010) and each has its own hostile tests. The shared set goes in `@zappyo/test-fixtures` (`tests/fixtures/src/`, beside the other content fixtures) as a list of inputs with what must not survive, and both test suites read it, plus the admin viewer's sanitiser. The end-to-end part saves the set through a CMS page and a game's content and checks the public pages.
+  - **Progress (2026-12-16, with P4-BE-06):** the set is built: `tests/fixtures/src/hostile-rich-text.ts` (`HOSTILE_RICH_TEXT`, 35 cases with an optional `mustKeep`, and `findUnsafeRichText`, which also reads entity-encoded and tab-split `javascript:`), with its own self-check (`hostile-rich-text.test.ts`, 35 passed). The API sanitiser's unit tests (`sanitize.test.ts`) and the CMS page integration test read it. Still to do: the website renderer's and the admin viewer's tests, and the end-to-end test.
 
 - [ ] **P4-PL-03 — Automated SEO checks**
   - **Do:** Add a test that crawls the seeded site and asserts, for each page type: one `<title>`, one meta
@@ -147,3 +148,4 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: the team writes the policy pages; a professional legal review is the owner's call. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the team decided a professional legal review of the pages with legal weight is required before launch. |
 | 2026-12-16 | **Reviewed at phase start (P4-PL-01).** Phase 4 started at the owner's request with Phase 3 done. No `Proposed` decisions. Decision 0025 settles the open choices; plan changes on every step of the four plans. |
+| 2026-12-16 | P4-PL-02 started: the shared hostile rich-text set in `@zappyo/test-fixtures`, read by the API sanitiser tests and the CMS page integration test. |

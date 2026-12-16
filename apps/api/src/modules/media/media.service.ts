@@ -70,6 +70,8 @@ export const MEDIA_LIST_PERMISSIONS = [
   'collections.manage',
   // The SEO form's sharing image (decision 0025).
   'seo.manage',
+  // The CMS page editor's images (P4-BE-06).
+  'pages.manage',
 ] as const;
 
 const STALE_MESSAGE = 'Someone else changed this file. Reload and try again.';

@@ -65,6 +65,7 @@ import { gameBuildsModule } from './modules/game-builds/index.js';
 import { healthModule } from './modules/health/index.js';
 import { homepageModule } from './modules/homepage/index.js';
 import { mediaModule } from './modules/media/index.js';
+import { pagesModule } from './modules/pages/index.js';
 import { createPlayerAuthModule } from './modules/player-auth/index.js';
 import { playerLibraryModule } from './modules/player-library/index.js';
 import { searchModule } from './modules/search/index.js';
@@ -323,6 +324,7 @@ export async function buildApp({
     cacheInvalidator,
     seo: seo.resolver,
   });
+  pagesModule(app, { database, audit, clock, sanitizeHtml, cacheInvalidator, seo: seo.resolver });
   homepageModule(app, {
     database,
     audit,

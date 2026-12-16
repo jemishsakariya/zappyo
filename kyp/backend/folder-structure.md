@@ -215,6 +215,7 @@ packages/database/
 │   ├── client.ts                  createDatabaseClient(): the one PrismaClient, through the pg driver adapter (pool settings)
 │   ├── transaction.ts             runInTransaction() helper and the Transaction type
 │   ├── errors.ts                  isUniqueConstraintError(), isRecordNotFoundError()
+│   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
 │   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin()
 │   │                              (the permission list itself is in @zappyo/validation)
 │   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases

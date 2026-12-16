@@ -100,6 +100,11 @@ one-off archive for a test that needs something the catalogue does not have. `pn
 fixture so a person can open them. The self-check tests in `tests/fixtures/src/fixtures.test.ts` prove each
 fixture has the property it exists for.
 
+`HOSTILE_RICH_TEXT` (P4-PL-02) is the one list of hostile rich-text inputs (script tags, event handlers,
+`javascript:` links in disguise, style injection, malformed and oversized HTML), each with what must survive
+(`mustKeep`). `findUnsafeRichText(html)` lists what is still dangerous in a cleaned result. Every sanitiser
+test, and every test that saves rich text through an API route, runs the whole set.
+
 **Good builds**
 
 | Fixture | Purpose |

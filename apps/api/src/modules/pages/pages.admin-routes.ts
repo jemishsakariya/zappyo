@@ -1,0 +1,192 @@
+/**
+ * CMS page routes, `/v1/admin/pages…` (kyp/backend/api-design.md, pages; P4-BE-06). HTTP only: the rules are
+ * in the service. Every route needs `pages.manage`.
+ */
+import {
+  AdminPageSchema,
+  AdminPageSummarySchema,
+  CreatePageBodySchema,
+  dataOf,
+  listOf,
+  ListPageRevisionsQuerySchema,
+  ListPagesQuerySchema,
+  PageActionBodySchema,
+  PageParamsSchema,
+  PageRevisionParamsSchema,
+  PageRevisionSchema,
+  PageRevisionSummarySchema,
+  PublishPageBodySchema,
+  UpdatePageBodySchema,
+} from '@zappyo/validation';
+
+import { requireAdminSession } from '../../common/auth/permission-guard.js';
+import type { ZappyoApp } from '../../common/http/app-types.js';
+import { requestContextOf } from '../../common/http/request-context.js';
+import type { PagesService } from './pages.service.js';
+
+const TAGS = ['pages'];
+const PERMISSION = 'pages.manage';
+
+export function registerPagesAdminRoutes(
+  app: ZappyoApp,
+  { service }: { service: PagesService },
+): void {
+  app.get('/v1/admin/pages', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'List and search CMS pages',
+      tags: TAGS,
+      querystring: ListPagesQuerySchema,
+      response: { 200: listOf(AdminPageSummarySchema) },
+    },
+    handler: async (request) => service.list(request.query),
+  });
+
+  app.post('/v1/admin/pages', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Create a draft page',
+      tags: TAGS,
+      body: CreatePageBodySchema,
+      response: { 201: dataOf(AdminPageSchema) },
+    },
+    handler: async (request, reply) => {
+      const page = await service.create(
+        requireAdminSession(request),
+        request.body,
+        requestContextOf(request),
+      );
+      return reply.code(201).send({ data: page });
+    },
+  });
+
+  app.get('/v1/admin/pages/:pageId', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'One page with its content',
+      tags: TAGS,
+      params: PageParamsSchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({ data: await service.get(request.params.pageId) }),
+  });
+
+  app.patch('/v1/admin/pages/:pageId', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Change a page; saves a revision',
+      tags: TAGS,
+      params: PageParamsSchema,
+      body: UpdatePageBodySchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.update(
+        requireAdminSession(request),
+        request.params.pageId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/pages/:pageId/publish', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Publish a page now',
+      tags: TAGS,
+      params: PageParamsSchema,
+      body: PublishPageBodySchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.publish(
+        requireAdminSession(request),
+        request.params.pageId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/pages/:pageId/unpublish', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Take a page off the website',
+      tags: TAGS,
+      params: PageParamsSchema,
+      body: PageActionBodySchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.unpublish(
+        requireAdminSession(request),
+        request.params.pageId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.get('/v1/admin/pages/:pageId/revisions', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'The revisions of a page, newest first',
+      tags: TAGS,
+      params: PageParamsSchema,
+      querystring: ListPageRevisionsQuerySchema,
+      response: { 200: listOf(PageRevisionSummarySchema) },
+    },
+    handler: async (request) => service.listRevisions(request.params.pageId, request.query),
+  });
+
+  app.get('/v1/admin/pages/:pageId/revisions/:revisionId', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'One revision of a page with its content',
+      tags: TAGS,
+      params: PageRevisionParamsSchema,
+      response: { 200: dataOf(PageRevisionSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.getRevision(request.params.pageId, request.params.revisionId),
+    }),
+  });
+
+  app.post('/v1/admin/pages/:pageId/revisions/:revisionId/restore', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Make an older revision the page content again',
+      tags: TAGS,
+      params: PageRevisionParamsSchema,
+      body: PageActionBodySchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.restoreRevision(
+        requireAdminSession(request),
+        request.params.pageId,
+        request.params.revisionId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.delete('/v1/admin/pages/:pageId', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Delete a page',
+      tags: TAGS,
+      params: PageParamsSchema,
+    },
+    handler: async (request, reply) => {
+      await service.remove(
+        requireAdminSession(request),
+        request.params.pageId,
+        requestContextOf(request),
+      );
+      return reply.code(204).send();
+    },
+  });
+}

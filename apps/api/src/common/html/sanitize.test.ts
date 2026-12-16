@@ -1,3 +1,4 @@
+import { findUnsafeRichText, HOSTILE_RICH_TEXT } from '@zappyo/test-fixtures';
 import { describe, expect, it } from 'vitest';
 
 import { createHtmlSanitizer } from './sanitize.js';
@@ -71,6 +72,19 @@ describe('sanitize: attacks come out harmless', () => {
   ])('removes %s', (_name, input, output) => {
     expect(sanitize(input)).toBe(output);
   });
+});
+
+describe('sanitize: the shared hostile set (P4-PL-02)', () => {
+  it.each(HOSTILE_RICH_TEXT.map((item) => [item.name, item] as const))(
+    '%s comes out harmless',
+    (_name, { html, mustKeep }) => {
+      const output = sanitize(html);
+      expect(findUnsafeRichText(output)).toEqual([]);
+      if (mustKeep !== undefined) {
+        expect(output).toContain(mustKeep);
+      }
+    },
+  );
 });
 
 describe('sanitize: allowed formatting survives', () => {

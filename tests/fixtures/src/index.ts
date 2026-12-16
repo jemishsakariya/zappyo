@@ -46,3 +46,8 @@ export {
 } from './unity-sample.js';
 export { readZipDirectory, readZipEntry, type ZipDirectoryEntry } from './read-zip.js';
 export { createZip, type ZipEntry } from './zip-writer.js';
+export {
+  findUnsafeRichText,
+  HOSTILE_RICH_TEXT,
+  type HostileRichTextCase,
+} from './hostile-rich-text.js';
