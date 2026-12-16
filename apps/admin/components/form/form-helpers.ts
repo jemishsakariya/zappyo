@@ -146,3 +146,14 @@ export function conflictAsFieldError(
     details: [{ path: `body.${field}`, message: error.message }],
   });
 }
+
+/**
+ * Thrown from `onSave` when the admin declined a confirm the save needed (blocking the whole site in
+ * robots.txt, for example): the form keeps its changes, with no error banner and no toast.
+ */
+export class SaveCancelledError extends Error {
+  constructor() {
+    super('The save was cancelled.');
+    this.name = 'SaveCancelledError';
+  }
+}

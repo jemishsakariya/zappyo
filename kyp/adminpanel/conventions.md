@@ -181,7 +181,9 @@ Rules:
    item, in plain words: "Hide 'Car Racing'? It will disappear from the website right away."
 2. The confirm button names the action ("Hide game"), never just "OK". Dangerous confirms use the danger style.
 3. **High-impact actions need typing** the item name or the word shown: permanent delete, merge, emergency
-   ad disable.
+   ad disable, a robots rule that blocks the whole site. A form save that needs such a confirm asks from its
+   `onSave` and throws `SaveCancelledError` (`components/form`) when the admin declines: the form keeps its
+   changes, with no banner and no toast (P4-AD-05).
 4. **Soft delete where the data model allows.** Deleted games, pages and posts go to a Trash view and can be
    restored. After a soft delete, the toast offers **Undo** for a few seconds.
 5. Things that cannot be undone say so in the dialog: "This cannot be undone."

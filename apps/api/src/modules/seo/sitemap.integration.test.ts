@@ -295,6 +295,26 @@ describe('GET /v1/seo/sitemap (the index)', () => {
     expect(sitemaps.find((file) => file.type === 'games')?.lastModified).not.toBeNull();
   });
 
+  it('gives the same index to the admin panel with seo.manage only, uncached (P4-AD-05)', async () => {
+    const admins = IndexBody.parse(ok(await send('GET', '/v1/admin/seo/sitemap')).json()).data;
+    expect(admins.sitemaps).toEqual(await index());
+    const editor = await loginAsAdmin(database.client, { permissions: ['games.edit'] });
+    const refused = await testApp.app.inject({
+      method: 'GET',
+      url: '/v1/admin/seo/sitemap',
+      cookies: editor.cookies,
+    });
+    expect(refused.statusCode).toBe(403);
+    const seoManager = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
+    const allowed = await testApp.app.inject({
+      method: 'GET',
+      url: '/v1/admin/seo/sitemap',
+      cookies: seoManager.cookies,
+    });
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.headers['cache-control']).not.toBe('public, max-age=300');
+  });
+
   it('refuses an unknown type and a page past the last file', async () => {
     const unknown = await testApp.app.inject({ method: 'GET', url: '/v1/seo/sitemap/users' });
     expect(unknown.statusCode).toBe(400);
@@ -367,7 +387,7 @@ describe('size and speed', () => {
 });
 
 describe('maintenance mode', () => {
-  it('closes the sitemap and robots routes', async () => {
+  it('closes the sitemap and robots routes, not the admin’s sitemap status', async () => {
     const current = SettingsBody.parse(
       ok(await send('GET', '/v1/admin/settings/maintenance')).json(),
     ).data;
@@ -381,6 +401,8 @@ describe('maintenance mode', () => {
       const response = await testApp.app.inject({ method: 'GET', url });
       expect(response.statusCode, url).toBe(503);
     }
+    // The admin panel's sitemap status keeps working.
+    ok(await send('GET', '/v1/admin/seo/sitemap'));
     const saved = SettingsBody.parse(
       ok(await send('GET', '/v1/admin/settings/maintenance')).json(),
     ).data;

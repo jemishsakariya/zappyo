@@ -4,6 +4,7 @@ import type {
   SaveAdminSeoSettingsBody,
   SaveSeoMetadataBody,
   SeoMetadataTarget,
+  SitemapIndex,
 } from '@zappyo/validation';
 import {
   useMutation,
@@ -14,7 +15,13 @@ import {
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { getSeoMetadata, getSeoSettings, saveSeoMetadata, saveSeoSettings } from './seo.api';
+import {
+  getSeoMetadata,
+  getSeoSettings,
+  getSitemapStatus,
+  saveSeoMetadata,
+  saveSeoSettings,
+} from './seo.api';
 
 /** Cache keys of the SEO screens and cards (kyp/adminpanel/conventions.md section 1). */
 export const seoKeys = {
@@ -23,6 +30,7 @@ export const seoKeys = {
   metadata: (target: SeoMetadataTarget, entityId: string) =>
     [...seoKeys.allMetadata(), target, entityId] as const,
   settings: () => [...seoKeys.all, 'settings'] as const,
+  sitemap: () => [...seoKeys.all, 'sitemap'] as const,
 };
 
 /** One page's SEO fields, for the SEO card; not read when `enabled` is false (the API would refuse). */
@@ -111,7 +119,19 @@ export function useSaveSeoSettings(): UseMutationResult<
     mutationFn: (body) => saveSeoSettings(body),
     onSuccess: async (saved) => {
       queryClient.setQueryData(seoKeys.settings(), saved);
-      await queryClient.invalidateQueries({ queryKey: seoKeys.allMetadata() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: seoKeys.allMetadata() }),
+        // The indexing minimums change which category and tag pages the sitemap lists.
+        queryClient.invalidateQueries({ queryKey: seoKeys.sitemap() }),
+      ]);
     },
+  });
+}
+
+/** The sitemap status (P4-AD-05): each sitemap's URL count, files and latest change. */
+export function useSitemapStatus(): UseQueryResult<SitemapIndex> {
+  return useQuery({
+    queryKey: seoKeys.sitemap(),
+    queryFn: ({ signal }) => getSitemapStatus(signal),
   });
 }

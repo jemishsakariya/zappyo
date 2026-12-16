@@ -1,11 +1,13 @@
 import {
   AdminSeoMetadataSchema,
   AdminSeoSettingsSchema,
+  SitemapIndexSchema,
   type AdminSeoMetadata,
   type AdminSeoSettings,
   type SaveAdminSeoSettingsBody,
   type SaveSeoMetadataBody,
   type SeoMetadataTarget,
+  type SitemapIndex,
 } from '@zappyo/validation';
 
 import { apiClient } from '@/services/api-client';
@@ -56,4 +58,11 @@ export function getSeoSettings(signal?: AbortSignal): Promise<AdminSeoSettings> 
 /** `PUT /seo/settings`: the whole group, from the `updatedAt` the form loaded (`409 STALE_UPDATE`). */
 export function saveSeoSettings(body: SaveAdminSeoSettingsBody): Promise<AdminSeoSettings> {
   return apiClient.send('PUT', '/seo/settings', AdminSeoSettingsSchema, { body });
+}
+
+/** `GET /seo/sitemap`: each sitemap with its URL count, files and latest change, as the website reads it now. */
+export function getSitemapStatus(signal?: AbortSignal): Promise<SitemapIndex> {
+  return apiClient.get('/seo/sitemap', SitemapIndexSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
 }

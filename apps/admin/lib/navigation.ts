@@ -6,6 +6,7 @@ import {
   Image,
   LayoutList,
   Library,
+  ListX,
   SearchCheck,
   Settings,
   Signpost,
@@ -122,6 +123,14 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: Signpost,
         permission: 'redirects.manage',
         description: 'Send old addresses to new ones; see those made when an address changed.',
+      },
+      {
+        label: 'Robots and sitemap',
+        href: routes.robots(),
+        icon: ListX,
+        permission: 'seo.manage',
+        description:
+          'Paths search engines may not read, the indexing rules and the sitemap counts.',
       },
     ],
   },

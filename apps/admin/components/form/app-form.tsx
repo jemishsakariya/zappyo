@@ -24,6 +24,7 @@ import {
   applyServerErrors,
   changedFields,
   changesAsText,
+  SaveCancelledError,
   type ChangedField,
   type ValueText,
 } from './form-helpers';
@@ -49,7 +50,8 @@ type AppFormProps<Input extends FieldValues, Output extends FieldValues> = {
   label: string;
   /**
    * Saves. Return the saved values (with the new `updatedAt`) and the form resets to them; return nothing
-   * and it resets to what was sent.
+   * and it resets to what was sent. Throw `SaveCancelledError` when the admin declined a confirm: the
+   * changes stay.
    */
   onSave: (values: Output) => Promise<Input | undefined | void>;
   saveLabel?: string | undefined;
@@ -107,6 +109,9 @@ export function AppForm<Input extends FieldValues, Output extends FieldValues>({
       form.reset(saved ?? form.getValues());
       toast.success(savedMessage);
     } catch (error) {
+      if (error instanceof SaveCancelledError) {
+        return;
+      }
       if (isApiError(error, 'STALE_UPDATE')) {
         setStaleChanges(changedFields(form, fieldLabels, valueText));
         return;

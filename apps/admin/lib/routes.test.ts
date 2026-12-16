@@ -42,6 +42,7 @@ describe('routes', () => {
     expect(routes.homepage()).toBe('/homepage');
     expect(routes.seoSettings()).toBe('/seo/settings');
     expect(routes.redirects()).toBe('/seo/redirects');
+    expect(routes.robots()).toBe('/seo/robots');
     expect(routes.collections()).toBe('/collections');
     expect(routes.newCollection()).toBe('/collections/new');
     expect(routes.collection('a/b')).toBe('/collections/a%2Fb');

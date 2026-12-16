@@ -8,6 +8,7 @@ import { toast } from '@/components/feedback/toast-store';
 import { ApiError } from '@/services/api-error';
 
 import { AppForm, useAppForm } from './app-form';
+import { SaveCancelledError } from './form-helpers';
 import { SwitchField } from './choice-fields';
 import { SlugField, TextareaField } from './long-fields';
 import { TextField } from './text-fields';
@@ -150,6 +151,23 @@ describe('AppForm', () => {
     const banner = await screen.findByRole('alert');
     expect(within(banner).getByText('Something went wrong on our side.')).toBeDefined();
     expect(within(banner).getByText(/req-42/)).toBeDefined();
+  });
+
+  it('keeps the changes, with no banner and no toast, when the save was cancelled', async () => {
+    const user = userEvent.setup();
+    save.mockRejectedValue(new SaveCancelledError());
+    render(<GameForm />);
+    await user.type(screen.getByLabelText('Title (required)'), 'Car Racing');
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(success).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Title (required)')).toHaveProperty('value', 'Car Racing');
+    await waitFor(() => {
+      expect(saveButton()).toHaveProperty('disabled', false);
+    });
   });
 
   it('opens the stale-update dialog on 409 STALE_UPDATE and reloads the latest version', async () => {

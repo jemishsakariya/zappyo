@@ -2,6 +2,9 @@
  * Sitemap and robots routes (P4-BE-04, kyp/backend/api-design.md, SEO). Public and closed in maintenance
  * mode like every visitor route (decision 0025 point 5). HTTP only: the rules are in the service. The
  * website caches each answer with its own tags, so the API sends a short `max-age` only.
+ *
+ * `GET /v1/admin/seo/sitemap` gives the same index to the admin panel's sitemap status (P4-AD-05), with
+ * `seo.manage`, uncached, and open in maintenance mode.
  */
 import {
   dataOf,
@@ -30,6 +33,16 @@ export function registerSitemapRoutes(
     },
     handler: async (_request, reply) =>
       reply.header('cache-control', CACHE_CONTROL).send({ data: await service.index() }),
+  });
+
+  app.get('/v1/admin/seo/sitemap', {
+    config: { permission: 'seo.manage' },
+    schema: {
+      summary: 'The sitemap index as the website reads it now, for the sitemap status',
+      tags: TAGS,
+      response: { 200: dataOf(SitemapIndexSchema) },
+    },
+    handler: async () => ({ data: await service.index() }),
   });
 
   app.get('/v1/seo/sitemap/:type', {

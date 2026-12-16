@@ -64,6 +64,8 @@ export const routes = {
   seoSettings: (): string => '/seo/settings',
   /** Old paths sent to new ones (kyp/adminpanel/screens.md, `/seo/redirects`). */
   redirects: (): string => '/seo/redirects',
+  /** The robots rules, the indexing rules and the sitemap status (`/seo/robots`). */
+  robots: (): string => '/seo/robots',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>
