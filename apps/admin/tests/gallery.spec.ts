@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
+import { waitForHydration } from './support/hydration';
 
 async function expectNoAxeViolations(page: Page, within?: string): Promise<void> {
   const builder = new AxeBuilder({ page });
@@ -103,7 +104,10 @@ test('a note is added from the keyboard, shown as text, and given back when the 
   await expect(notes.locator('b')).toHaveCount(0);
 
   const box = page.getByRole('textbox', { name: 'Add a note' });
-  await page.getByRole('button', { name: 'Add note' }).click();
+  const addNote = page.getByRole('button', { name: 'Add note' });
+  // Before hydration the button would submit the form the browser's way and reload the page.
+  await waitForHydration(addNote);
+  await addNote.click();
   await expect(page.getByText('Write the note first.')).toBeVisible();
   await expect(box).toBeFocused();
 
