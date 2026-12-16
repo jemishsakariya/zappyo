@@ -136,6 +136,8 @@ apps/web/
 │   ├── game-lookup.service.ts    `lookupGames(slugs)`: tiles for the device's lists, from the browser
 │   ├── ratings.service.ts        `getRating`, `vote`, `removeVote`: the visitor's vote, from the browser
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
+│   ├── maintenance.service.ts  The maintenance switch, message and wait, for the proxy
+│   ├── navigation.service.ts   The admin's menus (`GET /v1/navigation`, `navigation` tag)
 │   ├── player-auth.service.ts    Register, log in and out, the session, password and email links (browser)
 │   ├── player-library.service.ts The signed-in player's favorites, plays and saved progress (browser)
 │   ├── csrf-token.ts             The CSRF token the API asks for on a player's changes
@@ -144,6 +146,10 @@ apps/web/
 │   ├── accounts.ts               `accountsOpen()` and `requireAccountsOpen()`: whether registration is on
 │   ├── config.ts                 Reads and validates environment variables once
 │   ├── external-frame-sources.ts The trusted external domains as `frame-src` sources, cached for the proxy
+│   ├── settings-source.ts        The proxy's in-memory cache of a value from the public settings
+│   ├── maintenance.ts            Maintenance mode in the proxy: the 30-second switch, open paths, the 503
+│   ├── maintenance-page.ts       The maintenance page's HTML (FE-0028)
+│   ├── tokens/                   Token values copied for the maintenance page, which has no stylesheet
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone

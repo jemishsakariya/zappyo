@@ -37,6 +37,20 @@ export async function readSiteName(): Promise<string> {
   }
 }
 
+/** Drops the API's own cached copy of the public settings, as an admin save does. */
+async function dropCachedPublicSettings(): Promise<void> {
+  const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
+  await redis.connect();
+  try {
+    const keys = await redis.keys('zappyo:*:cache:settings:public');
+    if (keys.length > 0) {
+      await redis.del(...keys);
+    }
+  } finally {
+    redis.disconnect();
+  }
+}
+
 /**
  * Stores a new site name and drops the API's own cached copy of the public settings, as an admin save
  * does. The website's cache is left alone: that is what the tests check.
@@ -53,15 +67,41 @@ export async function storeSiteName(siteName: string): Promise<void> {
   } finally {
     await client.end();
   }
+  await dropCachedPublicSettings();
+}
 
-  const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
-  await redis.connect();
+/** The stored `maintenance` settings group, as JSON text, to put back after a test. */
+export async function readMaintenanceSettings(): Promise<string> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
   try {
-    const keys = await redis.keys('zappyo:*:cache:settings:public');
-    if (keys.length > 0) {
-      await redis.del(...keys);
+    const result = await client.query<{ value: string }>(
+      `select value::text as value from site_settings where group_key = 'maintenance'`,
+    );
+    const row = result.rows[0];
+    if (row === undefined) {
+      throw new Error('The maintenance settings group is missing. Run pnpm db:seed.');
     }
+    return row.value;
   } finally {
-    redis.disconnect();
+    await client.end();
   }
+}
+
+/**
+ * Stores the `maintenance` settings group (JSON text) and drops the API's cached public settings, as an
+ * admin save does: the API closes its visitor routes at once, the website's proxy within 30 seconds.
+ */
+export async function storeMaintenanceSettings(value: string): Promise<void> {
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    await client.query(
+      `update site_settings set value = $1::jsonb, updated_at = now() where group_key = 'maintenance'`,
+      [value],
+    );
+  } finally {
+    await client.end();
+  }
+  await dropCachedPublicSettings();
 }

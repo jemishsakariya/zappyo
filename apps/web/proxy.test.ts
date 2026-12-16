@@ -1,0 +1,83 @@
+// @vitest-environment node
+import { NextRequest } from 'next/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { MaintenanceState } from '@/lib/maintenance';
+import { fetchMaintenance } from '@/services/maintenance.service';
+import { fetchTrustedDomains } from '@/services/trusted-domains.service';
+
+vi.mock('@/lib/config', () => ({
+  getConfig: () => ({
+    environment: 'production',
+    apiInternalUrl: 'http://api:4000',
+    trustedDomainsMaxAgeMs: 300_000,
+    mediaOrigin: 'https://media.zappyo.test',
+    gameFrameSource: 'https://*.play.zappyo.test',
+  }),
+}));
+vi.mock('@/services/maintenance.service', () => ({ fetchMaintenance: vi.fn() }));
+vi.mock('@/services/trusted-domains.service', () => ({ fetchTrustedDomains: vi.fn() }));
+
+const OFF: MaintenanceState = {
+  isEnabled: false,
+  message: '',
+  retryAfterSeconds: 600,
+  siteName: 'Zappyo',
+};
+
+/** A fresh proxy module each time: its settings caches live for the whole process. */
+async function runProxy(path: string): Promise<Response> {
+  vi.resetModules();
+  const { proxy } = await import('./proxy');
+  return proxy(new NextRequest(`https://zappyo.test${path}`));
+}
+
+beforeEach(() => {
+  vi.mocked(fetchTrustedDomains).mockResolvedValue([]);
+  vi.mocked(fetchMaintenance).mockResolvedValue(OFF);
+});
+
+describe('the proxy in maintenance mode', () => {
+  it('lets pages render, with their policy, while maintenance is off', async () => {
+    const response = await runProxy('/games/space-race');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.get('content-security-policy-report-only')).toContain("'nonce-");
+  });
+
+  it('answers a visitor page with the maintenance page: 503, Retry-After and no-store', async () => {
+    vi.mocked(fetchMaintenance).mockResolvedValue({
+      ...OFF,
+      isEnabled: true,
+      message: 'Back at noon.',
+      retryAfterSeconds: 900,
+    });
+    for (const path of ['/', '/games/space-race', '/robots.txt']) {
+      const response = await runProxy(path);
+      expect(response.status).toBe(503);
+      expect(response.headers.get('retry-after')).toBe('900');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(response.headers.get('x-middleware-next')).toBeNull();
+      const policy = response.headers.get('content-security-policy-report-only') ?? '';
+      const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
+      const body = await response.text();
+      expect(body).toContain('Back at noon.');
+      expect(body).toContain(`<style nonce="${nonce ?? 'missing'}">`);
+    }
+  });
+
+  it('keeps the health check and the cache refresh working', async () => {
+    vi.mocked(fetchMaintenance).mockResolvedValue({ ...OFF, isEnabled: true });
+    for (const path of ['/internal/health', '/internal/revalidate', '/brand/zappyo-logo.webp']) {
+      const response = await runProxy(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    }
+  });
+
+  it('keeps the site open when the switch cannot be read', async () => {
+    vi.mocked(fetchMaintenance).mockRejectedValue(new Error('API down'));
+    expect((await runProxy('/')).status).toBe(200);
+  });
+});

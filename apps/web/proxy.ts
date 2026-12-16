@@ -2,7 +2,8 @@
  * Runs before every page render: creates the request's CSP nonce and sends the Content Security Policy.
  * Next.js reads the policy from the request headers and puts the nonce on its own scripts; the root layout
  * reads `x-nonce` for ours (kyp/frontend/security.md section 3). The headers that never change are set in
- * `next.config.ts`.
+ * `next.config.ts`. While maintenance mode is on, it answers visitor pages with the maintenance page
+ * instead (kyp/frontend/routing-and-rendering.md section 8).
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -13,12 +14,20 @@ import {
   type TrustedDomainsSource,
 } from '@/lib/external-frame-sources';
 import {
+  createMaintenanceSource,
+  maintenanceAnswer,
+  staysOpenDuringMaintenance,
+  type MaintenanceState,
+} from '@/lib/maintenance';
+import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
   CONTENT_SECURITY_POLICY_REPORT_ONLY,
   createNonce,
   NONCE_HEADER,
 } from '@/lib/security-headers';
+import type { SettingsSource } from '@/lib/settings-source';
+import { fetchMaintenance } from '@/services/maintenance.service';
 import { fetchTrustedDomains } from '@/services/trusted-domains.service';
 
 /**
@@ -35,10 +44,24 @@ function trustedDomainsSource(): TrustedDomainsSource {
   return trustedDomains;
 }
 
+/** The maintenance switch, cached for the whole process for at most 30 seconds (decision 0025 point 5). */
+let maintenance: SettingsSource<MaintenanceState> | undefined;
+
+function maintenanceSource(): SettingsSource<MaintenanceState> {
+  maintenance ??= createMaintenanceSource({
+    load: () => fetchMaintenance(getConfig().apiInternalUrl),
+  });
+  return maintenance;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const webConfig = getConfig();
   const nonce = createNonce();
-  const externalSources = externalFrameSources(await trustedDomainsSource().current());
+  const [trustedDomainList, maintenanceState] = await Promise.all([
+    trustedDomainsSource().current(),
+    maintenanceSource().current(),
+  ]);
+  const externalSources = externalFrameSources(trustedDomainList);
   const policy = buildContentSecurityPolicy({
     nonce,
     development: webConfig.environment === 'development',
@@ -48,6 +71,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     frameSources: [webConfig.gameFrameSource, ...externalSources],
     reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
   });
+
+  if (maintenanceState.isEnabled && !staysOpenDuringMaintenance(request.nextUrl.pathname)) {
+    const answer = maintenanceAnswer(maintenanceState, nonce);
+    return new NextResponse(answer.body, {
+      status: answer.status,
+      headers: { ...answer.headers, [CONTENT_SECURITY_POLICY_HEADER]: policy },
+    });
+  }
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(NONCE_HEADER, nonce);

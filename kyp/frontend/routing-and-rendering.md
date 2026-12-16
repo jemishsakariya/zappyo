@@ -211,12 +211,23 @@ A draft, hidden, scheduled or archived game returns exactly the same 404 as a ga
 
 ## 8. Maintenance mode
 
-- Maintenance mode is a setting. When it is on, the proxy or the website answers every visitor page with a
-  `503` status, a `Retry-After` header and a simple branded page.
-- `/internal/health` and the admin panel keep working.
+- Maintenance mode is a setting. When it is on, the website's proxy answers every visitor page with a
+  `503` status, a `Retry-After` header and a simple branded page (built in P4-FE-13,
+  [FE-0028](./decisions/FE-0028-maintenance-page-written-by-the-proxy.md)).
 - The API side is built (P1-BE-21): `GET /v1/settings` returns `maintenance.isEnabled`, its message and
   `retryAfterSeconds`, and every other visitor `/v1/*` route answers `503 MAINTENANCE_MODE` with `Retry-After`.
-- The `503` page is never cached by the CDN.
+- `proxy.ts` reads the switch from `GET /v1/settings` (`services/maintenance.service.ts`) through an
+  in-memory cache of at most 30 seconds (`lib/maintenance.ts`, decision 0025 point 5), so a switch reaches
+  the site within that. Until the API has answered once the site stays open, and later the last answer is
+  kept while the API cannot be read: failing to read the switch never closes the site.
+- While it is on, every path the proxy sees answers the page, `robots.txt` and the sitemaps included, before
+  anything reads the API. `/internal/*` (health, revalidation) and the page's logo
+  (`/brand/zappyo-logo.webp`) keep working; `/api/*` is the API's own `503`. The admin panel is a separate
+  app and keeps working.
+- The page is written by the proxy (`lib/maintenance-page.ts`): the built-in logo, the site name, the
+  admin's message (or a default), the dark theme's colours, system fonts, one `<style>` with the request's
+  nonce. No data, no render, no script.
+- The answer carries `Cache-Control: no-store`, so no browser, CDN or proxy keeps the `503` page.
 
 ## 9. Trailing slashes, case and host
 

@@ -120,6 +120,8 @@ HSTS is set at the proxy; see [../deployment.md](../deployment.md).
   rendered once in the root layout, hands the nonce to the helper it uses (`get-nonce`), so that element
   carries the nonce too.
 - The proxy skips `/api/`, `/_next/static`, `/_next/image`, `favicon.ico` and link prefetches.
+- While maintenance mode is on, the proxy answers with its own page (FE-0028); the policy goes on that
+  answer too, and the page's one `<style>` carries the nonce. The page has no script.
 - Zod compiles schemas with `new Function` and probes for it once. The browser sets `z.config({ jitless:
   true })` in `instrumentation-client.ts`, so nothing in the browser needs `eval`. The server keeps the
   compiled mode.

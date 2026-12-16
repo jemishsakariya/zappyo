@@ -4,10 +4,12 @@
  * (kyp/frontend/security.md section 3).
  *
  * `proxy.ts` runs for every page, so it never calls the API on its own: it reads the list through a cache
- * that asks the API's public settings (`fetchTrustedDomains`) at most once per `maxAgeMs`. Kept free of
- * server-only imports, like `security-headers.ts`.
+ * (`settings-source.ts`) that asks the API's public settings (`fetchTrustedDomains`) at most once per
+ * `maxAgeMs`. Kept free of server-only imports, like `security-headers.ts`.
  */
 import { TrustedDomainSchema } from '@zappyo/validation';
+
+import { createSettingsSource, type SettingsSource } from './settings-source';
 
 /**
  * How long the proxy uses the list before asking again, by default: the API's own cache time for public
@@ -25,10 +27,8 @@ export function externalFrameSources(domains: readonly string[]): string[] {
     .flatMap((domain) => [`https://${domain}`, `https://*.${domain}`]);
 }
 
-export interface TrustedDomainsSource {
-  /** The list, from the cache while it is fresh; one request at a time asks the API. */
-  readonly current: () => Promise<readonly string[]>;
-}
+/** The trusted domains, from memory while they are fresh. */
+export type TrustedDomainsSource = SettingsSource<readonly string[]>;
 
 export interface TrustedDomainsSourceOptions {
   readonly load: () => Promise<readonly string[]>;
@@ -37,36 +37,16 @@ export interface TrustedDomainsSourceOptions {
 }
 
 /**
- * Caches the list for `maxAgeMs`. When the API cannot be read, the last list is kept (an empty one at
- * first) until the next try, so a down API slows one page per period, not every page.
+ * Caches the list for `maxAgeMs` (`createSettingsSource`). While the API has never answered, the list is
+ * empty: no external site is framed, and the browser reports a blocked external frame as a CSP violation.
  */
 export function createTrustedDomainsSource(
   options: TrustedDomainsSourceOptions,
 ): TrustedDomainsSource {
-  const maxAgeMs = options.maxAgeMs ?? TRUSTED_DOMAINS_MAX_AGE_MS;
-  const now = options.now ?? (() => Date.now());
-  let cached: { domains: readonly string[]; readAt: number } | undefined;
-  let pending: Promise<readonly string[]> | undefined;
-
-  async function refresh(): Promise<readonly string[]> {
-    let domains = cached?.domains ?? [];
-    try {
-      domains = await options.load();
-    } catch {
-      // Keep the last list. The browser reports a blocked external frame as a CSP violation.
-    }
-    cached = { domains, readAt: now() };
-    pending = undefined;
-    return domains;
-  }
-
-  return {
-    current: () => {
-      if (cached !== undefined && now() - cached.readAt < maxAgeMs) {
-        return Promise.resolve(cached.domains);
-      }
-      pending ??= refresh();
-      return pending;
-    },
-  };
+  return createSettingsSource<readonly string[]>({
+    load: options.load,
+    maxAgeMs: options.maxAgeMs ?? TRUSTED_DOMAINS_MAX_AGE_MS,
+    initial: [],
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
 }

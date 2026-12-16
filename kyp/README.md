@@ -218,7 +218,8 @@ to build next. Code and `kyp` must always tell the same story.
 > the sitemaps and `robots.txt` (P4-FE-04, P4-FE-05); one-hop redirects for moved content and upper-case
 > addresses (P4-FE-06); rich text with heading anchors and scrolling tables (P4-FE-07); CMS pages at `/{slug}`
 > and their preview (P4-FE-08); the blog list, category and post pages and the post preview (P4-FE-09); the `/faq` page and the game and category FAQ blocks (P4-FE-10); the header, sidebar, footer and social menus drawn from the admin panel's menus, with
-> no coded default (P4-FE-11). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
+> no coded default (P4-FE-11); the maintenance page, which the proxy answers with (`503`, `Retry-After`) within
+> 30 seconds of the switch (P4-FE-13). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
 > and navigation menus (P4-AD-01 to P4-AD-16).
 
 ---
