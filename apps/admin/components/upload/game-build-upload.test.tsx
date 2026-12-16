@@ -544,6 +544,7 @@ describe('GameBuildUpload', () => {
   });
 
   it('asks before the tab closes while an upload runs or waits, and not otherwise', async () => {
+    const GUARD_WAIT = { timeout: 5000 };
     const leave = (): boolean => {
       const leaving = new Event('beforeunload', { cancelable: true });
       window.dispatchEvent(leaving);
@@ -553,16 +554,17 @@ describe('GameBuildUpload', () => {
     const user = renderWidget();
     await screen.findByText(RULES);
     expect(leave()).toBe(false);
-    // The guard follows the upload's state in an effect, a moment after the screen shows it: wait for it.
+    // The guard follows the upload's state in an effect, a moment after the screen shows it: wait for it,
+    // longer than the default second, as a busy CI machine once took more (run 49776087281).
     await startZip(user);
     await waitFor(() => {
       expect(leave()).toBe(true);
-    });
+    }, GUARD_WAIT);
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     await screen.findByText(/Paused/);
     await waitFor(() => {
       expect(leave()).toBe(true);
-    });
+    }, GUARD_WAIT);
     const resume = pendingResume();
     await user.click(screen.getByRole('button', { name: 'Resume' }));
     expect(leave()).toBe(true);
@@ -570,7 +572,7 @@ describe('GameBuildUpload', () => {
     await screen.findByText(/is uploaded/);
     await waitFor(() => {
       expect(leave()).toBe(false);
-    });
+    }, GUARD_WAIT);
   });
 
   it('stops a running upload when the screen goes away', async () => {
