@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { isActiveLink, menuLinkAttributes, type NavigationLink } from './navigation';
+import {
+  footerWithoutSubmissionLinks,
+  isActiveLink,
+  menuLinkAttributes,
+  type NavigationLink,
+} from './navigation';
 
 describe('isActiveLink', () => {
   it('marks home only on the home page', () => {
@@ -43,5 +48,52 @@ describe('menuLinkAttributes', () => {
 
   it('opens a link to this site in a new tab when the admin asked for it', () => {
     expect(menuLinkAttributes(link({ opensNewTab: true }))).toEqual({ target: '_blank' });
+  });
+});
+
+describe('footerWithoutSubmissionLinks', () => {
+  function pathLink(label: string, href: string): NavigationLink {
+    return { label, href, isExternal: false, opensNewTab: false };
+  }
+
+  it('drops the links to the submission pages and the columns left empty', () => {
+    const sections = [
+      {
+        title: 'Developers',
+        links: [
+          pathLink('Submit a game', '/submit-game'),
+          pathLink('Status', '/submit-game/status'),
+        ],
+      },
+      {
+        title: 'Company',
+        links: [
+          pathLink('About', '/about-us'),
+          pathLink('Submit', '/submit-game?ref=footer'),
+          pathLink('Tips', '/submit-game-tips'),
+          {
+            label: 'Elsewhere',
+            href: 'https://other.test/submit-game',
+            isExternal: true,
+            opensNewTab: false,
+          },
+        ],
+      },
+    ];
+    expect(footerWithoutSubmissionLinks(sections, '/submit-game')).toEqual([
+      {
+        title: 'Company',
+        links: [
+          pathLink('About', '/about-us'),
+          pathLink('Tips', '/submit-game-tips'),
+          {
+            label: 'Elsewhere',
+            href: 'https://other.test/submit-game',
+            isExternal: true,
+            opensNewTab: false,
+          },
+        ],
+      },
+    ]);
   });
 });

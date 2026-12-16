@@ -28,6 +28,8 @@ export type GameInfoPanelProps = {
   game: PublicGame;
   /** The time of the request, for "Updated … ago" (passed in so a test gives the same answer). */
   now: Date;
+  /** Drawn at the right end of the credits row: the game page's "Report a problem" (P6-FE-08). */
+  reportAction?: ReactNode;
 };
 
 function Block({ title, children }: { title: string; children: ReactNode }): JSX.Element {
@@ -52,7 +54,7 @@ function RichBlock({ title, html }: { title: string; html: string }): JSX.Elemen
 }
 
 /** "4.0 rating · 4.7M plays · Updated 20 days ago · Godot": only the facts the game has. */
-function MetaRow({ game, now }: GameInfoPanelProps): JSX.Element {
+function MetaRow({ game, now }: { game: PublicGame; now: Date }): JSX.Element {
   const engine = engineName(game.play.engine);
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-mute">
@@ -113,7 +115,7 @@ function Details({ game }: { game: PublicGame }): JSX.Element {
 }
 
 /** "Developer: Kite & Co. · Publisher: … · Released Jul 2026", from what the game has. */
-function Credits({ game }: { game: PublicGame }): JSX.Element | null {
+function creditParts(game: PublicGame): ReactNode[] {
   const parts: ReactNode[] = [];
   if (game.developerName !== '') {
     parts.push(
@@ -139,15 +141,35 @@ function Credits({ game }: { game: PublicGame }): JSX.Element | null {
   if (game.releasedAt !== null) {
     parts.push(<span key="released">Released {formatReleaseMonth(game.releasedAt)}</span>);
   }
-  if (parts.length === 0) {
+  return parts;
+}
+
+/**
+ * The footer row (ui-ux-design-system.md 7.4): the credits on the left and the report action on the
+ * right; nothing when there is neither.
+ */
+function Credits({
+  game,
+  reportAction = null,
+}: {
+  game: PublicGame;
+  reportAction?: ReactNode;
+}): JSX.Element | null {
+  const parts = creditParts(game);
+  if (parts.length === 0 && reportAction === null) {
     return null;
   }
   return (
-    <p className="flex flex-wrap gap-x-1.5 border-t border-line pt-4 text-meta-sm text-mute">
-      {parts.flatMap((part, index) =>
-        index === 0 ? [part] : [<span key={`dot-${String(index)}`}>·</span>, part],
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4">
+      {parts.length === 0 ? null : (
+        <p className="flex flex-wrap gap-x-1.5 text-meta-sm text-mute">
+          {parts.flatMap((part, index) =>
+            index === 0 ? [part] : [<span key={`dot-${String(index)}`}>·</span>, part],
+          )}
+        </p>
       )}
-    </p>
+      {reportAction === null ? null : <div className="ml-auto flex">{reportAction}</div>}
+    </div>
   );
 }
 
@@ -156,9 +178,9 @@ function Credits({ game }: { game: PublicGame }): JSX.Element | null {
  * meta row, the description, "How to play" beside "Controls", features, tips, screenshots, the details, the
  * category and tag pills, the game's FAQ (P4-FE-10) and the credits. A block the game has no content for is
  * not drawn. A server component, so all of it is in the page's HTML; rich text goes through `RichText`, which
- * cleans it again. "Report a problem" comes with Phase 6.
+ * cleans it again. The game page puts "Report a problem" at the end of the credits row (`reportAction`).
  */
-export function GameInfoPanel({ game, now }: GameInfoPanelProps): JSX.Element {
+export function GameInfoPanel({ game, now, reportAction }: GameInfoPanelProps): JSX.Element {
   const hasHowToPlay = hasRichText(game.howToPlayHtml);
   const hasControls = game.controls.length > 0;
   return (
@@ -205,7 +227,7 @@ export function GameInfoPanel({ game, now }: GameInfoPanelProps): JSX.Element {
           <FaqGroups groups={game.faqs} titleLevel="h3" showTitles={game.faqs.length > 1} />
         </Block>
       )}
-      <Credits game={game} />
+      <Credits game={game} reportAction={reportAction} />
     </section>
   );
 }

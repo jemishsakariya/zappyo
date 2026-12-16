@@ -221,6 +221,14 @@ Rules:
 - While logged in, those lists are a copy of the account's; logout and account deletion empty them, so the
   next person on a shared device starts clean
   ([FE-0026](./decisions/FE-0026-account-library-sync-and-saved-progress.md)).
+- The public forms without an account, the contact form (`/contact-us`) and the game report dialog
+  (P6-FE-07, P6-FE-08), send the bot-check token (decision 0029) and an `Idempotency-Key`: a new UUID for
+  new data, the same one while the same data is retried (`useIdempotencyKey`), so a double click or a retry
+  after a lost answer stores one message. The token is not part of the data the key follows; after a refused
+  send the widget runs again. What a visitor types is sent and shown as plain text, never as HTML. A report
+  attaches the page address without its query or fragment, the window size and the game's build, and nothing
+  else about the visitor. A `429` shows the wait from `Retry-After` and keeps what was typed
+  (`lib/form-messages.ts`).
 
 ## 7. Secrets and configuration
 

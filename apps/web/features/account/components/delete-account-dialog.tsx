@@ -16,11 +16,11 @@ import {
   useToast,
 } from '@zappyo/ui';
 
+import { FormAlert } from '@/components/form-alert';
 import { deleteAccount } from '@/services/player-auth.service';
+import { fieldError, inputErrorProps } from '@/lib/field-props';
 
 import { accountErrorMessage, WRONG_PASSWORD_MESSAGE } from '../lib/account-messages';
-import { fieldError, inputErrorProps } from '../lib/field-props';
-import { FormAlert } from './form-alert';
 
 export type DeleteAccountDialogProps = {
   /** Forgets the player and leaves the account page, once the account is deleted. */

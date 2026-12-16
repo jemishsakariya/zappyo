@@ -21,10 +21,10 @@ import {
 } from '../support/site-crawl';
 
 /**
- * Links the site has before their pages exist: the developer block and footer point at `/submit-game` and
- * `/contact-us`, which come in Phase 6 (plan P4-PL-01 note on P4-FE-12).
+ * Links the site has before their pages exist: the developer block and footer point at `/submit-game`,
+ * which comes later in Phase 6 (plan P4-PL-01 note on P4-FE-12). `/contact-us` exists since P6-FE-07.
  */
-const KNOWN_PHASE_6_GAPS = new Set(['/submit-game', '/contact-us']);
+const KNOWN_PHASE_6_GAPS = new Set(['/submit-game']);
 
 /**
  * The pages that are `noindex` by design (`unindexedPageMetadata`): personal and account pages and search.

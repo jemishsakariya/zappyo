@@ -83,3 +83,28 @@ export function isActiveLink(pathname: string, href: string): boolean {
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+/** Whether a link leads to the developer submission pages (`/submit-game` and the pages under it). */
+export function isSubmissionLink(link: NavigationLink, submitGamePath: string): boolean {
+  if (link.isExternal) {
+    return false;
+  }
+  const path = link.href.split(/[?#]/, 1)[0] ?? '';
+  return path === submitGamePath || path.startsWith(`${submitGamePath}/`);
+}
+
+/**
+ * The footer while developer submissions are closed (decision 0028 section 8): no link to the submission
+ * pages, and no column left empty by that.
+ */
+export function footerWithoutSubmissionLinks(
+  sections: readonly NavigationSection[],
+  submitGamePath: string,
+): NavigationSection[] {
+  return sections
+    .map((section) => ({
+      title: section.title,
+      links: section.links.filter((link) => !isSubmissionLink(link, submitGamePath)),
+    }))
+    .filter((section) => section.links.length > 0);
+}

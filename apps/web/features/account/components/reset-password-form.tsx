@@ -9,12 +9,12 @@ import { z } from 'zod';
 
 import { Button, Field, Input } from '@zappyo/ui';
 
+import { FormAlert } from '@/components/form-alert';
 import { routes } from '@/lib/routes';
 import { resetPassword } from '@/services/player-auth.service';
+import { fieldError, inputErrorProps } from '@/lib/field-props';
 
 import { accountErrorMessage, EXPIRED_LINK_MESSAGE } from '../lib/account-messages';
-import { fieldError, inputErrorProps } from '../lib/field-props';
-import { FormAlert } from './form-alert';
 
 const NewPasswordFormSchema = z.object({ password: PlayerNewPasswordSchema });
 type NewPasswordForm = z.infer<typeof NewPasswordFormSchema>;

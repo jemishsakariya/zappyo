@@ -151,6 +151,9 @@ Things in the prototype that the real page adds or changes:
 - "Restart" reloads the game iframe. "Fullscreen" makes the player container fullscreen.
 - "Share" uses the Web Share API when the browser has it and falls back to copying the link.
 - "Report a problem" opens a dialog with the report reasons from the spec; it does not just flip a label.
+  Built in P6-FE-08: `ReportProblemButton` at the right end of the footer row opens `ReportGameDialog` (seven
+  reasons, optional details and email, the bot check); the player's timeout and error screens open the same
+  dialog with "Game not loading" chosen; a sent report closes it with the toast "Report sent. Thank you."
 - Like and dislike are real votes saved by the API.
 
 ## 5. Differences between the prototype and the real build
@@ -233,7 +236,7 @@ Accepted, in addition to the table above:
 |---|---|---|---|
 | HOT and TOP badges | NEW, HOT and TOP from made-up scores | NEW only, for 14 days after publishing | Only NEW has a real rule (BE-0013); HOT and TOP need the play statistics of Phase 7 |
 | "Log in" in the header | Always there | Hidden while player registration is off (the default) | FE-0025 |
-| Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); no Cookie settings | Admins manage the menus (P4-FE-11); no collections index page exists yet; Contact us and Submit a game wait for Phase 6; cookie consent comes with ads in Phase 5 |
+| Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); no Cookie settings | Admins manage the menus (P4-FE-11); no collections index page exists yet; `/contact-us` exists since P6-FE-07 (admins add the link), Submit a game waits for its page (P6-FE-01), and links to `/submit-game` are left out while submissions are closed (P6-FE-06); cookie consent comes with ads in Phase 5 |
 | "More like this" | Six games | Games sharing the primary category or a tag, best first, as many as there are | A real relation only; the demo games have no tags, so a game there shows two or three |
 | Player stage shape | 16:9 | The game's own aspect ratio | Set per game in its configuration (P2-AD-14) |
 

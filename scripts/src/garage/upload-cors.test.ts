@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { originsFromList, quarantineCorsRules } from './upload-cors.js';
@@ -50,4 +53,20 @@ describe('originsFromList', () => {
       expect(() => originsFromList(value)).toThrow('STORAGE_UPLOAD_TEST_ORIGINS');
     },
   );
+});
+
+describe('.env.example', () => {
+  it('lets the admin panel’s and the website’s browser tests upload', () => {
+    const example = readFileSync(
+      path.resolve(import.meta.dirname, '../../../.env.example'),
+      'utf8',
+    );
+    const line = example
+      .split('\n')
+      .find((entry) => entry.startsWith('STORAGE_UPLOAD_TEST_ORIGINS='));
+    expect(originsFromList(line?.slice('STORAGE_UPLOAD_TEST_ORIGINS='.length))).toEqual([
+      'http://localhost:3101',
+      'http://localhost:3100',
+    ]);
+  });
 });

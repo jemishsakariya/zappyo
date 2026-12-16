@@ -40,7 +40,7 @@ records.
 | `STORAGE_BUCKET_GAMES` | Bucket for processed game builds | `zappyo-games` |
 | `STORAGE_BUCKET_MEDIA` | Bucket for images and other media | `zappyo-media` |
 | `STORAGE_MEDIA_PUBLIC_BASE_URL` | Public base URL that media keys are joined to | `http://localhost:8080` |
-| `STORAGE_UPLOAD_TEST_ORIGINS` | Local and CI only, read by `pnpm storage:bootstrap`: comma-separated browser origins added to the quarantine CORS rule, for the browser tests' own admin origin. Never set in production | `http://localhost:3101` |
+| `STORAGE_UPLOAD_TEST_ORIGINS` | Local and CI only, read by `pnpm storage:bootstrap`: comma-separated browser origins added to the quarantine CORS rule, for the browser tests' own admin origin (3101) and website origin (3100, the developer submission form, Phase 6). Never set in production | `http://localhost:3101,http://localhost:3100` |
 | `GAME_DOMAIN` | Domain that game subdomains are built on (may include a port locally). Production: `play.zappyo.games` | `games.localhost:8080` |
 | `GAME_DOMAIN_PROTOCOL` | `https` in production, `http` locally | `http` |
 

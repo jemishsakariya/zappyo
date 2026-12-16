@@ -12,18 +12,17 @@ import { useForm } from 'react-hook-form';
 
 import { Button, Field, Input } from '@zappyo/ui';
 
+import { FormAlert } from '@/components/form-alert';
 import { BotCheck, useBotCheck } from '@/features/bot-check';
 import { routes } from '@/lib/routes';
 import { register as registerAccount } from '@/services/player-auth.service';
+import { fieldError, inputErrorProps } from '@/lib/field-props';
+import { BOT_CHECK_PENDING_MESSAGE } from '@/lib/form-messages';
 
 import { accountErrorMessage } from '../lib/account-messages';
-import { fieldError, inputErrorProps } from '../lib/field-props';
-import { FormAlert } from './form-alert';
 
 const RegisterFormSchema = PlayerRegisterBodySchema.omit({ botCheckToken: true });
 type RegisterFormValues = Omit<PlayerRegisterBody, 'botCheckToken'>;
-
-export const BOT_CHECK_PENDING_MESSAGE = 'Wait for the security check to finish, then try again.';
 
 /**
  * `/register`. The API answers every email with the same message (an email already in use gets a note in

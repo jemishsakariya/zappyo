@@ -137,6 +137,10 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     `tests/bot-check.spec.ts` 4 (pass then reset, a failed check, an unreachable script then "Try again",
     axe in both themes; the bot-check sources in the header and no CSP violation) and
     `tests/security-headers.spec.ts` (each page kind gets exactly its own sources).
+  - **Later (2026-12-16):** the widget is in the contact form (P6-FE-07) and the report dialog
+    (P6-FE-08), and the rate-limit message ("Too many tries. Try again in N minutes.", from `Retry-After`)
+    and the refused-check message are built for every public form in `apps/web/lib/form-messages.ts`, with
+    their tests. Still to build: the widget in the submission form (P6-FE-02).
 
 - [ ] **P6-FE-05 — Email verification pages**
   - **Do:** After submitting, show a "Check your email" state with the address and a resend action. Build
@@ -157,6 +161,20 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** one setting opens and closes submissions everywhere on the site.
   - **Tests:** Playwright — with the setting off, no form is rendered and the notice shows; the home block
     is hidden; turning it on restores both after revalidation.
+  - **Partly built (2026-12-16):** the homepage and the footer follow `submissionsOpen` (the
+    `submissions.isOpen` setting **and** a published `developer-terms` page): `HomepageSections` takes
+    `submissionsOpen` and leaves out every developer block (a `DEVELOPER_CTA` section, and the one beside the
+    intro text) while closed; the root layout reads it (`lib/submissions.ts`, closed when the settings cannot
+    be read) and `SiteShell` drops footer links to `/submit-game` and the pages under it, and a column left
+    empty (`footerWithoutSubmissionLinks` in `features/navigation/lib/navigation.ts`). Still to build: the
+    `/submit-game` page's closed notice (with P6-FE-01).
+  - **Tests (passed, 2026-12-16):** unit — `features/navigation/lib/navigation.test.ts` (submission links
+    and empty columns dropped), `features/home/components/homepage-sections.test.tsx` (the developer block
+    only while open), `app/page.test.tsx` (closed homepage). Playwright ("Site-wide Chromium") —
+    `tests/site-wide/submissions-closed.spec.ts` 2: the setting off hides both developer blocks and the
+    footer link on every page and on again brings them back; the terms page taken back to a draft closes
+    submissions too (helpers in `tests/support/submissions-state.ts`). `tests/home.spec.ts` opens
+    submissions for its own layout and puts them back.
 
 - [ ] **P6-FE-09 — Developer status and re-upload page**
   - **Do:** Build `/submit-game/status`: reads the status token from the emailed link, removes it from the
@@ -173,7 +191,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Contact and reports
 
-- [ ] **P6-FE-07 — Contact form**
+- [x] **P6-FE-07 — Contact form**
   - **Do:** Build `/contact-us`: page text from the CMS, then the form with name, email, subject, message
     and the inquiry type list from settings. Success state, error state, idempotency, bot protection.
   - **Where:** `apps/web/app/(content)/contact-us/`, `apps/web/features/contact/`.
@@ -181,14 +199,35 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a visitor can send a message and gets a clear confirmation.
   - **Tests:** component — validation messages; inquiry types from data. Playwright — send successfully;
     rate limit message; markup in the message is sent as plain text.
+  - **Built (2026-12-16):** `app/(content)/contact-us/page.tsx` and `features/contact/` (`ContactPage`,
+    `ContactForm`). The page text is fixed in the code (decision 0028 section 3 reads no CMS page), with
+    the breadcrumb, `BreadcrumbList` JSON-LD and the metadata of the new static route `contact-us`
+    (`STATIC_SEO_ROUTE_KEYS`, the API's `STATIC_SEO_ROUTES` and `STATIC_SITEMAP_PATHS`,
+    `publicPaths.contactUs`). The topics come from `GET /v1/contact/config` (`services/contact.service.ts`,
+    `settings` tag); with none, the form is replaced by a notice. React Hook Form with the shared
+    `CreateContactMessageBodySchema`; the send carries the bot-check token and an `Idempotency-Key` that
+    stays the same while the same data is retried (`hooks/use-idempotency-key.ts`,
+    `lib/idempotency-key.ts`). Success shows a confirmation with "Send another message"; a refused send
+    keeps the data, puts the API's field problems next to their fields and runs the bot check again; a
+    `429` says how long to wait. The form pieces shared with the account forms moved to
+    `components/form-alert.tsx`, `lib/field-props.ts` and `lib/form-messages.ts`. `/contact-us` left the
+    crawl test's known gaps.
+  - **Tests (passed, 2026-12-16):** unit and component — `features/contact/components/contact-form.test.tsx`
+    8 (topics from the data, validation messages with focus on the first, markup sent as typed, success and
+    "Send another message", the same key on a retry and a new key for new data, a server field problem, the
+    pending check, the button while sending), `lib/form-messages.test.ts` 6, `lib/idempotency-key.test.ts`
+    4. Playwright (Desktop and Phone Chromium) — `tests/contact.spec.ts` 7: a sent message (the request's
+    body and key, the stored row with its markup as text, nothing rendered from it, no CSP violation), a
+    refused bot check keeps the data and stores nothing, a `429` with its wait keeps the data, field
+    messages and focus, metadata and breadcrumb, axe in both themes.
 
-- [ ] **P6-FE-08 — Game report dialog**
+- [x] **P6-FE-08 — Game report dialog**
   - **Do:** Build `ReportGameDialog`, opened from "Report a problem" on the game page and from the player's
     error and timeout states (with "Game not loading" pre-selected). Reasons: game not loading, broken
     controls, inappropriate content, copyright concern, misleading content, advertising concern, other.
     Optional details and email. It attaches the game id, the active build id and basic browser information
     automatically. Show the link now that the dialog exists. Confirm with a toast.
-  - **Where:** `apps/web/features/game/components/`, `packages/game-adapters/src/player/game-player-stage.tsx` (optional `onReport`).
+  - **Where:** `apps/web/features/game/components/` (built in `apps/web/features/game-report/`, see below), `packages/game-adapters/src/player/game-player-stage.tsx` (optional `onReport`).
   - **Depends on:** backend game report endpoint; Phase 3 game page.
   - **Done when:** a report made on the site appears for admins with the game and reason attached.
   - **Tests:** component — reason required; pre-selection from the player error; dialog focus trap and Esc.
@@ -202,6 +241,26 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests (passed, 2026-12-16):** component — `packages/game-adapters/src/player/game-player.test.tsx`
     (report on the timeout, error and set-up-wrong screens with `NOT_LOADING`, Retry before Report, no
     report button without `onReport`); package coverage 99.9% of lines.
+  - **Built (2026-12-16):** `apps/web/features/game-report/` (not `features/game`, whose index is server
+    only: the client player imports this one). `ReportGameProvider` holds the game page's one dialog and
+    gives `useReportGame().openReport(reason?)`; `ReportProblemButton` sits at the right end of
+    `GameInfoPanel`'s credits row (`reportAction`); `PlayerFrame` and `GamePagePlayer` pass `onReport`, so the
+    player's timeout, error and set-up-wrong screens open the dialog with "Game not loading" chosen
+    (fullscreen is left first). `ReportGameDialog` lists the contract's seven reasons, optional details and
+    email, and the bot check, which loads only while the dialog is open. The report attaches the active
+    build (none for a game on another site), the page address without query or fragment and the window
+    size, with an `Idempotency-Key` (`services/game-reports.service.ts`). A sent report closes the dialog
+    with the toast "Report sent. Thank you."; focus goes back to the button that opened it. A `429` says how
+    long to wait and keeps the answers; a game that cannot be reported says so.
+  - **Tests (passed, 2026-12-16):** component — `features/game-report/components/report-game-dialog.test.tsx`
+    8 (the contract's reasons and the bot check only once open, reason required, "Game not loading" from
+    the player, focus kept inside, Esc and focus back, the body with build, page and window size and the
+    toast, a `429` with the same key on the retry, a game that cannot be reported, nothing outside the
+    provider), `features/game-report/lib/report-details.test.ts` 3. Playwright (Desktop and Phone
+    Chromium) — `tests/game-report.spec.ts` 6 on a published game of its own: a sent report (request body
+    and key, the stored row, the toast, focus back), reason required with the focus trap and Esc, a `429`,
+    the player's timeout opening the dialog with "Game not loading" chosen and sending it, axe on the open
+    dialog in both themes.
 
 ## Testing summary
 
@@ -245,3 +304,6 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-FE-03 partly built: the shared `@zappyo/upload-client` package (moved out of the admin panel, with parallel parts) and its unit tests; the admin panel switched to it. |
 | 2026-12-16 | P6-FE-08 partly built: the player's optional `onReport` ("Report a problem" on its problem, timeout and error screens) and its component tests. |
 | 2026-12-16 | P6-FE-04 partly built: the bot-check adapter and its browser-test fake, the CSP sources per page (bot check on the protected-form and game pages, the upload origin on the developer pages); FE-0030. |
+| 2026-12-16 | P6-FE-07 built: `/contact-us` (fixed text, topics from the settings, bot check, `Idempotency-Key`), the `contact-us` static route and sitemap entry; the shared form pieces moved out of `features/account`. |
+| 2026-12-16 | P6-FE-08 built: the game report dialog in `features/game-report` (from the info panel and the player's problem screens), its toast and tests. |
+| 2026-12-16 | P6-FE-06 partly built: the homepage's developer blocks and the footer's `/submit-game` links follow `submissionsOpen`; the site-wide closed-state test. The website's browser-test origin (`http://localhost:3100`) joined `STORAGE_UPLOAD_TEST_ORIGINS` in `.env.example` for the submission form's uploads. |

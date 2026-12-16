@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useState, type JSX } from 'react';
 
+import { FormAlert } from '@/components/form-alert';
 import { routes } from '@/lib/routes';
 import { verifyEmail } from '@/services/player-auth.service';
 
 import { accountErrorMessage, EXPIRED_LINK_MESSAGE } from '../lib/account-messages';
 import { playerChanged, sessionSnapshot } from '../lib/session-store';
-import { FormAlert } from './form-alert';
 
 export type VerifyEmailProps = {
   /** The token from the emailed link, or `null` when the link had none. */

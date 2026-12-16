@@ -1,7 +1,9 @@
 import type { JSX, ReactNode } from 'react';
 
+import { routes } from '@/lib/routes';
+
 import type { SiteBrand } from '../lib/load-brand';
-import type { SiteNavigation } from '../lib/navigation';
+import { footerWithoutSubmissionLinks, type SiteNavigation } from '../lib/navigation';
 import { Sidebar } from './sidebar';
 import { SidebarProvider } from './sidebar-state';
 import { SiteFooter } from './site-footer';
@@ -14,6 +16,8 @@ type SiteShellProps = {
   readonly brand: SiteBrand;
   readonly navigation: SiteNavigation;
   readonly registrationEnabled: boolean;
+  /** Whether developers may submit games (`submissionsOpen`); while closed the footer drops its links. */
+  readonly submissionsOpen: boolean;
   /** Drawn at the end of the footer ("Cookie settings" while a consent tool is chosen). */
   readonly footerAction?: ReactNode;
   readonly children: ReactNode;
@@ -22,14 +26,19 @@ type SiteShellProps = {
 /**
  * Every page's frame: skip link, header, sidebar, the page in `<main>`, footer. The row under the header
  * stretches its children, which is what lets the sidebar's background reach the bottom of a long page.
+ * While developer submissions are closed, the footer leaves out its links to `/submit-game` (P6-FE-06).
  */
 export function SiteShell({
   brand,
   navigation,
   registrationEnabled,
+  submissionsOpen,
   footerAction = null,
   children,
 }: SiteShellProps): JSX.Element {
+  const footer = submissionsOpen
+    ? navigation.footer
+    : footerWithoutSubmissionLinks(navigation.footer, routes.submitGame());
   return (
     <SidebarProvider>
       <a
@@ -57,7 +66,7 @@ export function SiteShell({
               </main>
               <SiteFooter
                 brand={brand}
-                sections={navigation.footer}
+                sections={footer}
                 social={navigation.social}
                 action={footerAction}
               />

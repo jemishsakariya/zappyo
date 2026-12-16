@@ -20,6 +20,7 @@ import { loadAdsConfig } from '@/lib/ads-config';
 import { getConfig } from '@/lib/config';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { requestNonce } from '@/lib/request-nonce';
+import { submissionsOpen } from '@/lib/submissions';
 
 import '@/styles/globals.css';
 
@@ -42,16 +43,25 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // Pages render per request and read their API data from the tagged data cache (FE-0012). This also
   // keeps `next build` from calling the API.
   await connection();
-  const [defaultTheme, brand, navigation, registrationEnabled, { siteFacts }, nonce, adsConfig] =
-    await Promise.all([
-      loadDefaultTheme(),
-      loadBrand(),
-      loadSiteNavigation(),
-      accountsOpen(),
-      loadSiteSeo(),
-      requestNonce(),
-      loadAdsConfig(),
-    ]);
+  const [
+    defaultTheme,
+    brand,
+    navigation,
+    registrationEnabled,
+    isSubmissionOpen,
+    { siteFacts },
+    nonce,
+    adsConfig,
+  ] = await Promise.all([
+    loadDefaultTheme(),
+    loadBrand(),
+    loadSiteNavigation(),
+    accountsOpen(),
+    submissionsOpen(),
+    loadSiteSeo(),
+    requestNonce(),
+    loadAdsConfig(),
+  ]);
 
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
   // is why React must not warn that `data-theme` changed before hydration.
@@ -80,11 +90,13 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
               mediaOrigin={getConfig().mediaOrigin}
             >
               {/* The menus come from the admin panel, the sidebar's categories from the catalogue. "Log
-                  in" shows only while player accounts are open; "Cookie settings" only with a tool. */}
+                  in" shows only while player accounts are open; "Cookie settings" only with a tool;
+                  the footer's links to submit a game only while submissions are open. */}
               <SiteShell
                 brand={brand}
                 navigation={navigation}
                 registrationEnabled={registrationEnabled}
+                submissionsOpen={isSubmissionOpen}
                 footerAction={adsConfig.consent.tool === 'NONE' ? null : <CookieSettingsButton />}
               >
                 {children}

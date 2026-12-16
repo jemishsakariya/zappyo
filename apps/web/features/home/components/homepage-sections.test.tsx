@@ -18,7 +18,9 @@ vi.mock('@/lib/config', () => ({ getConfig: () => config }));
 const GAMES = [gameSummary({ slug: 'a', title: 'A' }), gameSummary({ slug: 'b', title: 'B' })];
 
 function renderOne(section: PublicHomepageSection) {
-  return render(<HomepageSections sections={[section]} adsConfig={ADS_OFF_CONFIG} />);
+  return render(
+    <HomepageSections sections={[section]} adsConfig={ADS_OFF_CONFIG} submissionsOpen />,
+  );
 }
 
 describe('HomepageSections', () => {
@@ -75,6 +77,7 @@ describe('HomepageSections', () => {
           { key: 'rec', title: 'Recommended', type: 'RECOMMENDED', games: GAMES },
         ]}
         adsConfig={ADS_OFF_CONFIG}
+        submissionsOpen
       />,
     );
     expect(screen.getByRole('link', { name: /Puzzle/ }).getAttribute('href')).toBe(
@@ -108,6 +111,7 @@ describe('HomepageSections', () => {
           { key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' },
         ]}
         adsConfig={ADS_OFF_CONFIG}
+        submissionsOpen
       />,
     );
     expect(container.textContent).toBe('');
@@ -119,6 +123,7 @@ describe('HomepageSections', () => {
         <HomepageSections
           sections={[{ key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' }]}
           adsConfig={testModeAdsConfig([testPlacement('home_leaderboard')])}
+          submissionsOpen
         />
       </AdServicesProvider>,
     );
@@ -136,5 +141,32 @@ describe('HomepageSections', () => {
     });
     expect(screen.getByText('Play')).toBeDefined();
     expect(document.querySelector('script')).toBeNull();
+  });
+
+  it('draws the developer block only while submissions are open (P6-FE-06)', () => {
+    const developer: PublicHomepageSection = {
+      key: 'dev',
+      title: 'Developers',
+      type: 'DEVELOPER_CTA',
+      heading: 'Make games?',
+      text: '',
+      linkLabel: 'Submit your game',
+    };
+    const open = render(
+      <HomepageSections sections={[developer]} adsConfig={ADS_OFF_CONFIG} submissionsOpen />,
+    );
+    expect(screen.getByRole('link', { name: 'Submit your game' }).getAttribute('href')).toBe(
+      '/submit-game',
+    );
+    open.unmount();
+
+    const closed = render(
+      <HomepageSections
+        sections={[developer]}
+        adsConfig={ADS_OFF_CONFIG}
+        submissionsOpen={false}
+      />,
+    );
+    expect(closed.container.textContent).toBe('');
   });
 });
