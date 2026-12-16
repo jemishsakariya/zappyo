@@ -275,6 +275,40 @@ describe('GamePlayer', () => {
       // After the state screen, so it is drawn on top of it.
       expect(box?.lastElementChild).toBe(overlay);
     });
+
+    it('gives the focus to the overlay’s marked element when the advert screen opens', async () => {
+      const adBreaks: AdBreakHost = {
+        decide: () => ({ allowed: true, provider: 'test' }),
+        run: () => new Promise<AdBreakAnswer>(() => undefined),
+      };
+      function WithAdvertOverlay(): JSX.Element {
+        const player = useGamePlayer({
+          game: SAMPLE_GAME,
+          hosting: PRODUCTION,
+          detectEnvironment: () => DESKTOP,
+          adBreaks,
+        });
+        return (
+          <GamePlayerStage
+            player={player}
+            overlay={
+              player.view.snapshot.state === 'advert' ? (
+                <div
+                  role="region"
+                  aria-label="Advertisement"
+                  tabIndex={-1}
+                  data-player-overlay-focus=""
+                />
+              ) : null
+            }
+          />
+        );
+      }
+      render(<WithAdvertOverlay />);
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const overlay = await screen.findByRole('region', { name: 'Advertisement' });
+      expect(document.activeElement).toBe(overlay);
+    });
   });
 
   describe('timeout and error', () => {

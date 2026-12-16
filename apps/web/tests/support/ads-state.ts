@@ -101,6 +101,13 @@ export async function restoreAds(request: APIRequestContext, snapshot: AdsSnapsh
     }
   });
   await refreshAds(request);
+  // Read the restored data once, so the website's data cache on disk holds it. Next.js keeps tag
+  // revalidations in the server's memory only: the next server started on this build would otherwise serve
+  // the last test's configuration (AdSense on, say) from the disk until its lifetime runs out. A `404`
+  // (no ads.txt) is not stored, so an old file can stay there: playwright.config.ts empties the data cache
+  // before it starts the website.
+  await request.get('/');
+  await request.get('/ads.txt');
 }
 
 /** Merges these values into the `ads` settings group (the emergency switch, test mode, ads.txt…). */
@@ -133,7 +140,10 @@ export async function enableOnlyPlacements(keys: readonly string[]): Promise<voi
   });
 }
 
-/** Turns AdSense on with a publisher id, and fills these placements with one enabled unit each. */
+/**
+ * Turns AdSense on with a publisher id, and fills these placements with one enabled unit each (a placement
+ * has at most one unit: an earlier test's unit is reused).
+ */
 export async function enableAdsense(placementKeys: readonly string[]): Promise<void> {
   await withClient(async (client) => {
     const provider = await client.query<{ id: string }>(
@@ -153,7 +163,9 @@ export async function enableAdsense(placementKeys: readonly string[]): Promise<v
       );
       await client.query(
         `insert into ad_units (id, provider_id, format, name, provider_unit_id, placement_id, is_enabled, updated_at)
-         values ($1, $2, 'DISPLAY', $3, $4, $5, true, now())`,
+         values ($1, $2, 'DISPLAY', $3, $4, $5, true, now())
+         on conflict (placement_id) do update set provider_id = excluded.provider_id,
+           provider_unit_id = excluded.provider_unit_id, is_enabled = true, updated_at = now()`,
         [
           uuidV7(),
           providerId,

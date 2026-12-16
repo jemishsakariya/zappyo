@@ -559,6 +559,10 @@ with `createAdBreakHost` (`packages/game-adapters/src/ads/`; the decision is ads
 - While a break runs, hiding or showing the page sends no visibility pause or resume. If the page is hidden
   when the break ends, the game stays paused and the visibility resume follows when the page is shown.
 - Leaving the page during a break ends it without sending anything more.
+- On the website the page draws the break through `GamePlayerStage`'s `overlay` prop: inside the game's box,
+  after the state screen, so it covers the game and shows in fullscreen. When the state changes (the
+  pre-game `advert`), an overlay element marked `data-player-overlay-focus` takes the focus before the
+  screen's own control (ads-and-consent.md section 5).
 
 ### What the host never sends
 

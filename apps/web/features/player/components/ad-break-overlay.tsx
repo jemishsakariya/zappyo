@@ -10,7 +10,8 @@ type AdBreakOverlayProps = {
 /**
  * The in-game ad break on the stage (P5-FE-08): drawn inside the player's box, so it covers the game, also
  * in fullscreen, and never the page around it. It is labelled "Advertisement" and takes the keyboard
- * focus while it shows when the visitor was in the player; the focus goes back when it ends.
+ * focus while it shows when the visitor was in the player (also when the stage moves the focus to a new
+ * screen, through `data-player-overlay-focus`); the focus goes back when it ends.
  */
 export function AdBreakOverlay({ bindContainer }: AdBreakOverlayProps): JSX.Element {
   const regionRef = useRef<HTMLDivElement>(null);
@@ -39,6 +40,7 @@ export function AdBreakOverlay({ bindContainer }: AdBreakOverlayProps): JSX.Elem
       aria-label="Advertisement"
       tabIndex={-1}
       data-ad-break=""
+      data-player-overlay-focus=""
       className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-stage p-4 text-white outline-none"
     >
       <span className="label-mono-xs text-white/80">Advertisement</span>

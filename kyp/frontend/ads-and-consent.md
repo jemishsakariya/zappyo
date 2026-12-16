@@ -3,20 +3,18 @@
 How ads appear on the public website, how provider code is kept behind adapters, and how consent is handled.
 Advertising is a core business feature, so it is built as a system, not as script tags pasted into pages.
 
-> **Status:** target design. Built in Phase 5
-> ([plans/phase-5-advertising.md](./plans/phase-5-advertising.md)). `AdSlot` placeholders with reserved
-> sizes exist from Phase 3 so the layout is right from the start: `apps/web/features/ads/`, the four
-> placements below as a static seed, drawn only when `WEB_SHOW_AD_PLACEHOLDERS=true` (development and tests;
-> production draws no slot yet), with sizes per device set by CSS
-> ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md)).
+> **Status:** built in Phase 5 ([plans/phase-5-advertising.md](./plans/phase-5-advertising.md)), except
+> what waits for Google (section 10). Phase 5's open choices are settled in
+> [decision 0027](../decisions/0027-phase-5-advertising-rules.md) (P5-PL-01).
 >
-> Phase 5's open choices are settled in [decision 0027](../decisions/0027-phase-5-advertising-rules.md) (P5-PL-01).
->
-> **Built so far (2026-12-16):** `packages/ad-providers` with the interface, the registry and the four
-> adapters (section 4); the website's decision function `decideAdSlot` (section 7) and the consent logic
-> (section 6); the player's in-game ad host, its decision, frequency limit and pre-game `advert` state
-> (section 5). All unit-tested; the website does not draw real slots or ad breaks yet (P5-FE-04 wires
-> `AdSlot`, P5-FE-08 the overlay).
+> **Built (2026-12-16):** `packages/ad-providers` with the interface, the registry, the four adapters and
+> each provider's CSP hosts (section 4); the website reads `GET /v1/ads/config` (cache tag `ads`) and draws
+> the real `AdSlot` in the six system placements and the homepage's `AD_SLOT` sections (section 3); the
+> `STUB` consent banner, the "Cookie settings" control and the Consent Mode defaults (section 6); the
+> in-game ad overlay and the pre-game advert on the game page (section 5); `/ads.txt` (section 9). The
+> Phase 3 placeholders and their flag `WEB_SHOW_AD_PLACEHOLDERS` are gone: while ads are off, a page draws
+> no slot at all. Development and the CI Lighthouse job use admin test mode instead (section 3,
+> "Development").
 >
 > **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
 > a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
@@ -88,7 +86,8 @@ Secrets and reporting credentials never reach the browser.
 Every display ad on the site goes through one component.
 
 ```tsx
-<AdSlot placement="game_below_player" />
+const adsConfig = await loadAdsConfig(); // apps/web/lib/ads-config.ts: once per request, off when the API fails
+<AdSlot config={adsConfig} placement="game_below_player" pageType="game" game={adGame} />
 ```
 
 ### Contract
@@ -96,18 +95,40 @@ Every display ad on the site goes through one component.
 | Behaviour | Rule |
 |---|---|
 | **Reserved size** | The slot renders a box with the placement's size for the current device class before any script runs. The sizes come from the configuration as CSS variables in the slot's `style` attribute, and a device the placement does not target hides it with breakpoint classes ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md), amended by [decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 6), so the HTML is the same on every device and CLS stays at zero. |
-| **Label** | "ADVERTISEMENT" above the box, in the `label-mono-xs` style from [ui-ux-design-system.md](./ui-ux-design-system.md). |
-| **Lazy** | The provider is asked for an ad only when the slot is near the viewport. |
-| **Consent** | Nothing loads until the consent state allows it (section 6). |
+| **Label** | "Advertisement" above the box, in the `label-mono-xs` style (upper case) from [ui-ux-design-system.md](./ui-ux-design-system.md). |
+| **Lazy** | The provider is asked for an ad only when the slot is within 200px of the viewport (`NEAR_VIEWPORT_MARGIN`); further down the slot waits, reserved. |
+| **Consent** | A provider that tracks (`adsense_display`) waits until the consent state is settled and is asked only when it allows ads (section 6). `internal_promo` and `test` track nothing and are asked at once with `UNTRACKED_CONSENT` (ads allowed, never personalised). When consent is required and the consent tool is `NONE`, a tracking provider's slot is off on the server (`no-consent-tool`): its ad could never show, so no space is kept. |
 | **Disabled** | If the placement is off, ads are globally off, the page rule excludes it, or the game has ads disabled, the slot renders **nothing at all** — no box, no label, no reserved space. This is decided on the server. |
 | **Unfilled or blocked** | If the provider returns no ad, the request fails, or an ad blocker stops it, the slot collapses cleanly: the label hides and the box closes in one step after a short wait. It never shows a broken frame and never shows a "please disable your ad blocker" message. |
 | **No overlap** | The slot never overlays other content and nothing overlays it. |
 | **Isolation** | A failure inside the slot is caught by its own error boundary. |
-| **Development** | Shows the prototype's dashed, striped placeholder with the placement name and size. |
-| **Test mode** | When admin test mode is on, uses the test provider and marks requests as test. |
+| **Development** | No placeholder any more: turn on admin test mode and the placements (the demo seed does both), and every slot is filled by the `test` provider's labelled box. |
+| **Test mode** | When admin test mode is on, uses the test provider and marks requests as test. The browser tests set the test provider's answers through the first-party cookie `zappyo_test_ads` (JSON of `TestProviderConfig` fields), read only in test mode (`readTestAdOutcomes`). |
 
-The slot is a server component for its box and label, with a small client part that asks the adapter to
-fill it.
+### As built (P5-FE-04, P5-FE-05)
+
+- `AdSlot` (`features/ads/components/ad-slot.tsx`) is a server component: `decideAdSlot` decides, and an
+  "off" draws nothing. An "on" draws `AdSlotView` (client) inside its own error boundary
+  (`AdErrorBoundary`, which draws nothing on an error).
+- `AdSlotView` draws the wrapper with `data-ad-placement`, `data-ad-provider` and `data-ad-state`
+  (`waiting`, then `filled`), the sizes as the CSS variables `--ad-w`, `--ad-h`, `--ad-w-phone`, `--ad-h-phone`
+  in `style`, the device classes, the label and the box (`data-testid="ad-box"`). Near the viewport it
+  calls `fillSlot` (load the provider once through the page's registry, then `fillDisplay` with the box's
+  size). Any outcome but `filled` clears the box and removes the whole slot (label and box in one step).
+  Outside an `AdServicesProvider` it draws nothing.
+- `AdServicesProvider` (in the root layout, with the configuration's `providers` and `testMode`) makes one
+  registry per page with the `test`, `internal_promo` and `adsense_display` adapters; `load` runs once per
+  provider and is tried again after a `no_consent`. Outcomes go to `reportAdOutcome`, which sends nothing
+  until the Phase 7 analytics client. `h5_games_ads` is not in the page's registry: it runs inside the game
+  document (section 5).
+- Where they are: home (`home_leaderboard` and any custom placement, through the homepage's `AD_SLOT`
+  sections, `pageType="home"`); category, tag, collection, search and the fixed lists (`category_infeed`
+  under the grid, from seven games); the game page (`game_below_player` under the action bar,
+  `game_sidebar` at the top of the side column, below the game's information on a phone); the blog list and
+  blog categories (`blog_list_infeed` after the posts, when there are posts); a blog post
+  (`blog_post_bottom` after the tags, before the author box). Custom placements show on the home page only.
+- The configuration is read once per request by `loadAdsConfig()` (`lib/ads-config.ts`, server only, React
+  `cache`); when the API fails the site is drawn with ads off (`ADS_OFF_CONFIG`) and a server warning.
 
 ### Where slots may go
 
@@ -233,6 +254,15 @@ Rules for every adapter:
 4. Otherwise the host sends `host_pause` to the game, shows the ad through the provider adapter in an
    overlay above the stage, and waits.
 5. When the ad ends, is skipped, fails or times out, the host sends `host_resume` and `ad_result`.
+
+On the website (P5-FE-08, P5-FE-10): `PlayerFrame` takes `ads` (the configuration and the game's ad rules)
+and makes the host with `usePlayerAds` (`createAdBreakHost` with the consent at each request and
+`createShowAdBreak`, which runs the page registry's `showAdBreak` for the provider). While
+`player.view.adBreak` is set the stage draws `AdBreakOverlay` through `GamePlayerStage`'s `overlay` prop:
+a region "Advertisement" inside the game's box (so it is in fullscreen too), with the box the `test`
+provider draws in (`createAdBreakContainer` hands it over, waiting at most 2 s,
+`AD_BREAK_CONTAINER_WAIT_MS`). The overlay takes the focus when the focus was in the player (the stage gives
+it the focus when its state changes, through `data-player-overlay-focus`) and gives it back when it ends.
 6. For rewarded ads, `rewarded: true` is sent **only** when the provider's own callback confirms the reward.
    The host never grants a reward on its own.
 
@@ -298,7 +328,7 @@ Which tool we use is an open question for the owner; the code treats it as one m
    footer links (menu items are links, not actions) and drawn only when a consent tool is configured
    ([decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 7).
 
-### As built (logic, P5-FE-06)
+### As built (P5-FE-06)
 
 `apps/web/features/consent`: `readConsentSignals` reads a tool's Consent Mode signals (`ad_storage`,
 `ad_user_data`, `ad_personalization`, `analytics_storage`; a missing or unknown value is `denied`, an answer
@@ -310,6 +340,20 @@ answered, a failed tool or tool `NONE` gives nothing; a refusal gives non-person
 choice `all`, `non_personalised` or `refused` in the first-party cookie `zappyo_consent_stub`; it is for
 development and tests and is not Google-certified. `buildConsentModeDefaultScript()` is the inline snippet
 that sets every storage type `denied` (`wait_for_update` 500 ms) before any other script.
+
+On the page (`features/consent/components/`):
+
+- `ConsentModeScript` is the first element of `<head>`, with the request's nonce (one of the files the lint
+  rule allows `dangerouslySetInnerHTML` in, security.md section 4).
+- `ConsentProvider` (root layout, with the configuration's `consent` settings) reads the tool through
+  `useSyncExternalStore`: on the server and before hydration the status is `unknown`, in the browser
+  `settled`. Only the `STUB` tool can answer today; any other tool reads as failed (nothing allowed). Once
+  settled it sends the Consent Mode update (`gtag('consent', 'update', …)`) when `gtag` exists.
+- `StubConsentBanner` (region "Cookies and ads (test banner)": Accept all, Non-personalised ads only,
+  Refuse) shows while the `STUB` tool has no answer and when "Cookie settings" reopens it. A choice applies
+  to the slots that have not asked yet; the page does not reload.
+- `CookieSettingsButton` ("Cookie settings") is the last cell of the footer grid (`SiteFooter`'s `action`),
+  drawn only when the tool is not `NONE`.
 
 ### Rules
 
@@ -350,6 +394,12 @@ configuration lists only enabled placements, so a missing one is "placement off"
 without a unit is off too. Test mode skips the provider and filler checks (every enabled placement is drawn
 by the `test` provider) but obeys the emergency switch, the page and device rules and the per-game switch.
 
+The emergency switch is a save of the `ads` settings group, so the API refreshes the website's `ads` and
+`settings` tags (`tagsForSettingsChange`); an ad change refreshes `ads` (and `settings` for a provider,
+whose hosts the CSP reads). The next request reads `isEnabled: false`: no slot, no provider script, no
+pre-game advert, and the in-game host answers `unavailable`. The Playwright drill (P5-FE-14) checks every
+page type after one save.
+
 ## 8. Child-directed content
 
 - A game can be marked as directed at children (content or age classification in the game settings).
@@ -364,6 +414,10 @@ by the `test` provider) but obeys the emergency switch, the page and device rule
 
 `/ads.txt` is served by the website from text managed in the admin panel (cache tag `ads`). It must be
 reachable on the root of the canonical domain.
+
+As built (P5-FE-12): `app/ads.txt/route.ts` reads `GET /v1/ads/ads-txt` (`getAdsTxt`): the saved text as
+`text/plain; charset=utf-8`, `404` (not cached) while nothing is saved, `503` when the API fails. In
+maintenance the proxy answers it with the maintenance `503` (FE-0028).
 
 ## 10. What waits for outside approval
 
@@ -382,5 +436,8 @@ reachable on the root of the canonical domain.
 - Playwright: the page has zero layout shift with ads on; with the `test` adapter forced to `blocked`,
   `error` and `timeout`, the game still loads and plays (the spec's "advertising failure does not interrupt
   gameplay"); with consent refused, no provider request is made.
+- As built: `apps/web/tests/site-wide/ads.spec.ts` ("Site-wide Chromium") against the real API. Google's
+  script is answered by the test (`page.route`), and any other request bound for a Google ad host is
+  stopped and fails the test: no test reaches Google.
 
 Details: [testing.md](./testing.md).

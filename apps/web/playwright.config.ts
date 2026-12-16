@@ -120,7 +120,9 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
+      // The data cache on disk is emptied first: Next.js keeps tag revalidations in the server's memory, so
+      // a new server would otherwise serve what an earlier run left there (another test's ad settings).
+      command: `rm -rf .next/cache/fetch-cache && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
       url: `http://localhost:${PORT}/internal/health`,
       // The component gallery shows only when this is on (never in production).
       env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN },

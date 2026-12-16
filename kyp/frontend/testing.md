@@ -91,7 +91,15 @@ Tests that change what every page shows (the menus, P4-FE-11; maintenance mode, 
 (`tests/site-wide/crawl.spec.ts`, P4-FE-12) runs there too, so no other test adds or deletes data while it
 reads: from `/` and every sitemap page it checks for broken links, unreachable games, a missing `h1`, title
 or description, breadcrumbs that differ from their `BreadcrumbList`, and indexable pages that share a title
-(seo.md section 13).
+(seo.md section 13). The ad tests (`tests/site-wide/ads.spec.ts`, Phase 5) run there as well: they turn
+ads, test mode and AdSense on, and the emergency switch off again. Google's script is answered by the test
+with `page.route`; a request to any other Google ad host is stopped and fails the test, so no test reaches
+Google.
+
+The website server the config starts begins with an empty data cache (`.next/cache/fetch-cache` is
+removed before the build). Next.js keeps tag revalidations in the server's memory only, so a new server
+would otherwise serve what an earlier run left on disk until its lifetime ran out (found 2026-12-16: the
+ad tests' last AdSense configuration made a later run's game pages ask Google for its script).
 
 ### Test data
 
@@ -135,11 +143,11 @@ or description, breadcrumbs that differ from their `BreadcrumbList`, and indexab
 | 20 | A changed slug redirects with a permanent redirect (`tests/e2e/scenarios/20-…`, `tests/e2e/public-site/cache-refresh.spec.ts`; an admin's redirect: `tests/e2e/public-site/redirects.spec.ts`) | 4 |
 | 21 | A CMS page and a blog post render sanitised rich text; a script in the content does not run (the shared hostile set through a CMS page and a game: `tests/e2e/public-site/hostile-rich-text.spec.ts`) | 4 |
 | 22 | Navigation and footer change after an admin edits them (cache tag refresh) (`tests/site-wide/navigation.spec.ts`, P4-FE-11; from the admin panel: `tests/e2e/public-site/footer-navigation.spec.ts`) | 4 |
-| 23 | Ad slots reserve space; zero layout shift on home and game page | 5 |
-| 24 | With the test provider returning `blocked`, `error` and `timeout`, the game still plays | 5 |
-| 25 | With consent refused, no provider request is made | 5 |
-| 26 | An SDK game requests an interstitial: the game is paused, the overlay shows, the game resumes | 5 |
-| 27 | Emergency global off removes every ad | 5 |
+| 23 | Ad slots reserve space; zero layout shift on home and game page (`tests/site-wide/ads.spec.ts`, P5-FE-04) | 5 |
+| 24 | With the test provider returning `blocked`, `error` and `timeout`, the game still plays (`ads.spec.ts`: a failed pre-game advert, a blocked and a hanging AdSense script; mid-game outcomes are unit-tested only so far) | 5 |
+| 25 | With consent refused, no provider request is made (`ads.spec.ts`, the STUB banner) | 5 |
+| 26 | An SDK game requests an interstitial: the game is paused, the overlay shows, the game resumes (unit-tested; the Playwright test is still to do, P5-FE-08) | 5 |
+| 27 | Emergency global off removes every ad (`ads.spec.ts`, P5-FE-14) | 5 |
 | 28 | `/submit-game`: validation errors, a successful submission with a resumable upload, the verify page | 6 |
 | 29 | Contact form and game report dialog submit successfully; rate limit message is shown | 6 |
 | 30 | Analytics: play click, load success and load failure events are sent with the right names | 7 |

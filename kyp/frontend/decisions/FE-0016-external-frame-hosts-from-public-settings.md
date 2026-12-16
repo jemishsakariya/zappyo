@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted. Since P5-FE-13 (2026-12-16) the same source also reads the enabled ad providers and consent tool (`adSources`): `createTrustedDomainsSource` and `fetchTrustedDomains` became `createCspSettingsSource` and `fetchCspSettings` ([../security.md](../security.md) section 3) |
 | **Date** | 2026-12-06 |
 | **Decided by** | The team, at P2-FE-08 |
 | **Affects** | `apps/web/proxy.ts`, `apps/web/lib/external-frame-sources.ts`, `apps/web/services/trusted-domains.service.ts`, `PublicSettingsSchema` and `GET /v1/settings` (`apps/api/src/modules/settings`), [../security.md](../security.md) section 3, [../game-player.md](../game-player.md) section 4 |

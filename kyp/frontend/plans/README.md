@@ -18,7 +18,7 @@ The detailed frontend steps for each of the 8 phases.
 | 2 | Universal Game Management | [phase-2-game-management.md](./phase-2-game-management.md) | Player core, adapters, SDK v1, minimal game page with real builds | In progress |
 | 3 | Public Gaming Experience | [phase-3-public-experience.md](./phase-3-public-experience.md) | Home, lists, full game page, search, favorites, recently played, accounts | Done (2026-12-16) |
 | 4 | SEO and CMS | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | Metadata, sitemaps, structured data, CMS pages, blog, FAQ, dynamic navigation | In progress |
-| 5 | Advertising and Monetization | [phase-5-advertising.md](./phase-5-advertising.md) | Ad slots, provider adapters, consent, in-game ads | Not started |
+| 5 | Advertising and Monetization | [phase-5-advertising.md](./phase-5-advertising.md) | Ad slots, provider adapters, consent, in-game ads | In progress |
 | 6 | Developer Submission System | [phase-6-developer-submissions.md](./phase-6-developer-submissions.md) | `/submit-game`, contact form, report dialog | Not started |
 | 7 | Analytics and Administration | [phase-7-analytics-admin.md](./phase-7-analytics-admin.md) | Analytics client, optional Google Analytics, real trending data | Not started |
 | 8 | Production Hardening | [phase-8-production-hardening.md](./phase-8-production-hardening.md) | Performance, accessibility, cross-browser, monitoring | Not started |

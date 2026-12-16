@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted; amended by [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) (Phase 5: sizes from the ad configuration as CSS variables, the placeholder setting removed) |
+| **Status** | Accepted; amended by [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) (Phase 5: sizes from the ad configuration as CSS variables, the placeholder setting removed). Done in P5-FE-04 (2026-12-16): `placements.ts`, `AdSlotBox` and `WEB_SHOW_AD_PLACEHOLDERS` are gone; the CSS-breakpoint rule below still holds, with the sizes as CSS variables ([../ads-and-consent.md](../ads-and-consent.md) section 3) |
 | **Date** | 2026-12-15 |
 | **Decided by** | The team, at P3-FE-14 |
 | **Affects** | `apps/web/features/ads/` (`AdSlot`, `AdSlotBox`, `lib/placements.ts`), `lib/config.ts` (`WEB_SHOW_AD_PLACEHOLDERS`), the home, list and game pages; [../ads-and-consent.md](../ads-and-consent.md) section 3 |

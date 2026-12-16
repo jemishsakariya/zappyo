@@ -18,6 +18,7 @@ apps/web/
 │   ├── global-error.tsx          Last-resort error page
 │   ├── favicon.ico, icon.png, apple-icon.png   Favicons made from the owner's icon (P3-FE-18)
 │   ├── robots.ts                 /robots.txt
+│   ├── ads.txt/route.ts          /ads.txt from the admin's text, 404 while none is saved (P5-FE-12)
 │   ├── sitemap.xml/route.ts      Sitemap index
 │   ├── sitemaps/[name]/route.ts  Child sitemaps
 │   ├── (catalog)/                Route group: pages that list or show games
@@ -80,7 +81,10 @@ apps/web/
 │   │                             report dialog comes with Phase 6
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `GamePagePlayer` (records a play when the game is
-│   │                             ready, P3-FE-11; imports `PlayerFrame` directly, FE-0020 update)
+│   │                             ready, P3-FE-11; imports `PlayerFrame` directly, FE-0020 update);
+│   │                             ads (P5-FE-08, P5-FE-10): `AdBreakOverlay`, `usePlayerAds`; lib:
+│   │                             website-ad-breaks.ts (`createShowAdBreak`, `inGameConsentOf`),
+│   │                             ad-break-container.ts (the box the test provider draws a break in)
 │   ├── search/                   The results page's texts (hue, count line); the box is `SearchBox` in navigation/
 │   ├── favorites/                Favorites on the device (P3-FE-10): storage and store (lib), useFavorites,
 │   │                             FavoriteButton, FavoritesCount (header), FavoriteMarker and
@@ -103,15 +107,19 @@ apps/web/
 │   │                             GET /v1/navigation plus the sidebar categories, P4-FE-11), sidebar storage,
 │   │                             brand from settings, sidebar-categories.ts (the top-level categories)
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
-│   ├── ads/                      AdSlot (server: placeholder or nothing, FE-0024) and AdSlotBox; lib:
-│   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14),
-│   │                             ad-slot-decision.ts (decideAdSlot: the switches in order, P5-FE-03),
-│   │                             display-slot-request.ts (the provider request with the child-directed
-│   │                             flag, P5-FE-11). P5-FE-04 wires AdSlot to them and packages/ad-providers
+│   ├── ads/                      AdSlot (server: decides, draws nothing when off), AdSlotView (client: fills
+│   │                             near the viewport, collapses), AdErrorBoundary, AdServicesProvider (the
+│   │                             page's registry, P5-FE-04); lib: ad-slot-decision.ts (decideAdSlot: the
+│   │                             switches in order, P5-FE-03), ad-slot-style.ts (sizes as CSS variables,
+│   │                             device classes), fill-slot.ts, display-slot-request.ts (the provider
+│   │                             request with the child-directed flag, P5-FE-11), test-ad-outcomes.ts (the
+│   │                             test provider's answers from a cookie), ad-outcome-report.ts
 │   ├── consent/                  lib: consent-signals.ts (Consent Mode signals → ConsentState),
 │   │                             consent-rules.ts (effectiveConsent: requireConsent, withoutConsent),
 │   │                             consent-adapter.ts (ConsentToolAdapter), stub-consent.ts (the STUB tool's
-│   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06)
+│   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06);
+│   │                             components: ConsentModeScript, ConsentProvider (useConsent),
+│   │                             StubConsentBanner, CookieSettingsButton
 │   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
 │   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
 │   ├── faq/                      FaqGroups: the FAQ groups of /faq and the game and category FAQ blocks
@@ -140,7 +148,9 @@ apps/web/
 │   ├── search.service.ts         `searchGames(text, page)` (never cached), `searchSuggestions(text)`
 │   ├── game-lookup.service.ts    `lookupGames(slugs)`: tiles for the device's lists, from the browser
 │   ├── ratings.service.ts        `getRating`, `vote`, `removeVote`: the visitor's vote, from the browser
-│   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
+│   ├── trusted-domains.service.ts  `fetchCspSettings`: the trusted external domains and the enabled
+│   │                             ad providers and consent tool (`adSources`), for the proxy's CSP
+│   ├── ads.service.ts            `getAdsConfig()` (`GET /v1/ads/config`, `ads` tag), `getAdsTxt()`
 │   ├── maintenance.service.ts  The maintenance switch, message and wait, for the proxy
 │   ├── navigation.service.ts   The admin's menus (`GET /v1/navigation`, `navigation` tag)
 │   ├── player-auth.service.ts    Register, log in and out, the session, password and email links (browser)
@@ -149,8 +159,10 @@ apps/web/
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── accounts.ts               `accountsOpen()` and `requireAccountsOpen()`: whether registration is on
+│   ├── ads-config.ts             Server only: `loadAdsConfig()`, the ad configuration once per request (off on failure)
 │   ├── config.ts                 Reads and validates environment variables once
-│   ├── external-frame-sources.ts The trusted external domains as `frame-src` sources, cached for the proxy
+│   ├── external-frame-sources.ts The proxy's CSP settings (trusted domains as `frame-src` sources, the ad
+│   │                             providers' hosts), cached in its process (`createCspSettingsSource`)
 │   ├── settings-source.ts        The proxy's in-memory cache of a value from the public settings
 │   ├── maintenance.ts            Maintenance mode in the proxy: the 30-second switch, open paths, the 503
 │   ├── maintenance-page.ts       The maintenance page's HTML (FE-0028)
@@ -182,7 +194,6 @@ apps/web/
 │   ├── recently-played.spec.ts   A real game played joins /recently-played after Play only (P3-FE-11)
 │   ├── game-page-content.spec.ts The full game page: content without JavaScript, related, popular (P3-FE-12)
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
-│   ├── ad-slots.spec.ts          Each ad placement's size per device, and no layout shift (P3-FE-14)
 │   ├── responsive.spec.ts        No sideways scroll at five widths, 44px tap areas and fullscreen on a phone (P3-FE-17)
 │   ├── visual-review.spec.ts     Player, empty favorites and empty search in both themes; favicons; a failing list (P3-FE-18)
 │   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
@@ -190,6 +201,9 @@ apps/web/
 │   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
+│   ├── site-wide/                Tests that change every page, in "Site-wide Chromium": crawl, maintenance,
+│   │                             navigation, and ads.spec.ts (the six placements in test mode, collapse,
+│   │                             the pre-game advert, the STUB banner, ads.txt, the emergency drill, P5)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
@@ -198,9 +212,12 @@ apps/web/
 │                                 for the list pages; cache-refresh.ts makes the API's and website's caches
 │                                 stale; screenshots.ts hides what other tests change; account-state.ts
 │                                 opens and closes registration and makes email link tokens;
-│                                 tap-targets.ts finds controls without a whole 44px tap area
+│                                 tap-targets.ts finds controls without a whole 44px tap area;
+│                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
-│                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game)
+│                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game;
+│                                 `testModeAdsConfig()`, `testPlacement()`); setup.ts stands in for
+│                                 `loadAdsConfig` (ads off) in every unit test
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off
 ├── instrumentation.ts            Reads the config at server start, so a bad variable stops the server
 ├── instrumentation-client.ts     Runs in the browser first: Zod without `eval` (CSP)

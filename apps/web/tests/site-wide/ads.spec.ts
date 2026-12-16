@@ -16,7 +16,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { dataOf, PublicAdsConfigSchema } from '@zappyo/validation';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import {
   enableAdsense,
@@ -54,7 +54,13 @@ const FAKE_ADSBYGOOGLE = `(function () {
   mark();
 })();`;
 
+/** Google's ad hosts: no test may reach them (each test answers the script itself with `page.route`). */
+const GOOGLE_AD_HOSTS =
+  /^https:\/\/([a-z0-9-]+\.)*(googlesyndication\.com|doubleclick\.net|adtrafficquality\.google)\//;
+
 let snapshot: AdsSnapshot | undefined;
+/** Requests to Google's ad hosts that no test answered: stopped, and the test fails. */
+let reachedGoogle: string[] = [];
 let game: TestGame | undefined;
 let postSlug = '';
 
@@ -64,6 +70,11 @@ function slotOf(page: Page, placement: string): Locator {
 
 function boxOf(page: Page, placement: string): Locator {
   return slotOf(page, placement).getByTestId('ad-box');
+}
+
+/** Brings the slot near the window, where it asks for its ad (slots further down wait, by design). */
+async function scrollToSlot(page: Page, placement: string): Promise<void> {
+  await boxOf(page, placement).scrollIntoViewIfNeeded();
 }
 
 async function boundsOf(
@@ -102,6 +113,18 @@ async function layoutShiftOf(page: Page, url: string): Promise<number> {
   );
 }
 
+/** How many ad slots sit inside the player's stage (there must be none). */
+async function slotsInsideStage(page: Page): Promise<number> {
+  return page.getByRole('button', { name: `Play ${testGame().title}` }).evaluate((play) => {
+    // The game's box is the focusable element around the screens; the stage is the box's parent.
+    const stage = play.closest('[tabindex="-1"]')?.parentElement;
+    if (stage === null || stage === undefined) {
+      throw new Error('The player stage is not on the page.');
+    }
+    return stage.querySelectorAll('[data-ad-placement]').length;
+  });
+}
+
 /** Records every CSP violation the page reports. */
 async function watchForViolations(page: Page): Promise<() => Promise<string[]>> {
   await page.addInitScript(() => {
@@ -116,6 +139,17 @@ async function watchForViolations(page: Page): Promise<() => Promise<string[]>> 
       const value: unknown = Reflect.get(window, '__cspViolations');
       return Array.isArray(value) ? value.map(String) : [];
     });
+}
+
+/** Switches ads on or off for the test game, as the game form saves it, and refreshes its page. */
+async function setGameAds(request: APIRequestContext, isAdsEnabled: boolean): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(`update games set is_ads_enabled = $1, updated_at = now() where id = $2`, [
+      isAdsEnabled,
+      testGame().gameId,
+    ]);
+  });
+  await refreshGame(request, testGame().slug);
 }
 
 function testGame(): TestGame {
@@ -159,6 +193,19 @@ test.describe('advertising', () => {
     await revalidateWebsiteTags(request, ['blog']);
   });
 
+  test.beforeEach(async ({ context }) => {
+    reachedGoogle = [];
+    // A page route set by a test comes first; anything else bound for Google is stopped here.
+    await context.route(GOOGLE_AD_HOSTS, (route) => {
+      reachedGoogle.push(route.request().url());
+      return route.abort('blockedbyclient');
+    });
+  });
+
+  test.afterEach(() => {
+    expect(reachedGoogle, 'requests bound for Google that no test answered').toEqual([]);
+  });
+
   test.afterAll(async ({ request }) => {
     if (snapshot !== undefined) {
       await restoreAds(request, snapshot);
@@ -184,6 +231,8 @@ test.describe('advertising', () => {
 
     // Home: the leaderboard where the homepage puts its ad section, filled by the test provider.
     await page.goto('/');
+    await expect(slotOf(page, 'home_leaderboard')).toHaveAttribute('data-ad-state', 'waiting');
+    await scrollToSlot(page, 'home_leaderboard');
     await expect(slotOf(page, 'home_leaderboard')).toHaveAttribute('data-ad-state', 'filled');
     await expect(slotOf(page, 'home_leaderboard').getByText('Advertisement')).toBeVisible();
     await expect(boxOf(page, 'home_leaderboard')).toContainText('Test ad · home_leaderboard');
@@ -203,7 +252,7 @@ test.describe('advertising', () => {
     // A list page: under the grid, at least 24px from the page links.
     await page.goto('/games');
     const infeed = boxOf(page, 'category_infeed');
-    await infeed.scrollIntoViewIfNeeded();
+    await scrollToSlot(page, 'category_infeed');
     await expect(slotOf(page, 'category_infeed')).toHaveAttribute('data-ad-state', 'filled');
     const infeedBounds = await boundsOf(infeed);
     expect(infeedBounds.height).toBe(90);
@@ -213,21 +262,27 @@ test.describe('advertising', () => {
 
     // The game page: under the player, at least 24px from the action bar, and the side column.
     await page.goto(`/games/${testGame().slug}`);
+    await scrollToSlot(page, 'game_below_player');
     await expect(slotOf(page, 'game_below_player')).toHaveAttribute('data-ad-state', 'filled');
     const below = await boundsOf(boxOf(page, 'game_below_player'));
     expect(below.height).toBe(90);
     expect(below.width).toBeLessThanOrEqual(728);
     const restart = await boundsOf(page.getByRole('button', { name: 'Restart the game' }));
     expect(below.top - restart.bottom).toBeGreaterThanOrEqual(24);
+    const play = await boundsOf(page.getByRole('button', { name: `Play ${testGame().title}` }));
+    expect(below.top - play.bottom).toBeGreaterThanOrEqual(24);
+    expect(await slotsInsideStage(page)).toBe(0);
+    await scrollToSlot(page, 'game_sidebar');
+    await expect(slotOf(page, 'game_sidebar')).toHaveAttribute('data-ad-state', 'filled');
     const sidebar = await boundsOf(boxOf(page, 'game_sidebar'));
     expect(sidebar).toMatchObject({ width: 300, height: 250 });
 
     // The blog: under the post list, and under a post's text.
     await page.goto('/blog');
-    await boxOf(page, 'blog_list_infeed').scrollIntoViewIfNeeded();
+    await scrollToSlot(page, 'blog_list_infeed');
     await expect(slotOf(page, 'blog_list_infeed')).toHaveAttribute('data-ad-state', 'filled');
     await page.goto(`/blog/${postSlug}`);
-    await boxOf(page, 'blog_post_bottom').scrollIntoViewIfNeeded();
+    await scrollToSlot(page, 'blog_post_bottom');
     await expect(slotOf(page, 'blog_post_bottom')).toHaveAttribute('data-ad-state', 'filled');
 
     expect(await violations()).toEqual([]);
@@ -238,6 +293,44 @@ test.describe('advertising', () => {
     const phone = await boundsOf(boxOf(page, 'game_below_player'));
     expect(phone.height).toBe(100);
     expect(phone.width).toBeLessThanOrEqual(320);
+    // The side slot moves under the game's information on a phone.
+    await scrollToSlot(page, 'game_sidebar');
+    await expect(slotOf(page, 'game_sidebar')).toHaveAttribute('data-ad-state', 'filled');
+    const belowAfterScroll = await boundsOf(boxOf(page, 'game_below_player'));
+    expect((await boundsOf(boxOf(page, 'game_sidebar'))).top).toBeGreaterThan(
+      belowAfterScroll.bottom,
+    );
+
+    // The other pages on a phone: each slot filled, with its phone size.
+    const phonePages: readonly [string, string, number][] = [
+      ['/', 'home_leaderboard', 100],
+      ['/games', 'category_infeed', 250],
+      ['/blog', 'blog_list_infeed', 100],
+      [`/blog/${postSlug}`, 'blog_post_bottom', 100],
+    ];
+    for (const [path, placement, height] of phonePages) {
+      await page.goto(path);
+      await scrollToSlot(page, placement);
+      await expect(slotOf(page, placement), path).toHaveAttribute('data-ad-state', 'filled');
+      const bounds = await boundsOf(boxOf(page, placement));
+      expect(bounds.height, path).toBe(height);
+      expect(bounds.width, path).toBeLessThanOrEqual(320);
+    }
+  });
+
+  test('switching one placement off removes only that slot once the caches refresh (P5-FE-05)', async ({
+    page,
+    baseURL,
+  }) => {
+    await turnOnTestMode(page, baseURL ?? '', { delayMs: 0 });
+    await page.goto(`/games/${testGame().slug}`);
+    await expect(slotOf(page, 'game_sidebar')).toHaveCount(1);
+
+    await enableOnlyPlacements(SYSTEM_PLACEMENTS.filter((key) => key !== 'game_sidebar'));
+    await refreshAds(page.request);
+    await page.goto(`/games/${testGame().slug}`);
+    await expect(slotOf(page, 'game_sidebar')).toHaveCount(0);
+    await expect(slotOf(page, 'game_below_player')).toHaveCount(1);
   });
 
   test('pages with filled slots do not move as they load', async ({ page, baseURL }) => {
@@ -251,7 +344,9 @@ test.describe('advertising', () => {
     baseURL,
   }) => {
     await turnOnTestMode(page, baseURL ?? '', { display: 'unfilled', delayMs: 0 });
-    await page.goto(`/games/${testGame().slug}`);
+    // A window tall enough that both slots are near it from the start, so both ask for their ad.
+    await page.setViewportSize({ width: 1440, height: 2400 });
+    expect(await layoutShiftOf(page, `/games/${testGame().slug}`)).toBeLessThan(0.1);
     await expect(slotOf(page, 'game_below_player')).toHaveCount(0);
     await expect(slotOf(page, 'game_sidebar')).toHaveCount(0);
     await expect(page.getByText('Advertisement', { exact: true })).toHaveCount(0);
@@ -278,6 +373,39 @@ test.describe('advertising', () => {
       'ready',
     );
     await expect(advert).toHaveCount(0);
+  });
+
+  test('a failed pre-game advert, or a game with ads off, goes straight to the game (P5-FE-10)', async ({
+    page,
+    baseURL,
+    request,
+  }) => {
+    await turnOnTestMode(page, baseURL ?? '', { delayMs: 0 });
+    await setAdsSettings({ preGameAdsEnabled: true });
+    await refreshAds(page.request);
+    await serveExample(page, testGame(), new URL(baseURL ?? '').origin);
+    const isReady = page.frameLocator('iframe').locator('html');
+
+    for (const interstitial of ['error', 'blocked', 'unfilled']) {
+      await setTestAdOutcomes(page.context(), baseURL ?? '', { interstitial, delayMs: 0 });
+      await page.goto(`/games/${testGame().slug}`);
+      await page.getByRole('button', { name: `Play ${testGame().title}` }).click();
+      await expect(isReady, interstitial).toHaveAttribute('data-game-state', 'ready');
+      await expect(page.getByRole('region', { name: 'Advertisement' })).toHaveCount(0);
+    }
+
+    // A game with ads off: an advert that would last 20 s never runs, so the game is ready long before.
+    await setTestAdOutcomes(page.context(), baseURL ?? '', { delayMs: 20_000 });
+    await setGameAds(request, false);
+    try {
+      await page.goto(`/games/${testGame().slug}`);
+      await expect(page.locator('[data-ad-placement]')).toHaveCount(0);
+      await page.getByRole('button', { name: `Play ${testGame().title}` }).click();
+      await expect(isReady).toHaveAttribute('data-game-state', 'ready', { timeout: 10_000 });
+      await expect(page.getByRole('region', { name: 'Advertisement' })).toHaveCount(0);
+    } finally {
+      await setGameAds(request, true);
+    }
   });
 
   test('/ads.txt serves the saved file, and answers 404 while none is saved (P5-FE-12)', async ({
@@ -327,6 +455,7 @@ test.describe('advertising', () => {
     await page.getByRole('button', { name: 'Cookie settings' }).click();
     await banner.getByRole('button', { name: 'Accept all' }).click();
     await page.reload();
+    await scrollToSlot(page, 'game_below_player');
     await expect(slotOf(page, 'game_below_player')).toHaveAttribute('data-ad-state', 'filled');
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain(`client=${TEST_PUBLISHER_ID}`);
@@ -386,8 +515,10 @@ test.describe('advertising', () => {
     page.on('pageerror', (error) => errors.push(error.message));
 
     // Blocked, as an ad blocker blocks it: the slot collapses.
+    // A window tall enough that the slot is near it from the start, so it asks for its ad at once.
+    await page.setViewportSize({ width: 1440, height: 2400 });
     await page.route(ADSBYGOOGLE, (route) => route.abort('blockedbyclient'));
-    await page.goto(`/games/${testGame().slug}`);
+    expect(await layoutShiftOf(page, `/games/${testGame().slug}`)).toBeLessThan(0.1);
     await expect(slotOf(page, 'game_below_player')).toHaveCount(0);
     await page.getByRole('button', { name: `Play ${testGame().title}` }).click();
     await expect(page.frameLocator('iframe').locator('html')).toHaveAttribute(

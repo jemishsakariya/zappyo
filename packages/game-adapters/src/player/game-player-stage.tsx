@@ -10,7 +10,8 @@
  *   plays, to the screen's button, or to the stage. Focus elsewhere on the page is left alone.
  * - In fullscreen, the stage covers the screen and the game keeps its shape, letterboxed.
  * - The host's `overlay` (the website's ad break, P5-FE-08) is drawn inside the game's box, over the game
- *   and the state screens, so it shows in fullscreen too.
+ *   and the state screens, so it shows in fullscreen too. When the state changes, an overlay element marked
+ *   `data-player-overlay-focus` takes the focus before the screen under it.
  */
 import { Button, cn } from '@zappyo/ui';
 import { Minimize2, Play } from 'lucide-react';
@@ -38,7 +39,10 @@ export interface GamePlayerStageProps {
   /** Shown as "Report a problem" on the timeout and error screens when given. */
   readonly onReportProblem?: (() => void) | undefined;
   readonly className?: string | undefined;
-  /** Drawn over the game and the state screens, inside the stage (an ad break); nothing when not given. */
+  /**
+   * Drawn over the game and the state screens, inside the stage (an ad break); nothing when not given. Mark
+   * the element that should take the focus with `data-player-overlay-focus`.
+   */
   readonly overlay?: ReactNode;
 }
 
@@ -290,7 +294,9 @@ export function GamePlayerStage({
       return;
     }
     const target =
-      box.querySelector<HTMLElement>(state === 'playing' ? 'iframe' : '[data-player-focus]') ?? box;
+      box.querySelector<HTMLElement>('[data-player-overlay-focus]') ??
+      box.querySelector<HTMLElement>(state === 'playing' ? 'iframe' : '[data-player-focus]') ??
+      box;
     target.focus();
   }, [state]);
 

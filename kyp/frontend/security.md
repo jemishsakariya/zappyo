@@ -87,7 +87,7 @@ Next.js request proxy, called "middleware" before Next.js 16).
 | `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
 | `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts. |
-| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built so far: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), and each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)); ad hosts come with their adapters. |
+| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)), and the enabled providers' hosts (P5-FE-13, below). |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |
@@ -139,6 +139,15 @@ Rules:
   `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS` changes it, and the end-to-end tests use one second), keeps the last
   list when the API fails, and leaves out any value that is not a plain domain
   (`apps/web/lib/external-frame-sources.ts` and `services/trusted-domains.service.ts`, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)).
+- Ad provider and consent tool hosts come the same way (P5-FE-13): `GET /v1/settings` sends `adSources`
+  (the enabled providers and the consent tool), and the proxy adds each one's fixed list from
+  `adCspSources` in `@zappyo/ad-providers` (`PROVIDER_CSP_SOURCES`, `CONSENT_TOOL_CSP_SOURCES`) to
+  `script-src`, `frame-src`, `img-src` and `connect-src`; a disabled provider adds nothing. Only
+  `adsense_display` has hosts today (`internal_promo` and `test` load nothing from outside; `h5_games_ads`
+  runs inside the game document). The AdSense list is our reading of the hosts its code uses and is checked
+  against the report-only reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
+  nonce with `'strict-dynamic'` instead, which this policy does not use. The one setting source
+  (`createCspSettingsSource`, `fetchCspSettings`) reads trusted domains and ad sources together.
 
 ## 4. Rich text and other content
 
