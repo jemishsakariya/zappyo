@@ -83,7 +83,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     and the worker `process-build` and `build-housekeeping` integration files (95), whose upload sessions now
     have an owner. A fresh database migrated with `migrate deploy` shows no drift (`prisma migrate diff`).
 
-- [ ] **P6-BE-02 — Bot-check verifier and idempotency helper**
+- [x] **P6-BE-02 — Bot-check verifier and idempotency helper**
   - **Do:** One module that verifies the bot-check token server-side (provider chosen in P6-PL-03), with a
     test double. A reusable `Idempotency-Key` helper that stores the first response in Redis for 24 hours.
   - **Where:** `apps/api/src/common/bot-check/`, `common/http/idempotency.ts`.
@@ -92,6 +92,22 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** unit — verifier maps provider answers to pass or fail and fails closed on provider error.
     Integration — missing or bad token `403`; the same idempotency key returns the first response and
     creates one row; a different body with the same key is refused.
+  - **Built (2026-12-16):** the verifier came with P6-PL-03 (`apps/api/src/common/bot-check/`,
+    `config: { botCheck: true }`). `apps/api/src/common/http/idempotency.ts`: `config: { idempotency: true }`
+    requires a UUID `Idempotency-Key`, reserves `idem:{routeHash}:{key}` for 60 seconds (a repeat meanwhile is
+    `409 IDEMPOTENCY_KEY_IN_PROGRESS`), keeps a `2xx` answer for 24 hours with a hash of the route parameters
+    and body without `botCheckToken`, replays it with `Idempotent-Replayed: true` before the bot check runs,
+    answers `422 IDEMPOTENCY_KEY_REUSED` for another request, frees the key after a refusal or failure, and
+    answers `503` when Redis is down. Registered in `app.ts` before the bot check. New bucket
+    `submission-status` (60 / hour). The route's rate limit still counts a replay (it runs on arrival).
+  - **Tests (passed, 2026-12-16):** unit `bot-check.test.ts` (14, with P6-PL-03), `idempotency.test.ts` (3:
+    key order, bot-check token left out, parameters and body change the hash), `rate-limiter.test.ts`.
+    Integration `idempotency.integration.test.ts` (8, real Redis, a form route behind both hooks): missing or
+    malformed key `400`; same key and body replays the first answer and creates one row, even with a token
+    the bot check would refuse; kept 24 hours; another body or route parameter `422`; different keys create
+    two rows; a refusal and a failed bot check (`403`) free the key; `409` while the first runs; Redis down
+    `503` with nothing created. `player-auth.routes.integration.test.ts` (missing or bad bot-check token
+    `403`, nothing created).
 
 ### Submission (public side)
 
@@ -302,3 +318,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; each step carries its "Decided (P6-PL-01)" line from decision 0028. |
 | 2026-12-16 | P6-BE-01 built and tested: the Phase 6 tables, the append-only trigger, all Phase 6 contracts and the transition table ([BE-0026](../decisions/BE-0026-phase-6-table-details.md)). |
+| 2026-12-16 | P6-BE-02 built and tested: the `Idempotency-Key` hook (`config: { idempotency: true }`) and the `submission-status` bucket; the bot-check verifier came with P6-PL-03. |

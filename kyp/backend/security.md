@@ -81,8 +81,19 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `submission-upload` | Submission upload routes | 30 / hour | Submission token |
 | `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
 | `email-resend` | `POST /v1/auth/verify-email/resend` | 3 / hour | IP and player |
+| `submission-status` | `POST /v1/submissions/status` and `…/status/upload-token` (P6-BE-07) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
 
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
+
+Public forms that create something (submission, contact, game report) also require an
+**`Idempotency-Key`** header, a UUID the browser makes once per form (decision 0028 section 4, P6-BE-02,
+`apps/api/src/common/http/idempotency.ts`). A route turns it on with one line,
+`config: { idempotency: true }`. The first `2xx` answer is kept in Redis for 24 hours under the route and
+key, with a hash of the route parameters and body (without `botCheckToken`). The same key and request get
+that answer again (`Idempotent-Replayed: true`) without running the bot check or the handler; another
+request with the key is `422 IDEMPOTENCY_KEY_REUSED`; a repeat while the first still runs is
+`409 IDEMPOTENCY_KEY_IN_PROGRESS`; a missing or malformed key is `400`. A refused or failed request frees
+the key. Redis down is `503` (fail closed). The route's rate limit still counts each try.
 
 Public forms (contact, game report, submission, registration) also require a **bot check token** that the API
 verifies server-side: Cloudflare Turnstile ([decision 0029](../decisions/0029-cloudflare-turnstile-for-public-forms.md)),

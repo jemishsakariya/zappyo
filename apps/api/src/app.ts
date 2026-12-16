@@ -48,6 +48,7 @@ import { registerOpenApi } from './common/openapi/openapi.js';
 import { createJobProducer, type JobProducer } from './common/queues/job-producer.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './common/rate-limit/buckets.js';
 import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
+import { registerIdempotency } from './common/http/idempotency.js';
 import { createRateLimiter } from './common/rate-limit/rate-limiter.js';
 import { systemClock, type Clock } from './common/time/clock.js';
 import type { Config } from './config/config.js';
@@ -232,6 +233,9 @@ export async function buildApp({
   registerPlayerGuard(app, { authenticator: playerAuth.sessions, cookie: playerCookie });
   // After both guards: it checks the CSRF token of the session they put on the request.
   registerCsrfProtection(app, config.sites);
+  // Public forms (`config: { idempotency: true }`): a repeat gets the first answer, before the bot check
+  // would spend a new single-use token (decision 0028 section 4).
+  registerIdempotency(app, { redis, keys: redisKeys, logger });
   // Public forms (`config: { botCheck: true }`), after their body passed its schema (decision 0029).
   registerBotCheck(app, createBotChecker({ config: config.botCheck, logger }));
   // Before a signed-in admin's write (the only requests that save rich text), so the sanitiser has the
