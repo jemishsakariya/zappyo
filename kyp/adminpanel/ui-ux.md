@@ -48,12 +48,17 @@ Every signed-in screen sits inside the same shell.
 - An item is shown only if the user has its permission. A group with no visible items is hidden.
 - The current item is highlighted with the surface-2 background and a bold label.
 - Items with waiting work show a small count badge (pending submissions, open reports, failed builds).
+  Built in P6-AD-08 for Submissions, Contact messages and Game reports (`components/inbox-counts/`): the
+  number after the label in a small pill, "99+" past 99, nothing at zero or for a list the admin may not
+  open; screen readers hear "Contact messages (3 waiting)". The counts come from
+  `GET /v1/admin/inbox-counts`, read when the panel opens, every 60 seconds and on each page change, and
+  equal what each list shows by default. With the sidebar collapsed the count is in the tooltip's name.
 
 | Group | Items |
 |---|---|
 | (top) | Dashboard |
 | Catalogue | Games, Categories, Tags, Collections, Media |
-| Submissions | Submissions |
+| Submissions | Submissions, Developers |
 | Website | Homepage, Navigation, Pages, Blog, FAQs |
 | SEO | SEO settings, Redirects, Robots and sitemap, Metadata report, Broken links |
 | Advertising | Providers, Placements, Ad units, Campaigns, ads.txt, Consent, Reports |
@@ -96,6 +101,9 @@ Use the spacing scale from the design system. These are the admin defaults:
 - Built with the shared `DataTable`. See [conventions.md](./conventions.md) for behaviour.
 - **Toolbar above the table:** search on the left, filters next to it, view options on the right.
   Active filters show as removable chips with a "Clear all" link.
+- A filter can have a value when the URL has none (the inboxes open on the **open** items): the filter's
+  `unsetLabel` ("Status: open") names it, and its options include one for every value ("All statuses",
+  `?status=ALL`), so the list never hides that a filter is on (P6-AD-06).
 - **Header row** is sticky. Sortable headers show an arrow; the sorted one is highlighted.
 - **Cells:** text left-aligned, numbers right-aligned with tabular digits, dates in one short format
   ("4 Dec 2026, 10:15"), with the exact time in a tooltip.
@@ -180,7 +188,15 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Submission | `REJECTED` | Rejected | danger |
 | Submission | `EXPIRED` | Expired | muted |
 | Submission | `CONVERTED_TO_DRAFT` | Converted to draft | muted |
-| Submission | `EXPIRED` | Expired | muted |
+| Inbox (contact message, game report) | `NEW` | New | warning |
+| Inbox | `IN_PROGRESS` | In progress | info |
+| Inbox | `RESOLVED` | Resolved | success |
+| Inbox | `DISMISSED` | Dismissed | muted |
+| Priority | `LOW` | Low | muted |
+| Priority | `NORMAL` | Normal | neutral |
+| Priority | `HIGH` | High | danger |
+| Email verification (developers) | `VERIFIED` | Verified | success |
+| Email verification | `UNVERIFIED` | Not verified | warning |
 | Content | `DRAFT` | Draft | neutral |
 | Content | `SCHEDULED` | Scheduled | accent |
 | Content | `PUBLISHED` | Published | success |
@@ -226,6 +242,9 @@ know shows as itself, neutral.
 - The right-hand drawer is the `@zappyo/ui` Dialog placed at the right edge, full height, with a visible
   title (first used by the media details, P2-AD-03). The `Drawer` of `@zappyo/ui` is the phone menu from
   the left and is not used for this.
+- A drawer that shows one item of a list (the inboxes, P6-AD-06) is named in the URL, `?open={id}`
+  (`useOpenItem`), so a link in a staff email, Back and a reload open it again; closing removes `open` and
+  keeps the list's filters. An id that does not exist says so inside the drawer.
 - The pickers (`components/pickers`, the media picker first) keep their search and filters inside the
   dialog, not in the URL, and give focus back to the field's button on close.
 - Only one dialog at a time. No dialog on top of a dialog, except a confirm.

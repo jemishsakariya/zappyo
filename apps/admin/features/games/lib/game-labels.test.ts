@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { bulkFailureText, gamesText, playsText } from './game-labels';
+import {
+  bulkFailureText,
+  failedChecksText,
+  failingCheckText,
+  gamesText,
+  playsText,
+} from './game-labels';
 
 describe('the game labels', () => {
   it('count plays and games in words, with thousands grouped', () => {
@@ -53,5 +59,20 @@ describe('bulkFailureText', () => {
         }),
       ).toBe('Not ready.');
     }
+  });
+});
+
+describe('the failing external address texts (P6-AD-10)', () => {
+  it('flags a game from the third failed day on', () => {
+    expect(failingCheckText(0)).toBeNull();
+    expect(failingCheckText(2)).toBeNull();
+    expect(failingCheckText(3)).toBe('Address failing 3 days');
+    expect(failingCheckText(12)).toBe('Address failing 12 days');
+  });
+
+  it('counts the failed daily checks in a row', () => {
+    expect(failedChecksText(0)).toBeNull();
+    expect(failedChecksText(1)).toBe('The daily check has failed once.');
+    expect(failedChecksText(4)).toBe('The daily check has failed 4 days in a row.');
   });
 });

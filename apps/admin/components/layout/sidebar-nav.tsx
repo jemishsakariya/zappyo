@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { JSX } from 'react';
 
+import { CountBadge, badgeCount, useInboxCounts, waitingText } from '@/components/inbox-counts';
 import { useAdminSession } from '@/components/providers/session-provider';
 import { NAVIGATION, activeItem, visibleNavigation } from '@/lib/navigation';
 
@@ -16,12 +17,14 @@ type SidebarNavProps = {
  * The sidebar's groups and items, filtered by the admin's permissions. In the 64px icon column only the
  * icons show: the label stays for screen readers and appears as the tooltip (`title`), and the group
  * titles are hidden. The narrow column is found with a container query on the sidebar, so the same
- * markup serves the open sidebar, the icon column and the overlay.
+ * markup serves the open sidebar, the icon column and the overlay. An item with work waiting (P6-AD-08)
+ * shows its count: after the label, or on the icon in the narrow column; none at zero.
  */
 export function SidebarNav({ onNavigate }: SidebarNavProps): JSX.Element {
   const pathname = usePathname();
   const groups = visibleNavigation(NAVIGATION, useAdminSession().permissions);
   const current = activeItem(groups, pathname);
+  const counts = useInboxCounts().data;
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-4">
@@ -36,17 +39,24 @@ export function SidebarNav({ onNavigate }: SidebarNavProps): JSX.Element {
             {group.items.map((item) => {
               const active = item.href === current?.href;
               const Icon = item.icon;
+              const count = item.count === undefined ? null : badgeCount(counts, item.count);
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    title={item.label}
+                    title={count === null ? item.label : `${item.label} (${waitingText(count)})`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate?.()}
-                    className="flex h-9 items-center gap-3 overflow-hidden rounded-md px-3 text-body-sm whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2 aria-[current=page]:font-bold"
+                    className="relative flex h-9 items-center gap-3 overflow-hidden rounded-md px-3 text-body-sm whitespace-nowrap text-ink no-underline hover:bg-surf2 aria-[current=page]:bg-surf2 aria-[current=page]:font-bold"
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0 text-mute" />
                     <span className="@max-[120px]/sidebar:sr-only">{item.label}</span>
+                    {count === null ? null : (
+                      <CountBadge
+                        count={count}
+                        className="ml-auto @max-[120px]/sidebar:absolute @max-[120px]/sidebar:top-0.5 @max-[120px]/sidebar:left-5.5 @max-[120px]/sidebar:h-4 @max-[120px]/sidebar:min-w-4 @max-[120px]/sidebar:px-1"
+                      />
+                    )}
                   </Link>
                 </li>
               );

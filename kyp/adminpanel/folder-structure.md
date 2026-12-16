@@ -46,7 +46,8 @@ apps/admin/
 │       ├── ads/                    overview, providers (and [providerId]), placements, units, campaigns,
 │       │                           settings (ad rules), ads-txt, consent, reports (Phase 5)
 │       ├── analytics/
-│       ├── inbox/                  contact messages and game reports
+│       ├── inbox/                  contact messages and game reports (contact/, game-reports/, P6-AD-06, 07)
+│       ├── developers/             the developers list and [developerId] (P6-AD-11)
 │       ├── system/                 admin users, roles, audit log, settings, feature flags, jobs, storage
 │       ├── no-access/page.tsx      Shown when the user lacks the permission for a route
 │       └── internal/gallery/       Building-blocks gallery (404 unless ADMIN_ENABLE_GALLERY=true)
@@ -55,7 +56,8 @@ apps/admin/
 │   ├── auth/                       Sign-in screens, safe `next`, messages, the session, the user menu,
 │   │                               sign-out and My account (api/, components/, hooks/, lib/)
 │   ├── dashboard/                  The welcome page and its shortcuts; the games and builds numbers
-│   │                               (P2-AD-23: api/, dashboard-numbers, lib/dashboard-cards.ts)
+│   │                               (P2-AD-23: api/, dashboard-numbers, lib/dashboard-cards.ts); the
+│   │                               "Waiting for you" card (P6-AD-08: waiting-for-you.tsx)
 │   ├── games/                      The game table, create form, editor shell and tabs; the Publication tab
 │   │                               (P2-AD-21: publish-checklist, status-actions, lib/publication.ts;
 │   │                               the schedule dialog moved to components/feedback/ in P4-AD-09);
@@ -72,6 +74,8 @@ apps/admin/
 │   │                               CollectionGamesPanel (the ordered games) and the screens that hold them
 │   ├── media/                      The media library screen and its details panel (P2-AD-03)
 │   ├── submissions/
+│   ├── developers/                 Developers list and detail with internal notes (P6-AD-11): api and
+│   │                               queries, the two screens, columns, lib/developers.ts (filter, notes form)
 │   ├── homepage/                   The homepage sections (P3-AD-02, P3-AD-03): homepage.api.ts and
 │   │                               homepage.queries.ts, lib/section-types.ts (type names, the summary
 │   │                               line, starting settings, the form schema), the screen, the row,
@@ -101,12 +105,17 @@ apps/admin/
 │   │                               dialogs, the write-only secret field; lib/ has a form file per screen,
 │   │                               labels, report formatting and whole-list paging
 │   ├── analytics/
-│   ├── contact/
-│   ├── game-reports/
+│   ├── contact/                    The contact inbox (P6-AD-06): api and queries, the screen, columns,
+│   │                               the message drawer, lib/contact-inbox.ts (list query, inquiry labels)
+│   ├── game-reports/               The game reports inbox (P6-AD-07): api and queries, the screen, columns,
+│   │                               the report drawer, Hide game (hide-game-action.tsx), lib/
 │   ├── admin-users/                Admin accounts; roles/ inside it has the same file set for roles
 │   ├── audit-logs/
 │   ├── settings/                   The settings sections: Games (P2-AD-26) and Players (P3-AD-10,
-│   │                               lib/player-settings.ts), one form per group
+│   │                               lib/player-settings.ts), one form per group; Submissions, Email
+│   │                               (with the test send) and Contact form (P6-AD-10: lib/submission-,
+│   │                               email- and contact-settings.ts, inquiry-types-editor.tsx), all on
+│   │                               settings-group-body.tsx (loading, error, stale update, field errors)
 │   ├── jobs/
 │   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
@@ -164,13 +173,21 @@ apps/admin/
 │   │                               message or game report, oldest first, as plain text, and the box to
 │   │                               add one (pending, refused and failed states); note-rules.ts (trim,
 │   │                               empty or too long refused)
-│   └── status-timeline/            StatusTimeline (P6-AD-01): the history of changes, newest first, with
-│                                   who, when, from → to and the reason; the screen draws the values
+│   ├── status-timeline/            StatusTimeline (P6-AD-01): the history of changes, newest first, with
+│   │                               who, when, from → to and the reason; the screen draws the values
+│   ├── inbox/                      What the two inboxes share (P6-AD-06, 07): inbox-list.ts (the open-by-
+│   │                               default status filter, priority filter, events to notes and history),
+│   │                               InboxDrawer (the drawer named by ?open=) and InboxTriage (status,
+│   │                               priority, reason and resolution in one PATCH)
+│   └── inbox-counts/               The sidebar and dashboard counts (P6-AD-08): useInboxCounts
+│                                   (GET /inbox-counts), CountBadge, counted-lists.ts (which lists are
+│                                   counted, hasCountedList; no 'use client', so server pages can call it)
 │
 ├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard,
 │                                   useLocalTableState: the same list state kept in a component, for
 │                                   lists inside dialogs such as the media picker; useFullPageLoad: a page
-│                                   with its own security policy loads itself in full, AD-0011)
+│                                   with its own security policy loads itself in full, AD-0011;
+│                                   useOpenItem: the item a drawer shows, from ?open= in the URL, P6-AD-06)
 │
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)

@@ -24,7 +24,7 @@ import { ApiError, isApiError } from '@/services/api-error';
 
 import { useCheckExternalUrl, useFetchLatestGame } from '../api/games.queries';
 import { externalFailureText } from '../lib/game-configuration';
-import { EXTERNAL_CHECK_LABELS } from '../lib/game-labels';
+import { EXTERNAL_CHECK_LABELS, failedChecksText } from '../lib/game-labels';
 
 const ExternalUrlFormSchema = z.object({ externalUrl: HttpsUrlSchema });
 type ExternalUrlValues = z.input<typeof ExternalUrlFormSchema>;
@@ -135,6 +135,7 @@ function SavedCheck({ game }: { game: AdminGame }): JSX.Element {
   if (game.externalCheckStatus === null) {
     return <p className="text-body-sm text-mute">Not checked yet.</p>;
   }
+  const failed = failedChecksText(game.externalCheckFailures);
   const checkedAt =
     game.externalCheckedAt === null
       ? null
@@ -150,6 +151,7 @@ function SavedCheck({ game }: { game: AdminGame }): JSX.Element {
       {game.externalCheckReason === null ? null : (
         <span className="block text-mute">{game.externalCheckReason}</span>
       )}
+      {failed === null ? null : <span className="block font-semibold text-danger">{failed}</span>}
     </p>
   );
 }

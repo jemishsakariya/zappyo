@@ -2,8 +2,6 @@
 
 import { useState, type JSX } from 'react';
 
-import { LoadErrorState } from '@/components/feedback/load-error-state';
-import { FormSkeleton, LoadingRegion } from '@/components/feedback/skeletons';
 import { AppForm, FormSection, NumberField, SwitchField, useAppForm } from '@/components/form';
 import { PageHeader } from '@/components/layout/page-header';
 import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
@@ -30,6 +28,7 @@ import {
 } from '../lib/player-settings';
 
 import { SettingsNav } from './games-settings-screen';
+import { GroupBody } from './settings-group-body';
 
 /** The `registration` group's form, from the version it loaded. */
 function RegistrationForm({ loaded }: { loaded: RegistrationSettingsGroup }): JSX.Element {
@@ -126,42 +125,6 @@ function PlayerForm({ loaded }: { loaded: PlayerSettingsGroup }): JSX.Element {
       </FormSection>
     </AppForm>
   );
-}
-
-/** One group's form, or its loading and error states. */
-function GroupBody<Group>({
-  query,
-  subject,
-  render,
-}: {
-  query: {
-    isPending: boolean;
-    isError: boolean;
-    error: Error | null;
-    data: Group | undefined;
-    refetch: () => Promise<unknown>;
-  };
-  subject: string;
-  render: (loaded: Group) => JSX.Element;
-}): JSX.Element {
-  if (query.isPending) {
-    return (
-      <LoadingRegion label={`Loading ${subject}`}>
-        <FormSkeleton fields={2} />
-      </LoadingRegion>
-    );
-  }
-  if (query.isError || query.data === undefined) {
-    return (
-      <LoadErrorState
-        subject={subject}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        titleLevel={2}
-      />
-    );
-  }
-  return render(query.data);
 }
 
 /** `/system/settings/players` (P3-AD-10): registration, and the rating and saved-progress limits. */

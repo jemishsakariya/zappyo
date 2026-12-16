@@ -252,6 +252,9 @@ Every screen and every panel that loads data must build all four:
   of `@zappyo/upload-client` and stops at a final status, on cancel or after a time limit.
 - **Heavy parts are loaded on demand:** TipTap and Recharts are imported lazily on the screens that need
   them (`RichTextField` loads the editor with `next/dynamic`; never import `rich-text-editor.tsx` directly). (Uploads use our own small client, not Uppy: [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md).)
+- **A function a server page calls is never exported from a `'use client'` file**: it arrives as a client
+  reference and the page fails at run time (the typecheck does not see it). Put it in a plain file next to
+  the hook (`components/inbox-counts/counted-lists.ts`, P6-AD-08), as the website does.
 - **No third-party scripts** are ever added to the admin app. See [security.md](./security.md).
 - **Submitted or uploaded text** is rendered as plain text unless it passed the sanitiser. Never use
   `dangerouslySetInnerHTML` outside the one sanitised rich-text viewer.

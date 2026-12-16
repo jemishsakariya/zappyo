@@ -6,6 +6,8 @@ import {
   BUILD_STATUSES,
   CONTENT_STATUSES,
   GAME_STATUSES,
+  INBOX_PRIORITIES,
+  INBOX_STATUSES,
   MEDIA_STATUSES,
   SUBMISSION_STATUSES,
 } from '@zappyo/validation';
@@ -18,8 +20,9 @@ import { STATUS_LOOKS, statusLook, type StatusKind } from './status-map';
 const ALL_VALUES: Array<[StatusKind, readonly string[]]> = [
   ['game', GAME_STATUSES],
   ['build', BUILD_STATUSES],
-  // The two statuses of decision 0028 section 1 are shown before they reach `SUBMISSION_STATUSES`.
-  ['submission', [...new Set<string>([...SUBMISSION_STATUSES, 'AWAITING_FILES', 'EXPIRED'])]],
+  ['submission', SUBMISSION_STATUSES],
+  ['inbox', INBOX_STATUSES],
+  ['priority', INBOX_PRIORITIES],
   ['content', CONTENT_STATUSES],
   ['adminUser', AdminUserStatusSchema.options],
   ['media', MEDIA_STATUSES],
@@ -59,6 +62,13 @@ describe('the status mapping', () => {
       tone: 'neutral',
     });
     expect(statusLook('submission', 'EXPIRED')).toEqual({ label: 'Expired', tone: 'muted' });
+    expect(statusLook('inbox', 'NEW')).toEqual({ label: 'New', tone: 'warning' });
+    expect(statusLook('inbox', 'IN_PROGRESS')).toEqual({ label: 'In progress', tone: 'info' });
+    expect(statusLook('priority', 'HIGH')).toEqual({ label: 'High', tone: 'danger' });
+    expect(statusLook('emailVerification', 'UNVERIFIED')).toEqual({
+      label: 'Not verified',
+      tone: 'warning',
+    });
   });
 
   it('falls back to neutral with the raw value for an unknown status', () => {

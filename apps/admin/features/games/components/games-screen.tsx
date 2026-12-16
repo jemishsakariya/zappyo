@@ -86,6 +86,16 @@ const BUILD_FILTER: DataTableFilter = {
   })),
 };
 
+/** External games whose daily address check failed `EXTERNAL_CHECK_ALERT_AFTER` days in a row (P6-AD-10). */
+const EXTERNAL_CHECK_FILTER: DataTableFilter = {
+  key: 'externalCheckFailing',
+  label: 'Address check',
+  options: [
+    { value: 'true', label: 'Address failing' },
+    { value: 'false', label: 'Address not failing' },
+  ],
+};
+
 /** Set category, open: the games chosen and what to do once its dialog closes. */
 type CategoryRequest = {
   games: readonly AdminGameListItem[];
@@ -192,7 +202,7 @@ function GamesTable({
       options: categoryPathOptions(categories.data),
     });
   }
-  filters.push(FEATURED_FILTER, BUILD_FILTER);
+  filters.push(FEATURED_FILTER, BUILD_FILTER, EXTERNAL_CHECK_FILTER);
 
   const bulkActions: BulkAction<AdminGameListItem>[] = GAME_BULK_ACTIONS.filter((spec) =>
     can(permissions, spec.permission),

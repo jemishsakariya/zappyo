@@ -42,8 +42,8 @@ permission again on the server.
 | `tags.manage` | Tags | `/tags` | Create, edit, merge, delete |
 | `collections.manage` | Collections | `/collections…` | Create, edit, order games, delete |
 | `media.manage` | Media | `/media` | Upload to the library, edit alt text, delete unused media |
-| `submissions.view` | Submissions | `/submissions…` | Read submissions, scan results, history |
-| `submissions.review` | — | — | Add notes, Request changes, Approve, Reject |
+| `submissions.view` | Submissions, Developers | `/submissions…`, `/developers…` (P6-AD-11) | Read submissions, scan results, history; read developers and their internal notes |
+| `submissions.review` | — | — | Add notes, Request changes, Approve, Reject; edit a developer's internal notes (P6-AD-11) |
 | `pages.manage` | Pages | `/pages…` | Create, edit, publish, schedule, restore a revision, delete |
 | `blog.manage` | Blog | `/blog/…` | Posts, blog categories, blog tags, authors |
 | `faqs.manage` | FAQs | `/faqs` | FAQ groups and questions; game and category FAQ editors |
@@ -56,7 +56,7 @@ permission again on the server.
 | `analytics.view` | Analytics | `/analytics…`, game Analytics tab | Read-only |
 | `reports.manage` | Game reports | `/inbox/game-reports` | Change status and priority, add notes, resolve |
 | `contact.manage` | Contact messages | `/inbox/contact` | Change status and priority, add notes, resolve |
-| `settings.manage` | Settings, Feature flags, Storage | `/system/settings/…`, `/system/feature-flags`, `/system/storage` | Change settings, flags, maintenance mode |
+| `settings.manage` | Settings, Feature flags, Storage | `/system/settings/…` (Submissions, Email and Contact form from P6-AD-10), `/system/feature-flags`, `/system/storage` | Change settings, flags, maintenance mode; send a test email (P6-AD-10) |
 | `admin-users.manage` | Admin users, Roles | `/system/admin-users…`, `/system/roles…` | Create and disable admins, assign roles, edit roles, reset two-factor, end sessions |
 | `audit-logs.view` | Audit log | `/system/audit-log` | Read-only |
 
@@ -64,6 +64,12 @@ Notes:
 
 - Some actions need **two** permissions (convert a submission needs `submissions.review` and `games.create`).
   The button shows only when the user has both.
+- The **sidebar counts** and the dashboard's "Waiting for you" card (P6-AD-08) come from
+  `GET /v1/admin/inbox-counts`, open to every signed-in admin; it gives `null` for a list the admin may
+  not open (`submissions.view`, `contact.manage`, `reports.manage`), and the panel asks for it only when
+  the admin may open at least one of them.
+- The Submissions settings screen shows the `developer-terms` page's status and link only with
+  `pages.manage` too (P6-AD-10); without it the screen says only whether submissions are open.
 - The **media picker** inside a form needs only that form's permission: `GET /v1/admin/media` takes
   `media.manage`, `games.edit`, `categories.manage` or `collections.manage` (`MEDIA_LIST_PERMISSIONS` in the
   API; collections from P3-BE-05). A new form

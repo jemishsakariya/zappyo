@@ -8,7 +8,7 @@ import type { DataTableColumn } from '@/components/data-table';
 import { StatusBadge } from '@/components/status-badge';
 import { routes } from '@/lib/routes';
 
-import { GAME_TYPE_LABELS, playsText } from '../lib/game-labels';
+import { GAME_TYPE_LABELS, failingCheckText, playsText } from '../lib/game-labels';
 
 /** "4 Dec 2026", as a `<time>`. */
 function DateCell({ value }: { value: string }): JSX.Element {
@@ -26,6 +26,12 @@ function GameIcon({ url }: { url: string | null }): JSX.Element {
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" loading="lazy" className="size-10 rounded-md object-cover" />
   );
+}
+
+/** The flag of an external game whose daily address check keeps failing (P6-AD-10). */
+function FailingCheck({ failures }: { failures: number }): JSX.Element | null {
+  const text = failingCheckText(failures);
+  return text === null ? null : <span className="text-meta text-danger">{text}</span>;
 }
 
 /** The game table's columns (kyp/adminpanel/screens.md, `/games`). */
@@ -63,6 +69,7 @@ export const GAME_COLUMNS: DataTableColumn<AdminGameListItem>[] = [
       <div className="flex flex-col items-start gap-1">
         <StatusBadge kind="game" status={game.status} />
         {game.isDisabled ? <span className="text-meta text-danger">Disabled</span> : null}
+        <FailingCheck failures={game.externalCheckFailures} />
         {game.isFeatured ? (
           <span className="text-meta font-semibold text-acc">Featured</span>
         ) : null}

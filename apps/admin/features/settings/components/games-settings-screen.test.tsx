@@ -18,6 +18,14 @@ const api = vi.hoisted(() => ({
   saveRegistrationSettings: vi.fn(),
   getPlayerSettings: vi.fn(),
   savePlayerSettings: vi.fn(),
+  getSubmissionsSettings: vi.fn(),
+  saveSubmissionsSettings: vi.fn(),
+  getEmailSettings: vi.fn(),
+  saveEmailSettings: vi.fn(),
+  sendTestEmail: vi.fn(),
+  getContactSettings: vi.fn(),
+  saveContactSettings: vi.fn(),
+  getDeveloperTermsPage: vi.fn(),
 }));
 vi.mock('../api/settings.api', () => api);
 

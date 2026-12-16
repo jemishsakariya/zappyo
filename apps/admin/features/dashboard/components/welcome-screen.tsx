@@ -20,13 +20,15 @@ type WelcomeScreenProps = {
   session: AdminCurrentSession;
   /** The dashboard's numbers, shown under the greeting; the page passes them only with `dashboard.view`. */
   numbers?: ReactNode;
+  /** "Waiting for you" (P6-AD-08), above the numbers; the page passes it to an admin with a counted list. */
+  waiting?: ReactNode;
 };
 
 /**
- * `/` (kyp/adminpanel/screens.md): a greeting, the admin's roles, the numbers the admin may see (games and
- * builds from Phase 2) and a card for each section they may open.
+ * `/` (kyp/adminpanel/screens.md): a greeting, the admin's roles, what waits for them (Phase 6), the
+ * numbers the admin may see (games and builds from Phase 2) and a card for each section they may open.
  */
-export function WelcomeScreen({ session, numbers }: WelcomeScreenProps): JSX.Element {
+export function WelcomeScreen({ session, numbers, waiting }: WelcomeScreenProps): JSX.Element {
   const shortcuts = shortcutsFor(session.permissions);
   return (
     <div className="flex flex-col gap-6">
@@ -34,6 +36,7 @@ export function WelcomeScreen({ session, numbers }: WelcomeScreenProps): JSX.Ele
         title={`Welcome, ${session.admin.displayName}`}
         description={rolesSentence(session.roles)}
       />
+      {waiting}
       {numbers}
       <section aria-labelledby="shortcuts-title" className="flex flex-col gap-3">
         <h2 id="shortcuts-title" className="text-title-small">

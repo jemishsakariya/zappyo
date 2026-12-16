@@ -5,6 +5,8 @@ import type {
   BuildStatus,
   ContentStatus,
   GameStatus,
+  InboxPriority,
+  InboxStatus,
   MediaStatus,
   SubmissionStatus,
 } from '@zappyo/validation';
@@ -45,14 +47,8 @@ export const BUILD_STATUS_LOOKS: Record<BuildStatus, StatusLook> = {
   REJECTED: { label: 'Rejected', tone: 'danger', solid: true },
 };
 
-/**
- * Decision 0028 section 1 adds `AWAITING_FILES` and `EXPIRED` to `SUBMISSION_STATUSES` (backend P6-BE-01).
- * The badge knows them already, so the panel shows them by name the day the API sends them; once
- * `SubmissionStatus` has them, this union adds nothing and can be folded back into it.
- */
-type ShownSubmissionStatus = SubmissionStatus | 'AWAITING_FILES' | 'EXPIRED';
-
-export const SUBMISSION_STATUS_LOOKS: Record<ShownSubmissionStatus, StatusLook> = {
+/** The nine submission statuses of decision 0028 section 1. */
+export const SUBMISSION_STATUS_LOOKS: Record<SubmissionStatus, StatusLook> = {
   PENDING_EMAIL_VERIFICATION: { label: 'Awaiting email check', tone: 'neutral' },
   AWAITING_FILES: { label: 'Awaiting files', tone: 'neutral' },
   SCANNING: { label: 'Scanning', tone: 'info', busy: true },
@@ -62,7 +58,21 @@ export const SUBMISSION_STATUS_LOOKS: Record<ShownSubmissionStatus, StatusLook> 
   REJECTED: { label: 'Rejected', tone: 'danger' },
   EXPIRED: { label: 'Expired', tone: 'muted' },
   CONVERTED_TO_DRAFT: { label: 'Converted to draft', tone: 'muted' },
-  EXPIRED: { label: 'Expired', tone: 'muted' },
+};
+
+/** A contact message's or game report's status (P6-AD-06, P6-AD-07; decision 0028 section 2). */
+export const INBOX_STATUS_LOOKS: Record<InboxStatus, StatusLook> = {
+  NEW: { label: 'New', tone: 'warning' },
+  IN_PROGRESS: { label: 'In progress', tone: 'info' },
+  RESOLVED: { label: 'Resolved', tone: 'success' },
+  DISMISSED: { label: 'Dismissed', tone: 'muted' },
+};
+
+/** A contact message's or game report's priority. */
+export const INBOX_PRIORITY_LOOKS: Record<InboxPriority, StatusLook> = {
+  LOW: { label: 'Low', tone: 'muted' },
+  NORMAL: { label: 'Normal', tone: 'neutral' },
+  HIGH: { label: 'High', tone: 'danger' },
 };
 
 export const CONTENT_STATUS_LOOKS: Record<ContentStatus, StatusLook> = {
@@ -88,6 +98,12 @@ export const MEDIA_STATUS_LOOKS: Record<MediaStatus, StatusLook> = {
 export const TWO_FACTOR_LOOKS: Record<'ON' | 'OFF', StatusLook> = {
   ON: { label: 'On', tone: 'success' },
   OFF: { label: 'Off', tone: 'neutral' },
+};
+
+/** Whether a developer has confirmed their email address (the developers screens, P6-AD-11). */
+export const EMAIL_VERIFICATION_LOOKS: Record<'VERIFIED' | 'UNVERIFIED', StatusLook> = {
+  VERIFIED: { label: 'Verified', tone: 'success' },
+  UNVERIFIED: { label: 'Not verified', tone: 'warning' },
 };
 
 /** Whether a category is shown on the website (the categories tree, P2-AD-05). */
@@ -121,10 +137,13 @@ export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
   submission: SUBMISSION_STATUS_LOOKS,
+  inbox: INBOX_STATUS_LOOKS,
+  priority: INBOX_PRIORITY_LOOKS,
   content: CONTENT_STATUS_LOOKS,
   adminUser: ADMIN_USER_STATUS_LOOKS,
   media: MEDIA_STATUS_LOOKS,
   twoFactor: TWO_FACTOR_LOOKS,
+  emailVerification: EMAIL_VERIFICATION_LOOKS,
   visibility: VISIBILITY_LOOKS,
   switch: SWITCH_LOOKS,
   campaign: CAMPAIGN_STATUS_LOOKS,
