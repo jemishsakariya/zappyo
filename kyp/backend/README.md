@@ -40,7 +40,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > pages with revisions and the public page; P4-BE-07 content preview tokens; P4-BE-08 the blog (posts with
 > revisions and preview, categories, tags, authors, related posts, the public blog); P4-BE-09 scheduled
 > publishing of pages and posts; P4-BE-10 FAQs (groups and questions for every scope, on the game and category
-> pages).
+> pages); P4-BE-12 the draft policy pages in the seed.
 
 ## What the backend is
 

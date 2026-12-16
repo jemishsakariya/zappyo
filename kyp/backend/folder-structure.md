@@ -217,8 +217,9 @@ packages/database/
 │   ├── transaction.ts             runInTransaction() helper and the Transaction type
 │   ├── errors.ts                  isUniqueConstraintError(), isRecordNotFoundError()
 │   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
-│   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin()
-│   │                              (the permission list itself is in @zappyo/validation)
+│   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin(),
+│   │                              seedSettings(), seedHomepageSections(), seedPolicyPages() (the permission list
+│   │                              itself is in @zappyo/validation)
 │   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases
 │   └── generated/prisma/          Written by `prisma generate` (Turborepo `generate` task). Never committed.
 ├── test/global-setup.ts           Builds this package's template test database

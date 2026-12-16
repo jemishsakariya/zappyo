@@ -14,9 +14,11 @@ import { isUniqueConstraintError } from '../errors.js';
 import { createIsolatedDatabase, type IsolatedDatabase } from '../testing/index.js';
 import {
   DEFAULT_HOMEPAGE_SECTIONS,
+  POLICY_PAGES,
   seedFirstAdmin,
   seedHomepageSections,
   seedPermissionsAndRoles,
+  seedPolicyPages,
   seedSettings,
 } from './index.js';
 
@@ -226,5 +228,58 @@ describe('seedHomepageSections', () => {
     await database.homepageSection.delete({ where: { key: 'trending' } });
     expect((await seedHomepageSections(database)).sectionsCreated).toEqual([]);
     expect(await database.homepageSection.count()).toBe(DEFAULT_HOMEPAGE_SECTIONS.length - 1);
+  });
+});
+
+describe('seedPolicyPages', () => {
+  it('creates every policy page once as a flagged draft with its first revision, and never again', async () => {
+    const first = await seedPolicyPages(database);
+    expect(first.pagesCreated).toEqual(POLICY_PAGES.map((policy) => policy.slug));
+
+    const rows = await database.contentPage.findMany({
+      where: { slug: { in: first.pagesCreated } },
+      select: { id: true, slug: true, status: true, needsLegalReview: true, publishedAt: true },
+    });
+    expect(rows).toHaveLength(POLICY_PAGES.length);
+    expect(rows.every((row) => row.status === 'DRAFT' && row.publishedAt === null)).toBe(true);
+    // The pages with legal weight wait for the lawyer (kyp/security.md); the footer's slugs are among them.
+    expect(
+      rows
+        .filter((row) => row.needsLegalReview)
+        .map((row) => row.slug)
+        .toSorted(),
+    ).toEqual([
+      'cookie-policy',
+      'copyright-and-takedown',
+      'developer-terms',
+      'privacy-policy',
+      'submission-guidelines',
+      'terms-and-conditions',
+    ]);
+    expect(rows.map((row) => row.slug)).toContain('about-us');
+    expect(
+      await database.contentRevision.count({
+        where: {
+          entityType: 'CONTENT_PAGE',
+          entityId: { in: rows.map((row) => row.id) },
+          revisionNumber: 1,
+        },
+      }),
+    ).toBe(POLICY_PAGES.length);
+
+    // An admin edits one page and deletes another; a later seed changes neither and adds nothing.
+    await database.contentPage.update({
+      where: { id: rows.find((row) => row.slug === 'about-us')?.id ?? '' },
+      data: { title: 'About Zappyo' },
+    });
+    await database.contentPage.update({
+      where: { id: rows.find((row) => row.slug === 'disclaimer')?.id ?? '' },
+      data: { deletedAt: new Date() },
+    });
+    expect((await seedPolicyPages(database)).pagesCreated).toEqual([]);
+    expect(await database.contentPage.count({ where: { slug: 'disclaimer' } })).toBe(1);
+    expect((await database.contentPage.findFirst({ where: { slug: 'about-us' } }))?.title).toBe(
+      'About Zappyo',
+    );
   });
 });

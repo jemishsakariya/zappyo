@@ -7,6 +7,7 @@ import {
   seedFirstAdmin,
   seedHomepageSections,
   seedPermissionsAndRoles,
+  seedPolicyPages,
   seedSettings,
 } from '../../src/seed/index.js';
 import { readSeedEnvironment } from './lib/env.js';
@@ -41,6 +42,13 @@ try {
     homepage.sectionsCreated.length === 0
       ? 'Homepage: sections already exist; nothing changed.'
       : `Homepage: default sections created (${homepage.sectionsCreated.join(', ')}).`,
+  );
+
+  const policyPages = await seedPolicyPages(database);
+  write(
+    policyPages.pagesCreated.length === 0
+      ? 'Policy pages: every page already exists; nothing changed.'
+      : `Policy pages: drafts created (${policyPages.pagesCreated.join(', ')}); none is public.`,
   );
 
   if (environment.seedAdminEmail === undefined) {

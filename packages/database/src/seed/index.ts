@@ -6,3 +6,9 @@ export {
   seedHomepageSections,
   type HomepageSeedReport,
 } from './homepage.js';
+export {
+  POLICY_PAGES,
+  seedPolicyPages,
+  type PolicyPage,
+  type PolicyPagesSeedReport,
+} from './policy-pages.js';
