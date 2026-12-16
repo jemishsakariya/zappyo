@@ -145,12 +145,14 @@ allows the new content permissions (decision 0025, consequences).
 
 ### CMS pages
 
-- [ ] **P4-AD-08 — Pages list**
+- [x] **P4-AD-08 — Pages list**
   - **Do:** Build `/pages` table: title, slug, status, in header/footer, updated, updated by. Filter by status.
   - **Where:** `features/pages/`, `app/(panel)/pages/`
   - **Depends on:** Phase 1 `DataTable`; backend pages endpoints.
   - **Done when:** list works with server paging and filters.
   - **Tests:** component — four states, status badges use the content status mapping.
+  - **Built (2026-12-16):** `/pages` (`app/(panel)/pages/page.tsx`, guard `pages.manage`; `features/pages/` with `api/pages.api.ts`, `api/pages.queries.ts` (`pageKeys`), `components/pages-screen.tsx`, `pages.columns.tsx` and `legal-review-marker.tsx`). A `DataTable` paged, searched (title or slug) and sorted on the server: **Title** (links to `/pages/{id}`, with `/{slug}` under it; sorts by title), **Status** (`StatusBadge kind="content"`, the publish time of a scheduled page, "Needs legal review" for a starter text not yet checked, "Not in search" when the index switch is off), **In menus** ("Header", "Footer", "Header and footer" or "None"), **Updated** (sorts, newest first by default as the API does) and **Updated by** (the author of the latest revision, "—" once that admin is gone). Filter **Status** with the four content statuses. Row menu: Edit, and Delete… after a confirm that says the address will show "Page not found" and the revisions and menu links go too; focus then goes to the heading. A **New page** link in the header and the empty state goes to `/pages/new` (the editor is P4-AD-09). Sidebar: Website › Pages (`routes.pages()`). New test samples `test/page-samples.ts`. No API change.
+  - **Tests (passed):** `pages-screen.test.tsx` (8: loading, then each row's address, menus, date, author, link, legal-review and not-in-search marks and the scheduled time; the four status labels from the content status mapping; the error state with the request id; the empty state with its links; the status filter in the URL and the API call; no results for a search; delete after asking, with the toast; `menusText`), `app/(panel)/pages/page.test.tsx` (2: the guard), `lib/navigation.test.ts`. Admin vitest for `features/pages`, `app/(panel)/pages` and `lib`: 41 files passed. Typecheck and lint clean for the admin.
 
 - [ ] **P4-AD-09 — Page editor**
   - **Do:** Form: title, slug, rich text with headings, images, links and tables, SEO card, header and footer
@@ -294,3 +296,4 @@ allows the new content permissions (decision 0025, consequences).
 | 2026-12-16 | P4-AD-05 done: robots and sitemap at `/seo/robots` (robots rules with line checks, a live preview and a typed confirm for blocking the site; the indexing rules; the sitemap status from the new admin sitemap route). No rebuild action: the sitemap is built from live data. |
 | 2026-12-16 | P4-AD-06 built: the missing metadata report with the shared Check again bar, and `/tags?edit={tagId}` with `GET /v1/admin/tags/{tagId}`. |
 | 2026-12-16 | P4-AD-07 built: the broken links report, linked to where each link is edited, with the shared Check again bar. |
+| 2026-12-16 | P4-AD-08 built: the pages table with status, menus, legal-review and search marks, filter, search and delete. |

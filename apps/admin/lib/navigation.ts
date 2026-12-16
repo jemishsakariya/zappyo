@@ -1,6 +1,7 @@
 import type { PermissionKey } from '@zappyo/validation';
 import {
   FileSearch,
+  FileText,
   FolderTree,
   Gamepad2,
   House,
@@ -106,6 +107,13 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: LayoutList,
         permission: 'homepage.manage',
         description: 'Choose, order and show or hide the sections of the homepage.',
+      },
+      {
+        label: 'Pages',
+        href: routes.pages(),
+        icon: FileText,
+        permission: 'pages.manage',
+        description: 'About us, the policies and other pages of your own text.',
       },
     ],
   },
