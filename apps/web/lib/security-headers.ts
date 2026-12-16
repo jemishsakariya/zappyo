@@ -148,3 +148,26 @@ export const STATIC_SECURITY_HEADERS: readonly { key: string; value: string }[] 
   // (kyp/frontend/security.md section 2).
   { key: 'Origin-Agent-Cluster', value: '?1' },
 ];
+
+/**
+ * The pages a developer opens from our emails with a token in the address (decision 0028 section 8). They
+ * send no `Referer` at all, so the token cannot leave with a click even before the page removes it.
+ */
+export const NO_REFERRER_PATHS: readonly string[] = ['/submit-game/verify', '/submit-game/status'];
+
+/** A `next.config.ts` header rule. */
+export type HeaderRule = { source: string; headers: { key: string; value: string }[] };
+
+/**
+ * The header rules of `next.config.ts`: the static headers on every response, then `no-referrer` on the
+ * token pages. When two rules set the same header, Next.js sends the later one.
+ */
+export function staticHeaderRules(): HeaderRule[] {
+  return [
+    { source: '/:path*', headers: [...STATIC_SECURITY_HEADERS] },
+    ...NO_REFERRER_PATHS.map((path) => ({
+      source: path,
+      headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+    })),
+  ];
+}

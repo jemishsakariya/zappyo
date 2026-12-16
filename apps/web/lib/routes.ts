@@ -114,7 +114,7 @@ export const routes = {
   /** A CMS page such as `/about-us`. */
   cmsPage: (slug: string): string => publicPaths.cmsPage(slug),
   contactUs: (): string => publicPaths.contactUs(),
-  submitGame: (): string => '/submit-game',
+  submitGame: (): string => publicPaths.submitGame(),
   submitGameVerify: (): string => '/submit-game/verify',
   submitGameStatus: (): string => '/submit-game/status',
 

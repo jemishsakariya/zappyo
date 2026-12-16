@@ -26,6 +26,7 @@
     "@zappyo/ad-providers": "workspace:*",
     "@zappyo/game-adapters": "workspace:*",
     "@zappyo/ui": "workspace:*",
+    "@zappyo/upload-client": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "lucide-react": "catalog:",
     "next": "catalog:",

@@ -541,6 +541,9 @@ importers:
       '@zappyo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@zappyo/upload-client':
+        specifier: workspace:*
+        version: link:../../packages/upload-client
       '@zappyo/validation':
         specifier: workspace:*
         version: link:../../packages/validation

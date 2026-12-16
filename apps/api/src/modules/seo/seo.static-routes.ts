@@ -58,4 +58,10 @@ export const STATIC_SEO_ROUTES: Readonly<Record<StaticSeoRouteKey, StaticSeoRout
     title: 'Contact us',
     description: 'Send the team a question, an idea or a request.',
   },
+  'submit-game': {
+    path: publicPaths.submitGame(),
+    template: 'list',
+    title: 'Submit your game',
+    description: 'Publish your HTML5 or WebGL game on the site: what we accept and how to send it.',
+  },
 };

@@ -54,6 +54,11 @@ export type ApiRequestOptions<Schema extends z.ZodType> = {
   csrfToken?: string;
   /** For requests that create something from a form (submissions, contact messages). */
   idempotencyKey?: string;
+  /**
+   * Headers of the route's own contract, such as the developer's upload token (`x-submission-token`).
+   * Never logged; they cannot replace the headers this client sets itself.
+   */
+  headers?: Readonly<Record<string, string>>;
   signal?: AbortSignal;
   /**
    * The API's address, instead of the one `#api-base-url` gives. Only for `proxy.ts`, which runs before
@@ -98,9 +103,8 @@ export function buildRequest(
   serverHeaders: Readonly<Record<string, string>> = {},
 ): BuiltRequest {
   const method = options.method ?? 'GET';
-  const headers = new Headers({
-    accept: options.responseType === 'text' ? 'text/plain' : 'application/json',
-  });
+  const headers = new Headers(options.headers);
+  headers.set('accept', options.responseType === 'text' ? 'text/plain' : 'application/json');
   if (onServer) {
     for (const [name, value] of Object.entries(serverHeaders)) {
       headers.set(name, value);

@@ -270,6 +270,7 @@ describe('the other types', () => {
       '/blog',
     ]);
     const paths = entries.map((entry) => entry.path);
+    expect(paths).toEqual(expect.arrayContaining(['/contact-us', '/submit-game']));
     expect(paths).toContain(`/blog/category/${withPost.slug}`);
     expect(paths).not.toContain(`/blog/category/${empty.slug}`);
   });

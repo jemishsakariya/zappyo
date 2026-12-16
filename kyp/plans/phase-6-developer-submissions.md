@@ -84,7 +84,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     worker sends it over SMTP, and the test reads subject, sender, recipient, link and escaped HTML back
     through Mailpit's API; `scripts/src/docker/smoke-plan.test.ts` covers the mail server mapping.
 
-- [ ] **P6-PL-03 — Bot protection for public forms**
+- [x] **P6-PL-03 — Bot protection for public forms**
   - **Do:** Add Cloudflare Turnstile (or the equivalent chosen by the owner) to the submission, contact,
     report and player registration forms (decision 0028 section 7): a widget in the browser and token verification in the API. Provide a test mode with the
     provider's always-pass and always-fail keys. Record the choice as a decision.
@@ -116,6 +116,16 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests (passed, 2026-12-16), register form:** `features/account/components/register-form.test.tsx`
     (sends the token, waits for the check, a refused token resets it) and the "Accounts Chromium" Playwright
     project (14 passed; the sign-up test runs with `fakeBotCheck`).
+  - **Built (2026-12-16):** the last form: the submission form and its "send the link again" (on
+    `/submit-game` and `/submit-game/verify`) render the widget and send `botCheckToken` (P6-FE-02,
+    P6-FE-04, P6-FE-05). Every protected API route (`register`, contact, game report, submission create
+    and resend) now has its form, and the bot-check sources are only on the pages with those forms
+    (FE-0030).
+  - **Tests (passed, 2026-12-16):** `features/submissions/components/submission-details-form.test.tsx`
+    and `submission-verify-result.test.tsx` (the token sent, the check reset after a refused send);
+    `tests/site-wide/submit-game.spec.ts` and `tests/submit-game-verify.spec.ts` with `fakeBotCheck` (no
+    CSP violation, nothing sent to Cloudflare); the API side's tests listed above and
+    `submissions.routes.integration.test.ts`.
 
 - [ ] **P6-PL-04 — End-to-end scenarios for submissions**
   - **Do:** Write Playwright scenario 16 (a developer fills in the form, uploads a real build, receives the
@@ -186,3 +196,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | CI fix after the backend merge: the file-column test lists `GameSubmission.externalUrl` and `GameReport.pageUrl` as outside addresses, the admin status map loses a duplicate `EXPIRED` key, and `.gitleaksignore` names the sample Idempotency-Key in the contract tests. |
 | 2026-12-16 | The gallery note test waits for hydration before its first click; WebKit could submit the note form the browser way and reload the page. |
 | 2026-12-16 | Admin P6-AD-06, 07, 08, 10 and 11 done: the contact and game reports inboxes with Hide game, the sidebar counts and "Waiting for you" card, the Submissions, Email and Contact form settings, and the developers screens. |
+| 2026-12-16 | Website P6-FE-01, 02, 03, 04, 05, 06 and 09 done: `/submit-game` with the form, resumable uploads and the closed notice, `/submit-game/verify` and `/submit-game/status`; P6-PL-03 done, every protected form now has the bot check. |

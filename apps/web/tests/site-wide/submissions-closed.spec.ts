@@ -1,13 +1,15 @@
 /**
  * P6-FE-06 (closed state): while developer submissions are closed (the `submissions.isOpen` setting off, or
  * the `developer-terms` page not published, decision 0028 section 3), the homepage's developer blocks and
- * the footer's links to `/submit-game` are left out; opening submissions again brings them back. The
+ * the footer's links to `/submit-game` are left out and `/submit-game` shows a notice saying why instead
+ * of the form; opening submissions again brings them back. The
  * setting changes every page, so this runs in "Site-wide Chromium" (playwright.config.ts).
  */
 import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { fakeBotCheck } from '../support/bot-check-fake';
 import { refreshCaches } from '../support/cache-refresh';
 import { withClient } from '../support/database';
 import {
@@ -66,6 +68,27 @@ async function expectDeveloperBlocks(page: Page, shown: boolean): Promise<void> 
   await expect(main.getByRole('heading', { level: 2, name: 'Free browser games' })).toBeVisible();
 }
 
+/**
+ * `/submit-game` still explains the programme; the form, or the notice saying why it is closed, follows
+ * the setting (P6-FE-06).
+ */
+async function expectSubmitPage(page: Page, notice: string | null): Promise<void> {
+  await page.goto('/submit-game');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { level: 2, name: 'Submission requirements' }),
+  ).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Send and add files' })).toHaveCount(
+    notice === null ? 1 : 0,
+  );
+  await expect(main.getByRole('link', { name: 'Go to the form' })).toHaveCount(
+    notice === null ? 1 : 0,
+  );
+  if (notice !== null) {
+    await expect(main.getByRole('heading', { name: notice })).toBeVisible();
+  }
+}
+
 async function expectFooterLink(page: Page, shown: boolean): Promise<void> {
   const footer = page.getByRole('contentinfo');
   await expect(footer.getByRole('link', { name: FOOTER_LINK })).toHaveCount(shown ? 1 : 0);
@@ -114,6 +137,8 @@ test('closing submissions hides the developer blocks and the footer link, and op
   page,
   request,
 }) => {
+  // The form's bot check is faked: no test reaches Cloudflare.
+  await fakeBotCheck(page, 'pass');
   await page.goto('/');
   await expectDeveloperBlocks(page, true);
   await expectFooterLink(page, true);
@@ -125,25 +150,30 @@ test('closing submissions hides the developer blocks and the footer link, and op
   // Every page's footer follows, not only the homepage's.
   await page.goto('/faq');
   await expectFooterLink(page, false);
+  await expectSubmitPage(page, 'Submissions are closed for now');
 
   await openSubmissions(request);
   await page.goto('/');
   await expectDeveloperBlocks(page, true);
   await expectFooterLink(page, true);
+  await expectSubmitPage(page, null);
 });
 
 test('taking the developer terms back to a draft closes submissions too', async ({
   page,
   request,
 }) => {
+  await fakeBotCheck(page, 'pass');
   await openSubmissions(request);
   await closeSubmissions(request, 'terms');
   await page.goto('/');
   await expectDeveloperBlocks(page, false);
   await expectFooterLink(page, false);
+  await expectSubmitPage(page, 'Submissions open soon');
 
   await openSubmissions(request);
-  await page.reload();
+  await page.goto('/');
   await expectDeveloperBlocks(page, true);
   await expectFooterLink(page, true);
+  await expectSubmitPage(page, null);
 });

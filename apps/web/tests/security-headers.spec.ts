@@ -5,6 +5,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { storageUploadOrigin } from './support/database';
+
 const CSP_HEADER = 'content-security-policy-report-only';
 /** Game frames are the only frames allowed: one source, every host under the game domain. */
 const GAME_FRAMES_ONLY = /(^|; )frame-src https?:\/\/\*\.[a-z0-9.-]+(:\d+)?;/;
@@ -102,19 +104,6 @@ test('the shell and the gallery run with no CSP violation: theme script, toggle 
 
   expect(await violations()).toEqual([]);
 });
-
-/** Where browsers send upload parts: the website's own rule (lib/config.ts). */
-function storageUploadOrigin(): string {
-  // eslint-disable-next-line no-restricted-properties -- test support reads the .env the config loaded
-  const { STORAGE_UPLOAD_ORIGIN, STORAGE_PUBLIC_ENDPOINT, STORAGE_ENDPOINT } = process.env;
-  const address = [STORAGE_UPLOAD_ORIGIN, STORAGE_PUBLIC_ENDPOINT, STORAGE_ENDPOINT].find(
-    (value) => value !== undefined && value !== '',
-  );
-  if (address === undefined) {
-    throw new Error('Set STORAGE_UPLOAD_ORIGIN or STORAGE_ENDPOINT in .env for the tests.');
-  }
-  return new URL(address).origin;
-}
 
 test('the pages with a protected form or an upload add exactly their own sources (decision 0028)', async ({
   request,

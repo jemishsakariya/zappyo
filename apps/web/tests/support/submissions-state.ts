@@ -42,16 +42,37 @@ export async function saveSubmissions(): Promise<SavedSubmissions> {
   });
 }
 
-/** Stores `submissions.isOpen`, keeping the group's other values. */
-async function storeIsOpen(isOpen: boolean): Promise<void> {
+/** Values of the `submissions` group a test changes (decision 0028 section 3). */
+export type SubmissionSettings = {
+  isOpen?: boolean;
+  maxZipSizeMb?: number;
+  maxImageSizeMb?: number;
+  maxScreenshots?: number;
+};
+
+/** Stores these `submissions` values, keeping the group's others. */
+async function storeSettings(values: SubmissionSettings): Promise<void> {
   await withClient((client) =>
     client.query(
       `insert into site_settings (id, group_key, value, updated_at)
        values (gen_random_uuid(), 'submissions', $1::jsonb, now())
        on conflict (group_key) do update set value = site_settings.value || $1::jsonb, updated_at = now()`,
-      [JSON.stringify({ isOpen })],
+      [JSON.stringify(values)],
     ),
   );
+}
+
+async function storeIsOpen(isOpen: boolean): Promise<void> {
+  await storeSettings({ isOpen });
+}
+
+/** Changes the file limits as an admin saving the `submissions` settings does. */
+export async function storeSubmissionLimits(
+  request: APIRequestContext,
+  limits: Omit<SubmissionSettings, 'isOpen'>,
+): Promise<void> {
+  await storeSettings(limits);
+  await refreshSettings(request);
 }
 
 /** Publishes `developer-terms`, adding a short page when there is none. */

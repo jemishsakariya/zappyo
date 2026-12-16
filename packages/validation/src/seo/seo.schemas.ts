@@ -41,6 +41,7 @@ export const STATIC_SEO_ROUTE_KEYS = [
   'faq',
   'blog',
   'contact-us',
+  'submit-game',
 ] as const;
 export const StaticSeoRouteKeySchema = z.enum(STATIC_SEO_ROUTE_KEYS);
 

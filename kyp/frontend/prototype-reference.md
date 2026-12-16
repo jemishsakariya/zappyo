@@ -236,9 +236,10 @@ Accepted, in addition to the table above:
 |---|---|---|---|
 | HOT and TOP badges | NEW, HOT and TOP from made-up scores | NEW only, for 14 days after publishing | Only NEW has a real rule (BE-0013); HOT and TOP need the play statistics of Phase 7 |
 | "Log in" in the header | Always there | Hidden while player registration is off (the default) | FE-0025 |
-| Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); no Cookie settings | Admins manage the menus (P4-FE-11); no collections index page exists yet; `/contact-us` exists since P6-FE-07 (admins add the link), Submit a game waits for its page (P6-FE-01), and links to `/submit-game` are left out while submissions are closed (P6-FE-06); cookie consent comes with ads in Phase 5 |
+| Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); no Cookie settings | Admins manage the menus (P4-FE-11); no collections index page exists yet; `/contact-us` exists since P6-FE-07 and `/submit-game` since P6-FE-01 (admins add the links), and links to `/submit-game` are left out while submissions are closed (P6-FE-06); cookie consent comes with ads in Phase 5 |
 | "More like this" | Six games | Games sharing the primary category or a tag, best first, as many as there are | A real relation only; the demo games have no tags, so a game there shows two or three |
 | Player stage shape | 16:9 | The game's own aspect ratio | Set per game in its configuration (P2-AD-14) |
+| The developer pages | None: the prototype's "Submit your game" goes nowhere | `/submit-game` (the programme, the form, the uploads), `/submit-game/verify` and `/submit-game/status`, built from the existing tokens and controls (ui-ux-design-system.md section 7.7) | Phase 6 (P6-FE-01 to P6-FE-09) |
 
 ## 6. Prototype sample data — do not copy
 

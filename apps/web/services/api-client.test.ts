@@ -141,6 +141,26 @@ describe('buildRequest', () => {
     },
   );
 
+  it('sends a route’s own headers, but never lets them replace its own', () => {
+    const request = buildRequest(
+      {
+        method: 'POST',
+        body: { a: 1 },
+        idempotencyKey: 'key-1',
+        headers: {
+          'x-submission-token': 't'.repeat(43),
+          accept: 'text/html',
+          'idempotency-key': 'other',
+        },
+      },
+      false,
+    );
+    const headers = new Headers(request.headers);
+    expect(headers.get('x-submission-token')).toBe('t'.repeat(43));
+    expect(headers.get('accept')).toBe('application/json');
+    expect(headers.get('idempotency-key')).toBe('key-1');
+  });
+
   it('never adds the CSRF header on GET', () => {
     const request = buildRequest(
       { method: 'GET', csrfToken: 'csrf-1', idempotencyKey: 'key-1' },
