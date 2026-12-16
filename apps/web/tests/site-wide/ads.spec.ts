@@ -47,7 +47,8 @@ import {
   TEST_PUBLISHER_ID,
   type AdsSnapshot,
 } from '../support/ads-state';
-import { revalidateWebsiteTags } from '../support/cache-refresh';
+import { refreshCaches, revalidateWebsiteTags } from '../support/cache-refresh';
+import { createCatalog, removeCatalog, type Catalog } from '../support/catalog-state';
 import { withClient } from '../support/database';
 import { refreshGame, requireExample, serveExample } from '../support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';
@@ -63,6 +64,12 @@ let snapshot: AdsSnapshot | undefined;
 /** Requests to Google's ad hosts that no test answered: stopped, and the test fails. */
 let reachedGoogle: string[] = [];
 let game: TestGame | undefined;
+/**
+ * Games for the list pages: a list draws its in-feed slot only from 7 games on (`AD_SLOT_MIN_GAMES` in
+ * `features/catalog/components/list-page.tsx`), and a fresh database has none.
+ */
+let listGames: Catalog | undefined;
+const LIST_GAMES_FOR_AN_AD = 7;
 let postSlug = '';
 
 function slotOf(page: Page, placement: string): Locator {
@@ -236,6 +243,14 @@ test.describe('advertising', () => {
   test.beforeAll(async ({ request }) => {
     requireExample();
     snapshot = await snapshotAds();
+    listGames = await createCatalog({
+      categories: [{ name: 'Ad list games', hue: null }],
+      games: Array.from({ length: LIST_GAMES_FOR_AN_AD }, (_, index) => ({
+        title: `Ad list game ${String(index + 1)}`,
+        categories: [0],
+      })),
+    });
+    await refreshCaches(request, ['games']);
     game = await createDraftGame();
     await publishGame(game);
     await refreshGame(request, game.slug);
@@ -271,6 +286,11 @@ test.describe('advertising', () => {
     if (game !== undefined) {
       await removeGame(game);
       game = undefined;
+    }
+    if (listGames !== undefined) {
+      await removeCatalog(listGames);
+      listGames = undefined;
+      await refreshCaches(request, ['games']);
     }
     await withClient(async (client) => {
       await client.query(`delete from blog_posts where slug = $1`, [postSlug]);
