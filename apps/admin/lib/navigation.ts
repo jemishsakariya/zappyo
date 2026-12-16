@@ -13,6 +13,7 @@ import {
   Signpost,
   ShieldCheck,
   Tags,
+  Unlink,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -139,6 +140,13 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: FileSearch,
         permission: 'seo.manage',
         description: 'Public pages with no meta description or sharing image, or a title too long.',
+      },
+      {
+        label: 'Broken links',
+        href: routes.brokenLinks(),
+        icon: Unlink,
+        permission: 'seo.manage',
+        description: 'Links in public content to pages that do not exist or are not public.',
       },
     ],
   },

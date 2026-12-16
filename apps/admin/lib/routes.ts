@@ -79,6 +79,8 @@ export const routes = {
   blogPosts: (): string => '/blog/posts',
   newBlogPost: (): string => '/blog/posts/new',
   blogPost: (postId: string): string => `/blog/posts/${encodeURIComponent(postId)}`,
+  /** The FAQ groups (P4-AD-14). */
+  faqs: (): string => '/faqs',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

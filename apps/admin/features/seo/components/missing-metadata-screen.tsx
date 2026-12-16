@@ -11,8 +11,8 @@ import { useUrlTableState } from '@/hooks/use-url-table-state';
 import { useMissingMetadata, useReportStatus } from '../api/reports.queries';
 import { ENTITY_TYPE_LABELS, METADATA_ENTITY_TYPES } from '../lib/seo-reports';
 
-import { missingMetadataColumns } from './missing-metadata.columns';
 import { ReportCheckBar } from './report-check-bar';
+import { missingMetadataColumns, reportItemName } from './reports.columns';
 
 const FILTERS: readonly DataTableFilter[] = [
   {
@@ -60,7 +60,7 @@ export function MissingMetadataScreen(): JSX.Element {
         query={query}
         state={state}
         getRowId={(row) => row.id}
-        getRowLabel={(row) => row.name ?? '(deleted)'}
+        getRowLabel={reportItemName}
         filters={FILTERS}
         fallbackFocusTo={heading}
         emptyIcon={<FileSearch />}

@@ -77,6 +77,7 @@ describe('visibleNavigation', () => {
       'SEO settings',
       'Robots and sitemap',
       'Missing metadata',
+      'Broken links',
     ]);
     expect(labels(['dashboard.view', 'redirects.manage'])).toEqual(['Dashboard', 'Redirects']);
     expect(labels(['dashboard.view', 'admin-users.manage', 'settings.manage'])).toEqual([
