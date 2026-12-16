@@ -171,6 +171,53 @@ describe('NotesThread', () => {
     expect(screen.queryByText('Adding…')).toBeNull();
   });
 
+  it('shows a saved note once when the notes reload before the save has finished', async () => {
+    let finishSave = (): void => undefined;
+    function ReloadFirst(): JSX.Element {
+      const [notes, setNotes] = useState(NOTES);
+      return (
+        <NotesThread
+          label="Internal notes"
+          notes={notes}
+          maxLength={MAX_LENGTH}
+          onAdd={async (message) => {
+            setNotes((current) => [
+              ...current,
+              {
+                id: 'note-3',
+                message,
+                authorName: 'Sam Staff',
+                createdAt: '2026-12-16T08:00:00.000Z',
+              },
+            ]);
+            await new Promise<void>((resolve) => {
+              finishSave = resolve;
+            });
+          }}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<ReloadFirst />);
+    await user.type(noteBox(), 'Checked the credits.');
+    await user.click(screen.getByRole('button', { name: 'Add note' }));
+
+    await waitFor(() => {
+      expect(shownMessages()).toEqual([
+        'Plays well on a phone.',
+        'Asked the developer about the music licence.',
+        'Checked the credits.',
+      ]);
+    });
+    expect(screen.queryByText('Adding…', { selector: 'li p' })).toBeNull();
+
+    finishSave();
+    await waitFor(() => {
+      expect(textOf(screen.getByRole('status'))).toBe('Note added.');
+    });
+    expect(shownMessages()).toHaveLength(3);
+  });
+
   it('gives the text back with the reason when the save fails', async () => {
     saveNote.mockRejectedValue(
       new ApiError({

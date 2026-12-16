@@ -207,8 +207,13 @@ export function NotesThread({
   onAdd,
   emptyText = 'No notes yet.',
 }: NotesThreadProps): JSX.Element {
-  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
+  // The note being saved, and how many notes the thread had when its save started. Once the saved note
+  // arrives in `notes` (the caller reloads them before the save resolves), the pending copy is hidden, so the
+  // note never shows twice.
+  const [pending, setPending] = useState<{ message: string; notesBefore: number } | null>(null);
   const shown = oldestFirst(notes);
+  const pendingMessage =
+    pending !== null && shown.length <= pending.notesBefore ? pending.message : null;
   const isEmpty = shown.length === 0 && pendingMessage === null;
   return (
     <div className="flex flex-col gap-4">
@@ -223,7 +228,13 @@ export function NotesThread({
         </ol>
       )}
       {onAdd === undefined ? null : (
-        <NoteComposer maxLength={maxLength} onAdd={onAdd} onPendingChange={setPendingMessage} />
+        <NoteComposer
+          maxLength={maxLength}
+          onAdd={onAdd}
+          onPendingChange={(message) => {
+            setPending(message === null ? null : { message, notesBefore: notes.length });
+          }}
+        />
       )}
     </div>
   );
