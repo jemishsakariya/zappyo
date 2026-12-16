@@ -19,6 +19,7 @@ describe('cacheTags', () => {
     [cacheTags.page('about-us'), 'page:about-us'],
     [cacheTags.blog(), 'blog'],
     [cacheTags.blogPost('how-we-test'), 'blog-post:how-we-test'],
+    [cacheTags.blogCategory('news'), 'blog-category:news'],
     [cacheTags.faqs(), 'faqs'],
     [cacheTags.ads(), 'ads'],
     [cacheTags.seo(), 'seo'],

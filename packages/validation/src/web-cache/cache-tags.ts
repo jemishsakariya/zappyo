@@ -23,7 +23,15 @@ const FIXED_TAGS = [
 ] as const;
 
 /** Tags that name one item, written `{prefix}:{slug}`. */
-const ITEM_TAG_PREFIXES = ['game', 'category', 'tag', 'collection', 'page', 'blog-post'] as const;
+const ITEM_TAG_PREFIXES = [
+  'game',
+  'category',
+  'tag',
+  'collection',
+  'page',
+  'blog-post',
+  'blog-category',
+] as const;
 
 type FixedTag = (typeof FIXED_TAGS)[number];
 type ItemTagPrefix = (typeof ITEM_TAG_PREFIXES)[number];
@@ -62,6 +70,8 @@ export const cacheTags = {
   blog: (): CacheTag => 'blog',
   /** One blog post. */
   blogPost: (slug: string): CacheTag => `blog-post:${slug}`,
+  /** One blog category page (P4-BE-08). */
+  blogCategory: (slug: string): CacheTag => `blog-category:${slug}`,
   /** The global FAQ. */
   faqs: (): CacheTag => 'faqs',
   /** Ad providers and placements. */

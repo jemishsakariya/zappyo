@@ -163,6 +163,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     Playwright — list pagination; post renders; scheduled or draft post is 404; category page lists its
     posts; `BlogPosting` JSON-LD present; axe passes.
   - **Plan change (P4-PL-01, 2026-12-16):** `routes.blog`, `routes.blogPost` and `routes.blogCategory` exist. Add the `blog-category:{slug}` tag (P4-BE-13 note). Post anchors come from `headingAnchor`, as the API's table of contents does.
+  - **Note from P4-BE-08 (2026-12-16):** the API is built: `GET /v1/blog/posts?category=&tag=&page=` (cards, newest first), `GET /v1/blog/posts/{slug}` (`PublicBlogPostSchema`: `tableOfContents`, author `bio` and `avatarUrl`, up to three `relatedPosts`, the `seo` block), `GET /v1/blog/categories` (only categories with a published post) and `GET /v1/blog/categories/{slug}` (any category, `postsCount` may be 0), and `GET /v1/preview/blog/posts/{postId}?token=`. The API refreshes `blog-category:{slug}` and `blog`; tag the post page with `blog-post:{slug}` and `blog`, the category page with `blog-category:{slug}` and `blog`.
 
 - [ ] **P4-FE-10 — FAQ page and FAQ blocks**
   - **Do:** Build `/faq` with grouped global FAQs using `FaqItem`. Make sure game and category FAQ blocks

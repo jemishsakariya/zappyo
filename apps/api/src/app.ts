@@ -57,6 +57,7 @@ import {
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { analyticsModule } from './modules/analytics/index.js';
+import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import { collectionsModule } from './modules/collections/index.js';
 import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
@@ -331,6 +332,16 @@ export async function buildApp({
     sanitizeHtml,
     cacheInvalidator,
     seo: seo.resolver,
+    encryptionKeyHex: config.encryption.current.keyHex,
+  });
+  blogsModule(app, {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    cacheInvalidator,
+    seo: seo.resolver,
+    publicUrls: fileStorage.publicUrls,
     encryptionKeyHex: config.encryption.current.keyHex,
   });
   homepageModule(app, {

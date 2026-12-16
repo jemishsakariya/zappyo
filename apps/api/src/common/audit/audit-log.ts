@@ -100,6 +100,22 @@ export const AUDIT_ACTIONS = [
   'pages.revision_restored',
   'pages.deleted',
   'pages.preview_issued',
+  'blog_categories.created',
+  'blog_categories.updated',
+  'blog_categories.deleted',
+  'blog_tags.created',
+  'blog_tags.updated',
+  'blog_tags.deleted',
+  'blog_authors.created',
+  'blog_authors.updated',
+  'blog_authors.deleted',
+  'blog_posts.created',
+  'blog_posts.updated',
+  'blog_posts.published',
+  'blog_posts.unpublished',
+  'blog_posts.revision_restored',
+  'blog_posts.deleted',
+  'blog_posts.preview_issued',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

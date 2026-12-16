@@ -208,7 +208,9 @@ to build next. Code and `kyp` must always tell the same story.
 >
 > **Phase 4 — SEO and CMS is in progress** (started 2026-12-16 at the owner's request,
 > [plan](./plans/phase-4-seo-cms.md)): its four plans were reviewed against the code (P4-PL-01), with the
-> open choices settled in [decision 0025](./decisions/0025-phase-4-seo-and-content-rules.md).
+> open choices settled in [decision 0025](./decisions/0025-phase-4-seo-and-content-rules.md). Backend so far: the content and SEO
+> tables, SEO settings and overrides, redirects, the sitemap and robots data, CMS pages, content preview
+> tokens and the blog (P4-BE-01 to P4-BE-04, P4-BE-06 to P4-BE-08).
 
 ---
 

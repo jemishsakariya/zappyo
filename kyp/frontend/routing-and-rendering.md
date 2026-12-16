@@ -51,6 +51,7 @@ action refreshes which tags). Tag names are built by `cacheTags` in `@zappyo/val
 | `page:{slug}` | One CMS page |
 | `blog` | Blog lists |
 | `blog-post:{slug}` | One blog post |
+| `blog-category:{slug}` | One blog category page |
 | `faqs` | Global FAQ |
 | `ads` | Ad providers and placements |
 | `seo` | SEO defaults, robots rules, redirects, verification codes |
@@ -118,7 +119,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 |---|---|---|---|---|---|
 | `/blog` | Static + refresh per page | `blog` | Paginated published posts | Yes | 4 |
 | `/blog/{slug}` | Static + refresh | `blog-post:{slug}`, `blog` | Post, author, related posts | Yes, unless set to noindex | 4 |
-| `/blog/category/{slug}` | Static + refresh per page | `blog` | Blog category, paginated posts | Yes, when it has posts | 4 |
+| `/blog/category/{slug}` | Static + refresh per page | `blog-category:{slug}`, `blog` | Blog category, paginated posts | Yes, when it has posts | 4 |
 | `/faq` | Static + refresh | `faqs` | Global FAQ groups | Yes | 4 |
 | `/{slug}` (CMS pages: `/about-us`, `/privacy-policy`, `/terms-and-conditions`, …) | Static + refresh | `page:{slug}`, `pages` | CMS page | Yes, unless set to noindex | 4 |
 | `/contact-us` | Static + refresh, form island | `page:contact-us`, `settings` | Page text, inquiry types | Yes | 6 |

@@ -349,27 +349,29 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/blog/posts` | public | Published posts. Filters: `category`, `tag`. | 4 |
-| GET | `/v1/blog/posts/{slug}` | public | One post with author, reading time, table of contents, related posts. | 4 |
-| GET | `/v1/blog/categories` | public | Blog categories. | 4 |
-| GET | `/v1/admin/blog/posts` | `blog.manage` | List. | 4 |
-| POST | `/v1/admin/blog/posts` | `blog.manage` | Create a draft. | 4 |
-| GET | `/v1/admin/blog/posts/{postId}` | `blog.manage` | One post. | 4 |
-| PATCH | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Edit. Saves a revision. | 4 |
-| POST | `/v1/admin/blog/posts/{postId}/publish` | `blog.manage` | Publish now. | 4 |
-| POST | `/v1/admin/blog/posts/{postId}/schedule` | `blog.manage` | Publish at a set time. | 4 |
-| POST | `/v1/admin/blog/posts/{postId}/unpublish` | `blog.manage` | Unpublish. | 4 |
-| POST | `/v1/admin/blog/posts/{postId}/preview-token` | `blog.manage` | Token to preview a draft. | 4 |
-| GET | `/v1/admin/blog/posts/{postId}/revisions` | `blog.manage` | Revision history. | 4 |
-| POST | `/v1/admin/blog/posts/{postId}/revisions/{revisionId}/restore` | `blog.manage` | Restore a revision. | 4 |
-| DELETE | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Delete. | 4 |
-| GET, POST | `/v1/admin/blog/categories` | `blog.manage` | List, create blog categories. | 4 |
-| PATCH, DELETE | `/v1/admin/blog/categories/{blogCategoryId}` | `blog.manage` | Edit, delete. | 4 |
-| GET, POST | `/v1/admin/blog/tags` | `blog.manage` | List, create blog tags. | 4 |
-| PATCH, DELETE | `/v1/admin/blog/tags/{blogTagId}` | `blog.manage` | Edit, delete. | 4 |
-| GET, POST | `/v1/admin/blog/authors` | `blog.manage` | List, create authors. | 4 |
-| PATCH, DELETE | `/v1/admin/blog/authors/{authorId}` | `blog.manage` | Edit, delete. | 4 |
-| GET | `/v1/preview/blog/posts/{postId}` | preview token | Draft content for preview mode. | 4 |
+| GET | `/v1/blog/posts` | public | Published posts, newest first (`publishedAt`), paged: `?category=` and `?tag=` (slugs). Each card: `slug`, `title`, `excerpt`, `featuredImageUrl` and `featuredImageAltText`, `author` and `category` (`{ slug, name }` or `null`), `readingTimeMinutes`, `publishedAt`. `public, max-age=60`. Built (P4-BE-08). | 4 |
+| GET | `/v1/blog/posts/{slug}` | public | One published post: the card fields, `contentHtml`, `tableOfContents` (`[{ level, text, anchor }]`, `h2`–`h4`), `author` with `bio` and `avatarUrl`, `tags`, `relatedPosts` (the published posts of the manual list in its order, else the newest published posts of the same category; at most three), `isIndexable`, `updatedAt` and the `seo` block. A draft, scheduled, unpublished or deleted post is `404`. `public, max-age=60`. Built (P4-BE-08). | 4 |
+| GET | `/v1/blog/categories` | public | The blog categories with at least one published post, in their `sortOrder` then name: `{ slug, name, description, postsCount }` (published posts). `public, max-age=60`. Built (P4-BE-08). | 4 |
+| GET | `/v1/blog/categories/{slug}` | public | One blog category for `/blog/category/{slug}`, also when it has no published post yet (`postsCount: 0`); unknown `404`. `public, max-age=60`. Built (P4-BE-08). | 4 |
+| GET | `/v1/admin/blog/posts` | `blog.manage` | List: `?q=` (title or slug), `?status=`, `?blogCategoryId=`, `?blogTagId=`, `?authorId=`, `?sort=` (`title`, `createdAt`, `updatedAt`, `publishedAt`; default `-updatedAt`; never-published posts last by `publishedAt`), paged. Each row has the featured image, `author` and `category`, `readingTimeMinutes` and `updatedBy` (the latest revision's admin). Built (P4-BE-08). | 4 |
+| POST | `/v1/admin/blog/posts` | `blog.manage` | Create a draft: `title`, optional `slug` (else from the title; never `category` or `page`), `excerpt`, `contentHtml` (sanitised), `contentJson`, `featuredMediaId` (a library image), `authorId`, `blogCategoryId`, `tagIds` (at most 20), `relatedPostIds` (at most 6, in order; existing posts, not itself), `isIndexable`. The reading time (200 words a minute, at least 1) and the table of contents are calculated from the cleaned HTML. Saves revision 1; audit `blog_posts.created`; an unknown reference is `400`, a taken slug `409 SLUG_TAKEN`. `201`. Built (P4-BE-08). | 4 |
+| GET | `/v1/admin/blog/posts/{postId}` | `blog.manage` | One post with `contentHtml`, `contentJson`, `tableOfContents`, `tags`, `relatedPosts` (the manual list with each post's status) and `revisionNumber`. Built (P4-BE-08). | 4 |
+| PATCH | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Edit any create field; never the status. `updatedAt` as loaded, else `409 STALE_UPDATE`. Saves a revision; a published post's new slug leaves a `301` (P4-BE-03). Audit `blog_posts.updated`. Built (P4-BE-08). | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/publish` | `blog.manage` | Publish now: `{ updatedAt }`. The first publication sets `publishedAt`. A published post is `409 INVALID_STATE_TRANSITION`. Audit `blog_posts.published`. Built (P4-BE-08). | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/schedule` | `blog.manage` | Publish at a set time (P4-BE-09). | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/unpublish` | `blog.manage` | `{ updatedAt }`. A published or scheduled post becomes `UNPUBLISHED` (`publishedAt` kept); any other is `409 INVALID_STATE_TRANSITION`. Audit `blog_posts.unpublished`. Built (P4-BE-08). | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/preview-token` | `blog.manage` | Token to preview the post on the website, whatever its status: `{ data: { token, expiresAt } }`, valid 15 minutes, `no-store`. Audit `blog_posts.preview_issued` (never the token). Built (P4-BE-08). | 4 |
+| GET | `/v1/admin/blog/posts/{postId}/revisions` | `blog.manage` | Revision history, newest first, paged: `{ id, revisionNumber, title, createdAt, createdBy }`. Built (P4-BE-08). | 4 |
+| GET | `/v1/admin/blog/posts/{postId}/revisions/{revisionId}` | `blog.manage` | One revision with its `contentHtml` and `contentJson`. Built (P4-BE-08). | 4 |
+| POST | `/v1/admin/blog/posts/{postId}/revisions/{revisionId}/restore` | `blog.manage` | `{ updatedAt }`. Copies the revision's title and content (sanitised again, reading time and table of contents recalculated) onto the post and saves that as the newest revision. Audit `blog_posts.revision_restored`. Built (P4-BE-08). | 4 |
+| DELETE | `/v1/admin/blog/posts/{postId}` | `blog.manage` | Soft delete: the slug is free again, the post leaves every manual related list, and its revisions and SEO override go (database triggers). Audit `blog_posts.deleted`. `204`. Built (P4-BE-08). | 4 |
+| GET, POST | `/v1/admin/blog/categories` | `blog.manage` | List (`?q=`, paged, by `sortOrder` then name, with `postsCount`: posts not deleted) and create `{ name, slug?, description, sortOrder }`. A new category takes its address back from an automatic redirect. Audit `blog_categories.created`. Built (P4-BE-08). | 4 |
+| PATCH, DELETE | `/v1/admin/blog/categories/{blogCategoryId}` | `blog.manage` | Edit (with `updatedAt`; a new slug leaves a `301` from `/blog/category/{old}`, since a category page is always public) and delete. A category still used by a post that is not deleted is `422 BLOG_CATEGORY_HAS_POSTS`; deleted posts let go of it. Audit `blog_categories.updated`, `blog_categories.deleted`. Built (P4-BE-08). | 4 |
+| GET, POST | `/v1/admin/blog/tags` | `blog.manage` | List (`?q=`, paged, by name, with `postsCount`) and create `{ name, slug? }`. Audit `blog_tags.created`. Built (P4-BE-08). | 4 |
+| PATCH, DELETE | `/v1/admin/blog/tags/{blogTagId}` | `blog.manage` | Edit (with `updatedAt`) and delete; a deleted tag leaves every post. Audit `blog_tags.updated`, `blog_tags.deleted`. Built (P4-BE-08). | 4 |
+| GET, POST | `/v1/admin/blog/authors` | `blog.manage` | List (`?q=`, paged, by name, with the avatar and `postsCount`) and create `{ name, slug?, bio, avatarMediaId (a library image), adminUserId (an existing admin) }`; a bad reference is `400`. Audit `blog_authors.created`. Built (P4-BE-08). | 4 |
+| PATCH, DELETE | `/v1/admin/blog/authors/{authorId}` | `blog.manage` | Edit (with `updatedAt`) and delete. An author of a post that is not deleted is `422 BLOG_AUTHOR_HAS_POSTS`. Audit `blog_authors.updated`, `blog_authors.deleted`. Built (P4-BE-08). | 4 |
+| GET | `/v1/preview/blog/posts/{postId}` | preview token | The post as it is now for the website's preview mode: `?token=` (required, else `400`); `{ data: { …the public post, status, publishedAt (or `null`) } }`. The token must be valid, unexpired and for this post (a page's token is refused), and its admin still active with `blog.manage`, else `403 FORBIDDEN`; a deleted post `404`. Always `Cache-Control: no-store`; closed in maintenance mode. Built (P4-BE-08). | 4 |
 
 ## faqs
 

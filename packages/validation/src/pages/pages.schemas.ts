@@ -11,10 +11,19 @@ import { SlugSchema } from '../common/slug.js';
 import { sortValues } from '../common/sort.js';
 import { ContentStatusSchema } from '../common/statuses.js';
 import { LoadedUpdatedAtSchema, atLeastOneChange } from '../common/updates.js';
+import {
+  CONTENT_JSON_MAX_LENGTH,
+  ContentActionBodySchema,
+  ContentAdminSchema,
+  ContentJsonSchema,
+  ContentRevisionSchema,
+  ContentRevisionSummarySchema,
+  ListContentRevisionsQuerySchema,
+} from '../content/content-revisions.schemas.js';
 import { isReservedSlug } from '../routes/public-paths.js';
 
 /** The longest stored editor document, in characters of JSON. */
-export const PAGE_CONTENT_JSON_MAX_LENGTH = 400_000;
+export const PAGE_CONTENT_JSON_MAX_LENGTH = CONTENT_JSON_MAX_LENGTH;
 /** The longest rich text a page holds, before cleaning. */
 export const PAGE_CONTENT_HTML_MAX_LENGTH = 200_000;
 
@@ -34,18 +43,11 @@ const PageContentHtmlSchema = z
   .string()
   .max(PAGE_CONTENT_HTML_MAX_LENGTH, 'The page is too long. Split it into several pages.');
 
-/**
- * The editor's own document, kept so the page can be edited again without loss. The website never reads it:
- * it shows the cleaned HTML only.
- */
-export const PageContentJsonSchema = z
-  .record(z.string(), z.unknown())
-  .refine((document) => JSON.stringify(document).length <= PAGE_CONTENT_JSON_MAX_LENGTH, {
-    message: 'The page is too long. Split it into several pages.',
-  });
-
 /** Who saved something, as the lists show it. `null` once that admin is gone. */
-export const PageAdminSchema = z.object({ id: IdSchema, displayName: z.string() });
+export const PageAdminSchema = ContentAdminSchema;
+
+/** The editor's document (`ContentJsonSchema`). */
+export const PageContentJsonSchema = ContentJsonSchema;
 
 export const AdminPageSummarySchema = z.object({
   id: IdSchema,
@@ -124,25 +126,10 @@ export const PublishPageBodySchema = z.strictObject({
 });
 
 /** `POST …/unpublish` and `POST …/revisions/{revisionId}/restore`. */
-export const PageActionBodySchema = z.strictObject({ updatedAt: LoadedUpdatedAtSchema });
-
-/** One saved version of a page, as the history lists it. */
-export const PageRevisionSummarySchema = z.object({
-  id: IdSchema,
-  revisionNumber: z.number().int().min(1),
-  title: z.string(),
-  createdAt: z.iso.datetime(),
-  createdBy: PageAdminSchema.nullable(),
-});
-
-/** One saved version with its content, to view it or compare it with the page. */
-export const PageRevisionSchema = PageRevisionSummarySchema.extend({
-  contentJson: z.record(z.string(), z.unknown()).nullable(),
-  contentHtml: z.string(),
-});
-
-/** Newest first. */
-export const ListPageRevisionsQuerySchema = PaginationQuerySchema;
+export const PageActionBodySchema = ContentActionBodySchema;
+export const PageRevisionSummarySchema = ContentRevisionSummarySchema;
+export const PageRevisionSchema = ContentRevisionSchema;
+export const ListPageRevisionsQuerySchema = ListContentRevisionsQuerySchema;
 
 export type PageAdmin = z.infer<typeof PageAdminSchema>;
 export type AdminPageSummary = z.infer<typeof AdminPageSummarySchema>;

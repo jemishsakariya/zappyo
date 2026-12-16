@@ -69,6 +69,10 @@ export const ERROR_CODES = [
   'REDIRECT_LOOP',
   /** A live page is at this path: a redirect from it would never be used (P4-BE-03). */
   'REDIRECT_FROM_LIVE_PAGE',
+  /** A blog category that still holds posts cannot be deleted; move or delete them first (P4-BE-08). */
+  'BLOG_CATEGORY_HAS_POSTS',
+  /** A blog author who still has posts cannot be deleted; give them another author first (P4-BE-08). */
+  'BLOG_AUTHOR_HAS_POSTS',
   // 429
   'RATE_LIMITED',
   // 500

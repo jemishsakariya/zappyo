@@ -6,15 +6,31 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import * as blog from './blog/blog.schemas.js';
+import * as blogTaxonomy from './blog/blog-taxonomy.schemas.js';
+import * as publicBlog from './blog/public-blog.schemas.js';
 import * as contentEnums from './content/content-enums.js';
 import * as contentPreview from './content/content-preview.schemas.js';
+import * as contentRevisions from './content/content-revisions.schemas.js';
 import * as pages from './pages/pages.schemas.js';
 import * as publicPage from './pages/public-page.schemas.js';
 import * as redirects from './seo/redirects.schemas.js';
 import * as seo from './seo/seo.schemas.js';
 import * as sitemap from './seo/sitemap.schemas.js';
 
-const MODULES = { contentEnums, contentPreview, pages, publicPage, redirects, seo, sitemap };
+const MODULES = {
+  blog,
+  blogTaxonomy,
+  publicBlog,
+  contentEnums,
+  contentPreview,
+  contentRevisions,
+  pages,
+  publicPage,
+  redirects,
+  seo,
+  sitemap,
+};
 
 /** Request shapes are only read (`input`); some of them normalise values with a transform. */
 const REQUEST_ONLY = /(Body|Query|Params|Path)Schema$/;

@@ -129,6 +129,7 @@ the backend must use exactly these names.
 | `page:{slug}` | One CMS page |
 | `blog` | Blog lists |
 | `blog-post:{slug}` | One blog post |
+| `blog-category:{slug}` | One blog category page |
 | `faqs` | Global FAQ |
 | `ads` | Ad providers and placements |
 | `seo` | SEO defaults, robots rules, redirects, verification codes |
@@ -154,7 +155,9 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Trending or popularity recomputed | `games`, `home` |
 | Navigation changed | `navigation` |
 | CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing |
-| Blog post published, unpublished, edited | `blog-post:{slug}`, `blog` |
+| Blog post created, published, unpublished, edited, restored, deleted (P4-BE-08, `blogs.cache-tags.ts`) | While the public sees the post before or after: `blog`, `blog-post:{slug}` (old and new slug), `blog-category:{slug}` (old and new category); also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public post changes slug, index switch or category. A draft changes nothing |
+| Blog category created, edited, deleted | `blog`, `blog-category:{slug}` (old and new slug); a new slug or a delete also `seo` |
+| Blog tag or author edited or deleted | `blog` (cards and post pages show them; the website tags every post page with `blog` too) |
 | FAQ changed | `faqs`; or `game:{slug}` / `category:{slug}` for scoped FAQs |
 | Ad configuration changed | `ads` |
 | SEO settings or a redirect changed | `seo` (the settings save also refreshes `settings`) |

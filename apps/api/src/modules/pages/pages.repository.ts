@@ -2,27 +2,22 @@
  * Database queries for CMS pages and their revisions (P4-BE-06). Methods that change data take the caller's
  * transaction. Deleted pages are never returned; their revisions are deleted with them by a database trigger.
  */
-import {
-  jsonColumnValue,
-  sql,
-  type DatabaseClient,
-  type JsonObject,
-  type Transaction,
-} from '@zappyo/database';
+import { jsonColumnValue, type DatabaseClient, type Transaction } from '@zappyo/database';
 import type { ContentStatus, PAGE_SORT_FIELDS } from '@zappyo/validation';
 
+import {
+  contentJsonOf,
+  createRevisionStore,
+  type ContentJson,
+  type RevisionAuthor,
+  type RevisionContent,
+  type RevisionRow,
+  type RevisionSummaryRow,
+} from '../../common/content/revisions.js';
 import type { PageWindow } from '../../common/http/paginate.js';
 
 export type Database = DatabaseClient | Transaction;
-
-/** The editor's document as stored: a JSON object, or nothing. */
-export type ContentJson = JsonObject | null;
-
-/** Who saved a revision, while that admin exists. */
-export interface RevisionAuthor {
-  id: string;
-  displayName: string;
-}
+export type { ContentJson, RevisionContent, RevisionRow, RevisionSummaryRow };
 
 /** A page as the admin list shows it. */
 export interface PageSummaryRow {
@@ -50,26 +45,6 @@ export interface PageRow extends PageSummaryRow {
   revisionNumber: number;
 }
 
-export interface RevisionSummaryRow {
-  id: string;
-  revisionNumber: number;
-  title: string;
-  createdAt: Date;
-  createdBy: RevisionAuthor | null;
-}
-
-export interface RevisionRow extends RevisionSummaryRow {
-  contentJson: ContentJson;
-  contentHtml: string;
-}
-
-/** What a revision keeps of a page. */
-export interface RevisionContent {
-  title: string;
-  contentJson: ContentJson;
-  contentHtml: string;
-}
-
 /** The fields an admin sets. */
 export interface PageFields extends RevisionContent {
   slug: string;
@@ -94,8 +69,6 @@ export interface PageListFilter {
   sort: { field: (typeof PAGE_SORT_FIELDS)[number]; direction: 'asc' | 'desc' };
 }
 
-const REVISION_ENTITY = 'CONTENT_PAGE';
-
 const SUMMARY_SELECT = {
   id: true,
   slug: true,
@@ -114,22 +87,6 @@ const SUMMARY_SELECT = {
 
 const DETAIL_SELECT = { ...SUMMARY_SELECT, contentJson: true, contentHtml: true } as const;
 
-const REVISION_SELECT = {
-  id: true,
-  revisionNumber: true,
-  title: true,
-  createdAt: true,
-  createdByAdmin: { select: { id: true, displayName: true } },
-} as const;
-
-/** A stored document is always an object; anything else (an old or hand-made row) reads as none. */
-function contentJsonOf(value: unknown): ContentJson {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return null;
-  }
-  return Object.fromEntries(Object.entries(value));
-}
-
 /** The fields of a change that are set; Prisma's types do not accept `undefined` for them. */
 function definedFieldsOf(change: PageChange) {
   const { contentJson, ...rest } = change;
@@ -140,42 +97,6 @@ function definedFieldsOf(change: PageChange) {
     ...defined,
     ...(contentJson === undefined ? {} : { contentJson: jsonColumnValue(contentJson) }),
   };
-}
-
-interface LatestRevisionRow {
-  entity_id: string;
-  revision_number: number;
-  admin_id: string | null;
-  display_name: string | null;
-}
-
-/** The latest revision of each page: its number and its author. */
-async function latestRevisions(
-  database: Database,
-  pageIds: readonly string[],
-): Promise<Map<string, { revisionNumber: number; author: RevisionAuthor | null }>> {
-  if (pageIds.length === 0) {
-    return new Map();
-  }
-  const rows = await database.$queryRaw<LatestRevisionRow[]>(sql`
-    SELECT DISTINCT ON (r.entity_id)
-      r.entity_id, r.revision_number, a.id AS admin_id, a.display_name
-    FROM content_revisions r
-    LEFT JOIN admin_users a ON a.id = r.created_by_admin_id
-    WHERE r.entity_type = 'CONTENT_PAGE' AND r.entity_id = ANY(${[...pageIds]}::uuid[])
-    ORDER BY r.entity_id, r.revision_number DESC`);
-  return new Map(
-    rows.map((row) => [
-      row.entity_id,
-      {
-        revisionNumber: row.revision_number,
-        author:
-          row.admin_id === null || row.display_name === null
-            ? null
-            : { id: row.admin_id, displayName: row.display_name },
-      },
-    ]),
-  );
 }
 
 export interface PagesRepository {
@@ -214,11 +135,13 @@ export interface PagesRepository {
 }
 
 export function createPagesRepository(database: DatabaseClient): PagesRepository {
+  const revisions = createRevisionStore(database, 'CONTENT_PAGE');
+
   async function withRevisionFacts<Row extends { id: string }>(
     client: Database,
     rows: readonly Row[],
   ): Promise<Array<Row & { updatedBy: RevisionAuthor | null; revisionNumber: number }>> {
-    const latest = await latestRevisions(
+    const latest = await revisions.latest(
       client,
       rows.map((row) => row.id),
     );
@@ -303,54 +226,16 @@ export function createPagesRepository(database: DatabaseClient): PagesRepository
       });
     },
 
-    async addRevision(transaction, pageId, { title, contentJson, contentHtml }, adminUserId) {
-      const latest = await transaction.contentRevision.aggregate({
-        where: { entityType: REVISION_ENTITY, entityId: pageId },
-        _max: { revisionNumber: true },
-      });
-      const revisionNumber = (latest._max.revisionNumber ?? 0) + 1;
-      await transaction.contentRevision.create({
-        data: {
-          entityType: REVISION_ENTITY,
-          entityId: pageId,
-          revisionNumber,
-          title,
-          contentJson: jsonColumnValue(contentJson),
-          contentHtml,
-          createdByAdminId: adminUserId,
-        },
-      });
-      return revisionNumber;
+    async addRevision(transaction, pageId, content, adminUserId) {
+      return revisions.add(transaction, pageId, content, adminUserId);
     },
 
     async listRevisions(pageId, window) {
-      const where = { entityType: REVISION_ENTITY, entityId: pageId } as const;
-      const [rows, total] = await Promise.all([
-        database.contentRevision.findMany({
-          where,
-          select: REVISION_SELECT,
-          orderBy: { revisionNumber: 'desc' },
-          skip: window.skip,
-          take: window.take,
-        }),
-        database.contentRevision.count({ where }),
-      ]);
-      return {
-        items: rows.map(({ createdByAdmin, ...row }) => ({ ...row, createdBy: createdByAdmin })),
-        total,
-      };
+      return revisions.list(pageId, window);
     },
 
     async findRevision(client, pageId, revisionId) {
-      const row = await client.contentRevision.findFirst({
-        where: { id: revisionId, entityType: REVISION_ENTITY, entityId: pageId },
-        select: { ...REVISION_SELECT, contentJson: true, contentHtml: true },
-      });
-      if (row === null) {
-        return null;
-      }
-      const { createdByAdmin, contentJson, ...rest } = row;
-      return { ...rest, contentJson: contentJsonOf(contentJson), createdBy: createdByAdmin };
+      return revisions.find(client, pageId, revisionId);
     },
   };
 }

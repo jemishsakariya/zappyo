@@ -32,7 +32,7 @@ apps/api/
 │   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
-│   │   ├── content/               Content preview tokens for pages and posts, and the check that their admin still may preview (P4-BE-07)
+│   │   ├── content/               Shared by CMS pages and blog posts: preview tokens and the check that their admin still may preview (P4-BE-07); revisions.ts, the revision store over `content_revisions` (P4-BE-08)
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
 │   │   │                          from @zappyo/validation's rich-text rules (shared with the admin panel)
 │   │   ├── media/                 Media variant keys to URLs on the assets host, for every module that shows media
@@ -64,7 +64,7 @@ apps/api/
 │       ├── player-library/        Favorites, recently played, ratings, saved progress (P3-BE-10 to P3-BE-13)
 │       ├── seo/
 │       ├── pages/
-│       ├── blogs/
+│       ├── blogs/                 Posts (blogs.*), categories, tags and authors (blog-taxonomy.*), the draft preview (preview.*) (P4-BE-08)
 │       ├── faqs/
 │       ├── navigation/
 │       ├── advertisements/
