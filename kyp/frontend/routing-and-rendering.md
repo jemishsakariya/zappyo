@@ -5,7 +5,7 @@ may index it, and which phase builds it.
 
 > **Status:** being built. Built in Phase 1: the placeholder home `/`, the 404 and error pages, `/internal/health`,
 > `/internal/revalidate`, and `/internal/gallery` (development and tests only). Built in Phase 2: the minimal
-> `/games/{slug}` page. Built in Phase 3: the real homepage `/` (P3-FE-04), replacing the placeholder. The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
+> `/games/{slug}` page. Built in Phase 3 (P3-FE-01 to 18): the real homepage `/`, the full game page, `/games`, `/new-games`, `/popular-games`, `/trending-games`, `/category/{slug}`, `/tag/{slug}`, `/collection/{slug}`, `/search`, `/favorites`, `/recently-played` and the account pages. The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
 
 ## 1. Rendering modes
 
@@ -79,12 +79,12 @@ pages), so a missed refresh heals itself.
 
 | URL | Mode | Cache tags | Data needed | Index | Phase |
 |---|---|---|---|---|---|
-| `/` | Static + refresh. "Continue playing" is an island. | `home`, `games`, `categories`, `settings`, `navigation` | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
+| `/` | Static + refresh. "Continue playing" is an island. | `home`, `settings` (the games come inside the homepage response, so `home` covers them; `navigation` from Phase 4) | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
 | `/games` | Static + refresh per page and sort | `games` | Paginated published games | Yes (page 1 and following pages; sort variants canonical to the default) | 3 |
-| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}`, `games`, `ads` | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (kept for a day and refreshed by the API on every change since P3-PL-02; the Phase 2 minimal page kept it for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
-| `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `categories` | Category, its tags, paginated games, FAQs | Yes, when the category is indexable | 3 |
+| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}` (24 hours); related games `game:{slug}` and `games`, popular games `games` (1 hour); `ads` from Phase 5 | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (kept for a day and refreshed by the API on every change since P3-PL-02; the Phase 2 minimal page kept it for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
+| `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `tags` | Category, its tags, paginated games (FAQs from Phase 4) | Yes, when the category is indexable | 3 |
 | `/tag/{slug}` | Static + refresh per page and sort | `tag:{slug}`, `games` | Tag, paginated games | Only when the tag is marked indexable | 3 |
-| `/collection/{slug}` | Static + refresh | `collection:{slug}`, `games` | Collection, its games in order | Yes | 3 |
+| `/collection/{slug}` | Static + refresh per page | `collection:{slug}`, `games` | Collection, its games in order | Yes | 3 |
 | `/new-games` | Static + refresh per page | `games` | Paginated games, newest first | Yes | 3 |
 | `/popular-games` | Static + refresh per page | `games` | Paginated games by plays | Yes | 3 |
 | `/trending-games` | Static + refresh per page | `games` | Paginated games by trend score | Yes | 3 |
@@ -137,6 +137,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | `/internal/health` | Server only | Health check for the proxy and Docker | 1 |
 | `/internal/gallery` | Dynamic | Component gallery for development and tests. 404 unless `WEB_ENABLE_GALLERY` is on. | 1 |
 | `/internal/gallery/error-check` | Dynamic | Throws on purpose so tests can check the error page. 404 unless `WEB_ENABLE_GALLERY` is on. | 1 |
+| `/internal/gallery/games`, `/internal/gallery/sections` | Dynamic | The game surfaces (tiles, cards, strips, skeletons) and the homepage sections with sample data, for the screenshot tests. 404 unless `WEB_ENABLE_GALLERY` is on. | 3 |
 
 ### Order of matching
 
@@ -165,8 +166,7 @@ enforces this list; the website keeps the same list in `lib/routes.ts`.
 
 | Layout | Applies to | Contains |
 |---|---|---|
-| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, consent tool, analytics client |
-| Shell layout | All visitor pages | `SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`. Navigation data is fetched once here. |
+| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, and `SiteShell` (`SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`). It reads the brand and default theme (`settings`), the sidebar categories (`categories`) and whether accounts are open, so every page also carries those tags. The menus are `DEFAULT_NAVIGATION` until Phase 4. Consent tool from Phase 5, analytics client from Phase 7. There is no separate shell layout: the `(catalog)` and `(personal)` route groups only group folders |
 | Game page | `/games/{slug}` | Uses the shell. In fullscreen the player covers the shell. |
 
 The shell is server-rendered. Its interactive parts (sidebar toggle, search box, favorites count, theme
@@ -182,8 +182,8 @@ toggle, login state) are small client islands.
 | A JavaScript error in an island | That island's error boundary. The rest of the page stays usable. |
 | An error in the root layout | `global-error.tsx`: a minimal page with its own `<html>`, styles and fonts, the dark theme, and no data |
 
-The 404 page keeps the shell, says the page was not found in plain words, and offers a search box, a link
-home and (from Phase 3) links to popular games. It is `noindex`. Outside production every page is
+The 404 page keeps the shell, says the page was not found in plain words, and offers a search box and a link
+home (links to popular games come with the internal-links work of P4-FE-12). It is `noindex`. Outside production every page is
 `noindex, nofollow`: a page that sets its own robots rule builds it with `robotsFor` (`lib/robots.ts`), so
 it cannot undo that.
 

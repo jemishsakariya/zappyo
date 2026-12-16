@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done (2026-12-16) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 done |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -168,7 +168,7 @@ games. The site looks and behaves like the owner's prototype, built on real data
     phones; one desktop sidebar run first failed on its animated width and was fixed to read the final CSS
     width); "Site-wide Chromium" (`--no-deps`) 5 passed; e2e `tsc` and ESLint clean.
 
-- [ ] **P3-PL-05 — Phase review and kyp update**
+- [x] **P3-PL-05 — Phase review and kyp update**
   - **Do:** Compare each built screen with the prototype screenshots and the design system; list and fix
     differences, or record the reason in the design system. Update the roadmap and "Current state". Review
     the Phase 4 plans.
@@ -176,6 +176,24 @@ games. The site looks and behaves like the owner's prototype, built on real data
   - **Depends on:** all other Phase 3 steps.
   - **Done when:** `kyp` matches the code, and the prototype comparison is written down.
   - **Tests:** none (documentation step).
+  - **Built (2026-12-16):** every page was compared with the prototype at 1440, 820 and 390px in dark and
+    light. Two differences were fixed in code: on a phone the player's start screen clipped its poster, so
+    the big icon is left out on stages under 320px high (a container query in `GamePlayerStage`); the
+    trending chips' tap areas overlapped when they wrapped on a narrow phone, so the chip rows get a 10px gap
+    on touch screens. The rest is written down as accepted differences in
+    [prototype-reference.md](../frontend/prototype-reference.md) ("Phase review (P3-PL-05)"): HOT and TOP
+    badges (Phase 7), no Log in button while player registration is off (FE-0025), the footer and menus as a
+    fixed default until admins manage them (P4-FE-11), More like this, and the stage shape. Three read-only reviews
+    (website, backend, admin panel) compared kyp with the code; the docs they found out of date were fixed
+    (routing-and-rendering, ui-ux-design-system, both folder-structure files, caching, api-design,
+    database-design, security rate limits, auth-and-permissions, BE-0003, the admin screens and roles, and
+    every README), and the Phase 4 plans got notes for what Phase 3 left them (P4-FE-01, 02, 07, 10, 11, 12,
+    14; P4-BE-04, 11, 13; P4-AD-02, 15). The roadmap and "Current state" say Phase 3 is done.
+  - **Tests (passed, 2026-12-16):** for the two fixes, a new website test that every part of the start
+    screen lies inside the stage on a phone (Phone Chromium), and one that the trending chips wrap on a 360px
+    phone with no tap area overlapping another; both pass locally and in CI (website job on acd14ef), with
+    the `game-adapters` player tests (200), ESLint and `tsc`. Not done: a test on a real phone; the phone
+    checks ran in Playwright's emulated Pixel 7 and iPhone.
 
 ## Testing summary
 
@@ -189,12 +207,12 @@ games. The site looks and behaves like the owner's prototype, built on real data
 
 ## Exit criteria — Phase 3 is done when
 
-- [ ] All steps in this plan and the three area plans are ticked.
-- [ ] Every homepage section in the prototype exists, runs on real data, and can be reordered, renamed and hidden from the admin panel.
-- [ ] A game never starts downloading before the visitor presses Play.
-- [ ] Unpublished, draft and hidden games are unreachable on every public route.
-- [ ] Pages work at phone, tablet and desktop widths, in dark and light themes, with keyboard only.
-- [ ] Lighthouse results are recorded for the three key pages.
+- [x] All steps in this plan and the three area plans are ticked.
+- [x] Every homepage section in the prototype exists, runs on real data, and can be reordered, renamed and hidden from the admin panel (P3-BE-06, P3-FE-04, P3-AD-02 and P3-AD-03; `homepage-and-settings.spec.ts`).
+- [x] A game never starts downloading before the visitor presses Play (scenario 8 and `real-builds/game-page.spec.ts` check no frame and no request to the game host before Play).
+- [x] Unpublished, draft and hidden games are unreachable on every public route (scenario 12; the backend's public-endpoint integration tests).
+- [x] Pages work at phone, tablet and desktop widths, in dark and light themes, with keyboard only (P3-FE-17 and P3-FE-18 tests, `visitor-features.spec.ts` with axe on every page type; emulated phones, not a real one).
+- [x] Lighthouse results are recorded for the three key pages ([frontend/performance.md](../frontend/performance.md) section 11; CI keeps each run's reports).
 
 ## Docs to update when this plan is finished
 
@@ -221,3 +239,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 | 2026-12-16 | P3-PL-02 done: an end-to-end test shows a title, slug, category and visibility change reaching the cached website on its own, and a refresh without the secret refused; the game page is kept for a day again. |
 | 2026-12-16 | P3-PL-04 done: scenarios 8 and 12, the visitor features (sidebar, theme, rotate hint, axe on each page type) on all five browser projects; the homepage tests run in their own project after the others. |
 | 2026-12-16 | P3-PL-03 done: the demo catalogue seed and the Lighthouse report on three pages and two profiles, with layout shift as the one gate (decision 0024); baseline recorded in frontend/performance.md. |
+| 2026-12-16 | P3-PL-05 done: the phase review fixed the phone player's start screen and the trending chips' tap areas, recorded the accepted differences, brought kyp up to date and left notes in the Phase 4 plans. Exit criteria met; **Phase 3 is done**. |

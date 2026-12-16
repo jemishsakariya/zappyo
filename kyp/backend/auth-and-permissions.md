@@ -4,7 +4,7 @@ How people log in, how sessions work, and how the API decides who may do what. W
 ([decision 0007](../decisions/0007-self-built-session-auth.md)). Cross-cutting rules are in
 [../security.md](../security.md) and [../api-design.md](../api-design.md).
 
-> **Status:** admins built in Phase 1; players being built in Phase 3. Built so far: admin login, sessions (Postgres
+> **Status:** admins built in Phase 1; players built in Phase 3 (P3-BE-09 to P3-BE-14). Built so far: admin login, sessions (Postgres
 > with a Redis copy), the session cookie, logout, my sessions, optional two-factor (on, off, status) and recovery codes, account
 > lockout, and the admin route guard with its startup check
 > (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`); player register, email confirmation,
@@ -23,6 +23,10 @@ How people log in, how sessions work, and how the API decides who may do what. W
 | Two-factor | Optional, off by default; each admin turns it on (TOTP, [0019](../decisions/0019-optional-admin-two-factor.md)) | None |
 | How created | Invited by an admin with `admin-users.manage` | Self-registration, when the `registration` setting is on |
 | Session plugin | `adminSession` | `playerSession` |
+
+The public site has one more cookie, `__Host-zappyo_voter` (`zappyo_voter` over plain http): a random id,
+kept 400 days, that lets a visitor without an account vote once per game. It is no session and opens nothing
+([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
 
 A player session can never open an admin route, and an admin session means nothing on a player route. They
 are checked by different plugins that read different cookies and different tables

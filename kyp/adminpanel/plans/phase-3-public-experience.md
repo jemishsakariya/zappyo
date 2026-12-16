@@ -326,10 +326,10 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md).
+- [x] All steps ticked.
+- [x] All tests listed above pass in CI.
+- [x] Lint and type-check pass.
+- [x] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md).
 
 ## Docs to update when this plan is finished
 
@@ -359,3 +359,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | **P3-AD-08 done:** `publicSite` and `ViewOnSiteLink`, and the website note on public-facing saves. P3-AD-07 built (the note); ticked with P3-AD-09. |
 | 2026-12-15 | **P3-AD-10 done:** the Players settings section (registration, rating minimum, saved-progress limit). |
 | 2026-12-16 | **P3-AD-09 done, and with it P3-AD-07.** The `tests/e2e/public-site/` suite, the public half of scenarios 7 and 11, the role matrix, dashboard and accessibility scan for the new screens; the settings toasts carry the website note. All steps ticked; the definition of done waits for CI. |
+| 2026-12-16 | Definition of done met: every admin test passed in CI on commits 8488c4e and 5b42847 (Chromium, Firefox and WebKit, with the public-site scenarios); screens.md has the final list of homepage section types and the Phase 3 phases; roles-and-permissions.md has the Collections and Website sidebar groups (P3-PL-05). |

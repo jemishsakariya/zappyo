@@ -52,6 +52,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     "Logo"). The icons builder must use the favicon from settings when one is uploaded and fall back to these;
     add the 192 and 512 app icons with a web manifest here.
 
+  - **Plan change (P3-PL-05 review, 2026-12-16):** every route already has a small `generateMetadata` (title and description from the item) and the root layout sets the site-wide robots rule through `robotsFor` (`apps/web/lib/robots.ts`); the builders replace those, page by page.
 - [ ] **P4-FE-02 — Canonical and robots rules**
   - **Do:** Implement the canonical table and the indexing table from [../seo.md](../seo.md): self
     canonical with `page`, `sort` and unknown parameters removed, admin canonical override, `noindex` for
@@ -64,6 +65,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     Playwright — `?sort=new` canonical points to the default; `?page=2` is its own canonical; `?utm_x=1`
     is dropped; `/search` and a non-indexable tag are `noindex`.
 
+  - **Plan change (P3-PL-05 review, 2026-12-16):** `apps/web/lib/robots.ts` (`robotsFor`) already makes every non-production page `noindex, nofollow`; the personal pages and search set their own rule with it. Extend it rather than adding a second helper.
 - [ ] **P4-FE-03 — Structured data**
   - **Do:** Write JSON-LD builders and a safe serializer: `Organization` and `WebSite` with `SearchAction`
     (site-wide), `BreadcrumbList`, `VideoGame` for games (with `aggregateRating` only when the rating is
@@ -124,6 +126,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     off-host images are removed; allowed markup stays; heading ids are unique. Component — tables scroll
     inside their box on a phone width.
 
+  - **Plan change (P3-PL-05 review, 2026-12-16):** a renderer already exists: `apps/web/components/rich-text.tsx` with `lib/sanitize-rich-text.ts` (Phase 2 and 3, the shared allow-list), used by the game info panel, category and collection pages and the homepage intro. Move it to `features/cms/` and add what is missing here (heading ids, table scrolling, image dimensions) instead of writing a second one.
 - [ ] **P4-FE-08 — CMS pages**
   - **Do:** Build the catch-all `/{slug}` route for published CMS pages (About, Privacy Policy, Terms,
     Cookie Policy, and so on) with breadcrumb, title, last-updated date and `RichText`. Reserved slugs
@@ -155,6 +158,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Done when:** FAQ groups, order and visibility follow the admin panel.
   - **Tests:** component — groups and order; hidden questions absent. Playwright — open and close with the
     keyboard; JSON-LD matches the visible questions exactly.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** the game page's info panel and the category page's "About + FAQ" panel (P3-FE) show no FAQ yet; this step adds their FAQ halves from the API.
 
 ### Navigation
 
@@ -169,6 +173,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     back safely. Playwright — change a menu in the API, call revalidation, see the change in header,
     sidebar and footer.
 
+  - **Plan change (P3-PL-05 review, 2026-12-16):** the sidebar's "Categories" group already comes from the API (P3-FE-06). The main links and the footer columns are `DEFAULT_NAVIGATION` (`features/navigation/lib/default-navigation.ts`), drawn through the `SiteNavigation` shape in `lib/navigation.ts`; map the navigation resource into that shape and delete the default.
 - [ ] **P4-FE-12 — Breadcrumbs and internal links**
   - **Do:** Put `Breadcrumb` with matching `BreadcrumbList` on every page below home. Write a script that
     crawls the running site from the home page and reports broken internal links, pages that are
@@ -179,6 +184,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     reachable.
   - **Tests:** Playwright/crawl — zero broken internal links; every seeded published game reachable by
     plain links; every crawled page has one `h1`, a title and a description.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** `Breadcrumb` already appears on the game, category, tag, collection, list and personal pages (Phase 3); this step adds the matching `BreadcrumbList` and the crawl script.
 
 ### System
 
@@ -200,6 +206,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Done when:** no admin change needs a manual cache clear or a rebuild to appear.
   - **Tests:** Playwright — one test per content type: change through the API, wait for revalidation,
     assert the page changed and an unrelated page did not re-render.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** cache tags are defined once in `@zappyo/validation` (`cacheTags`, re-exported by `apps/web/lib/cache-tags.ts`); the API refreshes them through its cache invalidator and the worker's `revalidate-web-cache` job (BE-0018), proved end to end by `tests/e2e/public-site/cache-refresh.spec.ts` (P3-PL-02). Extend that test to the new content types.
 
 ## Testing summary
 
@@ -238,3 +245,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | `middleware.ts` renamed to `proxy.ts` in the steps (the Next.js 16 name; the file exists since P1-FE-10). |
+| 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-FE-01, 02, 07, 10, 11, 12 and 14: what Phase 3 already built (metadata, robots helper, rich-text renderer, breadcrumbs, sidebar categories, cache tags) and where. |

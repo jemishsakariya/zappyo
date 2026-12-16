@@ -24,8 +24,8 @@ survive a Redis restart, and we want to audit them.
 - Ending a session writes `revoked_at` in PostgreSQL **and** deletes the Redis copy.
 - If Redis is unavailable, the check falls back to PostgreSQL.
 
-Cache lifetime is short (60 seconds for admins, 5 minutes for players), so a missed deletion heals itself
-quickly.
+Cache lifetime is short (60 seconds for admins and for players, as built in Phase 1 and P3-BE-09), so a
+missed deletion heals itself quickly.
 
 ## Why
 

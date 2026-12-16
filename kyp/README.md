@@ -181,18 +181,29 @@ to build next. Code and `kyp` must always tell the same story.
 > token. **What is left of Phase 2 waits only for the owner's Construct build and a Unity WebGL build with
 > the decompression fallback.** Every admin panel step of Phase 2 is ticked.
 >
-> **Phase 3 — Public Gaming Experience is in progress** (started 2026-12-15 at the owner's request,
-> [plan](./plans/phase-3-public-experience.md)): its four plans were reviewed against the code (P3-PL-01);
-> the backend has the Phase 3 tables and search columns (P3-BE-01) and the public game list, page, related
-> games and `…/play` (P3-BE-02), the public categories and tags (P3-BE-03), search (P3-BE-04),
-> collections (P3-BE-05), homepage sections (P3-BE-06), cache refresh and Redis caching (P3-BE-07 and
-> P3-BE-08), player accounts (P3-BE-09), favorites and plays (P3-BE-10 and P3-BE-11), ratings
-> (P3-BE-12), saved progress (P3-BE-13) and account settings and deletion (P3-BE-14) — every backend
-> step is built. The website has its catalogue services and formatting helpers (P3-FE-01), its game
-> tiles, cards and grids (P3-FE-02), its section components (P3-FE-03), the homepage (P3-FE-04), the
-> list page template (P3-FE-05), the category pages (P3-FE-06) and the all, new, popular and trending
-> lists (P3-FE-07), the tag and collection pages (P3-FE-08), search (P3-FE-09), favorites kept on the
-> device (P3-FE-10) recently played on the device (P3-FE-11) and the full game page (P3-FE-12).
+> **Phase 3 — Public Gaming Experience is done** (2026-12-16, started 2026-12-15 at the owner's request,
+> [plan](./plans/phase-3-public-experience.md)). Its four plans were reviewed against the code first
+> (P3-PL-01). Backend: the Phase 3 tables and search columns (P3-BE-01); the public game list, page, related
+> games and `…/play` (P3-BE-02); public categories and tags (P3-BE-03); search with suggestions
+> (P3-BE-04); collections (P3-BE-05); homepage sections (P3-BE-06); cache refresh of the website and Redis
+> caching (P3-BE-07, P3-BE-08); player accounts (P3-BE-09); favorites, plays, ratings and saved progress
+> (P3-BE-10 to P3-BE-13); account settings and deletion (P3-BE-14); game tiles for a list of slugs
+> (P3-BE-15); no per-IP limit on the website server's own requests (P3-BE-16); and a Featured filter on the
+> admin games list (P3-BE-17). Website: the homepage with every prototype section on real data; category, tag, collection and
+> the all, new, popular and trending lists; search; the full game page with the player, which downloads
+> nothing before Play, and its votes, favorite and share bar; ad slot placeholders; favorites, recently
+> played and saved progress on the device, synced to a player account on sign-in; sign-in, register and
+> account pages; and phone, tablet and desktop layouts in both themes with keyboard access and
+> axe checks (P3-FE-01 to P3-FE-18). Admin panel: the homepage editor with 15 section types, collections,
+> featuring, View on site, player settings and the Phase 3 end-to-end suite (P3-AD-01 to P3-AD-10).
+> Platform: an admin change reaches the cached website on its own (P3-PL-02); `pnpm db:seed:demo` fills a
+> demo catalogue and CI runs a Lighthouse report on the home, category and game pages for phone and desktop,
+> with layout shift as the one gate (P3-PL-03, decision 0024); scenarios 8 and 12 and the visitor features
+> run on all five browser projects (P3-PL-04); and the phase review compared every screen with the
+> prototype, fixed the phone player's start screen and the trending chips' tap areas, and moved the rest to
+> Phase 4 plans or recorded it as an accepted difference (P3-PL-05). Not done by design: the menus stay a
+> fixed default until admins manage them in Phase 4 (P4-FE-11), and the 404 page's popular games come in
+> P4-FE-12. Not checked: a test on a real phone (only emulated phones in Playwright).
 
 ---
 

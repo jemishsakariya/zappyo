@@ -13,7 +13,11 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 > builder, React stage), the `packages/game-sdk` script and the minimal `/games/{slug}` page. Only P2-FE-15
 > (sign-off with real builds) is open; it waits for the owner's Construct build, a Unity WebGL build with
 > the decompression fallback and one made with our Unity bridge (Unity plays with Brotli files, from an
-> open-source build, and with Gzip and no compression, re-packed from it, 2026-12-15).
+> open-source build, and with Gzip and no compression, re-packed from it, 2026-12-15). Phase 3 is done (2026-12-16, [plan](./plans/phase-3-public-experience.md)): the real homepage from admin
+> sections, the list, category, tag, collection and search pages, the full game page with votes, favorites,
+> share and the ad slots, favorites and recently played on the device and synced to a player account, the
+> account pages, the responsive and accessibility passes, all tested in CI, with the performance baseline in
+> [performance.md](./performance.md) section 11.
 
 ## What "frontend" covers
 

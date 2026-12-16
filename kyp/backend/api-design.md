@@ -15,7 +15,10 @@ this file is the map and must list every route.
 > delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
 > order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
 > Phase 3, the four public `games` rows (P3-BE-02), the public `categories` and `tags` rows (P3-BE-03) and the
-> two `search` rows (P3-BE-04), every `collections` row (P3-BE-05) and every `homepage` row (P3-BE-06).
+> two `search` rows (P3-BE-04), every `collections` row (P3-BE-05), every `homepage` row (P3-BE-06), every
+> player `auth` row (P3-BE-09, P3-BE-14), the `me` favorites, recently played and progress rows (P3-BE-10,
+> P3-BE-11, P3-BE-13), the `rating` rows (P3-BE-12), `POST /v1/games/lookup` (P3-BE-15) and the admin games
+> `featured` filter (P3-BE-17): every Phase 3 row is built (checked against the routes on 2026-12-16, P3-PL-05).
 > Every row of a later phase is planned. When you
 > add, change or remove a route, update its row here in the same commit.
 

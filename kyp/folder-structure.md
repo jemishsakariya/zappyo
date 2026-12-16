@@ -7,7 +7,9 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > removed. Checked against the repository on 2026-12-05 (end of Phase 1): everything below exists except
 > `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers`, `infrastructure/backup`,
 > `tests/load` and `docker-compose.prod.yml`, which come with the phases that need them. `tests/fixtures`
-> (P2-PL-02) and `infrastructure/proxy` (P2-PL-03) were added on 2026-12-06.
+> (P2-PL-02) and `infrastructure/proxy` (P2-PL-03) were added on 2026-12-06, `packages/game-sdk` and
+> `packages/game-adapters` in Phase 2. Checked again at the end of Phase 3 (2026-12-16): only
+> `packages/ad-providers`, `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml` are still to come.
 
 ## Top level
 

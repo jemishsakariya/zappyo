@@ -14,7 +14,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > resource. P2-BE-26 (every engine played for real) waits only for the owner's Construct build and a Unity
 > WebGL build with the decompression fallback (Unity with Brotli files is verified with an open-source
 > build, Gzip and uncompressed with variants re-packed from it, 2026-12-15).
-> Phase 3 is in progress: P3-BE-01 added its tables (collections, homepage sections, players, favorites,
+> Phase 3 is done (2026-12-16): P3-BE-01 added its tables (collections, homepage sections, players, favorites,
 > play history, votes, saved progress) and the search columns, whose keywords database triggers keep
 > current; P3-BE-02 the public game list, page, related games and `…/play`
 > ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)); P3-BE-03 the public
@@ -31,8 +31,9 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)); P3-BE-14 account settings and deletion
 > ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)); P3-BE-15 game tiles for a list of
 > slugs (`POST /v1/games/lookup`); P3-BE-16 the website server's requests outside the per-IP rate limits
-> ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)) (2026-12-15). Every Phase 3
-> backend step is built; the phase closes with CI green and the platform steps.
+> ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)) (2026-12-15); P3-BE-17 the
+> `featured` filter on the admin games list. Every Phase 3
+> backend step is built and its tests pass in CI; the docs were checked in the phase review (P3-PL-05).
 
 ## What the backend is
 

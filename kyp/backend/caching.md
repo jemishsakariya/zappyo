@@ -7,7 +7,7 @@ changed.
 > `cache.ts` (`getOrLoad(name, { ttlSeconds, schema, group }, load)`, `invalidate(names)` and, since P3-BE-08,
 > `invalidateGroups(groups)`). P3-BE-07 built the website refresh (sections 6 and 7); P3-BE-08 caches the
 > homepage, the category tree, the first page of each game list and the search suggestions
-> ([BE-0019](./decisions/BE-0019-cached-public-reads.md)). Section 4 lists what later phases add.
+> ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-12 adds the `player` settings group (10 minutes). Section 4 lists what later phases add.
 
 ## 1. Three layers of cache
 
@@ -65,7 +65,7 @@ The client never queues commands while Redis is down: each command fails at once
 | What | Key | TTL | Thrown away when |
 |---|---|---|---|
 | Admin session + permission set | `sess:admin:{tokenHash}` | 60 seconds | Logout, revocation, password change, role or permission change, account disabled |
-| Player session | `sess:player:{tokenHash}` | 5 minutes | Logout, revocation, password change, account deleted |
+| Player session | `sess:player:{tokenHash}` | 60 seconds (never longer than the session has left) | Logout, revocation, password change, account deleted |
 | Public settings | `cache:settings:public` | 10 minutes | Any settings group is saved (built: P1-BE-21) |
 | Navigation menus | `cache:navigation` | 10 minutes | A menu or item changes |
 | Homepage sections with games | `cache:homepage:v{n}` (group `homepage`) | 5 minutes | Built (P3-BE-08): every change tagged `home` (a section, a game shown there published, unpublished or listed differently, a category or collection change; trending recomputed, Phase 7) |
@@ -93,12 +93,12 @@ looks any more; deleting a single key could not promise that.
 
 The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
 cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
-`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions. So a read is
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` settings group. So a read is
 thrown away by the same rule that refreshes the website page showing it. A change made straight in the
 database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
 (`apps/api/test/helpers/cached-reads.ts`).
 
-Why these four (measured at P3-BE-08 with 300 public games, local database): the homepage ran 14 statements
+Why these reads (the `player` settings read was added by P3-BE-12, because every game list needs the rating minimum; the other four measured at P3-BE-08 with 300 public games, local database): the homepage ran 14 statements
 (about 16 ms), the suggestions 8 (about 12 ms, and the browser asks for them as the visitor types, past the
 website's cache), each game list page 6 (about 7 ms), the category tree 2 (about 3 ms, but its counts grow with
 the catalogue and every page shows the tree). Category, tag, collection and game pages are not cached in

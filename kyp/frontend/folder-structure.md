@@ -134,13 +134,18 @@ apps/web/
 │   ├── game-lookup.service.ts    `lookupGames(slugs)`: tiles for the device's lists, from the browser
 │   ├── ratings.service.ts        `getRating`, `vote`, `removeVote`: the visitor's vote, from the browser
 │   ├── trusted-domains.service.ts  The trusted external domains, for the proxy's `frame-src`
+│   ├── player-auth.service.ts    Register, log in and out, the session, password and email links (browser)
+│   ├── player-library.service.ts The signed-in player's favorites, plays and saved progress (browser)
+│   ├── csrf-token.ts             The CSRF token the API asks for on a player's changes
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
+│   ├── accounts.ts               `accountsOpen()` and `requireAccountsOpen()`: whether registration is on
 │   ├── config.ts                 Reads and validates environment variables once
 │   ├── external-frame-sources.ts The trusted external domains as `frame-src` sources, cached for the proxy
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
 │   ├── revalidate.ts             The logic of /internal/revalidate (secret, tags), testable alone
+│   ├── robots.ts                 `robotsFor`: a page's robots rule, always `noindex` outside production
 │   ├── routes.ts                 Every URL of the site, as functions
 │   ├── sanitize-rich-text.ts     Server only: sanitize-html on the shared rules (what RichText renders)
 │   ├── server-log.ts             `logServerWarning`: one JSON line on the server's console
@@ -150,6 +155,10 @@ apps/web/
 ├── public/                       Static files that never change (fallback icon, robots helpers)
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
+│   ├── shell.spec.ts, theme.spec.ts, system-pages.spec.ts, global-styles.spec.ts, security-headers.spec.ts,
+│   │   health.spec.ts, revalidate.spec.ts, gallery.spec.ts  The shell, theme, 404 and error pages, styles,
+│   │                             headers, health, the refresh endpoint and the component gallery (Phase 1)
+│   ├── __screenshots__/          The approved screenshots, made by CI's Chromium
 │   ├── game-page.spec.ts         The game page on the real website and API (P2-FE-13)
 │   ├── home.spec.ts              The homepage on a layout of its own (P3-FE-04)
 │   ├── category.spec.ts          The category page on categories and 29 games of its own (P3-FE-06)
@@ -175,7 +184,8 @@ apps/web/
 │                                 puts it back; catalog-state.ts makes categories, tags and published games
 │                                 for the list pages; cache-refresh.ts makes the API's and website's caches
 │                                 stale; screenshots.ts hides what other tests change; account-state.ts
-│                                 opens and closes registration and makes email link tokens
+│                                 opens and closes registration and makes email link tokens;
+│                                 tap-targets.ts finds controls without a whole 44px tap area
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game)
 ├── scripts/run-next.mjs          Runs the Next.js CLI with the root .env loaded and telemetry off

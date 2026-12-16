@@ -59,6 +59,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
     game's `updatedAt`. The Media tab sends the social image back as it is. For an SEO Manager to set it,
     give the SEO save its own way to set only this role (with `seo.manage` or `games.edit`), and keep the
     Media tab's rule of sending back what it does not show.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** the collections screens exist since Phase 3 (P3-AD); their form gets the SEO card like games, categories and tags.
 
 ### SEO management
 
@@ -186,6 +187,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Depends on:** P4-AD-14
   - **Done when:** a game FAQ appears on the public game page.
   - **Tests:** component — gated by the host form's permission.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** the game editor's Content tab (P2-AD-15) and the category form (P2-AD-06) are where the FAQ building block goes.
 
 ### Navigation
 
@@ -245,3 +247,4 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
 | 2026-12-04 | Plan created. |
 | 2026-12-12 | Note added to P4-AD-04 (P2-AD-12): change the published-slug warning once slug changes make redirects. |
 | 2026-12-12 | Note added to P4-AD-02 (P2-AD-13): a game's social image is a media role, set today only by the Media tab's save, which needs `games.edit`. |
+| 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-AD-02 and 15: the collections form and where the FAQ editors go. |

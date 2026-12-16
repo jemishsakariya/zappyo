@@ -95,8 +95,8 @@ group of its own (`apps/admin/lib/navigation.ts`). Groups of later phases appear
 |---|---|
 | Super Admin | All |
 | Administrator | All except Admin users and Roles |
-| Game Manager | Dashboard, Catalogue (Games, Categories, Tags, Media), Jobs; later also Submissions, Homepage, Insights and the reports Inbox |
-| Content Manager | Dashboard, Catalogue (Games, Media), Website |
+| Game Manager | Dashboard, Catalogue (Games, Categories, Tags, Collections, Media), Website (Homepage); later also Jobs, Submissions, Insights and the reports Inbox |
+| Content Manager | Dashboard, Catalogue (Games, Collections, Media), Website |
 | SEO Manager | Dashboard, Catalogue (Games, Categories, Tags), SEO |
 | Advertising Manager | Dashboard, Catalogue (Games, Media), Advertising |
 | Submission Reviewer | Dashboard, Catalogue (Games), Submissions |

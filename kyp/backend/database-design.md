@@ -3,10 +3,14 @@
 The PostgreSQL schema of Zappyo: every table, its key columns, constraints and indexes. The Prisma schema in
 `packages/database/prisma/schema.prisma` is the exact definition once it exists; this file explains it.
 
-> **Status:** being built. Tables that exist: the eight account and access tables of section 3 (admins only;
-> players in Phase 3), `site_settings` and `audit_logs` (section 11), and the ten Phase 2 tables of
-> sections 4 and 5 (P2-BE-01, migration `20261206034057_add_games_and_catalogue`). Everything else is planned. When a migration adds or changes a table, update this file
-> in the same commit.
+> **Status:** being built (checked at the end of Phase 3, 2026-12-16). Tables that exist: the account and
+> access tables of section 3, `site_settings` and `audit_logs` (section 11), the ten Phase 2 tables of
+> sections 4 and 5 (P2-BE-01, migration `20261206034057_add_games_and_catalogue`), and the eleven Phase 3
+> tables — `collections`, `collection_games`, `homepage_sections`, `homepage_section_games`, `player_users`,
+> `player_sessions`, `player_auth_tokens`, `game_favorites`, `game_play_history`, `game_ratings`,
+> `game_progress` — with the search columns of section 12 (P3-BE-01, migration
+> `20261215100450_add_collections_homepage_and_players`). Everything else is planned. When a migration adds or
+> changes a table, update this file in the same commit.
 
 ## 1. Rules for every table
 
@@ -132,7 +136,7 @@ the database. Details: [auth-and-permissions.md](./auth-and-permissions.md).
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `primary_category_id`, `developer_id`, `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; later: index `developer_id` (Phase 6) and GIN on `search_vector` (Phase 3) |
+| `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `primary_category_id`, `developer_id`, `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_keywords`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; GIN on `search_vector` (`games_search_vector_idx`) and trigram GIN on `title` (`games_title_trgm_idx`), both from P3-BE-01; later: index `developer_id` (Phase 6) |
 | `game_builds` | `game_id`, `version_number`, `status`, `processing_stage`, `progress_percent`, `upload_session_id`, `storage_prefix`, `entry_point`, `detected_game_type`, `game_type_override`, `detection_details` (jsonb), `file_count`, `total_size_bytes`, `checksum_sha256`, `scan_result` (jsonb), `error_code`, `error_message`, `processing_log` (jsonb), `is_cancel_requested`, `version_note`, `uploaded_by_admin_id`, `processed_at`, `activated_at`, `files_deleted_at` | Unique `(game_id, version_number)`; index `(game_id, created_at DESC)`; index `status` |
 | `game_runtime_configs` | `game_id`, `aspect_ratio`, `orientation` (`ANY`, `LANDSCAPE`, `PORTRAIT`), `is_fullscreen_allowed`, `is_desktop_only`, `loading_timeout_seconds`, `iframe_permissions` (text[]), `sandbox_flags` (text[]), `is_cross_origin_isolated`, `network_allowlist` (text[]), `extra_headers` (jsonb), `runtime_parameters` (jsonb), `sdk_capabilities` (text[]), `min_memory_mb` | Unique `game_id`; cascade on game delete |
 | `upload_sessions` | `purpose` (`GAME_BUILD`, `MEDIA`, `SUBMISSION_FILE`), `kind` (`ZIP`, `FOLDER`, `SINGLE_FILE`), `status` (`OPEN`, `COMPLETED`, `ABORTED`, `EXPIRED`), `game_id`, `submission_id`, `storage_key`, `multipart_upload_id`, `file_name`, `declared_size_bytes`, `declared_checksum_sha256`, `manifest` (jsonb, folder uploads), `created_by_admin_id`, `expires_at`, `completed_at` | Index `(status, expires_at)`; index `game_id` |
@@ -153,8 +157,8 @@ Notes:
 
 As built in P2-BE-01:
 
-- **Columns that arrive later.** `games.search_vector` and its GIN index come with search in P3-BE-01
-  (section 12). `games.developer_id` and `upload_sessions.submission_id`, with their foreign keys, come with
+- **Columns that arrive later.** `games.search_keywords`, `games.search_vector` and their indexes came with
+  search in P3-BE-01 (section 12). `games.developer_id` and `upload_sessions.submission_id`, with their foreign keys, come with
   the developer tables in P6-BE-01. Both are nullable additions, so no data has to move.
 - **Other check constraints:** a `SCHEDULED` game has `scheduled_publish_at`; `game_key` matches
   `^[a-z0-9]{4,32}$`; slugs follow the slug rule; counters are never negative; `version_number ≥ 1`;

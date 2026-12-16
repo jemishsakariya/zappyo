@@ -91,6 +91,7 @@ menus. Content has drafts, previews, scheduling and revision history.
     category and tag pages absent when their index flag is off; page size limit respected; query uses the
     index (checked with a few thousand rows).
 
+  - **Plan change (P3-PL-05 review, 2026-12-16):** list published games with the public rule the public endpoints use (`PUBLIC_GAME_SQL` / `PUBLIC_GAME_WHERE` in `apps/api/src/modules/games/games.public-repository.ts`), so the sitemap never lists a game the site would not show.
 - [ ] **P4-BE-05 — SEO reports**
   - **Do:** Missing-metadata report (published items with no title or description override and no usable
     default) and broken-internal-links report (links in content HTML that point to a path with no published
@@ -164,6 +165,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Tests:** integration — replace-items keeps order; link to an unpublished page is hidden; external
     links must be `https`; a renamed category's link follows the new slug.
 
+  - **Plan change (P3-PL-05 review, 2026-12-16):** the website already draws its menus from one shape (`SiteNavigation` in `apps/web/features/navigation/lib/navigation.ts`: main links with an allowed icon, footer sections, sidebar categories); design the public response so it maps onto it.
 - [ ] **P4-BE-12 — Policy page templates**
   - **Do:** Seed draft pages for the policy list in spec section 13 with starter text, each marked
     `needs_legal_review`. Publishing one that is still marked asks for explicit confirmation.
@@ -180,6 +182,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Done when:** every row of the mapping table for these modules is covered by a test.
   - **Tests:** unit — each mapping function. Integration — publishing a post queues `blog-post:{slug}` and
     `blog`.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** the mechanism exists since P3-BE-07 (BE-0018): services call the cache invalidator, which bumps the API's Redis group versions and queues `revalidate-web-cache` with the website tags. Add the new groups and tags there and to `cacheTags` in `@zappyo/validation`.
 
 ## Testing summary
 
@@ -221,3 +224,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-06 | P2-BE-03 built the categories module: P4-BE-03 adds its redirects in the service's `merge` and `remove`, and a delete with a target redirects too. |
 | 2026-12-06 | P2-BE-08 built the sanitiser (`apps/api/src/common/html/sanitize.ts`): note added to P4-BE-02 about its trusted link hosts. |
 | 2026-12-06 | P2-BE-09 built the games module: P4-BE-03 adds the game slug redirect in its `update`. |
+| 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-BE-04, 11 and 13: the public game rule to reuse, the website's navigation shape, and the cache invalidator built in Phase 3. |

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done (2026-12-16) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 2 done; platform step P3-PL-01 in [../../plans/phase-3-public-experience.md](../../plans/phase-3-public-experience.md) (plan review) |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -620,10 +620,10 @@ carry the fields the website needs, so nothing changes for the frontend later.
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI.
+- [x] All tests listed above pass in CI (integration job green on 8488c4e, 5b42847 and acd14ef).
 - [x] Lint and type-check pass.
 - [x] No public endpoint returns unpublished data or internal fields (covered by tests).
-- [ ] kyp docs updated (list below).
+- [x] kyp docs updated (list below; checked in the phase review P3-PL-05).
 
 ## Docs to update when this plan is finished
 
@@ -665,3 +665,4 @@ carry the fields the website needs, so nothing changes for the frontend later.
 | 2026-12-15 | P3-BE-15 added and built for the website's device favorites and recently played: `POST /v1/games/lookup` turns up to 500 slugs into public game tiles, in the order given, never cached. |
 | 2026-12-15 | P3-BE-16 added and built: the website server's own requests carry `X-Website-Secret` and are not counted per IP ([BE-0025](../decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)); the website's browser tests had hit `429`. |
 | 2026-12-15 | P3-BE-17 added and built for P3-AD-06: `featured` filter on `GET /v1/admin/games`. |
+| 2026-12-16 | Phase review (P3-PL-05): api-design.md, database-design.md (status, games indexes, search columns), caching.md, security.md rate-limit buckets, auth-and-permissions.md (player sessions, voter cookie), BE-0003 and the README brought up to date; definition of done ticked; **plan done**. |

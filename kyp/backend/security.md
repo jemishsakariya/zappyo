@@ -66,19 +66,19 @@ website server's own requests (its page renders), which carry the right `X-Websi
 |---|---|---|---|
 | `global-public` | Every public route | 300 / minute | IP |
 | `global-admin` | Every admin route | 600 / minute | Session |
-| `admin-login` | `POST /v1/admin/auth/login`, TOTP verify | 10 / 10 minutes | IP; plus account lockout |
-| `player-login` | `POST /v1/auth/login` | 10 / 10 minutes | IP and email |
-| `register` | `POST /v1/auth/register` | 5 / hour | IP |
-| `password-reset` | Forgot and reset routes (admin and player) | 5 / hour | IP and email |
+| `admin-login` | `POST /v1/admin/auth/login` and every admin route that checks a password or a code: password reset and change, TOTP verify, confirm and disable, new recovery codes | 10 / 10 minutes | IP; plus account lockout |
+| `player-login` | `POST /v1/auth/login` and every player route that checks a password or a link token: password reset and change, account deletion | 10 / 10 minutes | IP; login also per email |
+| `register` | `POST /v1/auth/register` | 5 / hour | IP and email |
+| `password-reset` | The "forgot password" routes (admin and player), which send an email | 5 / hour | IP; the player route also per email |
 | `search` | `/v1/search`, suggestions | 60 / minute | IP |
-| `rating` | Rating routes | 30 / minute | Visitor |
+| `rating` | Rating routes (`PUT` and `DELETE …/rating`) | 30 / minute | IP |
 | `analytics-ingest` | `POST /v1/analytics/events` | 120 / minute | Visitor and IP |
 | `contact` | `POST /v1/contact` | 5 / hour | IP |
 | `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
 | `submission-create` | `POST /v1/submissions` | 3 / day | IP and email |
 | `submission-upload` | Submission upload routes | 30 / hour | Submission token |
 | `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
-| `email-resend` | Verification resend routes | 3 / hour | Email |
+| `email-resend` | `POST /v1/auth/verify-email/resend` | 3 / hour | IP and player |
 
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
 

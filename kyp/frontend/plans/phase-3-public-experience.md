@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-FE-01 to P3-FE-18 done; the definition of done is checked once CI is green |
+| **Status** | Done (2026-12-16) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 and 2 done. Backend Phase 3: public catalogue, homepage sections, search, votes, favorites and history sync, player authentication. |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -723,11 +723,14 @@ owner's prototype.
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] No hardcoded categories, navigation, homepage order or sample data anywhere.
-- [ ] kyp docs updated (see below).
+- [x] All steps ticked.
+- [x] All tests listed above pass in CI (the website job on 8488c4e, 5b42847 and acd14ef, with the phase
+  review's two new tests).
+- [x] Lint and type-check pass.
+- [x] No hardcoded categories, navigation, homepage order or sample data anywhere. One planned exception:
+  the main and footer menus are `DEFAULT_NAVIGATION` until admins manage them (P4-FE-11, backend Phase 4);
+  the sidebar categories come from the API.
+- [x] kyp docs updated (see below; checked in the phase review P3-PL-05).
 
 ## Docs to update when this plan is finished
 
@@ -787,3 +790,4 @@ owner's prototype.
 | 2026-12-15 | **P3-FE-17 done:** responsive pass: no sideways overflow from 360 to 1920px, 44px touch areas on coarse pointers, and a phone header whose search folds to a pill and whose favorites count is a badge (FE-0027). |
 | 2026-12-15 | **P3-FE-18 done:** review against the prototype written down in prototype-reference.md; the Play icon, Restart and Fullscreen words and the favicons added; baselines and axe for the player, empty favorites and empty search, and a failing list's "Try again". |
 | 2026-12-15 | Follow-up to P3-FE-17 from CI: the section header's "See all" link gets the 44px `touch-target`; the gallery screenshot test scrolls the sideways strips back after loading their images; the phone shell, gallery and homepage baselines redrawn by CI (taller footer, the ad slot of P3-FE-14). |
+| 2026-12-16 | Phase review (P3-PL-05): the phone player's start screen leaves out the big icon on stages under 320px, and trending chips keep a 10px row gap on touch screens so their tap areas never overlap, each with a new test; docs brought up to date; definition of done ticked; **plan done**. |

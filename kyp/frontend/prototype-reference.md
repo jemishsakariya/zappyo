@@ -233,7 +233,7 @@ Accepted, in addition to the table above:
 |---|---|---|---|
 | HOT and TOP badges | NEW, HOT and TOP from made-up scores | NEW only, for 14 days after publishing | Only NEW has a real rule (BE-0013); HOT and TOP need the play statistics of Phase 7 |
 | "Log in" in the header | Always there | Hidden while player registration is off (the default) | FE-0025 |
-| Footer links | Collections, Cookie settings | All games; no Cookie settings | Footer links are managed by admins (Phase 1 navigation); cookie consent comes with ads in Phase 5 |
+| Footer links | Collections, Cookie settings | All games; no Cookie settings | The menus are a fixed default (`DEFAULT_NAVIGATION`) until admins manage them in Phase 4; no collections index page exists yet; cookie consent comes with ads in Phase 5 |
 | "More like this" | Six games | Games sharing the primary category or a tag, best first, as many as there are | A real relation only; the demo games have no tags, so a game there shows two or three |
 | Player stage shape | 16:9 | The game's own aspect ratio | Set per game in its configuration (P2-AD-14) |
 
