@@ -59,7 +59,7 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
     page.getByRole('heading', { level: 1, name: `Welcome, ${admin.displayName}` }),
   ).toBeVisible();
   await expect(page.getByText('Your role: Super Admin.')).toBeVisible();
-  await expect(shortcuts(page)).toHaveCount(22);
+  await expect(shortcuts(page)).toHaveCount(31);
 
   await page
     .getByRole('region', { name: 'Where to go' })
@@ -140,21 +140,33 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
 });
 
-test('an admin who cannot manage admins sees only Games and My account', async ({
+test('an admin who cannot manage admins sees only the sections their role opens', async ({
   page,
   context,
 }) => {
+  // The Analytics Viewer may view games and ads (read-only), and nothing else in the sidebar.
   await signInThroughApi(context, await createTestAdmin({ roles: ['analytics-viewer'] }));
   await page.goto('/');
-  await expect(shortcuts(page)).toHaveCount(2);
-  await expect(shortcuts(page).nth(0)).toHaveText(/Games/);
-  await expect(shortcuts(page).nth(1)).toHaveText(/My account/);
+  const names = [
+    'Games',
+    'Ads overview',
+    'Ad providers',
+    'Placements',
+    'Ad units',
+    'Campaigns',
+    'Ad reports',
+    'My account',
+  ];
+  await expect(shortcuts(page)).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(shortcuts(page).nth(index)).toHaveText(new RegExp(`^${name}`, 'u'));
+  }
 });
 
 test('the dashboard passes axe in both themes', async ({ page, context }) => {
   await signInThroughApi(context, await createTestAdmin());
   await page.goto('/');
-  await expect(shortcuts(page)).toHaveCount(22);
+  await expect(shortcuts(page)).toHaveCount(31);
   for (const theme of ['dark', 'light']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
