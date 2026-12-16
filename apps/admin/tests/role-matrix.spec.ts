@@ -4,7 +4,8 @@
  * collections and player settings screens, by P4-AD-17 with the content and SEO screens, a page's and a
  * post's editor and revisions, a game's SEO tab and their API reads, and by P5-AD-11 with the advertising
  * screens, a game's Advertising tab and their API reads, and by P6-AD-06 to P6-AD-11 with the inboxes, the
- * developers, the Phase 6 settings groups and their API reads). One admin per built-in role signs in
+ * developers, the Phase 6 settings groups and their API reads, and by P6-AD-09 with the submissions queue,
+ * a submission's review screen and private preview and their API reads). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -36,7 +37,7 @@ type MatrixRow = {
   /**
    * The route, with `:me` for the signed-in admin's id, `:role` for a role's id, and `:game`, `:build` and
    * `:category` for the game, build and category seeded for the matrix, `:collection` for its collection,
-   * and `:page` and `:post` for its CMS page and blog post.
+   * `:page` and `:post` for its CMS page and blog post, and `:submission` for its developer submission.
    */
   route: string;
   allowed: Allowed;
@@ -139,6 +140,13 @@ const SUBMISSION_VIEWERS: readonly RoleKey[] = [
   'submission-reviewer',
 ];
 
+/** The roles with `submissions.review` (P6-AD-03): a submission's private preview. */
+const SUBMISSION_REVIEWERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'submission-reviewer',
+];
+
 /** The roles with `contact.manage` (P6-AD-06). */
 const CONTACT_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'content-manager'];
 
@@ -169,6 +177,12 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/inbox/game-reports', allowed: REPORT_MANAGERS },
   { route: '/developers', allowed: SUBMISSION_VIEWERS },
   { route: `/developers/${UNKNOWN_ID}`, allowed: SUBMISSION_VIEWERS },
+  // P6-AD-02 and P6-AD-03: the queue, a submission's review screen (an unknown one shows its not-found
+  // heading) and its private preview, which needs `submissions.review`.
+  { route: '/submissions', allowed: SUBMISSION_VIEWERS },
+  { route: '/submissions/:submission', allowed: SUBMISSION_VIEWERS },
+  { route: `/submissions/${UNKNOWN_ID}`, allowed: SUBMISSION_VIEWERS },
+  { route: '/submissions/:submission/preview', allowed: SUBMISSION_REVIEWERS },
   { route: '/homepage', allowed: HOMEPAGE_MANAGERS },
   { route: '/collections', allowed: COLLECTION_MANAGERS },
   { route: '/collections/new', allowed: COLLECTION_MANAGERS },
@@ -296,6 +310,8 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/contact-submissions', allowed: CONTACT_MANAGERS },
   { route: '/api/v1/admin/game-reports', allowed: REPORT_MANAGERS },
   { route: '/api/v1/admin/developers', allowed: SUBMISSION_VIEWERS },
+  { route: '/api/v1/admin/submissions', allowed: SUBMISSION_VIEWERS },
+  { route: '/api/v1/admin/submissions/:submission', allowed: SUBMISSION_VIEWERS },
   { route: '/api/v1/admin/settings/submissions', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/email', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/contact', allowed: SETTINGS_MANAGERS },
@@ -373,6 +389,8 @@ interface Seeded {
   collectionId: string;
   pageId: string;
   postId: string;
+  developerId: string;
+  submissionId: string;
 }
 
 let seeded: Seeded;
@@ -389,8 +407,9 @@ async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise
 }
 
 /**
- * A draft game with a READY build, a category, a draft collection, a draft CMS page and a draft blog post,
- * for the routes that name one; removed afterwards.
+ * A draft game with a READY build, a category, a draft collection, a draft CMS page, a draft blog post and
+ * a developer's submission waiting for review (without files), for the routes that name one; removed
+ * afterwards.
  */
 test.beforeAll(async () => {
   const key = randomBytes(4).toString('hex');
@@ -426,9 +445,27 @@ test.beforeAll(async () => {
        values (uuidv7(), $1, $2, now()) returning id`,
       [`role-matrix-${key}`, `Role matrix ${key}`],
     );
+    const developer = await client.query<{ id: string }>(
+      `insert into developers (id, name, email, is_email_verified, email_verified_at, updated_at)
+       values (uuidv7(), $1, $2, true, now(), now()) returning id`,
+      [`Role matrix ${key}`, `role-matrix-${key}@example.test`],
+    );
+    const developerId = developer.rows[0]?.id ?? '';
+    const submission = await client.query<{ id: string }>(
+      `insert into game_submissions (id, developer_id, status, game_title, description, game_type,
+                                     has_distribution_rights, accepted_terms_at,
+                                     accepted_terms_version, email_verified_at, idempotency_key,
+                                     updated_at)
+       values (uuidv7(), $1, 'PENDING_REVIEW', $2, 'A role matrix submission.', 'HTML5', true,
+               now(), 'developer-terms@r1', now(), gen_random_uuid(), now())
+       returning id`,
+      [developerId, `Role matrix ${key}`],
+    );
     return {
       gameId,
       buildId: build.rows[0]?.id ?? '',
+      developerId,
+      submissionId: submission.rows[0]?.id ?? '',
       categoryId: category.rows[0]?.id ?? '',
       collectionId: collection.rows[0]?.id ?? '',
       pageId: contentPage.rows[0]?.id ?? '',
@@ -444,6 +481,8 @@ test.afterAll(async () => {
     await client.query('delete from collections where id = $1', [seeded.collectionId]);
     await client.query('delete from content_pages where id = $1', [seeded.pageId]);
     await client.query('delete from blog_posts where id = $1', [seeded.postId]);
+    await client.query('delete from game_submissions where id = $1', [seeded.submissionId]);
+    await client.query('delete from developers where id = $1', [seeded.developerId]);
   });
 });
 
@@ -455,7 +494,8 @@ function withSeeded(route: string): string {
     .replace(':category', seeded.categoryId)
     .replace(':collection', seeded.collectionId)
     .replace(':page', seeded.pageId)
-    .replace(':post', seeded.postId);
+    .replace(':post', seeded.postId)
+    .replace(':submission', seeded.submissionId);
 }
 
 for (const role of ROLES) {

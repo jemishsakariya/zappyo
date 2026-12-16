@@ -266,7 +266,9 @@ to build next. Code and `kyp` must always tell the same story.
 > `submissions/`, the status page, the review queue, decisions, the private preview through
 > `X-Zappyo-Preview-Prefix`, conversion to a draft game; [BE-0029](./backend/decisions/BE-0029-submission-flow-details.md)),
 > developers, contact and reports (P6-BE-12 to P6-BE-14), email settings and templates (P6-BE-15) and
-> submission retention (P6-BE-16). The website and admin steps are tracked in their own Phase 6 plans.
+> submission retention (P6-BE-16). Admin built and tested: every step P6-AD-01 to P6-AD-11 (the submissions
+> queue, review screen, private preview, review actions and convert to draft, the inboxes, counts, settings,
+> developers and the Phase 6 browser suite). The website steps are tracked in their own Phase 6 plan.
 
 ---
 

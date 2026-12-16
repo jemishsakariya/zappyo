@@ -80,6 +80,7 @@ export function toAdminGame(row: GameRow, publicUrls: Urls): AdminGame {
     })),
     developerName: row.developerName,
     developerWebsite: row.developerWebsite,
+    sourceSubmissionId: row.sourceSubmissionId,
     publisher: row.publisher,
     language: row.language,
     ageClassification: row.ageClassification,

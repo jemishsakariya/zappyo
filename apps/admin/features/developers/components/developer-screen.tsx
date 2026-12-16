@@ -103,9 +103,12 @@ function SubmissionsList({ developer }: { developer: AdminDeveloper }): JSX.Elem
     <ul aria-label="Submissions" className="flex flex-col divide-y divide-line">
       {developer.submissions.map((submission) => (
         <li key={submission.id} className="flex flex-wrap items-center gap-3 py-2 text-body-sm">
-          <span className="min-w-0 flex-1 font-semibold break-words text-ink">
+          <Link
+            href={routes.submission(submission.id)}
+            className="min-w-0 flex-1 font-semibold break-words text-ink no-underline hover:underline"
+          >
             {submission.gameTitle}
-          </span>
+          </Link>
           <StatusBadge kind="submission" status={submission.status} />
           <time dateTime={submission.createdAt} className="text-mute">
             {dayText(submission.createdAt)}

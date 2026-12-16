@@ -60,15 +60,17 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Submissions
 
-- [ ] **P6-AD-02 — Submissions queue**
+- [x] **P6-AD-02 — Submissions queue**
   - **Do:** Build `/submissions`: table (game title, developer, game type, status, scan result, submitted,
     waiting time). Default filter "Needs review". Filters: status, game type. Search by title, developer or email.
   - **Where:** `features/submissions/`, `app/(panel)/submissions/`
   - **Depends on:** Phase 1 `DataTable`; backend submissions list endpoint.
   - **Done when:** the queue works with server paging and URL state.
   - **Tests:** component — four states; status badges use the submission mapping; gated by `submissions.view`.
+  - **Built (2026-12-16):** `/submissions` (`features/submissions/`, page gated by `submissions.view`): `DataTable` with the game title (linked to the review screen, with "Sent before by this developer" for a duplicate), the developer's name and email, game type, status (`submission` badges), scan (the new `scan` kind of the status map: Not scanned, Scanning, Clean, Clean with warnings, Unsafe, Scan failed), submitted, and **Waiting** (`formatWaitingTime` since the last status change, only while the submission waits for staff: `PENDING_REVIEW` or `APPROVED`). The status filter opens on **Needs review** (`PENDING_REVIEW`, what the sidebar counts; "Status: needs review" through `unsetLabel`, never written in the URL), with each status and "All statuses" (`?status=ALL`, no `status` sent; `lib/submissions-queue.ts`); a game type filter; search by title, developer or email; sort by submitted (oldest first by default) or title. Server paging and URL state through `useUrlTableState`. The empty queue says "Nothing needs review". The Developers detail (P6-AD-11) now links each submission to its review screen.
+  - **Tests (passed, 2026-12-16):** `features/submissions/components/submissions-screen.test.tsx` (loading then the submissions that need review, oldest first; a title with markup as text and the sent-before marker; All statuses sends no status, a chosen status through the URL; empty; error with request id), `lib/submissions-queue.test.ts`, `api/submissions.api.test.ts`, `app/(panel)/submissions/page.test.tsx` (gated by `submissions.view`, the preview by `submissions.review`), `components/status-badge/status-badge.test.tsx` (the scan and preview kinds), `features/developers/components/developer-screen.test.tsx` (submissions linked). Playwright `tests/submissions.spec.ts` (the queue opens on Needs review, search finds the submission, the Rejected filter), the role matrix and the accessibility scan (`/submissions`).
 
-- [ ] **P6-AD-03 — Submission review screen**
+- [x] **P6-AD-03 — Submission review screen**
   - **Do:** Build `/submissions/[submissionId]`: developer details (studio, contact, email with verified
     marker, website as an "Open" button), game details (description, type, proposed categories, devices,
     controls, licensing, existing ad or SDK details, rights confirmation), files and screenshots, scan result
@@ -81,8 +83,10 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** component — text containing a script tag shows as text; preview is offered only when the scan
     passed and the build is `READY`; a rejected scan shows the reason and no preview. End-to-end — covered
     in P6-AD-09.
+  - **Built (2026-12-16):** `/submissions/[submissionId]` (`submission-screen.tsx`, gated by `submissions.view`): the header (title, "From" the developer, status); **Developer** (studio, contact, email with a Verified or Not verified badge, website and the game's address as links opened in a new tab with `noopener noreferrer nofollow`, offered only for `http`/`https` addresses, `isWebAddress`; the studio links to the developer's page); **Game** (description, type, proposed categories, devices, controls, licensing, existing ads or SDKs, rights confirmation, the external address); **Icon and screenshots** as the API's re-encoded WebP copies (`GET /submissions/{id}/files/{fileId}/image`, on the panel's own origin, so `img-src` stays the media host); **Files** (`submission-files.tsx`: role, name, size, scan badge, the scan's problem, checks and log through `BuildLog`, a deleted-files note; **Download** only for a clean file and with `submissions.review`, through the short-lived link, `startDownload`); **Preview** (a link to the preview page, or why there is none: `previewProblemOf` — an external game, no ZIP, an unsafe or failed scan, converted, rejected or expired, files deleted, still scanning, preview failed or still being prepared); **Decision** (P6-AD-04); **Internal notes** (`NotesThread`, `NOTE` reviews, through `POST /submissions/{id}/notes`; read only without `submissions.review`); **Status history** (`StatusTimeline`, the developer's own moves shown as "The developer") and **Emails sent** (from the history's `emailKind`). The screen reads the submission again every 5 seconds while it is `SCANNING`. A converted submission links to its game. Every submitted text is plain text with its line breaks. The private preview is its own route, `/submissions/[submissionId]/preview` (`submission-preview.tsx`, gated by `submissions.review`; `isSubmissionPreviewPath` joins `isPreviewPath`, so `proxy.ts` adds the game hosts to `frame-src` only there and on the build preview; a full page load, AD-0011): it asks `POST /submissions/{id}/preview-token` for the signed address, checks it is on the configured game domain and reads the preview host and build from it (`lib/submission-preview.ts`), then plays the game in the Phase 2 `GamePreviewFrame` with the scan's runtime configuration (ads off) and renews the 15-minute address before it ends; a note above says the game is untrusted and cannot reach the panel.
+  - **Tests (passed, 2026-12-16):** `features/submissions/components/submission-screen.test.tsx` (loading then the game, developer and files; only web addresses openable; every submitted text as text, a script tag included; the checked images and downloads only for clean files; preview offered only for a clean ZIP with a ready preview; a refused scan shows its reason and no preview link; no actions, downloads, preview or note box without `submissions.review`; an internal note added; unknown id; error with request id), `submission-preview.test.tsx` (the game played from its private address with the untrusted notice; no address asked when the scan refused the game; an address off the game domain refused; a refused address with Try again; unknown id), `lib/submission-review.test.ts` (notes, timeline, emails sent, the preview problems), `lib/submission-preview.test.ts`, `lib/routes.test.ts` (`isPreviewPath`). Playwright `tests/submissions.spec.ts` (below, P6-AD-09).
 
-- [ ] **P6-AD-04 — Review actions**
+- [x] **P6-AD-04 — Review actions**
   - **Do:** Build the actions: **Request changes** (message to the developer, required), **Approve**,
     **Reject** (reason required, with common reasons to pick from plus free text). Each dialog shows a
     read-only preview of the email the developer will get. Actions follow the allowed status changes only.
@@ -91,8 +95,10 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** each action changes the status, adds a timeline entry and sends the email.
   - **Tests:** component — reason required for reject; actions hidden without `submissions.review`; only
     valid transitions offered per status; `409` when another reviewer acted first.
+  - **Built (2026-12-16):** `review-actions.tsx` shows a **Decision** card only with `submissions.review`: what happens next in words for each status, and only the decisions the shared transition table (`canMoveSubmission`, decision 0028 section 1) allows from the status (`reviewActionsFor`: Request changes, Approve and Reject on `PENDING_REVIEW`; Reject alone while `SCANNING` or `CHANGES_REQUESTED`; nothing once finished). `decision-dialog.tsx`, one dialog for the three: the text the developer reads, checked with the review routes' own schemas (`lib/decisions.ts`: a message required for Request changes, optional for Approve, up to 5,000 characters; a reason required for Reject, up to 2,000, with **Pick a common reason** from five that fill the box); a read-only **email preview** from `POST /submissions/{id}/email-preview` (asked 400 ms after typing stops, the subject and the plain-text part, never HTML); the confirm names the action; a toast after. A `409 SUBMISSION_STATUS_CHANGED` keeps the dialog open, sends nothing more and says the submission changed since it was opened ("it is now …", from the error's status; someone else may have decided first), with **Reload the submission**. Each decision changes the status, adds the timeline entry and queues the developer's email (the API's).
+  - **Tests (passed, 2026-12-16):** `submission-screen.test.tsx` (request changes, approve and reject while it needs review; only reject while changes are requested, nothing once rejected; a reason needed to reject, common reasons, the email as text; a message needed to request changes and none to approve; the 409 with the current status and the reload), `lib/decisions.test.ts`, `lib/submission-review.test.ts` (each status's offer). Playwright `tests/submissions.spec.ts`: approve with the email preview, then the queued developer email; request changes then reject, with both emails; a second reviewer approving first gives the 409 and the reload.
 
-- [ ] **P6-AD-05 — Convert to draft game**
+- [x] **P6-AD-05 — Convert to draft game**
   - **Do:** Add **Convert to draft game** on an `APPROVED` submission: confirm dialog listing what will be
     copied (details, files as the first build, images), then open the new game's editor. Needs
     `submissions.review` and `games.create`. Show a clear banner on the new game: "Created from a
@@ -103,6 +109,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** the submission becomes `CONVERTED_TO_DRAFT` and a `DRAFT` game exists with the build ready
     to preview. Nothing is published automatically.
   - **Tests:** component — button needs both permissions; cannot convert twice. End-to-end — spec scenario 17.
+  - **Built (2026-12-16):** **Convert to draft game** (`convert-action.tsx`) on an `APPROVED` submission for an admin with `submissions.review` and `games.create` (without `games.create` the card says so): a confirm that lists what is copied (`conversionCopiesOf`: the details, the ZIP as the first version checked again, the images into the media library, ads on or off from the declared SDKs), `POST /submissions/{id}/convert`, then the new game's editor. A `409` (converted already) reloads the submission, which then shows the link to its game and no action. The game's editor (`game-editor-shell.tsx`, `SubmissionOrigin`) shows "Created from a submission — not published." with **Open the submission** (for `submissions.view`), and, for an admin without `games.edit` such as the Submission Reviewer, "An editor with the permission to edit games finishes and publishes it."; once published it reads "Created from a developer submission.". The banner reads the new `sourceSubmissionId` of the admin game (`AdminGameSchema`, `toAdminGame`; backend change in this step).
+  - **Tests (passed, 2026-12-16):** `submission-screen.test.tsx` (converted with both permissions and the editor opened; no convert without `games.create` nor twice; a converted submission links to its game; a 409 reloads), `features/games/components/game-editor-shell.test.tsx` (the banner with its link, the reviewer's wording, the published wording, none for a game made in the panel), `lib/submission-review.test.ts` (what is copied); API `apps/api/src/modules/submissions/submissions.admin.integration.test.ts` (the converted game's `sourceSubmissionId`). Playwright `tests/submissions.spec.ts`: a submission reviewer converts, the editor opens read only with the banner, the game is a `DRAFT`, its public page is 404 and `PATCH` is refused 403.
 
 ### Inboxes
 
@@ -175,7 +183,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### End-to-end
 
-- [ ] **P6-AD-09 — Phase 6 end-to-end suite**
+- [x] **P6-AD-09 — Phase 6 end-to-end suite**
   - **Do:** Spec scenario 17: a developer submits a game on the public site (frontend fixture), the reviewer
     opens it, previews it, approves it and converts it to a draft; the game is not public. Also: request
     changes and reject paths with their emails captured by the test mail catcher; a submission with a
@@ -186,6 +194,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Depends on:** all steps above; frontend Phase 6.
   - **Done when:** the suite passes in CI.
   - **Tests:** this step is the tests.
+  - **Built (2026-12-16):** `tests/submissions.spec.ts` with `tests/support/submissions.ts`, which sends a real submission the way the website does: it seeds the developer and a `PENDING_EMAIL_VERIFICATION` submission with its upload and email tokens (only their hashes stored), uploads each file through the public routes (`x-submission-token`, the signed `PUT`), confirms the email, finishes the uploads and waits for the worker's scan; it reads a developer email from the queued `send-email` job and, when `SMTP_HOST` is set, from the mail catcher too; it removes the submission, its developer and the link from a converted game's first build after each test. Four tests: (1) a Submission Reviewer finds the submission in the queue (Needs review, search), reads a `<script>` description as text, sees the WebP screenshot from the API, downloads the clean ZIP, opens the preview (the page's `frame-src` names the game hosts, the queue's does not; the game plays in the frame and its requests carry no panel cookie), approves with the email preview, the developer's approval email is queued, converts, lands on the read-only editor with the banner and its link back; the game is a `DRAFT`, its public page 404 and `PATCH` 403 for the reviewer; axe on the queue, review, preview and editor. (2) Request changes with the message, then reject with a common reason; both emails with their texts. (3) A second reviewer approves in another browser first: the first gets the 409 note ("it is now Approved"), reloads and is offered Convert. (4) `evil-path-traversal.zip` (the shared unsafe fixture) is rejected by the scan: under the Rejected filter with the Unsafe scan badge, the rejection note naming the automatic check of the file, no decision, no preview and the preview page frames nothing; a Game Manager reads it with no actions or downloads and is sent to the no-access page for the preview. The role matrix gains `/submissions`, a seeded submission's review and preview screens, an unknown submission and the two API routes for every role (the preview for `submissions.review` only); the accessibility scan gains `/submissions`. Contact and game report triage and Hide game are `tests/inboxes.spec.ts` (P6-AD-06, P6-AD-07). Scenario 17 through the public site and the real game proxy stays P6-PL-04's.
+  - **Tests (passed, 2026-12-16):** `tests/submissions.spec.ts` on Desktop Chromium, Desktop WebKit and Desktop Firefox (4 passed on each). The whole admin Desktop Chromium project: 221 passed, 1 failed, `tests/inboxes.spec.ts` "a contact message is triaged…" (the new note showed twice for a moment, a strict-mode match; untouched by this work), which then passed 3 times out of 3 on its own (`--repeat-each 3`, 6 passed). The whole admin unit suite (250 files, 1,823 tests); the API's `submissions.admin.integration.test.ts` and `games.routes.integration.test.ts` (39 passed).
 
 ## Testing summary
 
@@ -198,10 +208,10 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ## Definition of done
 
-- [ ] All steps ticked.
+- [x] All steps ticked.
 - [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md),
+- [x] Lint and type-check pass.
+- [x] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md),
       [../security.md](../security.md), [../folder-structure.md](../folder-structure.md).
 
 ## Docs to update when this plan is finished
@@ -226,3 +236,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-AD-06 and P6-AD-07 done: the contact and game reports inboxes with a shared drawer opened from `?open=`, triage, notes and history; Hide game disables the game and resolves the report with the same reason. |
 | 2026-12-16 | P6-AD-08 done before P6-AD-02: the Submissions and Inbox sidebar groups with count badges and the dashboard's "Waiting for you" card; the Submissions links wait for `/submissions`. |
 | 2026-12-16 | P6-AD-10 done: Submissions, Email (with the test send) and Contact form settings; the games list's Address check filter and failing marker. P6-AD-11 done: developers list and detail with internal notes. The whole admin Desktop Chromium project passes (217 tests). |
+| 2026-12-16 | P6-AD-02 to P6-AD-05 and P6-AD-09 done: the submissions queue, the review screen with the private preview on its own route (`/submissions/[id]/preview`, the second route whose `frame-src` names the game hosts), the review actions with email previews and the 409 note, convert to draft game with the editor's banner (the admin game gains `sourceSubmissionId`), and `tests/submissions.spec.ts` with the role matrix and accessibility rows. Every step is ticked; CI is left. |

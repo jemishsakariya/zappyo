@@ -14,7 +14,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getEnv } from '@/lib/env';
 import { isPublicPath } from '@/lib/public-paths';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/request-path';
-import { isBuildPreviewPath, routes } from '@/lib/routes';
+import { isPreviewPath, routes } from '@/lib/routes';
 import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
@@ -44,7 +44,7 @@ export function proxy(request: NextRequest): NextResponse {
     secureOrigin: isSecureOrigin(env.adminOrigin),
     storageUploadOrigin: env.storageUploadOrigin,
     mediaOrigin: env.mediaOrigin,
-    frameSources: isBuildPreviewPath(request.nextUrl.pathname) ? [env.gameFrameSource] : [],
+    frameSources: isPreviewPath(request.nextUrl.pathname) ? [env.gameFrameSource] : [],
   });
 
   const requestHeaders = new Headers(request.headers);

@@ -8,6 +8,9 @@ import type {
   InboxPriority,
   InboxStatus,
   MediaStatus,
+  SubmissionPreviewStatus,
+  SubmissionScanStatus,
+  SubmissionScanSummary,
   SubmissionStatus,
 } from '@zappyo/validation';
 
@@ -58,6 +61,27 @@ export const SUBMISSION_STATUS_LOOKS: Record<SubmissionStatus, StatusLook> = {
   REJECTED: { label: 'Rejected', tone: 'danger' },
   EXPIRED: { label: 'Expired', tone: 'muted' },
   CONVERTED_TO_DRAFT: { label: 'Converted to draft', tone: 'muted' },
+};
+
+/**
+ * What the scan found: one file's `scanStatus`, or the queue's summary of a submission's files (the worst
+ * of them, P6-AD-02 and P6-AD-03).
+ */
+export const SCAN_LOOKS: Record<SubmissionScanStatus | SubmissionScanSummary, StatusLook> = {
+  NO_FILES: { label: 'No files', tone: 'neutral' },
+  PENDING: { label: 'Waiting for scan', tone: 'neutral' },
+  SCANNING: { label: 'Scanning', tone: 'info', busy: true },
+  CLEAN: { label: 'Clean', tone: 'success' },
+  UNSAFE: { label: 'Unsafe', tone: 'danger', solid: true },
+  FAILED: { label: 'Scan failed', tone: 'danger' },
+};
+
+/** A submitted game ZIP's private preview build (P6-AD-03). */
+export const PREVIEW_STATUS_LOOKS: Record<SubmissionPreviewStatus, StatusLook> = {
+  NONE: { label: 'No preview', tone: 'neutral' },
+  PROCESSING: { label: 'Preparing', tone: 'info', busy: true },
+  READY: { label: 'Ready', tone: 'success' },
+  FAILED: { label: 'No preview', tone: 'warning' },
 };
 
 /** A contact message's or game report's status (P6-AD-06, P6-AD-07; decision 0028 section 2). */
@@ -137,6 +161,8 @@ export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
   submission: SUBMISSION_STATUS_LOOKS,
+  scan: SCAN_LOOKS,
+  preview: PREVIEW_STATUS_LOOKS,
   inbox: INBOX_STATUS_LOOKS,
   priority: INBOX_PRIORITY_LOOKS,
   content: CONTENT_STATUS_LOOKS,

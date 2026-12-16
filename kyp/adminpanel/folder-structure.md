@@ -47,6 +47,7 @@ apps/admin/
 │       │                           settings (ad rules), ads-txt, consent, reports (Phase 5)
 │       ├── analytics/
 │       ├── inbox/                  contact messages and game reports (contact/, game-reports/, P6-AD-06, 07)
+│       ├── submissions/            the queue, [submissionId] and [submissionId]/preview (P6-AD-02, 03)
 │       ├── developers/             the developers list and [developerId] (P6-AD-11)
 │       ├── system/                 admin users, roles, audit log, settings, feature flags, jobs, storage
 │       ├── no-access/page.tsx      Shown when the user lacks the permission for a route
@@ -73,7 +74,12 @@ apps/admin/
 │   │                               and collections.queries.ts, the screen and columns, CollectionForm,
 │   │                               CollectionGamesPanel (the ordered games) and the screens that hold them
 │   ├── media/                      The media library screen and its details panel (P2-AD-03)
-│   ├── submissions/
+│   ├── submissions/                The submissions queue, review screen, decisions and convert (P6-AD-02
+│   │                               to 05): submissions api and queries, the queue and its columns,
+│   │                               SubmissionScreen with submission-files, ReviewActions, DecisionDialog
+│   │                               (email preview, stale 409), ConvertAction, SubmissionPreview;
+│   │                               lib/submissions-queue.ts, submission-review.ts (actions per status,
+│   │                               preview problems, notes and timeline), decisions.ts, submission-preview.ts
 │   ├── developers/                 Developers list and detail with internal notes (P6-AD-11): api and
 │   │                               queries, the two screens, columns, lib/developers.ts (filter, notes form)
 │   ├── homepage/                   The homepage sections (P3-AD-02, P3-AD-03): homepage.api.ts and

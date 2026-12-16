@@ -7,6 +7,7 @@
  * checklist and the status actions (P2-AD-21); duplicate, the bin and restore (P2-AD-22); the SEO tab
  * (P4-AD-02); the Advertising tab (P5-AD-07).
  */
+export { gameKeys } from './api/games.queries';
 export { GameAdvertisingTab } from './components/game-ads-form';
 export { GameBasicTab } from './components/game-basic-form';
 export { GameMediaTab } from './components/game-media-form';

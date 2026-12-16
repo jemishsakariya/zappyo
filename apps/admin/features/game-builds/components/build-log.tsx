@@ -9,13 +9,22 @@ function timeOf(iso: string): string {
   return formatDate(iso, { locale: 'en-GB', timeStyle: 'medium' }) ?? iso;
 }
 
-/** The build's processing log (kyp/backend/game-pipeline.md section 5): time, stage and message. */
-export function BuildLog({ entries }: { entries: AdminBuild['processingLog'] }): JSX.Element {
+/**
+ * The build's processing log (kyp/backend/game-pipeline.md section 5): time, stage and message. A
+ * submission file's scan log has the same lines (P6-AD-03); `label` names the list when a page has several.
+ */
+export function BuildLog({
+  entries,
+  label = 'Processing log',
+}: {
+  entries: AdminBuild['processingLog'];
+  label?: string;
+}): JSX.Element {
   if (entries.length === 0) {
     return <p className="text-body-sm text-mute">Nothing has been logged yet.</p>;
   }
   return (
-    <ol aria-label="Processing log" className="flex flex-col gap-1 font-mono text-meta">
+    <ol aria-label={label} className="flex flex-col gap-1 font-mono text-meta">
       {entries.map((entry, index) => (
         // The log only grows, so a line's place is its identity.
         <li key={`${entry.at}-${String(index)}`} className="grid grid-cols-[auto_auto_1fr] gap-x-3">

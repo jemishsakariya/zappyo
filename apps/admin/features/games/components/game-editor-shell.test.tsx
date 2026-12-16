@@ -371,6 +371,42 @@ describe('the game editor shell', () => {
     expect(screen.getByText('Read only')).toBeDefined();
   });
 
+  it('says a game made from a submission is not published, and links back to it (P6-AD-05)', async () => {
+    api.getGame.mockResolvedValue(sampleAdminGame({ sourceSubmissionId: 'submission-9' }));
+    renderShell(['games.view', 'games.edit', 'submissions.view']);
+    const banner = await screen.findByRole('note');
+    expect(banner.textContent).toBe(
+      'Created from a submission — not published.Open the submission',
+    );
+    expect(
+      within(banner).getByRole('link', { name: 'Open the submission' }).getAttribute('href'),
+    ).toBe('/submissions/submission-9');
+  });
+
+  it('tells a reviewer without games.edit that an editor finishes the draft', async () => {
+    api.getGame.mockResolvedValue(sampleAdminGame({ sourceSubmissionId: 'submission-9' }));
+    renderShell(['games.view', 'games.create', 'submissions.view', 'submissions.review']);
+    const banner = await screen.findByRole('note');
+    expect(banner.textContent).toContain(
+      'Created from a submission — not published. An editor with the permission to edit games finishes and publishes it.',
+    );
+    expect(await screen.findByText('Read only')).toBeDefined();
+  });
+
+  it('shows no submission link without submissions.view, and no banner for other games', async () => {
+    api.getGame.mockResolvedValue(
+      sampleAdminGame({ sourceSubmissionId: 'submission-9', status: 'PUBLISHED' }),
+    );
+    renderShell();
+    const banner = await screen.findByRole('note');
+    expect(banner.textContent).toBe('Created from a developer submission.');
+    cleanup();
+    api.getGame.mockResolvedValue(GAME);
+    renderShell(['games.view', 'games.edit', 'submissions.view']);
+    await screen.findByRole('heading', { level: 1, name: 'Car Racing' });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
   it('links to the game on the website only while it is published', async () => {
     api.getGame.mockResolvedValue(sampleAdminGame({ status: 'PUBLISHED', isDisabled: true }));
     renderShell();

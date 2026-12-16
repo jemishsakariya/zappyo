@@ -188,6 +188,16 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Submission | `REJECTED` | Rejected | danger |
 | Submission | `EXPIRED` | Expired | muted |
 | Submission | `CONVERTED_TO_DRAFT` | Converted to draft | muted |
+| Scan (a submission file, and the queue's worst file, P6-AD-02) | `NO_FILES` | No files | neutral |
+| Scan | `PENDING` | Waiting for scan | neutral |
+| Scan | `SCANNING` | Scanning | info (with spinner) |
+| Scan | `CLEAN` | Clean | success |
+| Scan | `UNSAFE` | Unsafe | danger (solid) |
+| Scan | `FAILED` | Scan failed | danger |
+| Submission preview (a game ZIP's preview build, P6-AD-03) | `NONE` | No preview | neutral |
+| Submission preview | `PROCESSING` | Preparing | info (with spinner) |
+| Submission preview | `READY` | Ready | success |
+| Submission preview | `FAILED` | No preview | warning |
 | Inbox (contact message, game report) | `NEW` | New | warning |
 | Inbox | `IN_PROGRESS` | In progress | info |
 | Inbox | `RESOLVED` | Resolved | success |

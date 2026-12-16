@@ -9,6 +9,9 @@ import {
   INBOX_PRIORITIES,
   INBOX_STATUSES,
   MEDIA_STATUSES,
+  SUBMISSION_PREVIEW_STATUSES,
+  SUBMISSION_SCAN_STATUSES,
+  SUBMISSION_SCAN_SUMMARIES,
   SUBMISSION_STATUSES,
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +24,8 @@ const ALL_VALUES: Array<[StatusKind, readonly string[]]> = [
   ['game', GAME_STATUSES],
   ['build', BUILD_STATUSES],
   ['submission', SUBMISSION_STATUSES],
+  ['scan', [...new Set([...SUBMISSION_SCAN_STATUSES, ...SUBMISSION_SCAN_SUMMARIES])]],
+  ['preview', SUBMISSION_PREVIEW_STATUSES],
   ['inbox', INBOX_STATUSES],
   ['priority', INBOX_PRIORITIES],
   ['content', CONTENT_STATUSES],
@@ -65,6 +70,8 @@ describe('the status mapping', () => {
     expect(statusLook('inbox', 'NEW')).toEqual({ label: 'New', tone: 'warning' });
     expect(statusLook('inbox', 'IN_PROGRESS')).toEqual({ label: 'In progress', tone: 'info' });
     expect(statusLook('priority', 'HIGH')).toEqual({ label: 'High', tone: 'danger' });
+    expect(statusLook('scan', 'UNSAFE')).toEqual({ label: 'Unsafe', tone: 'danger', solid: true });
+    expect(statusLook('scan', 'CLEAN')).toEqual({ label: 'Clean', tone: 'success' });
     expect(statusLook('emailVerification', 'UNVERIFIED')).toEqual({
       label: 'Not verified',
       tone: 'warning',

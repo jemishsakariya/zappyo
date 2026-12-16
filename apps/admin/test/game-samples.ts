@@ -64,6 +64,7 @@ export function sampleAdminGame(overrides: Partial<AdminGame> = {}): AdminGame {
     media: [],
     developerName: '',
     developerWebsite: null,
+    sourceSubmissionId: null,
     publisher: '',
     language: 'en',
     ageClassification: 'ALL_AGES',

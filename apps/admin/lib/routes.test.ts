@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isBuildPreviewPath, publicSite, routes } from './routes';
+import {
+  isBuildPreviewPath,
+  isPreviewPath,
+  isSubmissionPreviewPath,
+  publicSite,
+  routes,
+} from './routes';
 
 describe('routes', () => {
   it('builds the sign-in paths with an encoded page to return to', () => {
@@ -36,6 +42,29 @@ describe('routes', () => {
     ]) {
       expect(isBuildPreviewPath(path)).toBe(false);
     }
+  });
+
+  it('builds the submission paths, and knows both kinds of preview as previews', () => {
+    expect(routes.submissions()).toBe('/submissions');
+    expect(routes.submission('a/b')).toBe('/submissions/a%2Fb');
+    expect(routes.submissionPreview('a/b')).toBe('/submissions/a%2Fb/preview');
+    expect(isSubmissionPreviewPath(routes.submissionPreview('s1'))).toBe(true);
+    expect(isSubmissionPreviewPath('/submissions/s1/preview/')).toBe(true);
+    expect(isPreviewPath(routes.submissionPreview('s1'))).toBe(true);
+    expect(isPreviewPath(routes.gameBuildPreview('g1', 'b1'))).toBe(true);
+    for (const path of [
+      routes.submissions(),
+      routes.submission('s1'),
+      '/submissions/preview',
+      '/submissions//preview',
+      '/submissions/s1/preview/x',
+      '/x/submissions/s1/preview',
+      routes.gameBuild('g1', 'b1'),
+    ]) {
+      expect(isPreviewPath(path), path).toBe(false);
+    }
+    // The build preview check stays the build's own: the game editor names its crumb from it.
+    expect(isBuildPreviewPath(routes.submissionPreview('s1'))).toBe(false);
   });
 
   it('builds the advertising paths', () => {

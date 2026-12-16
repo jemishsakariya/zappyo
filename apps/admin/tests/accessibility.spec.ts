@@ -1,6 +1,7 @@
 /**
  * P1-AD-21: axe on every Phase 1 screen, the Phase 3 screens (P3-AD-09), the Phase 4 content and SEO
- * screens (P4-AD-17) and the Phase 6 inboxes, developers and settings (P6-AD-06 to P6-AD-11), in both themes (kyp/adminpanel/testing.md section 5), with its data loaded. The
+ * screens (P4-AD-17) and the Phase 6 inboxes, developers, submissions queue and settings (P6-AD-02,
+ * P6-AD-06 to P6-AD-11), in both themes (kyp/adminpanel/testing.md section 5), with its data loaded. The
  * feature specs also scan their own screens and dialogs; this file makes sure no screen is missed. A new
  * screen adds a row.
  */
@@ -71,7 +72,9 @@ const PANEL_SCREENS = [
   '/navigation',
   '/games/:game/seo',
   // Phase 6: the inboxes, the developers list and the new settings groups. A developer's own page and an
-  // open drawer are scanned by developers.spec.ts and inboxes.spec.ts, with the data they make.
+  // open drawer are scanned by developers.spec.ts and inboxes.spec.ts, with the data they make; a
+  // submission's review screen, dialogs and preview by submissions.spec.ts.
+  '/submissions',
   '/inbox/contact',
   '/inbox/game-reports',
   '/developers',

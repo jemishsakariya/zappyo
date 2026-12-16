@@ -5,3 +5,11 @@
 export function loadPage(url: string): void {
   window.location.replace(url);
 }
+
+/**
+ * Opens a download link: a short signed address that answers with `Content-Disposition: attachment`, so
+ * the browser saves the file and stays on this page (a submission's files, P6-AD-03).
+ */
+export function startDownload(url: string): void {
+  window.location.assign(url);
+}

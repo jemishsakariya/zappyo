@@ -1,7 +1,7 @@
 'use client';
 
 import type { AdminGame } from '@zappyo/validation';
-import { Lock, RotateCcw } from 'lucide-react';
+import { Inbox, Lock, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, use, useMemo, type JSX, type ReactNode } from 'react';
@@ -153,6 +153,47 @@ function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
   );
 }
 
+/**
+ * The banner of a game made from a developer submission (P6-AD-05, decision 0028 section 9): it says the
+ * game is not published until someone publishes it, that an editor finishes it when the admin may not
+ * edit games (the Submission Reviewer), and links back to the submission for whoever may read it.
+ */
+function SubmissionOrigin({
+  game,
+  mayEdit,
+}: {
+  game: AdminGame;
+  mayEdit: boolean;
+}): JSX.Element | null {
+  const mayReadSubmissions = useCan('submissions.view');
+  const { sourceSubmissionId } = game;
+  if (sourceSubmissionId === null) {
+    return null;
+  }
+  const isLive = game.status === 'PUBLISHED';
+  return (
+    <p
+      role="note"
+      className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surf2 px-4 py-3 text-body-sm"
+    >
+      <Inbox aria-hidden="true" className="size-4 shrink-0 text-mute" />
+      <span>
+        {isLive
+          ? 'Created from a developer submission.'
+          : 'Created from a submission — not published.'}
+        {!isLive && !mayEdit
+          ? ' An editor with the permission to edit games finishes and publishes it.'
+          : ''}
+      </span>
+      {mayReadSubmissions ? (
+        <Link href={routes.submission(sourceSubmissionId)} className="font-semibold">
+          Open the submission
+        </Link>
+      ) : null}
+    </p>
+  );
+}
+
 /** "Games / Car Racing / Builds" in the top bar. */
 /** The breadcrumb of a page inside a tab; only the Builds tab has them (a build's details, its preview). */
 function insideTabLabel(pathname: string): string {
@@ -268,6 +309,7 @@ export function GameEditorShell({
         insideTab={isPageInsideTab(pathname) ? insideTabLabel(pathname) : null}
       />
       <EditorHeader game={game} />
+      <SubmissionOrigin game={game} mayEdit={mayEdit} />
       {reason === null ? null : (
         <p className="flex items-center gap-2 rounded-md border border-line bg-surf2 px-4 py-3 text-body-sm">
           <Lock aria-hidden="true" className="size-4 shrink-0 text-mute" />

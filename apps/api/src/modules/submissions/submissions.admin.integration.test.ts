@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 
 import { createStorage, parseStorageConfig, storageKeys, type Storage } from '@zappyo/storage';
 import {
+  AdminGameSchema,
   AdminSubmissionListItemSchema,
   AdminSubmissionSchema,
   CompletedSubmissionUploadSchema,
@@ -893,6 +894,9 @@ describe('convert', () => {
     expect(await auditActions(seeded.id)).toContain('submissions.converted');
     const row = await submissionRow(seeded.id);
     expect(row.convertedGameId).toBe(converted.gameId);
+    // The admin game names its submission, for the editor's banner (P6-AD-05).
+    const adminGame = await adminRequest(superAdmin, 'GET', `/v1/admin/games/${converted.gameId}`);
+    expect(dataOf(AdminGameSchema).parse(adminGame.json()).data.sourceSubmissionId).toBe(seeded.id);
     // The preview files are gone; the ZIP upload stays for process-build.
     expect(
       await storage.headObject('quarantine', storageKeys.uploadArchive(seeded.zipSessionId)),

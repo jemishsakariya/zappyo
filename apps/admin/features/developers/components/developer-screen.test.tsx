@@ -65,6 +65,8 @@ describe('the developer page', () => {
       'Rocket RunNeeds review14 Dec 2026',
       'Moon MinerConverted to draft2 Nov 2026',
     ]);
+    const submission = within(submissions).getByRole('link', { name: 'Rocket Run' });
+    expect(attributeOf(submission, 'href')).toBe('/submissions/submission-2');
     expect(textOf(sectionOf(/^Submissions/))).toContain('Submissions (2 submissions)');
     const games = screen.getByRole('list', { name: 'Games' });
     const game = within(games).getByRole('link', { name: 'Moon Miner' });

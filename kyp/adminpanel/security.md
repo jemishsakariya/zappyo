@@ -68,7 +68,7 @@ The policy that shipped in Phase 1:
 | `img-src` | `'self'`, `data:`, `blob:`, the media host | Upload previews. The media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`) since P2-AD-02 |
 | `font-src` | `'self'` | Self-hosted fonts |
 | `connect-src` | `'self'`, the storage upload host | API calls, and the direct multipart uploads: the origin of `STORAGE_PUBLIC_ENDPOINT`, or of `STORAGE_ENDPOINT` when that is empty, since P2-AD-02 |
-| `frame-src` | `'none'` | On the build preview route only (`/games/{id}/builds/{id}/preview`), the game hosts: `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-AD-19). CSP has no `preview-*` pattern, so the source is every game host; the game's own `frame-ancestors` already limits framing to the admin origin. `proxy.ts` picks the list by path (`isBuildPreviewPath`) |
+| `frame-src` | `'none'` | On the two preview routes only, the build preview (`/games/{id}/builds/{id}/preview`, P2-AD-19) and a submission's preview (`/submissions/{id}/preview`, P6-AD-03), the game hosts: `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}`. CSP has no `preview-*` pattern, so the source is every game host; the game's own `frame-ancestors` already limits framing to the admin origin. `proxy.ts` picks the list by path (`isPreviewPath` in `lib/routes.ts`: `isBuildPreviewPath` or `isSubmissionPreviewPath`) |
 | `frame-ancestors` | `'none'` | The panel can never be framed |
 | `base-uri` | `'none'` | No base tag tricks |
 | `form-action` | `'self'` | Forms post only to us |
@@ -125,7 +125,7 @@ names.
 |---|---|
 | Submission text, contact messages, report text | As plain text. React escapes it. Line breaks are kept with CSS, not HTML. |
 | Links submitted by outsiders (developer website, demo URL) | Shown as text with a separate "Open" button. Opens in a new tab with `rel="noopener noreferrer nofollow"`. Only `http` and `https` are made clickable. |
-| Images submitted by outsiders | Shown only after the server has re-encoded them. Never loaded from an outside URL. |
+| Images submitted by outsiders | Shown only after the server has re-encoded them. Never loaded from an outside URL. A submission's icon and screenshots are the API's WebP copies, `GET /v1/admin/submissions/{id}/files/{fileId}/image`, on the panel's own origin (`img-src 'self'`); the upload itself is never shown (P6-AD-03). |
 | File names and paths from a ZIP | Plain text in a monospace list. Never used to build a link or a path on the client. |
 | Processing and scan logs | Plain text in a `<pre>` block. |
 | Rich text written by admins (pages, posts, descriptions) | Rendered only through the one sanitised viewer, `RichTextViewer` (`components/rich-text`), which cleans it again with DOMPurify on the rules the server uses ([AD-0010](./decisions/AD-0010-tiptap-editor-and-dompurify-viewer-on-shared-rules.md)). It renders nothing on the server. |
@@ -151,7 +151,11 @@ Uploaded games are executable content from strangers. Malware scanning helps but
   ([decision 0016](../decisions/0016-game-hosts-under-play-zappyo-games.md),
   [AD-0006](./decisions/AD-0006-untrusted-game-preview-on-the-game-domain.md)).
 - Access to an unpublished build needs a **short-lived signed preview token** issued by the API to an admin
-  with `games.preview`. The token is valid for one build only and expires quickly.
+  with `games.preview`. The token is valid for one build only and expires quickly. A developer submission's
+  preview works the same way on `preview-{previewKey}.<GAME_DOMAIN>`, with a token issued to an admin with
+  `submissions.review` for a clean ZIP whose preview build is ready (P6-AD-03, decision 0028 section 5); the
+  panel reads the key and build from that address and frames it only when it is on the game domain the
+  panel is configured with.
 - The frame uses the `sandbox` attribute with the smallest set of allowances the game player needs. It never
   allows top-level navigation of the admin page, and it limits popups and downloads the same way the public
   player does. The exact attribute list is defined once in
@@ -161,7 +165,8 @@ Uploaded games are executable content from strangers. Malware scanning helps but
 - Messages from the game arrive through `postMessage`. The admin page accepts a message only if its origin
   is the expected preview origin and its source is the preview frame, and validates its shape with the
   shared schema. It never sends session data, tokens or admin information to the game.
-- The preview screen is the **only** admin route whose CSP allows a frame, and only from the game domain.
+- The two preview screens (a build's and, from P6-AD-03, a submission's) are the **only** admin routes whose
+  CSP allows a frame, and only from the game domain.
   The policy belongs to the document, so the preview must be a page the browser loaded in full: every link
   to it is a plain `<a>` (the row menu's `fullPageLoad`), and the screen reloads itself in full when it was
   reached by a client-side route change, for example Back after the breadcrumb (`useFullPageLoad`). Until
@@ -174,6 +179,10 @@ Uploaded games are executable content from strangers. Malware scanning helps but
   not: Chromium sends the game's origin, Firefox and WebKit `null` because the game's documents have no
   referrer). The browser already stops that call first: the game's own `connect-src` allows only its
   network allowlist, so the test switches the game's policy off to reach the API.
+- **Tested (P6-AD-09).** `apps/admin/tests/submissions.spec.ts` opens a submission's preview with a full
+  page load, checks that only that page's policy has the game hosts in `frame-src` (the review screen has
+  `'none'`), plays the scanned build from the API's private address with no cookie sent to the game host,
+  and finds no policy violation on the way; an unsafe archive gets no preview.
 
 ## 9. No unrestricted script injection through CMS or ad fields
 

@@ -34,7 +34,7 @@ permission again on the server.
 | `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); the featured switch and Feature / Unfeature in the games list (P3-AD-06, [AD-0012](./decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); SEO tab save (also allowed by `seo.manage`); Advertising tab save (also allowed by `ads.manage`, P5-AD-07) |
 | `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
 | `games.publish` | — | — | Publish, Schedule, Cancel schedule, Hide, Archive, the emergency Disable and Enable, "Hide game" in the reports inbox, bulk publish and hide |
-| `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds and submissions |
+| `games.preview` | — | `/games/[gameId]/builds/[buildId]/preview` | Preview button on builds (a submission's preview needs `submissions.review`, P6-AD-03) |
 | `builds.upload` | — | — | Upload ZIP or folder, Pause/Resume/Cancel, Retry a failed build or job, Stop processing (`POST …/cancel`), Set the start file (`PATCH` build). With `media.manage`, either one reads `GET /v1/admin/upload-limits` |
 | `builds.activate` | — | — | Activate a build (publish a version or roll back) |
 | `builds.delete` | — | — | Delete an inactive build |
@@ -42,8 +42,8 @@ permission again on the server.
 | `tags.manage` | Tags | `/tags` | Create, edit, merge, delete |
 | `collections.manage` | Collections | `/collections…` | Create, edit, order games, delete |
 | `media.manage` | Media | `/media` | Upload to the library, edit alt text, delete unused media |
-| `submissions.view` | Submissions, Developers | `/submissions…`, `/developers…` (P6-AD-11) | Read submissions, scan results, history; read developers and their internal notes |
-| `submissions.review` | — | — | Add notes, Request changes, Approve, Reject; edit a developer's internal notes (P6-AD-11) |
+| `submissions.view` | Submissions, Developers | `/submissions`, `/submissions/[submissionId]` (P6-AD-02, P6-AD-03), `/developers…` (P6-AD-11) | Read submissions, scan results, notes, history and emails sent; read developers and their internal notes |
+| `submissions.review` | — | `/submissions/[submissionId]/preview` (P6-AD-03) | Add notes, Request changes, Approve, Reject (P6-AD-04); download a clean file; open the private preview; Convert to draft game with `games.create` (P6-AD-05); edit a developer's internal notes (P6-AD-11) |
 | `pages.manage` | Pages | `/pages…` | Create, edit, publish, schedule, restore a revision, delete |
 | `blog.manage` | Blog | `/blog/…` | Posts, blog categories, blog tags, authors |
 | `faqs.manage` | FAQs | `/faqs` | FAQ groups and questions; game and category FAQ editors |
@@ -63,7 +63,11 @@ permission again on the server.
 Notes:
 
 - Some actions need **two** permissions (convert a submission needs `submissions.review` and `games.create`).
-  The button shows only when the user has both.
+  The button shows only when the user has both; with only the first, the Decision card says converting
+  needs the permission to create games (P6-AD-05).
+- The **Submission Reviewer** has `games.create` but not `games.edit` (decision 0028 section 9): the game
+  it converts opens read only, and its banner says "An editor with the permission to edit games finishes
+  and publishes it." The API refuses its edits (`403`), which `tests/submissions.spec.ts` checks.
 - The **sidebar counts** and the dashboard's "Waiting for you" card (P6-AD-08) come from
   `GET /v1/admin/inbox-counts`, open to every signed-in admin; it gives `null` for a list the admin may
   not open (`submissions.view`, `contact.manage`, `reports.manage`), and the panel asks for it only when

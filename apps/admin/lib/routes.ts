@@ -120,6 +120,11 @@ export const routes = {
   adReports: (): string => '/ads/reports',
   /** The developer submissions queue (P6-AD-02). */
   submissions: (): string => '/submissions',
+  /** One submission's review screen (P6-AD-03). */
+  submission: (submissionId: string): string => `/submissions/${encodeURIComponent(submissionId)}`,
+  /** A submission's private preview; reach it with a full page load (`isPreviewPath`). */
+  submissionPreview: (submissionId: string): string =>
+    `/submissions/${encodeURIComponent(submissionId)}/preview`,
   /** The developers who submitted games (P6-AD-11). */
   developers: (): string => '/developers',
   developer: (developerId: string): string => `/developers/${encodeURIComponent(developerId)}`,
@@ -141,12 +146,24 @@ export const routes = {
 };
 
 const BUILD_PREVIEW_PATH = /^\/games\/[^/]+\/builds\/[^/]+\/preview\/?$/;
+const SUBMISSION_PREVIEW_PATH = /^\/submissions\/[^/]+\/preview\/?$/;
 
-/**
- * Whether the address is a build's private preview: the only page whose Content Security Policy lets it
- * frame the game hosts (kyp/adminpanel/security.md section 8). The policy belongs to the document, so the
- * preview must be loaded in full, never reached by a client-side route change.
- */
+/** Whether the address is a game build's private preview (P2-AD-19), inside the game editor. */
 export function isBuildPreviewPath(pathname: string): boolean {
   return BUILD_PREVIEW_PATH.test(pathname);
+}
+
+/** Whether the address is a developer submission's private preview (P6-AD-03). */
+export function isSubmissionPreviewPath(pathname: string): boolean {
+  return SUBMISSION_PREVIEW_PATH.test(pathname);
+}
+
+/**
+ * Whether the address is a private preview, of a build or of a submission: the only pages whose Content
+ * Security Policy lets them frame the game hosts (kyp/adminpanel/security.md section 8, AD-0011, decision
+ * 0028 section 9). The policy belongs to the document, so a preview must be loaded in full, never reached
+ * by a client-side route change.
+ */
+export function isPreviewPath(pathname: string): boolean {
+  return isBuildPreviewPath(pathname) || isSubmissionPreviewPath(pathname);
 }

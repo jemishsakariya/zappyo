@@ -54,6 +54,9 @@ the start of a host.
 - The preview screen renders "Opening the preview…" on the server and for a moment after hydration.
 - The browser tests check the policy of the preview and of the build page, and that Back after the
   breadcrumb reloads the preview in full.
+- The submission preview (`/submissions/[submissionId]/preview`, P6-AD-03, decision 0028) follows the same
+  rule: `isPreviewPath` names both routes, the link to it is a plain `<a>`, and it shows "Opening the
+  preview…" until the page was loaded in full. `tests/submissions.spec.ts` checks both policies.
 
 ## When to revisit
 

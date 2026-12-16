@@ -118,6 +118,8 @@ export const AdminGameSchema = z.object({
   media: z.array(GameMediaItemSchema),
   developerName: z.string(),
   developerWebsite: z.string().nullable(),
+  /** The developer submission this game was made from (P6-AD-05), or `null`. */
+  sourceSubmissionId: IdSchema.nullable(),
   publisher: z.string(),
   language: z.string(),
   ageClassification: AgeClassificationSchema,
