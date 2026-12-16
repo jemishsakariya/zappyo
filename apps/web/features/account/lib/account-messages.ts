@@ -40,6 +40,10 @@ export function accountErrorMessage(
       return tooManyTriesMessage(error.retryAfterSeconds);
     case 'REGISTRATION_CLOSED':
       return 'New accounts are not open right now.';
+    case 'BOT_CHECK_FAILED':
+      return 'The security check did not pass. It runs again: wait for it, then try again.';
+    case 'BOT_CHECK_UNAVAILABLE':
+      return 'The security check could not be confirmed just now. Please try again in a moment.';
     default:
       return GENERIC_MESSAGE;
   }

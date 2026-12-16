@@ -16,6 +16,7 @@ import {
   setRegistrationOpen,
   uniqueEmail,
 } from '../support/account-state';
+import { fakeBotCheck } from '../support/bot-check-fake';
 import { withClient } from '../support/database';
 import { refreshGame } from '../support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';
@@ -62,6 +63,8 @@ test.afterAll(async ({ request }) => {
 test('a visitor creates an account, logs in and sees it in the header', async ({ page }) => {
   const email = uniqueEmail('new');
   createdEmails.push(email);
+  // The sign-up form needs the bot check (decision 0029); the fake gives the token the test API accepts.
+  await fakeBotCheck(page, 'pass');
 
   await page.goto('/');
   await page.getByRole('banner').getByRole('link', { name: 'Log in' }).click();

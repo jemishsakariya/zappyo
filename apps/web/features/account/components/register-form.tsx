@@ -12,6 +12,7 @@ import { useForm } from 'react-hook-form';
 
 import { Button, Field, Input } from '@zappyo/ui';
 
+import { BotCheck, useBotCheck } from '@/features/bot-check';
 import { routes } from '@/lib/routes';
 import { register as registerAccount } from '@/services/player-auth.service';
 
@@ -19,29 +20,41 @@ import { accountErrorMessage } from '../lib/account-messages';
 import { fieldError, inputErrorProps } from '../lib/field-props';
 import { FormAlert } from './form-alert';
 
+const RegisterFormSchema = PlayerRegisterBodySchema.omit({ botCheckToken: true });
+type RegisterFormValues = Omit<PlayerRegisterBody, 'botCheckToken'>;
+
+export const BOT_CHECK_PENDING_MESSAGE = 'Wait for the security check to finish, then try again.';
+
 /**
  * `/register`. The API answers every email with the same message (an email already in use gets a note in
  * its inbox, not an error here), and registering does not log in: the player confirms the email, then logs
- * in (BE-0020).
+ * in (BE-0020). The bot check (decision 0029) must pass before the form is sent; a token is good once, so
+ * a refused send runs the check again.
  */
-export function RegisterForm(): JSX.Element {
+export function RegisterForm({ botCheckSiteKey }: { botCheckSiteKey: string }): JSX.Element {
+  const check = useBotCheck(botCheckSiteKey);
   const [failure, setFailure] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<PlayerRegisterBody>({
-    resolver: zodResolver(PlayerRegisterBodySchema),
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(RegisterFormSchema),
     defaultValues: { displayName: '', email: '', password: '' },
   });
 
   const submit = handleSubmit(async (values) => {
     setFailure(null);
+    if (check.token === null) {
+      setFailure(BOT_CHECK_PENDING_MESSAGE);
+      return;
+    }
     try {
-      setDone(await registerAccount(values));
+      setDone(await registerAccount({ ...values, botCheckToken: check.token }));
     } catch (error) {
       setFailure(accountErrorMessage(error));
+      check.reset();
     }
   });
 
@@ -90,6 +103,7 @@ export function RegisterForm(): JSX.Element {
           {...register('password')}
         />
       </Field>
+      <BotCheck check={check} />
       <Button type="submit" variant="accent" size="lg" disabled={isSubmitting} className="mt-2">
         {isSubmitting ? 'Creating your account…' : 'Create account'}
       </Button>

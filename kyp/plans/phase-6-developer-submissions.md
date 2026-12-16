@@ -109,6 +109,13 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     integration `src/modules/player-auth/player-auth.routes.integration.test.ts` (missing and wrong token
     `403`, nothing created; the dummy token passes; the existing `register` rate-limit test) and
     `account.integration.test.ts`.
+  - **Built, register form (2026-12-16):** `/register` renders the widget (`features/bot-check`, FE-0030) and
+    sends `botCheckToken`; it waits for the check, maps `BOT_CHECK_FAILED`/`BOT_CHECK_UNAVAILABLE` to plain
+    messages and runs the check again after any refused send. The contact, report and submission forms add
+    it with their own steps (P6-FE-02, P6-FE-07, P6-FE-08).
+  - **Tests (passed, 2026-12-16), register form:** `features/account/components/register-form.test.tsx`
+    (sends the token, waits for the check, a refused token resets it) and the "Accounts Chromium" Playwright
+    project (14 passed; the sign-up test runs with `fakeBotCheck`).
 
 - [ ] **P6-PL-04 — End-to-end scenarios for submissions**
   - **Do:** Write Playwright scenario 16 (a developer fills in the form, uploads a real build, receives the
@@ -175,3 +182,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-PL-03, API side: Turnstile verifier with test mode in `apps/api/src/common/bot-check/`, the check on player registration; the website widget and CSP remain. |
 | 2026-12-16 | P6-BE-01 done: the Phase 6 tables and contracts; `SUBMISSION_STATUSES` gains `AWAITING_FILES` and `EXPIRED` (the admin badges and the glossary follow). |
 | 2026-12-16 | P6-BE-02 done: the idempotency helper; a public form turns on the bot check and idempotency with one config line each. |
+| 2026-12-16 | P6-PL-03: the register form sends the bot-check token; the step stays open until the contact, report and submission forms have it. |

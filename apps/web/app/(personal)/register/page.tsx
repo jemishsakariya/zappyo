@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { AccountCard, RegisterForm } from '@/features/account';
 import { requireAccountsOpen } from '@/lib/accounts';
+import { getConfig } from '@/lib/config';
 import { unindexedPageMetadata } from '@/features/seo';
 import { routes } from '@/lib/routes';
 
@@ -25,7 +26,7 @@ export default async function RegisterPage(): Promise<JSX.Element> {
       title="Create an account"
       intro="Free. Save your favorite games and pick up where you left off on any device."
     >
-      <RegisterForm />
+      <RegisterForm botCheckSiteKey={getConfig().botCheckSiteKey} />
     </AccountCard>
   );
 }
