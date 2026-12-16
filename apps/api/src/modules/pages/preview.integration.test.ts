@@ -175,7 +175,11 @@ describe('reading a draft with the token', () => {
       Buffer.from(payload, 'base64url').toString().replace(page.id, other.id),
     ).toString('base64url');
     expect((await preview(other.id, `${changed}.${signature}`)).statusCode).toBe(403);
-    expect((await preview(page.id, `${payload}.x${signature.slice(1)}`)).statusCode).toBe(403);
+    // Swap the signature's first character for a different one (never the same, which would still match).
+    const swapped = signature.startsWith('x') ? 'y' : 'x';
+    expect((await preview(page.id, `${payload}.${swapped}${signature.slice(1)}`)).statusCode).toBe(
+      403,
+    );
     expect((await preview(page.id, 'not-a-token')).statusCode).toBe(403);
     const noToken = await testApp.app.inject({
       method: 'GET',
