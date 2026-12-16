@@ -144,7 +144,7 @@ the database. Details: [auth-and-permissions.md](./auth-and-permissions.md).
 | `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `external_check_failures` (P6-BE-01), `primary_category_id`, `developer_id`, `source_submission_id` (P6-BE-01), `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `is_indexable` (P4-BE-01), `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_keywords`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; GIN on `search_vector` (`games_search_vector_idx`) and trigram GIN on `title` (`games_title_trgm_idx`), both from P3-BE-01; index `developer_id`, FK `developer_id → developers` (`RESTRICT`), unique `source_submission_id`, FK `source_submission_id → game_submissions` (`SET NULL`) (P6-BE-01) |
 | `game_builds` | `game_id`, `version_number`, `status`, `processing_stage`, `progress_percent`, `upload_session_id`, `storage_prefix`, `entry_point`, `detected_game_type`, `game_type_override`, `detection_details` (jsonb), `file_count`, `total_size_bytes`, `checksum_sha256`, `scan_result` (jsonb), `error_code`, `error_message`, `processing_log` (jsonb), `is_cancel_requested`, `version_note`, `uploaded_by_admin_id`, `processed_at`, `activated_at`, `files_deleted_at` | Unique `(game_id, version_number)`; index `(game_id, created_at DESC)`; index `status` |
 | `game_runtime_configs` | `game_id`, `aspect_ratio`, `orientation` (`ANY`, `LANDSCAPE`, `PORTRAIT`), `is_fullscreen_allowed`, `is_desktop_only`, `loading_timeout_seconds`, `iframe_permissions` (text[]), `sandbox_flags` (text[]), `is_cross_origin_isolated`, `network_allowlist` (text[]), `extra_headers` (jsonb), `runtime_parameters` (jsonb), `sdk_capabilities` (text[]), `min_memory_mb` | Unique `game_id`; cascade on game delete |
-| `upload_sessions` | `purpose` (`GAME_BUILD`, `MEDIA`, `SUBMISSION_FILE`), `kind` (`ZIP`, `FOLDER`, `SINGLE_FILE`), `status` (`OPEN`, `COMPLETED`, `ABORTED`, `EXPIRED`), `game_id`, `submission_id`, `storage_key`, `multipart_upload_id`, `file_name`, `declared_size_bytes`, `declared_checksum_sha256`, `manifest` (jsonb, folder uploads), `created_by_admin_id`, `expires_at`, `completed_at` | Index `(status, expires_at)`; index `game_id`; index `submission_id`, FK `submission_id → game_submissions` (`CASCADE`); exactly one of `created_by_admin_id` and `submission_id` is set (`upload_sessions_one_owner_check`, P6-BE-01) |
+| `upload_sessions` | `purpose` (`GAME_BUILD`, `MEDIA`, `SUBMISSION_FILE`), `kind` (`ZIP`, `FOLDER`, `SINGLE_FILE`), `status` (`OPEN`, `COMPLETED`, `ABORTED`, `EXPIRED`), `game_id`, `submission_id`, `storage_key`, `multipart_upload_id`, `file_name`, `declared_size_bytes`, `declared_checksum_sha256`, `manifest` (jsonb, folder uploads), `created_by_admin_id`, `submission_file_role` (a submission upload's role, P6-BE-05), `expires_at`, `completed_at` | Index `(status, expires_at)`; index `game_id`; index `submission_id`, FK `submission_id → game_submissions` (`CASCADE`); exactly one of `created_by_admin_id` and `submission_id` is set (`upload_sessions_one_owner_check`, P6-BE-01); `submission_file_role` is set exactly when `submission_id` is (`upload_sessions_submission_role_check`, P6-BE-05) |
 | `game_media` | `game_id`, `media_asset_id`, `role` (`ICON`, `THUMBNAIL`, `FEATURED`, `BANNER`, `SCREENSHOT`, `PREVIEW_VIDEO`, `SOCIAL`), `sort_order` | Unique `(game_id, role)` for single-image roles; index `(game_id, role, sort_order)`; index `media_asset_id` |
 | `game_categories` | `game_id`, `category_id` | Composite PK; index `(category_id, game_id)` |
 | `game_tags` | `game_id`, `tag_id` | Composite PK; index `(tag_id, game_id)` |
@@ -254,6 +254,24 @@ As built in P6-BE-01 (decision 0028 section 2, [BE-0026](./decisions/BE-0026-pha
   upload sessions). A developer with submissions or games cannot be deleted (`RESTRICT`); admin links are
   `RESTRICT`, as everywhere.
 - The tests are in `packages/database/src/submissions-schema.integration.test.ts`.
+
+As used from P6-BE-03 to P6-BE-16 ([BE-0029](./decisions/BE-0029-submission-flow-details.md)):
+
+- **Upload role.** Migration `20261216200000_add_submission_upload_role` adds
+  `upload_sessions.submission_file_role` with its check, so completing a submission upload knows which
+  `submission_files` row to create.
+- **Status moves.** Every move is `UPDATE … WHERE id = … AND status = <expected>` plus one
+  `submission_status_history` row in the same transaction; `email_kind` names the email it queued
+  (`submission-received`, `submission-changes-requested`, `submission-approved`, `submission-rejected`), empty
+  for a system move that emails only staff. `expires_at` is set on create and on a change request, cleared on
+  entering `SCANNING`.
+- **Scan results.** `submission_files.scan_result` holds `SubmissionFileScanResultSchema` (problem, checks,
+  detection, file count and size, the preview's runtime config, the stage log). `preview_build_id` is a UUID
+  v7 made by the worker; `preview_key` is given on entering `SCANNING`.
+- **Deleting files** sets `files_deleted_at` on the submission's files and deletes its `upload_sessions`
+  rows; the submission, file rows, reviews and history stay.
+- **Conversion** sets `games.source_submission_id` and `games.developer_id`, `game_submissions.converted_game_id`,
+  and links the ZIP's upload session to the new game's first build.
 
 The model keeps `developers` separate from `player_users` and `admin_users`, so a developer dashboard and
 revenue sharing can be added later without reshaping these tables.
@@ -396,12 +414,12 @@ All periods are settings, with these defaults.
 | Daily statistics tables | Kept | — |
 | Expired or revoked sessions | 30 days after expiry | Delete |
 | Used or expired tokens | 7 days after expiry | Delete |
-| Open upload sessions that were never completed | `uploads.sessionLifetimeHours` (24 hours) | Abort the multipart upload, delete files, mark `EXPIRED` (`cleanup-upload-sessions`, hourly) |
+| Open upload sessions that were never completed | `uploads.sessionLifetimeHours` (24 hours) | Abort the multipart upload, delete files, mark `EXPIRED` (`cleanup-upload-sessions`, hourly). A completed submission upload without a build is left for the submission's own expiry and retention (P6-BE-05) |
 | Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
 | Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
 | Soft-deleted rows | 30 days | Hard delete (games also delete their builds' files). An admin can delete a game in the bin forever sooner (P2-BE-29): the row goes with its builds, links and uploads by `ON DELETE CASCADE`, and `delete-game-files` removes the files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)) |
-| Rejected submissions and their files | `submissions.rejectedRetentionDays` (90 days) | Delete files, keep a minimal record (P6-BE-16) |
-| Submissions not verified and finished in time | `submissions.unverifiedExpiryHours` (72 hours); after a change request, `submissions.changesRequestedExpiryDays` (30 days) | Mark `EXPIRED` and delete the files at once (decision 0028 section 1) |
+| Rejected submissions and their files | `submissions.rejectedRetentionDays` (90 days) after the `REJECTED` history row | Delete the files (quarantine uploads, `submissions/{id}/` in quarantine and games) and the upload session rows; keep the submission, file rows, reviews and history as the minimal record (`purge-submission-files`, daily, P6-BE-16). Converted submissions are never touched |
+| Submissions not verified and finished in time | `submissions.unverifiedExpiryHours` (72 hours); after a change request, `submissions.changesRequestedExpiryDays` (30 days) | Mark `EXPIRED` with a history row and delete the files at once (`expire-submissions`, hourly); `purge-submission-files` deletes anything an expired submission still has (decision 0028 section 1, P6-BE-04) |
 | Submission status history, reviews and inbox events | With their submission, message or report | Deleted by `ON DELETE CASCADE`; never updated (trigger) |
 | Contact messages and game reports | 2 years | Delete |
 | Audit logs | Kept (at least 2 years) | — |

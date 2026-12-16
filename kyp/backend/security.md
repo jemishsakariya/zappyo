@@ -89,11 +89,11 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `analytics-ingest` | `POST /v1/analytics/events` | 120 / minute | Visitor and IP |
 | `contact` | `POST /v1/contact` | 5 / hour | IP |
 | `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
-| `submission-create` | `POST /v1/submissions` | 3 / day | IP and email |
-| `submission-upload` | Submission upload routes | 30 / hour | Submission token |
+| `submission-create` | `POST /v1/submissions` | 3 / day | IP. Beside it, one email may send `submissions.maxPerEmailPerDay` submissions in 24 hours, counted in Postgres (`429 SUBMISSION_LIMIT_REACHED`, P6-BE-03) |
+| `submission-upload` | Every `/v1/submissions/{submissionId}/…` upload route, file removal and `uploads-finished` (P6-BE-05) | 30 / hour | IP; the upload token is checked on every call |
 | `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
-| `email-resend` | `POST /v1/auth/verify-email/resend` | 3 / hour | IP and player |
-| `submission-status` | `POST /v1/submissions/status` and `…/status/upload-token` (P6-BE-07) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
+| `email-resend` | `POST /v1/auth/verify-email/resend`; `POST /v1/submissions/resend-verification` (P6-BE-04) | 3 / hour | IP |
+| `submission-status` | `POST /v1/submissions/status`, `…/status/upload-token` (P6-BE-07) and `POST /v1/submissions/verify-email` (P6-BE-04) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
 
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
 
@@ -159,8 +159,10 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 | Quarantine | Uploads land only in `zappyo-quarantine`. Nothing there is ever served to a browser. |
 | Types | Media uploads are verified by content (real image decoding with sharp), not by extension or declared type. SVG is refused for uploads at launch. |
 | Processing | All checks in [game-pipeline.md](./game-pipeline.md). Uploaded code is never executed on our servers. |
-| Preview | Draft builds are reachable only with a signed, short-lived preview token on the preview host. |
-| Downloads for review | An admin can get a short-lived signed download URL for a quarantined file; the action is audit-logged. |
+| Submission tokens | `UPLOAD` (24 hours), `EMAIL_VERIFY` (24 hours, single use) and `STATUS` (180 days) are 256 random bits; only their SHA-256 is stored, they travel in a body or the `x-submission-token` header (never a query string, so never in access logs), and they are never logged. A wrong upload token is `403` whichever part was wrong ([BE-0029](./decisions/BE-0029-submission-flow-details.md)). |
+| Submitted files | Every role (game ZIP, icon, screenshots) stays in quarantine. A ZIP is checked by the full build pipeline and ClamAV; an image is scanned by ClamAV and decoded with sharp, and the admin panel sees only the re-encoded WebP copy (`…/files/{fileId}/image`, `private, no-store`, `nosniff`). Malware or an unsafe archive rejects the submission. Tested with every `evil-*` fixture and the EICAR file, generated at run time and never committed. |
+| Preview | Draft builds and submission preview builds are reachable only with a signed, short-lived preview token on the preview host. The proxy serves a preview only from the folder the preview check names, and only if it is `games/{the host's key}/builds/{the URL's build}` or `submissions/{uuid}/builds/{the URL's build}`; a game host can never name `submissions/` or `uploads/` (proxy integration tests, P6-BE-09). |
+| Downloads for review | An admin with `submissions.review` can get a five-minute signed download URL (`Content-Disposition: attachment`) for a **clean** quarantined file; the action is audit-logged (`submissions.file_downloaded`). The admin panel never receives a storage key. |
 
 ## 5. Secrets and encryption
 
@@ -224,10 +226,16 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
   `/internal/external-url-checks`, P2-BE-22,
   [BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)) send it; all three
   services refuse to start without it.
+- The worker's submission calls (`POST /internal/submissions/{id}/scan-finished` and
+  `/internal/submissions/requeue-stuck-scans`, P6-BE-06) use the same secret. The preview check's
+  `X-Zappyo-Preview-Prefix` answer is never trusted as is: the proxy accepts only the two shapes above.
 - Preview tokens are signed with a key derived from `ENCRYPTION_KEY` for that use only (`deriveSecret` in
   `common/crypto/`, label `zappyo-build-preview-token`). Rotating `ENCRYPTION_KEY` ends every open preview,
   which is harmless because they last 15 minutes. A token names one game key, one build and one admin. It is
-  refused once that admin is deactivated or deleted, or the build stops being `READY`.
+  refused once that admin is deactivated or deleted, or the build stops being `READY`. A token of kind
+  `submission` (P6-BE-09) names a submission's preview key, its preview build and the admin; it is refused
+  once the file is no longer clean and `READY`, its files are deleted, or the submission is rejected,
+  expired or converted.
 - Swagger UI is on in development and staging. In production it is off, or behind admin login.
 
 ## 8. Audit logging
@@ -264,7 +272,7 @@ external URL recheck writes `games.external_check_changed` with no admin when a 
 | Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
 | Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
 | Money and risk | Built (P5-BE-12): `ads.switched_off` and `ads.switched_on` (with the reason), `ads.settings_updated`, `ads.consent_updated`, `ads.txt_updated`, `ads.provider_updated` (public values before and after; secrets only as names under `encryptedFields.set` and `.cleared`), `ads.provider_checked`, `ads.placement_*`, `ads.unit_*`, `ads.campaign_*` (`created`, `updated`, `deleted`), `games.ads_updated` |
-| Submissions | Every review decision and conversion; built (P6-BE-12): `developers.updated` (`details.changedFields`, the names only: the notes and names are personal data) |
+| Submissions | Built (P6-BE-08 to P6-BE-11): `submissions.changes_requested`, `submissions.approved`, `submissions.rejected`, `submissions.converted`, `submissions.preview_issued`, `submissions.file_downloaded` (never a token or signed URL); built (P6-BE-12): `developers.updated` (`details.changedFields`, the names only: the notes and names are personal data) |
 | Inboxes | Not in the audit log: each contact message and game report keeps its own append-only events table (status, priority, resolution and notes, with the admin), [BE-0028](decisions/BE-0028-inbox-events-and-links.md) |
 | Settings | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content) |
 | Sensitive reads | Signed download of a quarantined file |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | In progress: every step built and tested locally (2026-12-16); waiting for a green CI run |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 5 done (Phase 2 pipeline is the hard requirement); platform steps P6-PL-01 to P6-PL-03 in [../../plans/phase-6-developer-submissions.md](../../plans/phase-6-developer-submissions.md) (plan review, local mail catcher, bot protection) |
 | **Last updated** | 2026-12-16 |
@@ -111,7 +111,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Submission (public side)
 
-- [ ] **P6-BE-03 — Submission settings and creation**
+- [x] **P6-BE-03 — Submission settings and creation**
   - **Do:** The `submissions` settings group (open or closed, allowed game types, size limits, terms
     version). `GET /v1/submissions/config`. `POST /v1/submissions` with every field in spec section 12,
     required rights confirmation and terms agreement (version stored), bot check, rate limit, idempotency.
@@ -124,8 +124,22 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** integration — closed submissions refused with a clear code; missing rights confirmation or
     terms refused; disallowed game type refused; duplicate flagged, not blocked; rate limit; neither ZIP nor
     external URL given is refused.
+  - **Built (2026-12-16):** `apps/api/src/modules/submissions/` (`submissions.service.ts`, `submission-flow.ts`,
+    `submissions.repository.ts`, `submission-tokens.ts`, `submissions.rules.ts`, `submissions.routes.ts`).
+    `GET /v1/submissions/config`; `POST /v1/submissions` (`submission-create`, `botCheck`, `idempotency`):
+    `403 SUBMISSIONS_CLOSED` with `details.reason` when switched off or the `developer-terms` page is not
+    published, terms version `developer-terms@r<n>` (`409 TERMS_CHANGED`), `422 GAME_TYPE_NOT_ALLOWED`,
+    `429 SUBMISSION_LIMIT_REACHED` per email per day counted in Postgres, the developer found or created by
+    email, a likely duplicate linked (`duplicate_of_submission_id`), `PENDING_EMAIL_VERIFICATION` with
+    `expires_at`, an `UPLOAD` token (hash stored only). Choices beyond 0028 in
+    [BE-0029](../decisions/BE-0029-submission-flow-details.md).
+  - **Tests (passed, 2026-12-16):** integration — `apps/api/src/modules/submissions/submissions.routes.integration.test.ts` (BE-03 part: config; create with one developer and one
+    verify email; the `Idempotency-Key` replay; closed when switched off and when the terms page is
+    unpublished; missing rights or terms `400`, a stale version `409 TERMS_CHANGED`; a disallowed type `422`;
+    an external game without its address `400`; a duplicate flagged and still created; the per-email daily
+    limit `429`; the `submission-create` bucket). Unit — `submissions.rules.test.ts` (14).
 
-- [ ] **P6-BE-04 — Email verification**
+- [x] **P6-BE-04 — Email verification**
   - **Do:** Send the verification email on creation; `POST /v1/submissions/verify-email`; resend with its
     own rate limit. On success mark the developer's email verified and move the submission forward (to
     `SCANNING` if files are complete, else it waits for uploads). Unverified submissions expire after a set
@@ -136,8 +150,21 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** nothing reaches the review queue without a verified email.
   - **Tests:** integration — token single-use and expiring; resend limit; wrong token; expiry job removes
     stale submissions and their files; email sent once per `dedupeKey`.
+  - **Built (2026-12-16):** `submission-verify-email` queued after the commit (`sendAfterCommit`, dedupe key per
+    token); `POST /v1/submissions/verify-email` (single use; `AWAITING_FILES`, or `SCANNING` when the files are
+    finished and complete; `400 INVALID_TOKEN`); `POST /v1/submissions/resend-verification` (`email-resend`,
+    bot check; `{ token }` used or expired, or `{ submissionId, uploadToken }`; `202`). Worker job
+    `expire-submissions` (hourly at :20): `PENDING_EMAIL_VERIFICATION`/`AWAITING_FILES` past
+    `unverifiedExpiryHours` and `CHANGES_REQUESTED` past `changesRequestedExpiryDays` move to `EXPIRED` with a
+    history row, and their files are deleted at once (`maintenance/submission-files.ts`).
+  - **Tests (passed, 2026-12-16):** integration — `apps/api/src/modules/submissions/submissions.routes.integration.test.ts` (the link is single use; a made-up link `400`; an expired
+    link refused and a fresh one resent; resend by upload token, a wrong one `403`; the `email-resend` limit
+    `429`); worker `maintenance/submission-files.integration.test.ts` (`expire-submissions`: both stages expire
+    with history and their files gone from both buckets; not-due and other statuses left alone; a second run
+    changes nothing). Mail catcher — worker `email/mailpit.integration.test.ts` (the verify email arrives once
+    for two jobs with one dedupe key, the developer's text escaped).
 
-- [ ] **P6-BE-05 — Submission uploads**
+- [x] **P6-BE-05 — Submission uploads**
   - **Do:** Upload sessions with purpose `SUBMISSION_FILE` authorised by the submission upload token: game
     ZIP, icon, screenshots. Same limits and checks as admin uploads, with the submission size limits. Files
     go only to quarantine.
@@ -147,8 +174,22 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a developer's browser can upload large files in parts without any admin session.
   - **Tests:** integration — token for another submission refused; expired token refused; over-size refused
     before signing; file count per role limited; uploads refused after the submission left the upload stage.
+  - **Built (2026-12-16):** `submission-uploads.service.ts`: the Phase 2 upload sessions with the submission
+    as owner (migration `20261216200000_add_submission_upload_role`: `upload_sessions.submission_file_role`
+    and its check), authorised by the `UPLOAD` token in `x-submission-token`; open, `GET` (resume),
+    `DELETE` (abort), parts, complete, `DELETE …/files/{fileId}` and `POST …/uploads-finished`; all roles to
+    quarantine; sizes from the `submissions` group checked before signing (`413`), screenshots limited
+    (`422 SUBMISSION_FILE_LIMIT`), no ZIP for an external game, `409 INVALID_STATE_TRANSITION` outside the upload
+    statuses; a new ZIP or icon replaces the old. `cleanup-upload-sessions` keeps a completed submission upload
+    without a build.
+  - **Tests (passed, 2026-12-16):** integration — `apps/api/src/modules/submissions/submissions.routes.integration.test.ts` (a ZIP and an icon uploaded in parts, resumed, finished,
+    `SCANNING` with two scan jobs once verified; another submission's token and an expired token `403`; an
+    over-size file `413` with no session made, the screenshot limit `422`; a ZIP for an external game `422`;
+    uploads after the stage `409`; the icon replaced and a removed file deleted); worker
+    `build-housekeeping.integration.test.ts` (a completed submission upload is kept); database
+    `submissions-schema.integration.test.ts` (9: the role check with the owner check).
 
-- [ ] **P6-BE-06 — Scanning submitted files**
+- [x] **P6-BE-06 — Scanning submitted files**
   - **Do:** `scan-submission-file` job: archive checks, ClamAV, safe extraction into a private preview build
     using the Phase 2 stages (stored under a submission-only prefix, never on a published game). Save scan
     results per file. When all files are scanned move the submission to `PENDING_REVIEW`, or auto-reject on
@@ -159,8 +200,25 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** every submission in the review queue has a scan result and, when safe, a previewable build.
   - **Tests:** integration — clean ZIP ends `PENDING_REVIEW` with a preview build; each `evil-*` fixture is
     flagged and never previewable; EICAR is rejected; job twice is a no-op; images verified as real images.
+  - **Built (2026-12-16):** `apps/worker/src/game-processing/scan-submission-file.job.ts`: a game ZIP runs the
+    Phase 2 stages (`STORE` now takes `keyOf`) into `submissions/{submissionId}/builds/{previewBuildId}/` (a
+    UUID v7, `common/new-id.ts`); an image is scanned by ClamAV and decoded by
+    `media-processing/submission-image.ts` (PNG, JPEG, WebP; WebP copy in quarantine). Per-file results in
+    `scan_result` (`SubmissionFileScanResultSchema`), then `POST /internal/submissions/{id}/scan-finished`, where
+    the API moves the submission to `PENDING_REVIEW` (`staff-new-submission`) or `REJECTED`
+    (`staff-submission-auto-rejected`, no developer email). Idempotent; `requeue-stuck-submission-scans` every
+    5 minutes.
+  - **Tests (passed, 2026-12-16):** worker integration — `scan-submission-file.integration.test.ts` (38: a clean
+    ZIP `CLEAN` with a `READY` preview build of v7 id under `submissions/` only; a second run changes nothing;
+    each `evil-*` fixture as `FIXTURES` expects and never previewable; EICAR in a ZIP and as an image `UNSAFE`,
+    generated at run time; a real image decoded with its true type and size and a WebP copy; a non-image, and
+    an SVG declared as PNG, `UNSAFE`; a submission not scanning left alone; a missing upload `FAILED`);
+    `submission-files.integration.test.ts` (the requeue sweep). Unit — `submission-image.test.ts` (4),
+    `new-id.test.ts` (2), `jobs.test.ts`. API — `submissions.admin.integration.test.ts` (scan-finished: clean to `PENDING_REVIEW` with one staff
+    email, repeated without a second; unsafe to `REJECTED` with staff only; waits while a file scans; `403`
+    without the secret).
 
-- [ ] **P6-BE-07 — Status lookup for developers**
+- [x] **P6-BE-07 — Status lookup for developers**
   - **Do:** `GET /v1/submissions/status` with the status token from the email. Returns the public status and
     any change request message. No internal notes.
   - **Where:** `apps/api/src/modules/submissions/status.*`.
@@ -168,10 +226,16 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Depends on:** P6-BE-04.
   - **Done when:** a developer can see where their submission stands from the emailed link.
   - **Tests:** integration — valid token shows status; internal notes never included; bad token `404`.
+  - **Built (2026-12-16):** `POST /v1/submissions/status` (`{ token }`, `submission-status`) →
+    `PublicSubmissionStatusSchema` without notes or scan details; `POST /v1/submissions/status/upload-token`
+    (a fresh `UPLOAD` token only while `CHANGES_REQUESTED`, else `409`). A bad or expired token `404`.
+  - **Tests (passed, 2026-12-16):** integration — `apps/api/src/modules/submissions/submissions.routes.integration.test.ts` (the status with a valid token, an internal note never
+    shown, a bad token `404`, the upload token `409` then `200` after a change request); `submissions.admin.integration.test.ts` (the re-upload uses
+    the status token from the change request email).
 
 ### Review (admin side)
 
-- [ ] **P6-BE-08 — Submission list, detail and notes**
+- [x] **P6-BE-08 — Submission list, detail and notes**
   - **Do:** List with filters; detail with developer, files, scan results, review entries and status
     history; add internal notes; signed download of a quarantined file (audit-logged).
   - **Where:** `apps/api/src/modules/submissions/submissions.admin-routes.ts`.
@@ -182,8 +246,18 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a reviewer has everything needed to decide on one screen.
   - **Tests:** integration — `submissions.view` reads, `submissions.review` writes; filters; download URL is
     short-lived and logged.
+  - **Built (2026-12-16):** `submissions.admin-routes.ts` and `submission-review.service.ts`: the list (status,
+    game type, developer, `q`, `from`/`to`, scan summary), the detail (no storage key, preview key or token),
+    notes, `…/files/{fileId}/image` (the WebP copy, `private, no-store`, `nosniff`), `…/files/{fileId}/download`
+    (a five-minute signed URL as an attachment, clean files only, audit `submissions.file_downloaded`) and
+    `…/email-preview` (rendered by `@zappyo/email-templates`).
+  - **Tests (passed, 2026-12-16):** integration — `submissions.admin.integration.test.ts` (`submissions.view` reads and filters by `q`, status, type,
+    developer, email and date, and the body holds no `uploads/` or `submissions/` key nor the preview key;
+    `submissions.view` cannot write and other admins cannot read; a note; the WebP image and `404` for a ZIP;
+    the download URL with `X-Amz-Expires=300`, attachment, the real bytes and an audit row; an unsafe file
+    `422`; the email preview escaped).
 
-- [ ] **P6-BE-09 — Isolated preview of a submission**
+- [x] **P6-BE-09 — Isolated preview of a submission**
   - **Do:** `POST …/preview-token` for the submission's preview build, using the same preview host, token
     and checks as game builds. No admin cookie reaches the game domain.
   - **Where:** `apps/api/src/modules/submissions/preview.*`, reuse `modules/game-builds/preview.*`.
@@ -192,8 +266,22 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a reviewer can play the submitted game safely before any game record exists.
   - **Tests:** integration — token works only for that submission's build; a flagged or rejected file has no
     preview; expired token refused.
+  - **Built (2026-12-16):** `submissions.preview_key` given on entering `SCANNING` (game keys avoid it); preview
+    tokens of kind `submission` (`game-builds/preview-token.ts`); the preview check answers
+    `X-Zappyo-Preview-Prefix` for both kinds; `POST /v1/admin/submissions/{id}/preview-token` (audit
+    `submissions.preview_issued`). Proxy template: `auth_request_set $preview_prefix` and a `map` that accepts
+    only `games/{host key}/builds/{URL build}` or `submissions/{uuid}/builds/{URL build}`, else a folder that
+    does not exist (`404`).
+  - **Tests (passed, 2026-12-16):** integration — `submissions.admin.integration.test.ts` (`204` with the `submissions/…` prefix and the admin frame
+    policy; another build or another submission's host `403`; the game-origin check refuses the preview key;
+    an unsafe file `409`, a rejected submission and a file flagged later `403`; an expired token `403` with a
+    manual clock); `origin-check.routes.integration.test.ts` (25: the game prefix on a game preview, none on a
+    game page); unit `preview-token.test.ts` (8). Proxy — `infrastructure/proxy` `pnpm test:integration`
+    (65 in 2 files: a submission preview served from the named folder only for its build and host; no prefix, another
+    game's or build's prefix and a climbing prefix `404`; game hosts cannot name a submission build; the media
+    host serves neither `submissions/` nor `uploads/`).
 
-- [ ] **P6-BE-10 — Review decisions**
+- [x] **P6-BE-10 — Review decisions**
   - **Do:** Request changes, approve, reject (reason required) as transactional state changes with the
     transition table, status history rows, audit entries and a developer email each. After "changes
     requested" the developer can upload again with a fresh token and the submission returns to scanning.
@@ -204,8 +292,19 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** unit — the transition table, allowed and refused moves. Integration — each decision writes
     history, audit and one email; reject without a reason refused; two reviewers deciding at once, one wins;
     approving creates no game and changes no game status.
+  - **Built (2026-12-16):** request changes, approve and reject in one transaction each (`UPDATE … WHERE status =
+    <read>`, history with `email_kind`, a review row, an audit entry, one email after the commit);
+    `409 SUBMISSION_STATUS_CHANGED` for a move the table refuses or a lost race. A change request sets
+    `expires_at` and clears `files_finished_at`; new files and `uploads-finished` return to `SCANNING`.
+  - **Tests (passed, 2026-12-16):** unit — validation `submission-transitions.test.ts` (6: the table, allowed and
+    refused moves). Integration — `submissions.admin.integration.test.ts` (each decision: one history row with its `email_kind`, one review, one
+    audit entry, one email with its dedupe key; reject without a reason and an empty change request `400`; a
+    decision from `SCANNING` `409`; two reviewers at once, one `200` and one `409`, one row and one email;
+    approving leaves every game and its status unchanged and queues nothing: **approval never publishes**;
+    the re-upload with a new upload token returns to `SCANNING` and scans only the new ZIP). Mail catcher —
+    `mailpit.integration.test.ts` (the rejection reason escaped).
 
-- [ ] **P6-BE-11 — Convert to a draft game**
+- [x] **P6-BE-11 — Convert to a draft game**
   - **Do:** `POST …/convert` for an `APPROVED` submission: create a `DRAFT` game filled from the submission,
     link the developer, copy the checked files into a first build through the normal pipeline, register icon
     and screenshots as media, set status `CONVERTED_TO_DRAFT`. Needs `submissions.review` and `games.create`.
@@ -216,6 +315,16 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** the new game appears in the admin games table as a draft with a build being processed.
   - **Tests:** integration — conversion creates exactly one draft game; second call refused; not-approved
     submission refused; the game is not public; the publish rules of Phase 2 still apply to it.
+  - **Built (2026-12-16):** `POST /v1/admin/submissions/{id}/convert` (`submissions.review` + `games.create`):
+    one transaction creates the `DRAFT` game (`games.drafts.ts`: developer, names, `source_submission_id`,
+    `isAdsEnabled` from the SDK details, the preview's runtime config with `LIFECYCLE` only), a `QUEUED` build
+    from the quarantined ZIP upload, a media asset per checked image, and `CONVERTED_TO_DRAFT`; after the
+    commit the images are copied to media processing, `process-build` and `process-image` are queued and the
+    preview files are deleted. Audit `submissions.converted`.
+  - **Tests (passed, 2026-12-16):** integration — `submissions.admin.integration.test.ts` (without `games.create` `403`; not approved `409`; exactly
+    one `DRAFT` game with the developer, title, ads on, `LIFECYCLE`, the build from the ZIP session and the
+    icon; `process-build` and `process-image` queued; the preview build deleted, the ZIP kept; a second call
+    `409`; `GET /v1/games/{slug}` `404`; publish `422 GAME_NOT_READY`; ads off when SDKs are declared).
 
 - [x] **P6-BE-12 — Developers module**
   - **Do:** List, detail (with submissions and games) and edit with internal notes.
@@ -343,13 +452,20 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     (`delayed`, one attempt made) and nothing is delivered, while the API side never waits for SMTP. Suites:
     API unit 589, API integration 763, worker unit 321, worker `src/email` integration 5, validation 890.
 
-- [ ] **P6-BE-16 — Retention for submissions**
+- [x] **P6-BE-16 — Retention for submissions**
   - **Do:** Maintenance job that deletes files of rejected and expired submissions after the retention
     period and keeps a minimal record.
   - **Where:** `apps/worker/src/maintenance/`.
   - **Depends on:** P6-BE-10.
   - **Done when:** quarantine does not grow with old submissions.
   - **Tests:** integration — only files past retention are deleted; converted submissions' builds are untouched.
+  - **Built (2026-12-16):** worker job `purge-submission-files` (daily at 04:00): `REJECTED` submissions whose
+    `REJECTED` history row is older than `rejectedRetentionDays`, and `EXPIRED` ones that still have files or
+    sessions, lose their files (uploads, `submissions/{id}/` in both buckets) and upload session rows; the
+    submission, file rows, reviews and history stay. Converted submissions and game builds are never touched.
+  - **Tests (passed, 2026-12-16):** worker integration — `submission-files.integration.test.ts` (only files past
+    retention deleted, the record kept; what an expiry left behind cleaned; a converted submission and its
+    game's build untouched).
 
 ## Testing summary
 
@@ -362,11 +478,11 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ## Definition of done
 
-- [ ] All steps ticked.
+- [x] All steps ticked.
 - [ ] All tests listed above pass in CI.
 - [ ] Lint and type-check pass.
-- [ ] A test proves approval never publishes a game.
-- [ ] kyp docs updated (list below).
+- [x] A test proves approval never publishes a game (`submissions.admin.integration.test.ts`, P6-BE-10).
+- [x] kyp docs updated (list below).
 
 ## Docs to update when this plan is finished
 
@@ -396,3 +512,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-BE-02 built and tested: the `Idempotency-Key` hook (`config: { idempotency: true }`) and the `submission-status` bucket; the bot-check verifier came with P6-PL-03. |
 | 2026-12-16 | P6-BE-15 built and tested: `@zappyo/email-templates`, the Phase 6 templates, the `submissions`, `email` and `contact` settings groups, `submissionsOpen`, the email notifier, the test email route and the external URL failure counter with its staff email and admin filter. |
 | 2026-12-16 | P6-BE-12, P6-BE-13 and P6-BE-14 built and tested: the developers module, the contact form and inbox, game reports and their inbox, and `GET /v1/admin/inbox-counts` (moved here from P6-BE-08); a note sent with a status change is that event's reason ([BE-0028](../decisions/BE-0028-inbox-events-and-links.md)). |
+| 2026-12-16 | P6-BE-03 to P6-BE-11 and P6-BE-16 built and tested: the developer submission flow (create, email confirmation and expiry, uploads with the upload token, `scan-submission-file` with private preview builds under `submissions/`, the status page, the review queue, decisions, the private preview through `X-Zappyo-Preview-Prefix` and the proxy `map`, conversion to a draft game, retention); new migration `20261216200000_add_submission_upload_role` ([BE-0029](../decisions/BE-0029-submission-flow-details.md)). Suites run: API unit 611, API integration 838, worker unit 330, worker integration 171, validation 890, email templates 22, proxy integration 65, database submissions schema 9. |

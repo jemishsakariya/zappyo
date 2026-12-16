@@ -258,6 +258,15 @@ to build next. Code and `kyp` must always tell the same story.
 > host list checked against live reports (P5-FE-07, P5-FE-09, P5-FE-13); the adapter for a Google-certified
 > consent tool, which the owner chooses (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case);
 > provider report fetching and its numbers (P5-BE-11, P5-AD-10).
+>
+> **Phase 6 — Developer Submission System is in progress** ([backend plan](./backend/plans/phase-6-developer-submissions.md)).
+> Backend built and tested: the tables, contracts and transition table (P6-BE-01), the bot check and
+> idempotency (P6-BE-02), the whole submission flow (P6-BE-03 to P6-BE-11: create, email confirmation and
+> expiry, uploads with the upload token, `scan-submission-file` with private preview builds under
+> `submissions/`, the status page, the review queue, decisions, the private preview through
+> `X-Zappyo-Preview-Prefix`, conversion to a draft game; [BE-0029](./backend/decisions/BE-0029-submission-flow-details.md)),
+> developers, contact and reports (P6-BE-12 to P6-BE-14), email settings and templates (P6-BE-15) and
+> submission retention (P6-BE-16). The website and admin steps are tracked in their own Phase 6 plans.
 
 ---
 
