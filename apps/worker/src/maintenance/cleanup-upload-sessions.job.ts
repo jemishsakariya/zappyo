@@ -8,7 +8,10 @@
  * 2. Folders left in quarantine under `uploads/{sessionId}/`: deleted when nothing will read them again.
  *    That is a session that no longer exists, one that was cancelled or expired, or one completed more
  *    than its lifetime ago whose build is not waiting or being processed. A failed build keeps its upload
- *    until then, so the admin can retry it (kyp/backend/game-pipeline.md section 6).
+ *    until then, so the admin can retry it (kyp/backend/game-pipeline.md section 6). A completed upload of
+ *    a developer submission with no build is the submission's file: it is kept until the submission's own
+ *    expiry or retention job deletes it (P6-BE-05, P6-BE-16). Once a conversion made a build from it, the
+ *    build's rules apply.
  *
  * Both parts work in bounded batches; what is left waits for the next run. Running it twice is harmless.
  */
@@ -71,7 +74,13 @@ export async function removeUnusedUploads(
 ): Promise<number> {
   const sessions = await database.uploadSession.findMany({
     where: { id: { in: [...sessionIds] } },
-    select: { id: true, status: true, expiresAt: true, build: { select: { status: true } } },
+    select: {
+      id: true,
+      status: true,
+      expiresAt: true,
+      submissionId: true,
+      build: { select: { status: true } },
+    },
   });
   const known = new Map(sessions.map((session) => [session.id, session]));
   let removed = 0;
@@ -89,6 +98,8 @@ export interface UploadFolderOwner {
   status: 'OPEN' | 'COMPLETED' | 'ABORTED' | 'EXPIRED';
   expiresAt: Date;
   build: { status: string } | null;
+  /** The developer submission that owns the upload, if any. */
+  submissionId?: string | null;
 }
 
 /** Whether nothing will read a session's quarantine folder again. `null`: the session is gone. */
@@ -97,6 +108,9 @@ export function canDeleteUpload(session: UploadFolderOwner | null, now: Date): b
     return true;
   }
   if (session.status === 'OPEN' || session.expiresAt >= now) {
+    return false;
+  }
+  if (session.build === null && (session.submissionId ?? null) !== null) {
     return false;
   }
   const buildStatus = session.build?.status;

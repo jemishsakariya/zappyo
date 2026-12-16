@@ -137,4 +137,60 @@ describe('send-email through the mail catcher', () => {
     expect(waiting.opts.attempts).toBe(SEND_EMAIL.attempts);
     expect(await waitForEmailsTo(to, { timeoutMs: 300 })).toEqual([]);
   });
+
+  // P6-BE-04 and P6-BE-10: the developer's emails, end to end. The same dedupe key twice sends one email.
+  it('delivers a submission’s verify email once per dedupe key, with the developer’s text escaped', async () => {
+    const to = uniqueTestAddress('developer');
+    const payload: SendEmailPayload = {
+      template: 'submission-verify-email',
+      to,
+      dedupeKey: `submission-verify:${to}`,
+      variables: {
+        contactName: 'Ana <b>',
+        gameTitle: 'Owl <script>Run</script>',
+        verifyUrl: 'https://zappyo.test/submit-game/verify?token=mailpit-verify',
+        expiresAt: '2026-12-17T10:00:00.000Z',
+        statusUrl: 'https://zappyo.test/submit-game/status?token=mailpit-status',
+      },
+    };
+    const runtime = await startEmailWorker(smtpTransport(inject('mailpit').smtpPort));
+    const first = await queues.add(SEND_EMAIL, payload, 'req-verify-1');
+    await waitForState(queues.queue('email'), first.id ?? '', ['completed']);
+    const second = await queues.add(SEND_EMAIL, payload, 'req-verify-2');
+    await waitForState(queues.queue('email'), second.id ?? '', ['completed']);
+    await runtime.close();
+
+    const emails = await waitForEmailsTo(to, { count: 2, timeoutMs: 1_500 });
+    expect(emails).toHaveLength(1);
+    const [email] = emails;
+    expect(email?.Text).toContain('https://zappyo.test/submit-game/verify?token=mailpit-verify');
+    expect(email?.HTML).toContain('Owl &lt;script&gt;Run&lt;/script&gt;');
+    expect(email?.HTML).not.toContain('<script>');
+  });
+
+  it('delivers a submission’s rejection with the reviewer’s reason escaped', async () => {
+    const to = uniqueTestAddress('rejected');
+    const runtime = await startEmailWorker(smtpTransport(inject('mailpit').smtpPort));
+    const job = await queues.add(
+      SEND_EMAIL,
+      {
+        template: 'submission-rejected',
+        to,
+        dedupeKey: `submission-rejected:${to}`,
+        variables: {
+          contactName: 'Ana',
+          gameTitle: 'Owl Run',
+          reason: 'The game <img src=x> copies another game.',
+          statusUrl: 'https://zappyo.test/submit-game/status?token=mailpit-status',
+        },
+      },
+      'req-rejected',
+    );
+    await waitForState(queues.queue('email'), job.id ?? '', ['completed']);
+    await runtime.close();
+
+    const [email] = await waitForEmailsTo(to);
+    expect(email?.Text).toContain('The game <img src=x> copies another game.');
+    expect(email?.HTML).toContain('&lt;img src=x&gt;');
+  });
 });

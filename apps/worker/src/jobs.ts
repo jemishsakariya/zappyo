@@ -5,9 +5,12 @@ import {
   CLEANUP_EXPIRED_SESSIONS,
   CLEANUP_TEMP_FILES,
   CLEANUP_UPLOAD_SESSIONS,
+  EXPIRE_SUBMISSIONS,
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
+  PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
+  REQUEUE_STUCK_SUBMISSION_SCANS,
 } from '@zappyo/validation';
 
 import type { JobDefinition } from './common/define-job.js';
@@ -19,14 +22,18 @@ import { deleteBuildFilesJob } from './game-processing/delete-build-files.job.js
 import { deleteGameFilesJob } from './game-processing/delete-game-files.job.js';
 import { disableGameOriginJob } from './game-processing/disable-game-origin.job.js';
 import { processBuildJob } from './game-processing/process-build.job.js';
+import { scanSubmissionFileJob } from './game-processing/scan-submission-file.job.js';
 import { buildSeoReportsJob } from './maintenance/build-seo-reports.job.js';
 import { checkExternalUrlsJob } from './maintenance/check-external-urls.job.js';
 import { cleanupExpiredSessionsJob } from './maintenance/cleanup-expired-sessions.job.js';
 import { cleanupTempFilesJob } from './maintenance/cleanup-temp-files.job.js';
 import { cleanupUploadSessionsJob } from './maintenance/cleanup-upload-sessions.job.js';
+import { expireSubmissionsJob } from './maintenance/expire-submissions.job.js';
 import { publishScheduledContentJob } from './maintenance/publish-scheduled-content.job.js';
 import { purgeInactiveBuildsJob } from './maintenance/purge-inactive-builds.job.js';
+import { purgeSubmissionFilesJob } from './maintenance/purge-submission-files.job.js';
 import { requeueStuckBuildsJob } from './maintenance/requeue-stuck-builds.job.js';
+import { requeueStuckSubmissionScansJob } from './maintenance/requeue-stuck-submission-scans.job.js';
 import { revalidateWebCacheJob } from './maintenance/revalidate-web-cache.job.js';
 import { deleteMediaFilesJob } from './media-processing/delete-media-files.job.js';
 import { processImageJob } from './media-processing/process-image.job.js';
@@ -50,6 +57,10 @@ export const JOBS: readonly JobDefinition[] = [
   cleanupTempFilesJob,
   revalidateWebCacheJob,
   buildSeoReportsJob,
+  scanSubmissionFileJob,
+  expireSubmissionsJob,
+  purgeSubmissionFilesJob,
+  requeueStuckSubmissionScansJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [
@@ -61,4 +72,7 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: CLEANUP_UPLOAD_SESSIONS, pattern: '15 * * * *' },
   { spec: CLEANUP_TEMP_FILES, pattern: '45 * * * *' },
   { spec: BUILD_SEO_REPORTS, pattern: '30 5 * * *' },
+  { spec: EXPIRE_SUBMISSIONS, pattern: '20 * * * *' },
+  { spec: PURGE_SUBMISSION_FILES, pattern: '0 4 * * *' },
+  { spec: REQUEUE_STUCK_SUBMISSION_SCANS, pattern: '*/5 * * * *' },
 ];
