@@ -30,6 +30,13 @@ export const publicPaths = {
   cmsPage: (slug: string): string => `/${segment(slug)}`,
   /** The sitemap index; its files are at `/sitemaps/{name}.xml`. */
   sitemapIndex: (): string => '/sitemap.xml',
+  /**
+   * The website's preview of a CMS page or blog post in any status (P4-AD-09, P4-AD-12): the admin panel
+   * adds `?token=` from `POST /v1/admin/…/preview-token`, and the website reads `GET /v1/preview/…`.
+   * Never indexed (`/preview/` is in `ROBOTS_ALWAYS_DISALLOWED`).
+   */
+  previewPage: (pageId: string): string => `/preview/pages/${segment(pageId)}`,
+  previewBlogPost: (postId: string): string => `/preview/blog/posts/${segment(postId)}`,
 } as const;
 
 /**

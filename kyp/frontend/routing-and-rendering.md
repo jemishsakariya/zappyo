@@ -125,6 +125,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | `/contact-us` | Static + refresh, form island | `page:contact-us`, `settings` | Page text, inquiry types | Yes | 6 |
 | `/submit-game` | Static + refresh, form island | `page:submit-game`, `faqs`, `settings` | Page text, developer FAQs, allowed game types, size limits, submissions on/off | Yes | 6 |
 | `/submit-game/verify` | Dynamic | none | Email verification token result | No | 6 |
+| `/preview/pages/{pageId}?token=`, `/preview/blog/posts/{postId}?token=` | Dynamic, never cached | none | The page or post in any status from `GET /v1/preview/pages/{pageId}?token=` or `GET /v1/preview/blog/posts/{postId}?token=` (`no-store`), with a visible "Preview" banner. The admin panel opens these (`publicPaths.previewPage`, `publicPaths.previewBlogPost`; P4-AD-09, P4-AD-12). A refused or expired token shows a plain "This preview link has expired" page. | **No** (`noindex`; `/preview/` is in `ROBOTS_ALWAYS_DISALLOWED`) | 4 |
 
 ### System
 

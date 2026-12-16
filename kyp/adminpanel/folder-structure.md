@@ -56,8 +56,8 @@ apps/admin/
 │   ├── dashboard/                  The welcome page and its shortcuts; the games and builds numbers
 │   │                               (P2-AD-23: api/, dashboard-numbers, lib/dashboard-cards.ts)
 │   ├── games/                      The game table, create form, editor shell and tabs; the Publication tab
-│   │                               (P2-AD-21: publish-checklist, status-actions, schedule-dialog,
-│   │                               lib/publication.ts); duplicate and the bin (P2-AD-22: games-bin-screen,
+│   │                               (P2-AD-21: publish-checklist, status-actions, lib/publication.ts;
+│   │                               the schedule dialog moved to components/feedback/ in P4-AD-09); duplicate and the bin (P2-AD-22: games-bin-screen,
 │   │                               copy-and-bin-actions, hooks/use-move-to-bin.ts, lib/game-bin.ts); bulk
 │   │                               Set category (P2-AD-25: set-category-dialog)
 │   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)

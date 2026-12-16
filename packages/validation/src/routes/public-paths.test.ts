@@ -14,6 +14,9 @@ describe('public paths', () => {
     expect(publicPaths.category('a b')).toBe('/category/a%20b');
     expect(publicPaths.blogCategory('news')).toBe('/blog/category/news');
     expect(publicPaths.cmsPage('about-us')).toBe('/about-us');
+    expect(publicPaths.previewPage('p1')).toBe('/preview/pages/p1');
+    expect(publicPaths.previewBlogPost('b1')).toBe('/preview/blog/posts/b1');
+    expect(matchPublicPath(publicPaths.previewPage('p1'))).toBeNull();
   });
 
   it('reserve the website’s own first-level paths, the admin and preview paths, in any case', () => {

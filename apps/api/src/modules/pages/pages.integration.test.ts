@@ -410,4 +410,27 @@ describe('permissions', () => {
     expect((await send('GET', '/v1/admin/pages', undefined, editor)).statusCode).toBe(200);
     expect((await send('GET', '/v1/admin/media', undefined, editor)).statusCode).toBe(200);
   });
+
+  it('lets an SEO Manager read one page for its SEO card, and nothing more (P4-AD-09)', async () => {
+    const page = await createPage();
+    const seoManager = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
+    const read = await send('GET', `/v1/admin/pages/${page.id}`, undefined, seoManager);
+    expect(read.statusCode).toBe(200);
+    const attempts = await Promise.all([
+      send('GET', '/v1/admin/pages', undefined, seoManager),
+      send(
+        'PATCH',
+        `/v1/admin/pages/${page.id}`,
+        { title: 'x', updatedAt: page.updatedAt },
+        seoManager,
+      ),
+      send('POST', `/v1/admin/pages/${page.id}/preview-token`, undefined, seoManager),
+      send('DELETE', `/v1/admin/pages/${page.id}`, undefined, seoManager),
+    ]);
+    expect(attempts.map((response) => response.statusCode)).toEqual([403, 403, 403, 403]);
+    const other = await loginAsAdmin(database.client, { permissions: ['games.edit'] });
+    expect((await send('GET', `/v1/admin/pages/${page.id}`, undefined, other)).statusCode).toBe(
+      403,
+    );
+  });
 });

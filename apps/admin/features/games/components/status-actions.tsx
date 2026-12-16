@@ -6,6 +6,7 @@ import { useId, useState, type JSX } from 'react';
 import { Button, Field, Textarea } from '@zappyo/ui';
 
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
+import { ScheduleDialog } from '@/components/feedback/schedule-dialog';
 import { useCan } from '@/hooks/use-can';
 
 import type { PublicationRequest } from '../api/games.queries';
@@ -17,8 +18,6 @@ import {
   offeredActions,
   type StatusAction,
 } from '../lib/publication';
-
-import { ScheduleDialog } from './schedule-dialog';
 
 const REASON_LIMIT = 500;
 
@@ -130,7 +129,7 @@ export function StatusActions({
               return (
                 <ScheduleDialog
                   key={action}
-                  gameTitle={game.title}
+                  itemTitle={game.title}
                   scheduledAt={game.scheduledPublishAt}
                   trigger={button(action)}
                   onSchedule={(publishAt) => onRun(action, { action, publishAt })}

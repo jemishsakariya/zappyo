@@ -161,6 +161,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** Playwright — a published page renders; a draft is 404; an edit plus revalidation shows the
     new text; a reserved slug is never served by this route; metadata comes from the page's SEO fields.
   - **Plan change (P4-PL-01, 2026-12-16):** `RESERVED_SLUGS` moves to `@zappyo/validation` (decision 0025 point 4) with a test that every first-level folder of `apps/web/app` is reserved (today only the count is tested). `contact-us` and `submit-game` are reserved, so they cannot be CMS pages; they stay `404` until Phase 6, and no seeded menu links to them (P4-BE-11 note). The seeded policy page slugs match the footer links.
+  - **Note from P4-AD-09 (2026-12-16):** the admin panel's Preview opens `{website}/preview/pages/{pageId}?token=` (`publicPaths.previewPage` in `@zappyo/validation`; the blog post editor will open `publicPaths.previewBlogPost`). Build those two routes here and in P4-FE-09: read `GET /v1/preview/pages/{pageId}?token=` (or the post route) with `no-store`, render the page as the public route does with a visible "Preview" banner and `noindex`, and show a plain expired-link page on `403` or `400`. See kyp/frontend/routing-and-rendering.md section 3 (Content).
 
 - [ ] **P4-FE-09 — Blog**
   - **Do:** Build `/blog` (paginated cards with image, title, excerpt, date, reading time),
@@ -286,5 +287,6 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | Note on P4-FE-06: the redirect lookup's shape from P4-BE-03. |
 | 2026-12-16 | Note on P4-FE-04: the sitemap and robots data shapes from P4-BE-04. |
 | 2026-12-16 | P4-FE-01 and P4-FE-02 done: metadata builders in `features/seo`, the canonical and indexing rules, icons in `public/` with the 192 and 512 icons, the default social image and the web manifest. |
-| 2026-12-16 | P4-FE-04 and P4-FE-05 done: the sitemap index and child files, and `robots.txt` as a route handler (so it can answer `503`). |
 | 2026-12-16 | P4-FE-03 built and tested (JSON-LD builders, serializer, site-wide, game and category structured data); its manual validation in the two online tools is blocked and waits for the owner. |
+| 2026-12-16 | P4-FE-04 and P4-FE-05 done: the sitemap index and child files, and `robots.txt` as a route handler (so it can answer `503`). |
+| 2026-12-16 | P4-AD-09 note on P4-FE-08: build the preview routes `/preview/pages/{pageId}` and `/preview/blog/posts/{postId}` that the admin panel opens. |

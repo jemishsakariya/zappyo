@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import type { AdminGame, PermissionKey, PublishCheck } from '@zappyo/validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { scheduleTimeProblem } from '@/components/feedback/schedule-dialog';
 import { BreadcrumbsProvider } from '@/components/layout/breadcrumbs';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
@@ -12,7 +13,6 @@ import { memoryRouter } from '@/test/memory-router';
 
 import { GameEditorShell } from './game-editor-shell';
 import { GamePublicationTab } from './game-publication-tab';
-import { scheduleTimeProblem } from './schedule-dialog';
 
 vi.mock('next/navigation', () => import('@/test/memory-router'));
 

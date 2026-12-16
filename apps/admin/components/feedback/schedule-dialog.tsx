@@ -1,6 +1,13 @@
 'use client';
 
-import { useId, useState, useSyncExternalStore, type JSX, type ReactElement } from 'react';
+import {
+  useId,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { Field, Input } from '@zappyo/ui';
 
@@ -29,22 +36,31 @@ export function scheduleTimeProblem(publishAt: string | null, now: number): stri
   return null;
 }
 
+const DEFAULT_DESCRIPTION =
+  'It is published automatically at this time, if everything it needs is still in place. Until then it stays off the website.';
+
 /**
- * Schedule (game-management-flow.md Step 7): a date and time in the admin's own time zone, shown with the
- * zone, sent as the ISO time the API takes. On a scheduled game it moves the time. The API checks the time
- * again ("Choose a time in the future.").
+ * Schedule (game-management-flow.md Step 7; CMS pages and blog posts, P4-AD-09 and P4-AD-12): a date and
+ * time in the admin's own time zone, shown with the zone, sent as the ISO time the API takes. On a
+ * scheduled item it moves the time. The API checks the time again ("Choose a time in the future.").
  */
 export function ScheduleDialog({
-  gameTitle,
+  itemTitle,
   scheduledAt,
   trigger,
   onSchedule,
+  description = DEFAULT_DESCRIPTION,
+  notice,
 }: {
-  gameTitle: string;
-  /** The time already chosen, for a scheduled game. */
+  /** The game, page or post, as the title names it: "Schedule 'About us'?". */
+  itemTitle: string;
+  /** The time already chosen, for a scheduled item. */
   scheduledAt: string | null;
   trigger: ReactElement;
   onSchedule: (publishAt: string) => Promise<void>;
+  description?: string;
+  /** Shown above the time, for something the admin must know first (a page awaiting legal review). */
+  notice?: ReactNode;
 }): JSX.Element {
   const id = useId();
   const hintId = useId();
@@ -65,10 +81,10 @@ export function ScheduleDialog({
     <ConfirmDialog
       title={
         scheduledAt === null
-          ? `Schedule '${gameTitle}'?`
-          : `Change when '${gameTitle}' is published?`
+          ? `Schedule '${itemTitle}'?`
+          : `Change when '${itemTitle}' is published?`
       }
-      description="It is published automatically at this time, if everything it needs is still in place. Until then it stays off the website."
+      description={description}
       confirmLabel="Schedule"
       trigger={trigger}
       confirmDisabled={!touched || problem !== null || publishAt === null}
@@ -85,6 +101,7 @@ export function ScheduleDialog({
         }
       }}
     >
+      {notice}
       <Field htmlFor={id} label="Publish on">
         <Input
           id={id}

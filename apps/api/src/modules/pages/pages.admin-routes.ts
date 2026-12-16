@@ -21,7 +21,7 @@ import {
   UpdatePageBodySchema,
 } from '@zappyo/validation';
 
-import { requireAdminSession } from '../../common/auth/permission-guard.js';
+import { requireAdminSession, requireAnyPermission } from '../../common/auth/permission-guard.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import { requestContextOf } from '../../common/http/request-context.js';
 import type { PagesService } from './pages.service.js';
@@ -62,15 +62,19 @@ export function registerPagesAdminRoutes(
     },
   });
 
+  // An SEO Manager reads the page to see it beside its SEO card, read only (decision 0025 point 3).
   app.get('/v1/admin/pages/:pageId', {
-    config: { permission: PERMISSION },
+    config: { permission: 'authenticated' },
     schema: {
-      summary: 'One page with its content',
+      summary: 'One page with its content (pages.manage or seo.manage)',
       tags: TAGS,
       params: PageParamsSchema,
       response: { 200: dataOf(AdminPageSchema) },
     },
-    handler: async (request) => ({ data: await service.get(request.params.pageId) }),
+    handler: async (request) => {
+      requireAnyPermission(request, [PERMISSION, 'seo.manage']);
+      return { data: await service.get(request.params.pageId) };
+    },
   });
 
   app.patch('/v1/admin/pages/:pageId', {
