@@ -50,6 +50,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Depends on:** P4-BE-01.
   - **Done when:** a fresh install has providers and placements, all off.
   - **Tests:** integration — seed idempotent; placement and provider keys unique; snapshot uniqueness key.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the website already uses `home_leaderboard`, `category_infeed` (every list page), `game_below_player` and `game_sidebar` (`apps/web/features/ads/lib/placements.ts`), and the homepage seed holds an `AD_SLOT` section (`packages/database/src/seed/homepage.ts`). Seed exactly those keys, plus the new `blog_*` keys; `database-design.md` section 9 lists only three and needs `category_infeed`.
 
 - [ ] **P5-BE-02 — Provider configuration**
   - **Do:** One Zod schema per provider for its public config (publisher id and other non-secret values)
@@ -61,6 +62,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Tests:** unit — each provider schema, including bad publisher id formats. Integration — secret never
     returned; unknown provider key refused; enabling a provider with incomplete config refused; `ads.view`
     reads, `ads.manage` writes; audit entry hides secret values.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** encryption (`apps/api/src/common/crypto/secret-box.ts`) and secret settings fields (`SETTINGS_SECRET_FIELDS`, `site_settings.secret_value_encrypted`) exist since Phase 1: reuse them.
 
 - [ ] **P5-BE-03 — Placements**
   - **Do:** CRUD for named placements: page types, devices, format, reserved width and height, enabled.
@@ -70,6 +72,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Done when:** placements can be turned on and off per page type and device.
   - **Tests:** integration — key format; reserved size required for display formats; system placement
     delete refused; permission refusals.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** any `homepage.manage` admin can type any key into an `AD_SLOT` section (`homepage.schemas.ts`, a pattern check only). Either check the key against the `home` placements or record that an unknown key draws nothing, which is what the website's `placementOf` already does.
 
 - [ ] **P5-BE-04 — Ad units**
   - **Do:** CRUD linking a provider's unit id to a placement, or to an in-game format. Refuse a format the
@@ -99,6 +102,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Done when:** one switch removes every ad from the site within the cache refresh time.
   - **Tests:** unit — schemas and limits. Integration — the off switch empties the public config; changes
     refresh the `ads` tag.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** every settings group lives in `packages/validation/src/settings/settings.schemas.ts` (`SETTINGS_GROUPS`, defaults, secret fields) and the seed picks them up, so add `ads` and `consent` there. The generic settings route needs `settings.manage`; follow the SEO pattern (decision 0026: `/v1/admin/seo/settings` with `seo.manage`) with `/v1/admin/ads/settings` and `ads.manage`, and add the `ads` case to `tagsForSettingsChange` (`apps/api/src/modules/settings/settings.cache-tags.ts`).
 
 - [ ] **P5-BE-07 — Public ad config endpoint**
   - **Do:** `GET /v1/ads/config?pageType=&device=&gameSlug=` built from an allowlist of public fields:
@@ -113,6 +117,7 @@ backend. Revenue reporting is designed but waits for provider approval.
     mismatch, game ads off, child-directed game, emergency off, test mode). Integration — the response
     never contains a secret (checked against every stored secret value); cache cleared on any ad change;
     unknown `pageType` refused.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** a `device=` query clashes with FE-0024: the server cannot know the device and pages are cached by address, so the HTML must be the same for every device. Return every device's rules for a page type and let the website apply them with breakpoint classes. Take `pageType` values from a shared list in `@zappyo/validation` (as decision 0025 does for paths), and tag a per-game answer with `ads` and `game:{slug}`.
 
 - [ ] **P5-BE-08 — `ads.txt`**
   - **Do:** Store lines in settings; validate each line's format (domain, account id, relationship,
@@ -122,6 +127,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Done when:** the website can serve `/ads.txt` from this endpoint.
   - **Tests:** unit — line validator with good and bad lines, comments and blank lines. Integration — saved
     lines returned exactly; change audit-logged and cache refreshed.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the website's server calls to the new public routes send `X-Website-Secret` (BE-0025). In maintenance these routes answer `503` (`settings.maintenance-mode.ts`), which is fine as the website shows its maintenance page then. State both in the step.
 
 - [ ] **P5-BE-09 — Game-level ad fields**
   - **Do:** Make `is_ads_enabled` and the SDK ad capabilities (`ADS_INTERSTITIAL`, `ADS_REWARDED`) part of
@@ -132,6 +138,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Done when:** the game player knows whether a game may request interstitial or rewarded ads.
   - **Tests:** integration — capability absent when no provider supports it; turning ads off for a game
     removes it from that game's config.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** mostly built: `games.is_ads_enabled` exists and is copied with a duplicated game, `ADS_INTERSTITIAL` and `ADS_REWARDED` are runtime capabilities (`runtime-config.schemas.ts`), `/v1/games/:slug/play` returns them, and child-directed content is `ageClassification: CHILD_DIRECTED`. What is left: `isAdsEnabled` in the public answer, a per-game ads route open to `ads.manage` or `games.edit` (decision 0025 point 3), and the choice of where enabled providers filter the capabilities (filtering `/play` would refresh every `game:` tag on a provider change).
 
 - [ ] **P5-BE-10 — Reporting model and endpoint shell**
   - **Do:** Build `GET /v1/admin/ads/reports` over `ad_reporting_snapshots` with date, placement, game,
@@ -160,6 +167,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Depends on:** P3-BE-07 and the steps above.
   - **Done when:** any ad change reaches the website without a deploy.
   - **Tests:** integration — each write path queues the `ads` tag and writes an audit entry.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the `ads` cache tag exists in `packages/validation/src/web-cache/cache-tags.ts`; nothing uses it yet. This step adds the API's mapping (`cachedReadGroupsFor`) and the invalidations.
 
 ## Testing summary
 
@@ -198,3 +206,4 @@ backend. Revenue reporting is designed but waits for provider approval.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-BE-01, 02, 03, 06, 07, 08, 09 and 12: placement keys in use, the secret settings to reuse, the ads settings route, no device query, and what of the game fields and cache tag exists. |

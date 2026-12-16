@@ -60,6 +60,7 @@ be switched on by configuration once Google approves the site.
   - **Depends on:** Phase 4.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the provider keys disagree: `kyp/backend/database-design.md` section 9 lists `adsense`, `h5-games-ads`, `ad-manager`, `direct`, `internal`; the website plan and `kyp/frontend/ads-and-consent.md` use `adsense_display`, `h5_games_ads`, `internal_promo`, `test`; P5-AD-02 shows an Ad Manager card the website plan leaves out of scope. Settle one list in `@zappyo/validation` (for example `AD_PROVIDER_KEYS`) with a decision record and correct the four plans before P5-BE-01.
 
 - [ ] **P5-PL-02 — Start the outside approvals**
   - **Do:** With the owner: apply for AdSense and H5 Games Ads with the live or staging site, choose a
@@ -80,6 +81,7 @@ be switched on by configuration once Google approves the site.
   - **Done when:** the checklist is filled in for homepage, listing, game and blog pages on desktop and mobile.
   - **Tests:** an end-to-end test measures the distance between the Play button and the nearest ad slot,
     and asserts layout shift stays at or under 0.1 when ads load late or not at all.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the Lighthouse layout-shift gate measures the empty slots that `WEB_SHOW_AD_PLACEHOLDERS=true` draws in CI (`.github/workflows/ci.yml`, decision 0024). Once Phase 5 replaces the placeholders, say whether CI seeds enabled placements filled by the test or internal provider, or keeps the flag as a fallback.
 
 - [ ] **P5-PL-04 — End-to-end scenarios for advertising**
   - **Do:** Write Playwright scenario 19 (an admin creates a placement, assigns an internal campaign,
@@ -92,6 +94,7 @@ be switched on by configuration once Google approves the site.
   - **Depends on:** all backend, frontend and admin steps of this phase.
   - **Done when:** the scenarios pass in CI using the internal provider and a simulated blocked provider.
   - **Tests:** the scenarios themselves.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** scenarios 19 and 23 are also listed in P5-AD-11: this step owns them. The emergency switch and placement changes affect every page, so put them in `tests/e2e/scenarios/` and add them to `SITE_WIDE_TESTS` in `tests/e2e/playwright.config.ts`, and give the e2e website a short lifetime for the proxy's provider source, as `WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1'` does for trusted domains.
 
 - [ ] **P5-PL-05 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". List clearly what is implemented, what is tested, and
@@ -140,3 +143,4 @@ be switched on by configuration once Google approves the site.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-PL-01, 03 and 04: one provider key list, the CI layout-shift gate's placeholders, and where scenarios 19 and 23 run. |

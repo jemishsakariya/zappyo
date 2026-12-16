@@ -70,6 +70,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Done when:** every slot decision is made by this one function on the server.
   - **Tests:** unit — one test per switch; the order (first "off" wins); test mode forces the test
     provider.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** admin-set sizes (P5-BE-03, P5-AD-03) cannot follow the compile-time Tailwind classes of `AdSlotBox` (`boxClassName`). Draw them through CSS variables in the `style` attribute (the CSP allows `style-src-attr`) with breakpoint classes, and decide the device in CSS, not on the server. This amends FE-0024: write a decision record first.
 
 - [ ] **P5-FE-04 — The real `AdSlot`**
   - **Do:** Replace the Phase 3 placeholder. Server part: decision, label and the reserved box per device
@@ -82,6 +83,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests:** component — reserved size per device; nothing rendered when the decision is "off"; label
     present; collapse on each failure outcome; no request before consent. Playwright — layout shift stays
     under 0.1 with slots filled, unfilled and blocked.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the slot (`AdSlot`, `AdSlotBox`, `AD_PLACEMENTS`) is built (P3-FE-14). The outcome callback has no receiver until the Phase 7 analytics client: it exists and sends nothing yet.
 
 - [ ] **P5-FE-05 — Place the slots on every page type**
   - **Do:** Render placements by name on home (between sections), list pages (in-feed, only with more than
@@ -97,6 +99,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     pagination; no slot inside the player stage.
 
 ### Consent
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the homepage (`AD_SLOT` sections), the list pages (from 7 games, `AD_SLOT_MIN_GAMES`) and the game page already place their slots; the homepage position comes from the homepage section order. What is left: the blog pages, reading the placements from the API, and the distance checks.
 
 - [ ] **P5-FE-06 — Consent state and the consent tool adapter**
   - **Do:** Define `ConsentState` (`adsAllowed`, `personalisedAdsAllowed`, `analyticsAllowed`) and a small
@@ -112,6 +115,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     settings" reopens the tool; the site and a game work when the tool script is blocked.
 
 ### Google providers
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the footer comes only from the admin menus (P4-FE-11), whose link types (`INTERNAL_PATH`, `CATEGORY`, `PAGE`, `COLLECTION`, `EXTERNAL`) cannot be an action, so "Cookie settings" needs either a fixed footer control in code or a new menu item type: decide first. The Consent Mode default script carries the request's nonce (`x-nonce`).
 
 - [ ] **P5-FE-07 — AdSense display adapter**
   - **Do:** Write the `adsense_display` adapter: loads the script once with the publisher id from
@@ -152,6 +156,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     only after approval.
   - **Tests:** unit — callback mapping for shown, skipped, no fill and error; reward only on the reward
     callback; never throws.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the game document's CSP allows scripts only from `'self'` (`apps/api/src/modules/game-builds/game-document-headers.ts`), its headers are stored with each build, and some games are cross-origin isolated. Decide in a record whether H5 Games Ads run in the host page or inside the game document before coding; inside means rewriting the stored headers.
 
 - [ ] **P5-FE-10 — Pre-game ad**
   - **Do:** Optional pre-game ad after the visitor presses Play and before the game loads, only when an
@@ -165,6 +170,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     straight to loading; no pre-game ad for a game with ads disabled.
 
 ### Compliance and safety
+  - **Plan change (P4-PL-05 review, 2026-12-16):** a new player state changes `packages/game-adapters/src/player/player-machine.ts` and its tests: list them in the step.
 
 - [ ] **P5-FE-11 — Child-directed content handling**
   - **Do:** When a game (or the site) is marked child-directed, tag ad requests accordingly and force
@@ -182,6 +188,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Done when:** the file shows the saved text and updates after an admin edit.
   - **Tests:** Playwright — content type is text; content matches; updates after revalidation; empty value
     gives a 404.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** `app/ads.txt/route.ts` goes beside `robots.txt/route.ts`; slugs cannot contain a dot, so no reserved slug is needed. In maintenance the proxy answers it with the `503` page (FE-0028).
 
 - [ ] **P5-FE-13 — Content Security Policy for providers**
   - **Do:** Extend the CSP builder so each enabled provider and the consent tool add their own fixed list
@@ -192,6 +199,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     no host is present for a disabled provider.
   - **Tests:** unit — the header for each combination of enabled providers. Playwright — no CSP violations
     with the test provider and internal promos on.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the policy is built by `buildContentSecurityPolicy` (`apps/web/lib/security-headers.ts`), which has no provider sources and a `connect-src` of `'self'`, and is still report-only. The proxy needs a settings source for the enabled providers, read through `/v1/settings` like trusted domains (open in maintenance), so a provider switch reaches the policy within that source's lifetime (300 s by default), not through cache tags. The "no violations" test reads the report-only reports.
 
 - [ ] **P5-FE-14 — Emergency off and failure drill**
   - **Do:** Verify the emergency switch end to end and run the full failure matrix.
@@ -202,6 +210,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     `unavailable`; provider script blocked at the network level (ad blocker): pages render, slots
     collapse, the game plays; provider script hangs: timeout, collapse, game plays; consent tool blocked:
     game plays.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the emergency test changes every page: put it in `apps/web/tests/site-wide/` ("Site-wide Chromium"), not `tests/ads/`.
 
 ## Testing summary
 
@@ -245,3 +254,4 @@ ticked only after live verification; until then they stay `Blocked` and the phas
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-FE-03 to 06, 09, 10, 12, 13 and 14: sizes through CSS variables (amends FE-0024), what of the slots exists, the Cookie settings control, the game document CSP, and where the emergency test runs. |

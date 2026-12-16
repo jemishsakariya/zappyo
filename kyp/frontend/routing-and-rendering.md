@@ -180,6 +180,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | `/internal/gallery` | Dynamic | Component gallery for development and tests. 404 unless `WEB_ENABLE_GALLERY` is on. | 1 |
 | `/internal/gallery/error-check` | Dynamic | Throws on purpose so tests can check the error page. 404 unless `WEB_ENABLE_GALLERY` is on. | 1 |
 | `/internal/gallery/games`, `/internal/gallery/sections` | Dynamic | The game surfaces (tiles, cards, strips, skeletons) and the homepage sections with sample data, for the screenshot tests. 404 unless `WEB_ENABLE_GALLERY` is on. | 3 |
+| `/internal/gallery/content` | Dynamic | A rich-text sample (repeated headings, a wide table, links, an unsafe `onclick` and `<script>`) drawn through `RichText`, for review and for the browser tests of headings, tables and links. 404 unless `WEB_ENABLE_GALLERY` is on. | 4 |
 
 ### Order of matching
 

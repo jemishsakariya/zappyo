@@ -46,6 +46,7 @@ are prepared but stay blocked until the providers approve the site.
     appear while active. End-to-end — covered in P5-AD-11.
 
 ### Providers, placements, units
+  - **Plan change (P4-PL-05 review, 2026-12-16):** there is no `components/layout/top-bar.tsx`: the top bar is in `components/layout/panel-shell.tsx`, filled through its `topBarEnd` slot. Decide which permission may read the status for the chips, since not every role has `ads.view`.
 
 - [ ] **P5-AD-02 — Providers**
   - **Do:** Build `/ads/providers` (cards: AdSense display, H5 Games Ads, Ad Manager, direct sponsor,
@@ -57,6 +58,7 @@ are prepared but stay blocked until the providers approve the site.
   - **Done when:** a provider can be configured, enabled and disabled; a secret is never shown after saving.
   - **Tests:** component — malformed publisher id rejected; secret field shows "Saved" and Replace only;
     enabling a provider with missing required fields is refused with the list.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** `SecretField` exists (`components/form/text-fields.tsx`): reuse it. Leave the Ad Manager card out until its adapter exists (P5-PL-01's key list).
 
 - [ ] **P5-AD-03 — Placements**
   - **Do:** Build `/ads/placements`: table (name, page type, position, device, reserved size, enabled, filled
@@ -88,6 +90,7 @@ are prepared but stay blocked until the providers approve the site.
     with the rule that decides which one shows.
 
 ### Rules and per-game control
+  - **Plan change (P4-PL-05 review, 2026-12-16):** this plan allows "https or an internal page" as a target, P5-BE-05 allows `https` only: pick one. Pick the image by media id with `MediaFormField` (decision 0026).
 
 - [ ] **P5-AD-06 — Global ad rules**
   - **Do:** Build `/ads/settings`: interstitial frequency limits (minimum time between, maximum per
@@ -97,6 +100,7 @@ are prepared but stay blocked until the providers approve the site.
   - **Depends on:** backend ad rules endpoints.
   - **Done when:** changed limits are returned by the public ad configuration.
   - **Tests:** component — values below the safe minimum are rejected with the reason.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** save through `/v1/admin/ads/settings` with `ads.manage` (see P5-BE-06), not the System settings screen.
 
 - [ ] **P5-AD-07 — Game Advertising tab**
   - **Do:** Add the Advertising tab to the game editor: ads on or off for this game, in-game ads allowed
@@ -109,6 +113,7 @@ are prepared but stay blocked until the providers approve the site.
     save gated by `ads.manage`.
 
 ### Compliance
+  - **Plan change (P4-PL-05 review, 2026-12-16):** the game editor allows `games.edit`, plus `seo.manage` on the SEO tab (`features/games/lib/editor-tabs.ts`), and the Advertising Manager has no `games.edit`: add an `advertising` tab to `GameEditorTab` with an edit rule of `games.edit` or `ads.manage`. Drop the child-directed flag (it is `ageClassification`, on the Basic tab), add the frequency override to P5-BE-09 or remove it, and link to the ad capability switches already on the Game configuration tab.
 
 - [ ] **P5-AD-08 — ads.txt**
   - **Do:** Build `/ads/ads-txt`: plain-text editor, line-by-line validation, suggested lines from enabled
@@ -129,6 +134,7 @@ are prepared but stay blocked until the providers approve the site.
     consent tool configured.
 
 ### Reports
+  - **Plan change (P4-PL-05 review, 2026-12-16):** save through `/v1/admin/ads/settings` with `ads.manage` (see P5-BE-06).
 
 - [ ] **P5-AD-10 — Advertising reports screen**
   - **Do:** Build `/ads/reports` against the report schema: date range, breakdown by date, placement, game,
@@ -146,6 +152,7 @@ are prepared but stay blocked until the providers approve the site.
     data; each breakdown hides when the provider does not supply it.
 
 ### End-to-end
+  - **Plan change (P4-PL-05 review, 2026-12-16):** Zappyo collects no ad outcomes until Phase 7 and the panel has no date-range or chart component yet: show the honest empty state and leave our own counts to Phase 7.
 
 - [ ] **P5-AD-11 — Phase 5 end-to-end suite**
   - **Do:** Spec scenarios 19 (configure a placement in test mode and see it reserved and rendered on the
@@ -156,6 +163,7 @@ are prepared but stay blocked until the providers approve the site.
   - **Depends on:** all steps above; frontend Phase 5.
   - **Done when:** the suite passes in CI using test mode and internal promos (no real ad account needed).
   - **Tests:** this step is the tests.
+  - **Plan change (P4-PL-05 review, 2026-12-16):** there is no `tests/e2e/admin/`: admin-only checks (the role matrix in `apps/admin/tests/role-matrix.spec.ts`, no ad scripts on admin screens) go in `apps/admin/tests/`, and scenarios 19 and 23 belong to P5-PL-04.
 
 ## Testing summary
 
@@ -193,3 +201,4 @@ are prepared but stay blocked until the providers approve the site.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-AD-01, 02, 05, 06, 07, 09, 10 and 11: the top bar's real place, `SecretField`, the ads settings route, the game Advertising tab's permission, no own report counts before Phase 7, and where the checks go. |
