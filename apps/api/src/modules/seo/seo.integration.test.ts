@@ -228,6 +228,8 @@ describe('a page’s SEO fields', () => {
       isIndexable: false,
       socialImage: { id: image.id },
       preview: { title: 'Race now', isIndexable: false },
+      // What the form shows for empty fields: the template with the game's own title.
+      defaults: { title: 'Car Racing | Zappyo', canonicalPath: `/games/${game.slug}` },
     });
     expect(saved.preview.ogImageUrl).toContain(`${image.storagePrefix}w1200.webp`);
     // The page tag comes from the game change; the sitemap from the index switch.

@@ -11,8 +11,9 @@ import {
   type Path,
 } from 'react-hook-form';
 
-import { Button, Field, Input, Textarea, cn } from '@zappyo/ui';
+import { Button, Field, Input, Textarea } from '@zappyo/ui';
 
+import { CharacterCount } from './character-count';
 import { fromLocalInputValue, toLocalInputValue } from './form-helpers';
 import { labelText, useField, type BaseFieldProps } from './use-field';
 
@@ -36,10 +37,8 @@ export function TextareaField<Values extends FieldValues>({
   rows = 4,
   recommendedLength,
 }: TextareaFieldProps<Values>): JSX.Element {
-  const { register, control } = useFormContext<Values>();
+  const { register } = useFormContext<Values>();
   const { id, messageProps, ariaProps } = useField<Values>(name, hint);
-  const value: unknown = useWatch({ control, name });
-  const used = typeof value === 'string' ? value.length : 0;
   return (
     <Field htmlFor={id} label={labelText(label, required)} className={className} {...messageProps}>
       <Textarea
@@ -51,14 +50,7 @@ export function TextareaField<Values extends FieldValues>({
         {...register(name)}
       />
       {recommendedLength === undefined ? null : (
-        <p
-          className={cn(
-            'self-end text-meta tabular-nums',
-            used > recommendedLength ? 'text-warning' : 'text-mute',
-          )}
-        >
-          {used} of {recommendedLength} characters
-        </p>
+        <CharacterCount<Values> name={name} recommendedLength={recommendedLength} />
       )}
     </Field>
   );

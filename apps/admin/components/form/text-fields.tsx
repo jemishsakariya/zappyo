@@ -6,6 +6,7 @@ import { useFormContext, type FieldValues } from 'react-hook-form';
 
 import { Field, IconButton, Input } from '@zappyo/ui';
 
+import { CharacterCount } from './character-count';
 import { labelText, useField, type BaseFieldProps } from './use-field';
 
 type TextFieldProps<Values extends FieldValues> = BaseFieldProps<Values> & {
@@ -13,9 +14,11 @@ type TextFieldProps<Values extends FieldValues> = BaseFieldProps<Values> & {
   type?: 'text' | 'email' | 'url' | 'date' | undefined;
   autoComplete?: string | undefined;
   placeholder?: string | undefined;
+  /** A length the text should stay within (a meta title): a counter shows how much is used. Advice only. */
+  recommendedLength?: number | undefined;
 };
 
-/** A one-line text field. */
+/** A one-line text field, with a character counter when a length is recommended. */
 export function TextField<Values extends FieldValues>({
   name,
   label,
@@ -26,6 +29,7 @@ export function TextField<Values extends FieldValues>({
   type = 'text',
   autoComplete,
   placeholder,
+  recommendedLength,
 }: TextFieldProps<Values>): JSX.Element {
   const { register } = useFormContext<Values>();
   const { id, messageProps, ariaProps } = useField<Values>(name, hint);
@@ -41,6 +45,9 @@ export function TextField<Values extends FieldValues>({
         {...ariaProps}
         {...register(name)}
       />
+      {recommendedLength === undefined ? null : (
+        <CharacterCount<Values> name={name} recommendedLength={recommendedLength} />
+      )}
     </Field>
   );
 }

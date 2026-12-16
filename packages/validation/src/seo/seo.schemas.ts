@@ -153,6 +153,11 @@ export const AdminSeoMetadataSchema = z.object({
   socialImage: MediaAssetSummarySchema.nullable(),
   /** The final values, as the public page would get them now. */
   preview: PublicSeoSchema,
+  /**
+   * The values the page gets with every field of the form left empty: the title template filled with the
+   * item's own title, its own description, else the site default (P4-AD-01: the form's hints and preview).
+   */
+  defaults: PublicSeoSchema,
   warnings: z.array(SeoWarningSchema),
   /** When the overrides were last saved; `null` while there are none. */
   updatedAt: z.iso.datetime().nullable(),

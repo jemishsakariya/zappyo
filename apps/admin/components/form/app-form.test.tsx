@@ -259,7 +259,9 @@ describe('the fields', () => {
     const user = userEvent.setup();
     render(<GameForm />);
     await user.type(screen.getByLabelText('Summary'), 'Fast cars!!');
-    expect(screen.getByText('11 of 10 characters').className).toContain('text-warning');
+    expect(screen.getByText('11 of 10 characters (longer than advised)').className).toContain(
+      'text-warning',
+    );
   });
 
   it('offers no Save, Cancel or Ctrl/Cmd + S when read only', async () => {

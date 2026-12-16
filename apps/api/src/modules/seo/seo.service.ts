@@ -203,6 +203,7 @@ export function createSeoService({
       socialImage:
         item.socialImage === null ? null : toMediaAssetSummary(item.socialImage, publicUrls),
       preview: buildPublicSeo(item.subject, overrides, site),
+      defaults: buildPublicSeo(item.subject, null, site),
       warnings: seoWarnings(item.subject, overrides, site),
       updatedAt: row?.updatedAt.toISOString() ?? null,
     };
