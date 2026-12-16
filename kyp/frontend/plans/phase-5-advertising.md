@@ -308,3 +308,4 @@ ticked only after live verification; until then they stay `Blocked` and the phas
 | 2026-12-16 | P5-FE-08 done (its Playwright tests and the game's own break in scenario 23). P5-FE-02 `mediaOrigins`; P5-FE-07, 13 and 14 notes from P5-PL-03 and 04 (mocked `unfilled`, no CSP refusal with an internal promotion, mid-game `unavailable` while ads are off, the time limit); P5-FE-14's consent-tool case listed as Blocked. A failed slot keeps its room while seen (FE-0029). |
 | 2026-12-16 | Phase review (P5-PL-05): P5-FE-06, 07, 09, 13 and 14 marked Blocked with what each waits for; status Blocked. |
 | 2026-12-16 | The website's tests pass in CI (run 49849612543, "Browser tests (website, Chromium)"), the site-wide ads tests included: they now publish 25 list games of their own, as a fresh database has none and a list draws its slot from 7 games and its page links past 24. |
+| 2026-12-16 | The owner confirmed FE-0029 (a slot whose ad failed keeps its room while seen). |

@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-16 |
-| **Decided by** | The team, at P5-PL-03 |
+| **Decided by** | The team, at P5-PL-03; confirmed by the owner on 2026-12-16 |
 | **Affects** | `apps/web/features/ads/components/ad-slot-view.tsx`; [../ads-and-consent.md](../ads-and-consent.md) sections 3 and 12; amends the "Unfilled or blocked" rule of section 3 |
 
 ## Context
