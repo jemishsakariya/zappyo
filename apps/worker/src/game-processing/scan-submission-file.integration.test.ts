@@ -19,6 +19,7 @@ import {
   type FixtureName,
 } from '@zappyo/test-fixtures';
 import {
+  IdSchema,
   SubmissionFileScanResultSchema,
   type SubmissionFileRole,
   type SubmissionStatus,
@@ -189,7 +190,8 @@ describe('scan-submission-file: game ZIPs', () => {
     expect(result.checks?.malware.status).toBe('CLEAN');
     expect(result.fileCount).toBe(minimalGameFiles().length);
     expect(result.previewRuntimeConfig).toMatchObject({ isCrossOriginIsolated: false });
-    expect(row.previewBuildId).not.toBeNull();
+    // A v7 id like every other: the API's preview check refuses any other kind.
+    expect(IdSchema.safeParse(row.previewBuildId).success).toBe(true);
     const prefix = storageKeys.submissionBuildPrefix(test.submissionId, row.previewBuildId ?? '');
     expect(await keysUnder('games', prefix)).toHaveLength(minimalGameFiles().length);
     // Nothing of a submission is ever stored where a game host can serve it.

@@ -23,7 +23,7 @@
  * that is not `SCANNING`, or whose files were deleted, is left alone. The quarantined upload stays: a
  * conversion builds the game from it.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
@@ -46,6 +46,7 @@ import {
 } from '@zappyo/validation';
 
 import { defineJob, JobTimeoutError, type JobContext } from '../common/define-job.js';
+import { newId } from '../common/new-id.js';
 import { readSubmissionsSettings } from '../common/submissions-settings.js';
 import { readUploadsSettings } from '../common/uploads-settings.js';
 import {
@@ -475,7 +476,7 @@ async function previewBuildIdFor(file: FileRow, { database }: JobContext): Promi
   }
   await database.submissionFile.updateMany({
     where: { id: file.id, previewBuildId: null },
-    data: { previewBuildId: randomUUID() },
+    data: { previewBuildId: newId() },
   });
   const row = await database.submissionFile.findUniqueOrThrow({
     where: { id: file.id },
