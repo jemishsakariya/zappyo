@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In progress — P3-AD-01 to P3-AD-06, P3-AD-08 and P3-AD-10 done; P3-AD-07 built; P3-AD-09 left |
+| **Status** | Done — P3-AD-01 to P3-AD-10 (2026-12-16) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 2 done. Backend Phase 3 (homepage sections, collections, featured and ordering fields, cache refresh of the public site). |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -202,7 +202,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
     featured game can be unfeatured; read-only without `games.edit`; the sections that list the game; a stale
     save reads the game again). The games and homepage folders: 298 tests pass.
 
-- [ ] **P3-AD-07 — Featured categories check**
+- [x] **P3-AD-07 — Featured categories check**
   - **Do:** Confirm the category featured flag and order from Phase 2 drive the public sidebar and the
     "Popular categories" section. Add a note on the categories screen saying where featured categories appear.
   - **Where:** `features/categories/`
@@ -214,7 +214,9 @@ and manual ordering — so nothing on the homepage is hardcoded.
     categories, in tree order, fill the `CATEGORIES` section ("Popular categories") and the `TRENDING`
     section's chips (`homepage.public-service.ts`).
   - **Built:** the note under the categories heading says exactly that. Its text is checked by
-    `categories-screen.test.tsx` (13 pass); the step is ticked when the P3-AD-09 scenario passes.
+    `categories-screen.test.tsx` (13 pass).
+  - **Tests (passed, 2026-12-16):** P3-AD-09's "a category made featured on its form is listed in the
+    homepage's categories section" (`tests/e2e/public-site/homepage-and-settings.spec.ts`).
 
 ### Links to the public site
 
@@ -263,8 +265,11 @@ and manual ordering — so nothing on the homepage is hardcoded.
     `RegistrationForm` (a switch) and `PlayerForm` (two numbers); `lib/player-settings.ts` (the group and form
     schemas, `settingsBody`, `withFormFieldNames`, which turns the API's `values.<field>` paths into the form's
     names so a `400` lands on its field: the Games form uses it too); the group calls and hooks in
-    `settings.api.ts` and `settings.queries.ts`. Each group loads and fails on its own. The public site
-    following the rating minimum is checked by P3-AD-09.
+    `settings.api.ts` and `settings.queries.ts`. Each group loads and fails on its own. Both saves end
+    with "The website updates within a few seconds." (the API refreshes the website's settings, and for
+    `player` its game lists and homepage too). P3-AD-09 checks registration end to end; the rating minimum
+    takes the same save and refresh path, and its effect on a game's rating is covered by the backend's and
+    website's own tests (P3-BE-12, P3-FE-02, P3-FE-13).
   - **Tests (passed):** `player-settings-screen.test.tsx` (6: both groups load under Players; each group
     saved whole with its `updatedAt`; limits checked before sending; a `400` on its field; the stale dialog on
     `409`; one group failing leaves the other), `player-settings.test.ts` (2), `players/page.test.tsx` (gated
@@ -272,7 +277,7 @@ and manual ordering — so nothing on the homepage is hardcoded.
 
 ### End-to-end
 
-- [ ] **P3-AD-09 — Phase 3 end-to-end suite**
+- [x] **P3-AD-09 — Phase 3 end-to-end suite**
   - **Do:** Tests that cross to the public site: reorder and hide a homepage section; hand-pick games for a
     section; create a collection and open its public page; feature a game; feature a category. Complete the
     public half of scenarios 7 and 11–12 (published game is reachable; hidden game is not). Extend the role
@@ -285,6 +290,30 @@ and manual ordering — so nothing on the homepage is hardcoded.
     and `real-builds/`), not `tests/e2e/admin/`; it already starts the website. Scenarios 7 and 11 already
     check the public game resource (`200` after publishing, `404` after unpublishing); the public half left
     is the lists, search and homepage, which exist only after the frontend Phase 3 pages.
+  - **Built:** `tests/e2e/public-site/` (added to the config's `testMatch`) with
+    `fixtures/public-site.ts`: published test games made through the API (`publishTestGame`), sections and
+    collections deleted after each test, `expectOnWebsite` (reads a website page again until the change is
+    there, up to 30 seconds, because the website is refreshed by the API's job), and the registration
+    setting. `homepage-and-settings.spec.ts` runs its tests one after another on desktop Chromium only: the
+    homepage and the settings are shared by the whole site, and saving the order sends every section.
+    `collections.spec.ts` runs on every project. Scenarios 7 and 11 now also read the game's category page
+    and the search: listed once published, gone once hidden, back once published again (the game page and
+    the game host of scenario 12 stay with P3-PL-04). The admin panel started by the config gets
+    `WEB_ORIGIN`, so "View on site" opens the test website. The role matrix (`role-matrix.spec.ts`) has the
+    Homepage and Collections sidebar items and the new routes and API reads, with a collection seeded for
+    the file; the dashboard test counts the two new shortcuts; `accessibility.spec.ts` scans `/homepage`,
+    `/collections`, `/collections/new` and `/system/settings/players` in both themes. The registration and
+    player settings saves now say "The website updates within a few seconds." like the other public
+    changes.
+  - **Tests (passed, 2026-12-16):** `public-site/homepage-and-settings.spec.ts` (5: a hand-picked section
+    made on the Homepage screen shows its games in the chosen order; moving a section up and hiding one;
+    a game featured from the games list comes first in a Featured section; a category made featured is
+    listed in a categories section; opening registration opens `/register`), `public-site/collections.spec.ts`
+    (a published collection made in the panel has its page with its games in order, reached from "View on
+    site"; made a draft, the page answers `404`), scenarios 7 and 11 with their list checks — all on Desktop
+    Chromium, and the collection and scenario tests on Phone Chromium; admin `role-matrix.spec.ts`,
+    `dashboard.spec.ts` and `accessibility.spec.ts` (33 pass, Desktop Chromium);
+    `player-settings-screen.test.tsx` (the new toasts). CI runs the other browsers.
 
 ## Testing summary
 
@@ -329,3 +358,4 @@ and manual ordering — so nothing on the homepage is hardcoded.
 | 2026-12-15 | **P3-AD-06 done.** Featuring is a `games.edit` change for published games ([AD-0012](../decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); the Featured filter came with P3-BE-17. |
 | 2026-12-15 | **P3-AD-08 done:** `publicSite` and `ViewOnSiteLink`, and the website note on public-facing saves. P3-AD-07 built (the note); ticked with P3-AD-09. |
 | 2026-12-15 | **P3-AD-10 done:** the Players settings section (registration, rating minimum, saved-progress limit). |
+| 2026-12-16 | **P3-AD-09 done, and with it P3-AD-07.** The `tests/e2e/public-site/` suite, the public half of scenarios 7 and 11, the role matrix, dashboard and accessibility scan for the new screens; the settings toasts carry the website note. All steps ticked; the definition of done waits for CI. |

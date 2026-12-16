@@ -89,7 +89,11 @@ describe('the player settings screen', () => {
       within(registrationForm()).getByRole('switch', { name: 'Visitors can create accounts' }),
     );
     await user.click(within(registrationForm()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Registration settings saved')).toBeDefined();
+    expect(
+      await screen.findByText(
+        'Registration settings saved. The website updates within a few seconds.',
+      ),
+    ).toBeDefined();
     expect(api.saveRegistrationSettings).toHaveBeenCalledWith({
       values: { isOpen: true },
       updatedAt: LOADED_AT,
@@ -99,7 +103,9 @@ describe('the player settings screen', () => {
     await user.clear(votesBox());
     await user.type(votesBox(), '0');
     await user.click(within(playerForm()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Player settings saved')).toBeDefined();
+    expect(
+      await screen.findByText('Player settings saved. The website updates within a few seconds.'),
+    ).toBeDefined();
     expect(api.savePlayerSettings).toHaveBeenCalledWith({
       values: { ratingMinimumVotes: 0, progressMaxBytes: 16_384 },
       updatedAt: null,

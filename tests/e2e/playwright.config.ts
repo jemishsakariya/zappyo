@@ -38,9 +38,10 @@ const chromiumLaunch =
 const desktop = { viewport: { width: 1440, height: 900 } };
 
 export default defineConfig({
-  // The numbered scenarios, and the real builds played on the website (P2-FE-15).
+  // The numbered scenarios, the real builds played on the website (P2-FE-15), and admin changes reaching
+  // the public website (P3-AD-09).
   testDir: '.',
-  testMatch: ['scenarios/**/*.spec.ts', 'real-builds/**/*.spec.ts'],
+  testMatch: ['scenarios/**/*.spec.ts', 'real-builds/**/*.spec.ts', 'public-site/**/*.spec.ts'],
   fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,
@@ -97,10 +98,12 @@ export default defineConfig({
       cwd: '../../apps/admin',
       url: `${ADMIN_TEST_ORIGIN}/internal/health`,
       // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
+      // WEB_ORIGIN: "View on site" opens the test website (P3-AD-08).
       env: {
         ADMIN_API_REWRITE: 'true',
         ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
         API_INTERNAL_URL: API_TEST_URL,
+        WEB_ORIGIN: WEB_TEST_ORIGIN,
       },
       reuseExistingServer: !isCi,
       timeout: 240_000,

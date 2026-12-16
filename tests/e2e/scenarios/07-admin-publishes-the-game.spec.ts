@@ -3,7 +3,8 @@
  * kyp/adminpanel/game-management-flow.md Steps 6 and 7). A game with a real build, processed by the worker
  * and made live, and with the rest of what publishing needs filled in through the API, is published from
  * the Publication tab. Until then the public game resource does not know it; once published it answers
- * with the live build. While a required line is missing, Publish is off and the line links to its tab.
+ * with the live build, and the website lists it on its category page and finds it in search (P3-AD-09).
+ * While a required line is missing, Publish is off and the line links to its tab.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -30,6 +31,7 @@ import {
   statusActions,
   uploadGameImage,
 } from '../fixtures/publication';
+import { expectGameOnLists, openWebsite } from '../fixtures/public-site';
 
 test.afterEach(deleteTestGames);
 test.afterEach(deleteTestCategories);
@@ -40,6 +42,7 @@ test.beforeEach(async ({ context }) => {
 
 test('a game with a live build and every required line is published from the Publication tab', async ({
   page,
+  context,
 }) => {
   test.setTimeout(360_000);
   const suffix = randomBytes(3).toString('hex');
@@ -78,4 +81,11 @@ test('a game with a live build and every required line is published from the Pub
 
   expect(await publicGameStatus(game.slug)).toBe(200);
   expect(await publicBuildId(game.slug)).toBe(live);
+
+  // The website's lists: the game's category page and the search.
+  await expectGameOnLists(await openWebsite(context), game, {
+    categorySlug: category.slug,
+    searchText: suffix,
+    listed: true,
+  });
 });

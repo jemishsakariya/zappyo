@@ -6,6 +6,7 @@ import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion } from '@/components/feedback/skeletons';
 import { AppForm, FormSection, NumberField, SwitchField, useAppForm } from '@/components/form';
 import { PageHeader } from '@/components/layout/page-header';
+import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
 
 import {
   useFetchLatestPlayerSettings,
@@ -41,7 +42,7 @@ function RegistrationForm({ loaded }: { loaded: RegistrationSettingsGroup }): JS
       form={form}
       label="Registration settings"
       saveLabel="Save"
-      savedMessage="Registration settings saved"
+      savedMessage={`Registration settings saved. ${WEBSITE_UPDATE_NOTE}`}
       fieldLabels={{ isOpen: 'Visitors can create accounts' }}
       onSave={async (values) => {
         const saved = await save
@@ -83,7 +84,7 @@ function PlayerForm({ loaded }: { loaded: PlayerSettingsGroup }): JSX.Element {
       form={form}
       label="Player settings"
       saveLabel="Save"
-      savedMessage="Player settings saved"
+      savedMessage={`Player settings saved. ${WEBSITE_UPDATE_NOTE}`}
       fieldLabels={{
         ratingMinimumVotes: 'Show a game’s rating from this many votes',
         progressMaxBytes: 'Largest saved game progress, in bytes',

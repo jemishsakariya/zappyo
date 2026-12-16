@@ -134,6 +134,15 @@ Brotli test does.
 Scenario 15 plays a real game from a third-party site, so it is skipped unless `E2E_EXTERNAL_GAMES=true`;
 CI's scenarios job sets it ([decisions/0022](./decisions/0022-third-party-game-test-runs-only-in-ci.md)).
 The end-to-end website reads the trusted external domains every second for it.
+Since P3-AD-09, `tests/e2e/public-site/` checks that admin changes reach the public website: a hand-picked
+homepage section, moving and hiding sections, featuring a game and a category, opening registration, and a
+collection's public page; scenarios 7 and 11 also read the game's category page and the search. The
+website is refreshed by the API's refresh job, so `tests/e2e/fixtures/public-site.ts` reads a page again
+until the change is there (`expectOnWebsite`, up to 30 seconds) and removes the sections and collections a
+test made. The homepage and the settings are shared by the whole site and saving the order sends every
+section, so `public-site/homepage-and-settings.spec.ts` runs its tests one after another on desktop
+Chromium only. The admin panel started by the config gets `WEB_ORIGIN` too, so "View on site" opens the test
+website.
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

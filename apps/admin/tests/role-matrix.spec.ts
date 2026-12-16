@@ -1,6 +1,7 @@
 /**
  * P1-AD-21: the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1 and Phase 2 routes
- * (extended by P2-AD-24 with a game's own pages and a category's form). One admin per built-in role signs in
+ * (extended by P2-AD-24 with a game's own pages and a category's form, and by P3-AD-09 with the homepage,
+ * collections and player settings screens). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -31,7 +32,8 @@ type Allowed = 'everyone' | readonly RoleKey[];
 type MatrixRow = {
   /**
    * The route, with `:me` for the signed-in admin's id, `:role` for a role's id, and `:game`, `:build` and
-   * `:category` for the game, build and category seeded for the matrix.
+   * `:category` for the game, build and category seeded for the matrix, and `:collection` for its
+   * collection.
    */
   route: string;
   allowed: Allowed;
@@ -81,10 +83,21 @@ const GAME_PREVIEWERS: readonly RoleKey[] = [
 /** The roles with `tags.manage` (P2-AD-08): the same as the category managers. */
 const TAG_MANAGERS: readonly RoleKey[] = CATEGORY_MANAGERS;
 
-/** A well-formed id that names nothing. */
 /** `settings.manage`: every role but the narrow ones (P2-AD-26). */
 const SETTINGS_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator'];
 
+/** The roles with `homepage.manage` (P3-AD-02). */
+const HOMEPAGE_MANAGERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'content-manager',
+];
+
+/** The roles with `collections.manage` (P3-AD-04): the same four. */
+const COLLECTION_MANAGERS: readonly RoleKey[] = HOMEPAGE_MANAGERS;
+
+/** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
 const PANEL_ROUTES: readonly MatrixRow[] = [
@@ -98,6 +111,11 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/system/roles/new', allowed: MANAGERS },
   { route: '/system/roles/:role', allowed: MANAGERS },
   { route: '/system/settings/games', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/players', allowed: SETTINGS_MANAGERS },
+  { route: '/homepage', allowed: HOMEPAGE_MANAGERS },
+  { route: '/collections', allowed: COLLECTION_MANAGERS },
+  { route: '/collections/new', allowed: COLLECTION_MANAGERS },
+  { route: '/collections/:collection', allowed: COLLECTION_MANAGERS },
   { route: '/media', allowed: MEDIA_MANAGERS },
   { route: '/categories', allowed: CATEGORY_MANAGERS },
   { route: '/categories/new', allowed: CATEGORY_MANAGERS },
@@ -146,6 +164,13 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/upload-limits', allowed: MEDIA_MANAGERS },
   { route: '/api/v1/admin/tags', allowed: TAG_MANAGERS },
   { route: '/api/v1/admin/settings/games', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/registration', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/player', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/games?featured=true', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/homepage/sections', allowed: HOMEPAGE_MANAGERS },
+  { route: '/api/v1/admin/homepage/section-types', allowed: HOMEPAGE_MANAGERS },
+  { route: '/api/v1/admin/collections', allowed: COLLECTION_MANAGERS },
+  { route: '/api/v1/admin/collections/:collection', allowed: COLLECTION_MANAGERS },
   // The dashboard's numbers: dashboard.view, which every built-in role has (P2-AD-23).
   { route: '/api/v1/admin/dashboard', allowed: 'everyone' },
 ];
@@ -157,7 +182,9 @@ function sidebarOf(role: RoleKey): string[] {
     ...(GAME_VIEWERS.includes(role) ? ['Games'] : []),
     ...(CATEGORY_MANAGERS.includes(role) ? ['Categories'] : []),
     ...(TAG_MANAGERS.includes(role) ? ['Tags'] : []),
+    ...(COLLECTION_MANAGERS.includes(role) ? ['Collections'] : []),
     ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),
+    ...(HOMEPAGE_MANAGERS.includes(role) ? ['Homepage'] : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
     ...(SETTINGS_MANAGERS.includes(role) ? ['Settings'] : []),
   ];
@@ -190,6 +217,7 @@ interface Seeded {
   gameId: string;
   buildId: string;
   categoryId: string;
+  collectionId: string;
 }
 
 let seeded: Seeded;
@@ -205,7 +233,10 @@ async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise
   }
 }
 
-/** A draft game with a READY build, and a category, for the routes that name one; removed afterwards. */
+/**
+ * A draft game with a READY build, a category and a draft collection, for the routes that name one; removed
+ * afterwards.
+ */
 test.beforeAll(async () => {
   const key = randomBytes(4).toString('hex');
   seeded = await withDatabase(async (client) => {
@@ -225,10 +256,16 @@ test.beforeAll(async () => {
        values (uuidv7(), $1, $2, now()) returning id`,
       [`role-matrix-${key}`, `Role matrix ${key}`],
     );
+    const collection = await client.query<{ id: string }>(
+      `insert into collections (id, slug, title, updated_at)
+       values (uuidv7(), $1, $2, now()) returning id`,
+      [`role-matrix-${key}`, `Role matrix ${key}`],
+    );
     return {
       gameId,
       buildId: build.rows[0]?.id ?? '',
       categoryId: category.rows[0]?.id ?? '',
+      collectionId: collection.rows[0]?.id ?? '',
     };
   });
 });
@@ -237,6 +274,7 @@ test.afterAll(async () => {
   await withDatabase(async (client) => {
     await client.query('delete from games where id = $1', [seeded.gameId]);
     await client.query('delete from categories where id = $1', [seeded.categoryId]);
+    await client.query('delete from collections where id = $1', [seeded.collectionId]);
   });
 });
 
@@ -245,7 +283,8 @@ function withSeeded(route: string): string {
   return route
     .replace(':game', seeded.gameId)
     .replace(':build', seeded.buildId)
-    .replace(':category', seeded.categoryId);
+    .replace(':category', seeded.categoryId)
+    .replace(':collection', seeded.collectionId);
 }
 
 for (const role of ROLES) {

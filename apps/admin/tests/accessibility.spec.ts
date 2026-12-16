@@ -1,5 +1,5 @@
 /**
- * P1-AD-21: axe on every Phase 1 screen in both themes (kyp/adminpanel/testing.md section 5), with its
+ * P1-AD-21: axe on every Phase 1 screen, and the Phase 3 screens (P3-AD-09), in both themes (kyp/adminpanel/testing.md section 5), with its
  * data loaded. The feature specs also scan their own screens and dialogs; this file makes sure no screen is
  * missed. A new screen adds a row.
  */
@@ -37,6 +37,11 @@ const PANEL_SCREENS = [
   '/system/roles',
   '/system/roles/new',
   '/system/roles/:role',
+  // Phase 3 (P3-AD-09): the screens that decide what the public site shows.
+  '/homepage',
+  '/collections',
+  '/collections/new',
+  '/system/settings/players',
   '/a-page-that-does-not-exist',
 ];
 

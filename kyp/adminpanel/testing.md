@@ -150,7 +150,8 @@ They prove whole journeys with real services.
   `webkitdirectory` input.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
-  re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both.
+  re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both. The
+  Phase 3 screens' effect on the website is checked in `tests/e2e/public-site/` (P3-AD-09).
 
 ## 3. End-to-end flows driven by the admin panel
 
@@ -208,7 +209,9 @@ list, P2-AD-08; `/games`, the game list and the category tree every role reads w
 P2-AD-09; `/games/new`, P2-AD-10; the editor's Game configuration and Builds tabs of a game that does not
 exist, P2-AD-11; its Basic tab, P2-AD-12; the Bin, `/games/trash`, P2-AD-22; the dashboard's numbers on `/` and `GET /dashboard`, P2-AD-23; and, with a game, build and category
 seeded for the file, every tab of that game, its build page and preview, the category form and their API
-reads, P2-AD-24); Phase 8 grows it to every route.
+reads, P2-AD-24; `/homepage`, `/collections`, `/collections/new`, a seeded collection's editor and
+`/system/settings/players`, with the section, section-type, collection, featured-games and two settings
+reads, P3-AD-09); Phase 8 grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 
