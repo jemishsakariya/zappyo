@@ -107,7 +107,7 @@ apps/web/
 │   ├── consent/                  Consent tool integration
 │   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
 │   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
-│   ├── faq/                      FAQ list and item
+│   ├── faq/                      FaqGroups: the FAQ groups of /faq and the game and category FAQ blocks
 │   ├── submissions/              /submit-game form and upload
 │   ├── contact/                  Contact form
 │   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders

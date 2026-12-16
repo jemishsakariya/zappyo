@@ -11,6 +11,7 @@ import {
   GameRating,
   hasRichText,
 } from '@/features/catalog';
+import { FaqGroups } from '@/features/faq';
 import { routes } from '@/lib/routes';
 
 import {
@@ -153,9 +154,9 @@ function Credits({ game }: { game: PublicGame }): JSX.Element | null {
 /**
  * Everything the game page says about a game (ui-ux-design-system.md 7.4, `GameInfoPanel`): the `h1` and the
  * meta row, the description, "How to play" beside "Controls", features, tips, screenshots, the details, the
- * category and tag pills and the credits. A block the game has no content for is not drawn. A server
- * component, so all of it is in the page's HTML; rich text goes through `RichText`, which cleans it again.
- * Game FAQs come with the FAQ module (Phase 4) and "Report a problem" with Phase 6.
+ * category and tag pills, the game's FAQ (P4-FE-10) and the credits. A block the game has no content for is
+ * not drawn. A server component, so all of it is in the page's HTML; rich text goes through `RichText`, which
+ * cleans it again. "Report a problem" comes with Phase 6.
  */
 export function GameInfoPanel({ game, now }: GameInfoPanelProps): JSX.Element {
   const hasHowToPlay = hasRichText(game.howToPlayHtml);
@@ -199,6 +200,11 @@ export function GameInfoPanel({ game, now }: GameInfoPanelProps): JSX.Element {
       ) : null}
       <Details game={game} />
       <Pills game={game} />
+      {game.faqs.length === 0 ? null : (
+        <Block title="FAQ">
+          <FaqGroups groups={game.faqs} titleLevel="h3" showTitles={game.faqs.length > 1} />
+        </Block>
+      )}
       <Credits game={game} />
     </section>
   );

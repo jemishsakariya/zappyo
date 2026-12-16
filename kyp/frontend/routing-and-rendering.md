@@ -120,7 +120,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | `/blog` | Static + refresh per page | `blog` | Paginated published posts | Yes | 4 |
 | `/blog/{slug}` | Static + refresh | `blog-post:{slug}`, `blog`, `seo` | Post, author, related posts, "On this page" from the API's table of contents; `BlogPosting` and `BreadcrumbList` JSON-LD. `/blog/category` and `/blog/page` are never posts (`isReservedBlogPostSlug`) | Yes, unless set to noindex | 4 |
 | `/blog/category/{slug}` | Static + refresh per page | `blog-category:{slug}`, `blog` | Blog category, paginated posts; `BreadcrumbList` JSON-LD | Yes, when it has posts (`noindex` while empty) | 4 |
-| `/faq` | Static + refresh | `faqs` | Global FAQ groups | Yes | 4 |
+| `/faq` | Static + refresh | `faqs` | Global FAQ groups (`GET /v1/faqs?scope=GLOBAL`), `FAQPage` and `BreadcrumbList` JSON-LD; game and category FAQs come with the game and category answers | Yes | 4 |
 | `/{slug}` (CMS pages: `/about-us`, `/privacy-policy`, `/terms-and-conditions`, …) | Static + refresh (`app/(content)/[slug]`, built in P4-FE-08) | `page:{slug}`, `seo` (24 hours) | CMS page: breadcrumb, title, last updated, text; `BreadcrumbList` JSON-LD. A reserved slug is a 404 without asking the API; a page the public cannot see goes through the redirect step (section 7) | Yes, unless set to noindex | 4 |
 | `/contact-us` | Static + refresh, form island | `page:contact-us`, `settings` | Page text, inquiry types | Yes | 6 |
 | `/submit-game` | Static + refresh, form island | `page:submit-game`, `faqs`, `settings` | Page text, developer FAQs, allowed game types, size limits, submissions on/off | Yes | 6 |

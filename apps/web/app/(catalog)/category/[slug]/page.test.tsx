@@ -66,8 +66,10 @@ function answers(category: PublicCategory | null, totalPages = 1): void {
   });
 }
 
-async function renderPage(search: Record<string, string> = {}): Promise<void> {
-  render(await CategoryPage({ params, searchParams: Promise.resolve(search) }));
+async function renderPage(
+  search: Record<string, string> = {},
+): Promise<{ container: HTMLElement }> {
+  return render(await CategoryPage({ params, searchParams: Promise.resolve(search) }));
 }
 
 describe('the category page', () => {
@@ -167,6 +169,35 @@ describe('the category page', () => {
     answers({ ...RACING, descriptionHtml: '<p> </p>' });
     await renderPage();
     expect(screen.queryByRole('heading', { name: 'About Racing Games' })).toBeNull();
+  });
+
+  it('shows the category’s FAQ beside the About text, with FAQPage JSON-LD of the same questions', async () => {
+    answers({
+      ...RACING,
+      faqs: [
+        {
+          title: 'Racing help',
+          faqs: [{ question: 'Which is fastest?', answerHtml: '<p>Turbo.</p>' }],
+        },
+      ],
+    });
+    const { container } = await renderPage();
+    expect(screen.getByRole('heading', { level: 2, name: 'FAQ' })).toBeDefined();
+    expect(screen.getByText('Which is fastest?')).toBeDefined();
+    const jsonLd = container.querySelector('script[type="application/ld+json"]')?.textContent ?? '';
+    expect(jsonLd).toContain('"FAQPage"');
+    expect(jsonLd).toContain('"name":"Which is fastest?"');
+  });
+
+  it('shows the FAQ alone for a category with no description', async () => {
+    answers({
+      ...RACING,
+      descriptionHtml: '',
+      faqs: [{ title: 'Help', faqs: [{ question: 'Free?', answerHtml: '<p>Yes.</p>' }] }],
+    });
+    await renderPage();
+    expect(screen.queryByRole('heading', { name: 'About Racing Games' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'FAQ' })).toBeDefined();
   });
 
   it('answers 404 for a hidden or unknown category, and past the last page', async () => {

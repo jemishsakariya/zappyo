@@ -18,10 +18,12 @@ import {
   TagPills,
   type SearchParams,
 } from '@/features/catalog';
+import { FaqGroups } from '@/features/faq';
 import { favoriteMarkerFor } from '@/features/favorites';
 import {
   breadcrumbJsonLd,
   canonicalUrl,
+  faqPageJsonLd,
   isStructuredDataOn,
   JsonLd,
   pageMetadata,
@@ -66,7 +68,7 @@ export async function generateMetadata({
 
 /**
  * A category (P3-FE-06): the list template with the category's hue, its tag pills, its games in the chosen
- * order, and the "About" panel when the category has a description. Category FAQs join the panel in Phase 4.
+ * order, and the "About + FAQ" panel with the category's description and its FAQ (P4-FE-10).
  * A hidden or unknown category, or a page past the last, is a 404.
  */
 export default async function CategoryPage({
@@ -96,6 +98,7 @@ export default async function CategoryPage({
     <>
       <JsonLd
         nodes={[
+          faqPageJsonLd(category.faqs, category.seo),
           isStructuredDataOn(category.seo, 'BreadcrumbList')
             ? breadcrumbJsonLd(breadcrumb, origin, pageUrl)
             : null,
@@ -128,20 +131,35 @@ export default async function CategoryPage({
   );
 }
 
-/** "About {Name} Games" with the category's description; nothing when it has none. */
+/**
+ * "About {Name} Games" with the category's description beside its FAQ, in the two columns of the
+ * `ContentPanel`; either half alone when the other is empty, and nothing when both are.
+ */
 function AboutPanel({ category }: { category: PublicCategory }): JSX.Element | null {
-  if (!hasRichText(category.descriptionHtml)) {
+  const hasAbout = hasRichText(category.descriptionHtml);
+  const hasFaq = category.faqs.length > 0;
+  if (!hasAbout && !hasFaq) {
     return null;
   }
   return (
-    <section aria-labelledby="category-about">
+    <section aria-label={`About ${categoryTitle(category.name)}`}>
       <ContentPanel>
-        <div className="flex flex-col gap-3">
-          <h2 id="category-about" className="text-title-intro">
-            About {categoryTitle(category.name)}
-          </h2>
-          <RichText html={category.descriptionHtml} className="text-body text-mute" />
-        </div>
+        {hasAbout ? (
+          <div className="flex flex-col gap-3">
+            <h2 className="text-title-intro">About {categoryTitle(category.name)}</h2>
+            <RichText html={category.descriptionHtml} className="text-body text-mute" />
+          </div>
+        ) : null}
+        {hasFaq ? (
+          <div className="flex flex-col gap-3">
+            <h2 className="text-title-intro">FAQ</h2>
+            <FaqGroups
+              groups={category.faqs}
+              titleLevel="h3"
+              showTitles={category.faqs.length > 1}
+            />
+          </div>
+        ) : null}
       </ContentPanel>
     </section>
   );

@@ -17,6 +17,7 @@ import { GamePagePlayer } from '@/features/player';
 import {
   breadcrumbJsonLd,
   canonicalUrl,
+  faqPageJsonLd,
   isStructuredDataOn,
   JsonLd,
   pageMetadata,
@@ -106,6 +107,7 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
       <JsonLd
         nodes={[
           videoGameJsonLd(game, pageUrl),
+          faqPageJsonLd(game.faqs, game.seo),
           isStructuredDataOn(game.seo, 'BreadcrumbList')
             ? breadcrumbJsonLd(breadcrumb, origin, pageUrl)
             : null,

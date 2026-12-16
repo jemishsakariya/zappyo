@@ -140,4 +140,32 @@ describe('GameInfoPanel', () => {
     expect(container.textContent).toContain('Developer: Solo Dev');
     expect(screen.queryByText('HTML5')).toBeNull();
   });
+
+  it('shows the game’s FAQ after the pills, with group titles only when there are several', () => {
+    const one = publicGame({
+      faqs: [{ title: 'Help', faqs: [{ question: 'Is it free?', answerHtml: '<p>Yes.</p>' }] }],
+    });
+    const { unmount } = render(<GameInfoPanel game={one} now={NOW} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'FAQ' })).toBeTruthy();
+    expect(screen.getByText('Is it free?')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Help' })).toBeNull();
+    unmount();
+
+    const two = publicGame({
+      faqs: [
+        { title: 'Help', faqs: [{ question: 'Is it free?', answerHtml: '<p>Yes.</p>' }] },
+        { title: 'Saving', faqs: [{ question: 'Does it save?', answerHtml: '<p>Yes.</p>' }] },
+      ],
+    });
+    render(<GameInfoPanel game={two} now={NOW} />);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Help',
+      'Saving',
+    ]);
+  });
+
+  it('draws no FAQ block for a game without questions', () => {
+    render(<GameInfoPanel game={publicGame({ faqs: [] })} now={NOW} />);
+    expect(screen.queryByRole('heading', { name: 'FAQ' })).toBeNull();
+  });
 });
