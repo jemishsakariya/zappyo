@@ -18,6 +18,10 @@ export const ERROR_CODES = [
   'REGISTRATION_CLOSED',
   /** The feature needs a confirmed email (cloud favorites, saved progress). */
   'EMAIL_NOT_VERIFIED',
+  /** A public form's bot-check token is missing or was refused (decision 0029). */
+  'BOT_CHECK_FAILED',
+  /** Submissions are switched off, or the developer terms are not published (decision 0028 section 3). */
+  'SUBMISSIONS_CLOSED',
   // 404
   'NOT_FOUND',
   'ROUTE_NOT_FOUND',
@@ -35,6 +39,15 @@ export const ERROR_CODES = [
   'LEGAL_REVIEW_PENDING',
   /** The ad placement already has an ad unit; unlink that unit first (P5-BE-04). */
   'PLACEMENT_HAS_UNIT',
+  /**
+   * The developer terms changed since the form showed them: `details.currentVersion` is the version to show
+   * and agree to (decision 0028 section 3).
+   */
+  'TERMS_CHANGED',
+  /** Someone else changed the submission's status first; reload it (decision 0028 section 1). */
+  'SUBMISSION_STATUS_CHANGED',
+  /** The first request with this `Idempotency-Key` is still running; try again in a moment. */
+  'IDEMPOTENCY_KEY_IN_PROGRESS',
   // 413
   'PAYLOAD_TOO_LARGE',
   'UPLOAD_TOO_LARGE',
@@ -86,12 +99,30 @@ export const ERROR_CODES = [
   'AD_PROVIDER_INCOMPLETE',
   /** One of the website's six ad placements: it cannot be deleted, only switched off (P5-BE-03). */
   'SYSTEM_PLACEMENT',
+  /** The same `Idempotency-Key` was sent with a different body (decision 0028 section 4). */
+  'IDEMPOTENCY_KEY_REUSED',
+  /** The game type is not in the `submissions.allowedGameTypes` setting. */
+  'GAME_TYPE_NOT_ALLOWED',
+  /**
+   * `uploads-finished` without the required files: `details.missing` lists the roles (`GAME_ZIP`, `ICON`)
+   * (decision 0028 section 1).
+   */
+  'SUBMISSION_FILES_MISSING',
+  /** A submission already has the most files of this role (`submissions.maxScreenshots`, one ZIP, one icon). */
+  'SUBMISSION_FILE_LIMIT',
   // 429
   'RATE_LIMITED',
+  /**
+   * The email address already sent `submissions.maxPerEmailPerDay` submissions in the last 24 hours; with
+   * `Retry-After` (decision 0028 section 4).
+   */
+  'SUBMISSION_LIMIT_REACHED',
   // 500
   'INTERNAL_ERROR',
   // 503
   'SERVICE_UNAVAILABLE',
+  /** The bot-check provider did not answer in time or refused our key (decision 0029). */
+  'BOT_CHECK_UNAVAILABLE',
   'STORAGE_UNAVAILABLE',
   'MAINTENANCE_MODE',
 ] as const;

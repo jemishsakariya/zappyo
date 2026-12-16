@@ -41,7 +41,7 @@ export async function setRegistrationOpen(
       [JSON.stringify({ isOpen })],
     ),
   );
-  await deleteRedisKeys('zappyo:*:cache:settings:public');
+  await deleteRedisKeys('zappyo:*:cache:settings:public:v*');
 
   const response = await request.post('/internal/revalidate', {
     data: { tags: ['settings'] },
@@ -114,7 +114,13 @@ export async function registerPlayer(
   email: string,
 ): Promise<void> {
   const response = await request.post('/api/v1/auth/register', {
-    data: { displayName: name, email, password: ACCOUNT_PASSWORD },
+    // The test API runs its bot check in test mode, which accepts Turnstile's dummy token (decision 0029).
+    data: {
+      displayName: name,
+      email,
+      password: ACCOUNT_PASSWORD,
+      botCheckToken: 'XXXX.DUMMY.TOKEN.XXXX',
+    },
     headers: { Origin: baseURL },
   });
   if (response.status() !== 202) {

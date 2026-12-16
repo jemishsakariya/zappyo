@@ -314,6 +314,11 @@ describe('deleting a game for good', () => {
         storageKey: `uploads/${unique()}.zip`,
         fileName: 'game.zip',
         declaredSizeBytes: 10n,
+        createdByAdminId: (
+          await database.adminUser.create({
+            data: { email: `uploader-${unique()}@zappyo.test`, displayName: 'Uploader' },
+          })
+        ).id,
         expiresAt: new Date(Date.now() + 86_400_000),
       },
     });

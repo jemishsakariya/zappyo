@@ -9,8 +9,9 @@
  *   keeps it.
  * - A save sends the `updatedAt` it loaded; when someone saved in between, it is refused (`STALE_UPDATE`).
  * - Every save is audit-logged with the values before and after; secrets only as names that changed.
- * - The public settings are built field by field from an allowlist, cached for 10 minutes and dropped from
- *   the cache after every save (kyp/backend/caching.md).
+ * - The public settings are built field by field from an allowlist and cached for 10 minutes in the
+ *   `settings:public` read group, which every change tagged `settings` clears: any saved group, an ad
+ *   provider switched, the developer terms page published or withdrawn (kyp/backend/caching.md).
  */
 import { isUniqueConstraintError, runInTransaction, type DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
@@ -21,8 +22,10 @@ import {
   MaintenanceSettingsSchema,
   PublicSettingsSchema,
   RegistrationSettingsSchema,
+  SubmissionsSettingsSchema,
   AdsSettingsSchema,
   ConsentSettingsSchema,
+  DEVELOPER_TERMS_PAGE_SLUG,
   type PublicSettings,
   type SaveSettingsBody,
   type SettingsGroup,
@@ -34,6 +37,7 @@ import { z } from 'zod';
 import type { AuditAction, AuditLog, JsonObject } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import type { Cache } from '../../common/cache/cache.js';
+import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SecretBox } from '../../common/crypto/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index.js';
@@ -42,10 +46,6 @@ import type { Clock } from '../../common/time/clock.js';
 import { tagsForSettingsChange } from './settings.cache-tags.js';
 import type { SettingsGroupDefinition, SettingsGroupDefinitions } from './settings.groups.js';
 import type { SettingsRepository, SiteSettingRow } from './settings.repository.js';
-
-/** The cache name of the public settings. */
-export const PUBLIC_SETTINGS_CACHE = 'settings:public';
-const PUBLIC_SETTINGS_TTL_SECONDS = 10 * 60;
 
 const StoredValuesSchema = z.record(z.string(), z.unknown());
 const StoredSecretsSchema = z.record(z.string(), z.string());
@@ -213,6 +213,18 @@ export function createSettingsService({
     const maintenance = MaintenanceSettingsSchema.parse(read('maintenance'));
     const games = GamesSettingsSchema.parse(read('games'));
     const registration = RegistrationSettingsSchema.parse(read('registration'));
+    const submissions = SubmissionsSettingsSchema.parse(read('submissions'));
+    const developerTerms = submissions.isOpen
+      ? await database.contentPage.findFirst({
+          where: {
+            slug: DEVELOPER_TERMS_PAGE_SLUG,
+            status: 'PUBLISHED',
+            publishedAt: { not: null },
+            deletedAt: null,
+          },
+          select: { id: true },
+        })
+      : null;
     const ads = AdsSettingsSchema.parse(read('ads'));
     const consent = ConsentSettingsSchema.parse(read('consent'));
     // The providers whose scripts may load: none while ads are off or in test mode (which loads no
@@ -243,6 +255,7 @@ export function createSettingsService({
       },
       trustedExternalDomains: games.trustedExternalDomains,
       registrationOpen: registration.isOpen,
+      submissionsOpen: developerTerms !== null,
       adSources: {
         providers: scriptProviders.map((provider) => provider.key),
         consentTool: consent.tool,
@@ -332,15 +345,16 @@ export function createSettingsService({
         return row;
       });
 
-      await cache.invalidate([PUBLIC_SETTINGS_CACHE]);
+      // Every group's tags include `settings`, which clears the cached public settings too.
       await cacheInvalidator.invalidate(tagsForSettingsChange(definition.key), context);
       return toGroup(definition, saved);
     },
 
     async publicSettings() {
+      const { name, group, ttlSeconds } = CACHED_READS.publicSettings;
       return cache.getOrLoad(
-        PUBLIC_SETTINGS_CACHE,
-        { ttlSeconds: PUBLIC_SETTINGS_TTL_SECONDS, schema: PublicSettingsSchema },
+        name,
+        { group, ttlSeconds, schema: PublicSettingsSchema },
         buildPublicSettings,
       );
     },

@@ -11,6 +11,7 @@ import {
 } from '@zappyo/validation';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { BOT_CHECK_TEST_TOKEN } from '#src/common/bot-check/index.js';
 import { DEFAULT_RATE_LIMITS } from '#src/common/rate-limit/buckets.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import {
@@ -253,7 +254,12 @@ describe('DELETE /v1/auth/account', () => {
       method: 'POST',
       url: '/v1/auth/register',
       headers: WEB_ORIGIN_HEADER,
-      payload: { email: player.email, password: TEST_PLAYER_PASSWORD, displayName: 'Again' },
+      payload: {
+        email: player.email,
+        password: TEST_PLAYER_PASSWORD,
+        displayName: 'Again',
+        botCheckToken: BOT_CHECK_TEST_TOKEN,
+      },
     });
     expect(registered.statusCode).toBe(202);
     const again = await database.client.playerUser.findFirstOrThrow({

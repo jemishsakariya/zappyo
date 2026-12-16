@@ -42,6 +42,18 @@ model and the project-wide rules. Read that first.
 - No CMS field accepts raw third-party JavaScript. Ad and analytics tags are configured only through their
   own validated settings.
 
+### Email
+
+- Every value put into an email is user text until proven otherwise (a developer's game title, a visitor's
+  name and message, a report's page address). `@zappyo/email-templates` escapes every value in the HTML
+  part (`escapeHtml`), writes a visitor's message as a quote of plain text (line breaks become `<br>`, never
+  markup), and makes every subject one line (`oneLine`: control characters and line breaks become spaces,
+  so a value cannot add a header). Each Phase 6 template has a unit test with hostile values (P6-BE-15).
+- The sender address is always `EMAIL_FROM`; settings can change only its display name and the Reply-To.
+  A contact message's staff email answers to the visitor (Reply-To), never "from" them.
+- Logs never hold an email address: the notifier logs the template and the `dedupeKey` (ids and a SHA-256
+  prefix of the address), and the worker's log transport writes the subject and text only.
+
 ### SQL
 
 - All queries go through Prisma or parameterised tagged templates. String-built SQL is forbidden and checked
@@ -81,12 +93,39 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `submission-upload` | Submission upload routes | 30 / hour | Submission token |
 | `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
 | `email-resend` | `POST /v1/auth/verify-email/resend` | 3 / hour | IP and player |
+| `submission-status` | `POST /v1/submissions/status` and `…/status/upload-token` (P6-BE-07) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
 
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
 
+Public forms that create something (submission, contact, game report) also require an
+**`Idempotency-Key`** header, a UUID the browser makes once per form (decision 0028 section 4, P6-BE-02,
+`apps/api/src/common/http/idempotency.ts`). A route turns it on with one line,
+`config: { idempotency: true }`. The first `2xx` answer is kept in Redis for 24 hours under the route and
+key, with a hash of the route parameters and body (without `botCheckToken`). The same key and request get
+that answer again (`Idempotent-Replayed: true`) without running the bot check or the handler; another
+request with the key is `422 IDEMPOTENCY_KEY_REUSED`; a repeat while the first still runs is
+`409 IDEMPOTENCY_KEY_IN_PROGRESS`; a missing or malformed key is `400`. A refused or failed request frees
+the key. Redis down is `503` (fail closed). The route's rate limit still counts each try.
+
 Public forms (contact, game report, submission, registration) also require a **bot check token** that the API
-verifies server-side. Cloudflare Turnstile is the working choice (see [../security.md](../security.md)); the
-verifier is one small module so the provider can be swapped. The secret key is an environment variable.
+verifies server-side: Cloudflare Turnstile ([decision 0029](../decisions/0029-cloudflare-turnstile-for-public-forms.md)),
+built in P6-PL-03 (`apps/api/src/common/bot-check/`). A route turns it on with one line,
+`config: { botCheck: true }`; the browser sends the widget's token in the body as `botCheckToken`.
+
+- One `siteverify` call per token (secret, token, the caller's address and an idempotency key), at most
+  3 seconds. It **fails closed**: no token or a refused token is `403 BOT_CHECK_FAILED`; a timeout, an HTTP
+  error, an unreadable answer, or Cloudflare refusing our secret (`missing-input-secret`,
+  `invalid-input-secret`, `internal-error`) is `503 BOT_CHECK_UNAVAILABLE` with `Retry-After: 60`, logged at
+  `error`. A refused token is logged at `info` with Cloudflare's error codes only.
+- The check runs in a `preHandler` hook: after the body passed its schema (a form with a mistake keeps its
+  single-use token) and after the idempotency replay (P6-BE-02), so a retried request whose first answer is
+  kept is not checked again.
+- `BOT_CHECK_MODE` is `turnstile` (default; `BOT_CHECK_SECRET_KEY` is then required) or `test`, which never
+  calls Cloudflare and accepts only `XXXX.DUMMY.TOKEN.XXXX`. The API refuses to start with `test` in
+  production. Local development, CI and every test use `test`; no test reaches Cloudflare.
+- Routes with the check: `POST /v1/auth/register` (P6-PL-03); the submission, contact and game report forms as
+  they are built (P6-BE-03, P6-BE-13, P6-BE-14).
+- The secret key is an environment variable read only by the API config.
 
 ## 3. Authentication and sessions
 
@@ -225,7 +264,8 @@ external URL recheck writes `games.external_check_changed` with no admin when a 
 | Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
 | Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
 | Money and risk | Built (P5-BE-12): `ads.switched_off` and `ads.switched_on` (with the reason), `ads.settings_updated`, `ads.consent_updated`, `ads.txt_updated`, `ads.provider_updated` (public values before and after; secrets only as names under `encryptedFields.set` and `.cleared`), `ads.provider_checked`, `ads.placement_*`, `ads.unit_*`, `ads.campaign_*` (`created`, `updated`, `deleted`), `games.ads_updated` |
-| Submissions | Every review decision and conversion |
+| Submissions | Every review decision and conversion; built (P6-BE-12): `developers.updated` (`details.changedFields`, the names only: the notes and names are personal data) |
+| Inboxes | Not in the audit log: each contact message and game report keeps its own append-only events table (status, priority, resolution and notes, with the admin), [BE-0028](decisions/BE-0028-inbox-events-and-links.md) |
 | Settings | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content) |
 | Sensitive reads | Signed download of a quarantined file |
 

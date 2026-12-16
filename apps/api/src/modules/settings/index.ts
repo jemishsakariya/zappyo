@@ -10,6 +10,7 @@ import type { AuditLog } from '../../common/audit/index.js';
 import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { SecretBox } from '../../common/crypto/index.js';
+import type { EmailOutbox } from '../../common/email/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerMaintenanceMode } from './settings.maintenance-mode.js';
@@ -18,12 +19,12 @@ import { settingsGroupDefinitions } from './settings.groups.js';
 import { createSettingsRepository } from './settings.repository.js';
 import { registerPublicSettingsRoutes } from './settings.routes.js';
 import { createSettingsService, type SettingsService } from './settings.service.js';
+import { createTestEmailSender } from './settings.test-email.js';
 
 export { settingsGroupDefinitions, type SettingsGroupDefinitions } from './settings.groups.js';
 export { createSettingsRepository } from './settings.repository.js';
 export {
   createSettingsService,
-  PUBLIC_SETTINGS_CACHE,
   type SettingsAuditEntry,
   type SettingsService,
 } from './settings.service.js';
@@ -37,19 +38,25 @@ export interface SettingsModuleDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   logger: Logger;
   clock: Clock;
+  emailOutbox: EmailOutbox;
+  adminOrigin: string;
 }
 
 export function settingsModule(
   app: ZappyoApp,
   dependencies: SettingsModuleDependencies,
 ): SettingsService {
+  const { emailOutbox, adminOrigin, ...serviceDependencies } = dependencies;
   const service = createSettingsService({
-    ...dependencies,
+    ...serviceDependencies,
     repository: createSettingsRepository(),
     groups: settingsGroupDefinitions(),
   });
   registerMaintenanceMode(app, { readSettings: () => service.publicSettings() });
   registerPublicSettingsRoutes(app, { service });
-  registerSettingsAdminRoutes(app, { service });
+  registerSettingsAdminRoutes(app, {
+    service,
+    testEmail: createTestEmailSender({ settings: service, outbox: emailOutbox, adminOrigin }),
+  });
   return service;
 }

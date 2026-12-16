@@ -38,6 +38,7 @@ describe('main.ts', () => {
           API_HOST: '127.0.0.1',
           API_PORT: String(port),
           DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused',
+          BOT_CHECK_MODE: 'test',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       },

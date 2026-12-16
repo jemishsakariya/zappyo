@@ -20,17 +20,24 @@ apps/api/
 │   │
 │   ├── common/                    Code shared by all modules. No business rules here.
 │   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
-│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL)
+│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms)
 │   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
 │   │   │                          (player-session.ts, `config.player`), the CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
+│   │   ├── bot-check/             The bot check of public forms (decision 0029): turnstile.ts (Cloudflare's
+│   │   │                          siteverify answer), bot-check.ts (fails closed, test mode, the
+│   │   │                          `config: { botCheck: true }` route switch)
 │   │   ├── cache/                 Redis client, cache helper (groups with version counters),
 │   │   │                          cached-reads.ts (what is cached, for how long, cleared by which tags),
 │   │   │                          cache-invalidator.ts (invalidate and combine: the Redis reads and the
 │   │   │                          website refresh after a commit, caching.md sections 4 and 7)
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
-│   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
+│   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP);
+│   │   │                          email-notifier.ts: emails after a commit, never throwing, one job per staff
+│   │   │                          address, sender name and reply-to from the `email` settings (P6-BE-15)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
+│   │   ├── inbox/                 inbox-update.ts: what the contact and game report inboxes share (a `PATCH`
+│   │   │                          as a row change and its events, the `OPEN` filter, the event row) (BE-0028)
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
 │   │   ├── content/               Shared by CMS pages and blog posts: preview tokens and the check that their admin still may preview (P4-BE-07); revisions.ts, the revision store over `content_revisions` (P4-BE-08)
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
@@ -68,12 +75,14 @@ apps/api/
 │       ├── faqs/                  FAQ groups and questions, `GET /v1/faqs`, the game and category pages' groups, category merge and delete hooks (P4-BE-10)
 │       ├── navigation/            Menus and ordered items (admin), `GET /v1/navigation` with each link resolved to its current path (`navigation.links.ts`) (P4-BE-11)
 │       ├── advertisements/
-│       ├── developers/
+│       ├── developers/            Developer list, history and edit, no delete (P6-BE-12)
 │       ├── submissions/
-│       ├── contact/
-│       ├── game-reports/
+│       ├── contact/               `GET /v1/contact/config`, `POST /v1/contact` and the contact inbox (P6-BE-13)
+│       ├── game-reports/          `POST /v1/games/{slug}/reports` and the game reports inbox (P6-BE-14)
+│       ├── inbox/                 `GET /v1/admin/inbox-counts`: the counts the caller may see
 │       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); events and reports in Phase 7
-│       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21)
+│       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
+│                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15)
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
@@ -163,9 +172,9 @@ apps/worker/
 │   │   └── delete-media-files.job.ts
 │   │
 │   ├── email/
-│   │   ├── send-email.job.ts               Renders the template, sends through the transport
-│   │   ├── transport.ts                    Nodemailer through SMTP, or the log in development
-│   │   └── templates/                      layout.ts (shared frame) and index.ts (one case per email)
+│   │   ├── send-email.job.ts               Renders the template (@zappyo/email-templates), sends through the transport
+│   │   └── transport.ts                    Nodemailer through SMTP, or the log in development; the
+│   │                                       sender name and reply-to of the job
 │   │
 │   ├── analytics/
 │   │   ├── flush-event-buffer.job.ts
@@ -284,6 +293,22 @@ packages/storage/
 ```
 
 Only this package imports `@aws-sdk/*` (the S3 client, the URL signer and the streamed-upload helper).
+
+## `packages/email-templates`
+
+```text
+packages/email-templates/
+├── src/
+│   ├── index.ts                   renderEmail and the layout helpers
+│   ├── layout.ts                  The shared frame: escapeHtml, oneLine (one-line subjects), formatUtc,
+│   │                              renderLayout (text part, HTML part, details table, quoted message, button)
+│   ├── render-email.ts            One case per template of EmailMessageSchema (@zappyo/validation)
+│   └── render-email.test.ts       Each template renders and escapes hostile values
+└── package.json
+```
+
+Pure functions with no I/O: the worker renders with it to send (`send-email`), and the API can render the
+same email for the admin's preview (P6-BE-10). It imports only `@zappyo/validation`.
 
 ## How to add a new module
 

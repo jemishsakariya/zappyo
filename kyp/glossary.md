@@ -59,8 +59,11 @@ Use these exact values. They are stored in the database and shown in the admin p
 
 **Submission status**
 
-`PENDING_EMAIL_VERIFICATION` → `SCANNING` → `PENDING_REVIEW` → `CHANGES_REQUESTED` / `APPROVED` / `REJECTED` →
-(`APPROVED` only) `CONVERTED_TO_DRAFT`.
+`PENDING_EMAIL_VERIFICATION` → (`AWAITING_FILES` while the email is verified but the files are not
+finished) → `SCANNING` → `PENDING_REVIEW` → `CHANGES_REQUESTED` / `APPROVED` / `REJECTED` → (`APPROVED` only)
+`CONVERTED_TO_DRAFT`. A submission that is not verified and finished in time, or gets no new files after a
+change request, becomes `EXPIRED`. `REJECTED`, `EXPIRED` and `CONVERTED_TO_DRAFT` are final. The full table
+is `SUBMISSION_TRANSITIONS` ([decision 0028](./decisions/0028-phase-6-submission-rules.md) section 1).
 
 **Content status** (CMS pages and blog posts): `DRAFT`, `SCHEDULED`, `PUBLISHED`, `UNPUBLISHED`.
 

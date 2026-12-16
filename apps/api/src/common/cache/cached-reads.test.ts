@@ -11,6 +11,7 @@ describe('cachedReadGroupsFor', () => {
       CACHED_READS.suggestions.group,
     ]);
     expect(cachedReadGroupsFor(['settings'])).toEqual([
+      CACHED_READS.publicSettings.group,
       CACHED_READS.playerSettings.group,
       CACHED_READS.seoSettings.group,
     ]);
@@ -29,6 +30,7 @@ describe('cachedReadGroupsFor', () => {
       CACHED_READS.gameLists.group,
       CACHED_READS.suggestions.group,
       CACHED_READS.homepage.group,
+      CACHED_READS.publicSettings.group,
       CACHED_READS.playerSettings.group,
       CACHED_READS.seoSettings.group,
     ]);
@@ -40,6 +42,7 @@ describe('cachedReadGroupsFor', () => {
     expect(CACHED_READS.categories.ttlSeconds).toBe(600);
     expect(CACHED_READS.gameLists.ttlSeconds).toBe(300);
     expect(CACHED_READS.suggestions.ttlSeconds).toBe(120);
+    expect(CACHED_READS.publicSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.playerSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.seoSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.publicSeoSettings.ttlSeconds).toBe(600);

@@ -23,12 +23,13 @@ that takes jobs from BullMQ queues stored in Redis.
 | Repeatable jobs: `upsertJobScheduler` with the job name as id, so registering twice keeps one schedule | `apps/worker/src/common/scheduler.ts`, list in `apps/worker/src/jobs.ts` |
 | Typed producer: `createJobProducer({ redisUrl, prefix, logger }).enqueue(spec, payload, { requestId })`. `buildApp` creates one (Redis is reached on the first add) and closes it with the app | `apps/api/src/common/queues/job-producer.ts` |
 | Email outbox: `emailOutbox.send(payload, { requestId })` queues `send-email`; tests pass one that keeps the emails in memory (`testApp.emails`) | `apps/api/src/common/email/` |
+| Emails after a commit (P6-BE-15, decision 0028 section 6): `notifier.sendAfterCommit(payload, options)` and `notifier.notifyStaff(email, options)` add the sender name and reply-to address from the `email` settings group, never throw (a queue that is down is logged with the template and `dedupeKey`, never an address, and the saved change still answers success), and send a staff email as one job per `staffNotificationAddresses` entry with `dedupeKey` `{event}:{sha256(address)[:16]}` | `apps/api/src/common/email/email-notifier.ts` |
 | Storage: the worker reads the same `STORAGE_*` variables as the API (checked by `@zappyo/storage`) and gives every job `storage` | `apps/worker/src/config/`, `apps/worker/src/common/define-job.ts` |
 | The API's internal routes: the worker reads `API_INTERNAL_URL` and `API_INTERNAL_SECRET` (both required) and gives every job `internalApi`, whose calls send the secret, refuse redirects and stop at 60 seconds or when the job is stopped ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)) | `apps/worker/src/common/internal-api.ts` |
 | The website's revalidate endpoint: the worker reads `WEB_INTERNAL_URL` and `REVALIDATE_SECRET` (required in production; elsewhere both may be left out, and the secret is required when the address is set) and gives every job `website` (or `null`). A network error or `5xx` throws `WebsiteUnavailableError` (retried); a `4xx` throws `WebsiteRefusedError`, which the job turns into a failure that is not retried (P3-BE-07) | `apps/worker/src/common/website.ts` |
 | `process-image`: `image-variants.ts` checks the real format with sharp (PNG, JPEG, WebP, AVIF, GIF; SVG and everything else refused), at most 40 megapixels, turns the image upright, drops metadata and makes WebP and AVIF at the fixed widths, never wider than the original (an animated GIF gets animated WebP only). The job stores them with `Cache-Control: public, max-age=31536000, immutable` and sets `READY` (a GIF that moves keeps kind `GIF`) or `FAILED`. `delete-media-files` deletes the asset's prefix and row, unless something uses it again | `apps/worker/src/media-processing/` |
 | `process-build`: runs the build stages of [game-pipeline.md](./game-pipeline.md) section 5 in the build's work folder under `WORKER_TEMP_DIR`, saving stage, progress and log; resumes at the saved stage; checks for shutdown and cancel between stages and file batches. Its services include the ClamAV client (`clamav`) and `tempDir` | `apps/worker/src/game-processing/` |
-| `send-email`: renders the template (`renderEmail`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM` | `apps/worker/src/email/` |
+| `send-email`: renders the template (`renderEmail` from `@zappyo/email-templates`), sends through the transport. SMTP (Nodemailer) when `SMTP_HOST` is set; otherwise the log transport writes subject and text (with the link) to the worker log, never the address. Production requires `SMTP_HOST` and `EMAIL_FROM`. The job's `fromName` replaces the display name of `EMAIL_FROM` (the address stays) and its `replyTo` sets Reply-To | `apps/worker/src/email/`, `packages/email-templates/` |
 
 - **Status server.** `/health/live` and `/health/ready` (PostgreSQL `SELECT 1`, Redis `PING`, the storage
   buckets, ClamAV `PING`, each with a 2-second limit; 503 when one fails) on `WORKER_STATUS_PORT` (default 4002) and
@@ -88,7 +89,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 | `apply-build-headers` | `{ buildId }` | `apply-build-headers:{buildId}` | 5 / exponential from 30 s | **Built** (P2-BE-23). Queued by every save of a game's runtime configuration, for each build `READY`, `QUEUED`, `SCANNING` or `PROCESSING` whose files are not deleted. Rewrites a `READY` build's stored headers to the isolation setting as it is when the job runs, from the manifest (type and encoding as `STORE` saved them; checksum kept); files that already match are not touched, so running it twice changes nothing. A build still being processed fails and is retried (`FINALIZE` also re-reads the setting); a failed, rejected or deleted build is skipped; a setting changed during the rewrite is applied again. No CDN yet, so nothing is purged. |
 | `delete-build-files` | `{ buildId }` | `delete-build-files:{buildId}` | 5 / exponential from 1 min | **Built** (P2-BE-23). Queued by the admin's delete and the daily purge, after the API set `files_deleted_at` under the game's row lock. Deletes the build's prefix, its manifest and what is left of its upload in quarantine; the row stays. Keeps everything, with a log line, if the build is not marked deleted, is the game's live build, or is `QUEUED`, `SCANNING` or `PROCESSING`. Safe to repeat. |
 | `delete-game-files` | `{ gameId, gameKey, buildIds }` | `delete-game-files:{gameId}` | 8 / exponential from 1 min | **Built** (P2-BE-29). Queued by the admin's "Delete forever" inside the transaction that deletes the game row, with a 15-second delay ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). While the row still exists it deletes nothing and throws, so it is tried again; a rolled-back delete ends as a failed job with every file kept. Then deletes `games/{gameKey}/` and each build's manifest, unless another game now has the key. Upload folders are left to `cleanup-upload-sessions`. Safe to repeat. |
-| `check-external-url` | `{ gameId, date }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks/{gameId}`) to check the game's saved URL again; the API saves the result and audits a change of status ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). Logs a failing URL as a warning. The game stays published. |
+| `check-external-url` | `{ gameId, date }` | `check-external-url:{gameId}:{date}` | 3 / exponential from 1 min | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks/{gameId}`) to check the game's saved URL again; the API saves the result and audits a change of status ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). Logs a failing URL as a warning. The game stays published. The API counts failures in a row (`games.external_check_failures`, P6-BE-15) and, from the third, queues the `staff-external-game-failing` email to each staff address, once per game and day. |
 | `scan-submission-file` | `{ submissionFileId }` | `scan-submission-file:{id}` | 5 / exponential from 30 s | Archive checks and ClamAV on a developer's file; for a safe game ZIP it also prepares a private preview build. Nothing is published. Updates `submission_files.scan_status`. When all files of a submission are scanned, moves it to `PENDING_REVIEW`. (Phase 6) |
 | `disable-game-origin` | `{ gameId }` | `disable-game-origin:{gameId}` | 5 / exponential from 10 s | **Built** (P2-BE-21). After an emergency disable: purges the game's cached HTML from the CDN. No CDN is in front of the game hosts yet, so it checks that the game is still disabled and logs that there is nothing to purge; the purge call comes with the CDN. |
 
@@ -103,7 +104,7 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
 
 | Job | Payload | Job id | Attempts / backoff | What it does and updates |
 |---|---|---|---|---|
-| `send-email` | `{ template, to, variables, dedupeKey }` | `send-email:{dedupeKey}` | 6 / exponential from 1 min | Renders the template and sends it through SMTP with Nodemailer. `dedupeKey` (for example `submission-approved:{submissionId}`) stops the same email going out twice. |
+| `send-email` | `{ template, to, variables, dedupeKey, fromName?, replyTo? }` | `send-email:{dedupeKey}` | 6 / exponential from 1 min | Renders the template and sends it through SMTP with Nodemailer. `dedupeKey` (for example `submission-approved:{submissionId}`) stops the same email going out twice. `fromName` and `replyTo` come from the `email` settings group (the API adds them; the worker reads no settings). |
 
 - `send-email` is the one job whose payload is not ids only: invite and reset links carry a one-time token
   that is stored only as a hash, so the link travels with the job. These tokens are single-use and
@@ -111,14 +112,23 @@ Default retention: completed jobs are removed after 24 hours or 1,000 jobs; fail
   `admin-password-reset:{tokenId}`.
 - An SMTP answer in the 500s (no such mailbox, wrong login) fails the job at once, without retries. The
   error keeps only the SMTP code, because the server's text often repeats the address.
-- The email is plain text plus a simple HTML version in the brand purple `#6214B7` and the light-theme colours (`templates/layout.ts`). Every
-  value is escaped for HTML; times are written in UTC.
+- The email is plain text plus a simple HTML version in the brand purple `#6214B7` and the light-theme colours
+  (`packages/email-templates/src/layout.ts`). Every value is escaped for HTML; a subject is one line (control
+  characters and line breaks become spaces, `oneLine`); a visitor's message is quoted as text, never as HTML;
+  times are written in UTC. The renderer is its own package so the API can show the admin the same email
+  (P6-BE-10's preview) that the worker sends.
+- One recipient per job. A staff email is one job per staff address, so one bad address cannot stop the
+  others and a retry sends only the one that failed.
 
-Email templates (added by the phase that needs them): admin invite and admin password reset (built in
-P1-BE-20), player email
-verification, player password reset, submission email verification, submission received, changes requested,
-submission approved, submission rejected, contact message received (to staff), new submission (to staff),
-test email.
+Email templates (`EmailMessageSchema` in `packages/validation/src/jobs/email.jobs.ts`; names are kebab-case,
+[BE-0026](./decisions/BE-0026-phase-6-table-details.md)): `admin-invite`, `admin-password-reset` (P1-BE-20),
+`player-verify-email`, `player-password-reset` (Phase 3), and for Phase 6 (P6-BE-15):
+`submission-verify-email`, `submission-received`, `submission-changes-requested`, `submission-approved`,
+`submission-rejected`, `staff-new-submission`, `staff-submission-auto-rejected`, `staff-contact-received`,
+`staff-copyright-report`, `staff-external-game-failing` and `email-settings-test`. Dedupe keys of the Phase 6
+emails: `{template-event}:{id}` (for example `contact:{contactSubmissionId}`), a staff email adds
+`:{address hash}`, `external-game-failing:{gameId}:{YYYY-MM-DD}` sends at most one a day per game, and the
+test email uses a new UUID per click.
 
 Email is always sent from the worker, never from an API request, so a slow mail server cannot delay anyone.
 

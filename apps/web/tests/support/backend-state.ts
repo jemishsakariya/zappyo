@@ -42,7 +42,7 @@ export async function dropCachedPublicSettings(): Promise<void> {
   const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
   await redis.connect();
   try {
-    const keys = await redis.keys('zappyo:*:cache:settings:public');
+    const keys = await redis.keys('zappyo:*:cache:settings:public:v*');
     if (keys.length > 0) {
       await redis.del(...keys);
     }

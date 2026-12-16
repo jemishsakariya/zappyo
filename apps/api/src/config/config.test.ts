@@ -22,6 +22,7 @@ const REQUIRED = {
   ADMIN_ORIGIN: 'http://localhost:3001',
   ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111',
   API_INTERNAL_SECRET: 'unit-test-internal-secret-0123456789',
+  BOT_CHECK_SECRET_KEY: '1x0000000000000000000000000000000AA',
   ...STORAGE,
 };
 
@@ -49,6 +50,8 @@ describe('parseConfig', () => {
       STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://assets.zappyo.games',
       GAME_DOMAIN: 'play.zappyo.games',
       GAME_DOMAIN_PROTOCOL: 'https',
+      BOT_CHECK_MODE: 'turnstile',
+      BOT_CHECK_SECRET_KEY: 'production-turnstile-secret',
     });
 
     expect(config).toEqual({
@@ -87,6 +90,7 @@ describe('parseConfig', () => {
         gameDomain: 'play.zappyo.games',
         gameDomainProtocol: 'https',
       },
+      botCheck: { mode: 'turnstile', secretKey: 'production-turnstile-secret' },
     });
   });
 
@@ -101,6 +105,31 @@ describe('parseConfig', () => {
       current: { version: 1, keyHex: REQUIRED.ENCRYPTION_KEY },
       previous: [],
     });
+  });
+
+  it('reads the bot check: Turnstile by default with its secret, or the test mode outside production', () => {
+    expect(parseConfig(REQUIRED).botCheck).toEqual({
+      mode: 'turnstile',
+      secretKey: '1x0000000000000000000000000000000AA',
+    });
+    expect(parseConfig({ ...REQUIRED, BOT_CHECK_MODE: 'test' }).botCheck).toEqual({ mode: 'test' });
+    expect(() => parseConfig({ ...REQUIRED, BOT_CHECK_SECRET_KEY: '' })).toThrow(
+      /BOT_CHECK_SECRET_KEY: is required when BOT_CHECK_MODE is turnstile/,
+    );
+    expect(() => parseConfig({ ...REQUIRED, BOT_CHECK_MODE: 'captcha' })).toThrow(/BOT_CHECK_MODE/);
+  });
+
+  it('refuses to start with the bot check in test mode in production', () => {
+    expect(() =>
+      parseConfig({
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://zappyo.games',
+        ADMIN_ORIGIN: 'https://admin.zappyo.games',
+        API_WEBSITE_SECRET: 'production-website-secret-0123456789',
+        BOT_CHECK_MODE: 'test',
+      }),
+    ).toThrow(/BOT_CHECK_MODE: cannot be test in production/);
   });
 
   it('returns a frozen object', () => {

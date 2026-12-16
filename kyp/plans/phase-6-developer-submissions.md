@@ -94,6 +94,21 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     the widget's own domain.
   - **Tests:** integration tests for missing, invalid and valid tokens; rate-limit test for repeated posts
     from one address.
+  - **Built, API side (2026-12-16):** `apps/api/src/common/bot-check/` (`turnstile.ts` maps Cloudflare's
+    `siteverify` answer; `bot-check.ts` fails closed and adds the route switch `config: { botCheck: true }`),
+    `BOT_CHECK_MODE` and `BOT_CHECK_SECRET_KEY` in the API config (test mode refused in production; the secret
+    required in Turnstile mode), `.env.example` (test mode, Cloudflare's always-pass test secret and site
+    key), `botCheckToken` in `PlayerRegisterBodySchema` and the check on `POST /v1/auth/register`; the
+    Playwright API servers run `BOT_CHECK_MODE=test` and the website test helper `registerPlayer` sends the
+    dummy token. The submission, contact and report routes turn it on as they are built. **Left for the
+    website step:** the widget on `/register` and the other forms, and the CSP sources (decision 0028 section 8);
+    until the register form sends `botCheckToken`, the API refuses it with `403 BOT_CHECK_FAILED`.
+  - **Tests (passed, 2026-12-16), API side:** unit `apps/api/src/common/bot-check/bot-check.test.ts`
+    (siteverify request, every error-code mapping, HTTP error, unreadable answer, network error, timeout,
+    test mode) and `src/config/config.test.ts` (modes, required secret, test mode refused in production);
+    integration `src/modules/player-auth/player-auth.routes.integration.test.ts` (missing and wrong token
+    `403`, nothing created; the dummy token passes; the existing `register` rate-limit test) and
+    `account.integration.test.ts`.
 
 - [ ] **P6-PL-04 — End-to-end scenarios for submissions**
   - **Do:** Write Playwright scenario 16 (a developer fills in the form, uploads a real build, receives the
@@ -157,3 +172,6 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code of Phases 1–5; decisions in 0028; PL-03 also covers player registration; PL-04 owns scenarios 16 and 17. |
 | 2026-12-16 | P6-PL-02 done: Mailpit mail catcher in Docker Compose, `.env.example` and the worker tests. |
+| 2026-12-16 | P6-PL-03, API side: Turnstile verifier with test mode in `apps/api/src/common/bot-check/`, the check on player registration; the website widget and CSP remain. |
+| 2026-12-16 | P6-BE-01 done: the Phase 6 tables and contracts; `SUBMISSION_STATUSES` gains `AWAITING_FILES` and `EXPIRED` (the admin badges and the glossary follow). |
+| 2026-12-16 | P6-BE-02 done: the idempotency helper; a public form turns on the bot check and idempotency with one config line each. |

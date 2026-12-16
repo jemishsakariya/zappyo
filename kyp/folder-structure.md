@@ -10,8 +10,8 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > (P2-PL-02) and `infrastructure/proxy` (P2-PL-03) were added on 2026-12-06, `packages/game-sdk` and
 > `packages/game-adapters` in Phase 2. Checked again at the end of Phase 3 (2026-12-16): only
 > `packages/ad-providers`, `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml` were still to come;
-> `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01), `packages/upload-client` in Phase 6
-> (2026-12-16, decision 0028 section 8).
+> `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01); `packages/upload-client` (decision 0028
+> section 8) and `packages/email-templates` (P6-BE-15) in Phase 6 (2026-12-16).
 
 ## Top level
 
@@ -27,6 +27,7 @@ zappyo/
 │   ├── database/            Prisma schema, migrations, seed, database client
 │   ├── validation/          Zod schemas (API contracts) and the types inferred from them
 │   ├── storage/             The one module that talks to Garage / S3
+│   ├── email-templates/     Every email as subject, text and HTML (rendered by the worker; the API's previews)
 │   ├── ui/                  Shared React components and design tokens (shadcn/ui based)
 │   ├── game-sdk/            The optional SDK that game developers add to their games
 │   ├── game-adapters/       Game player adapters (hosted HTML5, Unity WebGL, external iframe, custom)
@@ -79,7 +80,7 @@ zappyo/
 | kyp folder | Code it describes |
 |---|---|
 | `kyp/frontend` | `apps/web`, `packages/ui`, `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers` |
-| `kyp/backend` | `apps/api`, `apps/worker`, `packages/database`, `packages/validation`, `packages/storage` |
+| `kyp/backend` | `apps/api`, `apps/worker`, `packages/database`, `packages/validation`, `packages/storage`, `packages/email-templates` |
 | `kyp/adminpanel` | `apps/admin` |
 | `kyp` (root) | `infrastructure/`, `tests/e2e`, `tests/fixtures`, `scripts/`, `packages/config`, `packages/utilities`, `packages/upload-client` (used by the admin panel and the website), CI, and every rule shared by all areas |
 
@@ -94,8 +95,8 @@ The detailed inside of each app is described in the area docs:
 Every workspace package is named `@zappyo/<folder-name>`:
 
 `@zappyo/web`, `@zappyo/admin`, `@zappyo/api`, `@zappyo/worker`, `@zappyo/database`, `@zappyo/validation`,
-`@zappyo/storage`, `@zappyo/ui`, `@zappyo/game-sdk`, `@zappyo/game-adapters`, `@zappyo/ad-providers`,
-`@zappyo/utilities`, `@zappyo/upload-client`, `@zappyo/config`.
+`@zappyo/storage`, `@zappyo/email-templates`, `@zappyo/ui`, `@zappyo/game-sdk`, `@zappyo/game-adapters`,
+`@zappyo/ad-providers`, `@zappyo/utilities`, `@zappyo/upload-client`, `@zappyo/config`.
 
 ## Who may import what
 
@@ -115,6 +116,7 @@ apps/web ─────┼──► packages/game-adapters ──► packages/g
 
 apps/api ─────┬──► packages/database
 apps/worker ──┼──► packages/storage
+              ├──► packages/email-templates ──► packages/validation (the email shapes)
               ├──► packages/validation
               └──► packages/utilities
 ```

@@ -7,6 +7,8 @@ import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
 import {
+  ContactSettingsSchema,
+  EmailSettingsSchema,
   GamesSettingsSchema,
   PlayerSettingsSchema,
   type PlayerSettings,
@@ -35,8 +37,13 @@ import { CACHED_READS, cachedReadGroupsFor } from './common/cache/cached-reads.j
 import { createCacheInvalidator } from './common/cache/cache-invalidator.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
+import { createBotChecker, registerBotCheck } from './common/bot-check/index.js';
 import { createIpHasher, createVoterHasher, secretBoxFromConfig } from './common/crypto/index.js';
-import { createQueueEmailOutbox, type EmailOutbox } from './common/email/index.js';
+import {
+  createEmailNotifier,
+  createQueueEmailOutbox,
+  type EmailOutbox,
+} from './common/email/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import { createHtmlSanitizer } from './common/html/sanitize.js';
 import type { ZappyoApp } from './common/http/app-types.js';
@@ -47,6 +54,7 @@ import { registerOpenApi } from './common/openapi/openapi.js';
 import { createJobProducer, type JobProducer } from './common/queues/job-producer.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './common/rate-limit/buckets.js';
 import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
+import { registerIdempotency } from './common/http/idempotency.js';
 import { createRateLimiter } from './common/rate-limit/rate-limiter.js';
 import { systemClock, type Clock } from './common/time/clock.js';
 import type { Config } from './config/config.js';
@@ -62,11 +70,15 @@ import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import { faqsModule } from './modules/faqs/index.js';
 import { collectionsModule } from './modules/collections/index.js';
+import { contactModule } from './modules/contact/index.js';
+import { developersModule } from './modules/developers/index.js';
 import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
 import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
+import { gameReportsModule } from './modules/game-reports/index.js';
 import { healthModule } from './modules/health/index.js';
 import { homepageModule } from './modules/homepage/index.js';
+import { inboxModule } from './modules/inbox/index.js';
 import { navigationModule } from './modules/navigation/index.js';
 import { mediaModule } from './modules/media/index.js';
 import { pagesModule } from './modules/pages/index.js';
@@ -231,6 +243,11 @@ export async function buildApp({
   registerPlayerGuard(app, { authenticator: playerAuth.sessions, cookie: playerCookie });
   // After both guards: it checks the CSRF token of the session they put on the request.
   registerCsrfProtection(app, config.sites);
+  // Public forms (`config: { idempotency: true }`): a repeat gets the first answer, before the bot check
+  // would spend a new single-use token (decision 0028 section 4).
+  registerIdempotency(app, { redis, keys: redisKeys, logger });
+  // Public forms (`config: { botCheck: true }`), after their body passed its schema (decision 0029).
+  registerBotCheck(app, createBotChecker({ config: config.botCheck, logger }));
   // Before a signed-in admin's write (the only requests that save rich text), so the sanitiser has the
   // current list; the guard above has refused everyone else already.
   app.addHook('preHandler', async (request) => {
@@ -256,8 +273,17 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     logger,
     clock,
+    emailOutbox: outbox,
+    adminOrigin: config.sites.adminOrigin,
   });
   const seo = createSeo({ database, cache, publicUrls: fileStorage.publicUrls, settings });
+  // Emails queued after a change was saved: never fail the request (decision 0028 section 6).
+  const notifier = createEmailNotifier({
+    outbox,
+    readEmailSettings: async () =>
+      EmailSettingsSchema.parse((await settings.getGroup('email')).values),
+    logger,
+  });
   seoModule(app, {
     seo,
     database,
@@ -313,6 +339,8 @@ export async function buildApp({
     webOrigin: config.sites.webOrigin,
     seo: seo.resolver,
     faqs: faqs.publicFaqs,
+    notifier,
+    adminOrigin: config.sites.adminOrigin,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });
@@ -424,6 +452,28 @@ export async function buildApp({
     cacheInvalidator,
     publicUrls: fileStorage.publicUrls,
     clock,
+  });
+  developersModule(app, { database, audit, clock });
+  const contact = contactModule(app, {
+    database,
+    readContactSettings: async () =>
+      ContactSettingsSchema.parse((await settings.getGroup('contact')).values),
+    notifier,
+    hashIp,
+    clock,
+    adminOrigin: config.sites.adminOrigin,
+  });
+  const gameReports = gameReportsModule(app, {
+    database,
+    notifier,
+    hashIp,
+    clock,
+    adminOrigin: config.sites.adminOrigin,
+  });
+  inboxModule(app, {
+    database,
+    countOpenContact: contact.countOpen,
+    countOpenGameReports: gameReports.countOpen,
   });
 
   return app;

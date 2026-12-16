@@ -33,6 +33,8 @@ export const DEFAULT_RATE_LIMITS = {
   'submission-upload': { limit: 30, windowSeconds: HOUR, failClosed: false },
   'upload-sign': { limit: 2_000, windowSeconds: HOUR, failClosed: false },
   'email-resend': { limit: 3, windowSeconds: HOUR, failClosed: true },
+  /** The developer's status page and its new upload token (decision 0028 section 4). */
+  'submission-status': { limit: 60, windowSeconds: HOUR, failClosed: false },
 } as const satisfies Record<string, RateLimitRule>;
 
 export type RateLimitBucket = keyof typeof DEFAULT_RATE_LIMITS;

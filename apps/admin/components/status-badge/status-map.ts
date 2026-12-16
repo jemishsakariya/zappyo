@@ -60,6 +60,7 @@ export const SUBMISSION_STATUS_LOOKS: Record<ShownSubmissionStatus, StatusLook> 
   CHANGES_REQUESTED: { label: 'Changes requested', tone: 'accent' },
   APPROVED: { label: 'Approved', tone: 'success' },
   REJECTED: { label: 'Rejected', tone: 'danger' },
+  EXPIRED: { label: 'Expired', tone: 'muted' },
   CONVERTED_TO_DRAFT: { label: 'Converted to draft', tone: 'muted' },
   EXPIRED: { label: 'Expired', tone: 'muted' },
 };

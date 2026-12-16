@@ -56,17 +56,23 @@ model AdminUser {
   updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt                  DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  sessions       AdminSession[]
-  recoveryCodes  AdminRecoveryCode[]
-  authTokens     AdminAuthToken[]
-  roles          AdminUserRole[]
-  auditLogs      AuditLog[]
-  settingsSaved  SiteSetting[]
-  mediaUploaded  MediaAsset[]
-  buildsUploaded GameBuild[]
-  uploadSessions UploadSession[]
-  revisionsSaved ContentRevision[]
-  blogAuthors    BlogAuthor[]
+  sessions                  AdminSession[]
+  recoveryCodes             AdminRecoveryCode[]
+  authTokens                AdminAuthToken[]
+  roles                     AdminUserRole[]
+  auditLogs                 AuditLog[]
+  settingsSaved             SiteSetting[]
+  mediaUploaded             MediaAsset[]
+  buildsUploaded            GameBuild[]
+  uploadSessions            UploadSession[]
+  revisionsSaved            ContentRevision[]
+  blogAuthors               BlogAuthor[]
+  submissionReviews         SubmissionReview[]
+  submissionStatusChanges   SubmissionStatusHistory[]
+  contactSubmissionsHandled ContactSubmission[]
+  contactSubmissionEvents   ContactSubmissionEvent[]
+  gameReportsResolved       GameReport[]
+  gameReportEvents          GameReportEvent[]
 
   @@unique([email], map: "admin_users_email_key", where: raw("deleted_at IS NULL"))
   @@map("admin_users")
@@ -463,7 +469,8 @@ enum GameMediaRole {
 /// A game. `active_build_id` alone decides which build the public sees (BE-0005); `game_key` never changes
 /// (decision 0013). Check constraints in the migration: a PUBLISHED game has `published_at` and an active
 /// build or an external URL; a SCHEDULED game has `scheduled_publish_at`; key and slug formats.
-/// `developer_id` (Phase 6) is added by the phase that uses it.
+/// `developer_id` and `source_submission_id` (Phase 6) link a game made from a submission to its developer
+/// and its submission; `external_check_failures` counts daily external URL checks failed in a row.
 /// Search (section 12): `search_keywords` holds the names of the game's tags and categories, kept up to date
 /// by database triggers, never by the app; `search_vector` is a stored generated column over the title, the
 /// keywords and the descriptions, with a GIN index. A trigram index on `title` serves suggestions.
@@ -489,7 +496,12 @@ model Game {
   externalCheckStatus   ExternalCheckStatus?     @map("external_check_status")
   externalCheckReason   String?                  @map("external_check_reason")
   externalCheckedAt     DateTime?                @map("external_checked_at") @db.Timestamptz(3)
+  /// Daily external URL checks failed in a row; a `VALID` result or a new address sets it back to 0.
+  externalCheckFailures Int                      @default(0) @map("external_check_failures")
   primaryCategoryId     String?                  @map("primary_category_id") @db.Uuid
+  developerId           String?                  @map("developer_id") @db.Uuid
+  /// The submission this game was converted from (decision 0028 section 2).
+  sourceSubmissionId    String?                  @unique @map("source_submission_id") @db.Uuid
   developerName         String                   @default("") @map("developer_name")
   developerWebsite      String?                  @map("developer_website")
   publisher             String                   @default("")
@@ -525,6 +537,10 @@ model Game {
 
   activeBuild      GameBuild?            @relation("ActiveBuild", fields: [activeBuildId], references: [id], onDelete: SetNull)
   primaryCategory  Category?             @relation(fields: [primaryCategoryId], references: [id], onDelete: Restrict)
+  developer        Developer?            @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  sourceSubmission GameSubmission?       @relation("SourceSubmission", fields: [sourceSubmissionId], references: [id], onDelete: SetNull)
+  convertedFrom    GameSubmission[]      @relation("ConvertedGame")
+  reports          GameReport[]
   builds           GameBuild[]           @relation("GameBuilds")
   runtimeConfig    GameRuntimeConfig?
   uploadSessions   UploadSession[]
@@ -540,6 +556,7 @@ model Game {
   faqGroups        FaqGroup[]
 
   @@unique([slug], map: "games_slug_key", where: raw("deleted_at IS NULL"))
+  @@index([developerId])
   @@index([status, publishedAt(sort: Desc)])
   @@index([status, popularityScore(sort: Desc)])
   @@index([status, trendingScore(sort: Desc)])
@@ -588,6 +605,7 @@ model GameBuild {
   // NoAction, not Restrict: checked at the end of the statement, so deleting a game can cascade to both.
   uploadSession   UploadSession? @relation(fields: [uploadSessionId], references: [id], onDelete: NoAction)
   uploadedByAdmin AdminUser?     @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
+  reports         GameReport[]
 
   @@unique([gameId, versionNumber])
   @@index([gameId, createdAt(sort: Desc)])
@@ -622,7 +640,8 @@ model GameRuntimeConfig {
   @@map("game_runtime_configs")
 }
 
-/// A direct-to-storage upload in progress (game-pipeline.md section 4). `submission_id` arrives in Phase 6.
+/// A direct-to-storage upload in progress (game-pipeline.md section 4). Exactly one owner: the admin who
+/// opened it or, from Phase 6, the submission it belongs to (a check constraint in the migration).
 model UploadSession {
   id                     String        @id @default(uuid(7)) @db.Uuid
   purpose                UploadPurpose
@@ -637,17 +656,21 @@ model UploadSession {
   /// Folder uploads: the list of `{ relativePath, sizeBytes }` the browser declared (checked on create).
   manifest               Json?
   createdByAdminId       String?       @map("created_by_admin_id") @db.Uuid
+  submissionId           String?       @map("submission_id") @db.Uuid
   expiresAt              DateTime      @map("expires_at") @db.Timestamptz(3)
   completedAt            DateTime?     @map("completed_at") @db.Timestamptz(3)
   createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  game           Game?      @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  createdByAdmin AdminUser? @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  game           Game?           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdByAdmin AdminUser?      @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  submission     GameSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   build          GameBuild?
+  submissionFile SubmissionFile?
 
   @@index([status, expiresAt])
   @@index([gameId])
+  @@index([submissionId])
   @@map("upload_sessions")
 }
 
@@ -1491,4 +1514,369 @@ model AdReportingSnapshot {
   @@unique([providerKey, reportDate, dimensionKey])
   @@index([reportDate])
   @@map("ad_reporting_snapshots")
+}
+
+// ── Developers, submissions, contact and game reports (database-design.md sections 6 and 7, Phase 6) ────
+// History tables (`submission_status_history`, `submission_reviews`, `contact_submission_events`,
+// `game_report_events`) are append-only: a `BEFORE UPDATE` trigger calls `forbid_update()` (decision 0028
+// section 2). They have `created_at` only. Deletes stay possible, for retention and cascades.
+
+/// The nine submission statuses and their moves (decision 0028 section 1, `SUBMISSION_TRANSITIONS`).
+enum SubmissionStatus {
+  PENDING_EMAIL_VERIFICATION
+  AWAITING_FILES
+  SCANNING
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  EXPIRED
+  CONVERTED_TO_DRAFT
+
+  @@map("submission_status")
+}
+
+enum SubmissionFileRole {
+  GAME_ZIP
+  ICON
+  SCREENSHOT
+
+  @@map("submission_file_role")
+}
+
+/// `UNSAFE`: malware, an unsafe archive or an image that does not decode; the submission is rejected.
+enum SubmissionScanStatus {
+  PENDING
+  SCANNING
+  CLEAN
+  UNSAFE
+  FAILED
+
+  @@map("submission_scan_status")
+}
+
+enum SubmissionPreviewStatus {
+  NONE
+  PROCESSING
+  READY
+  FAILED
+
+  @@map("submission_preview_status")
+}
+
+enum SubmissionReviewKind {
+  NOTE
+  REQUEST_CHANGES
+  APPROVE
+  REJECT
+
+  @@map("submission_review_kind")
+}
+
+enum SubmissionTokenPurpose {
+  EMAIL_VERIFY
+  UPLOAD
+  STATUS
+
+  @@map("submission_token_purpose")
+}
+
+/// Contact messages and game reports.
+enum InboxStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  DISMISSED
+
+  @@map("inbox_status")
+}
+
+enum InboxPriority {
+  LOW
+  NORMAL
+  HIGH
+
+  @@map("inbox_priority")
+}
+
+enum InboxEventKind {
+  NOTE
+  STATUS
+  PRIORITY
+  RESOLUTION
+
+  @@map("inbox_event_kind")
+}
+
+enum GameReportReason {
+  NOT_LOADING
+  BROKEN_CONTROLS
+  INAPPROPRIATE
+  COPYRIGHT
+  MISLEADING
+  ADVERTISING
+  OTHER
+
+  @@map("game_report_reason")
+}
+
+/// An outside developer or studio, found or created by email when they submit (kept apart from player and
+/// admin accounts, so a developer dashboard can come later). Emails are stored lowercase (a check
+/// constraint), so the unique index is case-insensitive (BE-0008).
+model Developer {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  /// The developer or studio name.
+  name            String
+  contactName     String    @default("") @map("contact_name")
+  email           String
+  website         String?
+  isEmailVerified Boolean   @default(false) @map("is_email_verified")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  /// Staff only; never shown to the developer.
+  internalNotes   String    @default("") @map("internal_notes")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  submissions GameSubmission[]
+  games       Game[]
+
+  @@unique([email], map: "developers_email_key", where: raw("deleted_at IS NULL"))
+  @@map("developers")
+}
+
+/// A game sent through `/submit-game`. Its files stay in quarantine; an approved submission becomes a
+/// draft game only through convert (decision 0028).
+model GameSubmission {
+  id                      String           @id @default(uuid(7)) @db.Uuid
+  developerId             String           @map("developer_id") @db.Uuid
+  status                  SubmissionStatus @default(PENDING_EMAIL_VERIFICATION)
+  gameTitle               String           @map("game_title")
+  description             String
+  gameType                GameType         @map("game_type")
+  proposedCategories      String[]         @default([]) @map("proposed_categories")
+  externalUrl             String?          @map("external_url")
+  supportedDevices        String[]         @default([]) @map("supported_devices")
+  controls                String           @default("")
+  licenseInfo             String           @default("") @map("license_info")
+  /// Existing ads or third-party SDKs; empty means none declared.
+  thirdPartySdkDetails    String           @default("") @map("third_party_sdk_details")
+  additionalNotes         String           @default("") @map("additional_notes")
+  hasDistributionRights   Boolean          @map("has_distribution_rights")
+  acceptedTermsAt         DateTime         @map("accepted_terms_at") @db.Timestamptz(3)
+  /// `developer-terms@r<n>`: the revision of the terms page the developer agreed to.
+  acceptedTermsVersion    String           @map("accepted_terms_version")
+  emailVerifiedAt         DateTime?        @map("email_verified_at") @db.Timestamptz(3)
+  /// Set by `POST …/uploads-finished` once the required files are uploaded.
+  filesFinishedAt         DateTime?        @map("files_finished_at") @db.Timestamptz(3)
+  /// The private preview host's key: game-key shaped and never equal to any game key.
+  previewKey              String?          @unique @map("preview_key")
+  /// When an unverified or waiting submission expires.
+  expiresAt               DateTime?        @map("expires_at") @db.Timestamptz(3)
+  rejectionReason         String?          @map("rejection_reason")
+  convertedGameId         String?          @unique @map("converted_game_id") @db.Uuid
+  /// The `Idempotency-Key` of the create request: the last guard against a double submit.
+  idempotencyKey          String           @unique @map("idempotency_key") @db.Uuid
+  duplicateOfSubmissionId String?          @map("duplicate_of_submission_id") @db.Uuid
+  ipHash                  String?          @map("ip_hash")
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  developer      Developer                 @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  convertedGame  Game?                     @relation("ConvertedGame", fields: [convertedGameId], references: [id], onDelete: SetNull)
+  sourceOf       Game?                     @relation("SourceSubmission")
+  duplicateOf    GameSubmission?           @relation("DuplicateSubmission", fields: [duplicateOfSubmissionId], references: [id], onDelete: SetNull)
+  duplicates     GameSubmission[]          @relation("DuplicateSubmission")
+  files          SubmissionFile[]
+  reviews        SubmissionReview[]
+  statusHistory  SubmissionStatusHistory[]
+  tokens         SubmissionToken[]
+  uploadSessions UploadSession[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([developerId, createdAt(sort: Desc)])
+  @@map("game_submissions")
+}
+
+/// One file of a submission, in the quarantine bucket. A game ZIP also holds its private preview build
+/// (stored under `submissions/{submissionId}/builds/{previewBuildId}/` in the games bucket).
+model SubmissionFile {
+  id                String                  @id @default(uuid(7)) @db.Uuid
+  submissionId      String                  @map("submission_id") @db.Uuid
+  role              SubmissionFileRole
+  uploadSessionId   String?                 @unique @map("upload_session_id") @db.Uuid
+  storageKey        String                  @map("storage_key")
+  fileName          String                  @map("file_name")
+  sizeBytes         BigInt                  @map("size_bytes")
+  checksumSha256    String?                 @map("checksum_sha256")
+  /// Screenshots keep the order the developer gave.
+  sortOrder         Int                     @default(0) @map("sort_order")
+  mimeType          String?                 @map("mime_type")
+  width             Int?
+  height            Int?
+  scanStatus        SubmissionScanStatus    @default(PENDING) @map("scan_status")
+  scanResult        Json?                   @map("scan_result")
+  previewBuildId    String?                 @unique @map("preview_build_id") @db.Uuid
+  previewStatus     SubmissionPreviewStatus @default(NONE) @map("preview_status")
+  previewEntryPoint String?                 @map("preview_entry_point")
+  previewEngine     GameType?               @map("preview_engine")
+  filesDeletedAt    DateTime?               @map("files_deleted_at") @db.Timestamptz(3)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  submission    GameSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  uploadSession UploadSession? @relation(fields: [uploadSessionId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId, role, sortOrder])
+  @@map("submission_files")
+}
+
+/// A reviewer's note or decision. Append-only (trigger).
+model SubmissionReview {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  submissionId String               @map("submission_id") @db.Uuid
+  adminUserId  String               @map("admin_user_id") @db.Uuid
+  kind         SubmissionReviewKind
+  message      String               @default("")
+  /// Notes are internal; a change request or a rejection reason is sent to the developer.
+  isInternal   Boolean              @default(true) @map("is_internal")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission GameSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  adminUser  AdminUser      @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, createdAt])
+  @@map("submission_reviews")
+}
+
+/// One row per status change, written in the same transaction. Append-only (trigger).
+model SubmissionStatusHistory {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  submissionId     String            @map("submission_id") @db.Uuid
+  /// Empty for the first row (the submission was created).
+  fromStatus       SubmissionStatus? @map("from_status")
+  toStatus         SubmissionStatus  @map("to_status")
+  /// Empty when the system made the change (verification, scanning, expiry).
+  changedByAdminId String?           @map("changed_by_admin_id") @db.Uuid
+  reason           String            @default("")
+  /// The developer email this change queued (its template name), if any.
+  emailKind        String?           @map("email_kind")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission     GameSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  changedByAdmin AdminUser?     @relation(fields: [changedByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, createdAt])
+  @@map("submission_status_history")
+}
+
+/// One-time and status tokens of a submission. Only a SHA-256 hash is stored.
+model SubmissionToken {
+  id           String                 @id @default(uuid(7)) @db.Uuid
+  submissionId String                 @map("submission_id") @db.Uuid
+  purpose      SubmissionTokenPurpose
+  tokenHash    String                 @unique @map("token_hash")
+  expiresAt    DateTime               @map("expires_at") @db.Timestamptz(3)
+  usedAt       DateTime?              @map("used_at") @db.Timestamptz(3)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  submission GameSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId, purpose])
+  @@index([expiresAt])
+  @@map("submission_tokens")
+}
+
+/// A message sent through the contact form. `inquiry_type` is a key of the `contact` settings group.
+model ContactSubmission {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  name             String
+  email            String
+  subject          String
+  message          String
+  inquiryType      String        @map("inquiry_type")
+  status           InboxStatus   @default(NEW)
+  priority         InboxPriority @default(NORMAL)
+  resolution       String        @default("")
+  handledByAdminId String?       @map("handled_by_admin_id") @db.Uuid
+  resolvedAt       DateTime?     @map("resolved_at") @db.Timestamptz(3)
+  ipHash           String?       @map("ip_hash")
+  userAgent        String?       @map("user_agent")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  handledByAdmin AdminUser?               @relation(fields: [handledByAdminId], references: [id], onDelete: Restrict)
+  events         ContactSubmissionEvent[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("contact_submissions")
+}
+
+/// A note or a change of status, priority or resolution of a contact message. Append-only (trigger).
+model ContactSubmissionEvent {
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  contactSubmissionId String         @map("contact_submission_id") @db.Uuid
+  kind                InboxEventKind
+  fromValue           String?        @map("from_value")
+  toValue             String?        @map("to_value")
+  message             String         @default("")
+  adminUserId         String?        @map("admin_user_id") @db.Uuid
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  contactSubmission ContactSubmission @relation(fields: [contactSubmissionId], references: [id], onDelete: Cascade)
+  adminUser         AdminUser?        @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([contactSubmissionId, createdAt])
+  @@map("contact_submission_events")
+}
+
+/// A visitor's report of a problem with a published game.
+model GameReport {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  gameId            String           @map("game_id") @db.Uuid
+  /// The build the visitor played, if the page knew it.
+  buildId           String?          @map("build_id") @db.Uuid
+  reason            GameReportReason
+  message           String           @default("")
+  reporterEmail     String?          @map("reporter_email")
+  pageUrl           String?          @map("page_url")
+  /// `<width>x<height>` of the visitor's window.
+  viewport          String?
+  status            InboxStatus      @default(NEW)
+  priority          InboxPriority    @default(NORMAL)
+  resolution        String           @default("")
+  resolvedByAdminId String?          @map("resolved_by_admin_id") @db.Uuid
+  resolvedAt        DateTime?        @map("resolved_at") @db.Timestamptz(3)
+  ipHash            String?          @map("ip_hash")
+  userAgent         String?          @map("user_agent")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game            Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  build           GameBuild?        @relation(fields: [buildId], references: [id], onDelete: SetNull)
+  resolvedByAdmin AdminUser?        @relation(fields: [resolvedByAdminId], references: [id], onDelete: Restrict)
+  events          GameReportEvent[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([gameId, status])
+  @@map("game_reports")
+}
+
+/// A note or a change of status, priority or resolution of a game report. Append-only (trigger).
+model GameReportEvent {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  gameReportId String         @map("game_report_id") @db.Uuid
+  kind         InboxEventKind
+  fromValue    String?        @map("from_value")
+  toValue      String?        @map("to_value")
+  message      String         @default("")
+  adminUserId  String?        @map("admin_user_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  gameReport GameReport @relation(fields: [gameReportId], references: [id], onDelete: Cascade)
+  adminUser  AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([gameReportId, createdAt])
+  @@map("game_report_events")
 }

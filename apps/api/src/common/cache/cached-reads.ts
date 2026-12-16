@@ -17,6 +17,11 @@ export const CACHED_READS = {
   gameLists: { name: 'games:list', group: 'games:list', ttlSeconds: 5 * 60 },
   /** Search suggestions, by a hash of the text. */
   suggestions: { name: 'search:suggest', group: 'search:suggest', ttlSeconds: 2 * 60 },
+  /**
+   * `GET /v1/settings`: what the website may see, from several groups and the developer terms page
+   * (`submissionsOpen`, decision 0028 section 3).
+   */
+  publicSettings: { name: 'settings:public', group: 'settings:public', ttlSeconds: 10 * 60 },
   /** The `player` settings group, read on every game list for the rating minimum (decision BE-0022). */
   playerSettings: { name: 'settings:player', group: 'settings', ttlSeconds: 10 * 60 },
   /** The `seo` settings group, read for every page's SEO values (P4-BE-02). */
@@ -41,7 +46,14 @@ const GROUPS_BY_TAG = new Map<string, readonly string[]>([
   ['categories', [CACHED_READS.categories.group]],
   ['games', [CACHED_READS.gameLists.group, CACHED_READS.suggestions.group]],
   // The site name and tagline are part of every title, so a settings change makes the SEO values stale too.
-  ['settings', [CACHED_READS.playerSettings.group, CACHED_READS.seoSettings.group]],
+  [
+    'settings',
+    [
+      CACHED_READS.publicSettings.group,
+      CACHED_READS.playerSettings.group,
+      CACHED_READS.seoSettings.group,
+    ],
+  ],
   ['seo', [CACHED_READS.seoSettings.group]],
   // Menus link to categories, pages and collections: their changes carry the `navigation` tag too.
   ['navigation', [CACHED_READS.navigation.group]],

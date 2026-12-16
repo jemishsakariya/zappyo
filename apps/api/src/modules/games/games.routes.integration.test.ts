@@ -518,6 +518,7 @@ describe('delete forever', () => {
         storageKey: '',
         fileName: 'game.zip',
         declaredSizeBytes: 3n,
+        createdByAdminId: actor.adminUserId,
         expiresAt: new Date(Date.now() + 3_600_000),
         completedAt: new Date(),
       },
@@ -622,6 +623,7 @@ describe('delete forever', () => {
         storageKey: '',
         fileName: 'next.zip',
         declaredSizeBytes: 3n,
+        createdByAdminId: actor.adminUserId,
         expiresAt: new Date(Date.now() + 3_600_000),
       },
     });

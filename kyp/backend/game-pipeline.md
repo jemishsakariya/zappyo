@@ -599,10 +599,14 @@ published external game; each asks the API to check that game again
 ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). A recheck saves only
 the result (not `updatedAt`, so an open edit form does not go stale), only if the address is still the one
 checked, and writes an audit entry (`games.external_check_changed`, no admin) only when the status changes.
-A failing game is not unpublished automatically. **Not built yet:** flagging a game after several failures
-in a row and notifying an admin. There is no failure counter and no staff notification yet, so this comes
-with the staff emails in Phase 6 (P6-BE-15). Until then the admin panel shows the saved status and reason,
-and the audit log lists every change.
+A failing game is not unpublished automatically. Failures in a row are counted (P6-BE-15):
+`games.external_check_failures` goes up by one with each failed recheck and back to 0 with a `VALID` result
+or a new address (an admin's check of the same address that fails keeps the count). From
+`EXTERNAL_CHECK_ALERT_AFTER` (3) the admin game table can filter the game (`externalCheckFailing=true`) and,
+for a published game, every staff address (settings group `email`) gets the "published external game is
+failing" email after the commit, at most once per game and day (`dedupeKey`
+`external-game-failing:{gameId}:{date}`). The admin panel also shows the saved status and reason, and the
+audit log lists every change of status.
 
 ### Candidate external game sources from the owner
 

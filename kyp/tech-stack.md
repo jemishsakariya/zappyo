@@ -90,7 +90,7 @@ new decision record.
 | Testing Library | Component tests, run by Vitest | [testing.md](./testing.md) | Phase 1 |
 | axe (inside Playwright) | Automated accessibility checks | [testing.md](./testing.md) | Phase 3 |
 | Lighthouse CI (`@lhci/cli` 0.17.0, development only, in `scripts/`) | Measuring Core Web Vitals on key pages | [decisions/0024](./decisions/0024-lighthouse-report-and-demo-catalogue.md) | Phase 3 |
-| Cloudflare Turnstile | Bot protection on public forms | [decisions/0029](./decisions/0029-cloudflare-turnstile-for-public-forms.md) | Phase 6 |
+| Cloudflare Turnstile | Bot protection on public forms; the API's verifier (`apps/api/src/common/bot-check/`, plain `fetch`, no library) is built (P6-PL-03) | [decisions/0029](./decisions/0029-cloudflare-turnstile-for-public-forms.md) | Phase 6 |
 | Mailpit | Catching emails in development and CI only | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
 | Lefthook | Git hooks: format and lint staged files, check commit messages | [decisions/0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md) | Phase 1 |
 | tsx | Running TypeScript developer scripts (never used by apps at runtime) | [decisions/0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md) | Phase 1 |

@@ -141,6 +141,9 @@ describe('OpenAPI documentation', () => {
     const { app } = await start({
       NODE_ENV: 'production',
       API_WEBSITE_SECRET: 'production-website-secret-0123456789',
+      // Production refuses the test mode; Turnstile is never called here (no form is sent).
+      BOT_CHECK_MODE: 'turnstile',
+      BOT_CHECK_SECRET_KEY: '1x0000000000000000000000000000000AA',
     });
 
     const page = await app.inject({ url: '/docs' });

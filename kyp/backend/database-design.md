@@ -10,8 +10,11 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
 > `player_sessions`, `player_auth_tokens`, `game_favorites`, `game_play_history`, `game_ratings`,
 > `game_progress` — with the search columns of section 12 (P3-BE-01, migration
 > `20261215100450_add_collections_homepage_and_players`), and the fifteen Phase 4 content and SEO tables of
-> section 8 with `games.is_indexable` (P4-BE-01, migration `20261216033331_add_content_and_seo`). Everything
-> else is planned. When a migration adds or
+> section 8 with `games.is_indexable` (P4-BE-01, migration `20261216033331_add_content_and_seo`), the
+> Phase 5 advertising tables of section 9, and the twelve Phase 6 tables of sections 6 and 7 with
+> `games.developer_id`, `games.source_submission_id`, `games.external_check_failures` and
+> `upload_sessions.submission_id` (P6-BE-01, migration `20261216180000_add_developers_and_submissions`,
+> [BE-0026](./decisions/BE-0026-phase-6-table-details.md)). Everything else is planned. When a migration adds or
 > changes a table, update this file in the same commit.
 
 ## 1. Rules for every table
@@ -138,10 +141,10 @@ the database. Details: [auth-and-permissions.md](./auth-and-permissions.md).
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `primary_category_id`, `developer_id`, `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `is_indexable` (P4-BE-01), `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_keywords`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; GIN on `search_vector` (`games_search_vector_idx`) and trigram GIN on `title` (`games_title_trgm_idx`), both from P3-BE-01; later: index `developer_id` (Phase 6) |
+| `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `external_check_failures` (P6-BE-01), `primary_category_id`, `developer_id`, `source_submission_id` (P6-BE-01), `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `is_indexable` (P4-BE-01), `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_keywords`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; GIN on `search_vector` (`games_search_vector_idx`) and trigram GIN on `title` (`games_title_trgm_idx`), both from P3-BE-01; index `developer_id`, FK `developer_id → developers` (`RESTRICT`), unique `source_submission_id`, FK `source_submission_id → game_submissions` (`SET NULL`) (P6-BE-01) |
 | `game_builds` | `game_id`, `version_number`, `status`, `processing_stage`, `progress_percent`, `upload_session_id`, `storage_prefix`, `entry_point`, `detected_game_type`, `game_type_override`, `detection_details` (jsonb), `file_count`, `total_size_bytes`, `checksum_sha256`, `scan_result` (jsonb), `error_code`, `error_message`, `processing_log` (jsonb), `is_cancel_requested`, `version_note`, `uploaded_by_admin_id`, `processed_at`, `activated_at`, `files_deleted_at` | Unique `(game_id, version_number)`; index `(game_id, created_at DESC)`; index `status` |
 | `game_runtime_configs` | `game_id`, `aspect_ratio`, `orientation` (`ANY`, `LANDSCAPE`, `PORTRAIT`), `is_fullscreen_allowed`, `is_desktop_only`, `loading_timeout_seconds`, `iframe_permissions` (text[]), `sandbox_flags` (text[]), `is_cross_origin_isolated`, `network_allowlist` (text[]), `extra_headers` (jsonb), `runtime_parameters` (jsonb), `sdk_capabilities` (text[]), `min_memory_mb` | Unique `game_id`; cascade on game delete |
-| `upload_sessions` | `purpose` (`GAME_BUILD`, `MEDIA`, `SUBMISSION_FILE`), `kind` (`ZIP`, `FOLDER`, `SINGLE_FILE`), `status` (`OPEN`, `COMPLETED`, `ABORTED`, `EXPIRED`), `game_id`, `submission_id`, `storage_key`, `multipart_upload_id`, `file_name`, `declared_size_bytes`, `declared_checksum_sha256`, `manifest` (jsonb, folder uploads), `created_by_admin_id`, `expires_at`, `completed_at` | Index `(status, expires_at)`; index `game_id` |
+| `upload_sessions` | `purpose` (`GAME_BUILD`, `MEDIA`, `SUBMISSION_FILE`), `kind` (`ZIP`, `FOLDER`, `SINGLE_FILE`), `status` (`OPEN`, `COMPLETED`, `ABORTED`, `EXPIRED`), `game_id`, `submission_id`, `storage_key`, `multipart_upload_id`, `file_name`, `declared_size_bytes`, `declared_checksum_sha256`, `manifest` (jsonb, folder uploads), `created_by_admin_id`, `expires_at`, `completed_at` | Index `(status, expires_at)`; index `game_id`; index `submission_id`, FK `submission_id → game_submissions` (`CASCADE`); exactly one of `created_by_admin_id` and `submission_id` is set (`upload_sessions_one_owner_check`, P6-BE-01) |
 | `game_media` | `game_id`, `media_asset_id`, `role` (`ICON`, `THUMBNAIL`, `FEATURED`, `BANNER`, `SCREENSHOT`, `PREVIEW_VIDEO`, `SOCIAL`), `sort_order` | Unique `(game_id, role)` for single-image roles; index `(game_id, role, sort_order)`; index `media_asset_id` |
 | `game_categories` | `game_id`, `category_id` | Composite PK; index `(category_id, game_id)` |
 | `game_tags` | `game_id`, `tag_id` | Composite PK; index `(tag_id, game_id)` |
@@ -160,8 +163,11 @@ Notes:
 As built in P2-BE-01:
 
 - **Columns that arrive later.** `games.search_keywords`, `games.search_vector` and their indexes came with
-  search in P3-BE-01 (section 12). `games.developer_id` and `upload_sessions.submission_id`, with their foreign keys, come with
-  the developer tables in P6-BE-01. Both are nullable additions, so no data has to move.
+  search in P3-BE-01 (section 12). `games.developer_id` and `upload_sessions.submission_id`, with their foreign keys, came with
+  the developer tables in P6-BE-01. Both are nullable additions, so no data had to move.
+  `games.developer_name` and `developer_website` stay the display fields an editor changes; conversion
+  fills them from the developer and sets `developer_id` (decision 0028 section 2).
+  `games.external_check_failures` counts failed daily checks in a row (P6-BE-15).
 - **Other check constraints:** a `SCHEDULED` game has `scheduled_publish_at`; `game_key` matches
   `^[a-z0-9]{4,32}$`; slugs follow the slug rule; counters are never negative; `version_number ≥ 1`;
   `progress_percent` is 0 to 100; `loading_timeout_seconds` is 5 to 600; a category's `color_hue` is 0 to
@@ -215,8 +221,10 @@ Counts within one category (the tag pills) are counted live instead.
 | `game_play_history` | `player_user_id`, `game_id`, `last_played_at`, `play_count` | Composite PK; index `(player_user_id, last_played_at DESC)` | 3 |
 | `game_ratings` | `game_id`, `player_user_id` (nullable), `visitor_hash` (nullable: the keyed hash of the anonymous voter cookie, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)), `value` (`1` or `-1`) | Unique `(game_id, player_user_id)`; unique `(game_id, visitor_hash)`; check that exactly one of the two voter columns is set | 3 |
 | `game_progress` | `player_user_id`, `game_id`, `data` (jsonb), `size_bytes`, `saved_at` | Composite PK | 3 |
-| `game_reports` | `game_id`, `reason` (`NOT_LOADING`, `BROKEN_CONTROLS`, `INAPPROPRIATE`, `COPYRIGHT`, `MISLEADING`, `ADVERTISING`, `OTHER`), `message`, `reporter_email`, `status` (`NEW`, `IN_PROGRESS`, `RESOLVED`, `DISMISSED`), `priority`, `internal_notes` (jsonb), `resolution`, `resolved_by_admin_id`, `resolved_at`, `ip_hash`, `user_agent` | Index `(status, created_at DESC)`; index `game_id` | 6 |
-| `contact_submissions` | `name`, `email`, `subject`, `message`, `inquiry_type`, `status`, `priority`, `internal_notes` (jsonb), `resolution`, `handled_by_admin_id`, `ip_hash` | Index `(status, created_at DESC)` | 6 |
+| `game_reports` | `game_id`, `build_id` (nullable), `reason` (`NOT_LOADING`, `BROKEN_CONTROLS`, `INAPPROPRIATE`, `COPYRIGHT`, `MISLEADING`, `ADVERTISING`, `OTHER`), `message`, `reporter_email`, `page_url`, `viewport`, `status` (`inbox_status`), `priority` (`inbox_priority`), `resolution`, `resolved_by_admin_id`, `resolved_at`, `ip_hash`, `user_agent` | Index `(status, created_at DESC)`; index `(game_id, status)`; FK `game_id` (`CASCADE`); FK `build_id → game_builds` (`SET NULL`) | 6 |
+| `game_report_events` | `game_report_id`, `kind` (`inbox_event_kind`), `from_value`, `to_value`, `message`, `admin_user_id` (nullable), `created_at` | Index `(game_report_id, created_at)`; cascade on report delete; never updated (trigger) | 6 |
+| `contact_submissions` | `name`, `email`, `subject`, `message`, `inquiry_type` (a key of the `contact` settings group), `status` (`inbox_status`), `priority` (`inbox_priority`), `resolution`, `handled_by_admin_id`, `resolved_at`, `ip_hash`, `user_agent` | Index `(status, created_at DESC)` | 6 |
+| `contact_submission_events` | `contact_submission_id`, `kind`, `from_value`, `to_value`, `message`, `admin_user_id` (nullable), `created_at` | Index `(contact_submission_id, created_at)`; cascade on message delete; never updated (trigger) | 6 |
 
 The spec offers "like/dislike or rating". We use like/dislike. The star value shown on the site is calculated
 from real votes only; a game with too few votes shows no rating. No rating is ever invented.
@@ -225,12 +233,27 @@ from real votes only; a game with too few votes shows no rating. No rating is ev
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `developers` | `name`, `contact_name`, `email`, `website`, `is_email_verified`, `internal_notes`, `deleted_at` | Unique `lower(email)` where not deleted |
-| `game_submissions` | `developer_id`, `status`, `game_title`, `description`, `game_type`, `proposed_categories` (text[]), `external_url`, `supported_devices` (text[]), `controls`, `license_info`, `third_party_sdk_details`, `additional_notes`, `has_distribution_rights`, `accepted_terms_at`, `accepted_terms_version`, `email_verified_at`, `rejection_reason`, `converted_game_id`, `idempotency_key`, `duplicate_of_submission_id`, `ip_hash` | Index `(status, created_at DESC)`; index `developer_id`; unique `idempotency_key`; FK `converted_game_id → games` |
-| `submission_files` | `submission_id`, `role` (`GAME_ZIP`, `ICON`, `SCREENSHOT`), `storage_key`, `file_name`, `size_bytes`, `checksum_sha256`, `scan_status`, `scan_result` (jsonb) | Index `submission_id`; cascade on submission delete |
-| `submission_reviews` | `submission_id`, `admin_user_id`, `kind` (`NOTE`, `REQUEST_CHANGES`, `APPROVE`, `REJECT`), `message`, `is_internal` | Index `(submission_id, created_at)` |
-| `submission_status_history` | `submission_id`, `from_status`, `to_status`, `changed_by_admin_id` (nullable), `reason` | Index `(submission_id, created_at)` |
-| `submission_tokens` | `submission_id`, `purpose` (`EMAIL_VERIFY`, `UPLOAD`, `STATUS`), `token_hash`, `expires_at`, `used_at` | Unique `token_hash` |
+| `developers` | `name`, `contact_name`, `email`, `website`, `is_email_verified`, `email_verified_at`, `internal_notes`, `deleted_at` | Unique `email` where not deleted (stored lowercase: `developers_email_lowercase_check`, so the index ignores case, BE-0008) |
+| `game_submissions` | `developer_id`, `status` (nine values, `SUBMISSION_TRANSITIONS`), `game_title`, `description`, `game_type`, `proposed_categories` (text[]), `external_url`, `supported_devices` (text[]), `controls`, `license_info`, `third_party_sdk_details` (empty: none declared), `additional_notes`, `has_distribution_rights`, `accepted_terms_at`, `accepted_terms_version` (`developer-terms@r<n>`), `email_verified_at`, `files_finished_at`, `preview_key`, `expires_at`, `rejection_reason`, `converted_game_id`, `idempotency_key` (uuid), `duplicate_of_submission_id`, `ip_hash` | Index `(status, created_at DESC)`; index `(developer_id, created_at DESC)`; unique `idempotency_key`; unique `preview_key` (game-key format check); unique `converted_game_id`, FK → `games` (`SET NULL`); FK `developer_id` (`RESTRICT`); FK `duplicate_of_submission_id` → itself (`SET NULL`, never its own row) |
+| `submission_files` | `submission_id`, `role` (`GAME_ZIP`, `ICON`, `SCREENSHOT`), `upload_session_id`, `storage_key`, `file_name`, `size_bytes`, `checksum_sha256`, `sort_order`, `mime_type`, `width`, `height`, `scan_status` (`PENDING`, `SCANNING`, `CLEAN`, `UNSAFE`, `FAILED`), `scan_result` (jsonb), `preview_build_id`, `preview_status` (`NONE`, `PROCESSING`, `READY`, `FAILED`), `preview_entry_point`, `preview_engine`, `files_deleted_at` | Index `(submission_id, role, sort_order)`; unique `upload_session_id` (`SET NULL`); unique `preview_build_id`; cascade on submission delete |
+| `submission_reviews` | `submission_id`, `admin_user_id`, `kind` (`NOTE`, `REQUEST_CHANGES`, `APPROVE`, `REJECT`), `message`, `is_internal`, `created_at` | Index `(submission_id, created_at)`; never updated (trigger) |
+| `submission_status_history` | `submission_id`, `from_status` (empty for the first row), `to_status`, `changed_by_admin_id` (empty for system changes), `reason`, `email_kind` (the template the change queued), `created_at` | Index `(submission_id, created_at)`; never updated (trigger) |
+| `submission_tokens` | `submission_id`, `purpose` (`EMAIL_VERIFY`, `UPLOAD`, `STATUS`), `token_hash` (SHA-256), `expires_at`, `used_at` | Unique `token_hash`; index `(submission_id, purpose)`; index `expires_at` |
+
+As built in P6-BE-01 (decision 0028 section 2, [BE-0026](./decisions/BE-0026-phase-6-table-details.md)):
+
+- **Append-only history.** One function, `forbid_update()`, raises `P0001` "rows of … are never changed";
+  a `BEFORE UPDATE` trigger runs it on `submission_status_history`, `submission_reviews`,
+  `contact_submission_events` and `game_report_events`. Deletes stay possible, for retention and cascades.
+  These four tables have `created_at` only. `audit_logs` keeps its rule that no code updates it.
+- **Enums.** `submission_status`, `submission_file_role`, `submission_scan_status`,
+  `submission_preview_status`, `submission_review_kind`, `submission_token_purpose`, and for contact
+  messages and reports together `inbox_status`, `inbox_priority`, `inbox_event_kind`, plus
+  `game_report_reason`. `packages/database/src/enums.test.ts` compares them with `@zappyo/validation`.
+- **Foreign keys.** Rows that belong to a submission cascade with it (files, reviews, history, tokens,
+  upload sessions). A developer with submissions or games cannot be deleted (`RESTRICT`); admin links are
+  `RESTRICT`, as everywhere.
+- The tests are in `packages/database/src/submissions-schema.integration.test.ts`.
 
 The model keeps `developers` separate from `player_users` and `admin_users`, so a developer dashboard and
 revenue sharing can be added later without reshaping these tables.
@@ -377,7 +400,9 @@ All periods are settings, with these defaults.
 | Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
 | Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
 | Soft-deleted rows | 30 days | Hard delete (games also delete their builds' files). An admin can delete a game in the bin forever sooner (P2-BE-29): the row goes with its builds, links and uploads by `ON DELETE CASCADE`, and `delete-game-files` removes the files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)) |
-| Rejected submissions and their files | 90 days | Delete files, keep a minimal record |
+| Rejected submissions and their files | `submissions.rejectedRetentionDays` (90 days) | Delete files, keep a minimal record (P6-BE-16) |
+| Submissions not verified and finished in time | `submissions.unverifiedExpiryHours` (72 hours); after a change request, `submissions.changesRequestedExpiryDays` (30 days) | Mark `EXPIRED` and delete the files at once (decision 0028 section 1) |
+| Submission status history, reviews and inbox events | With their submission, message or report | Deleted by `ON DELETE CASCADE`; never updated (trigger) |
 | Contact messages and game reports | 2 years | Delete |
 | Audit logs | Kept (at least 2 years) | — |
 

@@ -110,6 +110,8 @@ export const AdminGameSchema = z.object({
   externalCheckStatus: ExternalCheckStatusSchema.nullable(),
   externalCheckReason: z.string().nullable(),
   externalCheckedAt: z.iso.datetime().nullable(),
+  /** Daily checks failed in a row; from `EXTERNAL_CHECK_ALERT_AFTER` on the game is flagged (P6-BE-15). */
+  externalCheckFailures: z.number().int().min(0),
   primaryCategoryId: IdSchema.nullable(),
   categories: z.array(CatalogueRefSchema),
   tags: z.array(CatalogueRefSchema),
@@ -156,6 +158,8 @@ export const AdminGameListItemSchema = z.object({
   developerName: z.string(),
   isFeatured: z.boolean(),
   isDisabled: z.boolean(),
+  /** Daily external URL checks failed in a row (`0` for other games). */
+  externalCheckFailures: z.number().int().min(0),
   sortOrder: z.number().int(),
   playsCount: z.number().int().min(0),
   publishedAt: z.iso.datetime().nullable(),
@@ -165,6 +169,12 @@ export const AdminGameListItemSchema = z.object({
 });
 
 // ── List ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Daily external URL checks failed in a row before a game is flagged in the admin table and staff get the
+ * "published external game is failing" email (game-pipeline.md section 12, P6-BE-15).
+ */
+export const EXTERNAL_CHECK_ALERT_AFTER = 3;
 
 export const GAME_SORT_FIELDS = [
   'title',
@@ -187,6 +197,11 @@ export const ListGamesQuerySchema = PaginationQuerySchema.extend({
   buildStatus: z.enum(BUILD_STATUSES).optional(),
   /** `true`: featured games only. `false`: the others (P3-BE-17). */
   featured: z.enum(['true', 'false']).optional(),
+  /**
+   * `true`: games whose external URL failed its daily check `EXTERNAL_CHECK_ALERT_AFTER` days in a row or
+   * more. `false`: the others (P6-BE-15).
+   */
+  externalCheckFailing: z.enum(['true', 'false']).optional(),
   /** `exclude` (default): games not in the bin. `only`: the bin. */
   deleted: z.enum(['exclude', 'only']).default('exclude'),
   sort: z.enum(sortValues(GAME_SORT_FIELDS)).default('-updatedAt'),

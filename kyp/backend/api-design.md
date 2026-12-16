@@ -146,7 +146,7 @@ Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, featured (`featured=true` or `false`, P3-BE-17), the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. Each row (`AdminGameListItem`) has `createdAt` and `updatedAt`. | 2 |
+| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, featured (`featured=true` or `false`, P3-BE-17), a failing external URL (`externalCheckFailing=true`: `EXTERNAL_CHECK_ALERT_AFTER`, 3, or more daily checks failed in a row; `false` the others; P6-BE-15), the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. Each row (`AdminGameListItem`) has `createdAt`, `updatedAt` and `externalCheckFailures` (the admin game too). | 2 |
 | POST | `/v1/admin/games` | `games.create` | Create a draft game with a new permanent `gameKey` and a slug from the title (`409 SLUG_TAKEN` if used). `201`. | 2 |
 | GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form, also for a game in the bin. | 2 |
 | PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change the Basic and Content fields, categories (the primary one must be among them) and tags, and the Game configuration fields (integration method, supported devices, engine), and the featured flag `isFeatured` (the panel features published games only, [AD-0012](../adminpanel/decisions/AD-0012-featuring-a-game-is-a-game-edit.md)). Sends `updatedAt` to detect stale edits. HTML is sanitised; content fields move `contentUpdatedAt`. A published or scheduled game keeps its integration method: a change is `409 INVALID_STATE_TRANSITION`. With an active build, `gameType` is the engine chosen for it and is saved as that build's `gameTypeOverride` too (`null` there when it is the detected engine; `gameType: null` means the detected engine), so activating the build again keeps it. The game's `activeBuild` gives `detectedGameType`. | 2 |
@@ -191,7 +191,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | POST | `/internal/external-url-checks` | internal | Called by the worker's daily `check-external-urls`: queues one `check-external-url` job per published external game with an address. `200` with `{ queued }`, or `403`. | 2 |
 | POST | `/internal/purge-inactive-builds` | internal | Called by the worker's daily `purge-inactive-builds`: deletes, with the rules of the admin's delete, the `READY` inactive builds beyond the newest `keptInactiveBuilds` of each game that are at least `inactiveBuildMinAgeDays` old (games in the bin are left alone), and queues `delete-build-files` again for every build deleted in the last two days. `200` with `{ deleted }`, or `403`. | 2 |
 | POST | `/internal/requeue-stuck-builds` | internal | Called by the worker's `requeue-stuck-builds` every 5 minutes: queues `process-build` again for every build still `QUEUED` 5 minutes after its last change (a waiting or running job is kept). `200` with `{ requeued }`, or `403`. | 2 |
-| POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
+| POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. It counts failures in a row (`games.external_check_failures`: `VALID` sets it to 0, as does a new address through `PUT …/external-source`); a **published** game at 3 or more gets the `staff-external-game-failing` email queued after the commit to each staff address, deduplicated per game and day (P6-BE-15). `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
 
 ## categories
 
@@ -277,7 +277,7 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/auth/register` | public (rate limited, `register`; also per email) | Create a player account and email a 24-hour confirmation link. `202` with the same message whether the email is new or used; a used email gets a "you already have an account" email instead ([BE-0020](./decisions/BE-0020-player-account-rules.md)). Does not log in. `403 REGISTRATION_CLOSED` when the `registration` setting is off. | 3 |
+| POST | `/v1/auth/register` | public (rate limited, `register`; also per email; bot check from P6-PL-03: `botCheckToken`, `403 BOT_CHECK_FAILED`) | Create a player account and email a 24-hour confirmation link. `202` with the same message whether the email is new or used; a used email gets a "you already have an account" email instead ([BE-0020](./decisions/BE-0020-player-account-rules.md)). Does not log in. `403 REGISTRATION_CLOSED` when the `registration` setting is off. | 3 |
 | POST | `/v1/auth/verify-email` | public | Confirm the email with the token from the link (single use; `400 INVALID_TOKEN` when used or expired). `204`. | 3 |
 | POST | `/v1/auth/verify-email/resend` | player (rate limited, `email-resend`) | Email a new confirmation link; older links stop working. Nothing is sent when the email is confirmed. `204`. | 3 |
 | POST | `/v1/auth/login` | public (rate limited, `player-login`; also per email) | Log in: sets `__Host-zappyo_session` and answers the player and the CSRF token. One `401 INVALID_CREDENTIALS` for every failure. Unconfirmed accounts may log in. Ends the session the browser already had. | 3 |
@@ -456,58 +456,80 @@ enabled placement draws nothing.
 
 ## developers
 
+Built (P6-BE-12). Contracts in `packages/validation/src/developers/`. A developer is created by their first
+submission (P6-BE-03), never here. There is no delete route (decision 0028 section 9): `games.developer_id`
+is `RESTRICT`, so a developer with games cannot be removed even in the database.
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/developers` | `submissions.view` | List developers. | 6 |
-| GET | `/v1/admin/developers/{developerId}` | `submissions.view` | One developer with their submissions and games. | 6 |
-| PATCH | `/v1/admin/developers/{developerId}` | `submissions.review` | Edit details, internal notes. | 6 |
+| GET | `/v1/admin/developers` | `submissions.view` | `ListDevelopersQuerySchema`: `q` (part of the name, contact name or email; `%` and `_` are plain characters), `verified` (`true`/`false`), `sort` `name` (ignoring case), `createdAt` (default `-createdAt`) or `lastSubmissionAt` (a developer with none last either way) → `AdminDeveloperListItemSchema` with `submissionsCount`, `gamesCount` and `lastSubmissionAt`. | 6 |
+| GET | `/v1/admin/developers/{developerId}` | `submissions.view` | `AdminDeveloperSchema`: the list fields plus `emailVerifiedAt`, `internalNotes`, every submission (`id`, `gameTitle`, `status`, `createdAt`) and every game (`id`, `title`, `slug`, `status`), newest first. | 6 |
+| PATCH | `/v1/admin/developers/{developerId}` | `submissions.review` | `UpdateDeveloperBodySchema`: `name`, `contactName`, `website` (https or `null`), `internalNotes`, with the loaded `updatedAt` (`409 STALE_UPDATE`). The email is not editable. Audit `developers.updated` with `details.changedFields` (the names only, never the text); sending the same values changes nothing and logs nothing. | 6 |
 
 ## submissions
+
+The routes of [decision 0028](../decisions/0028-phase-6-submission-rules.md). The contracts are in
+`packages/validation/src/submissions/` (P6-BE-01); the status moves are `SUBMISSION_TRANSITIONS`. Tokens
+travel in a body or the `x-submission-token` header, never in a query string. Not built yet: each row
+names its step.
 
 Public:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/submissions/config` | public | Whether submissions are open, allowed game types, size limits. | 6 |
-| POST | `/v1/submissions` | public (rate limited, bot check, idempotency key) | Create a submission. Sends the verification email. | 6 |
-| POST | `/v1/submissions/{submissionId}/upload-sessions` | submission token | Open an upload session for the ZIP, icon or screenshots. | 6 |
-| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/parts` | submission token | Signed part URLs. | 6 |
-| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/complete` | submission token | Finish an upload. | 6 |
-| POST | `/v1/submissions/verify-email` | public | Confirm the email with a token. Moves the submission to `SCANNING`. | 6 |
-| POST | `/v1/submissions/{submissionId}/resend-verification` | public (rate limited) | Send the verification email again. | 6 |
-| GET | `/v1/submissions/status` | status token from email | Let the developer see the current status. | 6 |
+| GET | `/v1/submissions/config` | public | `SubmissionsConfigSchema`: `isOpen` (the `submissions.isOpen` setting **and** a published `developer-terms` page), `closedReason` (`SWITCHED_OFF`, `TERMS_NOT_PUBLISHED`), `termsVersion`, allowed game types, size limits, screenshot count, image types. P6-BE-03. | 6 |
+| POST | `/v1/submissions` | public (`submission-create`, bot check, `Idempotency-Key`) | `CreateSubmissionBodySchema` → `201 CreatedSubmissionSchema` (with a 24-hour upload token). Finds or creates the developer by email; flags a likely duplicate. `403 SUBMISSIONS_CLOSED`, `409 TERMS_CHANGED`, `422 GAME_TYPE_NOT_ALLOWED`, `429 SUBMISSION_LIMIT_REACHED` (per email per day). Queues the verification email. P6-BE-03. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions` | upload token (`submission-upload`) | `CreateSubmissionUploadBodySchema` (one file: `GAME_ZIP`, `ICON` or `SCREENSHOT`) → `SubmissionUploadSessionSchema`. Quarantine only. `422 SUBMISSION_FILE_LIMIT`. P6-BE-05. | 6 |
+| GET | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}` | upload token | `SubmissionUploadSessionDetailSchema`: the parts already uploaded, to resume. P6-BE-05. | 6 |
+| DELETE | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}` | upload token | Abort the upload. `204`. P6-BE-05. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/parts` | upload token | `SignSubmissionUploadPartsBodySchema` → `SignedUploadUrlsSchema`. P6-BE-05. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/complete` | upload token | `CompleteSubmissionUploadBodySchema` → `CompletedSubmissionUploadSchema` (the file row). P6-BE-05. | 6 |
+| POST | `/v1/submissions/{submissionId}/uploads-finished` | upload token | Checks the required files (a game ZIP unless `EXTERNAL_IFRAME`; an icon), sets `files_finished_at`, moves to `SCANNING` when the email is verified → `SubmissionStatusResultSchema`. `422 SUBMISSION_FILES_MISSING`. P6-BE-05. | 6 |
+| POST | `/v1/submissions/verify-email` | email token | `VerifySubmissionEmailBodySchema` → `VerifiedSubmissionSchema`. Moves to `SCANNING` when the files are finished, else `AWAITING_FILES`. Single use. P6-BE-04. | 6 |
+| POST | `/v1/submissions/resend-verification` | public (`email-resend`, bot check) | `ResendSubmissionVerificationBodySchema`: `{ token }` (the verify link's token, expired or used) or `{ submissionId, uploadToken }` → `202 { sent: true }`. P6-BE-04. | 6 |
+| POST | `/v1/submissions/status` | status token (`submission-status`) | `SubmissionStatusTokenBodySchema` → `PublicSubmissionStatusSchema`: status, dates, the change request or rejection reason, files; never internal notes. Unknown token `404`. P6-BE-07. | 6 |
+| POST | `/v1/submissions/status/upload-token` | status token (`submission-status`) | A fresh upload token while `CHANGES_REQUESTED` → `SubmissionUploadTokenSchema`. P6-BE-07. | 6 |
 
 Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/submissions` | `submissions.view` | List. Filters: status, developer, date. | 6 |
-| GET | `/v1/admin/submissions/{submissionId}` | `submissions.view` | Details, files, scan results, review notes, history. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/notes` | `submissions.review` | Add an internal note. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/preview-token` | `submissions.review` | Private preview URL for the submitted build. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/request-changes` | `submissions.review` | Ask for changes. Emails the developer. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/approve` | `submissions.review` | Approve. Emails the developer. Does not publish. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/reject` | `submissions.review` | Reject with a reason. Emails the developer. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/convert` | `submissions.review` + `games.create` | Create a draft game from an approved submission. | 6 |
+| GET | `/v1/admin/submissions` | `submissions.view` | `ListSubmissionsQuerySchema` (status, game type, developer, text, date range; oldest first) → `AdminSubmissionListItemSchema` with a scan summary. P6-BE-08. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}` | `submissions.view` | `AdminSubmissionSchema`: developer, every field, files with scan results and preview state, reviews, history with the emails sent. P6-BE-08. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}/files/{fileId}/image` | `submissions.view` | The re-encoded WebP of an icon or screenshot, `Cache-Control: private, no-store`. P6-BE-08. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}/files/{fileId}/download` | `submissions.review` | `SubmissionFileDownloadSchema`: a five-minute signed URL with `Content-Disposition: attachment`. Audit logged. P6-BE-08. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/notes` | `submissions.review` | `AddSubmissionNoteBodySchema`: an internal note (`NOTE` review). P6-BE-08. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/email-preview` | `submissions.review` | `SubmissionEmailPreviewBodySchema` → `EmailPreviewSchema`: the email a decision would send. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/preview-token` | `submissions.review` | `PreviewTokenSchema` for the submission's preview build (token kind `submission`). P6-BE-09. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/request-changes` | `submissions.review` | `RequestSubmissionChangesBodySchema`. Emails the developer. `409 SUBMISSION_STATUS_CHANGED` when another reviewer acted first. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/approve` | `submissions.review` | `ApproveSubmissionBodySchema`. Emails the developer. Does not publish. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/reject` | `submissions.review` | `RejectSubmissionBodySchema` (reason required). Emails the developer. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/convert` | `submissions.review` + `games.create` | → `ConvertedSubmissionSchema`: a `DRAFT` game and its first build from an approved submission. Once. P6-BE-11. | 6 |
+| GET | `/v1/admin/inbox-counts` | any admin | `InboxCountsSchema`: submissions in `PENDING_REVIEW`, open contact messages, open game reports; `null` for a count the caller may not see (`submissions.view`, `contact.manage`, `reports.manage`). `Cache-Control: private, no-store`. Built with P6-BE-12 to P6-BE-14 (planned under P6-BE-08). | 6 |
 
 ## contact
 
+Built (P6-BE-13). Contracts in `packages/validation/src/contact/`; the inbox fields and events are shared with
+game reports (`packages/validation/src/inbox/`, `apps/api/src/common/inbox/`).
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/contact/config` | public | Inquiry types to show in the form. | 6 |
-| POST | `/v1/contact` | public (rate limited, bot check, idempotency key) | Send a contact message. | 6 |
-| GET | `/v1/admin/contact-submissions` | `contact.manage` | List. Filters: status, type, priority. | 6 |
-| GET | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | One message with notes and history. | 6 |
-| PATCH | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | Change status, priority; add a note or resolution. | 6 |
+| GET | `/v1/contact/config` | public | `ContactConfigSchema`: the `contact` settings group's inquiry types (`key`, `label`) in form order. `Cache-Control: public, max-age=300`. | 6 |
+| POST | `/v1/contact` | public (`contact` bucket 5 an hour, bot check, `Idempotency-Key`) | `CreateContactMessageBodySchema` → `201 { data: { sent: true } }`. An inquiry type the settings do not list is `400` on `inquiryType`. Stores a keyed hash of the IP and the user agent; after the commit emails every staff address (`staff-contact-received`, Reply-To the visitor, link `{admin}/inbox/contact?open={id}`); a queue failure never fails the request. | 6 |
+| GET | `/v1/admin/contact-submissions` | `contact.manage` | `ListContactSubmissionsQuerySchema`: `status` (an inbox status or `OPEN` = `NEW` and `IN_PROGRESS`), `inquiryType`, `priority`, `q` (name, email or subject), `sort` `createdAt`, `updatedAt`, `priority` → `AdminContactSubmissionListItemSchema` with the type's current label. | 6 |
+| GET | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | `AdminContactSubmissionSchema`: the message, resolution, `resolvedAt`, `handledBy` (who last changed the status) and the events, oldest first. | 6 |
+| PATCH | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | `UpdateInboxItemBodySchema`: `status`, `priority`, `resolution`, `note`, with the loaded `updatedAt` (`409 STALE_UPDATE`). Each change is an event row (`STATUS`, `PRIORITY`, `RESOLUTION`, then `NOTE`); a note sent with a status change is that `STATUS` event's message instead of a `NOTE`. Closing sets `resolvedAt`, opening again clears it; the status changer is `handledBy`. Recorded in the events table, not the audit log ([BE-0028](./decisions/BE-0028-inbox-events-and-links.md)). | 6 |
 
 ## game-reports
 
+Built (P6-BE-14). Contracts in `packages/validation/src/game-reports/`.
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/games/{slug}/reports` | public (rate limited, bot check) | Report a problem with a game. | 6 |
-| GET | `/v1/admin/game-reports` | `reports.manage` | List. Filters: game, reason, status, priority. | 6 |
-| GET | `/v1/admin/game-reports/{reportId}` | `reports.manage` | One report. | 6 |
-| PATCH | `/v1/admin/game-reports/{reportId}` | `reports.manage` | Change status, priority; add a note or resolution. | 6 |
+| POST | `/v1/games/{slug}/reports` | public (`game-report` bucket 10 an hour, bot check, `Idempotency-Key`) | `CreateGameReportBodySchema`: `reason` (spec section 14), `message`, optional `reporterEmail`, `buildId`, `pageUrl`, `viewport` (`1280x720`) → `201 { data: { sent: true } }`. Only a game the public can see; any other slug `404`. A `buildId` that is not the game's is dropped. `COPYRIGHT` starts at `HIGH` and emails every staff address (`staff-copyright-report`, Reply-To the reporter when given, link `{admin}/inbox/game-reports?open={id}`); other reasons start at `NORMAL` and send nothing. | 6 |
+| GET | `/v1/admin/game-reports` | `reports.manage` | `ListGameReportsQuerySchema`: `gameId`, `reason`, `status` (or `OPEN`), `priority`, `sort` `createdAt`, `updatedAt`, `priority` → `AdminGameReportListItemSchema` with the game and `similarOpenCount` (the game's open reports, this one included). | 6 |
+| GET | `/v1/admin/game-reports/{reportId}` | `reports.manage` | `AdminGameReportSchema`: the list fields plus the message, reporter email, build, page, window size, user agent, resolution, `resolvedAt`, `resolvedBy` and the events. | 6 |
+| PATCH | `/v1/admin/game-reports/{reportId}` | `reports.manage` | As the contact PATCH. Closing (`RESOLVED`, `DISMISSED`) records `resolvedBy`; opening again clears it. | 6 |
 
 ## analytics
 
@@ -531,7 +553,7 @@ Admin:
 | GET | `/v1/admin/settings` | `settings.manage` | All setting groups. Secret values are masked. | 1 |
 | GET | `/v1/admin/settings/{group}` | `settings.manage` | One group (`general`, `branding`, `contact`, `email`, `uploads`, `games`, `registration`, `storage`, `analytics`, `consent`, `player`, `features`, `maintenance`). | 1 |
 | PUT | `/v1/admin/settings/{group}` | `settings.manage` | Save one group. Validated by that group's schema. | 1 |
-| POST | `/v1/admin/settings/email/test` | `settings.manage` | Send a test email. | 6 |
+| POST | `/v1/admin/settings/email/test` | `settings.manage` | Built (P6-BE-15). Body `{ to? }` (an email address; default the signed-in admin's own). Queues the `email-settings-test` email from the saved `email` settings (sender name, reply-to) with a new `dedupeKey` per click and a link to the panel's `/system/settings/email`; answers `202 { data: { queued: true } }`. This email is the whole request, so a queue that is down answers `503` (unlike the emails sent after a change). Delivery itself is the worker's: an SMTP failure is retried there. | 6 |
 
 Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups (saving `general`
 also refreshes `seo`, since P4-FE-14: its site name and tagline fill every page's SEO title); Phase 2 adds
@@ -544,7 +566,11 @@ default 7). Phase 3 adds `registration` (P3-BE-09: `isOpen`, off by default; `GE
 `registrationOpen`) and `player` (P3-BE-12: `ratingMinimumVotes`, 0–10,000, default 10; saving it also
 refreshes the game lists and the homepage, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md);
 P3-BE-13: `progressMaxBytes`, 1,024–16,384, default 16,384, the Game SDK's limit,
-[BE-0023](./decisions/BE-0023-saved-progress-rules.md)). Other groups are added by the phase that needs them. Phase 7 completes the list.
+[BE-0023](./decisions/BE-0023-saved-progress-rules.md)). Phase 6 adds `submissions` (`isOpen`, default on,
+`allowedGameTypes`, the size, screenshot, daily and expiry limits), `email` (`senderName`, `replyToAddress`,
+empty or one address, `staffNotificationAddresses`, at most 10, each once) and `contact` (`inquiryTypes`, 1–20
+`{ key, label }`, keys unique), with the defaults of decision 0028 section 3 (P6-BE-15). Other groups are
+added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 
@@ -559,8 +585,13 @@ How the settings endpoints behave (built in P1-BE-21):
   maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built field by field.
   `trustedExternalDomains` (from the `games` group, P2-FE-08) is what the website's `frame-src` allows
   ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md));
-  an answer without it reads as an empty list. Media URLs are built from
-  the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`.
+  an answer without it reads as an empty list. `registrationOpen` (P3-BE-09), `adSources` (P5) and
+  `submissionsOpen` (P6-BE-15: `submissions.isOpen` **and** a published, not deleted `developer-terms`
+  page; an answer without it reads as `false`) follow. Media URLs are built from
+  the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`. The API keeps the answer in
+  the `settings:public` read group (10 minutes), which every change tagged `settings` clears: a saved group,
+  an ad provider change, and the `developer-terms` page appearing or leaving (`tagsForPageChange` adds
+  `settings` for that page).
 - **Maintenance mode:** while `maintenance.isEnabled` is on, every `/v1/*` route except `/v1/admin/*` and
   `/v1/settings` answers `503 MAINTENANCE_MODE` with the maintenance message and `Retry-After`. Health checks
   and the admin API keep working. If the settings cannot be read, requests go through.

@@ -72,7 +72,12 @@ export default defineConfig({
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../api',
       url: `${API_TEST_URL}/health/live`,
-      env: { API_PORT: String(API_TEST_PORT), ADMIN_ORIGIN: ADMIN_TEST_ORIGIN },
+      // The bot check never calls Cloudflare in tests (decision 0029).
+      env: {
+        API_PORT: String(API_TEST_PORT),
+        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+        BOT_CHECK_MODE: 'test',
+      },
       reuseExistingServer: !isCi,
       timeout: 60_000,
     },

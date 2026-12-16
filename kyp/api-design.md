@@ -164,8 +164,11 @@ both checks:
 
 ## 11. Idempotency and concurrency
 
-- Endpoints that create something from a form the user might submit twice (submissions, contact messages,
-  upload sessions) accept an `Idempotency-Key` header. Sending the same key twice returns the first result.
+- Public forms that create something (submissions, contact messages, game reports) require an
+  `Idempotency-Key` header (a UUID). Sending the same key with the same request returns the first result;
+  the same key with a different request is `422 IDEMPOTENCY_KEY_REUSED` (decision 0028 section 4, built in
+  P6-BE-02). Admin upload sessions do not take one: an upload that is started twice is aborted by its
+  expiry.
 - Edits that could overwrite someone else's work (game edit, CMS page edit) send the `updatedAt` they loaded.
   If it no longer matches, the API answers `409 STALE_UPDATE`.
 - State changes (publish, activate build, approve submission) run in a database transaction and check the

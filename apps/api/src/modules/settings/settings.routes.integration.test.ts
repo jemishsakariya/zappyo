@@ -277,6 +277,7 @@ describe('public settings', () => {
         maintenance: SETTINGS_DEFAULTS.maintenance,
         trustedExternalDomains: [],
         registrationOpen: false,
+        submissionsOpen: false,
         adSources: { providers: [], consentTool: 'NONE' },
       },
     });

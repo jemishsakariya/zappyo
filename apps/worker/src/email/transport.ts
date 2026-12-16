@@ -11,6 +11,15 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html: string;
+  /** Shown as the sender's name; the address stays `EMAIL_FROM`'s. */
+  fromName?: string;
+  replyTo?: string;
+}
+
+/** The address of `EMAIL_FROM`, which may be `Name <address>` or the bare address. */
+export function senderAddress(from: string): string {
+  const match = /<([^<>]+)>\s*$/.exec(from);
+  return (match?.[1] ?? from).trim();
 }
 
 export interface EmailTransport {
@@ -44,7 +53,13 @@ export function createSmtpTransport(smtp: SmtpSettings, from: string): EmailTran
   return {
     async send(email) {
       try {
-        await transporter.sendMail({ from, ...email });
+        const { fromName, replyTo, ...message } = email;
+        await transporter.sendMail({
+          ...message,
+          // An address object: Nodemailer quotes the name, so a name with commas or quotes stays one name.
+          from: fromName === undefined ? from : { name: fromName, address: senderAddress(from) },
+          ...(replyTo === undefined ? {} : { replyTo }),
+        });
       } catch (error) {
         const code = smtpCodeOf(error);
         // SMTP answers in the 500s are permanent (no such mailbox, wrong login): retrying cannot help.

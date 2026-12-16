@@ -21,6 +21,7 @@ describe('loadBrand', () => {
       maintenance: { isEnabled: false, message: '', retryAfterSeconds: 0 },
       trustedExternalDomains: [],
       registrationOpen: false,
+      submissionsOpen: false,
       adSources: { providers: [], consentTool: 'NONE' },
     });
     expect(await loadBrand()).toEqual({

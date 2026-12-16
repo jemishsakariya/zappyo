@@ -56,7 +56,7 @@ export function registerPlayerAuthRoutes(
   };
 
   app.post('/v1/auth/register', {
-    config: { rateLimit: 'register' },
+    config: { rateLimit: 'register', botCheck: true },
     schema: {
       summary: 'Create a player account and email a confirmation link; one answer for every email',
       tags: ['player-auth'],

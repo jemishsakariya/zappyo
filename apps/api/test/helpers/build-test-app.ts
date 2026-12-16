@@ -121,6 +121,8 @@ export async function buildTestApp({
     ADMIN_ORIGIN: TEST_ADMIN_ORIGIN,
     ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
     API_INTERNAL_SECRET: TEST_INTERNAL_SECRET,
+    // Tests never call Cloudflare (decision 0029): only the dummy token passes.
+    BOT_CHECK_MODE: 'test',
     ...UNREACHABLE_STORAGE_ENV,
     ...environment,
   });

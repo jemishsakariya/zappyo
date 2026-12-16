@@ -178,6 +178,7 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Submission | `CHANGES_REQUESTED` | Changes requested | accent |
 | Submission | `APPROVED` | Approved | success |
 | Submission | `REJECTED` | Rejected | danger |
+| Submission | `EXPIRED` | Expired | muted |
 | Submission | `CONVERTED_TO_DRAFT` | Converted to draft | muted |
 | Submission | `EXPIRED` | Expired | muted |
 | Content | `DRAFT` | Draft | neutral |

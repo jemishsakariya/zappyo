@@ -54,7 +54,7 @@ export function advertisementsModule(
   }: AdvertisementsModuleDependencies,
 ): void {
   const repository = createAdsRepository();
-  const changes = createAdsChanges({ database, audit, cache, cacheInvalidator });
+  const changes = createAdsChanges({ database, audit, cacheInvalidator });
   const adsSettings = createAdsSettingsService({ database, repository, settings, clock });
   registerAdsAdminRoutes(app, {
     settings: adsSettings,

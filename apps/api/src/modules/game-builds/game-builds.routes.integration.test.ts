@@ -97,6 +97,7 @@ async function createBuild(gameId: string, options: BuildOptions) {
       storageKey: '',
       fileName: 'game.zip',
       declaredSizeBytes: 3n,
+      createdByAdminId: admin.adminUserId,
       expiresAt: new Date(Date.now() + 3_600_000),
       completedAt: new Date(),
     },

@@ -7,12 +7,15 @@ import { randomBytes } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 
 import {
+  AdminGameSchema,
   dataOf,
   ErrorBodySchema,
   ExternalRecheckResultSchema,
   ExternalSourceSchema,
   PublishCheckSchema,
   QueuedExternalChecksSchema,
+  listOf,
+  AdminGameListItemSchema,
   SUPER_ADMIN_ROLE_KEY,
   type GameStatus,
   type IntegrationMethod,
@@ -20,6 +23,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { recipientHash } from '../../common/email/index.js';
 import { createManualClock } from '../../common/time/clock.js';
 import { INTERNAL_SECRET_HEADER } from '../../common/http/internal-caller.js';
 import {
@@ -612,5 +616,128 @@ describe('the daily recheck (internal routes)', () => {
       expect(RecheckBody.parse(response.json()).data).toEqual({ externalCheckStatus: null });
     }
     expect((await gameRow(binned.id)).externalCheckStatus).toBeNull();
+  });
+});
+
+describe('external URL checks failed in a row (P6-BE-15)', () => {
+  const STAFF = 'staff.alerts@example.test';
+
+  beforeAll(async () => {
+    const current = await testApp.app.inject({
+      url: '/v1/admin/settings/email',
+      cookies: admin.cookies,
+    });
+    const { updatedAt, values } = SettingsGroupBody.parse(current.json()).data;
+    const saved = await testApp.app.inject({
+      method: 'PUT',
+      url: '/v1/admin/settings/email',
+      cookies: admin.cookies,
+      headers: admin.writeHeaders,
+      payload: { values: { ...values, staffNotificationAddresses: [STAFF] }, updatedAt },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+  });
+
+  async function publishedFailingGame(path: string) {
+    answers.set(path, html());
+    const game = await createReadyExternalGame();
+    await savedSource(game.id, site.url(path));
+    await database.client.game.update({
+      where: { id: game.id },
+      data: { status: 'PUBLISHED', publishedAt: new Date() },
+    });
+    answers.set(path, html({ 'x-frame-options': 'DENY' }));
+    return game;
+  }
+
+  async function recheck(gameId: string): Promise<number> {
+    const response = await internal(`/internal/external-url-checks/${gameId}`);
+    expect(response.statusCode, response.body).toBe(200);
+    return (await gameRow(gameId)).externalCheckFailures;
+  }
+
+  function alertsFor(gameId: string) {
+    return testApp.emails.filter(
+      (email) =>
+        email.template === 'staff-external-game-failing' && email.dedupeKey.includes(gameId),
+    );
+  }
+
+  async function failingIds(): Promise<string[]> {
+    const response = await testApp.app.inject({
+      url: '/v1/admin/games?externalCheckFailing=true&pageSize=100',
+      cookies: admin.cookies,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return listOf(AdminGameListItemSchema)
+      .parse(response.json())
+      .data.map((item) => item.id);
+  }
+
+  it('counts failures in a row, emails staff once on the third, and a VALID result resets the count', async () => {
+    const game = await publishedFailingGame('/failing-three');
+
+    expect(await recheck(game.id)).toBe(1);
+    expect(await recheck(game.id)).toBe(2);
+    expect(alertsFor(game.id)).toHaveLength(0);
+    expect(await failingIds()).not.toContain(game.id);
+
+    expect(await recheck(game.id)).toBe(3);
+    const day = clock.now().toISOString().slice(0, 10);
+    const [alert] = alertsFor(game.id);
+    expect(alertsFor(game.id)).toHaveLength(1);
+    expect(alert).toMatchObject({
+      to: STAFF,
+      dedupeKey: `external-game-failing:${game.id}:${day}:${recipientHash(STAFF)}`,
+      fromName: 'Zappyo',
+    });
+    if (alert?.template === 'staff-external-game-failing') {
+      const { variables } = alert;
+      expect(variables.gameTitle).toBe('Sudoku Classic');
+      expect(variables.externalUrl).toBe('https://games.test/failing-three');
+      expect(variables.failureCount).toBe(3);
+      expect(variables.lastFailure).toContain('does not allow its games to be embedded');
+      expect(variables.gameUrl).toMatch(new RegExp(`/games/${game.id}$`));
+    }
+    // The admin table flags the game, and its detail shows the count.
+    expect(await failingIds()).toContain(game.id);
+    const detail = await testApp.app.inject({
+      url: `/v1/admin/games/${game.id}`,
+      cookies: admin.cookies,
+    });
+    expect(dataOf(AdminGameSchema).parse(detail.json()).data.externalCheckFailures).toBe(3);
+
+    // A fourth failure the same day has the same dedupe key, so the queue keeps one email.
+    expect(await recheck(game.id)).toBe(4);
+    expect(new Set(alertsFor(game.id).map((email) => email.dedupeKey)).size).toBe(1);
+
+    answers.set('/failing-three', html());
+    expect(await recheck(game.id)).toBe(0);
+    expect(await failingIds()).not.toContain(game.id);
+  });
+
+  it('starts a new count for a new address', async () => {
+    const game = await publishedFailingGame('/failing-new-address');
+    await recheck(game.id);
+    expect(await recheck(game.id)).toBe(2);
+
+    // Same address, still failing: the admin's check keeps counting from where it was.
+    await database.client.game.update({ where: { id: game.id }, data: { status: 'DRAFT' } });
+    await savedSource(game.id, site.url('/failing-new-address'));
+    expect((await gameRow(game.id)).externalCheckFailures).toBe(2);
+
+    answers.set('/failing-other', html({ 'x-frame-options': 'DENY' }));
+    await savedSource(game.id, site.url('/failing-other'));
+    expect((await gameRow(game.id)).externalCheckFailures).toBe(0);
+  });
+
+  it('emails no one about a game that is not published', async () => {
+    const game = await publishedFailingGame('/failing-draft');
+    await database.client.game.update({ where: { id: game.id }, data: { status: 'DRAFT' } });
+    for (let check = 0; check < 3; check += 1) {
+      await recheck(game.id);
+    }
+    expect((await gameRow(game.id)).externalCheckFailures).toBe(3);
+    expect(alertsFor(game.id)).toHaveLength(0);
   });
 });

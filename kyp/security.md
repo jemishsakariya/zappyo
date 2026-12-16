@@ -80,7 +80,7 @@ detail: [backend/security.md](./backend/security.md), [frontend/security.md](./f
 | Cross-site request forgery (CSRF) | Exact `Origin` check and a CSRF token on every state-changing request. `SameSite` cookies help against other sites but are **not** counted on, because game hosts are the same site |
 | SQL injection | Prisma parameterised queries only; no string-built SQL |
 | Brute-force login, credential stuffing | Rate limits per IP and per account, growing delays, lockout with notification |
-| Form spam (contact, submission, report, player registration) | Rate limits, bot protection (Cloudflare Turnstile or equivalent, from Phase 6; registration has rate limits per address and per email until then), email verification for submissions |
+| Form spam (contact, submission, report, player registration) | Rate limits, bot protection (Cloudflare Turnstile, [decision 0029](./decisions/0029-cloudflare-turnstile-for-public-forms.md); the API checks registration from P6-PL-03 and each Phase 6 form as it is built), email verification for submissions |
 | Scraping and denial of service | Cloudflare in front of every domain; rate limits; pagination with a maximum page size; request timeouts |
 | Draft or hidden content leaks | Public endpoints return published data only and answer `404` for everything else |
 | Data leaks through error messages | One error handler; public responses never include stack traces, SQL or paths |

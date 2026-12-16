@@ -102,6 +102,8 @@ export default defineConfig({
         API_PORT: String(API_TEST_PORT),
         ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
         WEB_ORIGIN: WEB_TEST_ORIGIN,
+        // The bot check never calls Cloudflare in tests (decision 0029).
+        BOT_CHECK_MODE: 'test',
       },
       reuseExistingServer: !isCi,
       timeout: 60_000,
