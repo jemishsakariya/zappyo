@@ -19,6 +19,7 @@ export {
   staticRouteMetadata,
   unindexedPageMetadata,
 } from './lib/route-metadata';
+export { redirectOrNotFound, stepForMissingPath, type MissingPathStep } from './lib/redirects';
 export { buildRobotsTxt } from './lib/robots-txt';
 export {
   buildSitemapIndexXml,

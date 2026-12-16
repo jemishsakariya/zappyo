@@ -37,6 +37,15 @@ async function websiteStatus(path: string): Promise<number> {
   return (await fetch(`${WEB_TEST_ORIGIN}${path}`)).status;
 }
 
+/** The website's first answer for a page, `status location`, without following a redirect. */
+async function websiteFirstHop(path: string): Promise<string> {
+  const response = await fetch(`${WEB_TEST_ORIGIN}${path}`, { redirect: 'manual' });
+  const location = response.headers.get('location');
+  return location === null
+    ? String(response.status)
+    : `${response.status} ${new URL(location, WEB_TEST_ORIGIN).pathname}`;
+}
+
 test('a title, a slug, a category name and a hidden game reach the cached website pages on their own', async ({
   page,
   context,
@@ -65,10 +74,10 @@ test('a title, a slug, a category name and a hidden game reach the cached websit
   const newTitle = `Renamed Game ${suffix}`;
   await page.goto(`/games/${game.id}/basic`);
   const basic = page.getByRole('form', { name: 'Basic' });
-  await waitForHydration(basic.getByRole('button', { name: 'Save' }));
+  await waitForHydration(basic.getByRole('button', { name: 'Save', exact: true }));
   await basic.getByLabel('Title (required)').fill(newTitle);
   await basic.getByLabel('Slug (required)').fill(game.slug);
-  await basic.getByRole('button', { name: 'Save' }).click();
+  await basic.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByText('Game saved. The website updates within a few seconds.'),
   ).toBeVisible();
@@ -76,12 +85,13 @@ test('a title, a slug, a category name and a hidden game reach the cached websit
     await expect(site.getByRole('heading', { level: 1, name: newTitle })).toBeVisible();
   });
 
-  // A new slug: the new address shows the game, the old one is gone.
+  // A new slug: the new address shows the game, and the old one sends visitors there in one permanent hop
+  // (the API stores the redirect; P4-FE-06).
   const newSlug = `renamed-game-${suffix}`;
   await page.reload();
-  await waitForHydration(basic.getByRole('button', { name: 'Save' }));
+  await waitForHydration(basic.getByRole('button', { name: 'Save', exact: true }));
   await basic.getByLabel('Slug (required)').fill(newSlug);
-  await basic.getByRole('button', { name: 'Save' }).click();
+  await basic.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByText('Game saved. The website updates within a few seconds.').last(),
   ).toBeVisible();
@@ -89,8 +99,8 @@ test('a title, a slug, a category name and a hidden game reach the cached websit
     await expect(site.getByRole('heading', { level: 1, name: newTitle })).toBeVisible();
   });
   await expect
-    .poll(() => websiteStatus(`/games/${game.slug}`), { timeout: WEBSITE_CATCH_UP_MS })
-    .toBe(404);
+    .poll(() => websiteFirstHop(`/games/${game.slug}`), { timeout: WEBSITE_CATCH_UP_MS })
+    .toBe(`308 /games/${newSlug}`);
 
   // A renamed category.
   const newCategoryName = `Renamed Refresh ${suffix}`;
@@ -100,7 +110,7 @@ test('a title, a slug, a category name and a hidden game reach the cached websit
   await name.fill(newCategoryName);
   // The slug follows the name while they match: kept, so the page stays at its address.
   await page.getByLabel('Slug (required)').fill(category.slug);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByText('Category saved. The website updates within a few seconds.'),
   ).toBeVisible();

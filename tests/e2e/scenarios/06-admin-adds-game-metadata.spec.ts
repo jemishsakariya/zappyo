@@ -83,14 +83,17 @@ test('the details filled in the editor tabs leave only the build missing for pub
     .check();
   await basic.getByLabel('Licensing information').fill('Made for the end-to-end tests.');
   await basic.getByLabel('We have the right to distribute this game').check();
-  await basic.getByRole('button', { name: 'Save' }).click();
+  await basic.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Game saved')).toBeVisible();
 
   // Media: the icon and the thumbnail.
   await openTab(page, game.id, 'media', 'Media');
   await chooseImage(page, 'Choose Icon', 'Choose icon', imageName);
   await chooseImage(page, 'Choose Thumbnail', 'Choose thumbnail', imageName);
-  await page.getByRole('form', { name: 'Media' }).getByRole('button', { name: 'Save' }).click();
+  await page
+    .getByRole('form', { name: 'Media' })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(page.getByText('Images saved')).toBeVisible();
 
   // Game configuration: the devices, and the player settings saved once.
@@ -99,11 +102,11 @@ test('the details filled in the editor tabs leave only the build missing for pub
   const devices = setup.getByRole('group', { name: 'Supported devices' });
   await devices.getByRole('checkbox', { name: 'Desktop' }).check();
   await devices.getByRole('checkbox', { name: 'Phone' }).check();
-  await setup.getByRole('button', { name: 'Save' }).click();
+  await setup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Game setup saved')).toBeVisible();
   const player = page.getByRole('form', { name: 'Player settings' });
   await player.getByRole('combobox', { name: 'Orientation' }).selectOption('LANDSCAPE');
-  await player.getByRole('button', { name: 'Save' }).click();
+  await player.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Player settings saved')).toBeVisible();
 
   expect(await missingForPublish(page, game.id)).toEqual(['activeBuild']);

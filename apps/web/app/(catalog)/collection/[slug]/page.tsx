@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 
 import { AdSlot } from '@/features/ads';
@@ -14,7 +13,7 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { pageMetadata, siteTitle } from '@/features/seo';
+import { pageMetadata, redirectOrNotFound, siteTitle } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { getCollectionPage } from '@/services/collections.service';
 
@@ -61,7 +60,7 @@ export default async function CollectionPage({
   const currentPage = parsePage((await searchParams).page);
   const answer = await getCollectionPage(slug, currentPage);
   if (answer === null) {
-    notFound();
+    return redirectOrNotFound(routes.collection(slug));
   }
   const collection = answer.data;
 

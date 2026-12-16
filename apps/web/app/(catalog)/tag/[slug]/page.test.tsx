@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PublicTag } from '@zappyo/validation';
 
 import { listGames } from '@/services/games.service';
+import { resolveRedirect } from '@/services/redirects.service';
 import { getTag } from '@/services/tags.service';
 import { gameSummary } from '@/test/fixtures/game-summary';
 
@@ -13,9 +14,15 @@ vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-s
 vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
 vi.mock('@/services/tags.service', () => ({ getTag: vi.fn() }));
 vi.mock('@/lib/config', () => ({ getConfig: () => ({ allowIndexing: true }) }));
+vi.mock('@/services/redirects.service', () => ({
+  resolveRedirect: vi.fn(() => Promise.resolve(null)),
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
+  },
+  permanentRedirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT 308 ${path}`);
   },
 }));
 
@@ -70,5 +77,14 @@ describe('the tag page', () => {
     await expect(TagPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow(
       'NEXT_NOT_FOUND',
     );
+  });
+
+  it('sends an old tag address to the new one with a permanent redirect', async () => {
+    answers(null);
+    vi.mocked(resolveRedirect).mockResolvedValueOnce({ toPath: '/tag/autos', statusCode: 301 });
+    await expect(TagPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow(
+      'NEXT_REDIRECT 308 /tag/autos',
+    );
+    expect(resolveRedirect).toHaveBeenCalledWith('/tag/cars');
   });
 });

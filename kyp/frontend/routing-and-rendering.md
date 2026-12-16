@@ -196,10 +196,17 @@ A draft, hidden, scheduled or archived game returns exactly the same 404 as a ga
 
 - When an admin changes a slug, the backend stores a redirect from the old path to the new one.
 - When a page lookup returns "not found", the website asks the API whether a redirect exists for that path
-  before showing 404. If yes, it answers with a permanent redirect (`301`/`308`) to the new URL.
+  before showing 404 (`GET /v1/seo/redirects/resolve?path=`). If yes, it answers with a redirect to the new
+  URL: `308` for a stored `301`, `307` for a stored `302` (a Server Component can only send Next.js's
+  `permanentRedirect` and `redirect`; search engines treat `308` and `307` as `301` and `302`).
+- Built (P4-FE-06): `redirectOrNotFound(path)` (`features/seo/lib/redirects.ts`) is called where the game,
+  category, tag and collection pages find nothing; it reads `resolveRedirect` (`services/redirects.service.ts`).
+  First-level paths (`/{slug}`) join when the CMS page route arrives (P4-FE-08).
 - Admin-managed redirects (any old path → new path) use the same lookup.
-- Redirect lookups are cached with the `seo` tag.
-- Redirects never chain: the stored target is always the final URL.
+- Redirect lookups are cached with the `seo` tag, which a redirect change and a slug change refresh. A path
+  the API refuses as a path has no redirect.
+- Redirects never chain: the stored target is always the final URL, and a redirect to the path itself is
+  ignored.
 
 ## 8. Maintenance mode
 
@@ -213,5 +220,7 @@ A draft, hidden, scheduled or archived game returns exactly the same 404 as a ga
 ## 9. Trailing slashes, case and host
 
 - No trailing slash. `/games/` redirects to `/games`.
-- URLs are lower-case. A request with upper-case letters redirects to the lower-case URL.
+- URLs are lower-case. A request with upper-case letters redirects (`308`) to the lower-case URL, or straight
+  to a redirect's target when its lower-case path has one, so it is still one hop. This happens in the
+  same not-found step as section 7 (a slug with upper case never matches `SLUG_PATTERN`).
 - One canonical host. Other hosts (for example `www`) redirect to it at the proxy.

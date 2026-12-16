@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 
 import {
@@ -13,7 +12,7 @@ import {
 } from '@/features/catalog';
 import { AdSlot } from '@/features/ads';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { pageMetadata, siteTitle } from '@/features/seo';
+import { pageMetadata, redirectOrNotFound, siteTitle } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 import { getTag } from '@/services/tags.service';
@@ -56,7 +55,7 @@ export default async function TagPage({
   const { slug } = await params;
   const tag = await getTag(slug);
   if (tag === null) {
-    notFound();
+    return redirectOrNotFound(routes.tag(slug));
   }
   const query = parseListQuery(await searchParams);
   const games = await listGames({

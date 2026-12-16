@@ -215,7 +215,9 @@ to build next. Code and `kyp` must always tell the same story.
 > Website so far: every page's metadata (title, description, canonical, robots, sharing tags, icons, web
 > manifest) built from the API's SEO values (P4-FE-01, P4-FE-02); structured data builders, with the site-wide,
 > game and category JSON-LD in place (P4-FE-03 built; its check in Google's online validators waits for the owner);
-> the sitemaps and `robots.txt` (P4-FE-04, P4-FE-05).
+> the sitemaps and `robots.txt` (P4-FE-04, P4-FE-05); one-hop redirects for moved content and upper-case
+> addresses (P4-FE-06). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
+> and navigation menus (P4-AD-01 to P4-AD-16).
 
 ---
 

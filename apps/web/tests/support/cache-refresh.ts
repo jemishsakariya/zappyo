@@ -14,6 +14,7 @@ const GROUPS_OF_TAG = {
   home: ['homepage'],
   categories: ['categories'],
   games: ['games:list', 'search:suggest'],
+  seo: ['seo'],
 } as const;
 
 export type RefreshableTag = keyof typeof GROUPS_OF_TAG;

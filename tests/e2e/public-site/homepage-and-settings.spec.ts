@@ -202,7 +202,7 @@ test('a category made featured on its form is listed in the homepage’s categor
   await page.goto(`/categories/${category.id}`);
   await waitForHydration(page.getByRole('checkbox', { name: 'Featured' }));
   await page.getByRole('checkbox', { name: 'Featured' }).check();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByText('Category saved. The website updates within a few seconds.'),
   ).toBeVisible();
@@ -230,9 +230,9 @@ test('opening registration on the Players settings screen opens the website’s 
 
     await page.goto('/system/settings/players');
     const registration = page.getByRole('form', { name: 'Registration settings' });
-    await waitForHydration(registration.getByRole('button', { name: 'Save' }));
+    await waitForHydration(registration.getByRole('button', { name: 'Save', exact: true }));
     await registration.getByRole('switch', { name: 'Visitors can create accounts' }).click();
-    await registration.getByRole('button', { name: 'Save' }).click();
+    await registration.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(
       page.getByText('Registration settings saved. The website updates within a few seconds.'),
     ).toBeVisible();

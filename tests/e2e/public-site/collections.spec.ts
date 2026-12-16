@@ -86,7 +86,7 @@ test('a published collection made in the admin panel has its own page on the web
 
   // A draft again: the website no longer has the page.
   await page.getByRole('radio', { name: /^Draft/ }).check();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByText('Collection saved. The website updates within a few seconds.'),
   ).toBeVisible();

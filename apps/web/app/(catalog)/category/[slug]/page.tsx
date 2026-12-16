@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 
 import type { PublicCategory } from '@zappyo/validation';
@@ -26,6 +25,7 @@ import {
   isStructuredDataOn,
   JsonLd,
   pageMetadata,
+  redirectOrNotFound,
   siteTitle,
   structuredDataContext,
 } from '@/features/seo';
@@ -76,7 +76,7 @@ export default async function CategoryPage({
   const { slug } = await params;
   const category = await getCategory(slug);
   if (category === null) {
-    notFound();
+    return redirectOrNotFound(routes.category(slug));
   }
   const query = parseListQuery(await searchParams);
   const [games, tags, { origin, nonce }] = await Promise.all([

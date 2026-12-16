@@ -22,9 +22,15 @@ vi.mock('@/lib/config', () => ({
     mediaOrigin: 'http://localhost:8080',
   }),
 }));
+vi.mock('@/services/redirects.service', () => ({
+  resolveRedirect: vi.fn(() => Promise.resolve(null)),
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
+  },
+  permanentRedirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT 308 ${path}`);
   },
   usePathname: () => '/category/racing',
 }));

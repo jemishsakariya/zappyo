@@ -96,7 +96,7 @@ test('an external game is trusted, checked, published and loaded on the game pag
   await waitForHydration(settings);
   const domains = settings.getByRole('textbox', { name: 'Trusted external domains' });
   await domains.fill([...settingsBefore.values.trustedExternalDomains, GAME_DOMAIN].join('\n'));
-  await settings.getByRole('button', { name: 'Save' }).click();
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Games settings saved')).toBeVisible();
 
   // 2. The address is checked for real: the page answers, is HTML, and lets our website frame it.

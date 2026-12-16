@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 
 import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
@@ -21,6 +20,7 @@ import {
   isStructuredDataOn,
   JsonLd,
   pageMetadata,
+  redirectOrNotFound,
   siteTitle,
   structuredDataContext,
   videoGameJsonLd,
@@ -89,7 +89,7 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
     structuredDataContext(),
   ]);
   if (game === null) {
-    notFound();
+    return redirectOrNotFound(routes.game(slug));
   }
   const config = getConfig();
   const breadcrumb: BreadcrumbItem[] = [
