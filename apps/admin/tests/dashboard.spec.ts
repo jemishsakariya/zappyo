@@ -59,7 +59,7 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
     page.getByRole('heading', { level: 1, name: `Welcome, ${admin.displayName}` }),
   ).toBeVisible();
   await expect(page.getByText('Your role: Super Admin.')).toBeVisible();
-  await expect(shortcuts(page)).toHaveCount(10);
+  await expect(shortcuts(page)).toHaveCount(22);
 
   await page
     .getByRole('region', { name: 'Where to go' })
@@ -99,6 +99,30 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
   await page.goBack();
   await page
     .getByRole('region', { name: 'Where to go' })
+    .getByRole('link', { name: /^Pages/ })
+    .click();
+  await expect(page).toHaveURL(/\/pages$/);
+  await page.goBack();
+  await page
+    .getByRole('region', { name: 'Where to go' })
+    .getByRole('link', { name: /^Blog posts/ })
+    .click();
+  await expect(page).toHaveURL(/\/blog\/posts$/);
+  await page.goBack();
+  await page
+    .getByRole('region', { name: 'Where to go' })
+    .getByRole('link', { name: /^SEO settings/ })
+    .click();
+  await expect(page).toHaveURL(/\/seo\/settings$/);
+  await page.goBack();
+  await page
+    .getByRole('region', { name: 'Where to go' })
+    .getByRole('link', { name: /^Redirects/ })
+    .click();
+  await expect(page).toHaveURL(/\/seo\/redirects$/);
+  await page.goBack();
+  await page
+    .getByRole('region', { name: 'Where to go' })
     .getByRole('link', { name: /^Roles/ })
     .click();
   await expect(page).toHaveURL(/\/system\/roles$/);
@@ -130,7 +154,7 @@ test('an admin who cannot manage admins sees only Games and My account', async (
 test('the dashboard passes axe in both themes', async ({ page, context }) => {
   await signInThroughApi(context, await createTestAdmin());
   await page.goto('/');
-  await expect(shortcuts(page)).toHaveCount(10);
+  await expect(shortcuts(page)).toHaveCount(22);
   for (const theme of ['dark', 'light']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;

@@ -77,7 +77,7 @@ test('a tag is created and renamed in the dialog, and a taken slug is refused', 
   await fresh.click();
   const edit = page.getByRole('dialog', { name: `Edit "Fresh ${id}"` });
   await edit.getByLabel('Name (required)').fill(`Renamed ${id}`);
-  await edit.getByRole('button', { name: 'Save' }).click();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByText('Tag saved')).toBeVisible();
   await expect(nameButton(page, `Renamed ${id}`)).toBeVisible();

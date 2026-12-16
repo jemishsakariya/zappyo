@@ -1,7 +1,7 @@
 /**
  * P1-AD-21: the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1 and Phase 2 routes
  * (extended by P2-AD-24 with a game's own pages and a category's form, and by P3-AD-09 with the homepage,
- * collections and player settings screens). One admin per built-in role signs in
+ * collections and player settings screens, and by P4-AD-17 with the content and SEO screens). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -97,6 +97,15 @@ const HOMEPAGE_MANAGERS: readonly RoleKey[] = [
 /** The roles with `collections.manage` (P3-AD-04): the same four. */
 const COLLECTION_MANAGERS: readonly RoleKey[] = HOMEPAGE_MANAGERS;
 
+/** The content roles (P4-AD-08 to P4-AD-15): `pages.manage`, `blog.manage`, `faqs.manage` and `navigation.manage`. */
+const CONTENT_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'content-manager'];
+
+/** The roles with `seo.manage` and `redirects.manage` (P4-AD-01 to P4-AD-07). */
+const SEO_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'seo-manager'];
+
+/** A collection's editor: its managers, and SEO Managers read only for its SEO fields (decision 0025). */
+const COLLECTION_EDITOR_OPENERS: readonly RoleKey[] = [...COLLECTION_MANAGERS, 'seo-manager'];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -115,8 +124,22 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/homepage', allowed: HOMEPAGE_MANAGERS },
   { route: '/collections', allowed: COLLECTION_MANAGERS },
   { route: '/collections/new', allowed: COLLECTION_MANAGERS },
-  { route: '/collections/:collection', allowed: COLLECTION_MANAGERS },
+  { route: '/collections/:collection', allowed: COLLECTION_EDITOR_OPENERS },
   { route: '/media', allowed: MEDIA_MANAGERS },
+  { route: '/navigation', allowed: CONTENT_MANAGERS },
+  { route: '/pages', allowed: CONTENT_MANAGERS },
+  { route: '/pages/new', allowed: CONTENT_MANAGERS },
+  { route: '/blog/posts', allowed: CONTENT_MANAGERS },
+  { route: '/blog/posts/new', allowed: CONTENT_MANAGERS },
+  { route: '/blog/categories', allowed: CONTENT_MANAGERS },
+  { route: '/blog/tags', allowed: CONTENT_MANAGERS },
+  { route: '/blog/authors', allowed: CONTENT_MANAGERS },
+  { route: '/faqs', allowed: CONTENT_MANAGERS },
+  { route: '/seo/settings', allowed: SEO_MANAGERS },
+  { route: '/seo/redirects', allowed: SEO_MANAGERS },
+  { route: '/seo/robots', allowed: SEO_MANAGERS },
+  { route: '/seo/missing-metadata', allowed: SEO_MANAGERS },
+  { route: '/seo/broken-links', allowed: SEO_MANAGERS },
   { route: '/categories', allowed: CATEGORY_MANAGERS },
   { route: '/categories/new', allowed: CATEGORY_MANAGERS },
   { route: '/tags', allowed: TAG_MANAGERS },
@@ -170,7 +193,7 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/homepage/sections', allowed: HOMEPAGE_MANAGERS },
   { route: '/api/v1/admin/homepage/section-types', allowed: HOMEPAGE_MANAGERS },
   { route: '/api/v1/admin/collections', allowed: COLLECTION_MANAGERS },
-  { route: '/api/v1/admin/collections/:collection', allowed: COLLECTION_MANAGERS },
+  { route: '/api/v1/admin/collections/:collection', allowed: COLLECTION_EDITOR_OPENERS },
   // The dashboard's numbers: dashboard.view, which every built-in role has (P2-AD-23).
   { route: '/api/v1/admin/dashboard', allowed: 'everyone' },
 ];
@@ -185,6 +208,20 @@ function sidebarOf(role: RoleKey): string[] {
     ...(COLLECTION_MANAGERS.includes(role) ? ['Collections'] : []),
     ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),
     ...(HOMEPAGE_MANAGERS.includes(role) ? ['Homepage'] : []),
+    ...(CONTENT_MANAGERS.includes(role)
+      ? [
+          'Navigation',
+          'Pages',
+          'Blog posts',
+          'Blog categories',
+          'Blog tags',
+          'Blog authors',
+          'FAQs',
+        ]
+      : []),
+    ...(SEO_MANAGERS.includes(role)
+      ? ['SEO settings', 'Redirects', 'Robots and sitemap', 'Missing metadata', 'Broken links']
+      : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
     ...(SETTINGS_MANAGERS.includes(role) ? ['Settings'] : []),
   ];

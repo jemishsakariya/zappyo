@@ -59,7 +59,7 @@ test('a category is created under a parent with an icon, shows in the tree, and 
   await expect(picker).toBeHidden();
   await expect(page.getByRole('button', { name: 'Change Icon' })).toBeVisible();
 
-  const description = page.getByRole('textbox', { name: 'Description' });
+  const description = page.getByRole('textbox', { name: 'Description', exact: true });
   await description.click();
   await typeInEditor(page, 'Small fast cars.');
   await page.getByRole('checkbox', { name: 'Featured' }).check();
@@ -87,13 +87,15 @@ test('a category is created under a parent with an icon, shows in the tree, and 
   await expect(nameField).toHaveValue(name);
   await waitForHydration(nameField);
   await nameField.fill(`${name} Pro`);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Category saved')).toBeVisible();
 
   await page.reload();
   await expect(page.getByLabel('Name (required)')).toHaveValue(`${name} Pro`);
   await expect(page.getByRole('button', { name: 'Change Icon' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Description' })).toHaveText('Small fast cars.');
+  await expect(page.getByRole('textbox', { name: 'Description', exact: true })).toHaveText(
+    'Small fast cars.',
+  );
   await expect(page.getByLabel('Parent')).toHaveValue(parent.id);
 });
 
