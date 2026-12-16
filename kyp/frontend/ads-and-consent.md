@@ -12,6 +12,9 @@ Advertising is a core business feature, so it is built as a system, not as scrip
 >
 > Phase 5's open choices are settled in [decision 0027](../decisions/0027-phase-5-advertising-rules.md) (P5-PL-01).
 >
+> **Built so far (2026-12-16):** `packages/ad-providers` with the interface, the registry and the four
+> adapters (section 4), unit-tested; the website does not use them yet (P5-FE-04 wires `AdSlot`).
+>
 > **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
 > a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
 > mark real ad delivery as done before approval.
@@ -116,39 +119,87 @@ fill it.
 engines. Adding a provider means adding one adapter and registering it. Pages, `AdSlot` and game code do
 not change.
 
-### The interface (shape, not final code)
+### The interface (as built, P5-FE-01)
+
+`packages/ad-providers/src/types.ts`:
 
 ```ts
-/** One ad provider behind a common interface. */
+/** One ad provider behind the common interface. Every method resolves; none throws. */
 interface AdProviderAdapter {
-  /** Unique name, for example 'adsense_display'. */
-  readonly name: string;
-
-  /** Ad formats this provider can serve. */
-  readonly formats: readonly AdFormat[]; // 'display' | 'interstitial' | 'rewarded'
-
-  /** Loads the provider script once. Does nothing if consent does not allow it. */
-  load(config: ProviderPublicConfig, consent: ConsentState): Promise<void>;
-
-  /** Fills a display slot. Resolves with what happened. Never throws. */
+  readonly name: AdProviderName;            // an AD_PROVIDER_KEYS value or 'test'
+  readonly formats: readonly AdFormat[];    // 'DISPLAY' | 'INTERSTITIAL' | 'REWARDED' (@zappyo/validation)
+  /** Checks the public config with the adapter's Zod schema; loads its script once, only with consent. */
+  load(config: unknown, consent: ConsentState): Promise<AdLoadResult>;   // loaded | blocked | no_consent | error | timeout
   fillDisplay(target: HTMLElement, slot: DisplaySlotRequest): Promise<DisplayFillResult>;
-
-  /** Shows an in-game ad break. Resolves when the game may continue. Never throws. */
   showAdBreak?(request: AdBreakRequest): Promise<AdBreakResult>;
-
-  /** Removes what the adapter rendered. */
   clear(target: HTMLElement): void;
 }
 ```
+
+- `DisplaySlotRequest`: `placementKey`, the reserved `width` and `height` on this device, `unitId`,
+  `campaigns`, `now`, `consent`, `childDirected`, `testMode`. The consent and child-directed flag travel with
+  every request, so a change applies to the next request.
+- `AdBreakRequest`: `format` (`INTERSTITIAL` or `REWARDED`), `moment` (`pre-game` or `mid-game`),
+  `gameSlug`, `consent`, `childDirected`, `testMode`, and an optional `container` where a host-drawn break
+  (the `test` provider) draws itself.
+- `DisplayFillResult.outcome`: `filled`, `unfilled`, `blocked`, `no_consent`, `error`, `timeout`.
+  `AdBreakResult`: `outcome` (`shown`, `skipped`, or one of the failures) and `rewarded`, true only when the
+  provider's own reward callback fired. Both carry an optional `detail` for the logs.
+- `allowsPersonalisedAds(request)` is the one rule every adapter applies: personalised only when consent
+  allows it **and** the page is not child-directed (section 8).
+- `ConsentState` lives here too (`consent.ts`), so adapters and the website share one type.
+
+The registry (`createAdProviderRegistry({ adapters, onOutcome, … })` in `registry.ts`) is how callers reach
+a provider by name: `load`, `fillDisplay`, `showAdBreak`, `clear`. It turns an unknown provider or a format
+the provider does not serve into an `error` result, an adapter that throws or rejects into `error`
+(`adapter-threw`), and a hang into `timeout` (`DISPLAY_TIMEOUT_MS` 10 s, `AD_BREAK_TIMEOUT_MS` 90 s,
+`LOAD_TIMEOUT_MS` 10 s, through `withTimeout` in `timeout.ts`); a display slot that timed out is cleared, so a
+late ad never appears in a collapsed box. It never passes on a reward for a break that was not `shown`, and
+reports every fill and break once through `onOutcome` (`AdOutcomeReport`: provider, format, placement or
+moment, outcome, rewarded, detail, duration, test mode); an `onOutcome` that throws does not stop the ad.
 
 Rules for every adapter:
 
 - It **never throws** to its caller. Every outcome is a result value: `filled`, `unfilled`, `blocked`,
   `no_consent`, `error`, `timeout`.
-- It has its own timeout. A provider that hangs counts as `timeout`.
-- It validates its configuration with a Zod schema before doing anything.
+- It has its own timeout. A provider that hangs counts as `timeout` (the registry's time limit).
+- It validates its configuration with a Zod schema before doing anything (`TestProviderConfigSchema`,
+  `AdsenseDisplayConfigSchema`, `H5GamesAdsConfigSchema`; `internal_promo` takes `{}`).
 - It reports each outcome through one callback so analytics can record requests, fills and failures. These
   are **our** numbers; revenue numbers come only from provider reports.
+
+### The adapters as built
+
+- **`test`** (`createTestAdProvider`): answers what it is told, per format (`display`, `interstitial`,
+  `rewarded`) and after `delayMs` (300 ms by default, at most 30 s), through its configuration (`load`) or
+  `setOutcomes`. `timeout` makes it hang so the registry's limit answers. A filled slot is a dashed box
+  labelled "Test ad · placement · size"; a break draws "Test interstitial ad" / "Test rewarded ad" in the
+  host's container. A rewarded break told `shown` fires its reward callback; nothing else rewards. Without
+  consent for ads it answers `no_consent`, as a real provider must. No network request, no third-party code.
+- **`internal_promo`** (`createInternalPromoProvider`): the running campaign of highest priority at the
+  slot's `now` (`pickRunningCampaign`: started, not ended; ties go to the newest start, then the id). An
+  image link sized to the box with `object-fit: contain`, `alt` from the campaign. A path on our site
+  (one `/`) stays in this tab; an `https://` link opens a new tab with `rel="sponsored noopener noreferrer"`;
+  anything else, a missing or non-`https` image, or an image that fails to load is `unfilled`. It loads no
+  script and tracks nothing, so it shows without consent.
+- **`adsense_display`** (`createAdsenseDisplayProvider`): adds
+  `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<publisher id>` once per page
+  (`loadScriptOnce`), only with consent for ads; a script that fails to load is `blocked`. Each slot is an
+  `<ins class="adsbygoogle">` sized to the box with `data-ad-client` and `data-ad-slot`, then `push({})`.
+  `requestNonPersonalizedAds` is `1` whenever `allowsPersonalisedAds` is false; a child-directed page also
+  tags the unit with `data-tag-for-age-treatment="1"` (Google's AdSense help, "Tag a site or ad request for
+  age restricted treatment", read 2026-12-16: it replaces the deprecated child-directed tag). Test mode adds
+  `data-adtest="on"`. Google's `data-ad-status` (`filled`, `unfilled`) gives the result.
+- **`h5_games_ads`** (`createH5GamesAdsProvider`): `showAdBreak` over the Ad Placement API of the document it
+  is given (`adBreak`, `adConfig`; Google's queue snippet by default). `load` adds the same tag (with
+  `data-adbreak-test="on"` in test mode and `data-ad-channel`) and waits for `adConfig`'s `onReady`. Break
+  types: `preroll` before the game loads, `next` for a mid-game interstitial, `reward` for rewarded.
+  `adBreakDone`'s `breakStatus` gives the outcome: `viewed` shown, `dismissed` skipped, `timeout` and `error`
+  themselves, `notReady`, `noAdPreloaded`, `frequencyCapped`, `ignored`, `invalid`, `other` unfilled, an
+  unknown status error. The reward comes only from `adViewed` after `beforeReward` (whose `showAdFn` is called
+  at once: the game asked for the rewarded ad at the player's request). `beforeAd`/`afterAd` call the
+  game's mute-and-pause hooks. Child-directed and refused personalisation set `requestNonPersonalizedAds`;
+  Google's child tag for this API is confirmed on approval.
 
 ### Planned adapters
 

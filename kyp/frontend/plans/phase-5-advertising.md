@@ -36,7 +36,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
 
 ### Provider layer
 
-- [ ] **P5-FE-01 — Provider interface, registry and the test provider**
+- [x] **P5-FE-01 — Provider interface, registry and the test provider**
   - **Do:** Create `@zappyo/ad-providers`: the `AdProviderAdapter` interface, result types (`filled`,
     `unfilled`, `blocked`, `no_consent`, `error`, `timeout`), per-adapter config schemas, the registry, and
     the `test` provider that returns any outcome on demand for display, interstitial and rewarded.
@@ -47,8 +47,10 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests:** unit — registry lookup; unknown provider is a handled result, not a throw; the test provider
     returns each outcome; an adapter that throws internally still resolves with `error`; the timeout
     resolves with `timeout`; invalid config is rejected by the schema.
+  - **Built (2026-12-16):** `@zappyo/ad-providers` (`packages/ad-providers`): `AdProviderAdapter`, the request and result types and `allowsPersonalisedAds` (`types.ts`), `ConsentState` (`consent.ts`), `createAdProviderRegistry` with its time limits and the `onOutcome` callback (`registry.ts`), `withTimeout` (`timeout.ts`), `loadScriptOnce`, and `createTestAdProvider` with `TestProviderConfigSchema` and `setOutcomes` ([ads-and-consent.md](../ads-and-consent.md) section 4).
+  - **Tests (2026-12-16, run):** `registry.test.ts`, `timeout.test.ts`, `providers/test.provider.test.ts` — registry lookup; an unknown provider and a format not served are `error` results; each display outcome and each rewarded outcome of the test provider; an adapter that throws or rejects resolves `error` and its box is cleared; a hang resolves `timeout` (display, break and load); invalid configuration rejected by the schema; outcome reports; a throwing outcome callback does not stop the ad. `pnpm turbo run lint typecheck test --filter=@zappyo/ad-providers` passes (91 tests in the package); coverage 98.5% of lines, 94.3% of branches.
 
-- [ ] **P5-FE-02 — Internal promo provider**
+- [x] **P5-FE-02 — Internal promo provider**
   - **Do:** Write the `internal_promo` adapter: renders an image banner with a link from campaign data,
     respects start and end dates, uses `next/image`-equivalent sizing, labels itself as an advertisement
     or promotion.
@@ -57,6 +59,8 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Done when:** an admin-made promotional campaign shows in a placement with no third-party code.
   - **Tests:** unit — outside the date range gives `unfilled`; the link has safe `rel` values; missing
     image gives `unfilled`.
+  - **Built (2026-12-16):** `createInternalPromoProvider` and `pickRunningCampaign` / `campaignLinkOf` (`campaigns.ts`): the running campaign of highest priority, an image link sized to the reserved box (`object-fit: contain`, `alt` set), internal paths in the same tab, `https` links in a new tab with `rel="sponsored noopener noreferrer"`; no script, no tracking, so it shows without consent. Drawing it in the page's slots is P5-FE-04.
+  - **Tests (2026-12-16, run):** `providers/internal-promo.provider.test.ts`, `campaigns.test.ts` — outside the dates (ended, not started) gives `unfilled`; safe `rel` and target for an external link, none for an internal path; a missing, non-`https` or failing image gives `unfilled`; an unsafe link (`javascript:`, `//host`, `http:`) gives `unfilled`; the priority order and its tie-break.
 
 ### Slots
 
@@ -130,6 +134,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests:** unit — config validation; flags from consent and child-directed state; the script is
     requested once however many slots exist; no load without consent. Playwright (script host mocked at
     the network level) — unfilled and blocked both collapse cleanly.
+  - **Built so far (2026-12-16):** the adapter, `createAdsenseDisplayProvider` with `AdsenseDisplayConfigSchema`: the script once per page and only with consent, one `<ins class="adsbygoogle">` per slot with `data-ad-client`/`data-ad-slot`, `requestNonPersonalizedAds` from consent and the child-directed flag, `data-tag-for-age-treatment="1"` on child-directed pages, `data-adtest="on"` in test mode, `filled`/`unfilled` from `data-ad-status`, `blocked` when the script fails to load. Unit-tested (`providers/adsense-display.provider.test.ts`, run): config validation; flags from consent and child-directed state; the script requested once for three slots; no load and no queue without consent. **Still to do:** the Playwright test (script host mocked at the network level; unfilled and blocked collapse) once `AdSlot` uses the registry (P5-FE-04), and live verification after approval (Blocked).
 
 - [ ] **P5-FE-08 — In-game ad break flow**
   - **Do:** In the player host, handle `ad_request`: check capability, per-game ads, global switch,
@@ -160,6 +165,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
     callback; never throws.
   - **Plan change (P4-PL-05 review, 2026-12-16):** the game document's CSP allows scripts only from `'self'` (`apps/api/src/modules/game-builds/game-document-headers.ts`), its headers are stored with each build, and some games are cross-origin isolated. Decide in a record whether H5 Games Ads run in the host page or inside the game document before coding; inside means rewriting the stored headers.
   - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) point 8):** Google wants the tag and the Ad Placement API calls inside the game's iframe. The adapter is written for the game document and tested against a mocked `adBreak`; wiring it into the SDK and the stored game CSP waits for H5 Games Ads approval, so this step stays `Blocked` after the adapter is built.
+  - **Built so far (2026-12-16):** `createH5GamesAdsProvider` with `H5GamesAdsConfigSchema`, written for the document it is given (`document` and `placementApi` options; Google's queue snippet by default): `adConfig` on load (ready on `onReady`), `adBreak` with `preroll` / `next` / `reward`, `adBreakDone`'s `breakStatus` mapped to our outcomes, the reward only from `adViewed` after `beforeReward`, never a throw. Unit-tested against a mocked `adBreak` (`providers/h5-games-ads.provider.test.ts`, run): shown, skipped, no fill (each "not shown" status) and error; reward only on the reward callback; a throwing `adBreak` or game hook still ends the break; non-personalised on child-directed pages. **Stays Blocked:** wiring into the game document (the SDK loading the tag after the host allows a break, and Google's hosts in the stored game CSP) waits for H5 Games Ads approval (decision 0027 point 8).
 
 - [ ] **P5-FE-10 — Pre-game ad**
   - **Do:** Optional pre-game ad after the visitor presses Play and before the game loads, only when an
@@ -259,3 +265,4 @@ ticked only after live verification; until then they stay `Blocked` and the phas
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-FE-03 to 06, 09, 10, 12, 13 and 14: sizes through CSS variables (amends FE-0024), what of the slots exists, the Cookie settings control, the game document CSP, and where the emergency test runs. |
 | 2026-12-16 | Reviewed at phase start (P5-PL-01): decisions from decision 0027 on P5-FE-03, 06 and 09 (the decision function's inputs, Cookie settings, H5 Games Ads inside the game frame). |
+| 2026-12-16 | P5-FE-01 and P5-FE-02 done: `@zappyo/ad-providers` with the interface, registry, test and internal promo providers. The AdSense (P5-FE-07) and H5 Games Ads (P5-FE-09) adapters built and unit-tested; their Playwright and live checks remain. |

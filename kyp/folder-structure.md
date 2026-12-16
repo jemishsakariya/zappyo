@@ -9,7 +9,8 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > `tests/load` and `docker-compose.prod.yml`, which come with the phases that need them. `tests/fixtures`
 > (P2-PL-02) and `infrastructure/proxy` (P2-PL-03) were added on 2026-12-06, `packages/game-sdk` and
 > `packages/game-adapters` in Phase 2. Checked again at the end of Phase 3 (2026-12-16): only
-> `packages/ad-providers`, `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml` are still to come.
+> `packages/ad-providers`, `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml` were still to come;
+> `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01).
 
 ## Top level
 

@@ -338,19 +338,34 @@ are the test fixtures `example-*.zip` and run inside the player in `apps/web/tes
 
 ## 5. `packages/ad-providers` — ad provider adapters
 
+Built in Phase 5 (P5-FE-01, 02, 07, 09; [ads-and-consent.md](./ads-and-consent.md) section 4).
+
 ```text
 packages/ad-providers/
 ├── src/
-│   ├── types.ts                  AdProviderAdapter interface, slot and result types
-│   ├── registry.ts
+│   ├── types.ts                  AdProviderAdapter, the slot and break requests, the result types,
+│   │                             allowsPersonalisedAds (consent and child-directed)
+│   ├── consent.ts                ConsentState (adsAllowed, personalisedAdsAllowed, analyticsAllowed),
+│   │                             NO_CONSENT, FULL_CONSENT
+│   ├── registry.ts               createAdProviderRegistry: lookup, the time limits, never a throw, the
+│   │                             one outcome callback
+│   ├── timeout.ts                withTimeout and delay over a replaceable scheduler
+│   ├── campaigns.ts              pickRunningCampaign, isCampaignRunning, campaignLinkOf
+│   ├── script-loader.ts          loadScriptOnce: one <script> per document and address
+│   ├── adsbygoogle.ts            Google's adsbygoogle queue (push, requestNonPersonalizedAds)
 │   ├── providers/
 │   │   ├── adsense-display.provider.ts
-│   │   ├── h5-games-ads.provider.ts
+│   │   ├── h5-games-ads.provider.ts  Runs in whichever document it is given (decision 0027 point 8)
 │   │   ├── internal-promo.provider.ts
-│   │   └── test.provider.ts      Used in test mode and in automated tests
+│   │   └── test.provider.ts      Used in test mode and in automated tests; told any outcome
+│   ├── ad.test-helpers.ts        Fresh pages, requests and campaigns for the tests
 │   └── index.ts
 └── package.json
 ```
+
+It draws with the DOM only (no React), so it runs in the website and, for H5 Games Ads, inside a game
+document. It imports `@zappyo/validation` (provider keys, formats, campaign and id schemas) and `zod`. Its
+tests run in jsdom and never reach Google: they watch the `<script>` and `<ins>` elements the adapters add.
 
 ## 6. Where does a new frontend file go?
 
