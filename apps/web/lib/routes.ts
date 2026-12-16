@@ -113,7 +113,7 @@ export const routes = {
   faq: (): string => publicPaths.faq(),
   /** A CMS page such as `/about-us`. */
   cmsPage: (slug: string): string => publicPaths.cmsPage(slug),
-  contactUs: (): string => '/contact-us',
+  contactUs: (): string => publicPaths.contactUs(),
   submitGame: (): string => '/submit-game',
   submitGameVerify: (): string => '/submit-game/verify',
   submitGameStatus: (): string => '/submit-game/status',

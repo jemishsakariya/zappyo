@@ -21,6 +21,12 @@ import {
   type SectionSpec,
 } from './support/homepage-state';
 import { unstickHeader } from './support/screenshots';
+import {
+  openSubmissions,
+  restoreSubmissions,
+  saveSubmissions,
+  type SavedSubmissions,
+} from './support/submissions-state';
 import { smallTargets } from './support/tap-targets';
 
 const THEMES = ['dark', 'light'] as const;
@@ -133,12 +139,17 @@ test.describe('the homepage', () => {
 
   let content: HomeContent | undefined;
   let saved: SavedHomepage | undefined;
+  let savedSubmissions: SavedSubmissions | undefined;
 
   test.beforeAll(async ({ request }, testInfo) => {
     // Skipping here, before anything is written, also keeps the other projects' hooks from running.
     test.skip(testInfo.project.name !== ONLY_PROJECT, `${ONLY_PROJECT} only.`);
     content = await createHomeContent();
     saved = await replaceHomepage(layoutFor(content));
+    // The developer block shows only while submissions are open (P6-FE-06); the closed homepage is
+    // tested in site-wide/submissions-closed.spec.ts.
+    savedSubmissions = await saveSubmissions();
+    await openSubmissions(request);
     await refreshHomepage(request);
   });
 
@@ -148,6 +159,9 @@ test.describe('the homepage', () => {
     }
     if (saved !== undefined) {
       await restoreHomepage(saved);
+    }
+    if (savedSubmissions !== undefined) {
+      await restoreSubmissions(request, savedSubmissions);
     }
     await removeHomeContent(content);
     await refreshHomepage(request);

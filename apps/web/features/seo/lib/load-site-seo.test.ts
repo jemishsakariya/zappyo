@@ -53,6 +53,7 @@ const SEO_SETTINGS: PublicSeoSettings = {
     'trending-games': HOME,
     faq: HOME,
     blog: HOME,
+    'contact-us': HOME,
   },
 };
 

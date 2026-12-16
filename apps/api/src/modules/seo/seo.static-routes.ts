@@ -52,4 +52,10 @@ export const STATIC_SEO_ROUTES: Readonly<Record<StaticSeoRouteKey, StaticSeoRout
     title: 'Blog',
     description: 'News, guides and tips about the games on the site.',
   },
+  'contact-us': {
+    path: publicPaths.contactUs(),
+    template: 'list',
+    title: 'Contact us',
+    description: 'Send the team a question, an idea or a request.',
+  },
 };

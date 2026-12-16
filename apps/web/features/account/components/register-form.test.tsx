@@ -3,10 +3,11 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { BotCheckControl } from '@/features/bot-check';
+import { BOT_CHECK_PENDING_MESSAGE } from '@/lib/form-messages';
 import { ApiError } from '@/services/api-errors';
 import { register } from '@/services/player-auth.service';
 
-import { BOT_CHECK_PENDING_MESSAGE, RegisterForm } from './register-form';
+import { RegisterForm } from './register-form';
 
 vi.mock('@/services/player-auth.service', () => ({ register: vi.fn() }));
 

@@ -206,9 +206,15 @@ function DeveloperBlock({ developer }: { developer: Section<'DEVELOPER_CTA'> }):
 type SectionProps = {
   section: PublicHomepageSection;
   adsConfig: PublicAdsConfig;
+  /** Whether developers may submit games: the developer block shows only then (P6-FE-06). */
+  submissionsOpen: boolean;
 };
 
-function HomepageSection({ section, adsConfig }: SectionProps): JSX.Element | null {
+function HomepageSection({
+  section,
+  adsConfig,
+  submissionsOpen,
+}: SectionProps): JSX.Element | null {
   switch (section.type) {
     case 'FEATURED':
       return <FeaturedSection section={section} />;
@@ -238,11 +244,11 @@ function HomepageSection({ section, adsConfig }: SectionProps): JSX.Element | nu
         </ContentPanel>
       );
     case 'DEVELOPER_CTA':
-      return (
+      return submissionsOpen ? (
         <ContentPanel>
           <DeveloperBlock developer={section} />
         </ContentPanel>
-      );
+      ) : null;
     case 'FAVORITES':
       return (
         <FavoritesSection
@@ -267,32 +273,49 @@ function HomepageSection({ section, adsConfig }: SectionProps): JSX.Element | nu
 function Block({
   block,
   adsConfig,
+  submissionsOpen,
 }: {
   block: HomepageBlock;
   adsConfig: PublicAdsConfig;
+  submissionsOpen: boolean;
 }): JSX.Element | null {
   if (block.kind === 'intro') {
     return (
       <ContentPanel>
         <IntroBlock intro={block.intro} />
-        <DeveloperBlock developer={block.developer} />
+        {submissionsOpen ? <DeveloperBlock developer={block.developer} /> : null}
       </ContentPanel>
     );
   }
-  return <HomepageSection section={block.section} adsConfig={adsConfig} />;
+  return (
+    <HomepageSection
+      section={block.section}
+      adsConfig={adsConfig}
+      submissionsOpen={submissionsOpen}
+    />
+  );
 }
 
 export type HomepageSectionsProps = {
   sections: readonly PublicHomepageSection[];
   /** The site's ad configuration: an `AD_SLOT` section is drawn only when its placement is on. */
   adsConfig: PublicAdsConfig;
+  /**
+   * Whether developers may submit games (`submissionsOpen` in the public settings, decision 0028): while
+   * closed the "Make games?" block is left out, alone or beside the intro text (P6-FE-06).
+   */
+  submissionsOpen: boolean;
 };
 
 /**
  * The homepage's sections in the order, with the titles, the admins set (P3-FE-04). The API leaves out
  * hidden sections and those with nothing to show; this draws each one with the component of its type.
  */
-export function HomepageSections({ sections, adsConfig }: HomepageSectionsProps): JSX.Element {
+export function HomepageSections({
+  sections,
+  adsConfig,
+  submissionsOpen,
+}: HomepageSectionsProps): JSX.Element {
   return (
     <div className="flex flex-col gap-10">
       {toHomepageBlocks(sections).map((block) => (
@@ -300,6 +323,7 @@ export function HomepageSections({ sections, adsConfig }: HomepageSectionsProps)
           key={block.kind === 'intro' ? block.intro.key : block.section.key}
           block={block}
           adsConfig={adsConfig}
+          submissionsOpen={submissionsOpen}
         />
       ))}
     </div>

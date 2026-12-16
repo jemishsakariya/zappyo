@@ -129,7 +129,7 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 
 - `/sitemap.xml` is a **sitemap index**. It lists child sitemaps.
 - Child sitemaps at `/sitemaps/{name}.xml`: `static` (home, `/games`, the new, popular and trending lists,
-  `/faq`, `/blog`, blog categories), `games-1`, `games-2`, … (at most 5,000 URLs each), `categories`,
+  `/faq`, `/blog`, `/contact-us`, blog categories), `games-1`, `games-2`, … (at most 5,000 URLs each), `categories`,
   `tags`, `collections`, `pages`, `blog`.
 - In maintenance mode the sitemaps and `robots.txt` answer `503` (decision 0025).
 - A URL is in a sitemap only if it is **published and indexable**. `noindex` pages are never listed.

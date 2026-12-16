@@ -26,6 +26,7 @@ export const publicPaths = {
   blogPost: (slug: string): string => `/blog/${segment(slug)}`,
   blogCategory: (slug: string): string => `/blog/category/${segment(slug)}`,
   faq: (): string => '/faq',
+  contactUs: (): string => '/contact-us',
   /** A CMS page such as `/about-us`. */
   cmsPage: (slug: string): string => `/${segment(slug)}`,
   /** The sitemap index; its files are at `/sitemaps/{name}.xml`. */

@@ -6,6 +6,7 @@ import {
   type FrameHosting,
   type PlayableGame,
   type PlayerControllerCallbacks,
+  type PlayerReportReason,
 } from '@zappyo/game-adapters';
 import type { JSX, ReactNode } from 'react';
 
@@ -29,13 +30,19 @@ export type PlayerFrameProps = {
   onProgressLoad?: PlayerControllerCallbacks['onProgressLoad'];
   /** In-game ads (the pre-game ad and the game's breaks); without it the player runs none. */
   ads?: PlayerAds;
+  /**
+   * Opens the report dialog from the stage's problem, timeout and error screens, with the reason they
+   * suggest (P6-FE-08); without it those screens show no "Report a problem".
+   */
+  onReport?: (reason: PlayerReportReason) => void;
 };
 
 /**
  * The game page's player (kyp/frontend/ui-ux-design-system.md, `PlayerFrame`): the stage on top, the action
  * bar below, both driven by one player. The game's frame exists only after Play (game-player.md section 1).
- * Problems that stop the game show on the stage's error screen; the website has no error reporting yet
- * (decision 0011), so they are not sent anywhere. An ad break draws its overlay inside the stage (P5-FE-08).
+ * Problems that stop the game show on the stage's error screen, which offers "Report a problem" when
+ * `onReport` is given; fullscreen is left first, so the dialog shows over the page. An ad break draws its
+ * overlay inside the stage (P5-FE-08).
  */
 export function PlayerFrame({
   game,
@@ -46,6 +53,7 @@ export function PlayerFrame({
   onProgressSave,
   onProgressLoad,
   ads,
+  onReport,
 }: PlayerFrameProps): JSX.Element {
   const { adBreaks, bindContainer } = usePlayerAds(ads);
   const player = useGamePlayer({
@@ -56,10 +64,20 @@ export function PlayerFrame({
     ...(onProgressLoad === undefined ? {} : { onProgressLoad }),
     ...(adBreaks === undefined ? {} : { adBreaks }),
   });
+  const report =
+    onReport === undefined
+      ? undefined
+      : (reason: PlayerReportReason): void => {
+          if (player.fullscreen.mode !== 'off') {
+            player.fullscreen.exit();
+          }
+          onReport(reason);
+        };
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surf">
       <GamePlayerStage
         player={player}
+        onReport={report}
         overlay={
           player.view.adBreak === null ? null : <AdBreakOverlay bindContainer={bindContainer} />
         }

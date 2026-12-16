@@ -9,7 +9,7 @@ export type FormAlertProps = {
   tone: 'error' | 'info';
 };
 
-/** The message at the top of an account form. */
+/** The message at the top of a form: a refused request, or a confirmation. */
 export function FormAlert({ children, tone }: FormAlertProps): JSX.Element {
   return (
     <p

@@ -8,13 +8,13 @@ import { z } from 'zod';
 
 import { Button, Field, Input, Select, useToast } from '@zappyo/ui';
 
+import { FormAlert } from '@/components/form-alert';
 import { applyTheme } from '@/features/theme';
 import { updateAccount } from '@/services/player-auth.service';
+import { fieldError, inputErrorProps } from '@/lib/field-props';
 
 import { accountErrorMessage } from '../lib/account-messages';
-import { fieldError, inputErrorProps } from '../lib/field-props';
 import { playerChanged } from '../lib/session-store';
-import { FormAlert } from './form-alert';
 
 const DetailsFormSchema = z.object({
   displayName: PlayerDisplayNameSchema,

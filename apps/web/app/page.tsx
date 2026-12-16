@@ -20,6 +20,7 @@ export function generateMetadata(): Promise<Metadata> {
 /**
  * Home (P3-FE-04): the sections admins arrange, in their order. The page has one `h1`, the site's name and
  * tagline, for screen readers and search engines; the prototype shows no visible title above the hero.
+ * The "Make games?" block shows only while developer submissions are open (P6-FE-06).
  */
 export default async function HomePage(): Promise<JSX.Element> {
   const [settings, sections, adsConfig] = await Promise.all([
@@ -33,7 +34,11 @@ export default async function HomePage(): Promise<JSX.Element> {
       <h1 className="sr-only">
         {settings.siteName}: {settings.tagline}
       </h1>
-      <HomepageSections sections={sections} adsConfig={adsConfig} />
+      <HomepageSections
+        sections={sections}
+        adsConfig={adsConfig}
+        submissionsOpen={settings.submissionsOpen}
+      />
     </>
   );
 }

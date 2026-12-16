@@ -26,7 +26,7 @@ const SETTINGS = {
   maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
   trustedExternalDomains: [],
   registrationOpen: false,
-  submissionsOpen: false,
+  submissionsOpen: true,
   adSources: { providers: [], consentTool: 'NONE' as const },
 };
 
@@ -94,6 +94,15 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: 'Submit your game' }).getAttribute('href')).toBe(
       '/submit-game',
     );
+  });
+
+  it('leaves out the developer block while submissions are closed (P6-FE-06)', async () => {
+    vi.mocked(getPublicSettings).mockResolvedValue({ ...SETTINGS, submissionsOpen: false });
+    vi.mocked(getHomepage).mockResolvedValue(SECTIONS);
+    render(await HomePage());
+    expect(screen.getByRole('heading', { level: 2, name: 'Free online games' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Make games?' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Submit your game' })).toBeNull();
   });
 
   it('is indexed, with the site name and tagline as its title', async () => {

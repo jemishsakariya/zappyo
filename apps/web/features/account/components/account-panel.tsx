@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 
 import { Button, Skeleton, useToast } from '@zappyo/ui';
 
+import { FormAlert } from '@/components/form-alert';
 import { routes } from '@/lib/routes';
 import { logout, resendVerification } from '@/services/player-auth.service';
 
@@ -14,7 +15,6 @@ import { accountErrorMessage } from '../lib/account-messages';
 import { signedOut } from '../lib/session-store';
 import { AccountDetailsForm } from './account-details-form';
 import { DeleteAccountDialog } from './delete-account-dialog';
-import { FormAlert } from './form-alert';
 
 /** Asks the player to confirm the email, with a button that sends a new link. */
 function ConfirmEmailNotice({ email }: { email: string }): JSX.Element {

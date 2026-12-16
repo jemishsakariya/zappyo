@@ -13,6 +13,7 @@ import {
   RelatedPanel,
   toPlayableGame,
 } from '@/features/game';
+import { ReportGameProvider, ReportProblemButton, reportedGameOf } from '@/features/game-report';
 import { GamePagePlayer } from '@/features/player';
 import {
   breadcrumbJsonLd,
@@ -76,8 +77,8 @@ export async function generateMetadata({ params }: GamePageProps): Promise<Metad
  * The game page (P3-FE-12, prototype-reference.md section 4): the breadcrumb; the player and everything
  * about the game on the left; "More like this" on the right; "Popular right now" below both. The two
  * columns wrap to one when there is no room. The two ad slots and the player's ad breaks follow the game's
- * own ads switch and age rule (P5-FE-04, P5-FE-06). Drafts, hidden games and
- * unknown slugs answer 404.
+ * own ads switch and age rule (P5-FE-04, P5-FE-06). "Report a problem" opens the report dialog (P6-FE-08).
+ * Drafts, hidden games and unknown slugs answer 404.
  */
 export default async function GamePage({ params }: GamePageProps): Promise<JSX.Element> {
   const { slug } = await params;
@@ -120,26 +121,35 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
       />
       <Breadcrumb items={breadcrumb} linkComponent={Link} />
       <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">
-          <GamePagePlayer
-            key={game.play.gameKey}
-            slug={game.slug}
-            game={toPlayableGame(game)}
-            hosting={{
-              gameDomain: config.gameDomain,
-              protocol: config.gameDomainProtocol,
-              siteOrigin: config.webOrigin,
-            }}
-            developer={game.developerName}
-            actions={<GameActions slug={game.slug} title={game.title} />}
-            ads={{
-              config: adsConfig,
-              game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
-            }}
-          />
-          <AdSlot config={adsConfig} placement="game_below_player" pageType="game" game={adGame} />
-          <GameInfoPanel game={game} now={new Date()} />
-        </div>
+        {/* One report dialog for the page: "Report a problem" under the game and on the player's
+            problem screens open it (P6-FE-08). */}
+        <ReportGameProvider game={reportedGameOf(game)} botCheckSiteKey={config.botCheckSiteKey}>
+          <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">
+            <GamePagePlayer
+              key={game.play.gameKey}
+              slug={game.slug}
+              game={toPlayableGame(game)}
+              hosting={{
+                gameDomain: config.gameDomain,
+                protocol: config.gameDomainProtocol,
+                siteOrigin: config.webOrigin,
+              }}
+              developer={game.developerName}
+              actions={<GameActions slug={game.slug} title={game.title} />}
+              ads={{
+                config: adsConfig,
+                game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
+              }}
+            />
+            <AdSlot
+              config={adsConfig}
+              placement="game_below_player"
+              pageType="game"
+              game={adGame}
+            />
+            <GameInfoPanel game={game} now={new Date()} reportAction={<ReportProblemButton />} />
+          </div>
+        </ReportGameProvider>
         <aside aria-label="More games" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           <AdSlot config={adsConfig} placement="game_sidebar" pageType="game" game={adGame} />
           <RelatedPanel games={related} />

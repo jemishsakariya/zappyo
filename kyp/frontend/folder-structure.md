@@ -78,8 +78,13 @@ apps/web/
 │   │                             RelatedPanel, PopularStrip, GameActions (the action bar's RatingButtons,
 │   │                             the favorite heart and ShareButton, P3-FE-13); lib: playable-game.ts
 │   │                             (`toPlayableGame`), game-details.ts (engine, age, language, release
-│   │                             month), rating-votes.ts (the vote shown before the API answers); the
-│   │                             report dialog comes with Phase 6
+│   │                             month), rating-votes.ts (the vote shown before the API answers);
+│   │                             GameInfoPanel takes `reportAction` for the end of its credits row
+│   ├── game-report/              The game report (P6-FE-08; out of game/, whose index is server only, so
+│   │                             the client player can import it): ReportGameProvider (the page's one
+│   │                             dialog, `useReportGame().openReport(reason?)`), ReportGameDialog,
+│   │                             ReportGameForm (reasons, details, email, bot check), ReportProblemButton;
+│   │                             lib/report-details.ts (reason labels, the game's build, page and window size)
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
 │   │                             `PlayerActionBar` and `GamePagePlayer` (records a play when the game is
 │   │                             ready, P3-FE-11; imports `PlayerFrame` directly, FE-0020 update);
@@ -129,15 +134,18 @@ apps/web/
 │   │                             a loading line, a clear message with Try again); lib/turnstile-script.ts
 │   │                             loads the script on demand, once, with a 15-second limit
 │   ├── submissions/              /submit-game form and upload
-│   ├── contact/                  Contact form
+│   ├── contact/                  /contact-us (P6-FE-07): ContactPage (the fixed text, decision 0028) and
+│   │                             ContactForm (topics from the settings, bot check, Idempotency-Key)
 │   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
 │   └── analytics/                Event client
 │
 ├── components/                   Small pieces shared by several features of this app only
+│   ├── form-alert.tsx            FormAlert: the message at the top of a form (refused, or a confirmation)
 │   ├── page-skeleton.tsx         GridSkeleton: the Suspense fallback for game grids (FE-0013)
 │   └── rich-text.tsx             RichText: the one renderer of rich text, cleaned again on the server
 ├── hooks/                        Hooks shared by several features of this app only
-│   └── use-game-tiles.ts         useGameTiles(slugs): the tiles of a device list, each game asked for once
+│   ├── use-game-tiles.ts         useGameTiles(slugs): the tiles of a device list, each game asked for once
+│   └── use-idempotency-key.ts    useIdempotencyKey(): one Idempotency-Key per send, kept while the same data is retried
 ├── services/                     The typed API client and one file per API resource
 │   ├── api-client.ts             The only place that calls fetch
 │   ├── api-errors.ts             Typed errors: one class per status, contract and network errors
@@ -160,12 +168,18 @@ apps/web/
 │   ├── navigation.service.ts   The admin's menus (`GET /v1/navigation`, `navigation` tag)
 │   ├── player-auth.service.ts    Register, log in and out, the session, password and email links (browser)
 │   ├── player-library.service.ts The signed-in player's favorites, plays and saved progress (browser)
+│   ├── contact.service.ts        `getContactConfig()` (`settings` tag), `sendContactMessage(body, key)` (browser)
+│   ├── game-reports.service.ts   `sendGameReport(slug, body, key)` (browser)
 │   ├── csrf-token.ts             The CSRF token the API asks for on a player's changes
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── accounts.ts               `accountsOpen()` and `requireAccountsOpen()`: whether registration is on
 │   ├── ads-config.ts             Server only: `loadAdsConfig()`, the ad configuration once per request (off on failure)
 │   ├── config.ts                 Reads and validates environment variables once
+│   ├── field-props.ts            `fieldError`, `inputErrorProps`: a form field's error wiring (aria-invalid, describedby)
+│   ├── form-messages.ts          The words a refused form shows (offline, 429 wait, bot check, field problems)
+│   ├── idempotency-key.ts        `attemptFor`: a new key for new data, the same key for a retry of the same data
+│   ├── submissions.ts            `submissionsOpen()`: whether developer submissions are open (off on failure)
 │   ├── external-frame-sources.ts The proxy's CSP settings (trusted domains as `frame-src` sources, the ad
 │   │                             providers' hosts), cached in its process (`createCspSettingsSource`)
 │   ├── settings-source.ts        The proxy's in-memory cache of a value from the public settings
@@ -188,6 +202,8 @@ apps/web/
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
 │   ├── bot-check.spec.ts         The bot-check widget on the gallery's demo form, Turnstile faked (P6-FE-04)
+│   ├── contact.spec.ts           /contact-us: a sent message, a refused check, the rate limit, axe (P6-FE-07)
+│   ├── game-report.spec.ts       The report dialog from the game page and the player's timeout (P6-FE-08)
 │   ├── shell.spec.ts, theme.spec.ts, system-pages.spec.ts, global-styles.spec.ts, security-headers.spec.ts,
 │   │   health.spec.ts, revalidate.spec.ts, gallery.spec.ts  The shell, theme, 404 and error pages, styles,
 │   │                             headers, health, the refresh endpoint and the component gallery (Phase 1)
@@ -210,8 +226,9 @@ apps/web/
 │   ├── player/                   Games inside the player: sdk-examples.spec.ts and support/player-harness.ts,
 │   │                             a bare page around the real player controller (FE-0019)
 │   ├── site-wide/                Tests that change every page, in "Site-wide Chromium": crawl, maintenance,
-│   │                             navigation, and ads.spec.ts (the six placements in test mode, collapse,
+│   │                             navigation, ads.spec.ts (the six placements in test mode, collapse,
 │   │                             the pre-game advert, the STUB banner, ads.txt, the emergency drill, P5)
+│   │                             and submissions-closed.spec.ts (the developer blocks and footer links, P6-FE-06)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
@@ -223,7 +240,9 @@ apps/web/
 │                                 tap-targets.ts finds controls without a whole 44px tap area;
 │                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back;
 │                                 bot-check-fake.ts fakes Turnstile with page.route (pass, fail, unreachable)
-│                                 and stops anything else bound for Cloudflare
+│                                 and stops anything else bound for Cloudflare; submissions-state.ts opens
+│                                 and closes developer submissions and puts them back; inbox-state.ts
+│                                 forgets the contact and report rate limits and reads what was stored
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game;
 │                                 `testModeAdsConfig()`, `testPlacement()`); setup.ts stands in for

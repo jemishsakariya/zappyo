@@ -1,3 +1,10 @@
+import {
+  BOT_CHECK_REFUSED_MESSAGE,
+  BOT_CHECK_UNCONFIRMED_MESSAGE,
+  GENERIC_MESSAGE,
+  OFFLINE_MESSAGE,
+  tooManyTriesMessage,
+} from '@/lib/form-messages';
 import { ApiError, ApiNetworkError } from '@/services/api-errors';
 
 /*
@@ -8,14 +15,6 @@ import { ApiError, ApiNetworkError } from '@/services/api-errors';
 export const WRONG_CREDENTIALS_MESSAGE = 'The email or password is not right.';
 export const WRONG_PASSWORD_MESSAGE = 'That password is not right.';
 export const EXPIRED_LINK_MESSAGE = 'This link has expired or was already used. Ask for a new one.';
-const OFFLINE_MESSAGE = 'We could not reach Zappyo. Check your connection and try again.';
-const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
-
-/** "Too many tries. Try again in N minutes." — at least one minute. */
-export function tooManyTriesMessage(retryAfterSeconds: number | null): string {
-  const minutes = Math.max(1, Math.ceil((retryAfterSeconds ?? 60) / 60));
-  return `Too many tries. Try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}.`;
-}
 
 /**
  * The message for a refused account request. `wrongMessage` is what a `401` means on this form (a wrong
@@ -41,9 +40,9 @@ export function accountErrorMessage(
     case 'REGISTRATION_CLOSED':
       return 'New accounts are not open right now.';
     case 'BOT_CHECK_FAILED':
-      return 'The security check did not pass. It runs again: wait for it, then try again.';
+      return BOT_CHECK_REFUSED_MESSAGE;
     case 'BOT_CHECK_UNAVAILABLE':
-      return 'The security check could not be confirmed just now. Please try again in a moment.';
+      return BOT_CHECK_UNCONFIRMED_MESSAGE;
     default:
       return GENERIC_MESSAGE;
   }

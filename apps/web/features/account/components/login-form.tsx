@@ -9,14 +9,14 @@ import { useForm } from 'react-hook-form';
 
 import { Button, Field, Input } from '@zappyo/ui';
 
+import { FormAlert } from '@/components/form-alert';
 import { applyTheme } from '@/features/theme';
 import { routes } from '@/lib/routes';
 import { login } from '@/services/player-auth.service';
+import { fieldError, inputErrorProps } from '@/lib/field-props';
 
 import { accountErrorMessage, WRONG_CREDENTIALS_MESSAGE } from '../lib/account-messages';
-import { fieldError, inputErrorProps } from '../lib/field-props';
 import { signedIn } from '../lib/session-store';
-import { FormAlert } from './form-alert';
 
 export type LoginFormProps = {
   /** The checked page to return to (`safeNextPath`), or `null` for the homepage. */
