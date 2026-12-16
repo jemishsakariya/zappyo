@@ -206,7 +206,7 @@ to build next. Code and `kyp` must always tell the same story.
 > P4-FE-12 (both since built). Not checked: a test on a real phone (only emulated phones in Playwright). Known gap: every page
 > loads 279 KiB of JavaScript against the 110 kB budget, handed to P8-FE-02 (frontend/performance.md section 11).
 >
-> **Phase 4 — SEO and CMS is in progress** (started 2026-12-16 at the owner's request,
+> **Phase 4 — SEO and CMS is built and tested; it waits only for the owner's check of P4-FE-03** (started 2026-12-16 at the owner's request,
 > [plan](./plans/phase-4-seo-cms.md)): its four plans were reviewed against the code (P4-PL-01), with the
 > open choices settled in [decision 0025](./decisions/0025-phase-4-seo-and-content-rules.md). Backend so far: the content and SEO
 > tables, SEO settings and overrides, redirects, the sitemap and robots data, CMS pages, content preview
@@ -226,6 +226,12 @@ to build next. Code and `kyp` must always tell the same story.
 > Phase 4 end-to-end suite: scenarios 18 and 20, a CMS page with revision restore, a redirect, a footer link
 > and hostile rich text, with the role matrix and axe on the new screens (P4-AD-17, P4-PL-04, and the
 > end-to-end part of P4-PL-02).
+> The SEO checks crawl every page type and the sitemaps (P4-PL-03), and the phase review (P4-PL-05) checked the
+> draft policy pages and their "Needs legal review" marker, the seo.md checklist on every route, and the Phase 5
+> plans against the code (notes on each affected step). CI run 49783058918 is green on every job. Not done: P4-FE-03's
+> check of one game, one category, one blog post and the home page in Google's Rich Results test and the
+> Schema.org validator, which needs a person with a browser (Google answers automated requests with a bot
+> check). The policy pages stay drafts until a professional legal review before launch.
 
 ---
 

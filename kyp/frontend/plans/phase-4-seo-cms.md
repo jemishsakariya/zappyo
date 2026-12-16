@@ -276,11 +276,11 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] The checklist in section 13 of [../seo.md](../seo.md) is true for every public route.
-- [ ] kyp docs updated (see below).
+- [ ] All steps ticked. *(All but P4-FE-03, which waits for the owner's check in Google's validators; Blocked items.)*
+- [x] All tests listed above pass in CI (CI run 49783058918 on 1139750, every job green).
+- [x] Lint and type-check pass (same run).
+- [x] The checklist in section 13 of [../seo.md](../seo.md) is true for every public route (checked in P4-PL-05: the SEO checks and the site crawl cover one `h1`, the title and description, canonical, robots, sitemap, breadcrumbs and JSON-LD; every route has its row in routing-and-rendering.md).
+- [x] kyp docs updated (see below).
 
 ## Docs to update when this plan is finished
 
@@ -322,3 +322,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | P4-FE-14 done: each admin change was checked against the pages that show it; the general settings now also refresh `seo`, a category change refreshes the categories under it, the game page also reads under `settings` (rating minimum), a media alt text edit refreshes its games and posts, and the mapping is in routing-and-rendering.md. |
 | 2026-12-16 | The page and post previews with a real token from the admin panel are checked by the end-to-end suite (P4-AD-17). |
 | 2026-12-16 | P4-FE-11 screenshots unblocked: CI's run on 86a38e1 drew the 12 gallery images (Desktop and Phone Chromium, both themes) with the seeded footer menus, and they are committed as the approved images (the footer has no Legal column and Company lists Blog only while the policy pages are drafts). The Phone Chromium shell images passed in CI unchanged; they differ only in this sandbox, so the Blocked-items row is removed. `tests/sitemaps.spec.ts`'s first test now publishes a game of its own, as CI found the index with no games file when no other test's game was published. |
+| 2026-12-16 | Definition of done checked in P4-PL-05: everything but P4-FE-03's owner check is met (CI run 49783058918 on 1139750, every job green). |

@@ -107,7 +107,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Built (2026-12-16, with P4-AD-17):** scenario 18 (`scenarios/18-admin-publishes-a-blog-post.spec.ts`: written, previewed with a real token, scheduled, published; on `/blog`, its category page and the blog sitemap, with its title, canonical and author) and scenario 20 (`scenarios/20-sitemap-and-metadata-update.spec.ts`: a game's sitemap entry, title and canonical after publish, a meta title, a slug change, hide, publish again and the bin; the old slug answers `308`, Next.js's permanent redirect, which search engines read as `301`). `public-site/cms-page-revisions.spec.ts` (a CMS page previewed, published, edited, and revision 1 restored on the website) and `public-site/footer-navigation.spec.ts` (a footer section with a link to a CMS page, seen and followed on the website; in "Site-wide Chromium"). Helpers in `tests/e2e/fixtures/cms-content.ts`. `public-site/cache-refresh.spec.ts` already expected the `308` (changed with P4-FE-06); no change. Details in the admin plan's P4-AD-17.
   - **Tests (passed, 2026-12-16):** Desktop Chromium: the two scenarios, the CMS page spec, `redirects.spec.ts`, `hostile-rich-text.spec.ts` and `cache-refresh.spec.ts`, 8 passed; the footer spec in "Site-wide Chromium" (`--no-deps`), 1 passed; the same six files on Phone Chromium, 8 passed. Not run here: Firefox, WebKit and Phone WebKit; "Done when" (the scenarios pass in CI) is for the CI run.
 
-- [ ] **P4-PL-05 — Phase review and kyp update**
+- [x] **P4-PL-05 — Phase review and kyp update**
   - **Do:** Create the starter policy pages from templates, each with a visible "needs legal review" marker
     in the admin panel. Update the roadmap and "Current state". Review the Phase 5 plans.
   - **Where:** seed data, `kyp/`.
@@ -115,6 +115,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Done when:** `kyp` matches the code; policy templates exist as drafts, not published.
   - **Tests:** none (documentation step).
   - **Plan change (P4-PL-01, 2026-12-16):** the policy drafts are seeded by P4-BE-12 with slugs that match the footer; this step checks them and the "needs legal review" marker in the panel.
+  - **Done (2026-12-16):** the eleven policy pages are seeded as drafts (`packages/database/src/seed/policy-pages.ts`, `status: 'DRAFT'`), those with legal weight marked `needsLegalReview`; the panel shows **Needs legal review** in the pages list and the editor (`legal-review-marker.tsx`, checked by `pages-screen.test.tsx` and `page-editor-screen.test.tsx`), and the footer seed's page links (`about-us`, `privacy-policy`, `terms-and-conditions`, `copyright-and-takedown`) match seeded slugs (a link to a draft is left out, P4-FE-11). The Phase 5 plans were read against the code and each affected step got a "Plan change (P4-PL-05 review)" note. The section 13 checklist of `frontend/seo.md` holds for every public route (the SEO checks and the site crawl cover the `h1`, title, description, canonical, robots, sitemap, breadcrumbs and JSON-LD; `/internal/gallery/content` was the one route missing from `routing-and-rendering.md` and now has its row). Roadmap and "Current state" updated. Every area's definition of done is checked below; P4-FE-03 stays open for the owner's check in Google's validators.
 
 ## Testing summary
 
@@ -127,12 +128,12 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 ## Exit criteria — Phase 4 is done when
 
-- [ ] All steps in this plan and the three area plans are ticked.
-- [ ] Every public page type passes the automated SEO check.
-- [ ] No structured data contains ratings, reviews or facts that are not truly on the page.
-- [ ] Changing a slug creates a `301` redirect and updates the sitemap.
-- [ ] Header, sidebar and footer links come from admin-managed navigation, not from code.
-- [ ] Hostile rich text cannot execute anywhere.
+- [ ] All steps in this plan and the three area plans are ticked. *(All but P4-FE-03, which waits only for the owner's check in Google's Rich Results test and the Schema.org validator; Blocked items.)*
+- [x] Every public page type passes the automated SEO check (`tests/e2e/public-site/seo-checks.spec.ts`, P4-PL-03, and the website crawl `apps/web/tests/site-wide/crawl.spec.ts`; CI run 49783058918 on 1139750, every job green).
+- [x] No structured data contains ratings, reviews or facts that are not truly on the page (the rating is only the one shown, `null` below the minimum votes; no reviews; breadcrumbs equal the visible ones: `structured-data.spec.ts`, the JSON-LD unit tests and the crawl's breadcrumb check).
+- [x] Changing a slug creates a permanent redirect and updates the sitemap (scenario 20 and `cache-refresh.spec.ts`; the website answers `308`, Next.js's permanent redirect, which search engines treat as `301`).
+- [x] Header, sidebar and footer links come from admin-managed navigation, not from code (P4-FE-11, no coded default; `footer-navigation.spec.ts`).
+- [x] Hostile rich text cannot execute anywhere (P4-PL-02: the shared hostile set through the API sanitiser, the website renderer, the admin viewer, and saved through a CMS page and a game's content in `hostile-rich-text.spec.ts`).
 
 ## Docs to update when this plan is finished
 
@@ -147,6 +148,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 |---|---|---|
 | Publishing the policy pages | Nothing blocks writing them. The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Search Console verification | The final domain | 2026-12-04 |
+| P4-FE-03's manual check in Google's Rich Results test and the Schema.org validator (details in the website plan's Blocked items) | The owner, or a person with a browser: Google answers automated requests with a bot check | 2026-12-16 |
 
 ## Change log
 
@@ -160,3 +162,4 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 | 2026-12-16 | P4-PL-02: the website renderer's and the admin viewer's tests read the shared hostile set; the end-to-end part remains. |
 | 2026-12-16 | P4-PL-03 done: the e2e SEO checks crawl the site with indexing on and check every page type's title, description, `h1`, canonical, Open Graph, robots and JSON-LD, the sitemap files against the protocol, and that drafts, search, personal pages and the admin panel stay out of search engines. |
 | 2026-12-16 | P4-PL-02 done: the hostile set saved through a CMS page and a game's content runs nothing on the public pages. P4-PL-04 done: scenarios 18 and 20, the CMS page with revision restore and the footer link (with P4-AD-17). |
+| 2026-12-16 | P4-PL-05 done: policy drafts and the legal-review marker checked, Phase 5 plans reviewed (notes on each affected step), the seo.md checklist checked for every route, exit criteria 2 to 6 met (CI run 49783058918 on 1139750, every job green). Phase 4 waits only for the owner's check of P4-FE-03 in Google's validators. |
