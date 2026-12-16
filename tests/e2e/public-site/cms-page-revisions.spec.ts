@@ -29,7 +29,14 @@ const statusActions = (page: Page) => page.getByRole('group', { name: 'Status ac
 async function replaceContent(page: Page, text: string): Promise<void> {
   const editor = page.getByRole('textbox', { name: 'Content' });
   await editor.click();
-  await page.keyboard.press('ControlOrMeta+a');
+  // Selected through the page, not with Ctrl+A, which selects nothing in an emulated iPhone's WebKit.
+  await editor.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
   await typeInEditor(page, text);
   await expect(editor).toHaveText(text);
 }
