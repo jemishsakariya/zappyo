@@ -51,6 +51,7 @@ export function publicGame(overrides: Partial<PublicGame> = {}): PublicGame {
     },
     seo: null,
     faqs: [],
+    isAdsEnabled: true,
     ...overrides,
   };
 }
