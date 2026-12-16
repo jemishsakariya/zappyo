@@ -11,12 +11,16 @@ import { logServerWarning } from '@/lib/server-log';
 import { getSeoSettings } from '@/services/seo.service';
 import { getPublicSettings } from '@/services/settings.service';
 
+import type { SiteFacts } from '../json-ld/site-json-ld';
+
 import type { SiteSeo } from './page-metadata';
 import { siteSeoOf, type SiteMetadataInput } from './site-metadata';
 
 /** What the metadata builders read once per request: the site facts and the fixed pages' values. */
 export interface LoadedSiteSeo {
   readonly site: SiteSeo;
+  /** What the site-wide `Organization` and `WebSite` structured data say. */
+  readonly siteFacts: SiteFacts;
   readonly siteMetadata: SiteMetadataInput;
   readonly tagline: string;
   readonly staticRoutes: Partial<Record<StaticSeoRouteKey, PublicSeo>>;
@@ -30,6 +34,9 @@ async function orFallback<T>(read: () => Promise<T>, fallback: T, what: string):
     return fallback;
   }
 }
+
+/** The square logo search engines show for the site when no icon is uploaded: the largest app icon. */
+const BUILT_IN_LOGO_PATH = '/icon-512.png';
 
 /** The settings the metadata reads. */
 type BrandSettings = Pick<PublicSettings, 'siteName' | 'tagline' | 'branding'>;
@@ -64,6 +71,13 @@ export async function loadSiteSeo(): Promise<LoadedSiteSeo> {
       googleSiteVerification: seo?.googleSiteVerification ?? '',
       bingSiteVerification: seo?.bingSiteVerification ?? '',
       faviconUrl: settings.branding.faviconUrl,
+    },
+    siteFacts: {
+      siteName: settings.siteName,
+      origin,
+      logoUrl: settings.branding.iconUrl ?? `${origin}${BUILT_IN_LOGO_PATH}`,
+      // The social profiles come from the social menu (P4-FE-11).
+      sameAs: [],
     },
     tagline: settings.tagline,
     staticRoutes: seo?.staticRoutes ?? {},

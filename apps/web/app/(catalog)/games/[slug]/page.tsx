@@ -15,7 +15,16 @@ import {
   toPlayableGame,
 } from '@/features/game';
 import { GamePagePlayer } from '@/features/player';
-import { pageMetadata, siteTitle } from '@/features/seo';
+import {
+  breadcrumbJsonLd,
+  canonicalUrl,
+  isStructuredDataOn,
+  JsonLd,
+  pageMetadata,
+  siteTitle,
+  structuredDataContext,
+  videoGameJsonLd,
+} from '@/features/seo';
 import { getConfig } from '@/lib/config';
 import { logServerWarning } from '@/lib/server-log';
 import { routes } from '@/lib/routes';
@@ -69,7 +78,7 @@ export async function generateMetadata({ params }: GamePageProps): Promise<Metad
  */
 export default async function GamePage({ params }: GamePageProps): Promise<JSX.Element> {
   const { slug } = await params;
-  const [game, related, popular] = await Promise.all([
+  const [game, related, popular, { origin, nonce }] = await Promise.all([
     getGame(slug),
     orNone(listRelatedGames(slug, RELATED_GAMES), [], 'related games'),
     orNone(
@@ -77,6 +86,7 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
       [],
       'popular games',
     ),
+    structuredDataContext(),
   ]);
   if (game === null) {
     notFound();
@@ -89,9 +99,19 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
       : [{ label: game.primaryCategory.name, href: routes.category(game.primaryCategory.slug) }]),
     { label: game.title },
   ];
+  const pageUrl = canonicalUrl(origin, routes.game(game.slug), game.seo?.canonicalPath ?? null);
 
   return (
     <article className="flex flex-col gap-6">
+      <JsonLd
+        nodes={[
+          videoGameJsonLd(game, pageUrl),
+          isStructuredDataOn(game.seo, 'BreadcrumbList')
+            ? breadcrumbJsonLd(breadcrumb, origin, pageUrl)
+            : null,
+        ]}
+        nonce={nonce}
+      />
       <Breadcrumb items={breadcrumb} linkComponent={Link} />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">

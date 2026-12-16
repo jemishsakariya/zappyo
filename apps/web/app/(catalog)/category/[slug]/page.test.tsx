@@ -11,6 +11,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 import CategoryPage, { generateMetadata } from './page';
 
 vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
+vi.mock('@/lib/request-nonce', () => ({ requestNonce: () => Promise.resolve('test-nonce') }));
 vi.mock('@/services/categories.service', () => ({ getCategory: vi.fn() }));
 vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
 vi.mock('@/services/tags.service', () => ({ listTags: vi.fn() }));
@@ -64,6 +65,48 @@ async function renderPage(search: Record<string, string> = {}): Promise<void> {
 }
 
 describe('the category page', () => {
+  it('describes its breadcrumb as structured data', async () => {
+    answers(RACING);
+    await renderPage({ page: '1' });
+    const script = document.querySelector('script[type="application/ld+json"]');
+    expect(script?.getAttribute('nonce')).toBe('test-nonce');
+    expect(JSON.parse(script?.textContent ?? '')).toEqual({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://zappyo.test/' },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'Racing',
+              item: 'https://zappyo.test/category/racing',
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('leaves the breadcrumb’s structured data out when an admin turned it off', async () => {
+    answers({
+      ...RACING,
+      seo: {
+        title: 'Racing Games | Zappyo',
+        description: 'Play racing games.',
+        canonicalPath: '/category/racing',
+        isIndexable: true,
+        ogTitle: 'Racing Games',
+        ogDescription: 'Play racing games.',
+        ogImageUrl: null,
+        disabledStructuredData: ['BreadcrumbList'],
+      },
+    });
+    await renderPage();
+    expect(document.querySelector('script[type="application/ld+json"]')).toBeNull();
+  });
+
   it('names the category and follows its indexing choice', async () => {
     answers({ ...RACING, isIndexable: false });
     expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toMatchObject({

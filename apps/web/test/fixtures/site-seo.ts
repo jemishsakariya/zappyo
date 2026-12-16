@@ -12,6 +12,12 @@ export const SITE_SEO: LoadedSiteSeo = {
     defaultSocialImage: { url: '/social-default.png', width: 1200, height: 630 },
     locale: 'en_US',
   },
+  siteFacts: {
+    siteName: 'Zappyo',
+    origin: 'https://zappyo.test',
+    logoUrl: 'https://zappyo.test/icon-512.png',
+    sameAs: [],
+  },
   siteMetadata: {
     siteName: 'Zappyo',
     origin: 'https://zappyo.test',

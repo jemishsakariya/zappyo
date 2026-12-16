@@ -176,18 +176,19 @@ pages (search, personal pages, everything outside production). Each item has one
 
 ## 7. Structured data (JSON-LD)
 
-Structured data is built by functions in `apps/web/features/seo` and rendered on the server as
-`<script type="application/ld+json">`.
+Structured data is built by functions in `apps/web/features/seo/json-ld` and rendered on the server as
+`<script type="application/ld+json">` by `JsonLd`: one `@graph` per script, every character that could end the
+script escaped, and the request's CSP nonce on the script (P4-FE-03).
 
 **The one rule that matters most:** structured data contains only things that are **true and visible on the
 page**.
 
 | Page | Types | Fields |
 |---|---|---|
-| Every page | `Organization` (once, from settings), `WebSite` with a `SearchAction` pointing at `/search?q=` | Name, URL, logo, social profiles |
+| Every page | `Organization` (once, from settings), `WebSite` with a `SearchAction` pointing at `/search?q=` | Name, URL, logo (the uploaded icon, else `/icon-512.png`), social profiles (from the social menu, P4-FE-11) |
 | Every page with a breadcrumb | `BreadcrumbList` | The same items the visible breadcrumb shows |
-| Game | `VideoGame` (and `SoftwareApplication` fields where they apply) | `name`, `description`, `url`, `image`, `genre` (categories), `gamePlatform` ("Web browser"), `operatingSystem` ("Any"), `applicationCategory` ("Game"), `author` or `publisher` (the developer), `datePublished`, `dateModified`, `offers` with price 0 (the game is free) |
-| Game with real ratings | Adds `aggregateRating` | Only when the rating is shown on the page **and** comes from real visitor votes **and** the number of votes passes a minimum set in settings |
+| Game | `VideoGame` (and `SoftwareApplication` fields where they apply) | `name`, `description`, `url`, `image`, `genre` (categories), `gamePlatform` ("Web browser"), `operatingSystem` ("Any"), `applicationCategory` ("GameApplication", the value search engines read), `author` or `publisher` (the developer), `datePublished`, `dateModified`, `offers` with price 0 (the game is free) |
+| Game with real ratings | Adds `aggregateRating` | Only when the rating is shown on the page **and** comes from real visitor votes **and** the number of votes passes a minimum set in settings. The API sends no rating below the minimum (BE-0022). The shown like share maps to `ratingValue` (percent), `bestRating` 100, `worstRating` 0, `ratingCount` likes + dislikes |
 | Blog post | `BlogPosting` (or `Article`) | Headline, image, author, dates, publisher |
 | Page with a visible FAQ | `FAQPage` | Exactly the questions and answers shown on the page. Used on the page whose main purpose is that FAQ; controlled per page in admin. |
 

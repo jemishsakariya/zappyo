@@ -20,7 +20,15 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { pageMetadata, siteTitle } from '@/features/seo';
+import {
+  breadcrumbJsonLd,
+  canonicalUrl,
+  isStructuredDataOn,
+  JsonLd,
+  pageMetadata,
+  siteTitle,
+  structuredDataContext,
+} from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { getCategory } from '@/services/categories.service';
 import { listGames } from '@/services/games.service';
@@ -71,34 +79,52 @@ export default async function CategoryPage({
     notFound();
   }
   const query = parseListQuery(await searchParams);
-  const [games, tags] = await Promise.all([
+  const [games, tags, { origin, nonce }] = await Promise.all([
     listGames({ category: slug, sort: query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
     listTags({ category: slug, pageSize: CATEGORY_TAG_PILLS }),
+    structuredDataContext(),
   ]);
+  const breadcrumb = categoryBreadcrumb(category);
+  const pageUrl = canonicalUrl(
+    origin,
+    routes.category(slug),
+    category.seo?.canonicalPath ?? null,
+    query.page,
+  );
 
   return (
-    <ListPage
-      adSlot={<AdSlot placement="category_infeed" />}
-      markerFor={favoriteMarkerFor}
-      breadcrumb={categoryBreadcrumb(category)}
-      title={categoryTitle(category.name)}
-      description={categoryTagline(category.name)}
-      hue={category.colorHue}
-      sort={{ current: query.sort, hrefForSort: (sort) => routes.category(slug, { sort }) }}
-      pills={<TagPills tags={tags.data} label={`Tags in ${categoryTitle(category.name)}`} />}
-      games={games.data}
-      pagination={{
-        currentPage: query.page,
-        totalPages: games.meta.totalPages,
-        hrefForPage: (page) => routes.category(slug, { sort: query.sort, page }),
-      }}
-      empty={{
-        title: `No ${category.name.toLowerCase()} games yet`,
-        description: 'New games arrive often. Browse the whole catalogue in the meantime.',
-      }}
-    >
-      <AboutPanel category={category} />
-    </ListPage>
+    <>
+      <JsonLd
+        nodes={[
+          isStructuredDataOn(category.seo, 'BreadcrumbList')
+            ? breadcrumbJsonLd(breadcrumb, origin, pageUrl)
+            : null,
+        ]}
+        nonce={nonce}
+      />
+      <ListPage
+        adSlot={<AdSlot placement="category_infeed" />}
+        markerFor={favoriteMarkerFor}
+        breadcrumb={breadcrumb}
+        title={categoryTitle(category.name)}
+        description={categoryTagline(category.name)}
+        hue={category.colorHue}
+        sort={{ current: query.sort, hrefForSort: (sort) => routes.category(slug, { sort }) }}
+        pills={<TagPills tags={tags.data} label={`Tags in ${categoryTitle(category.name)}`} />}
+        games={games.data}
+        pagination={{
+          currentPage: query.page,
+          totalPages: games.meta.totalPages,
+          hrefForPage: (page) => routes.category(slug, { sort: query.sort, page }),
+        }}
+        empty={{
+          title: `No ${category.name.toLowerCase()} games yet`,
+          description: 'New games arrive often. Browse the whole catalogue in the meantime.',
+        }}
+      >
+        <AboutPanel category={category} />
+      </ListPage>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 /**
- * SEO for the public pages (kyp/frontend/seo.md): metadata builders. Server-only: the loader reads the
+ * SEO for the public pages (kyp/frontend/seo.md): metadata builders and structured data (JSON-LD). Server-only: the loader reads the
  * settings through the services.
  */
 export { loadSiteSeo, type LoadedSiteSeo } from './lib/load-site-seo';
@@ -34,3 +34,22 @@ export {
   type SiteMetadataInput,
 } from './lib/site-metadata';
 export { buildWebManifest, THEME_COLOR } from './lib/web-manifest';
+export { blogPostingJsonLd } from './json-ld/blog-posting-json-ld';
+export { breadcrumbJsonLd } from './json-ld/breadcrumb-json-ld';
+export { faqAnswerText, faqPageJsonLd } from './json-ld/faq-page-json-ld';
+export { JsonLd, type JsonLdProps } from './json-ld/json-ld';
+export { serializeJsonLd } from './json-ld/serialize-json-ld';
+export {
+  organizationId,
+  organizationJsonLd,
+  webSiteId,
+  webSiteJsonLd,
+  type SiteFacts,
+} from './json-ld/site-json-ld';
+export {
+  structuredDataContext,
+  type StructuredDataContext,
+} from './json-ld/structured-data-context';
+export { isStructuredDataOn } from './json-ld/structured-data-switches';
+export { SCHEMA_CONTEXT, type JsonLdNode, type JsonLdValue } from './json-ld/types';
+export { videoGameJsonLd } from './json-ld/video-game-json-ld';
