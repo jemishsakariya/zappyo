@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (only real developer emails wait for the owner's Gmail address and app password; every step is built and tested, CI green) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 5 done (Phase 2 is the hard requirement: preview and build components). Backend Phase 6 (submissions, review actions, conversion to draft, developer emails, contact submissions, game reports). Frontend Phase 6 (`/submit-game`, contact form, report-game form). |
 | **Last updated** | 2026-12-16 |
@@ -209,7 +209,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI.
+- [x] All tests listed above pass in CI (CI run 49926811709 on `6279a81`, all nine jobs green, 2026-12-16).
 - [x] Lint and type-check pass.
 - [x] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md),
       [../security.md](../security.md), [../folder-structure.md](../folder-structure.md).
@@ -237,3 +237,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-AD-08 done before P6-AD-02: the Submissions and Inbox sidebar groups with count badges and the dashboard's "Waiting for you" card; the Submissions links wait for `/submissions`. |
 | 2026-12-16 | P6-AD-10 done: Submissions, Email (with the test send) and Contact form settings; the games list's Address check filter and failing marker. P6-AD-11 done: developers list and detail with internal notes. The whole admin Desktop Chromium project passes (217 tests). |
 | 2026-12-16 | P6-AD-02 to P6-AD-05 and P6-AD-09 done: the submissions queue, the review screen with the private preview on its own route (`/submissions/[id]/preview`, the second route whose `frame-src` names the game hosts), the review actions with email previews and the 409 note, convert to draft game with the editor's banner (the admin game gains `sourceSubmissionId`), and `tests/submissions.spec.ts` with the role matrix and accessibility rows. Every step is ticked; CI is left. |
+| 2026-12-16 | P6-PL-05: definition of done complete (CI run 49926811709 on `6279a81`, all nine jobs green, 2026-12-16); status `Blocked` only by real email delivery (the owner's Gmail details). |

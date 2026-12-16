@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress: every step built and tested locally (2026-12-16); waiting for a green CI run |
+| **Status** | Blocked (only P6-BE-15's real delivery waits for the owner's Gmail address and app password; every step is built and tested, CI green) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 5 done (Phase 2 pipeline is the hard requirement); platform steps P6-PL-01 to P6-PL-03 in [../../plans/phase-6-developer-submissions.md](../../plans/phase-6-developer-submissions.md) (plan review, local mail catcher, bot protection) |
 | **Last updated** | 2026-12-16 |
@@ -479,8 +479,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All tests listed above pass in CI (CI run 49926811709 on `6279a81`, all nine jobs green, 2026-12-16).
+- [x] Lint and type-check pass (the CI lint, type-check, unit and build job).
 - [x] A test proves approval never publishes a game (`submissions.admin.integration.test.ts`, P6-BE-10).
 - [x] kyp docs updated (list below).
 
@@ -514,3 +514,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-BE-12, P6-BE-13 and P6-BE-14 built and tested: the developers module, the contact form and inbox, game reports and their inbox, and `GET /v1/admin/inbox-counts` (moved here from P6-BE-08); a note sent with a status change is that event's reason ([BE-0028](../decisions/BE-0028-inbox-events-and-links.md)). |
 | 2026-12-16 | P6-BE-03 to P6-BE-11 and P6-BE-16 built and tested: the developer submission flow (create, email confirmation and expiry, uploads with the upload token, `scan-submission-file` with private preview builds under `submissions/`, the status page, the review queue, decisions, the private preview through `X-Zappyo-Preview-Prefix` and the proxy `map`, conversion to a draft game, retention); new migration `20261216200000_add_submission_upload_role` ([BE-0029](../decisions/BE-0029-submission-flow-details.md)). Suites run: API unit 611, API integration 838, worker unit 330, worker integration 171, validation 890, email templates 22, proxy integration 65, database submissions schema 9. |
 | 2026-12-16 | For P6-AD-05: `AdminGameSchema` and `toAdminGame` gain `sourceSubmissionId`, so the game editor can link a converted game to its submission; the convert integration test reads it back. |
+| 2026-12-16 | P6-PL-05: definition of done complete (CI run 49926811709 on `6279a81`, all nine jobs green, 2026-12-16); status `Blocked` only by real email delivery (the owner's Gmail details). |

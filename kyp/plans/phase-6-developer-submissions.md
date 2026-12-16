@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (built and tested, CI green on 6279a81; real email delivery waits for the owner's Gmail address and app password) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 (upload pipeline) and Phase 4 (CMS pages for terms and guidelines) done |
 | **Last updated** | 2026-12-16 |
@@ -167,14 +167,22 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     `E2E_EXTERNAL_GAMES`, a phone-only test). "Site-wide Chromium" with `--no-deps`: 21 passed; the homepage
     Featured test failed, twice, only because the local database holds the demo catalogue
     (`pnpm db:seed:demo`: 40 published games ahead of a new one in the Popular order), which CI's e2e job
-    does not add. `scripts/src/garage/upload-cors.test.ts` passed. CI is still to confirm.
+    does not add. `scripts/src/garage/upload-cors.test.ts` passed.
+  - **Tests (passed in CI, 2026-12-16):** run 49926811709 on `6279a81`, the "Browser tests (scenarios, all
+    browsers)" job: the three files' 7 tests passed in all five browser projects (35 passed).
 
-- [ ] **P6-PL-05 — Phase review and kyp update**
+- [x] **P6-PL-05 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". Review the Phase 7 plans.
   - **Where:** `kyp/`.
   - **Depends on:** all other Phase 6 steps.
   - **Done when:** `kyp` matches the code.
   - **Tests:** none (documentation step).
+  - **Done (2026-12-16):** the roadmap, "Current state" in `kyp/README.md`, the four Phase 6 plans and the
+    area plan READMEs say what was built; every step of the phase is ticked and the whole phase passed CI
+    (run 49926811709 on `6279a81`, all nine jobs green). The Phase 7 plans were checked against the code
+    (`2b834b0`): each has a "Checked against the code (P6-PL-05)" section, and the overview lists the owner's
+    open questions for P7-PL-01. The phase is `Blocked` only by real email delivery (the owner's Gmail
+    address and app password, see Blocked items); everything else is done.
 
 ## Testing summary
 
@@ -229,3 +237,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | The notes thread hides its pending copy once the saved note arrives, so a note never shows twice (the contact inbox browser test caught it); the database design notes the converted build's link to the submission upload session. |
 | 2026-12-16 | Website P6-FE-01, 02, 03, 04, 05, 06 and 09 done: `/submit-game` with the form, resumable uploads and the closed notice, `/submit-game/verify` and `/submit-game/status`; P6-PL-03 done, every protected form now has the bot check. |
 | 2026-12-16 | P6-PL-04 done (CI still to confirm): scenarios 16 and 17 and the public forms test, run in every browser project with turns for the rate-limited forms and submissions opened only while a form is filled in; the upload CORS rule admits the e2e website. |
+| 2026-12-16 | P6-PL-04 confirmed in CI (run 49926811709, 35 passed); P6-PL-05 done: Phase 7 plans checked against the code, roadmap and current state updated. Status `Blocked` only by real email delivery (the owner's Gmail details). |

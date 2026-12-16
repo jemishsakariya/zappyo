@@ -34,7 +34,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)) (2026-12-15); P3-BE-17 the
 > `featured` filter on the admin games list. Every Phase 3
 > backend step is built and its tests pass in CI; the docs were checked in the phase review (P3-PL-05).
-> Phase 4 ([plan](./plans/phase-4-seo-cms.md)) is in progress: P4-BE-01 added the content and SEO tables;
+> Phase 4 ([plan](./plans/phase-4-seo-cms.md)) is done: P4-BE-01 added the content and SEO tables;
 > P4-BE-02 the `seo` settings, per-page SEO overrides and the public `seo` blocks; P4-BE-03 redirects (automatic
 > on slug changes and merges, admin CRUD, the public lookup); P4-BE-04 the sitemap and robots data; P4-BE-06 CMS
 > pages with revisions and the public page; P4-BE-07 content preview tokens; P4-BE-08 the blog (posts with
@@ -43,7 +43,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > pages); P4-BE-05 the SEO reports (missing metadata and broken links, built by a daily job); P4-BE-11 navigation menus (`GET /v1/navigation`, admin menus and items, the default menus seeded);
 > P4-BE-12 the draft policy pages in the seed; P4-BE-13 the cache tags (the public menus cached in Redis, group
 > `navigation`). Every Phase 4 backend step is done.
-> Phase 5 ([plan](./plans/phase-5-advertising.md)) is in progress: P5-BE-01 added the advertising tables, the
+> Phase 5 ([plan](./plans/phase-5-advertising.md)) is built; only P5-BE-11 is Blocked (provider reports): P5-BE-01 added the advertising tables, the
 > seed and the shared contracts; P5-BE-02 to P5-BE-10 and P5-BE-12 built the `advertisements` module
 > (`apps/api/src/modules/advertisements/`): providers with write-only encrypted secrets and the
 > `test-connection` check, placements, ad units, campaigns, the `ads` and `consent` settings with the

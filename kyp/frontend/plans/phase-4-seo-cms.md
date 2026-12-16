@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (only P4-FE-03's check in Google's validators, which the owner runs; every other step is done) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 3 done. Backend Phase 4: SEO fields and settings, sitemap data, redirects, CMS pages, blog, FAQs, navigation menus, and revalidation calls for each. |
 | **Last updated** | 2026-12-16 |
@@ -323,3 +323,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | The page and post previews with a real token from the admin panel are checked by the end-to-end suite (P4-AD-17). |
 | 2026-12-16 | P4-FE-11 screenshots unblocked: CI's run on 86a38e1 drew the 12 gallery images (Desktop and Phone Chromium, both themes) with the seeded footer menus, and they are committed as the approved images (the footer has no Legal column and Company lists Blog only while the policy pages are drafts). The Phone Chromium shell images passed in CI unchanged; they differ only in this sandbox, so the Blocked-items row is removed. `tests/sitemaps.spec.ts`'s first test now publishes a game of its own, as CI found the index with no games file when no other test's game was published. |
 | 2026-12-16 | Definition of done checked in P4-PL-05: everything but P4-FE-03's owner check is met (CI run 49783058918 on 1139750, every job green). |
+| 2026-12-16 | P6-PL-05 review: the status line still said In progress; it now says Blocked, as the roadmap does (P4-FE-03 waits for the owner's validator check). |

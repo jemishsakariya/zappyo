@@ -259,7 +259,8 @@ to build next. Code and `kyp` must always tell the same story.
 > consent tool, which the owner chooses (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case);
 > provider report fetching and its numbers (P5-BE-11, P5-AD-10).
 >
-> **Phase 6 — Developer Submission System is in progress** ([backend plan](./backend/plans/phase-6-developer-submissions.md)).
+> **Phase 6 — Developer Submission System is built and tested; what is left waits for the owner's Gmail details**
+> ([overview plan](./plans/phase-6-developer-submissions.md)); the whole phase passed CI on 2026-12-16 (run 49926811709).
 > Backend built and tested: the tables, contracts and transition table (P6-BE-01), the bot check and
 > idempotency (P6-BE-02), the whole submission flow (P6-BE-03 to P6-BE-11: create, email confirmation and
 > expiry, uploads with the upload token, `scan-submission-file` with private preview builds under
@@ -273,7 +274,15 @@ to build next. Code and `kyp` must always tell the same story.
 > `/submit-game` (the programme, limits from the settings, the form, resumable uploads straight to
 > quarantine storage, the closed notice), `/submit-game/verify` and `/submit-game/status` (the emailed token
 > read and removed from the address, no referrer, re-upload on changes requested), `/contact-us` and the
-> game report dialog; every protected form has the bot check (P6-PL-03).
+> game report dialog; every protected form has the bot check (P6-PL-03). Platform: Mailpit as the local
+> mail catcher (P6-PL-02), Cloudflare Turnstile ([decision 0029](./decisions/0029-cloudflare-turnstile-for-public-forms.md)),
+> and scenarios 16 and 17 plus the public forms test, which read every email from Mailpit (P6-PL-04). The
+> Phase 7 plans were checked against the code (P6-PL-05).
+> **Blocked:** real email delivery (P6-BE-15, the real-mailbox checks of P6-FE-05 and the admin's
+> developer emails) waits for the owner's Gmail address and app password, given as environment variables.
+>
+> **Next: Phase 7 — Analytics and Administration**, starting with P7-PL-01 and the owner's open questions in
+> its [overview plan](./plans/phase-7-analytics-admin.md).
 
 ---
 

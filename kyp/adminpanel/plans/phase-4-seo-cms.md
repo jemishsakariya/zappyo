@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done (2026-12-16; every step and the definition of done, CI run 49783058918) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 3 done. Backend Phase 4 (SEO metadata, redirects, robots, sitemap, reports, CMS pages and revisions, blog, FAQs, navigation). |
 | **Last updated** | 2026-12-16 |
@@ -329,3 +329,4 @@ allows the new content permissions (decision 0025, consequences).
 | 2026-12-16 | `tests/media.spec.ts`'s axe test waits for the page title before scanning the details panel, as WebKit once ran axe before the title arrived (`document-title`, run 49776087281), the same wait the account tests use. |
 | 2026-12-16 | `public-site/cms-page-revisions.spec.ts` selects the editor's text through the page before typing over it: Ctrl+A selected nothing on Phone WebKit, so the new text was added in front of the old (run 49779260983). Passes on Phone WebKit and Desktop Chromium locally. |
 | 2026-12-16 | Definition of done met (P4-PL-05; CI run 49783058918 on 1139750, every job green). |
+| 2026-12-16 | P6-PL-05 review: the status line still said In progress; every step and the definition of done were already met, so it now says Done. |

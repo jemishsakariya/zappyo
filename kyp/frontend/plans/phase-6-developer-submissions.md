@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (only reading the verification email on a real mailbox waits for the owner's Gmail address and app password; every step is built and tested, CI green) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1, 3 and 4 done (shell, forms, rich text, CMS content). Backend Phase 6: submission, upload session, email verification, contact and game report endpoints. SMTP details from the owner for real emails. |
 | **Last updated** | 2026-12-16 |
@@ -373,11 +373,11 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ## Definition of done
 
-- [ ] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] The spec scenario "Developer submits a game" passes from the public side.
-- [ ] kyp docs updated (see below).
+- [x] All steps ticked.
+- [x] All tests listed above pass in CI (CI run 49926811709 on `6279a81`, all nine jobs green, 2026-12-16).
+- [x] Lint and type-check pass (the CI lint, type-check, unit and build job).
+- [x] The spec scenario "Developer submits a game" passes from the public side (scenario 16, all five browser projects in CI).
+- [x] kyp docs updated (see below).
 
 ## Docs to update when this plan is finished
 
@@ -408,3 +408,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-FE-08 built: the game report dialog in `features/game-report` (from the info panel and the player's problem screens), its toast and tests. |
 | 2026-12-16 | P6-FE-06 partly built: the homepage's developer blocks and the footer's `/submit-game` links follow `submissionsOpen`; the site-wide closed-state test. The website's browser-test origin (`http://localhost:3100`) joined `STORAGE_UPLOAD_TEST_ORIGINS` in `.env.example` for the submission form's uploads. |
 | 2026-12-16 | P6-FE-01, 02, 03, 04, 05, 06 and 09 built: `/submit-game` (the programme, limits from the settings, guidelines, developer FAQ, closed notice), the submission form, resumable uploads to storage, the bot check and limit messages in the form, `/submit-game/verify` and `/submit-game/status` (token read and removed from the address, no referrer, re-upload on changes requested); the `submit-game` static route and sitemap entry; `KNOWN_PHASE_6_GAPS` removed from the crawl test. |
+| 2026-12-16 | P6-PL-05: definition of done complete (CI run 49926811709 on `6279a81`, all nine jobs green, 2026-12-16); status `Blocked` only by real email delivery (the owner's Gmail details). |

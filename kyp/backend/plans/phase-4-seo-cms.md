@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done (2026-12-16; every step and the definition of done, CI run 49783058918) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 3 done; platform steps P4-PL-01 and P4-PL-02 in [../../plans/phase-4-seo-cms.md](../../plans/phase-4-seo-cms.md) (plan review, shared rich-text safety test set) |
 | **Last updated** | 2026-12-16 |
@@ -291,3 +291,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-16 | P4-AD-03: `/v1/admin/seo/settings` speaks media ids instead of the stored key (decision 0026); note under P4-BE-02. |
 | 2026-12-16 | P4-AD-05: `GET /v1/admin/seo/sitemap` for the admin sitemap status; note under P4-BE-04. |
 | 2026-12-16 | P4-AD-09: `GET /v1/admin/pages/{pageId}` also answers `seo.manage`, for the page editor opened read only. |
+| 2026-12-16 | P6-PL-05 review: the status line still said In progress; every step and the definition of done were already met, so it now says Done. |
