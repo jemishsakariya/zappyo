@@ -81,6 +81,12 @@ samples instead.
   sandbox's network settings; CI has open internet). If the author changes or removes that build, the hash
   check or the download fails and says so; then pin another published version in `src/unity-sample.ts`
   after checking its files.
+- **Update (2026-12-16):** `deml.io` began answering some automated downloads with a "One moment, please..."
+  bot-check page in place of `index.html`, so the hash check fails (CI run 49822367562, every attempt). We do
+  not get around a bot check. CI now keeps the checked sample in the GitHub Actions cache under a key made
+  from `src/unity-sample.ts` (the pins), restored before and saved after the scenarios, so the author's site
+  is asked only when the pins change or the cache is dropped. Until one run gets the real files, the Unity
+  tests fail with the hash message.
 - The Gzip and uncompressed variants are made from the Brotli ZIP on first use (a few seconds, about 5 MB
   each) and kept beside it. A re-packed build proves our pipeline and player with real Unity files in each
   mode; it does not prove that a build the Unity editor exports in that mode looks the same, which only
