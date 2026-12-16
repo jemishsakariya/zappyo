@@ -52,6 +52,7 @@ function publicGame(play: PublicGame['play']): PublicGame {
     play,
     seo: null,
     faqs: [],
+    isAdsEnabled: true,
   };
 }
 

@@ -15,6 +15,10 @@ const EXTERNAL_URL_COLUMNS = new Map<string, string>([
     'Game.externalUrl',
     "An external game's address on another site (Method C, game-pipeline.md section 12).",
   ],
+  [
+    'AdCampaign.targetUrl',
+    'Where a sponsor or promotion banner leads: an https address or a path on this site (decision 0027).',
+  ],
 ]);
 
 const URL_LIKE = /(url|uri|href|link)s?$/i;

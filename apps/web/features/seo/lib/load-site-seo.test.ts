@@ -25,6 +25,7 @@ const SETTINGS = {
   maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
   trustedExternalDomains: [],
   registrationOpen: false,
+  adSources: { providers: [], consentTool: 'NONE' as const },
 };
 
 const HOME: PublicSeo = {
