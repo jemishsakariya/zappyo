@@ -125,11 +125,9 @@ export function registerPublicRedirectRoutes(
       if (found !== null) {
         foundBy.set(request, found.id);
       }
-      return reply
-        .header('cache-control', 'public, max-age=60')
-        .send({
-          data: found === null ? null : { toPath: found.toPath, statusCode: found.statusCode },
-        });
+      return reply.header('cache-control', 'public, max-age=60').send({
+        data: found === null ? null : { toPath: found.toPath, statusCode: found.statusCode },
+      });
     },
   });
 }
