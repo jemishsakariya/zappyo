@@ -30,6 +30,7 @@
     "@tiptap/starter-kit": "catalog:",
     "@zappyo/game-adapters": "workspace:*",
     "@zappyo/ui": "workspace:*",
+    "@zappyo/upload-client": "workspace:*",
     "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "dompurify": "catalog:",

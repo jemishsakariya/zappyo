@@ -266,7 +266,7 @@ describe('findMissingPublishRequirements', () => {
 
 We care more about covering the risky rules than about a number. As a floor, CI enforces 80% line coverage
 on `apps/api`, `apps/worker` and the logic packages (`validation`, `storage`, `game-adapters`,
-`game-sdk`, `ad-providers`, `utilities`). The security-critical code — archive extraction, permission
+`game-sdk`, `ad-providers`, `utilities`, `upload-client`). The security-critical code — archive extraction, permission
 checks, session handling, message validation — must have every branch covered.
 
 As built (2026-12-05): each of those packages that exists has a `test:coverage` script
@@ -280,7 +280,7 @@ runs it in the integration job; a floor that is not met fails the run. Measured 
 and branches required for `src/messages.ts` (the message checks; `coverageOptions` accepts a `branches`
 floor) and, since P2-FE-11, for `src/sdk.ts`. The bundled script (`src/script.ts`) is tested by building it
 and running the bundle (`src/script.test.ts`), which also checks its size limit. `game-adapters` has one since P2-FE-02, with 100% of lines and branches required for
-`src/player/player-machine.ts`, `src/checks/` (P2-FE-03), `src/frame/` (P2-FE-04), `src/messaging/` (P2-FE-05), `src/adapters/` and `src/registry.ts` (P2-FE-06), and `src/player/player-controller.ts` and `src/player/player-copy.ts` (P2-FE-10), and `src/ads/` (P5-FE-08). The player's React layer (`src/player/*.tsx` and `use-*.ts`) needs 95% of lines and 90% (components) or 85% (hooks) of branches: the rest are null checks only React's types need. `ad-providers` has one since P5-FE-01: 95% of lines and 90% of branches for all of `src/` (measured 98.5% and 94.3% on 2026-12-16).
+`src/player/player-machine.ts`, `src/checks/` (P2-FE-03), `src/frame/` (P2-FE-04), `src/messaging/` (P2-FE-05), `src/adapters/` and `src/registry.ts` (P2-FE-06), and `src/player/player-controller.ts` and `src/player/player-copy.ts` (P2-FE-10), and `src/ads/` (P5-FE-08). The player's React layer (`src/player/*.tsx` and `use-*.ts`) needs 95% of lines and 90% (components) or 85% (hooks) of branches: the rest are null checks only React's types need. `ad-providers` has one since P5-FE-01: 95% of lines and 90% of branches for all of `src/` (measured 98.5% and 94.3% on 2026-12-16). `upload-client` has one since Phase 6 (decision 0028 section 8), with the 80% line floor (measured 97.7% of lines on 2026-12-16).
 
 ## 11. Reporting status honestly
 

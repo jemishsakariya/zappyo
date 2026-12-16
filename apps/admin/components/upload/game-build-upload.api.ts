@@ -1,8 +1,9 @@
+import type { UploadProgress } from '@zappyo/upload-client';
 import type { CompletedUpload } from '@zappyo/validation';
 
 import { apiClient } from '@/services/api-client';
 import { resumeFolder, uploadFolder, type FolderFile } from '@/services/folder-upload-client';
-import { resumeFile, uploadFile, type UploadProgress } from '@/services/upload-client';
+import { resumeFile, uploadFile } from '@/services/upload-client';
 
 /*
  * Plain calls for the build upload widget (kyp/backend/api-design.md, uploads): send a ZIP or a folder,

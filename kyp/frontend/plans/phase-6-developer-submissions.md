@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1, 3 and 4 done (shell, forms, rich text, CMS content). Backend Phase 6: submission, upload session, email verification, contact and game report endpoints. SMTP details from the owner for real emails. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -85,6 +85,24 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     API creates and completes each multipart upload itself and Uppy 6 does both in the browser
     ([AD-0009](../../adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)). Review this
     choice when the phase starts; that client (`apps/admin/services/upload-client.ts`) is a good model.
+  - **Partly built (2026-12-16):** the shared client, `packages/upload-client` (`@zappyo/upload-client`):
+    `uploadFile` and `resumeFile` take the app's API calls (`openSession` or `readSession`, `signParts`,
+    `completeSession`, `abortSession`, `maxPartsPerSigning`, `isConnectionError`) and do the slicing,
+    `concurrentParts` parts in flight at once (default 1; the first failure stops the others and aborts the
+    session), progress over the whole file, retries with pauses, re-signing an expired URL once, pause
+    (`UploadPausedError` as the abort reason) and a lost connection (`ConnectionLostError`) keeping a
+    `resumable` session, and cancel aborting it. The admin panel uses it through its adapter
+    (`apps/admin/services/upload-client.ts`). The storage upload origin is in `connect-src` on
+    `/submit-game` and `/submit-game/status` (see P6-FE-04). Still to build: the website's adapter over the
+    public submission upload routes (upload token), the form's upload areas and their browser checks.
+  - **Tests (passed, 2026-12-16):** unit — `packages/upload-client`: `upload-file.test.ts` 21 (slicing and
+    the short last part, progress totals, batches of signed URLs, retry after a network or server failure,
+    giving up, a refused part not retried, re-signing, cancel calls abort, parallel parts in part order and
+    a failure stopping the parts in flight, pause and a lost connection keeping the session, pause then
+    resume to the end, resume of a closed session refused), `xhr-part-sender.test.ts` 4, `retry.test.ts` 3
+    (the abortable wait, which failures are retried); coverage 97.7% of lines. The admin's unit
+    tests (`services/`, `components/upload/`, 144) and its upload browser tests (Desktop Chromium, 20) pass
+    on the package.
   - **Done when:** a large ZIP uploads with visible progress, survives a dropped connection, and no file
     byte goes through the website or API server.
   - **Tests:** unit — client checks for type and size against the settings. Playwright — upload the small
@@ -199,3 +217,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-06 | P2-AD-02: note on P6-FE-03 (the admin panel's own upload client instead of Uppy, AD-0009). |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; added P6-FE-09 (developer status and re-upload page). |
+| 2026-12-16 | P6-FE-03 partly built: the shared `@zappyo/upload-client` package (moved out of the admin panel, with parallel parts) and its unit tests; the admin panel switched to it. |

@@ -271,8 +271,8 @@ cover the whole tab. Read only, the list shows as plain rows with no grips or bu
 
 ## 11. Upload UI
 
-Two upload widgets, both in `components/upload`, on our own upload client (`services/upload-client.ts`
-and, for a folder, `services/folder-upload-client.ts`,
+Two upload widgets, both in `components/upload`, on our own upload client (the shared
+`@zappyo/upload-client` through `services/upload-client.ts` and, for a folder, `services/folder-upload-client.ts`,
 [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)).
 
 | Widget | Used for | Shows |

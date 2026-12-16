@@ -171,9 +171,10 @@ apps/admin/
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
 │   ├── api-error.ts                ApiError class with code, message, details, requestId
-│   ├── upload-client.ts            Sends one file to storage through an upload session (AD-0009);
-│   │                               pause, resume and a dropped connection (P2-AD-16)
-│   ├── folder-upload-client.ts     Sends a game's folder file by file through a folder session (P2-AD-16)
+│   ├── upload-client.ts            The admin API's upload session calls for `@zappyo/upload-client`
+│   │                               (AD-0009, decision 0028): `uploadFile` and `resumeFile` of one file
+│   ├── folder-upload-client.ts     Sends a game's folder file by file through a folder session (P2-AD-16),
+│   │                               with the package's retry loop
 │   ├── query-client.ts             Server-state cache setup
 │   └── session.server.ts           Server-only: the admin session from the API (once per request) and
 │                                   requireAdminSession(), the panel guard

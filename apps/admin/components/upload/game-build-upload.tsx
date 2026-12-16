@@ -28,7 +28,7 @@ import {
   UploadFailedError,
   UploadPausedError,
   type UploadProgress,
-} from '@/services/upload-client';
+} from '@zappyo/upload-client';
 
 import { folderOf, folderRefusal, rulesText, zipRefusal } from './build-upload-rules';
 import {

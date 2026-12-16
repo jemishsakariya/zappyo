@@ -5,7 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-12-06 |
 | **Decided by** | Team (P2-AD-02) |
-| **Affects** | `apps/admin/services/upload-client.ts`, `apps/admin/components/upload`, [AD-0005](./AD-0005-uploads-go-from-browser-to-storage.md), [../../tech-stack.md](../../tech-stack.md) |
+| **Affects** | `packages/upload-client` (since 2026-12-16), `apps/admin/services/upload-client.ts`, `apps/admin/components/upload`, [AD-0005](./AD-0005-uploads-go-from-browser-to-storage.md), [../../tech-stack.md](../../tech-stack.md) |
 
 ## Context
 
@@ -85,6 +85,16 @@ the parts the session already holds, and folder uploads file by file.
   shares the retry and re-signing loop (`sendWithRetries`) with the ZIP path.
 - Parts and files still go one after another. Against local storage a 20 MB ZIP takes about a second;
   sending several at once can come later if real builds are slow.
+
+**Update 2026-12-16 (decision 0028 section 8).** The transport-free core moved into a workspace package,
+`@zappyo/upload-client`, so the public submission form uses the same code: part slicing, progress,
+retries and re-signing (`sendWithRetries`), pause, resume, cancel and `sendPartWithXhr`. The package knows
+no API: `uploadFile` and `resumeFile` take the calls as an object (`signParts`, `completeSession`,
+`abortSession`, `maxPartsPerSigning`, `isConnectionError`, plus `openSession` or `readSession`). The admin
+panel's `services/upload-client.ts` is now its adapter over the admin API client, with the same
+`uploadFile` and `resumeFile` as before; the folder client stays in the admin panel and uses the package's
+retry loop. The package also gained `concurrentParts` (default 1, so the admin panel still sends one part
+after another): several parts in flight at once, the first failure stopping the others.
 
 ## When to revisit
 
