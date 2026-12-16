@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SETTINGS_DEFAULTS, SeoSettingsSchema } from '../settings/settings.schemas.js';
 import { fillTitleTemplate, TitleTemplateSchema } from './seo-templates.js';
-import { SaveSeoMetadataBodySchema } from './seo.schemas.js';
+import { SaveAdminSeoSettingsBodySchema, SaveSeoMetadataBodySchema } from './seo.schemas.js';
 
 const VALUES = { title: 'Racing', siteName: 'Zappyo', tagline: 'Free games' };
 
@@ -45,6 +45,25 @@ describe('the seo settings group', () => {
     expect(invalid({ trustedLinkHosts: ['example.com', 'example.com'] })).toBe(false);
     expect(invalid({ robotsDisallowedPaths: ['no-slash'] })).toBe(false);
     expect(invalid({ robotsDisallowedPaths: ['/old/', '/*.json$'] })).toBe(true);
+  });
+});
+
+describe('the seo settings as the admin panel saves them', () => {
+  const { defaultSocialImageKey: _key, ...rest } = SETTINGS_DEFAULTS.seo;
+  const values = { ...rest, defaultSocialImageMediaId: null };
+
+  it('takes the default social image as a media id, never a storage key', () => {
+    expect(SaveAdminSeoSettingsBodySchema.safeParse({ values, updatedAt: null }).success).toBe(
+      true,
+    );
+    const withKey = { ...values, defaultSocialImageKey: 'media/2026/12/x/w1200.webp' };
+    expect(
+      SaveAdminSeoSettingsBodySchema.safeParse({ values: withKey, updatedAt: null }).success,
+    ).toBe(false);
+    const notAnId = { ...values, defaultSocialImageMediaId: 'media/x' };
+    expect(
+      SaveAdminSeoSettingsBodySchema.safeParse({ values: notAnId, updatedAt: null }).success,
+    ).toBe(false);
   });
 });
 

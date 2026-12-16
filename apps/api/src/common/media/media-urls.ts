@@ -51,6 +51,24 @@ export function mainUrlOf(variants: readonly MediaVariant[]): string | null {
   return widest?.url ?? null;
 }
 
+/**
+ * The storage key of the variant `mainUrlOf` shows (the widest WebP), or `null` before processing. Only for
+ * settings that keep a key (decision 0004); responses carry URLs.
+ */
+export function mainKeyOf(asset: Pick<MediaAssetUrlFields, 'variants'>): string | null {
+  const parsed = MediaVariantRecordsSchema.safeParse(asset.variants);
+  if (!parsed.success) {
+    return null;
+  }
+  let widest: { width: number; key: string } | null = null;
+  for (const variant of parsed.data) {
+    if (variant.format === 'webp' && (widest === null || variant.width > widest.width)) {
+      widest = variant;
+    }
+  }
+  return widest?.key ?? null;
+}
+
 /** An image's main URL for the public, or `null` when there is none or it is not processed yet. */
 export function readyImageUrlOf(
   image: { status: string; variants: unknown } | null,

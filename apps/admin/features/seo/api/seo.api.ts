@@ -1,6 +1,9 @@
 import {
   AdminSeoMetadataSchema,
+  AdminSeoSettingsSchema,
   type AdminSeoMetadata,
+  type AdminSeoSettings,
+  type SaveAdminSeoSettingsBody,
   type SaveSeoMetadataBody,
   type SeoMetadataTarget,
 } from '@zappyo/validation';
@@ -10,7 +13,7 @@ import { apiClient } from '@/services/api-client';
 /*
  * Plain calls to the SEO routes (kyp/backend/api-design.md, seo). No React here: the hooks that cache them
  * are in seo.queries.ts. An item's SEO fields need `seo.manage` or the item's own edit permission
- * (decision 0025 point 2); the API checks it.
+ * (decision 0025 point 2); the API checks it. The settings need `seo.manage`.
  */
 
 function metadataPath(target: SeoMetadataTarget, entityId: string): string {
@@ -38,4 +41,19 @@ export function saveSeoMetadata(
   body: SaveSeoMetadataBody,
 ): Promise<AdminSeoMetadata> {
   return apiClient.send('PUT', metadataPath(target, entityId), AdminSeoMetadataSchema, { body });
+}
+
+/**
+ * `GET /seo/settings`: the `seo` group, with the default social image as a media asset (decision 0026) and
+ * the site name and tagline the title templates fill.
+ */
+export function getSeoSettings(signal?: AbortSignal): Promise<AdminSeoSettings> {
+  return apiClient.get('/seo/settings', AdminSeoSettingsSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/** `PUT /seo/settings`: the whole group, from the `updatedAt` the form loaded (`409 STALE_UPDATE`). */
+export function saveSeoSettings(body: SaveAdminSeoSettingsBody): Promise<AdminSeoSettings> {
+  return apiClient.send('PUT', '/seo/settings', AdminSeoSettingsSchema, { body });
 }

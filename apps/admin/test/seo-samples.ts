@@ -1,4 +1,9 @@
-import type { AdminSeoMetadata, PublicSeo } from '@zappyo/validation';
+import {
+  SETTINGS_DEFAULTS,
+  type AdminSeoMetadata,
+  type AdminSeoSettings,
+  type PublicSeo,
+} from '@zappyo/validation';
 
 /** Sample SEO fields for the SEO tests (P4-AD-01). */
 
@@ -37,6 +42,18 @@ export function sampleSeoMetadata(overrides: Partial<AdminSeoMetadata> = {}): Ad
     defaults: samplePublicSeo(),
     warnings: [],
     updatedAt: null,
+    ...overrides,
+  };
+}
+
+/** The `seo` settings group as the admin panel reads it: the defaults, saved once (P4-AD-03). */
+export function sampleSeoSettings(overrides: Partial<AdminSeoSettings> = {}): AdminSeoSettings {
+  const { defaultSocialImageKey: _key, ...values } = SETTINGS_DEFAULTS.seo;
+  return {
+    values: { ...values, defaultSocialImageMediaId: null },
+    defaultSocialImage: null,
+    site: { siteName: 'Zappyo', tagline: 'Free games in your browser' },
+    updatedAt: '2026-12-10T10:00:00.000Z',
     ...overrides,
   };
 }

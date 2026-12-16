@@ -8,13 +8,14 @@ import { randomBytes } from 'node:crypto';
 
 import { sql } from '@zappyo/database';
 import {
+  AdminSeoSettingsSchema,
   dataOf,
   RobotsRulesSchema,
   SITEMAP_PAGE_SIZE,
   SitemapIndexSchema,
   SitemapPageSchema,
-  SUPER_ADMIN_ROLE_KEY,
   SettingsGroupSchema,
+  SUPER_ADMIN_ROLE_KEY,
   type SitemapType,
 } from '@zappyo/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -31,6 +32,7 @@ const redis = useTestRedis();
 const STORAGE_ENV = inject('storageEnv');
 const IndexBody = dataOf(SitemapIndexSchema);
 const RobotsBody = dataOf(RobotsRulesSchema);
+const SeoSettingsBody = dataOf(AdminSeoSettingsSchema);
 const SettingsBody = dataOf(SettingsGroupSchema);
 
 let testApp: TestApp;
@@ -184,7 +186,9 @@ describe('the other types', () => {
     const tag = await database.client.tag.create({
       data: { slug: `t-${unique()}`, name: 'Few', gamesCount: 2n },
     });
-    const current = SettingsBody.parse(ok(await send('GET', '/v1/admin/seo/settings')).json()).data;
+    const current = SeoSettingsBody.parse(
+      ok(await send('GET', '/v1/admin/seo/settings')).json(),
+    ).data;
     ok(
       await send('PUT', '/v1/admin/seo/settings', {
         updatedAt: current.updatedAt,
@@ -192,7 +196,9 @@ describe('the other types', () => {
       }),
     );
     expect(await pathsOf('tags')).not.toContain(`/tag/${tag.slug}`);
-    const saved = SettingsBody.parse(ok(await send('GET', '/v1/admin/seo/settings')).json()).data;
+    const saved = SeoSettingsBody.parse(
+      ok(await send('GET', '/v1/admin/seo/settings')).json(),
+    ).data;
     ok(
       await send('PUT', '/v1/admin/seo/settings', {
         updatedAt: saved.updatedAt,
@@ -307,7 +313,9 @@ describe('GET /v1/seo/robots', () => {
     expect(before.disallow).toEqual(expect.arrayContaining(['/account', '/admin/', '/api/']));
     expect(before.disallow).not.toContain('/search');
 
-    const current = SettingsBody.parse(ok(await send('GET', '/v1/admin/seo/settings')).json()).data;
+    const current = SeoSettingsBody.parse(
+      ok(await send('GET', '/v1/admin/seo/settings')).json(),
+    ).data;
     ok(
       await send('PUT', '/v1/admin/seo/settings', {
         updatedAt: current.updatedAt,

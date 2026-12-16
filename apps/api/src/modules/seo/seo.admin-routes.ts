@@ -2,17 +2,18 @@
  * SEO routes for the admin panel, `/v1/admin/seo…` (kyp/backend/api-design.md, SEO). HTTP only: the rules
  * are in the service.
  *
- * - The settings need `seo.manage`.
+ * - The settings need `seo.manage`. They carry the default social image as a media id, never its storage
+ *   key (decision 0026).
  * - An item's SEO fields need `seo.manage` or the item's own edit permission (decision 0025 point 2), so the
  *   route only asks for a session and the service checks the rest.
  */
 import {
   AdminSeoMetadataSchema,
+  AdminSeoSettingsSchema,
   dataOf,
+  SaveAdminSeoSettingsBodySchema,
   SaveSeoMetadataBodySchema,
-  SaveSettingsBodySchema,
   SeoMetadataParamsSchema,
-  SettingsGroupSchema,
 } from '@zappyo/validation';
 
 import { requireAdminSession } from '../../common/auth/permission-guard.js';
@@ -28,7 +29,7 @@ export function registerSeoAdminRoutes(app: ZappyoApp, { service }: { service: S
     schema: {
       summary: 'The SEO settings: title templates, defaults, canonical origin, indexing rules',
       tags: TAGS,
-      response: { 200: dataOf(SettingsGroupSchema) },
+      response: { 200: dataOf(AdminSeoSettingsSchema) },
     },
     handler: async () => ({ data: await service.getSettings() }),
   });
@@ -38,8 +39,8 @@ export function registerSeoAdminRoutes(app: ZappyoApp, { service }: { service: S
     schema: {
       summary: 'Save the SEO settings',
       tags: TAGS,
-      body: SaveSettingsBodySchema,
-      response: { 200: dataOf(SettingsGroupSchema) },
+      body: SaveAdminSeoSettingsBodySchema,
+      response: { 200: dataOf(AdminSeoSettingsSchema) },
     },
     handler: async (request) => ({
       data: await service.saveSettings(

@@ -1,4 +1,10 @@
-import type { AdminSeoMetadata, SaveSeoMetadataBody, SeoMetadataTarget } from '@zappyo/validation';
+import type {
+  AdminSeoMetadata,
+  AdminSeoSettings,
+  SaveAdminSeoSettingsBody,
+  SaveSeoMetadataBody,
+  SeoMetadataTarget,
+} from '@zappyo/validation';
 import {
   useMutation,
   useQuery,
@@ -8,13 +14,15 @@ import {
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { getSeoMetadata, saveSeoMetadata } from './seo.api';
+import { getSeoMetadata, getSeoSettings, saveSeoMetadata, saveSeoSettings } from './seo.api';
 
 /** Cache keys of the SEO screens and cards (kyp/adminpanel/conventions.md section 1). */
 export const seoKeys = {
   all: ['seo'] as const,
+  allMetadata: () => [...seoKeys.all, 'metadata'] as const,
   metadata: (target: SeoMetadataTarget, entityId: string) =>
-    [...seoKeys.all, 'metadata', target, entityId] as const,
+    [...seoKeys.allMetadata(), target, entityId] as const,
+  settings: () => [...seoKeys.all, 'settings'] as const,
 };
 
 /** One page's SEO fields, for the SEO card; not read when `enabled` is false (the API would refuse). */
@@ -63,6 +71,47 @@ export function useSaveSeoMetadata(): UseMutationResult<AdminSeoMetadata, Error,
     mutationFn: ({ target, entityId, body }) => saveSeoMetadata(target, entityId, body),
     onSuccess: (saved) => {
       queryClient.setQueryData(seoKeys.metadata(saved.entityType, saved.entityId), saved);
+    },
+  });
+}
+
+/** The `seo` settings group (P4-AD-03). */
+export function useSeoSettings(): UseQueryResult<AdminSeoSettings> {
+  return useQuery({
+    queryKey: seoKeys.settings(),
+    queryFn: ({ signal }) => getSeoSettings(signal),
+  });
+}
+
+/** Reads the SEO settings again, past the cache: after a stale save. */
+export function useFetchLatestSeoSettings(): () => Promise<AdminSeoSettings> {
+  const queryClient = useQueryClient();
+  return useCallback(
+    () =>
+      queryClient.fetchQuery({
+        queryKey: seoKeys.settings(),
+        queryFn: ({ signal }) => getSeoSettings(signal),
+        staleTime: 0,
+      }),
+    [queryClient],
+  );
+}
+
+/**
+ * Saves the SEO settings; the answer becomes the cached group. Every page's SEO fields are read again, as
+ * their defaults and previews follow the title templates and the default description.
+ */
+export function useSaveSeoSettings(): UseMutationResult<
+  AdminSeoSettings,
+  Error,
+  SaveAdminSeoSettingsBody
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => saveSeoSettings(body),
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(seoKeys.settings(), saved);
+      await queryClient.invalidateQueries({ queryKey: seoKeys.allMetadata() });
     },
   });
 }

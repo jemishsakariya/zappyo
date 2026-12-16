@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 
 import {
   AdminSeoMetadataSchema,
+  AdminSeoSettingsSchema,
   dataOf,
   ErrorBodySchema,
   PublicCategorySchema,
@@ -15,8 +16,6 @@ import {
   PublicGameSchema,
   PublicSeoSettingsSchema,
   PublicTagPageSchema,
-  SeoSettingsSchema,
-  SettingsGroupSchema,
   SUPER_ADMIN_ROLE_KEY,
   type AdminSeoMetadata,
 } from '@zappyo/validation';
@@ -32,7 +31,7 @@ const database = useTestDatabase();
 const redis = useTestRedis();
 const STORAGE_ENV = inject('storageEnv');
 const MetadataBody = dataOf(AdminSeoMetadataSchema);
-const SettingsBody = dataOf(SettingsGroupSchema);
+const SettingsBody = dataOf(AdminSeoSettingsSchema);
 
 let testApp: TestApp;
 let admin: SignedInAdmin;
@@ -161,10 +160,7 @@ describe('SEO settings', () => {
           values: {
             ...current.values,
             googleSiteVerification: 'google-code-123',
-            titleTemplates: {
-              ...SeoSettingsSchema.parse(current.values).titleTemplates,
-              list: '{title} — {siteName}',
-            },
+            titleTemplates: { ...current.values.titleTemplates, list: '{title} — {siteName}' },
           },
           updatedAt: current.updatedAt,
         },
@@ -194,6 +190,52 @@ describe('SEO settings', () => {
       seoManager,
     );
     expect(invalid.statusCode).toBe(400);
+  });
+
+  it('takes the default social image by media id, keeps its key and never sends the key back', async () => {
+    const image = await imageAsset();
+    const current = SettingsBody.parse(ok(await send('GET', '/v1/admin/seo/settings')).json()).data;
+    expect(current.site.siteName).toBe('Zappyo');
+
+    const response = ok(
+      await send('PUT', '/v1/admin/seo/settings', {
+        values: { ...current.values, defaultSocialImageMediaId: image.id },
+        updatedAt: current.updatedAt,
+      }),
+    );
+    const saved = SettingsBody.parse(response.json()).data;
+    expect(saved.values.defaultSocialImageMediaId).toBe(image.id);
+    expect(saved.defaultSocialImage).toMatchObject({ id: image.id, width: 1200 });
+    expect(response.json()).not.toHaveProperty('data.values.defaultSocialImageKey');
+
+    const stored = await database.client.siteSetting.findUniqueOrThrow({
+      where: { groupKey: 'seo' },
+    });
+    expect(stored.value).toMatchObject({
+      defaultSocialImageKey: `${image.storagePrefix}w1200.webp`,
+    });
+    const publicSettings = dataOf(PublicSeoSettingsSchema).parse(
+      ok(await getPublic('/v1/seo/settings')).json(),
+    ).data;
+    expect(publicSettings.defaultSocialImageUrl).toMatch(/w1200\.webp$/);
+
+    const unprocessed = await database.client.mediaAsset.update({
+      where: { id: (await imageAsset()).id },
+      data: { status: 'PROCESSING', variants: [] },
+    });
+    const refused = await send('PUT', '/v1/admin/seo/settings', {
+      values: { ...saved.values, defaultSocialImageMediaId: unprocessed.id },
+      updatedAt: saved.updatedAt,
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toContain('values.defaultSocialImageMediaId');
+
+    ok(
+      await send('PUT', '/v1/admin/seo/settings', {
+        values: { ...saved.values, defaultSocialImageMediaId: null },
+        updatedAt: saved.updatedAt,
+      }),
+    );
   });
 });
 

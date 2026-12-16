@@ -6,6 +6,7 @@ import {
   Image,
   LayoutList,
   Library,
+  SearchCheck,
   Settings,
   ShieldCheck,
   Tags,
@@ -101,6 +102,18 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: LayoutList,
         permission: 'homepage.manage',
         description: 'Choose, order and show or hide the sections of the homepage.',
+      },
+    ],
+  },
+  {
+    title: 'SEO',
+    items: [
+      {
+        label: 'SEO settings',
+        href: routes.seoSettings(),
+        icon: SearchCheck,
+        permission: 'seo.manage',
+        description: 'Title templates, the default description and image, and verification codes.',
       },
     ],
   },

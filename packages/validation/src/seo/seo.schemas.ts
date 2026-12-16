@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { IdSchema } from '../common/ids.js';
 import { MediaAssetSummarySchema } from '../media/media.schemas.js';
+import { SeoSettingsSchema } from '../settings/settings.schemas.js';
 
 /** The structured-data types an admin may turn off for one item (kyp/frontend/seo.md section 7). */
 export const STRUCTURED_DATA_TYPES = [
@@ -163,6 +164,33 @@ export const AdminSeoMetadataSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
 });
 
+/**
+ * The `seo` settings group as the admin panel edits it (`/v1/admin/seo/settings`, decision 0026): the
+ * default social image is chosen by its media id; the API keeps the storage key and never sends it.
+ */
+export const AdminSeoSettingsValuesSchema = SeoSettingsSchema.omit({
+  defaultSocialImageKey: true,
+}).extend({
+  defaultSocialImageMediaId: IdSchema.nullable(),
+});
+
+/** `GET /v1/admin/seo/settings` and the answer of its `PUT`. */
+export const AdminSeoSettingsSchema = z.object({
+  values: AdminSeoSettingsValuesSchema,
+  /** The default social image, to show in the form; `null` when none is set. */
+  defaultSocialImage: MediaAssetSummarySchema.nullable(),
+  /** The site name and tagline the title templates fill, for the form's examples. */
+  site: z.object({ siteName: z.string(), tagline: z.string() }),
+  /** When the group was last saved; `null` while it never was. */
+  updatedAt: z.iso.datetime().nullable(),
+});
+
+/** `PUT /v1/admin/seo/settings`: the whole group, from the `updatedAt` the form loaded. */
+export const SaveAdminSeoSettingsBodySchema = z.strictObject({
+  values: AdminSeoSettingsValuesSchema,
+  updatedAt: z.iso.datetime().nullable(),
+});
+
 export type StructuredDataType = z.infer<typeof StructuredDataTypeSchema>;
 export type StructuredDataSettings = z.infer<typeof StructuredDataSettingsSchema>;
 export type StaticSeoRouteKey = z.infer<typeof StaticSeoRouteKeySchema>;
@@ -171,3 +199,6 @@ export type PublicSeoSettings = z.infer<typeof PublicSeoSettingsSchema>;
 export type SaveSeoMetadataBody = z.infer<typeof SaveSeoMetadataBodySchema>;
 export type SeoWarning = z.infer<typeof SeoWarningSchema>;
 export type AdminSeoMetadata = z.infer<typeof AdminSeoMetadataSchema>;
+export type AdminSeoSettingsValues = z.infer<typeof AdminSeoSettingsValuesSchema>;
+export type AdminSeoSettings = z.infer<typeof AdminSeoSettingsSchema>;
+export type SaveAdminSeoSettingsBody = z.infer<typeof SaveAdminSeoSettingsBodySchema>;

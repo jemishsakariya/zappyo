@@ -1,5 +1,9 @@
-/** SEO: the SEO fields card and its search preview (P4-AD-01), the list marker of noindex items (P4-AD-02). */
+/**
+ * SEO: the SEO fields card and its search preview (P4-AD-01), the list marker of noindex items (P4-AD-02),
+ * the SEO settings screen (P4-AD-03).
+ */
 export { NoindexMarker } from './components/noindex-marker';
 export { SearchPreview } from './components/search-preview';
 export { SeoFieldsCard } from './components/seo-fields-card';
+export { SeoSettingsScreen } from './components/seo-settings-screen';
 export { seoKeys, useSeoMetadata } from './api/seo.queries';

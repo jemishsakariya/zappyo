@@ -12,6 +12,8 @@
  * - A save sends the `updatedAt` of the overrides it loaded (`null` while none exist); someone else's save
  *   in between is refused with `STALE_UPDATE`.
  * - Every save is audit-logged and refreshes the website pages that show the values.
+ * - The settings group keeps the default social image as a storage key (decision 0004); the admin panel
+ *   reads and sends a media id instead, and never sees the key (decision 0026).
  */
 import {
   isUniqueConstraintError,
@@ -21,10 +23,12 @@ import {
 } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 import {
+  SeoSettingsSchema,
   StructuredDataSettingsSchema,
   type AdminSeoMetadata,
+  type AdminSeoSettings,
+  type SaveAdminSeoSettingsBody,
   type SaveSeoMetadataBody,
-  type SaveSettingsBody,
   type SeoMetadataTarget,
   type SettingsGroup,
   type ValidationIssue,
@@ -41,7 +45,7 @@ import {
   ValidationError,
 } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
-import { toMediaAssetSummary } from '../../common/media/media-urls.js';
+import { mainKeyOf, toMediaAssetSummary } from '../../common/media/media-urls.js';
 import type { SettingsService } from '../settings/index.js';
 import { tagsForSeoSave } from './seo.cache-tags.js';
 import {
@@ -74,12 +78,12 @@ export interface SeoService {
     body: SaveSeoMetadataBody,
     context: RequestContext,
   ): Promise<AdminSeoMetadata>;
-  getSettings(): Promise<SettingsGroup>;
+  getSettings(): Promise<AdminSeoSettings>;
   saveSettings(
     actor: AdminSessionContext,
-    body: SaveSettingsBody,
+    body: SaveAdminSeoSettingsBody,
     context: RequestContext,
-  ): Promise<SettingsGroup>;
+  ): Promise<AdminSeoSettings>;
 }
 
 export interface SeoServiceDependencies {
@@ -209,6 +213,41 @@ export function createSeoService({
     };
   }
 
+  /** The group with its media key turned into the image it belongs to. */
+  async function presentSettings(group: SettingsGroup): Promise<AdminSeoSettings> {
+    const { defaultSocialImageKey, ...values } = SeoSettingsSchema.parse(group.values);
+    const [image, site] = await Promise.all([
+      defaultSocialImageKey === null
+        ? null
+        : repository.findImageByKey(database, defaultSocialImageKey),
+      resolver.site(),
+    ]);
+    return {
+      values: { ...values, defaultSocialImageMediaId: image?.id ?? null },
+      defaultSocialImage: image === null ? null : toMediaAssetSummary(image, publicUrls),
+      site: { siteName: site.siteName, tagline: site.tagline },
+      updatedAt: group.updatedAt,
+    };
+  }
+
+  /** The key to keep for the chosen image: its widest WebP variant. An image not processed yet is refused. */
+  async function socialImageKeyOf(mediaAssetId: string | null): Promise<string | null> {
+    if (mediaAssetId === null) {
+      return null;
+    }
+    const image = await repository.findImage(database, mediaAssetId);
+    const key = image === null || image.status !== 'READY' ? null : mainKeyOf(image);
+    if (key === null) {
+      throw invalidBody([
+        {
+          path: 'values.defaultSocialImageMediaId',
+          message: 'Choose a processed image from the media library.',
+        },
+      ]);
+    }
+    return key;
+  }
+
   async function read(
     target: SeoMetadataTarget,
     entityId: string,
@@ -329,11 +368,19 @@ export function createSeoService({
     },
 
     async getSettings() {
-      return settings.getGroup('seo');
+      return presentSettings(await settings.getGroup('seo'));
     },
 
     async saveSettings(actor, body, context) {
-      return settings.saveGroup(actor, 'seo', body, context);
+      const { defaultSocialImageMediaId, ...values } = body.values;
+      const defaultSocialImageKey = await socialImageKeyOf(defaultSocialImageMediaId);
+      const saved = await settings.saveGroup(
+        actor,
+        'seo',
+        { values: { ...values, defaultSocialImageKey }, updatedAt: body.updatedAt },
+        context,
+      );
+      return presentSettings(saved);
     },
   };
 }

@@ -60,6 +60,8 @@ export const routes = {
   collection: (collectionId: string): string => `/collections/${encodeURIComponent(collectionId)}`,
   /** The homepage sections (kyp/adminpanel/screens.md, `/homepage`). */
   homepage: (): string => '/homepage',
+  /** The site-wide SEO values (kyp/adminpanel/screens.md, `/seo/settings`). */
+  seoSettings: (): string => '/seo/settings',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

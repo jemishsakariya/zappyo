@@ -87,6 +87,8 @@ export interface SeoRepository {
   ): Promise<SeoOverrideRow | null>;
   /** A media asset that may be used as an image: not deleted. */
   findImage(client: Database, mediaAssetId: string): Promise<SeoMediaRow | null>;
+  /** The image a stored media key belongs to (`media/…/{assetId}/w1200.webp` lives under its prefix). */
+  findImageByKey(client: Database, key: string): Promise<SeoMediaRow | null>;
 }
 
 export function createSeoRepository(): SeoRepository {
@@ -121,6 +123,14 @@ export function createSeoRepository(): SeoRepository {
 
     async findImage(client, mediaAssetId) {
       return findImageRow(client, mediaAssetId);
+    },
+
+    async findImageByKey(client, key) {
+      const storagePrefix = key.slice(0, key.lastIndexOf('/') + 1);
+      return client.mediaAsset.findFirst({
+        where: { storagePrefix, deletedAt: null, kind: 'IMAGE' },
+        select: MEDIA_SELECT,
+      });
     },
   };
 }

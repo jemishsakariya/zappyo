@@ -175,7 +175,7 @@ export const SiteOriginSchema = z
   .regex(/^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$/, 'Use an address such as https://zappyo.games.');
 
 /** A search engine's site verification value (the `content` of its meta tag). */
-const SiteVerificationSchema = z
+export const SiteVerificationSchema = z
   .string()
   .trim()
   .max(100)
