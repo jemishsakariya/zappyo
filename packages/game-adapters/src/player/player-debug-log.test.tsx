@@ -168,6 +168,9 @@ describe('the log lines', () => {
       'Waiting for the device to be turned → rotate',
     );
     expect(describePlayerEvent({ type: 'rotated' }, SNAPSHOT)).toBe('Device turned → playing');
+    expect(describePlayerEvent({ type: 'pre-game-ad' }, { ...SNAPSHOT, state: 'advert' })).toBe(
+      'Pre-game ad → advert',
+    );
     expect(describePlayerEvent({ type: 'timeout', seconds: 60 }, SNAPSHOT)).toBe(
       'Not ready after 60 s → playing',
     );

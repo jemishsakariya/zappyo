@@ -10,6 +10,7 @@
 import type { ProgressData, ZappyoMessage } from '@zappyo/game-sdk';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import type { AdBreakHost } from '../ads/ad-break-host.js';
 import { detectEnvironment, type BrowserEnvironment } from '../checks/environment.js';
 import type { FrameHosting } from '../frame/frame-builder.js';
 import type { HostDropReason } from '../messaging/host-messenger.js';
@@ -44,6 +45,8 @@ export interface GamePlayerEvents {
   readonly onProgressSave?: (data: ProgressData) => Promise<boolean>;
   /** The game's saved progress; without it loads answer `null`. */
   readonly onProgressLoad?: () => Promise<ProgressData | null>;
+  /** Decides and runs ad breaks (`createAdBreakHost`); without it no in-game ad runs. */
+  readonly adBreaks?: AdBreakHost;
 }
 
 export interface UseGamePlayerOptions extends GamePlayerEvents {
@@ -110,6 +113,7 @@ export function routePlayerEvent(
     case 'unsupported':
     case 'rotate-needed':
     case 'rotated':
+    case 'pre-game-ad':
       break;
   }
   events.onEvent?.(event, snapshot);
@@ -151,6 +155,7 @@ export function useGamePlayer(options: UseGamePlayerOptions): GamePlayerHandle {
       // Only when the page has them: without a handler the controller refuses the request at once.
       ...(options.onProgressSave === undefined ? {} : { onProgressSave: options.onProgressSave }),
       ...(options.onProgressLoad === undefined ? {} : { onProgressLoad: options.onProgressLoad }),
+      ...(options.adBreaks === undefined ? {} : { adBreaks: options.adBreaks }),
     });
   });
 

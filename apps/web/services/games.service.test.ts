@@ -15,6 +15,7 @@ const GAME = {
   slug: 'car-racing',
   seo: null,
   faqs: [],
+  isAdsEnabled: true,
   title: 'Car Racing',
   shortDescription: 'Race cars.',
   iconUrl: null,

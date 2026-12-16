@@ -21,6 +21,8 @@ const DIAGRAM: ReadonlyArray<[PlayerState, PlayerState]> = [
   ['checking', 'rotate'],
   ['rotate', 'checking'],
   ['checking', 'loading'],
+  ['checking', 'advert'],
+  ['advert', 'loading'],
   ['loading', 'playing'],
   ['loading', 'timeout'],
   ['loading', 'error'],
@@ -34,6 +36,8 @@ const DIAGRAM: ReadonlyArray<[PlayerState, PlayerState]> = [
 const INPUTS: readonly PlayerInput[] = [
   { type: 'PLAY' },
   { type: 'CHECKS_PASSED' },
+  { type: 'PRE_GAME_AD' },
+  { type: 'AD_FINISHED' },
   { type: 'CHECKS_FAILED', reason: 'needs-keyboard' },
   { type: 'ROTATE_NEEDED' },
   { type: 'ROTATED' },
@@ -62,6 +66,7 @@ const PATHS: Record<Exclude<PlayerState, 'timeout'>, PlayerInput[]> = {
   checking: [{ type: 'PLAY' }],
   unsupported: [{ type: 'PLAY' }, { type: 'CHECKS_FAILED', reason: 'no-webgl' }],
   rotate: [{ type: 'PLAY' }, { type: 'ROTATE_NEEDED' }],
+  advert: [{ type: 'PLAY' }, { type: 'PRE_GAME_AD' }],
   loading: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }],
   playing: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }, { type: 'READY' }],
   error: [{ type: 'PLAY' }, { type: 'CHECKS_PASSED' }, { type: 'FAILED', reason: 'frame-failed' }],
@@ -166,6 +171,48 @@ describe('createPlayerMachine', () => {
       { type: 'error', reason: 'game-error', during: 'playing' },
       { type: 'load-start', loadCount: 3, cause: 'retry' },
     ]);
+  });
+
+  describe('the pre-game ad (advert)', () => {
+    it('sits between the checks and loading, and starts no loading timer', () => {
+      const { machine, events, liveTimers } = reach('checking');
+      machine.send({ type: 'PRE_GAME_AD' });
+      expect(events).toEqual([{ type: 'pre-game-ad' }]);
+      expect(machine.getSnapshot()).toEqual({
+        state: 'advert',
+        loadCount: 0,
+        retriesLeft: DEFAULT_MAX_RETRIES,
+        reason: null,
+      });
+      expect(liveTimers()).toBe(0);
+    });
+
+    it('always goes on to loading, as a load started by Play, with the full loading timer', () => {
+      const { machine, events, advance } = reach('advert');
+      machine.send({ type: 'AD_FINISHED' });
+      expect(events).toEqual([{ type: 'load-start', loadCount: 1, cause: 'play' }]);
+      expect(machine.getSnapshot()).toMatchObject({ state: 'loading', loadCount: 1 });
+      advance(TIMEOUT_SECONDS * 1000 - 1);
+      expect(stateAfter(machine)).toBe('loading');
+      advance(1);
+      expect(stateAfter(machine)).toBe('timeout');
+    });
+
+    it('can only be left by AD_FINISHED: no other input moves it', () => {
+      const { machine, events } = reach('advert');
+      for (const input of INPUTS.filter(({ type }) => type !== 'AD_FINISHED')) {
+        machine.send(input);
+      }
+      expect(stateAfter(machine)).toBe('advert');
+      expect(events).toEqual([]);
+    });
+
+    it('ignores AD_FINISHED outside the advert state', () => {
+      const { machine, events } = reach('checking');
+      machine.send({ type: 'AD_FINISHED' });
+      expect(stateAfter(machine)).toBe('checking');
+      expect(events).toEqual([]);
+    });
   });
 
   it('reports the failed check, and keeps it as the reason', () => {

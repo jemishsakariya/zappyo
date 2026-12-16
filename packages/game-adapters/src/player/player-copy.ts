@@ -104,6 +104,12 @@ export const PROBLEM_COPY: StageCopy = {
   help: 'This game is not set up correctly. Please report the problem.',
 };
 
+/** The pre-game ad (`advert`, P5-FE-10): the page draws the ad over this screen. */
+export const ADVERT_COPY: StageCopy = {
+  title: 'Advertisement',
+  help: 'Your game starts after this short ad.',
+};
+
 /** The rotate prompt: the checks' `rotate`, or a refused orientation lock in fullscreen (section 8). */
 export function rotateCopy(orientation: 'LANDSCAPE' | 'PORTRAIT'): StageCopy {
   return {

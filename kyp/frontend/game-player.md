@@ -79,6 +79,8 @@ stateDiagram-v2
     checking --> rotate: wrong orientation
     rotate --> checking: device rotated
     checking --> loading: checks pass
+    checking --> advert: checks pass and a pre-game ad is allowed
+    advert --> loading: the ad ended, failed or timed out
     loading --> playing: game is ready
     loading --> timeout: no "ready" in time
     loading --> error: frame failed to load
@@ -95,6 +97,7 @@ stateDiagram-v2
 | `checking` | Nothing of its own: drawn like `loading` | Browser, WebGL, device and orientation checks (section 7). They run as Play is pressed, so the state never reaches the screen. |
 | `unsupported` | A clear reason: "This game needs a keyboard, so it is desktop only." / "Your browser does not support WebGL." plus links to other games (the website's, around the player) | No iframe is created. |
 | `rotate` | "Rotate your device" prompt | Waits for the right orientation, then continues. |
+| `advert` | "Advertisement" / "Your game starts after this short ad.", with the ad drawn over it by the page | The pre-game ad (P5-FE-10; ads-and-consent.md section 5). No iframe yet and no loading timer. Whatever the ad comes to (shown, skipped, no fill, error, the guard), the game loads next: `AD_FINISHED` is the only way out. |
 | `loading` | Icon, "Loading {title}…", progress bar | The iframe is created. Progress is real when the game reports it; otherwise the bar is indeterminate. The timeout clock runs. |
 | `playing` | The game fills the stage | Focus moves into the game. A play session is counted. The game is added to recently played. |
 | `timeout` | "This game is taking too long to load." + Retry + "Report a problem" (the report link once Phase 6 wires it, section 12) | The iframe is removed. |
@@ -109,7 +112,8 @@ Rules:
 - Every transition emits one player event, and leaving `playing` emits `session-end` first. The website
   listens to these for analytics and recently played (section 12: `play-click` is `onPlayClick`,
   `load-start` is `onLoadStart`, `ready` is `onReady`, `error` is `onError`, `timeout` is `onTimeout`,
-  `session-end` is `onSessionEnd`); `unsupported`, `rotate-needed` and `rotated` complete the list. The
+  `session-end` is `onSessionEnd`); `unsupported`, `rotate-needed`, `rotated` and `pre-game-ad` complete
+  the list. The load after a pre-game ad is a `load-start` with cause `play`. The
   admin preview listens to show a debug log. `ready` carries the load time and `session-end` the session
   length, both measured by the machine.
 - An `error` has a reason: `frame-failed` (the frame could not load) or `game-error` (the game sent
@@ -521,9 +525,9 @@ per frame load. Details the code fixes:
   the capability, so a game cannot draw unlimited refusals.
 - Between 8 and 7, a request is dropped when its `requestId` is already open (`duplicate-request`) or when
   8 requests are open (`too-many-requests`, `MAX_OPEN_REQUESTS`).
-- The player answers `progress_save` and `progress_load` with the page's handlers (P3-FE-16) and refuses
-  every other request until ads exist (Phase 5): `HostMessenger.refuse(type, requestId)` answers one open
-  request with its `REFUSED_ANSWERS` entry, once.
+- The player answers `progress_save` and `progress_load` with the page's handlers (P3-FE-16) and
+  `ad_request` with the page's ad break host (below); without a handler it refuses the request:
+  `HostMessenger.refuse(type, requestId)` answers one open request with its `REFUSED_ANSWERS` entry, once.
 - A request the game has no capability for is dropped **and** answered at once with a refusal
   (`REFUSED_ANSWERS`): `ad_result` `unavailable` and not rewarded, `progress_saved` `ok: false`,
   `progress_loaded` `null`. Other drops get no answer, so the SDK needs its own time limit on every request.
@@ -537,6 +541,24 @@ per frame load. Details the code fixes:
 - The host posts only with the game's exact origin as the target, never `*`; the messenger refuses to
   start with anything that is not an exact `http(s)` origin. An answer is sent once, only to an open
   request of the same type.
+
+### Ad messages (as built, P5-FE-08)
+
+The player controller answers `ad_request` through the page's `adBreaks` callback, an `AdBreakHost` made
+with `createAdBreakHost` (`packages/game-adapters/src/ads/`; the decision is ads-and-consent.md section 5):
+
+- `adType` `interstitial` is the format `INTERSTITIAL`, `rewarded` is `REWARDED`, at the moment `mid-game`.
+- Answered `ad_result` `unavailable` at once, with no pause, when the page gives no host, the game is not
+  `playing`, a break already runs, or the host's `decide` says no (or throws).
+- Otherwise: `host_pause` with `reason: 'ad'`; `view.adBreak` holds the request while the break runs, so the
+  page draws its ad over the stage; the host runs the break; then `host_resume` with `reason: 'ad'` and
+  `ad_result` with the host's answer. `rewarded` is `true` only for a `shown` result the provider rewarded.
+- Always one answer: a host that rejects or throws answers `unavailable`, and the guard
+  `AD_BREAK_GUARD_MS` (110 s, longer than the ad registry's 90 s limit and shorter than the SDK's 120 s
+  `AD_TIMEOUT_MS`) ends a break that never does. A late answer after the guard is ignored.
+- While a break runs, hiding or showing the page sends no visibility pause or resume. If the page is hidden
+  when the break ends, the game stays paused and the visibility resume follows when the page is shown.
+- Leaving the page during a break ends it without sending anything more.
 
 ### What the host never sends
 

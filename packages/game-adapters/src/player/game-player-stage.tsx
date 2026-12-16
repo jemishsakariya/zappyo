@@ -15,6 +15,7 @@ import { Minimize2, Play } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties, type JSX, type ReactNode } from 'react';
 
 import {
+  ADVERT_COPY,
   deviceLine,
   errorCopy,
   loadingLabel,
@@ -216,6 +217,8 @@ function StateScreen({
       return null;
     case 'rotate':
       return <StageColumn game={game} copy={rotateCopyFor(game)} role="status" />;
+    case 'advert':
+      return <StageColumn game={game} copy={ADVERT_COPY} role="status" />;
     case 'unsupported': {
       const { reason } = snapshot;
       return (

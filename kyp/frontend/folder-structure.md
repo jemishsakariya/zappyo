@@ -104,9 +104,14 @@ apps/web/
 │   │                             brand from settings, sidebar-categories.ts (the top-level categories)
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
 │   ├── ads/                      AdSlot (server: placeholder or nothing, FE-0024) and AdSlotBox; lib:
-│   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14).
-│   │                             Phase 5 adds the provider fill and consent gate (packages/ad-providers)
-│   ├── consent/                  Consent tool integration
+│   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14),
+│   │                             ad-slot-decision.ts (decideAdSlot: the switches in order, P5-FE-03),
+│   │                             display-slot-request.ts (the provider request with the child-directed
+│   │                             flag, P5-FE-11). P5-FE-04 wires AdSlot to them and packages/ad-providers
+│   ├── consent/                  lib: consent-signals.ts (Consent Mode signals → ConsentState),
+│   │                             consent-rules.ts (effectiveConsent: requireConsent, withoutConsent),
+│   │                             consent-adapter.ts (ConsentToolAdapter), stub-consent.ts (the STUB tool's
+│   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06)
 │   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
 │   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
 │   ├── faq/                      FaqGroups: the FAQ groups of /faq and the game and category FAQ blocks
@@ -283,6 +288,11 @@ packages/game-adapters/
 │   │   ├── player-debug-log.ts   The admin preview's log: usePlayerDebugLog and the line wording
 │   │   ├── player-debug-log-list.tsx  Draws the log as a list
 │   │   └── player.test-helpers.ts  A clock moved by hand and two browsers (not built)
+│   ├── ads/                      In-game ads, host side (P5-FE-08, P5-FE-10)
+│   │   ├── in-game-ad-decision.ts  decideInGameAd: whether an in-game ad may run, and through which provider
+│   │   ├── ad-frequency.ts       createAdFrequencyLimit: the interstitial gap and per-visit maximum
+│   │   ├── ad-break-host.ts      createAdBreakHost: decides, runs the break through the page's provider call, answers
+│   │   └── in-game-ad.test-helpers.ts  A configuration with in-game ads on (not built)
 │   ├── adapters/
 │   │   ├── adapter-names.ts      Which adapter each integration method and engine needs (data)
 │   │   ├── adapter.test-helpers.ts  Fake page, frame and game for the adapter tests (not built)
@@ -305,7 +315,9 @@ definition. It also uses `@zappyo/validation` (the runtime-config allowlists the
 P2-FE-10 it is a React package like `packages/ui` (React is a peer dependency) and uses
 `@zappyo/ui` (`Button`, `cn`) and `lucide-react` for the stage; both apps' Tailwind scan
 `src/player` for its classes. Its component tests run in jsdom (files that start with
-`// @vitest-environment jsdom`); the rest run in Node.
+`// @vitest-environment jsdom`); the rest run in Node. Since P5-FE-08 it also uses `@zappyo/ad-providers` for the in-game ad
+types (`ConsentState`, `AdBreakRequest`, `AdBreakResult`); the provider adapters themselves stay in that
+package and the page passes their `showAdBreak` in.
 
 ## 4. `packages/game-sdk` — the optional SDK for game developers
 
@@ -338,19 +350,34 @@ are the test fixtures `example-*.zip` and run inside the player in `apps/web/tes
 
 ## 5. `packages/ad-providers` — ad provider adapters
 
+Built in Phase 5 (P5-FE-01, 02, 07, 09; [ads-and-consent.md](./ads-and-consent.md) section 4).
+
 ```text
 packages/ad-providers/
 ├── src/
-│   ├── types.ts                  AdProviderAdapter interface, slot and result types
-│   ├── registry.ts
+│   ├── types.ts                  AdProviderAdapter, the slot and break requests, the result types,
+│   │                             allowsPersonalisedAds (consent and child-directed)
+│   ├── consent.ts                ConsentState (adsAllowed, personalisedAdsAllowed, analyticsAllowed),
+│   │                             NO_CONSENT, FULL_CONSENT
+│   ├── registry.ts               createAdProviderRegistry: lookup, the time limits, never a throw, the
+│   │                             one outcome callback
+│   ├── timeout.ts                withTimeout and delay over a replaceable scheduler
+│   ├── campaigns.ts              pickRunningCampaign, isCampaignRunning, campaignLinkOf
+│   ├── script-loader.ts          loadScriptOnce: one <script> per document and address
+│   ├── adsbygoogle.ts            Google's adsbygoogle queue (push, requestNonPersonalizedAds)
 │   ├── providers/
 │   │   ├── adsense-display.provider.ts
-│   │   ├── h5-games-ads.provider.ts
+│   │   ├── h5-games-ads.provider.ts  Runs in whichever document it is given (decision 0027 point 8)
 │   │   ├── internal-promo.provider.ts
-│   │   └── test.provider.ts      Used in test mode and in automated tests
+│   │   └── test.provider.ts      Used in test mode and in automated tests; told any outcome
+│   ├── ad.test-helpers.ts        Fresh pages, requests and campaigns for the tests
 │   └── index.ts
 └── package.json
 ```
+
+It draws with the DOM only (no React), so it runs in the website and, for H5 Games Ads, inside a game
+document. It imports `@zappyo/validation` (provider keys, formats, campaign and id schemas) and `zod`. Its
+tests run in jsdom and never reach Google: they watch the `<script>` and `<ins>` elements the adapters add.
 
 ## 6. Where does a new frontend file go?
 

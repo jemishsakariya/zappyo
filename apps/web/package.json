@@ -23,6 +23,7 @@
     "@fontsource-variable/bricolage-grotesque": "catalog:",
     "@fontsource-variable/jetbrains-mono": "catalog:",
     "@hookform/resolvers": "catalog:",
+    "@zappyo/ad-providers": "workspace:*",
     "@zappyo/game-adapters": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",

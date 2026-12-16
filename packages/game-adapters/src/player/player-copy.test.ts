@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { UNSUPPORTED_REASONS } from '../checks/checks.js';
 import { LOAD_WARNINGS } from '../types.js';
 import {
+  ADVERT_COPY,
   deviceLine,
   errorCopy,
   loadingLabel,
@@ -100,5 +101,14 @@ describe('the other screens', () => {
     expect(loadingLabel('Car Racing', null)).toBe('Loading Car Racing…');
     expect(loadingLabel('Car Racing', 41.6)).toBe('Loading Car Racing… 42%');
     expect(loadingLabel('Car Racing', 0)).toBe('Loading Car Racing… 0%');
+  });
+});
+
+describe('ADVERT_COPY', () => {
+  it('says the game starts after the ad', () => {
+    expect(ADVERT_COPY).toEqual({
+      title: 'Advertisement',
+      help: 'Your game starts after this short ad.',
+    });
   });
 });
