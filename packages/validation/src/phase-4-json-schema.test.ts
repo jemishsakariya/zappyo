@@ -7,13 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import * as contentEnums from './content/content-enums.js';
+import * as contentPreview from './content/content-preview.schemas.js';
 import * as pages from './pages/pages.schemas.js';
 import * as publicPage from './pages/public-page.schemas.js';
 import * as redirects from './seo/redirects.schemas.js';
 import * as seo from './seo/seo.schemas.js';
 import * as sitemap from './seo/sitemap.schemas.js';
 
-const MODULES = { contentEnums, pages, publicPage, redirects, seo, sitemap };
+const MODULES = { contentEnums, contentPreview, pages, publicPage, redirects, seo, sitemap };
 
 /** Request shapes are only read (`input`); some of them normalise values with a transform. */
 const REQUEST_ONLY = /(Body|Query|Params|Path)Schema$/;

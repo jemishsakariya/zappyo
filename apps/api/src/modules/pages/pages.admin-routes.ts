@@ -5,6 +5,7 @@
 import {
   AdminPageSchema,
   AdminPageSummarySchema,
+  ContentPreviewTokenSchema,
   CreatePageBodySchema,
   dataOf,
   listOf,
@@ -187,6 +188,24 @@ export function registerPagesAdminRoutes(
         requestContextOf(request),
       );
       return reply.code(204).send();
+    },
+  });
+
+  app.post('/v1/admin/pages/:pageId/preview-token', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'A short-lived token to preview the page on the website',
+      tags: TAGS,
+      params: PageParamsSchema,
+      response: { 200: dataOf(ContentPreviewTokenSchema) },
+    },
+    handler: async (request, reply) => {
+      const token = await service.issuePreviewToken(
+        requireAdminSession(request),
+        request.params.pageId,
+        requestContextOf(request),
+      );
+      return reply.header('cache-control', 'no-store').send({ data: token });
     },
   });
 }

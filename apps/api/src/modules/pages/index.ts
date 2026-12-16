@@ -6,6 +6,7 @@ import type { DatabaseClient } from '@zappyo/database';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { createContentPreviewTokens } from '../../common/content/content-preview-tokens.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -15,6 +16,8 @@ import { createPublicPagesService } from './pages.public-service.js';
 import { createPagesRepository } from './pages.repository.js';
 import { registerPublicPagesRoutes } from './pages.routes.js';
 import { createPagesService } from './pages.service.js';
+import { registerPagePreviewRoutes } from './preview.routes.js';
+import { createPagePreviewService } from './preview.service.js';
 
 export interface PagesModuleDependencies {
   database: DatabaseClient;
@@ -24,13 +27,27 @@ export interface PagesModuleDependencies {
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   /** Gives the public page its `seo` block. */
   seo: Pick<SeoResolver, 'forItem'>;
+  /** The current `ENCRYPTION_KEY` (hex), from which the preview tokens' secret is derived. */
+  encryptionKeyHex: string;
 }
 
 export function pagesModule(
   app: ZappyoApp,
-  { database, audit, clock, sanitizeHtml, cacheInvalidator, seo }: PagesModuleDependencies,
+  {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    cacheInvalidator,
+    seo,
+    encryptionKeyHex,
+  }: PagesModuleDependencies,
 ): void {
   const repository = createPagesRepository(database);
+  const previewTokens = createContentPreviewTokens({
+    encryptionKeyHex,
+    now: () => clock.now().getTime(),
+  });
   registerPagesAdminRoutes(app, {
     service: createPagesService({
       database,
@@ -39,9 +56,13 @@ export function pagesModule(
       audit,
       clock,
       cacheInvalidator,
+      previewTokens,
     }),
   });
   registerPublicPagesRoutes(app, {
     service: createPublicPagesService({ database, repository, seo }),
+  });
+  registerPagePreviewRoutes(app, {
+    service: createPagePreviewService({ database, repository, previewTokens, seo }),
   });
 }

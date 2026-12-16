@@ -324,7 +324,15 @@ export async function buildApp({
     cacheInvalidator,
     seo: seo.resolver,
   });
-  pagesModule(app, { database, audit, clock, sanitizeHtml, cacheInvalidator, seo: seo.resolver });
+  pagesModule(app, {
+    database,
+    audit,
+    clock,
+    sanitizeHtml,
+    cacheInvalidator,
+    seo: seo.resolver,
+    encryptionKeyHex: config.encryption.current.keyHex,
+  });
   homepageModule(app, {
     database,
     audit,

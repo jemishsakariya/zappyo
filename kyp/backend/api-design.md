@@ -338,12 +338,12 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | POST | `/v1/admin/pages/{pageId}/publish` | `pages.manage` | Publish now: `{ updatedAt, confirmLegalReviewPending? }`. A page still marked `needsLegalReview` is `409 LEGAL_REVIEW_PENDING` unless `confirmLegalReviewPending: true`; an already published page is `409 INVALID_STATE_TRANSITION`. The first publication sets `publishedAt`. Audit `pages.published`. | 4 |
 | POST | `/v1/admin/pages/{pageId}/schedule` | `pages.manage` | Publish at a set time (P4-BE-09). | 4 |
 | POST | `/v1/admin/pages/{pageId}/unpublish` | `pages.manage` | `{ updatedAt }`. A published or scheduled page becomes `UNPUBLISHED` (`publishedAt` kept); any other is `409 INVALID_STATE_TRANSITION`. Audit `pages.unpublished`. | 4 |
-| POST | `/v1/admin/pages/{pageId}/preview-token` | `pages.manage` | Token to preview a draft on the website (P4-BE-07). | 4 |
+| POST | `/v1/admin/pages/{pageId}/preview-token` | `pages.manage` | Token to preview the page on the website, whatever its status: `{ data: { token, expiresAt } }`, valid 15 minutes, `no-store`. Audit `pages.preview_issued` (status and expiry; never the token). A deleted page is `404`. Built (P4-BE-07). | 4 |
 | GET | `/v1/admin/pages/{pageId}/revisions` | `pages.manage` | Revision history, newest first, paged: `{ id, revisionNumber, title, createdAt, createdBy }`. | 4 |
 | GET | `/v1/admin/pages/{pageId}/revisions/{revisionId}` | `pages.manage` | One revision with its `contentHtml` and `contentJson`, to view or compare (P4-AD-10). | 4 |
 | POST | `/v1/admin/pages/{pageId}/revisions/{revisionId}/restore` | `pages.manage` | `{ updatedAt }`. Copies the revision's title and content (sanitised again) onto the page and saves that as a new revision. A revision of another page is `404`. Audit `pages.revision_restored`. | 4 |
 | DELETE | `/v1/admin/pages/{pageId}` | `pages.manage` | Soft delete: the slug is free again; the revisions, SEO override and menu items go with it (database triggers). Audit `pages.deleted`. `204`. | 4 |
-| GET | `/v1/preview/pages/{pageId}` | preview token | Draft content for the website's preview mode. | 4 |
+| GET | `/v1/preview/pages/{pageId}` | preview token | The page as it is now for the website's preview mode: `?token=` (required, else `400`); `{ data: { …the public page, status, publishedAt (or `null`) } }`. The token must be valid, unexpired and for this page, and its admin still active with `pages.manage`, else `403 FORBIDDEN`; a deleted page `404`. Always `Cache-Control: no-store`. A visitor route: no session, closed in maintenance mode. Built (P4-BE-07). | 4 |
 
 ## blogs
 

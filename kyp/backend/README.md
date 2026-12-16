@@ -37,7 +37,7 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > Phase 4 ([plan](./plans/phase-4-seo-cms.md)) is in progress: P4-BE-01 added the content and SEO tables;
 > P4-BE-02 the `seo` settings, per-page SEO overrides and the public `seo` blocks; P4-BE-03 redirects (automatic
 > on slug changes and merges, admin CRUD, the public lookup); P4-BE-04 the sitemap and robots data; P4-BE-06 CMS
-> pages with revisions and the public page.
+> pages with revisions and the public page; P4-BE-07 content preview tokens.
 
 ## What the backend is
 

@@ -22,6 +22,7 @@ import {
   publicPaths,
   type AdminPage,
   type AdminPageSummary,
+  type ContentPreviewToken,
   type CreatePageBody,
   type ListPageRevisionsQuery,
   type ListPagesQuery,
@@ -35,6 +36,7 @@ import {
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import type { ContentPreviewTokens } from '../../common/content/content-preview-tokens.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
@@ -87,6 +89,12 @@ export interface PagesService {
     context: RequestContext,
   ): Promise<AdminPage>;
   remove(actor: AdminSessionContext, pageId: string, context: RequestContext): Promise<void>;
+  /** A short-lived token that lets the website show this page as it is now (P4-BE-07). */
+  issuePreviewToken(
+    actor: AdminSessionContext,
+    pageId: string,
+    context: RequestContext,
+  ): Promise<ContentPreviewToken>;
 }
 
 export interface PagesServiceDependencies {
@@ -96,6 +104,7 @@ export interface PagesServiceDependencies {
   audit: AuditLog;
   clock: Clock;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  previewTokens: Pick<ContentPreviewTokens, 'issue'>;
 }
 
 const NOT_FOUND_MESSAGE = 'This page does not exist.';
@@ -108,6 +117,7 @@ export function createPagesService({
   audit,
   clock,
   cacheInvalidator,
+  previewTokens,
 }: PagesServiceDependencies): PagesService {
   /** Call after the commit: the website's page and menus follow at once. */
   async function refresh(
@@ -378,6 +388,31 @@ export function createPagesService({
         return page;
       });
       await refresh(page, null, context);
+    },
+
+    async issuePreviewToken(actor, pageId, context) {
+      return runInTransaction(database, async (transaction) => {
+        const page = await loadPage(transaction, pageId);
+        const { token, expiresAt } = previewTokens.issue({
+          kind: 'page',
+          itemId: pageId,
+          adminUserId: actor.adminUserId,
+        });
+        // The token itself is never logged: whoever holds it can read the draft until it expires.
+        await audit.record(
+          {
+            adminUserId: actor.adminUserId,
+            action: 'pages.preview_issued',
+            entityType: 'content_page',
+            entityId: pageId,
+            summary: `Opened a preview of page ${page.title}`,
+            details: { status: page.status, expiresAt: expiresAt.toISOString() },
+            context,
+          },
+          transaction,
+        );
+        return { token, expiresAt: expiresAt.toISOString() };
+      });
     },
   };
 }

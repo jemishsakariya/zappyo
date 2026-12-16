@@ -41,3 +41,4 @@ export * from './seo/seo.schemas.js';
 export * from './seo/sitemap.schemas.js';
 export * from './pages/pages.schemas.js';
 export * from './pages/public-page.schemas.js';
+export * from './content/content-preview.schemas.js';

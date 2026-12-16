@@ -4,7 +4,9 @@
  */
 import { z } from 'zod';
 
+import { IdSchema } from '../common/ids.js';
 import { SlugParamsSchema } from '../common/slug.js';
+import { ContentStatusSchema } from '../common/statuses.js';
 import { PublicSeoSchema } from '../seo/seo.schemas.js';
 
 export const PublicPageSchema = z.object({
@@ -25,3 +27,17 @@ export const PublicPageSchema = z.object({
 export const PublicPageParamsSchema = SlugParamsSchema;
 
 export type PublicPage = z.infer<typeof PublicPageSchema>;
+
+/**
+ * `GET /v1/preview/pages/{pageId}?token=`: the page as it is now, whatever its status, for the website's
+ * preview mode (P4-BE-07). Never cached.
+ */
+export const PreviewPageSchema = PublicPageSchema.extend({
+  status: ContentStatusSchema,
+  /** `null` until the page is first published. */
+  publishedAt: z.iso.datetime().nullable(),
+});
+
+export const PreviewPageParamsSchema = z.object({ pageId: IdSchema });
+
+export type PreviewPage = z.infer<typeof PreviewPageSchema>;

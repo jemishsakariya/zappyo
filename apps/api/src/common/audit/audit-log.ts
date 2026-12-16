@@ -99,6 +99,7 @@ export const AUDIT_ACTIONS = [
   'pages.unpublished',
   'pages.revision_restored',
   'pages.deleted',
+  'pages.preview_issued',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -404,7 +404,7 @@ How it is built (P3-BE-09, [BE-0020](./decisions/BE-0020-player-account-rules.md
 | Token | Who gets it | Lifetime | Used for |
 |---|---|---|---|
 | Build preview token | Admin with `games.preview` | 15 minutes | Private preview of a build on the preview host ([game-pipeline.md](./game-pipeline.md)) |
-| Content preview token | Admin with `pages.manage` or `blog.manage` | 15 minutes | Viewing a draft page or post on the website |
+| Content preview token | Admin with `pages.manage` or `blog.manage` | 15 minutes | Viewing a draft page or post on the website. Subject `{kind}:{itemId}:{adminUserId}`, secret derived from `ENCRYPTION_KEY` (`common/content/content-preview-tokens.ts`); refused once its admin is inactive or lost the permission (P4-BE-07) |
 | Submission upload token | Developer who created a submission | 24 hours | Uploading that submission's files |
 | Submission status token | Developer, by email | 90 days | Reading that submission's status |
 
