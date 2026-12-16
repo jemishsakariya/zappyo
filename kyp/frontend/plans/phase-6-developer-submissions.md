@@ -120,6 +120,23 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a normal person is not blocked and a rate-limited one is told when to try again.
   - **Tests:** component — the rate-limit message shows the wait time. Playwright — with the test key the
     form submits; a failed check shows a message and keeps the form data; no CSP violation.
+  - **Partly built (2026-12-16):** the widget adapter, `apps/web/features/bot-check/` (`useBotCheck(siteKey)`
+    and `<BotCheck>`; script loaded on demand, explicit render, token, `reset()` after a refused submit,
+    a clear message with "Try again" when the script cannot load), the site key `BOT_CHECK_SITE_KEY` in
+    `lib/config.ts` (default: the test key), a gallery demo `/internal/gallery/bot-check`, and the CSP per
+    page (`lib/page-csp-sources.ts`, passed by `proxy.ts`): `https://challenges.cloudflare.com` in
+    `script-src` and `frame-src` on `/submit-game`, `/submit-game/verify`, `/contact-us`, `/register` and game
+    pages; the storage upload origin (`STORAGE_UPLOAD_ORIGIN`) in `connect-src` on `/submit-game` and
+    `/submit-game/status` ([FE-0030](../decisions/FE-0030-bot-check-adapter-and-per-page-csp-sources.md)).
+    Browser tests fake the widget with `fakeBotCheck` (`tests/support/bot-check-fake.ts`). Still to build:
+    the widget in the forms, the rate-limit message.
+  - **Tests (passed, 2026-12-16):** unit — `features/bot-check/lib/turnstile-script.test.ts` 5,
+    `components/bot-check.test.tsx` 6 (explicit render with the site key and the token, reset after a
+    refused submit, an expired token, the unavailable message and retry, a failed check, removal), `lib/page-csp-sources.test.ts`, `lib/security-headers.test.ts`, `proxy.test.ts`,
+    `lib/config.test.ts` (upload origin fallback, site key). Playwright (Desktop and Phone Chromium) —
+    `tests/bot-check.spec.ts` 4 (pass then reset, a failed check, an unreachable script then "Try again",
+    axe in both themes; the bot-check sources in the header and no CSP violation) and
+    `tests/security-headers.spec.ts` (each page kind gets exactly its own sources).
 
 - [ ] **P6-FE-05 — Email verification pages**
   - **Do:** After submitting, show a "Check your email" state with the address and a resend action. Build
@@ -227,3 +244,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; added P6-FE-09 (developer status and re-upload page). |
 | 2026-12-16 | P6-FE-03 partly built: the shared `@zappyo/upload-client` package (moved out of the admin panel, with parallel parts) and its unit tests; the admin panel switched to it. |
 | 2026-12-16 | P6-FE-08 partly built: the player's optional `onReport` ("Report a problem" on its problem, timeout and error screens) and its component tests. |
+| 2026-12-16 | P6-FE-04 partly built: the bot-check adapter and its browser-test fake, the CSP sources per page (bot check on the protected-form and game pages, the upload origin on the developer pages); FE-0030. |

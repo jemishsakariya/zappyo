@@ -81,13 +81,13 @@ Next.js request proxy, called "middleware" before Next.js 16).
 | Directive | Policy |
 |---|---|
 | `default-src` | `'self'` |
-| `script-src` | `'self'` plus a per-request nonce. No `'unsafe-inline'`, no `'strict-dynamic'`; `'unsafe-eval'` in development only (React rebuilds server error stacks with it). Provider hosts (ads, consent, analytics) are added **only** when that provider is enabled, from the adapter's own fixed list. |
+| `script-src` | `'self'` plus a per-request nonce. No `'unsafe-inline'`, no `'strict-dynamic'`; `'unsafe-eval'` in development only (React rebuilds server error stacks with it). Provider hosts (ads, consent, analytics) are added **only** when that provider is enabled, from the adapter's own fixed list. The bot check's `https://challenges.cloudflare.com` only on the pages with a protected form (per-page sources, below). |
 | `style-src` | `'self'` plus the nonce. In development `'self' 'unsafe-inline'` instead, because the Next.js dev tools inject `<style>` elements without a nonce. |
 | `style-src-attr` | `'unsafe-inline'`: React renders props such as a category hue as `style="…"`, an attribute cannot carry a nonce, and a style attribute cannot run code. `<style>` elements stay under `style-src`. |
 | `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
-| `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts. |
-| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)), and the enabled providers' hosts (P5-FE-13, below). |
+| `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts, plus the storage upload origin on the developer pages that upload (per-page sources, below). |
+| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)), and the enabled providers' hosts (P5-FE-13, below), and the bot check's frame on the pages with a protected form. |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |
@@ -148,6 +148,15 @@ Rules:
   against the report-only reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
   nonce with `'strict-dynamic'` instead, which this policy does not use. The one setting source
   (`createCspSettingsSource`, `fetchCspSettings`) reads trusted domains and ad sources together.
+- **Per-page sources** (Phase 6, [decision 0028](../decisions/0028-phase-6-submission-rules.md) section 8):
+  `pageCspSources(pathname, { storageUploadOrigin })` in `apps/web/lib/page-csp-sources.ts` gives the
+  proxy what one kind of page adds, passed to the builder as `pageSources`. Turnstile
+  (`https://challenges.cloudflare.com`, decision 0029) goes into `script-src` and `frame-src` on
+  `/submit-game`, `/submit-game/verify` (its resend is bot-checked too), `/contact-us`, `/register`, every
+  game page `/games/{slug}` (the report dialog) and the gallery's demo `/internal/gallery/bot-check`. The
+  storage upload origin (`STORAGE_UPLOAD_ORIGIN`, else `STORAGE_PUBLIC_ENDPOINT`, else `STORAGE_ENDPOINT`)
+  goes into `connect-src` on `/submit-game` and `/submit-game/status`. Every other page gets neither
+  ([FE-0030](./decisions/FE-0030-bot-check-adapter-and-per-page-csp-sources.md)).
 
 ## 4. Rich text and other content
 
@@ -238,6 +247,10 @@ Rules:
 - No admin field can add a `<script>`, an inline handler or a new CSP host.
 - Where a provider supports it, load with Subresource Integrity or from a fixed versioned URL.
 - A failing third-party script must never break the page: every adapter has a timeout and an error boundary.
+- The bot-check widget (Turnstile, decision 0029) is the one script a form loads: `features/bot-check`
+  adds `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` only when a protected form
+  shows its widget, gives up after 15 seconds, and then says so with Try again. It is a security measure,
+  not advertising, so it does not wait for consent.
 
 ## 10. Data on the device
 

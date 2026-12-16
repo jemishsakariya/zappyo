@@ -53,7 +53,8 @@ apps/web/
 │       ├── gallery/              Component gallery: page.tsx + _parts/ (404 unless WEB_ENABLE_GALLERY=true);
 │       │                         games/ shows the game tiles, cards and grids, sections/ the homepage
 │       │                         sections and rows, both with the sample games in _parts/;
-│       │                         error-check/ fails on purpose for the error-page tests
+│       │                         error-check/ fails on purpose for the error-page tests; bot-check/ is a
+│       │                         demo form with the bot-check widget (tests/bot-check.spec.ts)
 │       └── revalidate/route.ts   The backend calls this to refresh cache tags
 │
 ├── features/                     One folder per feature. Most code lives here.
@@ -123,6 +124,10 @@ apps/web/
 │   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
 │   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
 │   ├── faq/                      FaqGroups: the FAQ groups of /faq and the game and category FAQ blocks
+│   ├── bot-check/                The Turnstile widget of the public forms (decision 0029): useBotCheck
+│   │                             (token, status, reset after a refused submit, retry), BotCheck (the box,
+│   │                             a loading line, a clear message with Try again); lib/turnstile-script.ts
+│   │                             loads the script on demand, once, with a 15-second limit
 │   ├── submissions/              /submit-game form and upload
 │   ├── contact/                  Contact form
 │   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
@@ -166,6 +171,8 @@ apps/web/
 │   ├── settings-source.ts        The proxy's in-memory cache of a value from the public settings
 │   ├── maintenance.ts            Maintenance mode in the proxy: the 30-second switch, open paths, the 503
 │   ├── maintenance-page.ts       The maintenance page's HTML (FE-0028)
+│   ├── page-csp-sources.ts       What one kind of page adds to the CSP: the bot check on the form pages and
+│   │                             game pages, the storage upload origin on the developer pages (0028)
 │   ├── tokens/                   Token values copied for the maintenance page, which has no stylesheet
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
@@ -180,6 +187,7 @@ apps/web/
 ├── public/                       Static files that never change (fallback icon, robots helpers)
 │   └── brand/                    Work copies of the owner's logo and icon (used until admins upload)
 ├── tests/                        Playwright tests for this app only (`*.spec.ts`)
+│   ├── bot-check.spec.ts         The bot-check widget on the gallery's demo form, Turnstile faked (P6-FE-04)
 │   ├── shell.spec.ts, theme.spec.ts, system-pages.spec.ts, global-styles.spec.ts, security-headers.spec.ts,
 │   │   health.spec.ts, revalidate.spec.ts, gallery.spec.ts  The shell, theme, 404 and error pages, styles,
 │   │                             headers, health, the refresh endpoint and the component gallery (Phase 1)
@@ -213,7 +221,9 @@ apps/web/
 │                                 stale; screenshots.ts hides what other tests change; account-state.ts
 │                                 opens and closes registration and makes email link tokens;
 │                                 tap-targets.ts finds controls without a whole 44px tap area;
-│                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back
+│                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back;
+│                                 bot-check-fake.ts fakes Turnstile with page.route (pass, fail, unreachable)
+│                                 and stops anything else bound for Cloudflare
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game;
 │                                 `testModeAdsConfig()`, `testPlacement()`); setup.ts stands in for

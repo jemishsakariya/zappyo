@@ -146,11 +146,10 @@ Built in P2-FE-10 ([FE-0017](./decisions/FE-0017-player-controller-hook-and-stag
   page is left alone, and nothing moves on first render.
 - A game with no retries left shows only "Report a problem" (when the page gives `onReport`).
 - `onReport` (decision 0028 section 8, P6-FE-08): when the page gives it, the timeout, error and "not set up
-  correctly" screens show "Report a problem", which calls it with the reason to pre-select,
-  `NOT_LOADING` (`NOT_LOADING_REPORT_REASON`, the game report's own key). The website will pass it once the report
-  dialog exists; the admin
-  preview passes nothing and its screens are unchanged. It replaced the earlier `onReportProblem`, which no
-  page used.
+  correctly" screens show "Report a problem", which calls it with the reason to pre-select, `NOT_LOADING`
+  (`NOT_LOADING_REPORT_REASON`, the game report's own key). The website will pass it once the report dialog
+  exists; the admin preview passes nothing and its screens are unchanged. It replaced the earlier
+  `onReportProblem`, which no page used.
 
 ## 4. Adapters
 

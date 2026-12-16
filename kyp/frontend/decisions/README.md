@@ -41,6 +41,7 @@ Decisions that affect only the public website and the frontend packages (`apps/w
 | [FE-0027](./FE-0027-touch-targets-and-the-phone-header.md) | Touch targets grow invisibly to 44px, and the phone header folds its search into a pill | Accepted |
 | [FE-0028](./FE-0028-maintenance-page-written-by-the-proxy.md) | The proxy writes the maintenance page itself, reading the switch at most every 30 seconds | Accepted |
 | [FE-0029](./FE-0029-a-failed-ad-slot-keeps-its-room-while-seen.md) | A slot whose ad failed keeps its room while it is seen, and closes once off the screen | Accepted |
+| [FE-0030](./FE-0030-bot-check-adapter-and-per-page-csp-sources.md) | The bot-check adapter (hook and component, script on demand), the exact pages given the bot-check and upload CSP sources, the upload origin fallback and the test site key | Accepted |
 
 `Proposed` decisions are the working default. The owner can change them. They should be confirmed before
 the phase that depends on them starts (all of the ones above are needed in Phase 1).
