@@ -420,6 +420,8 @@ function withSeeded(route: string): string {
 
 for (const role of ROLES) {
   test(`role matrix: ${role}`, async ({ page, signInAs }) => {
+    // Each role visits every panel route (over 100 since the Advertising screens), each a page load.
+    test.setTimeout(90_000);
     const admin = await signInAs({ roles: [role], twoFactor: true });
     // A role id that exists, so an allowed editor shows the role and not "does not exist".
     const roleId = MANAGERS.includes(role) ? await someRoleId(page) : UNKNOWN_ID;
