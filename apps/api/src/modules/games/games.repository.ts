@@ -234,9 +234,10 @@ export interface GamesRepository {
   isGameKeyTaken(database: Database, gameKey: string): Promise<boolean>;
   /** The row stays locked until the transaction ends; `null` when the game does not exist. */
   lock(transaction: Transaction, gameId: string): Promise<boolean>;
+  /** `isIndexable` is set only by a duplicate; a new game is indexable (P4-BE-02). */
   create(
     transaction: Transaction,
-    game: GameFields & { gameKey: string; sortOrder: number },
+    game: GameFields & { gameKey: string; sortOrder: number; isIndexable?: boolean },
   ): Promise<{ id: string }>;
   /** Writes the change if the game still has the `updatedAt` the caller read. */
   update(

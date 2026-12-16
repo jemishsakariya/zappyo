@@ -68,6 +68,7 @@ import { mediaModule } from './modules/media/index.js';
 import { createPlayerAuthModule } from './modules/player-auth/index.js';
 import { playerLibraryModule } from './modules/player-library/index.js';
 import { searchModule } from './modules/search/index.js';
+import { createSeo, seoModule } from './modules/seo/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { tagsModule } from './modules/tags/index.js';
 import { uploadsModule } from './modules/uploads/index.js';
@@ -183,9 +184,13 @@ export async function buildApp({
   const readRatingMinimum = async (): Promise<number> =>
     (await readPlayerSettings()).ratingMinimumVotes;
   const audit = createAuditLog({ database, hashIp });
+  // The `seo` settings' trusted link hosts, refreshed before every admin write (the hook below), so a
+  // settings change applies to the next save without making the sanitiser wait for Redis.
+  let trustedLinkHosts: readonly string[] = [];
   const sanitizeHtml = createHtmlSanitizer({
     webOrigin: config.sites.webOrigin,
     mediaPublicBaseUrl: config.storage.mediaPublicBaseUrl,
+    trustedLinkHosts: () => trustedLinkHosts,
   });
   const adminAuth = createAdminAuthModule({
     database,
@@ -221,6 +226,19 @@ export async function buildApp({
   registerPlayerGuard(app, { authenticator: playerAuth.sessions, cookie: playerCookie });
   // After both guards: it checks the CSRF token of the session they put on the request.
   registerCsrfProtection(app, config.sites);
+  // Before a signed-in admin's write (the only requests that save rich text), so the sanitiser has the
+  // current list; the guard above has refused everyone else already.
+  app.addHook('preHandler', async (request) => {
+    if (request.adminSession === null || request.method === 'GET' || request.method === 'HEAD') {
+      return;
+    }
+    try {
+      trustedLinkHosts = (await seo.resolver.settings()).trustedLinkHosts;
+    } catch (error) {
+      // The last list read stays in use; links are then only marked `nofollow` too often.
+      request.log.warn({ err: error }, 'Could not read the trusted link hosts');
+    }
+  });
 
   healthModule(app, { database, redis, storage: fileStorage });
   // Registers the maintenance-mode hook too, so it comes before the routes it closes.
@@ -233,6 +251,16 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     logger,
     clock,
+  });
+  const seo = createSeo({ database, cache, publicUrls: fileStorage.publicUrls, settings });
+  seoModule(app, {
+    seo,
+    database,
+    cache,
+    publicUrls: fileStorage.publicUrls,
+    settings,
+    audit,
+    cacheInvalidator,
   });
   adminAuth.registerRoutes(app);
   playerAuth.registerRoutes(app);
@@ -253,8 +281,9 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     cacheInvalidator,
     cache,
+    seo: seo.resolver,
   });
-  tagsModule(app, { database, audit, clock, cacheInvalidator });
+  tagsModule(app, { database, audit, clock, cacheInvalidator, seo: seo.resolver });
   analyticsModule(app, { database });
   const games = gamesModule(app, {
     database,
@@ -271,6 +300,7 @@ export async function buildApp({
       GamesSettingsSchema.parse((await settings.getGroup('games')).values).trustedExternalDomains,
     readRatingMinimum,
     webOrigin: config.sites.webOrigin,
+    seo: seo.resolver,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });
@@ -291,6 +321,7 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     publicGames: games.publicGames,
     cacheInvalidator,
+    seo: seo.resolver,
   });
   homepageModule(app, {
     database,

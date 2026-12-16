@@ -68,6 +68,8 @@ export const MEDIA_LIST_PERMISSIONS = [
   'games.edit',
   'categories.manage',
   'collections.manage',
+  // The SEO form's sharing image (decision 0025).
+  'seo.manage',
 ] as const;
 
 const STALE_MESSAGE = 'Someone else changed this file. Reload and try again.';

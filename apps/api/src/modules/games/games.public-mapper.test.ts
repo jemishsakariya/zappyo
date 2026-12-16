@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   badgeOf,
+  shareImageUrlOf,
   NEW_BADGE_DAYS,
   toGamePlay,
   toPublicGame,
@@ -33,6 +34,8 @@ function variants(name: string) {
 
 function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
   return {
+    id: '018f0000-0000-7000-8000-0000000000aa',
+    isIndexable: true,
     slug: 'car-racing',
     title: 'Car Racing',
     shortDescription: 'Race cars.',
@@ -219,6 +222,7 @@ describe('the public game mapper', () => {
         entryPoint: 'game/index.html',
         runtimeParameters: { level: '3' },
       },
+      seo: null,
     });
     expect(PublicGameSchema.parse(game)).toEqual(game);
   });
@@ -420,5 +424,26 @@ describe('the badge rule', () => {
     const soon = new Date(PUBLISHED_AT.getTime() + day);
     expect(toPublicGame(row(), publicUrls, soon, 10)?.badge).toBe('NEW');
     expect(toPublicGameSummary(summaryRow(), publicUrls, soon, 10)?.badge).toBe('NEW');
+  });
+});
+
+describe('shareImageUrlOf', () => {
+  const image = (role: 'THUMBNAIL' | 'FEATURED' | 'SOCIAL', name: string) => ({
+    role,
+    mediaAsset: { variants: variants(name), altText: '' },
+  });
+
+  it('shares the social image, else the featured image, else the thumbnail', () => {
+    const all = [image('THUMBNAIL', 'thumb'), image('FEATURED', 'feat'), image('SOCIAL', 'social')];
+    expect(shareImageUrlOf({ media: all }, publicUrls)).toBe(
+      'https://assets.example.com/media/social-512.webp',
+    );
+    expect(shareImageUrlOf({ media: all.slice(0, 2) }, publicUrls)).toBe(
+      'https://assets.example.com/media/feat-512.webp',
+    );
+    expect(shareImageUrlOf({ media: all.slice(0, 1) }, publicUrls)).toBe(
+      'https://assets.example.com/media/thumb-512.webp',
+    );
+    expect(shareImageUrlOf({ media: [] }, publicUrls)).toBeNull();
   });
 });

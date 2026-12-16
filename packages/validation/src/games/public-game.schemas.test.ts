@@ -75,9 +75,22 @@ describe('the public game contract', () => {
       playsCount: 0,
       rating: { likes: 12, dislikes: 3, likePercent: 80 },
       play: HOSTED,
+      seo: {
+        title: 'Car Racing | Zappyo',
+        description: 'Race cars.',
+        canonicalPath: '/games/car-racing',
+        isIndexable: true,
+        ogTitle: 'Car Racing | Zappyo',
+        ogDescription: 'Race cars.',
+        ogImageUrl: null,
+        disabledStructuredData: [],
+      },
     };
     expect(PublicGameSchema.parse(game)).toEqual(game);
     expect(PublicGameSchema.parse({ ...game, play: EXTERNAL }).play).toEqual(EXTERNAL);
+    // An answer the website cached before the SEO values existed reads as having none.
+    const { seo: _seo, ...withoutSeo } = game;
+    expect(PublicGameSchema.parse(withoutSeo).seo).toBeNull();
   });
 
   it('needs the build for a hosted game and the URL for an external one', () => {

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { PaginationQuerySchema } from '../common/pagination.js';
 import { SlugParamsSchema, SlugSchema } from '../common/slug.js';
 import { sortValues } from '../common/sort.js';
+import { PublicSeoSchema } from '../seo/seo.schemas.js';
 
 export const PublicTagSchema = z.object({
   slug: z.string(),
@@ -16,6 +17,15 @@ export const PublicTagSchema = z.object({
   isIndexable: z.boolean(),
   /** Public games with the tag; with `?category=`, those in that category. */
   gamesCount: z.number().int().min(0),
+});
+
+/** `GET /v1/tags/{slug}`: the tag page, with its SEO values. */
+export const PublicTagPageSchema = PublicTagSchema.extend({
+  /**
+   * The page's final SEO values (P4-BE-02). An answer saved before this field existed (the website's data
+   * cache) reads as `null`, and the website falls back to its own defaults.
+   */
+  seo: PublicSeoSchema.nullable().default(null),
 });
 
 export const PUBLIC_TAG_SORT_FIELDS = ['gamesCount', 'name'] as const;
@@ -33,4 +43,5 @@ export const ListPublicTagsQuerySchema = PaginationQuerySchema.extend({
 export const PublicTagParamsSchema = SlugParamsSchema;
 
 export type PublicTag = z.infer<typeof PublicTagSchema>;
+export type PublicTagPage = z.infer<typeof PublicTagPageSchema>;
 export type ListPublicTagsQuery = z.infer<typeof ListPublicTagsQuerySchema>;

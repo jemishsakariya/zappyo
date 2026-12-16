@@ -37,6 +37,7 @@ function collection(descriptionHtml: string, totalPages = 1): PublicCollectionPa
         gameSummary({ slug: 'pocket-golf', title: 'Pocket Golf' }),
         gameSummary({ slug: 'neon-drift', title: 'Neon Drift' }),
       ],
+      seo: null,
     },
     meta: { page: 1, pageSize: 24, total: 2, totalPages },
   };

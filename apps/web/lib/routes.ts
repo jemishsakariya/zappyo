@@ -5,6 +5,7 @@
  * Rules: no trailing slash; page 1 and the default sort add nothing to the URL (`?page=1` is never linked);
  * slugs and search text are encoded.
  */
+import { publicPaths } from '@zappyo/validation';
 
 /** The sorts of a game list (section 4). */
 export const GAME_SORTS = ['popular', 'new', 'rated'] as const;
@@ -24,43 +25,10 @@ export type ListPosition = {
 export type PagePosition = Pick<ListPosition, 'page'>;
 
 /**
- * First-level paths the website uses itself. A CMS page (`/{slug}`) may not take one of these; the backend
- * refuses the same list.
+ * First-level paths the website uses itself, shared with the API (decision 0025 point 4). A CMS page
+ * (`/{slug}`) may not take one of these; the backend refuses the same list.
  */
-export const RESERVED_SLUGS = [
-  'games',
-  'category',
-  'tag',
-  'collection',
-  'blog',
-  'search',
-  'favorites',
-  'recently-played',
-  'login',
-  'register',
-  'account',
-  'forgot-password',
-  'reset-password',
-  'verify-email',
-  'faq',
-  'submit-game',
-  'contact-us',
-  'new-games',
-  'popular-games',
-  'trending-games',
-  'api',
-  'internal',
-  'sitemaps',
-] as const;
-
-/** Whether a CMS page slug would clash with a route of the website. */
-export function isReservedSlug(slug: string): boolean {
-  return RESERVED_SLUGS.some((reserved) => reserved === slug.toLowerCase());
-}
-
-function segment(slug: string): string {
-  return encodeURIComponent(slug);
-}
+export { isReservedSlug, RESERVED_SLUGS } from '@zappyo/validation';
 
 function checkedPage(page: number | undefined): number {
   if (page === undefined) {
@@ -94,20 +62,22 @@ export function withListQuery(
 }
 
 export const routes = {
-  home: (): string => '/',
+  home: (): string => publicPaths.home(),
 
   // Catalog
-  games: (position?: ListPosition): string => withListQuery('/games', position),
-  game: (slug: string): string => `/games/${segment(slug)}`,
+  games: (position?: ListPosition): string => withListQuery(publicPaths.games(), position),
+  game: (slug: string): string => publicPaths.game(slug),
   category: (slug: string, position?: ListPosition): string =>
-    withListQuery(`/category/${segment(slug)}`, position),
+    withListQuery(publicPaths.category(slug), position),
   tag: (slug: string, position?: ListPosition): string =>
-    withListQuery(`/tag/${segment(slug)}`, position),
+    withListQuery(publicPaths.tag(slug), position),
   collection: (slug: string, position?: PagePosition): string =>
-    withListQuery(`/collection/${segment(slug)}`, position),
-  newGames: (position?: PagePosition): string => withListQuery('/new-games', position),
-  popularGames: (position?: PagePosition): string => withListQuery('/popular-games', position),
-  trendingGames: (position?: PagePosition): string => withListQuery('/trending-games', position),
+    withListQuery(publicPaths.collection(slug), position),
+  newGames: (position?: PagePosition): string => withListQuery(publicPaths.newGames(), position),
+  popularGames: (position?: PagePosition): string =>
+    withListQuery(publicPaths.popularGames(), position),
+  trendingGames: (position?: PagePosition): string =>
+    withListQuery(publicPaths.trendingGames(), position),
   /** The search page; without text it is the empty search page. */
   search: (text?: string, position?: PagePosition): string => {
     const query = new URLSearchParams();
@@ -120,7 +90,7 @@ export const routes = {
       query.set('page', String(page));
     }
     const queryString = query.toString();
-    return queryString === '' ? '/search' : `/search?${queryString}`;
+    return queryString === '' ? publicPaths.search() : `${publicPaths.search()}?${queryString}`;
   },
 
   // Personal
@@ -136,13 +106,13 @@ export const routes = {
   verifyEmail: (): string => '/verify-email',
 
   // Content
-  blog: (position?: PagePosition): string => withListQuery('/blog', position),
-  blogPost: (slug: string): string => `/blog/${segment(slug)}`,
+  blog: (position?: PagePosition): string => withListQuery(publicPaths.blog(), position),
+  blogPost: (slug: string): string => publicPaths.blogPost(slug),
   blogCategory: (slug: string, position?: PagePosition): string =>
-    withListQuery(`/blog/category/${segment(slug)}`, position),
-  faq: (): string => '/faq',
+    withListQuery(publicPaths.blogCategory(slug), position),
+  faq: (): string => publicPaths.faq(),
   /** A CMS page such as `/about-us`. */
-  cmsPage: (slug: string): string => `/${segment(slug)}`,
+  cmsPage: (slug: string): string => publicPaths.cmsPage(slug),
   contactUs: (): string => '/contact-us',
   submitGame: (): string => '/submit-game',
   submitGameVerify: (): string => '/submit-game/verify',
@@ -150,6 +120,6 @@ export const routes = {
   // System
   robots: (): string => '/robots.txt',
   sitemapIndex: (): string => '/sitemap.xml',
-  sitemap: (name: string): string => `/sitemaps/${segment(name)}.xml`,
+  sitemap: (name: string): string => `/sitemaps/${encodeURIComponent(name)}.xml`,
   adsTxt: (): string => '/ads.txt',
 } as const;

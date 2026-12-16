@@ -122,6 +122,19 @@ describe('sanitize: links', () => {
     );
   });
 
+  it('reads the trusted hosts on every call when given a reader', () => {
+    let hosts: readonly string[] = [];
+    const live = createHtmlSanitizer({
+      webOrigin: 'https://zappyo.games',
+      mediaPublicBaseUrl: 'https://assets.zappyo.games',
+      trustedLinkHosts: () => hosts,
+    });
+    const link = '<a href="https://Partner.example/x">x</a>';
+    expect(live(link)).toBe('<a href="https://partner.example/x" rel="noopener nofollow">x</a>');
+    hosts = ['partner.example'];
+    expect(live(link)).toBe('<a href="https://partner.example/x" rel="noopener">x</a>');
+  });
+
   it('keeps mailto links', () => {
     expect(sanitize('<a href="mailto:hello@example.com">Mail</a>')).toBe(
       '<a href="mailto:hello@example.com">Mail</a>',

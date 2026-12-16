@@ -13,6 +13,7 @@ import type {
 import { NotFoundError } from '../../common/errors/index.js';
 import { buildPaginationMeta, paginate, type Page } from '../../common/http/paginate.js';
 import type { PublicGamesService } from '../games/games.public-service.js';
+import { collectionSubject, type SeoResolver } from '../seo/index.js';
 import { toPublicCollectionListItem } from './collections.mapper.js';
 import type { CollectionsRepository } from './collections.repository.js';
 
@@ -22,6 +23,8 @@ export interface PublicCollectionsDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   /** The games module's public reads, which turn the ordered ids into tiles. */
   publicGames: Pick<PublicGamesService, 'summariesByIds'>;
+  /** Gives the collection page its `seo` block (P4-BE-02). */
+  seo: Pick<SeoResolver, 'forItem'>;
 }
 
 export interface PublicCollectionsService {
@@ -35,6 +38,7 @@ export function createPublicCollectionsService({
   repository,
   publicUrls,
   publicGames,
+  seo,
 }: PublicCollectionsDependencies): PublicCollectionsService {
   return {
     async list(query) {
@@ -60,11 +64,13 @@ export function createPublicCollectionsService({
         skip: (page - 1) * pageSize,
         take: pageSize,
       });
+      const subject = collectionSubject({ ...collection, descriptionHtml: row.descriptionHtml });
       return {
         data: {
           ...collection,
           descriptionHtml: row.descriptionHtml,
           games: await publicGames.summariesByIds(ids),
+          seo: await seo.forItem({ entityType: 'COLLECTION', entityId: row.id }, subject),
         },
         meta: buildPaginationMeta(page, pageSize, row.publicGamesCount),
       };

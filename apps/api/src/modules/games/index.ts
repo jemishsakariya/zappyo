@@ -13,6 +13,7 @@ import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { SeoResolver } from '../seo/index.js';
 import type { ExternalCheckOptions } from './external-source.check.js';
 import { createExternalSourceService } from './external-source.service.js';
 import { createGamesBulkService } from './games-bulk.service.js';
@@ -42,6 +43,8 @@ export interface GamesModuleDependencies {
   readRatingMinimum: () => Promise<number>;
   /** The website's origin, which an external game page must let frame it. */
   webOrigin: string;
+  /** Gives the public game page its `seo` block. */
+  seo: Pick<SeoResolver, 'forItem'>;
   /** Tests only: how the external URL check connects. */
   externalFetch?: ExternalCheckOptions['fetch'];
 }
@@ -89,6 +92,7 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     repository: createPublicGamesRepository(),
     cache: dependencies.cache,
     readRatingMinimum,
+    seo: dependencies.seo,
   });
   registerPublicGamesRoutes(app, { service: publicGames });
   return { publicGames };

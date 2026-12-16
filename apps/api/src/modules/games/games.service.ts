@@ -1084,6 +1084,8 @@ export function createGamesService({
             // The address is copied; its check runs again when the copy is saved (P2-BE-22).
             externalUrl: source.externalUrl,
             contentUpdatedAt: null,
+            // The index switch is copied; the SEO overrides are not (a copy needs its own words).
+            isIndexable: source.isIndexable,
           }),
         );
         await repository.replaceCategories(

@@ -11,6 +11,7 @@ import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import type { PublicGamesService } from '../games/games.public-service.js';
+import type { SeoResolver } from '../seo/index.js';
 import { registerCollectionsAdminRoutes } from './collections.admin-routes.js';
 import { createPublicCollectionsService } from './collections.public-service.js';
 import { createCollectionsRepository } from './collections.repository.js';
@@ -26,6 +27,8 @@ export interface CollectionsModuleDependencies {
   /** The games module's public reads, which turn a collection's ordered ids into tiles. */
   publicGames: Pick<PublicGamesService, 'summariesByIds'>;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  /** Gives the public collection page its `seo` block. */
+  seo: Pick<SeoResolver, 'forItem'>;
 }
 
 export function collectionsModule(
@@ -38,6 +41,7 @@ export function collectionsModule(
     publicUrls,
     publicGames,
     cacheInvalidator,
+    seo,
   }: CollectionsModuleDependencies,
 ): void {
   const repository = createCollectionsRepository(database);
@@ -53,6 +57,12 @@ export function collectionsModule(
     }),
   });
   registerPublicCollectionsRoutes(app, {
-    service: createPublicCollectionsService({ database, repository, publicUrls, publicGames }),
+    service: createPublicCollectionsService({
+      database,
+      repository,
+      publicUrls,
+      publicGames,
+      seo,
+    }),
   });
 }

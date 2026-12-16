@@ -711,6 +711,7 @@ describe('duplicate', () => {
     await database.client.gameBuild.create({
       data: { gameId: source.id, versionNumber: 1, status: 'READY', storagePrefix: '' },
     });
+    await database.client.game.update({ where: { id: source.id }, data: { isIndexable: false } });
 
     const response = await send(testApp, actor, 'POST', `/v1/admin/games/${source.id}/duplicate`);
     expect(response.statusCode, response.body).toBe(201);
@@ -728,6 +729,9 @@ describe('duplicate', () => {
     expect(copy.tags.map((item) => item.id)).toEqual([tag.id]);
     expect(copy.media.map((item) => [item.role, item.asset.id])).toEqual([['ICON', icon.id]]);
     expect(await database.client.gameBuild.count({ where: { gameId: copy.id } })).toBe(0);
+    expect(
+      (await database.client.game.findUniqueOrThrow({ where: { id: copy.id } })).isIndexable,
+    ).toBe(false);
     const config = ConfigBody.parse(
       (await send(testApp, actor, 'GET', `/v1/admin/games/${copy.id}/runtime-config`)).json(),
     ).data;

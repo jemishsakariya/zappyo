@@ -383,13 +383,14 @@ describe('the media library', () => {
     const collections = await loginAsAdmin(database.client, {
       permissions: ['collections.manage'],
     });
+    const seo = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
     const viewer = await loginAsAdmin(database.client, { permissions: ['games.view'] });
     const lists = await Promise.all(
-      [editor, categories, collections, viewer].map(async (admin) =>
+      [editor, categories, collections, seo, viewer].map(async (admin) =>
         send(testApp, admin, 'GET', '/v1/admin/media'),
       ),
     );
-    expect(lists.map((response) => response.statusCode)).toEqual([200, 200, 200, 403]);
+    expect(lists.map((response) => response.statusCode)).toEqual([200, 200, 200, 200, 403]);
     const attempts = await Promise.all([
       send(testApp, editor, 'GET', `/v1/admin/media/${asset.id}`),
       send(testApp, editor, 'PATCH', `/v1/admin/media/${asset.id}`, {

@@ -89,6 +89,7 @@ export const AUDIT_ACTIONS = [
   'media.uploaded',
   'media.updated',
   'media.deleted',
+  'seo.metadata_saved',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

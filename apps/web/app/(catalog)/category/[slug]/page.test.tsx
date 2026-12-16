@@ -40,6 +40,7 @@ const RACING: PublicCategory = {
   descriptionHtml: '<p>Fast cars and tight corners.</p>',
   bannerUrl: null,
   ancestors: [],
+  seo: null,
 };
 
 const params = Promise.resolve({ slug: 'racing' });

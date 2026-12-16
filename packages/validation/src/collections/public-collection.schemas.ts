@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { PaginationMetaSchema, PaginationQuerySchema } from '../common/pagination.js';
 import { SlugParamsSchema } from '../common/slug.js';
 import { PublicGameSummarySchema } from '../games/public-game.schemas.js';
+import { PublicSeoSchema } from '../seo/seo.schemas.js';
 
 export const PublicCollectionListItemSchema = z.object({
   slug: z.string(),
@@ -26,6 +27,11 @@ export const PublicCollectionListItemSchema = z.object({
 export const PublicCollectionSchema = PublicCollectionListItemSchema.extend({
   descriptionHtml: z.string(),
   games: z.array(PublicGameSummarySchema),
+  /**
+   * The page's final SEO values (P4-BE-02). An answer saved before this field existed (the website's data
+   * cache) reads as `null`, and the website falls back to its own defaults.
+   */
+  seo: PublicSeoSchema.nullable().default(null),
 });
 
 /** `GET /v1/collections/{slug}?page=&pageSize=`: `meta` describes the page of `data.games`. */

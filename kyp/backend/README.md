@@ -34,6 +34,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)) (2026-12-15); P3-BE-17 the
 > `featured` filter on the admin games list. Every Phase 3
 > backend step is built and its tests pass in CI; the docs were checked in the phase review (P3-PL-05).
+> Phase 4 ([plan](./plans/phase-4-seo-cms.md)) is in progress: P4-BE-01 added the content and SEO tables;
+> P4-BE-02 the `seo` settings, per-page SEO overrides and the public `seo` blocks.
 
 ## What the backend is
 

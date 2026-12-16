@@ -32,6 +32,7 @@ import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.j
 import { WEB_ORIGIN_HEADER } from '#test/helpers/player-requests.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
+import { UNUSED_SEO } from '#test/helpers/unused-seo.js';
 
 const database = useTestDatabase();
 const redis = useTestRedis();
@@ -690,6 +691,7 @@ describe('the number of queries', () => {
       repository: createPublicGamesRepository(),
       cache: NO_CACHE,
       readRatingMinimum: () => Promise.resolve(10),
+      seo: UNUSED_SEO,
     });
   }
 

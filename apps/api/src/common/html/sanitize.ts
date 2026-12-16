@@ -30,8 +30,11 @@ export interface HtmlSanitizerOptions {
   webOrigin: string;
   /** The assets host, e.g. `https://assets.zappyo.games` (`STORAGE_MEDIA_PUBLIC_BASE_URL`). */
   mediaPublicBaseUrl: string;
-  /** Hosts whose links do not get `nofollow`. Empty until the SEO settings (Phase 4) offer a list. */
-  trustedLinkHosts?: readonly string[];
+  /**
+   * Hosts whose links do not get `nofollow`: a fixed list, or a reader of the current list (the `seo`
+   * settings' `trustedLinkHosts`, read on every call so a settings change applies to the next save).
+   */
+  trustedLinkHosts?: readonly string[] | (() => readonly string[]);
 }
 
 export type SanitizeHtml = (html: string) => string;
@@ -64,17 +67,21 @@ export function createHtmlSanitizer({
   trustedLinkHosts = [],
 }: HtmlSanitizerOptions): SanitizeHtml {
   const ownOrigin = new URL(webOrigin).origin;
-  const trusted = new Set(trustedLinkHosts.map((host) => host.toLowerCase()));
+  const readTrustedHosts =
+    typeof trustedLinkHosts === 'function' ? trustedLinkHosts : () => trustedLinkHosts;
 
   /** `href` (when allowed), `title`, and `rel` for links to other sites, in that order. */
   function linkAttributes(attribs: Readonly<Record<string, string>>): Record<string, string> {
     const link = parseRichTextLink(attribs.href);
     const title = attribs.title;
     const isExternal = link?.kind === 'web' && link.origin !== ownOrigin;
+    const isTrusted =
+      isExternal &&
+      readTrustedHosts().some((host) => host.toLowerCase() === link.hostname.toLowerCase());
     return {
       ...(link === null ? {} : { href: link.href }),
       ...(title === undefined ? {} : { title }),
-      ...(isExternal ? { rel: trusted.has(link.hostname) ? 'noopener' : 'noopener nofollow' } : {}),
+      ...(isExternal ? { rel: isTrusted ? 'noopener' : 'noopener nofollow' } : {}),
     };
   }
 

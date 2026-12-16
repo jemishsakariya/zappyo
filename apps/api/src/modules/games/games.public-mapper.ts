@@ -59,6 +59,18 @@ function imageUrlOf(media: readonly MediaItem[], role: string, publicUrls: Urls)
   return item === undefined ? null : mainUrlOf(variantsOf(item.mediaAsset, publicUrls));
 }
 
+/** The image a game is shared with: its social image, else its featured image, else its thumbnail. */
+export function shareImageUrlOf(
+  row: Pick<PublicGameRow, 'media'>,
+  publicUrls: Urls,
+): string | null {
+  return (
+    imageUrlOf(row.media, 'SOCIAL', publicUrls) ??
+    imageUrlOf(row.media, 'FEATURED', publicUrls) ??
+    imageUrlOf(row.media, 'THUMBNAIL', publicUrls)
+  );
+}
+
 /** A screenshot's widest WebP image, or `null` before it is processed. */
 function screenshotOf(item: MediaItem, publicUrls: Urls): PublicScreenshot | null {
   const variants = variantsOf(item.mediaAsset, publicUrls);
@@ -156,7 +168,10 @@ export function toGamePlay(row: PublicGameRow): GamePlay | null {
   };
 }
 
-/** The public game page, or `null` when it has nothing to play. */
+/**
+ * The public game page, or `null` when it has nothing to play. Its `seo` block is `null` here: the service
+ * adds it (it needs the SEO settings and the game's override).
+ */
 export function toPublicGame(
   row: PublicGameRow,
   publicUrls: Urls,
@@ -204,5 +219,6 @@ export function toPublicGame(
     playsCount: Number(row.playsCount),
     rating: ratingSummaryOf(Number(row.likesCount), Number(row.dislikesCount), ratingMinimumVotes),
     play,
+    seo: null,
   };
 }

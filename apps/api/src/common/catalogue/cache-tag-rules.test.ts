@@ -187,5 +187,6 @@ describe('the other modules', () => {
     expect(tagsForHomepageChange()).toEqual(['home']);
     expect(tagsForSettingsChange('general')).toEqual(['settings']);
     expect(tagsForSettingsChange('player')).toEqual(['settings', 'games', 'home']);
+    expect(tagsForSettingsChange('seo')).toEqual(['settings', 'seo']);
   });
 });

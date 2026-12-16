@@ -49,7 +49,10 @@ export function toPublicCategoryListItem(
   };
 }
 
-/** The category page: the tree entry, its text and banner, and its parents top first. */
+/**
+ * The category page: the tree entry, its text and banner, and its parents top first. Its `seo` block is
+ * `null` here: the service adds it.
+ */
 export function toPublicCategory(
   entry: PublicTreeEntry,
   page: PublicCategoryPageRow,
@@ -67,5 +70,6 @@ export function toPublicCategory(
     descriptionHtml: page.descriptionHtml,
     bannerUrl: readyImageUrlOf(page.bannerMedia, publicUrls),
     ancestors,
+    seo: null,
   };
 }

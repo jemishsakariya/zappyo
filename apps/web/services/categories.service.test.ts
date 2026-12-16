@@ -55,7 +55,13 @@ describe('categories', () => {
       revalidate: CACHE_LIFETIME_SECONDS.list,
     });
 
-    const one = { ...CATEGORY, descriptionHtml: '<p>Fast.</p>', bannerUrl: null, ancestors: [] };
+    const one = {
+      ...CATEGORY,
+      descriptionHtml: '<p>Fast.</p>',
+      bannerUrl: null,
+      ancestors: [],
+      seo: null,
+    };
     answer({ data: one });
     expect(await getCategory('racing')).toEqual(one);
   });

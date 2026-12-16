@@ -50,6 +50,7 @@ function publicGame(play: PublicGame['play']): PublicGame {
     playsCount: 0,
     rating: null,
     play,
+    seo: null,
   };
 }
 

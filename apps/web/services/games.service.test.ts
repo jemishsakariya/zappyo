@@ -13,6 +13,7 @@ vi.mock('#api-base-url', () => import('./api-base-url.server'));
 
 const GAME = {
   slug: 'car-racing',
+  seo: null,
   title: 'Car Racing',
   shortDescription: 'Race cars.',
   iconUrl: null,

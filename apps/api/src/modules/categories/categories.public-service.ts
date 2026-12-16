@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { Cache } from '../../common/cache/cache.js';
 import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { NotFoundError } from '../../common/errors/index.js';
+import { categorySubject, type SeoResolver } from '../seo/index.js';
 import {
   publicTreeOf,
   toPublicCategory,
@@ -29,6 +30,8 @@ export interface PublicCategoriesDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   repository: PublicCategoriesRepository;
   cache: Pick<Cache, 'getOrLoad'>;
+  /** Gives the category page its `seo` block (P4-BE-02). */
+  seo: Pick<SeoResolver, 'forItem' | 'settings'>;
 }
 
 const TreeWithIdsSchema = z.array(
@@ -48,6 +51,7 @@ export function createPublicCategoriesService({
   publicUrls,
   repository,
   cache,
+  seo,
 }: PublicCategoriesDependencies): PublicCategoriesService {
   const { name, group, ttlSeconds } = CACHED_READS.categories;
 
@@ -76,7 +80,12 @@ export function createPublicCategoriesService({
       if (entry === undefined || page === null) {
         throw new NotFoundError('NOT_FOUND', 'This category does not exist.');
       }
-      return toPublicCategory(entry, page, tree, publicUrls);
+      const category = toPublicCategory(entry, page, tree, publicUrls);
+      const subject = categorySubject({ ...category, isVisible: true }, await seo.settings());
+      return {
+        ...category,
+        seo: await seo.forItem({ entityType: 'CATEGORY', entityId: entry.row.id }, subject),
+      };
     },
   };
 }

@@ -21,7 +21,14 @@ type GameSelect = NonNullable<
 /** The media roles a tile or card shows. */
 export const PUBLIC_GAME_MEDIA_ROLES = ['ICON', 'THUMBNAIL'] as const;
 /** The media roles the game page shows. */
-export const PUBLIC_GAME_PAGE_MEDIA_ROLES = ['ICON', 'THUMBNAIL', 'SCREENSHOT'] as const;
+/** The game page's images; `SOCIAL` and `FEATURED` are only for its sharing image (the `seo` block). */
+export const PUBLIC_GAME_PAGE_MEDIA_ROLES = [
+  'ICON',
+  'THUMBNAIL',
+  'SCREENSHOT',
+  'SOCIAL',
+  'FEATURED',
+] as const;
 
 const CATEGORY_REF_SELECT = {
   slug: true,
@@ -66,7 +73,9 @@ const SUMMARY_SELECT = {
 
 /** The columns of the game page, `play` included. */
 const PAGE_SELECT = {
+  id: true,
   slug: true,
+  isIndexable: true,
   title: true,
   shortDescription: true,
   longDescriptionHtml: true,

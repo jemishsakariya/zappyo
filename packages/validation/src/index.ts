@@ -34,3 +34,6 @@ export * from './uploads/uploads.schemas.js';
 export * from './analytics/dashboard.schemas.js';
 export * from './rich-text/rich-text-rules.js';
 export * from './content/content-enums.js';
+export * from './routes/public-paths.js';
+export * from './seo/seo-templates.js';
+export * from './seo/seo.schemas.js';

@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { SlugParamsSchema } from '../common/slug.js';
+import { PublicSeoSchema } from '../seo/seo.schemas.js';
 import { CATEGORY_MAX_DEPTH } from './categories.schemas.js';
 
 /** One category of the public tree (sidebar, popular categories). */
@@ -39,6 +40,11 @@ export const PublicCategorySchema = PublicCategoryListItemSchema.extend({
   bannerUrl: z.url().nullable(),
   /** The parents, top first, for the breadcrumb. */
   ancestors: z.array(z.object({ slug: z.string(), name: z.string() })),
+  /**
+   * The page's final SEO values (P4-BE-02). An answer saved before this field existed (the website's data
+   * cache) reads as `null`, and the website falls back to its own defaults.
+   */
+  seo: PublicSeoSchema.nullable().default(null),
 });
 
 export const PublicCategoryParamsSchema = SlugParamsSchema;

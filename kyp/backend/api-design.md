@@ -137,7 +137,7 @@ Public:
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/games` | public | List published games, paginated. Filters: `category` (any of a game's categories), `tag`, `device` (`DESKTOP`, `TABLET`, `PHONE`; a desktop-only game only on `DESKTOP`). `sort`: `popular` (default), `new`, `trending`, `rated` ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)); anything else `400`. Items: slug, title, short description, icon and thumbnail URLs, primary category with its hue, badge, play count, devices, publication time. `Cache-Control: public, max-age=60`. | 3 |
-| GET | `/v1/games/{slug}` | public | One published game page: content blocks, controls, screenshots, visible categories and tags, developer and dates, badge, play count, play info. FAQs come with the FAQ module (Phase 4). Phase 2 gave the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). `Cache-Control: public, max-age=60`. | 2, 3 |
+| GET | `/v1/games/{slug}` | public | One published game page: content blocks, controls, screenshots, visible categories and tags, developer and dates, badge, play count, play info. FAQs come with the FAQ module (Phase 4). Phase 2 gave the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Phase 4 adds `seo`: the page's final title, description, canonical path, index flag and sharing values (see [seo](#seo)). `Cache-Control: public, max-age=60`. | 2, 3, 4 |
 | GET | `/v1/games/{slug}/related` | public | Related published games, best first: same primary category and shared visible tags ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)). `?limit=` 1–24, default 12; no pages. `404` when the game is not public. | 3 |
 | GET | `/v1/games/{slug}/play` | public | Play info only: the page's `play` object (active build or external address, engine, runtime settings, SDK capabilities). `Cache-Control: public, max-age=30`. | 3 |
 | POST | `/v1/games/lookup` | public (website `Origin`) | Game tiles for a list of slugs, for the favorites and recently played kept on a visitor's device: body `{ slugs }`, 1–500 slugs, no other field. Answers `{ data: [tile] }` with the list's tile fields: only public games, in the order given, each once. A `POST` because the list does not fit in a web address. `Cache-Control: no-store` (P3-BE-15). | 3 |
@@ -197,7 +197,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/categories` | public | Visible categories as a tree: flat, in tree order, each with `parentSlug`, `depth`, hue, icon, featured and indexable flags and `gamesCount` (published games the public sees, [BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). A category under a hidden parent is hidden too. `Cache-Control: public, max-age=300`. | 3 |
-| GET | `/v1/categories/{slug}` | public | One visible category: the list item's fields plus description, banner and `ancestors` (for breadcrumbs); `404` when hidden, deleted, under a hidden parent or unknown. FAQs and SEO data come with Phase 4. `Cache-Control: public, max-age=300`. | 3 |
+| GET | `/v1/categories/{slug}` | public | One visible category: the list item's fields plus description, banner and `ancestors` (for breadcrumbs); `404` when hidden, deleted, under a hidden parent or unknown. FAQs come with Phase 4; the `seo` block came with P4-BE-02. `Cache-Control: public, max-age=300`. | 3, 4 |
 | GET | `/v1/admin/categories` | `categories.manage` or `games.view` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. `games.view` reads it too, for the game table's category filter and the game editor's category picker (`CATEGORY_TREE_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. `descriptionHtml` is sanitised on save, here and on change (backend security.md section 1). | 2 |
 | GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. Like every admin category answer, it gives the icon and banner as media summaries (`icon`, `banner`: id, public URL, size, alt text, or `null`) next to their ids. | 2 |
@@ -211,7 +211,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/tags` | public | Visible tags with `gamesCount`, paginated; `sort` by `gamesCount` (default `-gamesCount`) or `name`. `?category=<slug>` lists only the tags of that category's public games, counted there (the category page's tag pills; empty for a hidden or unknown category) ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). `Cache-Control: public, max-age=60`. | 3 |
-| GET | `/v1/tags/{slug}` | public | One visible tag: name, description, indexable flag, `gamesCount`; `404` when hidden, deleted or unknown. `Cache-Control: public, max-age=60`. | 3 |
+| GET | `/v1/tags/{slug}` | public | One visible tag: name, description, indexable flag, `gamesCount`, and (Phase 4) its `seo` block; `404` when hidden, deleted or unknown. `Cache-Control: public, max-age=60`. | 3, 4 |
 | GET | `/v1/admin/tags` | `tags.manage` or `games.edit` | List and search tags (`q` matches name or slug; `sort` by `name`, `gamesCount` or `createdAt`). `games.edit` reads it too, for the game editor's tag input (`TAG_LIST_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/tags` | `tags.manage` | Create. | 2 |
 | PATCH | `/v1/admin/tags/{tagId}` | `tags.manage` | Edit. | 2 |
@@ -238,7 +238,7 @@ unknown key is a `400`.
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/collections` | public | Published collections, newest first (`publishedAt`), paginated, with the live count of public games and the cover URL. `public, max-age=60`. | 3 |
-| GET | `/v1/collections/{slug}` | public | One published collection: `{ data: { …, gamesCount, games }, meta }`, where `games` is one page of game tiles in the admins' order (games the public cannot see left out) and `meta` pages them. A draft or deleted collection is `404`. `public, max-age=60`. | 3 |
+| GET | `/v1/collections/{slug}` | public | One published collection: `{ data: { …, gamesCount, games }, meta }`, where `games` is one page of game tiles in the admins' order (games the public cannot see left out) and `meta` pages them. A draft or deleted collection is `404`. Phase 4 adds `data.seo`. `public, max-age=60`. | 3, 4 |
 | GET | `/v1/admin/collections` | `collections.manage` | List. Filters: `q` (title, slug), `status`. Sorts: `title`, `createdAt`, `updatedAt` (default `-updatedAt`). | 3 |
 | POST | `/v1/admin/collections` | `collections.manage` | Create (`DRAFT` unless sent `PUBLISHED`; slug from the title when not given; `409 SLUG_TAKEN`). | 3 |
 | GET | `/v1/admin/collections/{collectionId}` | `collections.manage` | One collection with its whole game list; each game has `isVisibleToPlayers`. | 3 |
@@ -310,15 +310,15 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/seo/settings` | public | Title templates, default description, default social image, verification codes. | 4 |
+| GET | `/v1/seo/settings` | public | `canonicalOrigin`, the verification codes, the default social image URL and `staticRoutes`: the final `seo` values of each fixed page (`home`, `games`, `new-games`, `popular-games`, `trending-games`, `faq`, `blog`). Cached in Redis; `public, max-age=300`. | 4 |
 | GET | `/v1/seo/redirects/resolve` | public | Given `path`, return the redirect target if one exists. Used by the website on a 404. | 4 |
 | GET | `/v1/seo/sitemap` | public | Sitemap index data: which sitemap files exist and their sizes. | 4 |
 | GET | `/v1/seo/sitemap/{type}` | public | Entries for one sitemap (`games`, `categories`, `tags`, `collections`, `pages`, `blog`), paginated. | 4 |
 | GET | `/v1/seo/robots` | public | Robots rules to render. | 4 |
-| GET | `/v1/admin/seo/settings` | `seo.manage` | Read settings. | 4 |
-| PUT | `/v1/admin/seo/settings` | `seo.manage` | Save settings. | 4 |
-| GET | `/v1/admin/seo/metadata/{entityType}/{entityId}` | `seo.manage` | Per-page SEO override. | 4 |
-| PUT | `/v1/admin/seo/metadata/{entityType}/{entityId}` | `seo.manage` | Save a per-page override. | 4 |
+| GET | `/v1/admin/seo/settings` | `seo.manage` | The `seo` settings group (same shape as `/v1/admin/settings/{group}`): title templates, default description and social image key, canonical origin, verification codes, trusted link hosts, the category and tag minimum games to index, extra robots paths. A settings manager can also reach it through `/v1/admin/settings/seo`. | 4 |
+| PUT | `/v1/admin/seo/settings` | `seo.manage` | Save the group (stale check, audit `settings.updated`); refreshes the `settings` and `seo` tags. The trusted link hosts apply to rich text saved afterwards. | 4 |
+| GET | `/v1/admin/seo/metadata/{entityType}/{entityId}` | session; `seo.manage` or the item's edit permission (checked in the service, [0025](../decisions/0025-phase-4-seo-and-content-rules.md)) | One page's overrides, its own index switch, a game's `SOCIAL` image, `preview` (the values the public gets now) and `warnings` (title over 60 characters, description over 155 or under 50). `entityType`: `game`, `category`, `tag`, `collection`, `page`, `blog-post` (item UUID) or `static-route` (route key, `seo.manage` only). Unknown or deleted items are `404`. | 4 |
+| PUT | `/v1/admin/seo/metadata/{entityType}/{entityId}` | as `GET` | Save the overrides (empty text means "use the default"), `isIndexable` (not for fixed pages) and, for a game, `socialImageMediaId`; `updatedAt` is the overrides' (`null` while none exist), else `409 STALE_UPDATE`. Images must be library images (`400`). Audit `seo.metadata_saved`. Refreshes the item's page while the public sees it, plus its list and `seo` when the index switch changed; fixed pages refresh `seo`. | 4 |
 | GET | `/v1/admin/seo/reports/missing-metadata` | `seo.manage` | Pages with no title or description. | 4 |
 | GET | `/v1/admin/seo/reports/broken-links` | `seo.manage` | Internal links in content that point to nothing. | 4 |
 | GET | `/v1/admin/redirects` | `redirects.manage` | List redirects. | 4 |

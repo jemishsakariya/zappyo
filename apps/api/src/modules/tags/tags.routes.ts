@@ -6,6 +6,7 @@ import {
   dataOf,
   listOf,
   ListPublicTagsQuerySchema,
+  PublicTagPageSchema,
   PublicTagParamsSchema,
   PublicTagSchema,
 } from '@zappyo/validation';
@@ -38,7 +39,7 @@ export function registerPublicTagsRoutes(
       summary: 'One visible tag',
       tags: ['tags'],
       params: PublicTagParamsSchema,
-      response: { 200: dataOf(PublicTagSchema) },
+      response: { 200: dataOf(PublicTagPageSchema) },
     },
     handler: async (request, reply) => {
       const tag = await service.getBySlug(request.params.slug);

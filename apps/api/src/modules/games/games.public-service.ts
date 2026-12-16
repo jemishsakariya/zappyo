@@ -22,8 +22,18 @@ import type { Cache } from '../../common/cache/cache.js';
 import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { NotFoundError } from '../../common/errors/index.js';
 import type { Clock } from '../../common/time/clock.js';
-import { toGamePlay, toPublicGame, toPublicGameSummary } from './games.public-mapper.js';
-import type { PublicGameSummaryRow, PublicGamesRepository } from './games.public-repository.js';
+import { gameSubject, type SeoResolver } from '../seo/index.js';
+import {
+  shareImageUrlOf,
+  toGamePlay,
+  toPublicGame,
+  toPublicGameSummary,
+} from './games.public-mapper.js';
+import type {
+  PublicGameRow,
+  PublicGameSummaryRow,
+  PublicGamesRepository,
+} from './games.public-repository.js';
 
 const NOT_FOUND_MESSAGE = 'This game does not exist.';
 
@@ -35,6 +45,8 @@ export interface PublicGamesDependencies {
   cache: Pick<Cache, 'getOrLoad'>;
   /** The fewest votes a shown rating needs (settings group `player`, decision BE-0022). */
   readRatingMinimum: () => Promise<number>;
+  /** Gives the game page its `seo` block (P4-BE-02). */
+  seo: Pick<SeoResolver, 'forItem'>;
 }
 
 const GamePageSchema = z.object({
@@ -71,6 +83,7 @@ export function createPublicGamesService({
   repository,
   cache,
   readRatingMinimum,
+  seo,
 }: PublicGamesDependencies): PublicGamesService {
   async function summariesOf(rows: readonly PublicGameSummaryRow[]): Promise<PublicGameSummary[]> {
     const now = clock.now();
@@ -81,14 +94,14 @@ export function createPublicGamesService({
     });
   }
 
-  async function requireGame(slug: string): Promise<PublicGame> {
+  async function requireGame(slug: string): Promise<{ row: PublicGameRow; game: PublicGame }> {
     const row = await repository.findPublishedBySlug(database, slug);
     const game =
       row === null ? null : toPublicGame(row, publicUrls, clock.now(), await readRatingMinimum());
-    if (game === null) {
+    if (row === null || game === null) {
       throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
     }
-    return game;
+    return { row, game };
   }
 
   async function loadPage({
@@ -125,7 +138,11 @@ export function createPublicGamesService({
       );
     },
 
-    getBySlug: requireGame,
+    async getBySlug(slug) {
+      const { row, game } = await requireGame(slug);
+      const subject = gameSubject({ ...row, imageUrl: shareImageUrlOf(row, publicUrls) });
+      return { ...game, seo: await seo.forItem({ entityType: 'GAME', entityId: row.id }, subject) };
+    },
 
     async getPlay(slug) {
       const row = await repository.findPublishedBySlug(database, slug);

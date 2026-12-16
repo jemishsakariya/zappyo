@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { isReservedSlug, RESERVED_SLUGS, routes, withListQuery } from './routes';
@@ -73,11 +76,27 @@ describe('routes', () => {
 });
 
 describe('reserved slugs', () => {
-  it('lists every first-level path of the website', () => {
-    expect(RESERVED_SLUGS).toHaveLength(23);
-    for (const slug of ['games', 'category', 'internal', 'api', 'sitemaps', 'new-games']) {
+  it('holds every first-level folder of the app, route groups opened', () => {
+    const appFolder = join(import.meta.dirname, '../app');
+    const folders = (folder: string): string[] =>
+      readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .flatMap((entry) =>
+          /^\(.+\)$/.test(entry.name) ? folders(join(folder, entry.name)) : [entry.name],
+        );
+    const firstLevel = folders(appFolder);
+
+    expect(firstLevel).toContain('games');
+    for (const name of firstLevel) {
+      expect(isReservedSlug(name), `/${name} is a website folder`).toBe(true);
+    }
+  });
+
+  it('keeps the paths of the proxy and the admin panel too', () => {
+    for (const slug of ['api', 'sitemaps', 'admin', 'preview']) {
       expect(isReservedSlug(slug)).toBe(true);
     }
+    expect(RESERVED_SLUGS).toHaveLength(25);
   });
 
   it('allows ordinary CMS slugs and ignores case', () => {

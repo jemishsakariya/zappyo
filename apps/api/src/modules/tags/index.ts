@@ -5,6 +5,7 @@ import type { AuditLog } from '../../common/audit/index.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { SeoResolver } from '../seo/index.js';
 import { registerTagsRoutes } from './tags.admin-routes.js';
 import { createPublicTagsRepository } from './tags.public-repository.js';
 import { createPublicTagsService } from './tags.public-service.js';
@@ -17,11 +18,13 @@ export interface TagsModuleDependencies {
   audit: AuditLog;
   clock: Clock;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  /** Gives the public tag page its `seo` block. */
+  seo: Pick<SeoResolver, 'forItem' | 'settings'>;
 }
 
 export function tagsModule(
   app: ZappyoApp,
-  { database, audit, clock, cacheInvalidator }: TagsModuleDependencies,
+  { database, audit, clock, cacheInvalidator, seo }: TagsModuleDependencies,
 ): void {
   registerTagsRoutes(app, {
     service: createTagsService({
@@ -33,6 +36,6 @@ export function tagsModule(
     }),
   });
   registerPublicTagsRoutes(app, {
-    service: createPublicTagsService({ database, repository: createPublicTagsRepository() }),
+    service: createPublicTagsService({ database, repository: createPublicTagsRepository(), seo }),
   });
 }

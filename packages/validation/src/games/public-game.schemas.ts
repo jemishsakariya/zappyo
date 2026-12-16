@@ -19,6 +19,7 @@ import {
   SupportedDeviceSchema,
 } from './game-enums.js';
 import { RatingSummarySchema } from '../player-library/ratings.schemas.js';
+import { PublicSeoSchema } from '../seo/seo.schemas.js';
 import { GameControlSchema } from './games.schemas.js';
 import {
   AspectRatioSchema,
@@ -204,6 +205,11 @@ export const PublicGameSchema = z.object({
   /** As on a tile (decision BE-0022); the rating buttons read the live answer of `…/rating`. */
   rating: RatingSummarySchema.nullable().default(null),
   play: GamePlaySchema,
+  /**
+   * The page's final SEO values (P4-BE-02). An answer saved before this field existed (the website's data
+   * cache) reads as `null`, and the website falls back to its own defaults.
+   */
+  seo: PublicSeoSchema.nullable().default(null),
 });
 
 export const PublicGameParamsSchema = SlugParamsSchema;

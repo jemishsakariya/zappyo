@@ -11,6 +11,7 @@ import type { Cache } from '../../common/cache/cache.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { SeoResolver } from '../seo/index.js';
 import { registerCategoriesRoutes } from './categories.admin-routes.js';
 import { createPublicCategoriesRepository } from './categories.public-repository.js';
 import {
@@ -29,6 +30,8 @@ export interface CategoriesModuleDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   cache: Pick<Cache, 'getOrLoad'>;
+  /** Gives the public category page its `seo` block. */
+  seo: Pick<SeoResolver, 'forItem' | 'settings'>;
 }
 
 export interface CategoriesModule {
@@ -46,6 +49,7 @@ export function categoriesModule(
     publicUrls,
     cacheInvalidator,
     cache,
+    seo,
   }: CategoriesModuleDependencies,
 ): CategoriesModule {
   registerCategoriesRoutes(app, {
@@ -64,6 +68,7 @@ export function categoriesModule(
     publicUrls,
     repository: createPublicCategoriesRepository(),
     cache,
+    seo,
   });
   registerPublicCategoriesRoutes(app, { service: publicCategories });
   return { publicCategories };

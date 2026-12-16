@@ -72,7 +72,9 @@ The client never queues commands while Redis is down: each command fails at once
 | Category tree with counts | `cache:categories:v{n}` (group `categories`) | 10 minutes | Built (P3-BE-08): every change tagged `categories` (a category changes; a game is published, unpublished or re-categorised) |
 | Game lists: the first page of each unfiltered order | `cache:games:list:{sort}:{pageSize}:v{n}` (group `games:list`) | 5 minutes | Built (P3-BE-08): every change tagged `games` (a game listed differently, published or unpublished; the manual order; a category change; `compute-trending`, Phase 7). Later pages and filtered lists are not cached |
 | Public ad config | `cache:ads:config:{pageType}:{device}` | 5 minutes | Any ad provider, placement, unit, campaign or ad setting changes |
-| SEO settings and robots rules | `cache:seo` | 10 minutes | SEO settings or redirects change |
+| SEO settings (the `seo` group's values) | `cache:settings:seo:v{n}` (group `seo`) | 10 minutes | Built (P4-BE-02): every change tagged `settings` or `seo`. Read for every `seo` block and before each signed-in admin write (the trusted link hosts the sanitiser reads) |
+| Public SEO settings (`GET /v1/seo/settings`, with the fixed pages' values) | `cache:seo:public:v{n}` (group `seo`) | 10 minutes | Built (P4-BE-02): every change tagged `settings` or `seo` (SEO settings saved, a fixed page's override saved) |
+| Robots rules | `cache:seo:robots:v{n}` (group `seo`) | 10 minutes | SEO settings or redirects change (P4-BE-04) |
 | Redirect lookup | `cache:redirect:{pathHash}` | 10 minutes (misses too) | Any redirect changes (the whole group is cleared) |
 | Game-origin gate and headers | `cache:game-origin:{gameKey}` | 10 seconds (the proxy keeps the answer 5 seconds more) | Built (P2-BE-19, P2-BE-21): after every status change, disable or enable, delete or restore, saved runtime configuration, and build activation |
 | Search suggestions | `cache:search:suggest:{sha256 of the text}:v{n}` (group `search:suggest`) | 2 minutes | Built (P3-BE-08): every change tagged `games`, so an unpublished game leaves the suggestions at once. The key never holds the text |
@@ -80,7 +82,8 @@ The client never queues commands while Redis is down: each command fails at once
 | Idempotency results | `idem:{scope}:{key}` | 24 hours | Expires only |
 
 Not cached in Redis: single game pages, category pages, blog posts and CMS pages. The website caches those by
-tag, and the database answers them quickly with the right indexes.
+tag, and the database answers them quickly with the right indexes. Their `seo` block (P4-BE-02) costs one small
+query for the page's override row; the settings it merges come from the cached `seo` group.
 
 A vote does not refresh any cache: the like and dislike counts on tiles and game pages may be a few minutes
 old, while the rating buttons read the live `GET /v1/games/{slug}/rating` (decision BE-0022). Saving the
@@ -93,7 +96,7 @@ looks any more; deleting a single key could not promise that.
 
 The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
 cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
-`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` settings group. So a read is
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings and the public SEO settings). So a read is
 thrown away by the same rule that refreshes the website page showing it. A change made straight in the
 database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
 (`apps/api/test/helpers/cached-reads.ts`).
@@ -154,8 +157,8 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Blog post published, unpublished, edited | `blog-post:{slug}`, `blog` |
 | FAQ changed | `faqs`; or `game:{slug}` / `category:{slug}` for scoped FAQs |
 | Ad configuration changed | `ads` |
-| SEO settings or a redirect changed | `seo` |
-| Per-page SEO override changed | The tag of that page |
+| SEO settings or a redirect changed | `seo` (the settings save also refreshes `settings`) |
+| Per-page SEO override changed (P4-BE-02, `seo.cache-tags.ts`) | The tag of that page while the public sees it (a game's through `runGameChange`); when its index switch changed, also its list (`categories`, `tags`, `collections`) and `seo` (the sitemap); a fixed page's override: `seo` |
 | Public settings changed | `settings` |
 
 Each module keeps this mapping in one small function in `<module>.cache-tags.ts` (for example

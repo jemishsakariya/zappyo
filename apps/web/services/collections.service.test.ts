@@ -46,6 +46,7 @@ describe('getCollectionPage', () => {
         publishedAt: '2026-12-01T00:00:00.000Z',
         descriptionHtml: '',
         games: [],
+        seo: null,
       },
       meta: META,
     };

@@ -9,6 +9,7 @@ import type { ListPublicTagsQuery } from '@zappyo/validation';
 import { PUBLIC_GAME_SQL, VISIBLE_CATALOGUE_WHERE } from '../../common/catalogue/public-games.js';
 
 export interface PublicTagRow {
+  id: string;
   slug: string;
   name: string;
   description: string;
@@ -23,6 +24,7 @@ interface Page {
 }
 
 const TAG_SELECT = {
+  id: true,
   slug: true,
   name: true,
   description: true,
@@ -88,6 +90,7 @@ async function findPageInCategory(
   ]);
   return {
     rows: rows.map((row): PublicTagRow => ({
+      id: row.id,
       slug: row.slug,
       name: row.name,
       description: row.description,

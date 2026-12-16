@@ -4,10 +4,16 @@ import { cacheTags, type CacheTag } from '@zappyo/validation';
 /**
  * Any saved group: the public settings are built from several groups, and the website caches them under
  * one tag. The `player` group also sets when game tiles show a rating (decision BE-0022), so it refreshes
- * the game lists and the homepage too.
+ * the game lists and the homepage too. The `seo` group shapes every page's head values, which the website
+ * caches under `seo` (P4-BE-02).
  */
 export function tagsForSettingsChange(group: string): CacheTag[] {
-  return group === 'player'
-    ? [cacheTags.settings(), cacheTags.games(), cacheTags.home()]
-    : [cacheTags.settings()];
+  switch (group) {
+    case 'player':
+      return [cacheTags.settings(), cacheTags.games(), cacheTags.home()];
+    case 'seo':
+      return [cacheTags.settings(), cacheTags.seo()];
+    default:
+      return [cacheTags.settings()];
+  }
 }

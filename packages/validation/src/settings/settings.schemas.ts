@@ -4,7 +4,7 @@
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
  * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`; Phase 3 adds
- * `registration` and `player`. File settings hold storage keys, never URLs: the API turns them into URLs
+ * `registration` and `player`; Phase 4 adds `seo`. File settings hold storage keys, never URLs: the API turns them into URLs
  * when it answers.
  */
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import {
   PROGRESS_MAX_BYTES,
   PROGRESS_MIN_LIMIT_BYTES,
 } from '../player-library/progress.schemas.js';
+import { TitleTemplateSchema } from '../seo/seo-templates.js';
 
 /** A key in the media bucket (`media/…`), as `@zappyo/storage` builds them. Never a URL. */
 export const MediaKeySchema = z
@@ -166,6 +167,75 @@ export const PlayerSettingsSchema = z.strictObject({
   progressMaxBytes: z.number().int().min(PROGRESS_MIN_LIMIT_BYTES).max(PROGRESS_MAX_BYTES),
 });
 
+/** A site origin such as `https://zappyo.games`: no path, no trailing slash. */
+export const SiteOriginSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .regex(/^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$/, 'Use an address such as https://zappyo.games.');
+
+/** A search engine's site verification value (the `content` of its meta tag). */
+const SiteVerificationSchema = z
+  .string()
+  .trim()
+  .max(100)
+  .regex(/^[A-Za-z0-9_-]*$/, 'Paste only the code, without the meta tag around it.');
+
+/** A path pattern for `robots.txt`, such as `/old-section/` or `/*.json$`. */
+export const RobotsPathSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^\/[A-Za-z0-9._~\-/*$%]*$/, 'Use a path that starts with /.');
+
+function eachOnce(values: readonly string[]): boolean {
+  return new Set(values).size === values.length;
+}
+
+/**
+ * Search engine settings (kyp/frontend/seo.md section 12, decision 0025 point 7): title templates, the
+ * default description and social image, the canonical origin, verification codes, the link hosts that keep
+ * `follow`, and the indexing rules for whole page types. The analytics identifier comes with Phase 7.
+ */
+export const SeoSettingsSchema = z.strictObject({
+  titleTemplates: z.strictObject({
+    home: TitleTemplateSchema,
+    game: TitleTemplateSchema,
+    category: TitleTemplateSchema,
+    tag: TitleTemplateSchema,
+    collection: TitleTemplateSchema,
+    list: TitleTemplateSchema,
+    page: TitleTemplateSchema,
+    blogPost: TitleTemplateSchema,
+  }),
+  /** The description of a page that has none of its own. Empty: the tagline. */
+  defaultDescription: z.string().trim().max(300),
+  /** The image shared on social sites when a page has none (a media key, 1200×630 is best). */
+  defaultSocialImageKey: MediaKeySchema.nullable(),
+  /** The one host the site is served on, for canonical URLs. `null`: the website's own address. */
+  canonicalOrigin: SiteOriginSchema.nullable(),
+  googleSiteVerification: SiteVerificationSchema,
+  bingSiteVerification: SiteVerificationSchema,
+  /**
+   * Links in content to these hosts (and their subdomains) keep `follow`; every other external link gets
+   * `nofollow`. Applies to content saved afterwards: the HTML is cleaned when it is saved.
+   */
+  trustedLinkHosts: z
+    .array(TrustedDomainSchema)
+    .max(200)
+    .refine(eachOnce, { message: 'Each host may appear once.' }),
+  /** A category page is indexed only with at least this many public games (and when not set to noindex). */
+  categoryMinGamesToIndex: z.number().int().min(0).max(1_000),
+  /** A tag page is indexed only with at least this many public games (and when not set to noindex). */
+  tagMinGamesToIndex: z.number().int().min(0).max(1_000),
+  /** Extra `Disallow` lines for `robots.txt`; the admin and game paths are always disallowed. */
+  robotsDisallowedPaths: z
+    .array(RobotsPathSchema)
+    .max(50)
+    .refine(eachOnce, { message: 'Each path may appear once.' }),
+});
+
 export const SETTINGS_GROUPS = {
   general: GeneralSettingsSchema,
   branding: BrandingSettingsSchema,
@@ -174,6 +244,7 @@ export const SETTINGS_GROUPS = {
   games: GamesSettingsSchema,
   registration: RegistrationSettingsSchema,
   player: PlayerSettingsSchema,
+  seo: SeoSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -185,6 +256,7 @@ export const SETTINGS_GROUP_KEYS = [
   'games',
   'registration',
   'player',
+  'seo',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
@@ -195,6 +267,7 @@ export type UploadsSettings = z.infer<typeof UploadsSettingsSchema>;
 export type GamesSettings = z.infer<typeof GamesSettingsSchema>;
 export type RegistrationSettings = z.infer<typeof RegistrationSettingsSchema>;
 export type PlayerSettings = z.infer<typeof PlayerSettingsSchema>;
+export type SeoSettings = z.infer<typeof SeoSettingsSchema>;
 export type SettingsValues<Group extends SettingsGroupKey> = z.infer<
   (typeof SETTINGS_GROUPS)[Group]
 >;
@@ -249,6 +322,28 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
   games: { trustedExternalDomains: [], keptInactiveBuilds: 5, inactiveBuildMinAgeDays: 7 },
   registration: { isOpen: false },
   player: { ratingMinimumVotes: 10, progressMaxBytes: PROGRESS_MAX_BYTES },
+  // The title patterns the website used in Phase 3 (kyp/frontend/seo.md section 2).
+  seo: {
+    titleTemplates: {
+      home: '{siteName}: {tagline}',
+      game: '{title} | {siteName}',
+      category: '{title} Games | {siteName}',
+      tag: '{title} Games | {siteName}',
+      collection: '{title} | {siteName}',
+      list: '{title} | {siteName}',
+      page: '{title} | {siteName}',
+      blogPost: '{title} | {siteName} Blog',
+    },
+    defaultDescription: '',
+    defaultSocialImageKey: null,
+    canonicalOrigin: null,
+    googleSiteVerification: '',
+    bingSiteVerification: '',
+    trustedLinkHosts: [],
+    categoryMinGamesToIndex: 1,
+    tagMinGamesToIndex: 1,
+    robotsDisallowedPaths: [],
+  },
 };
 
 /**
@@ -264,6 +359,7 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   games: [],
   registration: [],
   player: [],
+  seo: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────

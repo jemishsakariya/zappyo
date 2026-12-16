@@ -19,13 +19,19 @@ export const CACHED_READS = {
   suggestions: { name: 'search:suggest', group: 'search:suggest', ttlSeconds: 2 * 60 },
   /** The `player` settings group, read on every game list for the rating minimum (decision BE-0022). */
   playerSettings: { name: 'settings:player', group: 'settings', ttlSeconds: 10 * 60 },
+  /** The `seo` settings group, read for every page's SEO values (P4-BE-02). */
+  seoSettings: { name: 'settings:seo', group: 'seo', ttlSeconds: 10 * 60 },
+  /** `GET /v1/seo/settings`: verification codes and the fixed pages' SEO values. */
+  publicSeoSettings: { name: 'seo:public', group: 'seo', ttlSeconds: 10 * 60 },
 } as const;
 
 const GROUPS_BY_TAG = new Map<string, readonly string[]>([
   ['home', [CACHED_READS.homepage.group]],
   ['categories', [CACHED_READS.categories.group]],
   ['games', [CACHED_READS.gameLists.group, CACHED_READS.suggestions.group]],
-  ['settings', [CACHED_READS.playerSettings.group]],
+  // The site name and tagline are part of every title, so a settings change makes the SEO values stale too.
+  ['settings', [CACHED_READS.playerSettings.group, CACHED_READS.seoSettings.group]],
+  ['seo', [CACHED_READS.seoSettings.group]],
 ]);
 
 /** The cached-read groups behind these website tags, without duplicates. */

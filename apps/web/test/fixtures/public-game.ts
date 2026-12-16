@@ -49,6 +49,7 @@ export function publicGame(overrides: Partial<PublicGame> = {}): PublicGame {
       entryPoint: 'index.html',
       runtimeParameters: {},
     },
+    seo: null,
     ...overrides,
   };
 }
