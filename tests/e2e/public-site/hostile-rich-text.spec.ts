@@ -61,6 +61,17 @@ const KEPT_TEXT = HOSTILE_RICH_TEXT.flatMap((item) =>
   item.mustKeep === undefined ? [] : [item.mustKeep],
 );
 
+/**
+ * WebKit's report of a fetch that a navigation cancelled, raised as a page error: the website's own
+ * prefetches and requests, cut short when the test moves on. Not something the hostile text ran. WebKit
+ * gives it as `/localhost:3102/new-games?_rsc=… due to access control checks.`; the full form
+ * (`Fetch API cannot load http://localhost:3102/…`) is matched too.
+ */
+const CANCELLED_OWN_FETCH = new RegExp(
+  `^(?:Fetch API cannot load )?(?:http:)?/?/${new URL(WEB_TEST_ORIGIN).host}/\\S* due to access control checks\\.$`,
+  'u',
+);
+
 /** Records every dialog (dismissed at once) and script error of a website tab. */
 function watchForExecution(site: Page): { dialogs: string[]; errors: string[] } {
   const dialogs: string[] = [];
@@ -70,7 +81,9 @@ function watchForExecution(site: Page): { dialogs: string[]; errors: string[] } 
     void dialog.dismiss();
   });
   site.on('pageerror', (error) => {
-    errors.push(error.message);
+    if (!CANCELLED_OWN_FETCH.test(error.message)) {
+      errors.push(error.message);
+    }
   });
   return { dialogs, errors };
 }
