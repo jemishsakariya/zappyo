@@ -176,6 +176,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     keyboard; JSON-LD matches the visible questions exactly.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the game page's info panel and the category page's "About + FAQ" panel (P3-FE) show no FAQ yet; this step adds their FAQ halves from the API.
   - **Plan change (P4-PL-01, 2026-12-16):** `FaqItem` exists in `@zappyo/ui` (native `<details>`, used only in the gallery); answers render through `RichText`. The game's FAQ goes in `game-info-panel.tsx`, the category's in its `ContentPanel` (`category/[slug]/page.tsx`). Game and category FAQ changes refresh the `game:`/`category:` tags; `faqs` is the global FAQ page only.
+  - **Note from P4-BE-10 (2026-12-16):** `GET /v1/faqs?scope=GLOBAL` (and `DEVELOPER` for `/submit-game`) answers `{ data: [{ title, faqs: [{ question, answerHtml }] }] }` (`PublicFaqGroupSchema`): only visible groups with a visible question, in order. The game and category answers carry the same list as `faqs` (`[]` in an answer cached before the field existed). The `faqs` tag is refreshed by global and developer groups only.
 
 ### Navigation
 

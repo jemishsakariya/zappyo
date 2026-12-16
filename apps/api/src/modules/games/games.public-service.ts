@@ -22,6 +22,7 @@ import type { Cache } from '../../common/cache/cache.js';
 import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { NotFoundError } from '../../common/errors/index.js';
 import type { Clock } from '../../common/time/clock.js';
+import type { PublicFaqs } from '../faqs/index.js';
 import { gameSubject, type SeoResolver } from '../seo/index.js';
 import {
   shareImageUrlOf,
@@ -47,6 +48,8 @@ export interface PublicGamesDependencies {
   readRatingMinimum: () => Promise<number>;
   /** Gives the game page its `seo` block (P4-BE-02). */
   seo: Pick<SeoResolver, 'forItem'>;
+  /** Gives the game page its FAQ groups (P4-BE-10). */
+  faqs: Pick<PublicFaqs, 'forGame'>;
 }
 
 const GamePageSchema = z.object({
@@ -84,6 +87,7 @@ export function createPublicGamesService({
   cache,
   readRatingMinimum,
   seo,
+  faqs,
 }: PublicGamesDependencies): PublicGamesService {
   async function summariesOf(rows: readonly PublicGameSummaryRow[]): Promise<PublicGameSummary[]> {
     const now = clock.now();
@@ -141,7 +145,11 @@ export function createPublicGamesService({
     async getBySlug(slug) {
       const { row, game } = await requireGame(slug);
       const subject = gameSubject({ ...row, imageUrl: shareImageUrlOf(row, publicUrls) });
-      return { ...game, seo: await seo.forItem({ entityType: 'GAME', entityId: row.id }, subject) };
+      const [seoBlock, faqGroups] = await Promise.all([
+        seo.forItem({ entityType: 'GAME', entityId: row.id }, subject),
+        faqs.forGame(row.id),
+      ]);
+      return { ...game, seo: seoBlock, faqs: faqGroups };
     },
 
     async getPlay(slug) {

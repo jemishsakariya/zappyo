@@ -220,5 +220,6 @@ export function toPublicGame(
     rating: ratingSummaryOf(Number(row.likesCount), Number(row.dislikesCount), ratingMinimumVotes),
     play,
     seo: null,
+    faqs: [],
   };
 }

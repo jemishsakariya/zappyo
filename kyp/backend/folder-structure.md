@@ -65,7 +65,7 @@ apps/api/
 │       ├── seo/
 │       ├── pages/
 │       ├── blogs/                 Posts (blogs.*), categories, tags and authors (blog-taxonomy.*), the draft preview (preview.*) (P4-BE-08)
-│       ├── faqs/
+│       ├── faqs/                  FAQ groups and questions, `GET /v1/faqs`, the game and category pages' groups, category merge and delete hooks (P4-BE-10)
 │       ├── navigation/
 │       ├── advertisements/
 │       ├── developers/

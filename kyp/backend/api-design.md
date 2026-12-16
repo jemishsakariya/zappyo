@@ -137,7 +137,7 @@ Public:
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/games` | public | List published games, paginated. Filters: `category` (any of a game's categories), `tag`, `device` (`DESKTOP`, `TABLET`, `PHONE`; a desktop-only game only on `DESKTOP`). `sort`: `popular` (default), `new`, `trending`, `rated` ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)); anything else `400`. Items: slug, title, short description, icon and thumbnail URLs, primary category with its hue, badge, play count, devices, publication time. `Cache-Control: public, max-age=60`. | 3 |
-| GET | `/v1/games/{slug}` | public | One published game page: content blocks, controls, screenshots, visible categories and tags, developer and dates, badge, play count, play info. FAQs come with the FAQ module (Phase 4). Phase 2 gave the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Phase 4 adds `seo`: the page's final title, description, canonical path, index flag and sharing values (see [seo](#seo)). `Cache-Control: public, max-age=60`. | 2, 3, 4 |
+| GET | `/v1/games/{slug}` | public | One published game page: content blocks, controls, screenshots, visible categories and tags, developer and dates, badge, play count, play info. `faqs`: the game's visible FAQ groups (P4-BE-10, see [faqs](#faqs)). Phase 2 gave the minimal page's fields and `play` ([BE-0011](./decisions/BE-0011-minimal-public-game-resource-in-phase-2.md)). Phase 4 adds `seo`: the page's final title, description, canonical path, index flag and sharing values (see [seo](#seo)). `Cache-Control: public, max-age=60`. | 2, 3, 4 |
 | GET | `/v1/games/{slug}/related` | public | Related published games, best first: same primary category and shared visible tags ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)). `?limit=` 1–24, default 12; no pages. `404` when the game is not public. | 3 |
 | GET | `/v1/games/{slug}/play` | public | Play info only: the page's `play` object (active build or external address, engine, runtime settings, SDK capabilities). `Cache-Control: public, max-age=30`. | 3 |
 | POST | `/v1/games/lookup` | public (website `Origin`) | Game tiles for a list of slugs, for the favorites and recently played kept on a visitor's device: body `{ slugs }`, 1–500 slugs, no other field. Answers `{ data: [tile] }` with the list's tile fields: only public games, in the order given, each once. A `POST` because the list does not fit in a web address. `Cache-Control: no-store` (P3-BE-15). | 3 |
@@ -198,7 +198,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/categories` | public | Visible categories as a tree: flat, in tree order, each with `parentSlug`, `depth`, hue, icon, featured and indexable flags and `gamesCount` (published games the public sees, [BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). A category under a hidden parent is hidden too. `Cache-Control: public, max-age=300`. | 3 |
-| GET | `/v1/categories/{slug}` | public | One visible category: the list item's fields plus description, banner and `ancestors` (for breadcrumbs); `404` when hidden, deleted, under a hidden parent or unknown. FAQs come with Phase 4; the `seo` block came with P4-BE-02. `Cache-Control: public, max-age=300`. | 3, 4 |
+| GET | `/v1/categories/{slug}` | public | One visible category: the list item's fields plus description, banner and `ancestors` (for breadcrumbs); `404` when hidden, deleted, under a hidden parent or unknown. `faqs`: the category's visible FAQ groups (P4-BE-10); the `seo` block came with P4-BE-02. `Cache-Control: public, max-age=300`. | 3, 4 |
 | GET | `/v1/admin/categories` | `categories.manage` or `games.view` | All categories (at most 500) as a tree: flat, in tree order, each with `parentId` and `depth`. `games.view` reads it too, for the game table's category filter and the game editor's category picker (`CATEGORY_TREE_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
 | POST | `/v1/admin/categories` | `categories.manage` | Create. `descriptionHtml` is sanitised on save, here and on change (backend security.md section 1). | 2 |
 | GET | `/v1/admin/categories/{categoryId}` | `categories.manage` | One category. Like every admin category answer, it gives the icon and banner as media summaries (`icon`, `banner`: id, public URL, size, alt text, or `null`) next to their ids. | 2 |
@@ -378,15 +378,17 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/faqs` | public | Visible FAQ groups for a scope: `scope=GLOBAL` or `DEVELOPER`. Game and category FAQs come with the game and category responses. | 4 |
-| GET | `/v1/admin/faq-groups` | `faqs.manage` | List groups. Filters: scope, game, category. | 4 |
-| POST | `/v1/admin/faq-groups` | `faqs.manage` | Create a group. | 4 |
-| PATCH | `/v1/admin/faq-groups/{groupId}` | `faqs.manage` | Edit, toggle visibility. | 4 |
-| DELETE | `/v1/admin/faq-groups/{groupId}` | `faqs.manage` | Delete with its questions. | 4 |
-| POST | `/v1/admin/faq-groups/{groupId}/faqs` | `faqs.manage` | Add a question. | 4 |
-| PATCH | `/v1/admin/faqs/{faqId}` | `faqs.manage` | Edit a question. | 4 |
-| PUT | `/v1/admin/faq-groups/{groupId}/faqs/order` | `faqs.manage` | Save question order. | 4 |
-| DELETE | `/v1/admin/faqs/{faqId}` | `faqs.manage` | Delete a question. | 4 |
+| GET | `/v1/faqs` | public | `?scope=GLOBAL` (the site FAQ) or `DEVELOPER` (the developer pages' FAQ); any other scope is `400`. `{ data: [{ title, faqs: [{ question, answerHtml }] }] }`: visible groups in their order, each with its visible questions in order; a group with no visible question is left out. Game and category FAQs come in the same shape as `faqs` on `GET /v1/games/{slug}` and `GET /v1/categories/{slug}`. `public, max-age=60`. Built (P4-BE-10). | 4 |
+| GET | `/v1/admin/faq-groups` | `faqs.manage`, or see Purpose | Groups with every question (hidden too), by scope, then place; paginated. Filters: `scope`, `gameId`, `categoryId`. With `faqs.manage` every scope; with `games.edit` only `?gameId=` (game groups), with `categories.manage` only `?categoryId=` (category groups); anything else is `403` (decision 0025 point 3). Each group has `ownerName` (the game's title or the category's name). | 4 |
+| POST | `/v1/admin/faq-groups` | `faqs.manage`, or the owner's edit permission | Create a group: `scope`, `title`, `isVisible`, and `gameId` for `GAME` or `categoryId` for `CATEGORY` (neither for the others, else `400`). A game group needs a game that exists (one in the bin too), a category group a category that is not deleted, else `400`. Goes after the other groups of its place. Audit `faq_groups.created`. `201` with the group. | 4 |
+| PATCH | `/v1/admin/faq-groups/{groupId}` | as POST | Title, visibility, `sortOrder` (the place among the groups of its place) with `updatedAt` (`409 STALE_UPDATE`). The scope and owner never change. Audit `faq_groups.updated`. | 4 |
+| DELETE | `/v1/admin/faq-groups/{groupId}` | as POST | Delete with its questions. Audit `faq_groups.deleted`. `204`. | 4 |
+| POST | `/v1/admin/faq-groups/{groupId}/faqs` | as POST | Add a question at the end: `question`, `answerHtml` (sanitised; empty once sanitised is `400`), `isVisible`. At most 100 per group (`422 FAQ_GROUP_FULL`). Audit `faqs.created`. `201` with the whole group. | 4 |
+| PATCH | `/v1/admin/faqs/{faqId}` | as POST | Question, answer (sanitised), visibility, with `updatedAt` (`409 STALE_UPDATE`). Audit `faqs.updated`. Answers with the whole group. | 4 |
+| PUT | `/v1/admin/faq-groups/{groupId}/faqs/order` | as POST | `{ faqIds }`: every question of the group once, else `400`. Audit `faqs.reordered`. Answers with the whole group. | 4 |
+| DELETE | `/v1/admin/faqs/{faqId}` | as POST | Delete a question. Audit `faqs.deleted`. `204`. | 4 |
+
+Every change marks its group changed (`updatedAt`) and refreshes only the pages of the group's place: `faqs` for a global or developer group, `game:{slug}` while the game is public, `category:{slug}` while the category is visible. A category merge moves the source's groups after the target's; a category delete removes its groups.
 
 ## navigation
 

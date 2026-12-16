@@ -59,6 +59,7 @@ import { adminUsersModule } from './modules/admin-users/index.js';
 import { analyticsModule } from './modules/analytics/index.js';
 import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
+import { faqsModule } from './modules/faqs/index.js';
 import { collectionsModule } from './modules/collections/index.js';
 import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
 import { gamesModule } from './modules/games/index.js';
@@ -275,6 +276,7 @@ export async function buildApp({
     adminOrigin: config.sites.adminOrigin,
     clock,
   });
+  const faqs = faqsModule(app, { database, audit, clock, sanitizeHtml, cacheInvalidator });
   const categories = categoriesModule(app, {
     database,
     audit,
@@ -284,6 +286,7 @@ export async function buildApp({
     cacheInvalidator,
     cache,
     seo: seo.resolver,
+    faqs: faqs.publicFaqs,
   });
   tagsModule(app, { database, audit, clock, cacheInvalidator, seo: seo.resolver });
   analyticsModule(app, { database });
@@ -303,6 +306,7 @@ export async function buildApp({
     readRatingMinimum,
     webOrigin: config.sites.webOrigin,
     seo: seo.resolver,
+    faqs: faqs.publicFaqs,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });

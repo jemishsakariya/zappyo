@@ -18,6 +18,7 @@ import {
   GameTypeSchema,
   SupportedDeviceSchema,
 } from './game-enums.js';
+import { PublicFaqGroupSchema } from '../faqs/faqs.schemas.js';
 import { RatingSummarySchema } from '../player-library/ratings.schemas.js';
 import { PublicSeoSchema } from '../seo/seo.schemas.js';
 import { GameControlSchema } from './games.schemas.js';
@@ -210,6 +211,11 @@ export const PublicGameSchema = z.object({
    * cache) reads as `null`, and the website falls back to its own defaults.
    */
   seo: PublicSeoSchema.nullable().default(null),
+  /**
+   * The page's visible FAQ groups, in order, each with its visible questions (P4-BE-10). An answer saved
+   * before this field existed reads as none.
+   */
+  faqs: z.array(PublicFaqGroupSchema).default([]),
 });
 
 export const PublicGameParamsSchema = SlugParamsSchema;

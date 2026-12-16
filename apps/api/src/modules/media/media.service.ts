@@ -74,6 +74,8 @@ export const MEDIA_LIST_PERMISSIONS = [
   'pages.manage',
   // The blog editor's featured images, avatars and inline images (P4-BE-08).
   'blog.manage',
+  // Images in FAQ answers (P4-BE-10).
+  'faqs.manage',
 ] as const;
 
 const STALE_MESSAGE = 'Someone else changed this file. Reload and try again.';

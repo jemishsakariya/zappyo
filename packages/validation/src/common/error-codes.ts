@@ -73,6 +73,7 @@ export const ERROR_CODES = [
   'BLOG_CATEGORY_HAS_POSTS',
   /** A blog author who still has posts cannot be deleted; give them another author first (P4-BE-08). */
   'BLOG_AUTHOR_HAS_POSTS',
+  'FAQ_GROUP_FULL',
   // 429
   'RATE_LIMITED',
   // 500

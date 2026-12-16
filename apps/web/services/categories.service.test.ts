@@ -61,6 +61,7 @@ describe('categories', () => {
       bannerUrl: null,
       ancestors: [],
       seo: null,
+      faqs: [],
     };
     answer({ data: one });
     expect(await getCategory('racing')).toEqual(one);

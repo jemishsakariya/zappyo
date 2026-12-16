@@ -158,7 +158,7 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Blog post created, published, unpublished, edited, restored, deleted (P4-BE-08, `blogs.cache-tags.ts`) | While the public sees the post before or after: `blog`, `blog-post:{slug}` (old and new slug), `blog-category:{slug}` (old and new category); also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public post changes slug, index switch or category. A draft changes nothing |
 | Blog category created, edited, deleted | `blog`, `blog-category:{slug}` (old and new slug); a new slug or a delete also `seo` |
 | Blog tag or author edited or deleted | `blog` (cards and post pages show them; the website tags every post page with `blog` too) |
-| FAQ changed | `faqs`; or `game:{slug}` / `category:{slug}` for scoped FAQs |
+| FAQ group or question changed (P4-BE-10, `faqs.service.ts`) | A global or developer group: `faqs`. A game group: `game:{slug}` while the game is public (`loadGameCacheFacts`), else nothing. A category group: `category:{slug}` while the category is visible, else nothing |
 | Ad configuration changed | `ads` |
 | SEO settings or a redirect changed | `seo` (the settings save also refreshes `settings`) |
 | Per-page SEO override changed (P4-BE-02, `seo.cache-tags.ts`) | The tag of that page while the public sees it (a game's through `runGameChange`); when its index switch changed, also its list (`categories`, `tags`, `collections`) and `seo` (the sitemap); a fixed page's override: `seo` |

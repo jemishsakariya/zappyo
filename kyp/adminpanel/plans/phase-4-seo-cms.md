@@ -206,6 +206,7 @@ allows the new content permissions (decision 0025, consequences).
   - **Tests:** component — gated by the host form's permission.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the game editor's Content tab (P2-AD-15) and the category form (P2-AD-06) are where the FAQ building block goes.
   - **Plan change (P4-PL-01, 2026-12-16):** the FAQ card on the game Content tab and on the category form saves with `faqs.manage` or the host's edit permission, so it stays editable for a Content Manager when the rest of the tab is read-only; the category form needs `categories.manage` to open, so Content Managers edit category FAQs in `/faqs` (P4-AD-14 note). The test checks both rules.
+  - **Note from P4-BE-10 (2026-12-16):** load a game's or category's groups with `GET /v1/admin/faq-groups?gameId=` / `?categoryId=`: without `faqs.manage` the list must name one owner the admin may edit, else `403`. The question routes answer with the whole group (its `updatedAt` and every question's change on a reorder), so keep the returned group as the form's state. An answer that is empty once sanitised is `400`; at most 100 questions a group (`422 FAQ_GROUP_FULL`).
 
 ### Navigation
 

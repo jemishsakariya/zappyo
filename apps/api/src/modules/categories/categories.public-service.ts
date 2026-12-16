@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { Cache } from '../../common/cache/cache.js';
 import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { NotFoundError } from '../../common/errors/index.js';
+import type { PublicFaqs } from '../faqs/index.js';
 import { categorySubject, type SeoResolver } from '../seo/index.js';
 import {
   publicTreeOf,
@@ -32,6 +33,8 @@ export interface PublicCategoriesDependencies {
   cache: Pick<Cache, 'getOrLoad'>;
   /** Gives the category page its `seo` block (P4-BE-02). */
   seo: Pick<SeoResolver, 'forItem' | 'settings'>;
+  /** Gives the category page its FAQ groups (P4-BE-10). */
+  faqs: Pick<PublicFaqs, 'forCategory'>;
 }
 
 const TreeWithIdsSchema = z.array(
@@ -52,6 +55,7 @@ export function createPublicCategoriesService({
   repository,
   cache,
   seo,
+  faqs,
 }: PublicCategoriesDependencies): PublicCategoriesService {
   const { name, group, ttlSeconds } = CACHED_READS.categories;
 
@@ -82,10 +86,11 @@ export function createPublicCategoriesService({
       }
       const category = toPublicCategory(entry, page, tree, publicUrls);
       const subject = categorySubject({ ...category, isVisible: true }, await seo.settings());
-      return {
-        ...category,
-        seo: await seo.forItem({ entityType: 'CATEGORY', entityId: entry.row.id }, subject),
-      };
+      const [seoBlock, faqGroups] = await Promise.all([
+        seo.forItem({ entityType: 'CATEGORY', entityId: entry.row.id }, subject),
+        faqs.forCategory(entry.row.id),
+      ]);
+      return { ...category, seo: seoBlock, faqs: faqGroups };
     },
   };
 }

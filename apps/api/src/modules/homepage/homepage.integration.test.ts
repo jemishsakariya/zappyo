@@ -25,7 +25,7 @@ import { createReadyGame } from '#test/helpers/factories/index.js';
 import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
-import { UNUSED_SEO } from '#test/helpers/unused-seo.js';
+import { UNUSED_FAQS, UNUSED_SEO } from '#test/helpers/unused-seo.js';
 
 import { NO_CACHE } from '../../common/cache/cache.js';
 import { systemClock } from '../../common/time/clock.js';
@@ -467,6 +467,7 @@ describe('GET /v1/homepage', () => {
           cache: NO_CACHE,
           readRatingMinimum: () => Promise.resolve(10),
           seo: UNUSED_SEO,
+          faqs: UNUSED_FAQS,
         }),
         publicCategories: createPublicCategoriesService({
           database: counting.client,
@@ -474,6 +475,7 @@ describe('GET /v1/homepage', () => {
           repository: createPublicCategoriesRepository(),
           cache: NO_CACHE,
           seo: UNUSED_SEO,
+          faqs: UNUSED_FAQS,
         }),
         cache: NO_CACHE,
       });

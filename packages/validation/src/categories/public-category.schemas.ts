@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { SlugParamsSchema } from '../common/slug.js';
+import { PublicFaqGroupSchema } from '../faqs/faqs.schemas.js';
 import { PublicSeoSchema } from '../seo/seo.schemas.js';
 import { CATEGORY_MAX_DEPTH } from './categories.schemas.js';
 
@@ -45,6 +46,11 @@ export const PublicCategorySchema = PublicCategoryListItemSchema.extend({
    * cache) reads as `null`, and the website falls back to its own defaults.
    */
   seo: PublicSeoSchema.nullable().default(null),
+  /**
+   * The page's visible FAQ groups, in order, each with its visible questions (P4-BE-10). An answer saved
+   * before this field existed reads as none.
+   */
+  faqs: z.array(PublicFaqGroupSchema).default([]),
 });
 
 export const PublicCategoryParamsSchema = SlugParamsSchema;

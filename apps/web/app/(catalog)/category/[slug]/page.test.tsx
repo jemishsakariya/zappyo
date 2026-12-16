@@ -41,6 +41,7 @@ const RACING: PublicCategory = {
   bannerUrl: null,
   ancestors: [],
   seo: null,
+  faqs: [],
 };
 
 const params = Promise.resolve({ slug: 'racing' });

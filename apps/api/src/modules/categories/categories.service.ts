@@ -47,6 +47,7 @@ import {
 } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { deleteCategoryFaqGroups, moveCategoryFaqGroups } from '../faqs/index.js';
 import { changePublicPath, recordMovedPath, releasePath } from '../seo/index.js';
 import { tagsForCategoryChange } from './categories.cache-tags.js';
 import { auditSnapshot, toAdminCategory } from './categories.mapper.js';
@@ -435,6 +436,7 @@ export function createCategoriesService({
         const gameSlugs = await publicGameSlugsIn(transaction, { categoryIds: [source.id] });
         const now = clock.now();
         await repository.moveGames(transaction, source.id, target.id, now);
+        await moveCategoryFaqGroups(transaction, source.id, target.id);
         await repository.softDelete(transaction, source.id, now);
         await repository.recountGames(transaction, [target.id]);
         await moveAddress(transaction, source, target);
@@ -487,6 +489,7 @@ export function createCategoriesService({
           await repository.recountGames(transaction, [target.id]);
           await moveAddress(transaction, source, target);
         }
+        await deleteCategoryFaqGroups(transaction, source.id);
         await repository.softDelete(transaction, source.id, now);
         await audit.record(
           {

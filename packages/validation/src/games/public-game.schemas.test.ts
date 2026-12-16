@@ -85,12 +85,15 @@ describe('the public game contract', () => {
         ogImageUrl: null,
         disabledStructuredData: [],
       },
+      faqs: [{ title: 'Help', faqs: [{ question: 'Free?', answerHtml: '<p>Yes.</p>' }] }],
     };
     expect(PublicGameSchema.parse(game)).toEqual(game);
     expect(PublicGameSchema.parse({ ...game, play: EXTERNAL }).play).toEqual(EXTERNAL);
     // An answer the website cached before the SEO values existed reads as having none.
-    const { seo: _seo, ...withoutSeo } = game;
+    const { seo: _seo, faqs: _faqs, ...withoutSeo } = game;
     expect(PublicGameSchema.parse(withoutSeo).seo).toBeNull();
+    // …and as having no FAQs before they existed (P4-BE-10).
+    expect(PublicGameSchema.parse(withoutSeo).faqs).toEqual([]);
   });
 
   it('needs the build for a hosted game and the URL for an external one', () => {

@@ -223,6 +223,7 @@ describe('the public game mapper', () => {
         runtimeParameters: { level: '3' },
       },
       seo: null,
+      faqs: [],
     });
     expect(PublicGameSchema.parse(game)).toEqual(game);
   });

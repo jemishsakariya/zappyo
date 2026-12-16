@@ -118,6 +118,13 @@ export const AUDIT_ACTIONS = [
   'blog_posts.revision_restored',
   'blog_posts.deleted',
   'blog_posts.preview_issued',
+  'faq_groups.created',
+  'faq_groups.updated',
+  'faq_groups.deleted',
+  'faqs.created',
+  'faqs.updated',
+  'faqs.deleted',
+  'faqs.reordered',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

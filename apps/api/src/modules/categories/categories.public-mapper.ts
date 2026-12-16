@@ -71,5 +71,6 @@ export function toPublicCategory(
     bannerUrl: readyImageUrlOf(page.bannerMedia, publicUrls),
     ancestors,
     seo: null,
+    faqs: [],
   };
 }

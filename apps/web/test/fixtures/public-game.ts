@@ -50,6 +50,7 @@ export function publicGame(overrides: Partial<PublicGame> = {}): PublicGame {
       runtimeParameters: {},
     },
     seo: null,
+    faqs: [],
     ...overrides,
   };
 }
