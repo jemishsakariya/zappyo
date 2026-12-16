@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 2, 3 and 5 done (player events, pages, consent state). Backend Phase 7: analytics ingestion endpoint, popularity and trending calculations. |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -30,7 +30,17 @@ Most of this phase is backend and admin panel work. The frontend part is small b
   reporting, ad outcome events, the optional Google Analytics adapter, switching lists and badges to real
   calculated data.
 - **Out:** storing, aggregating and bot-filtering events (backend); dashboards and reports (admin panel);
-  revenue reporting (backend, after provider approval).
+  revenue reporting (backend, after provider approval). The maintenance page is not part of this phase: it
+  was built in Phase 4 (P4-FE-13: `apps/web/lib/maintenance.ts`, `maintenance-page.ts`, `proxy.ts`, and
+  `apps/web/tests/site-wide/maintenance.spec.ts`).
+
+## Checked against the code (P6-PL-05, 2026-12-16)
+
+The Phase 6 phase review read this plan against the code; each step has a "Checked against the code" line.
+In short: no analytics client exists, but every hook it needs does (player events, the ad outcome
+callback, the consent state), and the lists, counts and badges already come from the API. Open questions
+are listed in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md); P7-PL-01
+settles them.
 
 ## Steps
 
@@ -48,6 +58,16 @@ Most of this phase is backend and admin panel work. The frontend part is small b
   - **Tests:** unit — batching by size and time; flush on page hide; invalid payload is dropped and logged
     in development; network failure does not throw and does not retry forever; nothing sent for an
     automated browser; nothing sent when analytics is off.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** `apps/web/features/analytics/` does not exist. The
+    browser calls the API through `/api` (`BROWSER_API_BASE_URL` in `apps/web/services/api-base-url.ts`,
+    rewritten in `apps/web/next.config.ts`), so `connect-src 'self'` already covers
+    `/api/v1/analytics/events` and no CSP change is needed. The consent state comes from `useConsent()`
+    and `effectiveConsent()` (`apps/web/features/consent/`, `analyticsAllowed`), with the admins' consent
+    rules from `GET /v1/ads/config`. Two things to settle at P7-PL-01: (1) analytics.md section 4 counts
+    unique visitors with a random first-party id kept for the day, but this step keeps only a per-tab id in
+    memory and stores nothing; what the browser stores, and from when (consent), is an owner question that
+    also waits for the legal review. (2) Playwright drives an automated browser, so "nothing for automated
+    browsers" also silences P7-FE-02 to P7-FE-06, P7-PL-02 and P7-PL-03; they need a test-only way through.
 
 - [ ] **P7-FE-02 — Page views**
   - **Do:** Send `page_view` on first load and on every client navigation, with the page type (home, game,
@@ -57,6 +77,10 @@ Most of this phase is backend and admin panel work. The frontend part is small b
   - **Done when:** one view is counted per page shown, including back and forward navigation.
   - **Tests:** Playwright — one event per navigation; correct page type and id on a game page; no full
     referrer URL and no query string values in the payload.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the device class is decided by the API from the
+    user agent (analytics.md section 3, P7-BE-03); the browser does not send it. Pages are rendered and
+    cached on the server, so the view must be sent by a small client component placed in the root layout
+    (`apps/web/app/layout.tsx`) that follows the path.
 
 ### Game events
 
@@ -77,6 +101,19 @@ Most of this phase is backend and admin panel work. The frontend part is small b
     ([FE-0017](../decisions/FE-0017-player-controller-hook-and-stage.md)). A tab that is closed while a game
     plays sends no `onSessionEnd`. Send that session's length here, with `sendBeacon` on `pagehide`, from the
     time of the last `ready`; add a test that closing the page while playing sends one session end.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the player events exist in
+    `packages/game-adapters/src/player/` (`GamePlayerEvents` in `use-game-player.ts`: `onPlayClick`,
+    `onLoadStart` with its cause `play`, `retry` or `restart`, `onReady` with `loadMs`, `onError` with a
+    reason, `onTimeout`, `onSessionEnd` with `durationMs` and cause, `onMessage`, and `onEvent`, which also
+    carries `unsupported`). The website wrapper is `apps/web/features/player/components/game-page-player.tsx`
+    (it already uses `onReady` for recently played, saved progress and the report dialog): wire analytics
+    there only, so the admin and submission previews, which use the same player, send nothing. **Where** is
+    therefore `apps/web/features/player/` for the wiring, not the player package. The `ready` event has no
+    signal, while analytics.md wants `SDK_READY` or `FRAME_LOAD`: the hosted adapter knows which one fired
+    (`hosted-html5.adapter.ts`), so add it to `ready`. Lifecycle messages arrive through `onMessage`; their
+    types are `LIFECYCLE_TYPES` in `packages/game-sdk/src/messages.ts` (`game_ready`, `game_started`,
+    `game_paused`, `game_resumed`, `game_over`); the "recorded only with `LIFECYCLE`" rule is written in a
+    comment there but has no helper yet.
 
 - [ ] **P7-FE-04 — Feature events**
   - **Do:** Record: search (query length and result count, plus the query text only if the backend doc
@@ -88,6 +125,16 @@ Most of this phase is backend and admin panel work. The frontend part is small b
     exactly one place.
   - **Tests:** unit — one test per event for name and payload. Playwright — favorite, vote and search each
     produce one event.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** every slot and in-game ad break already reports
+    its outcome to `reportAdOutcome` (`apps/web/features/ads/lib/ad-outcome-report.ts`, P5-FE-04), which
+    sends nothing yet: wire the ad events there, in one place. analytics.md says `search_performed`,
+    `rating_set` and `game_report_submitted` are sent by the API, while this step sends search, vote and
+    report from the browser: each event needs one sender. The search page is rendered on the website's
+    server (`searchGames` in `apps/web/services/search.service.ts`), so the API sees the website server
+    there, not the visitor (BE-0025), and cannot count searches per visitor; the browser has to send
+    `search_performed`. Votes (`/v1/games/{slug}/rating`) and reports come from the browser, so the API can
+    record those. Tag opened, share, related game clicked and in-game ad outcomes are not in analytics.md
+    section 2: part of the owner question on which events are collected.
 
 - [ ] **P7-FE-05 — Web vitals reporting**
   - **Do:** Measure LCP, INP and CLS with the `web-vitals` library on real visits and send them through
@@ -96,6 +143,12 @@ Most of this phase is backend and admin panel work. The frontend part is small b
   - **Depends on:** P7-FE-01.
   - **Done when:** the admin panel can show the 75th percentile per page type from real visits.
   - **Tests:** unit — metric mapping. Playwright — a vitals event is sent when the page is hidden.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** `web-vitals` is not in `apps/web/package.json`
+    and not in `kyp/tech-stack.md` (only performance.md section 9 names it). Use Next.js's own
+    `useReportWebVitals` (`next/web-vitals`), or write a decision record before adding the library. No
+    backend step stores vitals or answers the 75th percentile, and no admin step shows it; analytics.md has
+    no vitals event. Either add those steps at P7-PL-01 or change "Done when" (part of the owner question
+    on which events are collected).
 
 ### Third-party analytics
 
@@ -109,6 +162,14 @@ Most of this phase is backend and admin panel work. The frontend part is small b
   - **Tests:** unit — no load without an id; no load without consent; CSP hosts only when enabled.
     Playwright (host mocked) — consent refused: zero requests; consent given: the script loads and a page
     view is sent on navigation.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the Consent Mode defaults, including
+    `analytics_storage` from `analyticsAllowed`, are already written first in `<head>`
+    (`consent-mode-script.tsx`, `consent-mode.ts` in `apps/web/features/consent/`). The measurement id goes
+    in the backend's `analytics` settings group (not `seo`: decision 0025 point 7) and reaches the website
+    as a new field of `GET /v1/settings`, as `adSources` does. Its hosts are site-wide, so they go through
+    `apps/web/lib/security-headers.ts` and `proxy.ts` like the ad hosts, not through `page-csp-sources.ts`,
+    which adds sources per page. **Where:** `apps/web/features/analytics/providers/`,
+    `apps/web/lib/security-headers.ts`, `apps/web/proxy.ts`.
 
 ### Real data on the site
 
@@ -123,6 +184,15 @@ Most of this phase is backend and admin panel work. The frontend part is small b
   - **Tests:** component — count and rating hidden when the API gives none; the badge follows the API
     field. Playwright — with seeded statistics, the most-played order matches the seeded play counts; a
     code search check in CI confirms no badge or popularity rule lives in `apps/web`.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** most of this is already true. `/popular-games` and
+    `/trending-games` ask the API for their order (`FixedListPage` with `list="popular"` or `"trending"`,
+    `apps/web/features/fixed-lists/`), as do "Popular right now" (`features/game/components/popular-strip.tsx`)
+    and the homepage sections; "Most played" and the game page show the play count only when it is above 0
+    (`features/home/components/most-played-row.tsx`, `features/game/components/game-info-panel.tsx`); the
+    badge is the API's (`features/catalog/components/game-badge.tsx`); no list is sorted in
+    `apps/web/features`. So the order changes in the backend (P7-BE-06) and this step is mainly its tests:
+    the seeded most-played order and the CI code-search check. Change the website only if the API's fields
+    change.
 
 ## Testing summary
 
@@ -162,3 +232,4 @@ Most of this phase is backend and admin panel work. The frontend part is small b
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | Note added to P7-FE-03 by P2-FE-10: a hidden tab pauses the game and ends no session, so this step sends the session of a closed tab. |
+| 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names the hooks that exist (player events in `packages/game-adapters`, `reportAdOutcome`, `useConsent`, the `/api` rewrite) and what P7-FE-07 no longer needs to change. Noted that the maintenance page was built in Phase 4, that the device class comes from the API, that `web-vitals` is not in the tech stack, and the open points for P7-PL-01 (visitor id storage, automated browsers in tests, one sender per event). |

@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 6 done. Backend Phase 7 (analytics aggregation and report endpoints, audit log endpoint, settings and feature flags, job and storage status endpoints). |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -31,6 +31,16 @@ except secrets that belong to the server.
 - **Out:** provider revenue reports (Phase 5, blocked). External monitoring dashboards such as Sentry or
   Grafana (decided before launch, see the root decisions). Real-time live counters.
 
+## Checked against the code (P6-PL-05, 2026-12-16)
+
+The Phase 6 phase review read this plan against the code; each step has a "Checked against the code" line.
+In short: the dashboard page, five settings screens, the `DataTable`, the pickers and the permissions are
+built; there are no charts, no date-range picker, no Insights group in the sidebar and no System items for
+jobs, storage, flags or the audit log. New sidebar items go in `apps/admin/lib/navigation.ts` and new
+addresses in `apps/admin/lib/routes.ts`; the role matrix is `apps/admin/tests/role-matrix.spec.ts`. Open
+questions are listed in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md);
+P7-PL-01 settles them.
+
 ## Steps
 
 ### Building blocks
@@ -44,6 +54,12 @@ except secrets that belong to the server.
   - **Done when:** a chart card can be added with a query hook and a series definition only.
   - **Tests:** component — empty data shows "No data for this period"; table toggle shows the same numbers;
     date range round-trips through the URL; charts are reachable and readable by keyboard.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the "Phase 5 minimal versions" were not built:
+    there is no `components/charts/` and no date-range picker, and Recharts is in `kyp/tech-stack.md` but
+    not yet in `apps/admin/package.json`. `/ads/reports` (`features/ads/components/reports-screen.tsx`) has
+    its own from and to date fields and range check (`rangeProblem`, `features/ads/lib/report-format.ts`).
+    Build the pieces here, take the range rule from that screen, and move the ad reports onto
+    `DateRangePicker` so there is one picker.
 
 ### Dashboard
 
@@ -59,6 +75,16 @@ except secrets that belong to the server.
   - **Done when:** every number matches its detail screen for the same date range.
   - **Tests:** component — each card's four states; cards hidden without the permission; no revenue number is
     shown without provider data. End-to-end — numbers match after creating known activity.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** `/` (`app/(panel)/page.tsx`) is more than a
+    welcome page now: `WelcomeScreen` with the shortcuts the admin's permissions allow, "Waiting for you"
+    (`WaitingForYou`, from `GET /v1/admin/inbox-counts`: submissions pending review, open contact messages
+    and game reports; P6-AD-08) and `DashboardNumbers` (games by status, builds in progress and failed, the
+    newest builds; `dashboard.view`), all in `features/dashboard/`, tested in `apps/admin/tests/dashboard.spec.ts`.
+    Extend this page; do not replace it. Pending submissions are already in "Waiting for you"; processing
+    jobs and failed uploads are the builds numbers. For the revenue card, reuse the ad reports' empty text
+    ("Revenue reports appear here after the ad provider approves the site and reporting is connected.",
+    `reports-screen.tsx`). Whether "recent activity" also needs `audit-logs.view` is a team choice for
+    P7-PL-01.
 
 ### Analytics
 
@@ -73,6 +99,10 @@ except secrets that belong to the server.
   - **Done when:** every filter changes every card consistently.
   - **Tests:** component — filters update the URL and all queries; metric definitions are available as help
     text; four states per card.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the sidebar has no Insights group yet
+    (`apps/admin/lib/navigation.ts`); add it with Analytics (`analytics.view`), which the Analytics Viewer
+    role expects (roles-and-permissions.md section 4). The game picker and category picker exist
+    (`components/pickers/game-picker.tsx`, `category-picker.tsx`).
 
 - [ ] **P7-AD-04 — Analytics sub-reports**
   - **Do:** Build `/analytics/games` (per-game table with launches, load success rate, load time, sessions,
@@ -90,39 +120,65 @@ except secrets that belong to the server.
   - **Depends on:** P7-AD-03
   - **Done when:** the tab shows the same numbers as the report filtered to the game.
   - **Tests:** component — tab visible only with `analytics.view`.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the tabs are listed in
+    `features/games/lib/editor-tabs.ts` (Basic to Advertising, the last added in P5-AD-07); add `analytics`
+    there with its folder beside the others under `app/(panel)/games/[gameId]/`.
 
 ### Administration
 
 - [ ] **P7-AD-06 — Audit log viewer**
   - **Do:** Build `/system/audit-log`: table (time, admin, action, resource, summary), filters (admin,
     action, resource type, date range), search by resource id. Drawer with the full entry: before and after
-    values, reason, request id, IP where the server records it. Read-only: no edit, no delete.
+    values, the reason where the entry has one, request id. Read-only: no edit, no delete.
   - **Where:** `features/audit-logs/`, `app/(panel)/system/audit-log/`
   - **Depends on:** Phase 1 `DataTable`; backend audit log endpoint.
   - **Done when:** any sensitive action done in the panel can be found within seconds.
   - **Tests:** component — four states; secret values never appear in before/after (shown as "changed");
     gated by `audit-logs.view`. End-to-end — publish a game, then find the entry.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the server never records the IP address, only
+    `ip_hash` (`AuditLog` in `schema.prisma`), so the drawer shows no IP; there is no reason column (a
+    reason is in `details` where the action has one); the request id is stored. The action filter's list
+    is `AUDIT_ACTIONS` (139 actions, now in `apps/api/src/common/audit/audit-log.ts`; P7-BE-09 moves it to
+    `@zappyo/validation`). `components/data-table/` exists. The sidebar's System group has no Audit log
+    item yet.
 
 - [ ] **P7-AD-07 — Global settings**
-  - **Do:** Build `/system/settings/[group]` with a settings sub-navigation and one form per group, each
-    validated by its shared schema:
-    General and branding (site name, logo, favicon) · Contact and social · Theme (default theme, selected
-    theme options) · Email (sender name and address, SMTP details as write-only secrets, "Send test email") ·
-    Game uploads (max ZIP size, max extracted size, max file count, allowed game types) · Game player
-    defaults (loading timeout, fullscreen default) · Submissions (open or closed, message when closed) ·
-    Registration (player accounts on or off) · Maintenance mode (switch, message; typed confirmation; top-bar
-    chip while on) · Storage retention (inactive builds, temporary files) · Analytics (own analytics on or
-    off, optional Google Analytics identifier) · Consent (link to the ads consent screen).
-  - **Where:** `features/settings/`, `app/(panel)/system/settings/`
+  - **Do:** Build the remaining settings screens, one page per group beside the built ones, each in the
+    settings sub-navigation and validated by its shared schema:
+    General (site name, tagline, default theme) · Branding (logo, icon, favicon) · Maintenance mode
+    (switch, message, retry time; typed confirmation; top-bar chip while on) · Game uploads (archive,
+    extracted, single-file and media sizes, file count, compression ratio, forbidden file types, upload
+    lifetime) · Analytics (own analytics on or off, its thresholds, optional Google Analytics identifier) ·
+    and what P7-PL-01 settles for storage retention and game player defaults. Link the settings that other
+    screens own: SEO, ad rules, consent, social links (navigation) and the homepage.
+  - **Where:** `features/settings/`, `app/(panel)/system/settings/<group>/`
   - **Depends on:** Phase 1 form blocks, Phase 2 media picker; backend settings endpoints.
   - **Done when:** each setting changes real behaviour (checked per group) and nothing here needs a redeploy.
-  - **Tests:** component — one test per group for validation; secrets are write-only; maintenance mode needs
-    typed confirmation. End-to-end — change the site name and see it on the public site; lower the upload
-    limit and see the upload widget refuse a larger file.
+  - **Tests:** component — one test per new group for validation; secrets are write-only (if a group gets
+    one); maintenance mode needs typed confirmation. End-to-end — change the site name and see it on the
+    public site; lower the upload limit and see the upload widget refuse a larger file.
   - **Plan change (admin P2-AD-26, 2026-12-12):** the screen starts in Phase 2 with its **Games** group
     (trusted external domains, build retention) at `/system/settings/games` and the settings
     sub-navigation. Add the other groups beside it; "Storage retention (inactive builds …)" is already
     there.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** five screens are built, each a page of its own
+    (there is no `[group]` route): Games (P2-AD-26), Players (`registration` and `player`, P3-AD-10),
+    Submissions (open or closed, allowed game types, limits), Email (sender name, Reply-To, staff addresses,
+    **Send a test email**) and Contact form (inquiry types) (P6-AD-10). `/system/settings` opens Games.
+    The sub-navigation is `SettingsNav` with `SETTINGS_SECTIONS` in
+    `features/settings/components/games-settings-screen.tsx`, with the `SettingsGroup` type in
+    `lib/routes.ts`. The old list asked for things that are built or decided otherwise: Email is done, and
+    the sender address and SMTP stay environment variables (decision 0028 section 6), so there are no SMTP
+    secrets here; there is no "message when closed" for submissions and no "theme options" (the default
+    theme is part of `general`); social links are the navigation's `SOCIAL` menu (`/navigation`); consent
+    is `/ads/consent`. Branding stores storage keys (`logoKey`, `iconKey`, `faviconKey`) while the media
+    picker gives ids; SEO solved the same problem by speaking ids
+    ([decision 0026](../../decisions/0026-admin-seo-settings-speak-media-ids.md)): choose the same way at
+    P7-PL-01. Maintenance mode already works on the website and in the API (P4-FE-13, Phase 1); the
+    top-bar chip can sit beside the ads chips (`features/ads/components/ads-status-chips.tsx`) and read
+    `maintenance.isEnabled` from the public `GET /v1/settings`, because only `settings.manage` may read the
+    group itself. The upload widget reads `GET /v1/admin/upload-limits`, so the upload-limit test works as
+    written; the site-name test changes the whole site, so it runs one at a time (P7-PL-03).
 
 - [ ] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,
@@ -131,16 +187,25 @@ except secrets that belong to the server.
   - **Depends on:** backend feature flags endpoints.
   - **Done when:** toggling a flag changes the behaviour it guards without a redeploy.
   - **Tests:** component — confirm before toggle; unknown flags from the server still render safely.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** no flags exist yet, and which ones there will be
+    is open (P7-BE-11). Registration and submissions already have their switches on the Players and
+    Submissions screens, so they are not flags here. A settings group keeps one `updatedAt` for all its
+    values, so "who changed it last" per flag must come from the audit log's `settings.updated` entries.
 
 - [ ] **P7-AD-09 — Jobs and failed uploads**
   - **Do:** Build `/system/jobs`: a card per queue (waiting, active, failed, completed counts), a jobs table
-    with status filter, a drawer with the job log and error, **Retry** for failed jobs, and a "Failed
+    with status filter, a drawer with the job log and error, **Retry** for failed builds, and a "Failed
     uploads" view linking each failure to its game and build.
   - **Where:** `features/jobs/`, `app/(panel)/system/jobs/`
   - **Depends on:** Phase 1 `DataTable`; backend jobs status endpoints.
   - **Done when:** an admin can see why a build failed and retry it from here.
   - **Tests:** component — four states; Retry hidden without `builds.upload`; job payloads are shown without
     secrets.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the `system` routes are read-only except retry,
+    which is the build's own `POST /v1/admin/games/{gameId}/builds/{buildId}/retry` (`builds.upload`,
+    api-design.md); there is no retry for other jobs, so Retry shows on failed builds only. `send-email`
+    payloads hold one-time links (P7-BE-08): never show them. The page opens with `games.view`
+    (roles-and-permissions.md); the System group has no Jobs item yet.
 
 - [ ] **P7-AD-10 — Storage usage**
   - **Do:** Build `/system/storage`: total used, by bucket (quarantine, games, media), largest games,
@@ -150,6 +215,11 @@ except secrets that belong to the server.
   - **Depends on:** P7-AD-01; backend storage usage endpoints.
   - **Done when:** numbers match the build history sizes; cleanup removes only inactive builds.
   - **Tests:** component — active builds are never listed for cleanup; typed confirmation enforced.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the retention rule is the Games settings
+    (`keptInactiveBuilds`, `inactiveBuildMinAgeDays`) and the daily `purge-inactive-builds`; there is no
+    admin route for **Clean inactive builds now** yet (P7-BE-08 adds one or the button goes, P7-PL-01).
+    Build sizes are `game_builds.total_size_bytes`. Temporary files are each worker's own folder, so the
+    figure covers the worker that measured it.
 
 ### End-to-end
 
@@ -158,10 +228,16 @@ except secrets that belong to the server.
     check the dashboard and reports show it for the right date range. Audit log search. Settings changes
     reaching the public site. Feature flag toggle. Retry a failed job. Extend the role matrix (Analytics
     Viewer sees reports and nothing else). Accessibility scan of new screens, including charts.
-  - **Where:** `tests/e2e/admin/`
+  - **Where:** `apps/admin/tests/`
   - **Depends on:** all steps above; frontend Phase 7 event collection.
   - **Done when:** the suite passes in CI.
   - **Tests:** this step is the tests.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** there is no `tests/e2e/admin/` (as P5-AD-11
+    found). Admin-only checks go in `apps/admin/tests/`: the role matrix (`role-matrix.spec.ts`), the
+    accessibility scan (`accessibility.spec.ts`) and the screens. The checks that cross the website and the
+    panel (activity reaching the dashboard, settings reaching the site, the audit trail, a flag) are
+    P7-PL-03's scenarios in `tests/e2e/`; this step refers to them instead of writing them again. "Retry a
+    failed job" means a failed build (P7-AD-09).
 
 ## Testing summary
 
@@ -191,7 +267,9 @@ except secrets that belong to the server.
 | Step | Waiting for | Since |
 |---|---|---|
 | P7-AD-02 (revenue card only) | Provider approval and reporting access (see Phase 5) | 2026-12-04 |
-| P7-AD-07 ("Send test email" against a real server) | The owner's Gmail address and app password (Gmail is the chosen SMTP server) | 2026-12-04 |
+
+"Send test email" is no longer this plan's: it was built in P6-AD-10, and real delivery waits on the
+owner's Gmail address and app password in the Phase 6 plans.
 
 ## Change log
 
@@ -199,3 +277,4 @@ except secrets that belong to the server.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-12 | P7-AD-07: the settings screen starts in Phase 2 with the Games group (admin P2-AD-26). |
+| 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on each step. P7-AD-07 now lists only the groups still to build (General, Branding, Maintenance, Game uploads, Analytics, and what P7-PL-01 settles) and drops the SMTP secrets (decision 0028 section 6); its "Send test email" Blocked row is gone (built in P6-AD-10). P7-AD-02 extends the built dashboard page; P7-AD-06 shows no IP (only a hash is stored); P7-AD-09 retries failed builds only; P7-AD-11 moves to `apps/admin/tests/` and leaves cross-app checks to P7-PL-03. |

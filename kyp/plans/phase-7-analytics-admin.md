@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 3 done (pages and player exist to measure). Best done after Phases 4–6 |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -26,8 +26,8 @@ admin panel.
 | Area | Plan | Builds |
 |---|---|---|
 | Backend | [backend/plans/phase-7-analytics-admin.md](../backend/plans/phase-7-analytics-admin.md) | Event ingestion, batching, daily rollups, popularity and trending, dashboard and report data, audit-log queries, global settings, feature flags |
-| Frontend | [frontend/plans/phase-7-analytics-admin.md](../frontend/plans/phase-7-analytics-admin.md) | The analytics event client, optional Google Analytics behind consent, popular and trending surfaces fed by real data, maintenance mode page |
-| Admin panel | [adminpanel/plans/phase-7-analytics-admin.md](../adminpanel/plans/phase-7-analytics-admin.md) | Dashboard with real data, analytics reports, audit log viewer, global settings, feature flags, jobs and storage screens |
+| Frontend | [frontend/plans/phase-7-analytics-admin.md](../frontend/plans/phase-7-analytics-admin.md) | The analytics event client, optional Google Analytics behind consent, checks that popular and trending surfaces follow the real data (the maintenance page was built in Phase 4, P4-FE-13) |
+| Admin panel | [adminpanel/plans/phase-7-analytics-admin.md](../adminpanel/plans/phase-7-analytics-admin.md) | Dashboard with real data, analytics reports, audit log viewer, the remaining settings screens, feature flags, jobs and storage screens |
 
 ## In scope / Out of scope
 
@@ -43,10 +43,71 @@ admin panel.
 ```text
 1. Platform: PL-01              (phase review)
 2. Backend: ingestion and batching → rollup jobs → popularity and trending → report queries → settings and flags → audit-log queries
-3. Frontend: event client on existing pages and player → consent-aware Google Analytics → maintenance mode
+3. Frontend: event client on existing pages and player → consent-aware Google Analytics → list checks
    Admin panel: dashboard → reports → audit log → settings → jobs and storage
 4. Platform: PL-02 → PL-04     (data correctness check, e2e, phase review)
 ```
+
+## Checked against the code (P6-PL-05, 2026-12-16)
+
+The Phase 6 phase review read the four Phase 7 plans against the code after Phases 1–6. Each step that
+needed it has a "Checked against the code" line. What already exists, so Phase 7 builds on it and does
+not build it again:
+
+- **Settings:** the engine and 13 groups (`general`, `branding`, `maintenance`, `uploads`, `games`,
+  `registration`, `player`, `seo`, `ads`, `consent`, `submissions`, `email`, `contact`;
+  `packages/validation/src/settings/settings.schemas.ts`). Admin screens: Games, Players, Submissions,
+  Email and Contact form under `apps/admin/app/(panel)/system/settings/`; SEO, ads and consent have their
+  own screens. No `social`, `theme`, `storage`, `analytics` or `features` group exists.
+- **Maintenance mode:** done end to end except its admin screen: the API closes visitor routes
+  (`settings.maintenance-mode.ts`) and the website shows the maintenance page (P4-FE-13).
+- **Audit log:** the table and the writer (139 actions) since Phase 1; no read route, no viewer.
+- **Dashboard:** `GET /v1/admin/dashboard` (games by status, builds in progress and failed, newest builds),
+  `GET /v1/admin/inbox-counts` and the "Waiting for you" card (pending submissions, contact, reports).
+- **Popularity:** `plays_count`, `popularity_score` and `trending_score` columns with indexes, all still 0;
+  lists use `sort=popular|trending` with the Phase 3 rule (BE-0013); search already breaks ties
+  with `popularity_score`; the website takes every order, count and badge from the API.
+- **Events:** none sent. The hooks exist: player events (`packages/game-adapters/src/player/`), the ad
+  outcome callback (`apps/web/features/ads/lib/ad-outcome-report.ts`), the consent state with
+  `analyticsAllowed` and Consent Mode defaults (`apps/web/features/consent/`), the `analytics` queue and
+  the `analytics-ingest` rate-limit bucket.
+- **Permissions:** `analytics.view`, `audit-logs.view`, `settings.manage` and `dashboard.view` are seeded,
+  with the Analytics Viewer role (`packages/validation/src/permissions/permissions.ts`).
+- **Decisions:** no `Proposed` decision record is left in any area; every one is `Accepted`.
+
+## Open questions for the owner (P7-PL-01)
+
+1. **Which events are collected.** analytics.md section 2 and the frontend plan disagree (no
+   `game_completed` in the Game SDK; `unsupported`, tag opened, share, related game, in-game ad outcome
+   and web vitals are not in the list). The final list, and whether web vitals are reported in the panel.
+2. **How long raw events are kept.** analytics.md proposes 90 days; daily summaries are kept.
+3. **The trending window.** Proposed defaults: Trending over 7 days with a 2-day half-life, Popular over
+   30 days, and a minimum number of visitors to appear (all settings, changeable later).
+4. **What the browser may store for counting visitors, and when.** A daily first-party visitor id (as
+   analytics.md section 4 says) or only a per-tab id (as P7-FE-01 says), and whether it waits for consent.
+   The rule per region also waits for the legal review (Blocked row in the backend plan).
+5. **Which features get a feature flag.** Registration and submissions already have their own switches.
+6. **Public contact information.** Spec section 21 lists it; only the contact form's inquiry types are
+   stored. Is an address or email to show on the site wanted?
+
+## Choices for the team at P7-PL-01
+
+Write each one into its step, or in a decision record where it is a real choice.
+
+- A test-only way for Playwright's automated browsers through the client's "no automated browsers" rule
+  and the server's headless-browser bot rule, for P7-PL-02, P7-PL-03 and the frontend tests.
+- One sender per event: the search page is rendered on the website's server, so `search_performed` must
+  come from the browser, not the API (BE-0025).
+- How `analytics_events` (partitioned) lives beside the Prisma schema.
+- How `compute-trending` and the final rollup refresh the API's cached reads (`games:list`, `homepage`) and
+  the website: an `/internal/*` route, as BE-0010 does for other maintenance work.
+- The `HOT` and `TOP` badge rules (BE-0013 leaves them to this phase).
+- Where storage retention and default player behaviour live (new groups or fields of existing ones), and
+  where `measure-storage-usage` keeps its result.
+- Branding in the panel: speak media ids as the SEO settings do (decision 0026), or not.
+- Whether "recent activity" on the dashboard needs `audit-logs.view`, whether `audit_logs` gets the
+  `forbid_update()` trigger, and whether **Clean inactive builds now** gets an admin route or is dropped.
+- `web-vitals` (not in the tech stack) or Next.js's `useReportWebVitals`.
 
 ## Steps
 
@@ -58,6 +119,10 @@ admin panel.
   - **Depends on:** Phase 3.
   - **Done when:** each plan's change log has a "reviewed at phase start" line and the retention periods are written down.
   - **Tests:** none (documentation step).
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the plans were read against the code once already
+    (the "Checked against the code" lines); this step still does the full review at phase start. No
+    `Proposed` decision record is left to confirm. It answers the owner questions and settles the team
+    choices listed above.
 
 - [ ] **P7-PL-02 — Analytics correctness check**
   - **Do:** Build a scripted "known traffic" run: a fixed number of page views, launch attempts, successful
@@ -69,6 +134,12 @@ admin panel.
     rollup twice does not double the numbers.
   - **Tests:** this step is the test. It also asserts that iframe loads, launch attempts and real gameplay
     are counted as three separate numbers.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** Playwright's browsers are automated and headless,
+    so the client sends nothing for them (P7-FE-01) and the server flags them as bots (P7-BE-03). The
+    known-traffic run needs the test-only way through (team choice above), or it sends its events straight
+    to `POST /v1/analytics/events` with ordinary browser user agents. Worker integration tests live beside
+    their jobs (for example `apps/worker/src/maintenance/*.integration.test.ts`), so an integration test
+    would sit in `apps/worker/src/analytics/`.
 
 - [ ] **P7-PL-03 — End-to-end scenarios for analytics and settings**
   - **Do:** Write Playwright scenarios: a visitor plays a game and, after the rollup, the dashboard and the
@@ -81,6 +152,17 @@ admin panel.
   - **Depends on:** all backend, frontend and admin steps of this phase.
   - **Done when:** the scenarios pass in CI.
   - **Tests:** the scenarios themselves.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the permission names are right and seeded
+    (`analytics.view`, `audit-logs.view`, `settings.manage`), and the audit actions to look for exist
+    (`games.published`, `roles.updated`, `settings.updated` in `AUDIT_ACTIONS`).
+    Maintenance mode is already tested on the website with the setting stored directly
+    (`apps/web/tests/site-wide/maintenance.spec.ts`, P4-FE-13); this scenario drives it from the new admin
+    screen instead. Changing the site name or maintenance mode changes the whole site, so these scenarios
+    run in the "Site-wide Chromium" project (listed in `SITE_WIDE_TESTS`, `tests/e2e/playwright.config.ts`),
+    one at a time, like
+    `tests/e2e/public-site/homepage-and-settings.spec.ts`, which already opens registration from the
+    Players screen. The feature flag scenario uses a flag chosen at P7-PL-01. Admin-only checks (the role
+    matrix) stay in `apps/admin/tests/`; P7-AD-11 refers to these scenarios rather than repeating them.
 
 - [ ] **P7-PL-04 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". Confirm that every setting in spec section 21 is
@@ -91,6 +173,14 @@ admin panel.
   - **Done when:** `kyp` matches the code.
   - **Tests:** an integration test lists the public settings response and fails if any key marked sensitive
     appears.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** today no group has a secret field
+    (`SETTINGS_SECRET_FIELDS` is empty; SMTP stays in environment variables, decision 0028 section 6) and
+    `GET /v1/settings` is built field by field (`PublicSettingsSchema`). Write the test against the secret
+    field list anyway, so a secret added later is caught. Spec section 21 against the code: name, logo,
+    favicon, default theme, upload limits, allowed game types (submissions), submission and registration
+    availability, maintenance mode, email, SEO, advertising and consent are stored; homepage and social
+    links have their own screens; storage retention is partly stored; analytics settings, default player
+    behaviour, feature flags and public contact information are not (P7-BE-10).
 
 ## Testing summary
 
@@ -128,3 +218,4 @@ admin panel.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | P6-PL-05: checked against the code after Phase 6; added "Checked against the code" (what exists), "Open questions for the owner (P7-PL-01)" and "Choices for the team at P7-PL-01", and a check line on every step. The maintenance page left the frontend's list (built in P4-FE-13); the admin settings work is now "the remaining settings screens". P7-PL-01 stays open. |

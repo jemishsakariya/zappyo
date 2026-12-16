@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 6 done; platform step P7-PL-01 in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md) (plan review) |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -18,7 +18,20 @@ log, manage every global setting and switch features on and off.
 - [../analytics.md](../analytics.md) — the whole file
 - [../decisions/BE-0006-analytics-buffer-and-daily-summaries.md](../decisions/BE-0006-analytics-buffer-and-daily-summaries.md)
 - [../database-design.md](../database-design.md) (sections 10, 11, 14), [../jobs-and-worker.md](../jobs-and-worker.md) (analytics and maintenance queues)
-- [../api-design.md](../api-design.md) (analytics, audit-logs, settings)
+- [../api-design.md](../api-design.md) (analytics, audit-logs, settings, system)
+- [BE-0010](../decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md) (the worker asks the API
+  through `/internal/*`), [BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)
+  (public orders and badges until Phase 7), [BE-0019](../decisions/BE-0019-cached-public-reads.md) (the API's
+  cached reads)
+
+## Checked against the code (P6-PL-05, 2026-12-16)
+
+The Phase 6 phase review read this plan against the code. What already exists is named in each step's
+"Checked against the code" line. In short: the settings engine has 13 groups, maintenance mode works in the
+API and on the website, the audit log is written (not read), the dashboard has its Phase 2 numbers, the
+`analytics` queue and the `analytics-ingest` rate-limit bucket exist, and the game columns for scores and
+play counts exist. Nothing of the analytics pipeline itself exists. Open questions are listed in
+[../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md); P7-PL-01 settles them.
 
 ## In scope / Out of scope
 
@@ -41,6 +54,11 @@ log, manage every global setting and switch features on and off.
   - **Done when:** inserting an event for next month works because its partition already exists.
   - **Tests:** integration — events land in the right partition; summary uniqueness keys; partition helper
     is idempotent.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** none of the four tables exists in
+    `packages/database/prisma/schema.prisma`; the newest migration is
+    `20261216200000_add_submission_upload_role`. Prisma cannot declare a partitioned table, so write down
+    (decision record) how `analytics_events` lives beside the Prisma schema without drift, as check
+    constraints already are (database-design.md section 13, rule 9).
 
 - [ ] **P7-BE-02 — Event contracts and ingestion endpoint**
   - **Do:** Zod schemas for every event in [../analytics.md](../analytics.md) section 2. `POST
@@ -52,6 +70,20 @@ log, manage every global setting and switch features on and off.
   - **Tests:** unit — each event schema; unknown event name refused. Integration — valid batch is buffered;
     mixed batch keeps the good events; over 20 refused; future and too-old timestamps dropped; rate limit;
     Redis stopped still answers `202` and logs a counter; the request runs no database query.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the rate-limit bucket exists: `analytics-ingest`
+    (120 a minute, fails open) in `apps/api/src/common/rate-limit/buckets.ts`; use it. The `analytics` queue
+    is in `QUEUE_NAMES` (`packages/validation/src/jobs/job-spec.ts`). `packages/validation/src/analytics/`
+    holds only the dashboard schemas; the event schemas go beside them. The browser reaches the API through
+    the website's `/api/*` rewrite (`apps/web/next.config.ts`, the visitor's address in `X-Forwarded-For`),
+    while requests from the website's own server carry `X-Website-Secret` and the website server's address
+    ([BE-0025](../decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)): never count
+    those as a visitor. Maintenance mode already closes this route (`isClosedDuringMaintenance` in
+    `apps/api/src/modules/settings/settings.maintenance-mode.ts`); the client stays silent. The event list
+    in analytics.md section 2 does not match the code: the Game SDK's lifecycle messages are `game_ready`,
+    `game_started`, `game_paused`, `game_resumed` and `game_over` (`LIFECYCLE_TYPES`,
+    `packages/game-sdk/src/messages.ts`), there is no `game_completed`; the player has an `unsupported`
+    event the list lacks; and the frontend plan sends events the list does not name (tag opened, share,
+    related game clicked, in-game ad outcome, web vitals). The final list is an owner question for P7-PL-01.
 
 - [ ] **P7-BE-03 — Enrichment, visitor hash and bot filter**
   - **Do:** Device class from the user agent; country from the CDN header when present; traffic source from
@@ -64,6 +96,17 @@ log, manage every global setting and switch features on and off.
   - **Tests:** unit — device and source classification tables; visitor hash changes when the daily salt
     changes; each bot rule; query normalisation drops email-like and long-number queries. Integration — a
     crawler user agent is flagged; DNT request gets no visitor id.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the `analytics` settings group does not exist
+    (`SETTINGS_GROUP_KEYS` in `packages/validation/src/settings/settings.schemas.ts` has 13 groups, see
+    P7-BE-10). This step reads it first, so add it here the engine's way: schema, defaults and secret fields
+    in `settings.schemas.ts`, and its seed row (`packages/database/src/seed/settings.ts`). The `consent`
+    group (`requireConsent`, `tool`, `withoutConsent`) speaks about ads only; what analytics may do before
+    consent belongs in `analytics` and waits for the legal review (Blocked row). `IpHasher`
+    (`apps/api/src/common/crypto/`) hashes addresses for the audit log; the visitor hash needs its own
+    daily salt. The visitor hash needs a first-party id that the browser keeps for the day, but the
+    frontend plan (P7-FE-01) keeps only a per-tab id in memory: settle what the browser stores and when
+    (owner question). A headless-browser rule flags Playwright too, so the Phase 7 tests need a test-only
+    way through (team choice, P7-PL-01).
 
 - [ ] **P7-BE-04 — Buffer flush job**
   - **Do:** `flush-event-buffer` repeatable job: take a bounded batch from the Redis list, bulk insert, put
@@ -73,6 +116,11 @@ log, manage every global setting and switch features on and off.
   - **Done when:** buffered events appear in `analytics_events` within seconds.
   - **Tests:** integration — batch inserted once; simulated insert failure loses nothing; a large backlog is
     drained over several runs; two overlapping runs do not duplicate rows.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the worker's schedules take cron patterns only, to
+    the minute (`Schedule.pattern` in `apps/worker/src/common/scheduler.ts`); a run every 10 seconds needs
+    BullMQ's `every` (or a seconds field) added there. The job spec goes in a new
+    `packages/validation/src/jobs/analytics.jobs.ts` on the `analytics` queue, and the job in `JOBS` and
+    `SCHEDULES` (`apps/worker/src/jobs.ts`), as every job is added today.
 
 - [ ] **P7-BE-05 — Daily rollup job**
   - **Do:** `rollup-daily-statistics` for one date: delete and rebuild that date's rows in the three summary
@@ -85,17 +133,38 @@ log, manage every global setting and switch features on and off.
   - **Tests:** integration — known events give the expected rows for each dimension; rerun changes nothing;
     `plays_count` added once even when the final run repeats; bot events excluded; unique visitors counted
     per game per day; average load time derives correctly from sum and count. Supports P7-PL-02.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** `games.plays_count` (`BigInt`, default 0) exists
+    and nothing writes it yet; the public game, the "Most played" homepage section (`mostPlayed` in
+    `apps/api/src/modules/homepage/homepage.repository.ts`) and the admin games list (sort by plays) read it.
+    A repeatable job has a fixed payload, so "today" and "yesterday" must be worked out when the job runs
+    (one job name with a `day` field, or two schedules), not passed as a fixed `{ date }`. After the final
+    run changes `plays_count`, refresh the lists as P7-BE-06 does.
 
 - [ ] **P7-BE-06 — Popularity and trending scores**
   - **Do:** `compute-trending` job with the formulas in [../analytics.md](../analytics.md) section 8 and
-    every number read from settings. Switch `list=popular` and `list=trending` from the Phase 3 temporary
-    rule to the stored scores. Refresh the `games` and `home` tags after each run.
+    every number read from settings. Switch `sort=popular` and `sort=trending` (and the homepage sections
+    that use those orders) from the Phase 3 temporary rule to the stored scores. Refresh the `games` and
+    `home` tags after each run.
   - **Where:** `apps/worker/src/analytics/compute-trending.job.ts`, `apps/api/src/modules/games/`.
   - **Depends on:** P7-BE-05.
   - **Done when:** lists reflect real, filtered activity and change without a deploy when settings change.
   - **Tests:** unit — both formulas with fixed inputs, half-life decay, the minimum-visitors rule, weights
     from settings. Integration — scripted activity reorders the trending list; a game below the minimum is
     absent; unpublished games get no score; one visitor reloading does not raise a score.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the public list parameter is `sort`
+    (`PUBLIC_GAME_SORTS`: `popular`, `new`, `trending`, `rated`;
+    [BE-0013](../decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)), not `list`. The
+    Phase 3 rule is `PUBLIC_GAME_ORDERS` in `apps/api/src/modules/games/games.public-repository.ts`
+    (`popular` and `trending`: `sort_order`, then `published_at`); the homepage's `featured`, `trending` and
+    `mostPlayed` sections reuse it (`homepage.repository.ts`), and related games break ties with the Popular
+    order. Search already breaks text-match ties with `g.popularity_score`
+    (`apps/api/src/modules/search/search.repository.ts`), so it follows the scores with no change. The columns `trending_score` and `popularity_score` and their
+    indexes `(status, … DESC)` exist. Badges: `badgeOf` (`games.public-mapper.ts`) gives only `NEW` (14
+    days); BE-0013 leaves `HOT` and `TOP` to this phase, so add their rules here (thresholds are a team
+    choice for P7-PL-01). Refreshing: the lists are also kept in the API's Redis reads `games:list` and
+    `homepage` (`apps/api/src/common/cache/cached-reads.ts`), which only the API's cache invalidator clears.
+    As with other maintenance work (BE-0010), the job should ask the API through an `/internal/*` route to
+    refresh `games` and `home`, so the website and the API's reads change together.
 
 ### Reports and dashboard
 
@@ -108,6 +177,11 @@ log, manage every global setting and switch features on and off.
   - **Done when:** every report answers quickly with a year of seeded summaries.
   - **Tests:** integration — each filter; range above the maximum refused; failure rate and average load
     time correct; `analytics.view` required; no query touches `analytics_events`.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** `apps/api/src/modules/analytics/` holds only the
+    dashboard (`dashboard.admin-routes.ts`, `dashboard.service.ts`, `dashboard.repository.ts`). The ad
+    reports already check a range of at most 366 days with `from` and `to` (`AdReportQuerySchema`,
+    `GET /v1/admin/ads/reports`): use the same range rule and field names. `analytics.view` is seeded, and
+    the `analytics-viewer` role has it (`packages/validation/src/permissions/permissions.ts`).
 
 - [ ] **P7-BE-08 — Full dashboard and storage usage**
   - **Do:** Extend `GET /v1/admin/dashboard` with pending submissions, launches, active visitors, popular
@@ -123,6 +197,23 @@ log, manage every global setting and switch features on and off.
     state with no invented values; storage figure matches a known bucket content; queue counts match jobs
     added in the test; a failed build appears with its reason; job payloads never include secrets; each
     `system` endpoint refuses a caller without its permission.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** `GET /v1/admin/dashboard` is built (P2-BE-25):
+    `gamesByStatus`, `buildsInProgress` (the processing jobs), `buildsFailed` (the failed uploads) and
+    `recentBuilds` (`AdminDashboardSchema` in `packages/validation/src/analytics/dashboard.schemas.ts`).
+    Pending submissions are already counted by `GET /v1/admin/inbox-counts` (`submissionsPendingReview`,
+    P6-BE-14) for the "Waiting for you" card: reuse that count, do not add a second one. The ad numbers
+    already have an honest state: `GET /v1/admin/ads/reports` answers `WAITING_FOR_PROVIDER_APPROVAL` while
+    no snapshot exists; reuse it. Not built: `apps/api/src/modules/system/` and a place for the
+    `measure-storage-usage` result (no table; choose a table or a Redis key). Material that exists: the
+    buckets `quarantine`, `games`, `media` (`BUCKETS`, `packages/storage/src/config.ts`),
+    `Storage.listObjects` with sizes, and `game_builds.total_size_bytes`. Temporary files are each worker's
+    own folder (`cleanup-temp-files.job.ts`), so only the worker that runs the job can measure its own. The
+    API only adds jobs (`apps/api/src/common/queues/job-producer.ts`); the queue and job routes need read
+    access to BullMQ. `send-email` payloads carry one-time links (invite, reset, verify and the 180-day
+    submission status link, `packages/validation/src/jobs/email.jobs.ts`): the jobs list must never show
+    them. P7-AD-10's **Clean inactive builds now** has no route in api-design.md: add one here that runs the
+    purge behind `/internal/purge-inactive-builds`, or drop the button (team choice). Whether "recent
+    activity" (who did what) also needs `audit-logs.view` is a team choice too.
 
 ### Administration
 
@@ -133,18 +224,50 @@ log, manage every global setting and switch features on and off.
   - **Done when:** an admin can answer "who changed this and when".
   - **Tests:** integration — filters and pagination; `audit-logs.view` required; no endpoint can change or
     delete an entry; details contain no secrets.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the `audit_logs` table (`AuditLog` in
+    `schema.prisma`: admin, `action`, `entity_type`, `entity_id`, `summary`, `details`, `ip_hash`,
+    `user_agent`, `request_id`, indexes by date, entity and admin) and the writer
+    (`apps/api/src/common/audit/audit-log.ts`, 139 `AUDIT_ACTIONS`, secrets removed by `remove-secrets.ts`)
+    exist since P1-BE-17. There is no read route and no `audit-logs` module. `AUDIT_ACTIONS` lives in the
+    API; the panel's action filter needs it, so move it to `@zappyo/validation`. There is no reason column:
+    an action's reason is in `details` where it has one. The Phase 6 history tables refuse updates with the
+    `forbid_update()` trigger (migration `20261216180000_add_developers_and_submissions`); `audit_logs` has
+    none. Whether to add it is a team choice for P7-PL-01.
 
 - [ ] **P7-BE-10 — Complete the settings module**
-  - **Do:** Make sure every group in spec section 21 exists with a schema, defaults and tests: `general`,
-    `branding`, `contact`, `social`, `theme`, `email`, `uploads`, `games` (allowed types, default player
-    behaviour), `submissions`, `registration`, `maintenance`, `storage` (retention), `analytics`, `consent`,
-    `seo`, `ads`, `features`. Move any remaining hardcoded limit into settings. Review the public allowlist.
+  - **Do:** Make sure every item in spec section 21 is stored in a settings group (or the screen that already
+    owns it) with a schema, defaults and tests. Thirteen groups exist (see the check below); this phase adds
+    `analytics` (P7-BE-03), `features` (P7-BE-11) and what P7-PL-01 settles for storage retention and
+    default player behaviour. Move any remaining hardcoded limit into settings. Review the public allowlist.
   - **Where:** `packages/validation/src/settings/`, `apps/api/src/modules/settings/`.
   - **Depends on:** P1-BE-21.
   - **Done when:** an admin can change every item in spec section 21 without a deploy.
   - **Tests:** unit — every group schema with valid and invalid values. Integration — each save validated,
     audit-logged and cache-refreshed; public endpoint still exposes only allowlisted keys; a retention
     change is picked up by the next job run.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** the engine is built (P1-BE-21): a group is its
+    schema, defaults and secret fields in `packages/validation/src/settings/settings.schemas.ts` plus a seed
+    row (`packages/database/src/seed/settings.ts`); `apps/api/src/modules/settings/settings.groups.ts` needs
+    no change. The 13 groups in `SETTINGS_GROUP_KEYS`: `general` (`siteName`, `tagline`, `defaultTheme`),
+    `branding` (`logoKey`, `iconKey`, `faviconKey`), `maintenance`, `uploads`, `games` (trusted external
+    domains and build retention), `registration`, `player` (rating minimum, progress size), `seo`, `ads`,
+    `consent`, `submissions` (including `allowedGameTypes`), `email` and `contact` (inquiry types). So the
+    old list was wrong: there is no `social` group (social links are the navigation's `SOCIAL` menu, edited
+    at `/navigation`), no `theme` group (the default theme is in `general`), no `storage` group (retention
+    is spread over `games.keptInactiveBuilds` and `inactiveBuildMinAgeDays`,
+    `uploads.sessionLifetimeHours` and `submissions.rejectedRetentionDays`), and `games` holds neither
+    allowed types nor player defaults. Default player behaviour today is `DEFAULT_RUNTIME_CONFIG`
+    (`packages/validation/src/games/runtime-config.schemas.ts`: loading timeout 60 s, fullscreen allowed)
+    and the matching column defaults of `game_runtime_configs`. Spec items already met elsewhere: homepage
+    (`/homepage`), default SEO (`seo`, `/seo/settings`), advertising (`ads`), consent (`consent`); the
+    sender address and SMTP stay environment variables (decision 0028 section 6). Not stored anywhere:
+    public "contact information" beyond the contact form (owner question). No group has a secret field
+    (`SETTINGS_SECRET_FIELDS` is empty for all). Hardcoded values found: the 30-day cleanup in
+    `cleanup-expired-sessions.job.ts`, the 6-hour work-folder age in `cleanup-temp-files.job.ts` and
+    `NEW_BADGE_DAYS` (14) in `games.public-mapper.ts`. The worker reads groups with one helper per group
+    (`apps/worker/src/common/submissions-settings.ts`, `uploads-settings.ts`): make one shared reader
+    before adding `analytics`. api-design.md's group list (`storage`, `features`, social links in
+    `GET /v1/settings`) is out of date; fix it with this step.
 
 - [ ] **P7-BE-11 — Feature flags**
   - **Do:** The `features` group as named boolean flags with defaults in code. A small `isFeatureEnabled()`
@@ -155,6 +278,12 @@ log, manage every global setting and switch features on and off.
     endpoints answer with a clear refusal.
   - **Tests:** unit — unknown flag name refused; default used when unset. Integration — turning a flag off
     disables its routes and is reflected in public settings.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** no flag code exists (no `isFeatureEnabled`, no
+    `features` group). The example above is already a setting: player registration is
+    `registration.isOpen` (public `registrationOpen`, P3-BE-09) and developer submissions
+    `submissions.isOpen` (public `submissionsOpen`, P6-BE-15). Do not add flags that repeat these. Which
+    features get a flag (for example ratings, favorites, the blog) is an open question for P7-PL-01; the
+    tests use one of the flags chosen there.
 
 - [ ] **P7-BE-12 — Retention jobs**
   - **Do:** `purge-old-analytics-events` (drop partitions past retention, never before that date's rollup is
@@ -167,6 +296,19 @@ log, manage every global setting and switch features on and off.
   - **Done when:** the data-retention table in [../database-design.md](../database-design.md) is fully implemented.
   - **Tests:** integration — a partition without a final rollup is kept; binned game past retention is
     removed with its build files; active data is never touched; both jobs are idempotent.
+  - **Checked against the code (P6-PL-05, 2026-12-16):** built retention jobs (`apps/worker/src/maintenance/`):
+    `cleanup-expired-sessions` (admin sessions and sign-in tokens, 30 days, hardcoded),
+    `cleanup-upload-sessions`, `cleanup-temp-files`, `purge-inactive-builds`, `expire-submissions` and
+    `purge-submission-files`. Still missing from the retention table (database-design.md section 14): binned
+    rows, raw analytics events, and contact messages and game reports (2 years). Tables with `deleted_at`:
+    games, categories, tags, collections, pages, blog posts, media, developers, admin users and player
+    users. Admin users are never hard-deleted (the audit log's foreign key is `Restrict`), and players are
+    hard-deleted at once, `deleted_at` unused
+    ([BE-0024](../decisions/BE-0024-player-account-settings-and-deletion.md)). `deleteForever` runs in the
+    API's games service, so, as `purge-inactive-builds` does, the worker calls an `/internal/*` route
+    (BE-0010); it refuses a game with a build in progress or an open upload (`409`), which the job skips
+    until the next run. The 04:00 slot is already `purge-submission-files` (`apps/worker/src/jobs.ts`). The
+    raw-event retention period is an owner question.
 
 ## Testing summary
 
@@ -205,3 +347,4 @@ log, manage every global setting and switch features on and off.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the legal review is decided and covers the consent rule per region. |
+| 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names what exists. Fixed P7-BE-06 (`sort=`, not `list=`; homepage sections, search, badges and the API's cached reads), P7-BE-10 (the 13 real groups; no `social`, `theme` or `storage` group), P7-BE-11 (registration and submissions already have switches) and P7-BE-08 (pending submissions come from `inbox-counts`); the `analytics` group moves to P7-BE-03, its first reader. Open questions go to P7-PL-01. |
