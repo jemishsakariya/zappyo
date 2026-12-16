@@ -137,10 +137,14 @@ test('the library, the details panel and the picker pass axe in both themes', as
       await page.getByRole('button', { name: `Open ${name}` }).click();
     }
     await expect(page.getByRole('dialog', { name }).getByText('Ready')).toBeVisible();
-    // The title can reach the page after its content (WebKit once ran axe before it): wait for it.
+    // Opening the panel changes the address, and Next.js then swaps the page's <title>: a scan in that
+    // moment finds none (WebKit, and Firefox in CI run 49849612543). Scan again until the swap is over; a
+    // violation that lasts still fails.
     await expect(page).toHaveTitle(/Media/);
-    const panel = await new AxeBuilder({ page }).analyze();
-    expect(panel.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+    await expect(async () => {
+      const panel = await new AxeBuilder({ page }).analyze();
+      expect(panel.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.press('Escape');
     await page.getByLabel('Search media').fill(name);
     await expect(page.getByRole('button', { name: `Open ${name}` })).toBeVisible();
