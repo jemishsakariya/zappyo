@@ -49,16 +49,17 @@ const BROWSER_PROJECTS = [
 ];
 /**
  * Tests that change what the whole site shows (the homepage's order, registration, the site name, the SEO
- * settings, menus). Saving the homepage order sends every section, so a section another test adds at the
- * same time would make it fail, and the cache-refresh tests check that a change leaves an unrelated page's
- * cached data alone, which a refresh sent by another test would spoil (P4-FE-14). The SEO checks crawl the
- * whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile. These
+ * settings, the footer menus). Saving the homepage order sends every section, so a section another test adds
+ * at the same time would make it fail, and the cache-refresh tests check that a change leaves an unrelated
+ * page's cached data alone, which a refresh sent by another test would spoil (P4-FE-14). The SEO checks crawl
+ * the whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile. These
  * run in a project of their own, after the browser projects, one test at a time.
  */
 const SITE_WIDE_TESTS = [
   'public-site/homepage-and-settings.spec.ts',
   'public-site/cache-refresh.spec.ts',
   'public-site/seo-checks.spec.ts',
+  'public-site/footer-navigation.spec.ts',
 ];
 
 export default defineConfig({

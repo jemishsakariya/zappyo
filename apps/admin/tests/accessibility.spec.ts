@@ -1,11 +1,15 @@
 /**
- * P1-AD-21: axe on every Phase 1 screen, and the Phase 3 screens (P3-AD-09), in both themes (kyp/adminpanel/testing.md section 5), with its
- * data loaded. The feature specs also scan their own screens and dialogs; this file makes sure no screen is
- * missed. A new screen adds a row.
+ * P1-AD-21: axe on every Phase 1 screen, the Phase 3 screens (P3-AD-09) and the Phase 4 content and SEO
+ * screens (P4-AD-17), in both themes (kyp/adminpanel/testing.md section 5), with its data loaded. The
+ * feature specs also scan their own screens and dialogs; this file makes sure no screen is missed. A new
+ * screen adds a row.
  */
 import type { Page } from '@playwright/test';
+import pg from 'pg';
+import { z } from 'zod';
 
 import { resetSignInLimits, type TestAdmin } from './support/admin-accounts';
+import { csrfToken } from './support/categories';
 import {
   axeViolations,
   expect,
@@ -14,6 +18,9 @@ import {
   THEMES,
   waitForSettledPage,
 } from './support/fixtures';
+import { createTestGame, deleteTestGames } from './support/games';
+import { requiredEnv } from './support/test-env';
+import { ADMIN_TEST_ORIGIN } from './support/test-servers';
 
 /** Checks the page in each theme. */
 async function expectNoViolations(page: Page): Promise<void> {
@@ -42,6 +49,27 @@ const PANEL_SCREENS = [
   '/collections',
   '/collections/new',
   '/system/settings/players',
+  // Phase 4 (P4-AD-17): the content and SEO screens. `:page`, `:post` and `:game` are a CMS page, a blog
+  // post and a game made for the test.
+  '/seo/settings',
+  '/seo/redirects',
+  '/seo/robots',
+  '/seo/missing-metadata',
+  '/seo/broken-links',
+  '/pages',
+  '/pages/new',
+  '/pages/:page',
+  '/pages/:page/revisions',
+  '/blog/posts',
+  '/blog/posts/new',
+  '/blog/posts/:post',
+  '/blog/posts/:post/revisions',
+  '/blog/categories',
+  '/blog/tags',
+  '/blog/authors',
+  '/faqs',
+  '/navigation',
+  '/games/:game/seo',
   '/a-page-that-does-not-exist',
 ];
 
@@ -57,15 +85,68 @@ async function firstRoleId(page: Page): Promise<string> {
   return (href ?? '').split('/').pop() ?? '';
 }
 
-function fill(route: string, admin: TestAdmin, roleId: string): string {
-  return route.replace(':me', admin.id).replace(':role', roleId);
+const CreatedSchema = z.object({ data: z.object({ id: z.string() }) });
+
+/** The CMS pages and blog posts made for the screens, removed after each test. */
+const madeContent: { pages: string[]; posts: string[] } = { pages: [], posts: [] };
+
+/** A draft CMS page or blog post with a heading and a paragraph, made through the API. */
+async function createContent(page: Page, kind: 'pages' | 'posts'): Promise<string> {
+  const path = kind === 'pages' ? '/api/v1/admin/pages' : '/api/v1/admin/blog/posts';
+  const title = `Axe ${kind} ${String(Date.now())}`;
+  const response = await page.request.post(path, {
+    headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) },
+    data: { title, contentHtml: '<h2>About</h2><p>Some words to read.</p>' },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const { id } = CreatedSchema.parse(await response.json()).data;
+  madeContent[kind].push(id);
+  return id;
 }
+
+/** The screen's address, with the ids it names made first. */
+async function routeFor(page: Page, screen: string, admin: TestAdmin): Promise<string> {
+  let route = screen.replace(':me', admin.id);
+  if (route.includes(':role')) {
+    route = route.replace(':role', await firstRoleId(page));
+  }
+  if (route.includes(':page')) {
+    route = route.replace(':page', await createContent(page, 'pages'));
+  }
+  if (route.includes(':post')) {
+    route = route.replace(':post', await createContent(page, 'posts'));
+  }
+  if (route.includes(':game')) {
+    route = route.replace(
+      ':game',
+      (await createTestGame(page, `Axe Game ${String(Date.now())}`, [])).id,
+    );
+  }
+  return route;
+}
+
+test.afterEach(deleteTestGames);
+
+test.afterEach(async () => {
+  if (madeContent.pages.length === 0 && madeContent.posts.length === 0) {
+    return;
+  }
+  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
+  await client.connect();
+  try {
+    await client.query('delete from content_pages where id = any($1::uuid[])', [madeContent.pages]);
+    await client.query('delete from blog_posts where id = any($1::uuid[])', [madeContent.posts]);
+  } finally {
+    await client.end();
+  }
+  madeContent.pages = [];
+  madeContent.posts = [];
+});
 
 for (const screen of PANEL_SCREENS) {
   test(`axe: ${screen}`, async ({ page, signInAs }) => {
     const admin = await signInAs();
-    const roleId = screen.includes(':role') ? await firstRoleId(page) : '';
-    await page.goto(fill(screen, admin, roleId));
+    await page.goto(await routeFor(page, screen, admin));
     await expectNoViolations(page);
   });
 }

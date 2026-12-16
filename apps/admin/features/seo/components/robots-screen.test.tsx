@@ -184,7 +184,10 @@ describe('the sitemap status', () => {
     expect(screen.getByTestId('sitemap-total').textContent).toBe('1,246 addresses in all.');
 
     api.getSitemapStatus.mockResolvedValue(sitemapIndex(1300));
-    await user.click(within(sitemap).getByRole('button', { name: 'Check the sitemap again' }));
+    const checkAgain = within(sitemap).getByRole('button', { name: 'Check the sitemap again' });
+    // Its name is its visible text (axe: label-content-name-mismatch).
+    expect(checkAgain.textContent).toBe('Check the sitemap again');
+    await user.click(checkAgain);
     await waitFor(() => {
       expect(screen.getByTestId('sitemap-total').textContent).toBe('1,312 addresses in all.');
     });

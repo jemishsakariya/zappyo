@@ -130,11 +130,11 @@ or description, breadcrumbs that differ from their `BreadcrumbList`, and indexab
 | 15 | A draft or hidden game URL returns 404 | 3 |
 | 16 | Like and dislike send a vote and show the active state | 3 |
 | 17 | Player account: register, log in, favorites sync to the account, log out (when registration is on) | 3 |
-| 18 | Metadata: title, description, canonical and Open Graph tags on home, game, category, blog post | 4 |
-| 19 | `robots.txt` and the sitemap index are valid; a newly published game appears; an unpublished one disappears | 4 |
-| 20 | A changed slug redirects with a permanent redirect | 4 |
-| 21 | A CMS page and a blog post render sanitised rich text; a script in the content does not run | 4 |
-| 22 | Navigation and footer change after an admin edits them (cache tag refresh) (`tests/site-wide/navigation.spec.ts`, P4-FE-11) | 4 |
+| 18 | Metadata: title, description, canonical and Open Graph tags on home, game, category, blog post (after an admin edit, the title and canonical of a game, a CMS page and a blog post: `tests/e2e/scenarios/18-…`, `20-…`, `tests/e2e/public-site/cms-page-revisions.spec.ts`) | 4 |
+| 19 | `robots.txt` and the sitemap index are valid; a newly published game appears; an unpublished one disappears (the game and blog sitemaps following the admin panel: `tests/e2e/scenarios/18-…` and `20-…`) | 4 |
+| 20 | A changed slug redirects with a permanent redirect (`tests/e2e/scenarios/20-…`, `tests/e2e/public-site/cache-refresh.spec.ts`; an admin's redirect: `tests/e2e/public-site/redirects.spec.ts`) | 4 |
+| 21 | A CMS page and a blog post render sanitised rich text; a script in the content does not run (the shared hostile set through a CMS page and a game: `tests/e2e/public-site/hostile-rich-text.spec.ts`) | 4 |
+| 22 | Navigation and footer change after an admin edits them (cache tag refresh) (`tests/site-wide/navigation.spec.ts`, P4-FE-11; from the admin panel: `tests/e2e/public-site/footer-navigation.spec.ts`) | 4 |
 | 23 | Ad slots reserve space; zero layout shift on home and game page | 5 |
 | 24 | With the test provider returning `blocked`, `error` and `timeout`, the game still plays | 5 |
 | 25 | With consent refused, no provider request is made | 5 |

@@ -170,6 +170,19 @@ P4-FE-12, reached as `@web-tests/site-crawl`), with the e2e website started with
 canonical, Open Graph tags, robots rule and JSON-LD; that drafts, search, personal pages and the admin
 panel stay out of search engines; and the sitemap files against the sitemap protocol. It runs in "Site-wide
 Chromium" (now one file at a time), so no other test adds or deletes data while it reads.
+Since P4-AD-17 (with P4-PL-02 and P4-PL-04), scenario 18 (`18-admin-publishes-a-blog-post.spec.ts`: a post
+written, previewed with a real token, scheduled and published, then on `/blog`, its category page and the
+blog sitemap with its title, canonical and author) and scenario 20 (`20-sitemap-and-metadata-update.spec.ts`:
+a game's sitemap entry, title and canonical after publish, a meta title, a slug change with the old path
+answering `308`, hide, publish again and the bin) are built. In `public-site/`: `cms-page-revisions.spec.ts`
+(a CMS page previewed, published, edited and an older revision restored), `redirects.spec.ts` (a redirect
+added on the Redirects screen and followed), `hostile-rich-text.spec.ts` (the shared hostile set saved
+through a CMS page and a game's "How to play", pasted and through the API; nothing runs on the public page
+and nothing unsafe is drawn or sent) and `footer-navigation.spec.ts` (a footer link to a CMS page, seen and
+followed; it changes the shared footer, so it runs in "Site-wide Chromium" beside the homepage spec).
+`tests/e2e/fixtures/cms-content.ts` makes CMS pages, blog authors and categories through the API, removes the
+pages, posts, media, menus and redirects a test made, and reads the sitemaps, a path's first hop and a page's
+title and canonical.
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

@@ -1,7 +1,8 @@
 /**
  * P1-AD-21: the role matrix (kyp/adminpanel/testing.md section 4), for the Phase 1 and Phase 2 routes
- * (extended by P2-AD-24 with a game's own pages and a category's form, and by P3-AD-09 with the homepage,
- * collections and player settings screens, and by P4-AD-17 with the content and SEO screens). One admin per built-in role signs in
+ * (extended by P2-AD-24 with a game's own pages and a category's form, by P3-AD-09 with the homepage,
+ * collections and player settings screens, and by P4-AD-17 with the content and SEO screens, a page's and a
+ * post's editor and revisions, a game's SEO tab and their API reads). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -32,8 +33,8 @@ type Allowed = 'everyone' | readonly RoleKey[];
 type MatrixRow = {
   /**
    * The route, with `:me` for the signed-in admin's id, `:role` for a role's id, and `:game`, `:build` and
-   * `:category` for the game, build and category seeded for the matrix, and `:collection` for its
-   * collection.
+   * `:category` for the game, build and category seeded for the matrix, `:collection` for its collection,
+   * and `:page` and `:post` for its CMS page and blog post.
    */
   route: string;
   allowed: Allowed;
@@ -106,6 +107,17 @@ const SEO_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'seo-m
 /** A collection's editor: its managers, and SEO Managers read only for its SEO fields (decision 0025). */
 const COLLECTION_EDITOR_OPENERS: readonly RoleKey[] = [...COLLECTION_MANAGERS, 'seo-manager'];
 
+/** A CMS page's editor and its API read: `pages.manage`, and SEO Managers for its SEO fields (P4-AD-09). */
+const PAGE_EDITOR_OPENERS: readonly RoleKey[] = [...CONTENT_MANAGERS, 'seo-manager'];
+
+/** A game's SEO fields through the API: `seo.manage` or `games.edit` (decision 0025 point 2). */
+const GAME_SEO_EDITORS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'seo-manager',
+];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -129,8 +141,12 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/navigation', allowed: CONTENT_MANAGERS },
   { route: '/pages', allowed: CONTENT_MANAGERS },
   { route: '/pages/new', allowed: CONTENT_MANAGERS },
+  { route: '/pages/:page', allowed: PAGE_EDITOR_OPENERS },
+  { route: '/pages/:page/revisions', allowed: CONTENT_MANAGERS },
   { route: '/blog/posts', allowed: CONTENT_MANAGERS },
   { route: '/blog/posts/new', allowed: CONTENT_MANAGERS },
+  { route: '/blog/posts/:post', allowed: CONTENT_MANAGERS },
+  { route: '/blog/posts/:post/revisions', allowed: CONTENT_MANAGERS },
   { route: '/blog/categories', allowed: CONTENT_MANAGERS },
   { route: '/blog/tags', allowed: CONTENT_MANAGERS },
   { route: '/blog/authors', allowed: CONTENT_MANAGERS },
@@ -150,6 +166,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/games/:game/media', allowed: GAME_VIEWERS },
   { route: '/games/:game/configuration', allowed: GAME_VIEWERS },
   { route: '/games/:game/content', allowed: GAME_VIEWERS },
+  { route: '/games/:game/seo', allowed: GAME_VIEWERS },
   { route: '/games/:game/publication', allowed: GAME_VIEWERS },
   { route: '/games/:game/builds', allowed: GAME_VIEWERS },
   { route: '/games/:game/builds/:build', allowed: GAME_VIEWERS },
@@ -196,6 +213,23 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/collections/:collection', allowed: COLLECTION_EDITOR_OPENERS },
   // The dashboard's numbers: dashboard.view, which every built-in role has (P2-AD-23).
   { route: '/api/v1/admin/dashboard', allowed: 'everyone' },
+  // Phase 4 (P4-AD-17): the content and SEO reads.
+  { route: '/api/v1/admin/pages', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/pages/:page', allowed: PAGE_EDITOR_OPENERS },
+  { route: '/api/v1/admin/pages/:page/revisions', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/blog/posts', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/blog/posts/:post', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/blog/categories', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/blog/tags', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/blog/authors', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/navigation/menus', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/navigation/link-targets', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/seo/settings', allowed: SEO_MANAGERS },
+  { route: '/api/v1/admin/seo/sitemap', allowed: SEO_MANAGERS },
+  { route: '/api/v1/admin/seo/reports/missing-metadata', allowed: SEO_MANAGERS },
+  { route: '/api/v1/admin/seo/reports/broken-links', allowed: SEO_MANAGERS },
+  { route: '/api/v1/admin/redirects', allowed: SEO_MANAGERS },
+  { route: '/api/v1/admin/seo/metadata/game/:game', allowed: GAME_SEO_EDITORS },
 ];
 
 /** The sidebar of each role: every built-in role sees the dashboard. */
@@ -255,6 +289,8 @@ interface Seeded {
   buildId: string;
   categoryId: string;
   collectionId: string;
+  pageId: string;
+  postId: string;
 }
 
 let seeded: Seeded;
@@ -271,8 +307,8 @@ async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise
 }
 
 /**
- * A draft game with a READY build, a category and a draft collection, for the routes that name one; removed
- * afterwards.
+ * A draft game with a READY build, a category, a draft collection, a draft CMS page and a draft blog post,
+ * for the routes that name one; removed afterwards.
  */
 test.beforeAll(async () => {
   const key = randomBytes(4).toString('hex');
@@ -298,11 +334,23 @@ test.beforeAll(async () => {
        values (uuidv7(), $1, $2, now()) returning id`,
       [`role-matrix-${key}`, `Role matrix ${key}`],
     );
+    const contentPage = await client.query<{ id: string }>(
+      `insert into content_pages (id, slug, title, updated_at)
+       values (uuidv7(), $1, $2, now()) returning id`,
+      [`role-matrix-${key}`, `Role matrix ${key}`],
+    );
+    const post = await client.query<{ id: string }>(
+      `insert into blog_posts (id, slug, title, updated_at)
+       values (uuidv7(), $1, $2, now()) returning id`,
+      [`role-matrix-${key}`, `Role matrix ${key}`],
+    );
     return {
       gameId,
       buildId: build.rows[0]?.id ?? '',
       categoryId: category.rows[0]?.id ?? '',
       collectionId: collection.rows[0]?.id ?? '',
+      pageId: contentPage.rows[0]?.id ?? '',
+      postId: post.rows[0]?.id ?? '',
     };
   });
 });
@@ -312,6 +360,8 @@ test.afterAll(async () => {
     await client.query('delete from games where id = $1', [seeded.gameId]);
     await client.query('delete from categories where id = $1', [seeded.categoryId]);
     await client.query('delete from collections where id = $1', [seeded.collectionId]);
+    await client.query('delete from content_pages where id = $1', [seeded.pageId]);
+    await client.query('delete from blog_posts where id = $1', [seeded.postId]);
   });
 });
 
@@ -321,7 +371,9 @@ function withSeeded(route: string): string {
     .replace(':game', seeded.gameId)
     .replace(':build', seeded.buildId)
     .replace(':category', seeded.categoryId)
-    .replace(':collection', seeded.collectionId);
+    .replace(':collection', seeded.collectionId)
+    .replace(':page', seeded.pageId)
+    .replace(':post', seeded.postId);
 }
 
 for (const role of ROLES) {

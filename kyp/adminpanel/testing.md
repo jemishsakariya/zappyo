@@ -152,7 +152,9 @@ They prove whole journeys with real services.
 - **Journeys that cross from the admin panel to the public site** live in `tests/e2e/` at the repository
   root (created by P1-PL-10). They use the helpers above unchanged: `tests/e2e/fixtures/admin-accounts.ts`
   re-exports them through the `@admin-tests/*` path in its tsconfig, so a change here reaches both. The
-  Phase 3 screens' effect on the website is checked in `tests/e2e/public-site/` (P3-AD-09).
+  Phase 3 screens' effect on the website is checked in `tests/e2e/public-site/` (P3-AD-09); the Phase 4
+  content and SEO screens' too (P4-AD-17: a CMS page and its revisions, a redirect, a footer link, hostile
+  rich text), with their helpers in `tests/e2e/fixtures/cms-content.ts`.
 
 ## 3. End-to-end flows driven by the admin panel
 
@@ -176,9 +178,9 @@ the same test, on the public site.
 | 14 | Admin integrates a standard **HTML5 Canvas** game | Real HTML5 build: upload → `READY` → preview runs | 2 |
 | 15 | Admin integrates an authorised **external iframe** game | URL check passes; preview loads the external game; a non-embeddable URL is refused with the right message | 2 |
 | 17 | Admin reviews a submission and converts it to a draft | Queue shows the submission; preview works; approve then convert creates a `DRAFT` game; it is **not** published automatically | 6 |
-| 18 | Admin publishes a blog post | Draft → publish; the post is on the public blog | 4 |
+| 18 | Admin publishes a blog post | Draft → preview → schedule → publish; the post is on the public blog, its category page and the sitemap (`tests/e2e/scenarios/18-admin-publishes-a-blog-post.spec.ts`, P4-AD-17) | 4 |
 | 19 | Admin configures advertising placements | A placement is created and enabled in test mode; the public page reserves and renders it; disabling removes it | 5 |
-| 20 | Sitemap and metadata update | After publish, unpublish and slug change from the admin panel, the sitemap and page metadata follow | 4 |
+| 20 | Sitemap and metadata update | After publish, unpublish and slug change from the admin panel, the sitemap and page metadata follow; the old slug redirects (`tests/e2e/scenarios/20-sitemap-and-metadata-update.spec.ts`, P4-AD-17) | 4 |
 | 21 | Unauthorised access to draft assets is prevented | A preview address without a valid token is refused; a signed-out browser cannot open any panel URL or API route | 2 |
 | 22 | Malicious archive extraction is prevented | Uploading the test archives (path traversal, ZIP bomb, symlink) ends in `REJECTED` with the reason shown | 2 |
 | 23 | Advertising failure does not interrupt gameplay | With the provider blocked, the game on the public site still loads and plays | 5 |
@@ -212,7 +214,10 @@ exist, P2-AD-11; its Basic tab, P2-AD-12; the Bin, `/games/trash`, P2-AD-22; the
 seeded for the file, every tab of that game, its build page and preview, the category form and their API
 reads, P2-AD-24; `/homepage`, `/collections`, `/collections/new`, a seeded collection's editor and
 `/system/settings/players`, with the section, section-type, collection, featured-games and two settings
-reads, P3-AD-09); Phase 8 grows it to every route.
+reads, P3-AD-09; the Phase 4 content and SEO screens with a CMS page and a blog post seeded for the file,
+the game SEO tab, and the API reads of pages, posts, blog taxonomy, menus, SEO settings, sitemap status,
+reports, redirects and a game's SEO fields for the Content Manager and SEO Manager, P4-AD-17); Phase 8
+grows it to every route.
 
 For each role and each route in [screens.md](./screens.md):
 
@@ -235,7 +240,7 @@ Extra cases:
 
 | Check | How | When |
 |---|---|---|
-| Accessibility | Automated axe scan inside Playwright on every screen in both themes, plus a manual keyboard pass | Each phase for its new screens; full pass in Phase 8 |
+| Accessibility | Automated axe scan inside Playwright on every screen in both themes, plus a manual keyboard pass (`apps/admin/tests/accessibility.spec.ts`; the Phase 4 screens since P4-AD-17) | Each phase for its new screens; full pass in Phase 8 |
 | Responsive | Playwright runs the main flows at desktop, tablet and phone widths | Phase 8, and for each new building block |
 | Browsers | Chromium on every run; Firefox and WebKit on the main branch and before release | From Phase 1 |
 | Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on panel pages | Phase 1, re-checked in Phase 8 |

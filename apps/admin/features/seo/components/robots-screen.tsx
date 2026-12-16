@@ -245,14 +245,10 @@ function SitemapStatus(): JSX.Element {
       description="The website builds the sitemap from what is public and indexable now, and refreshes it after each publish, unpublish or address change, so it never needs a manual rebuild."
     >
       <div>
-        <Button
-          size="sm"
-          onClick={() => void query.refetch()}
-          disabled={query.isFetching}
-          aria-label="Check the sitemap again"
-        >
+        {/* The visible text is the whole name: a different label fails WCAG 2.5.3 (label in name). */}
+        <Button size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
           <RefreshCw aria-hidden="true" />
-          {query.isFetching ? 'Checking…' : 'Check again'}
+          {query.isFetching ? 'Checking…' : 'Check the sitemap again'}
         </Button>
       </div>
       {body}

@@ -222,8 +222,10 @@ to build next. Code and `kyp` must always tell the same story.
 > 30 seconds of the switch (P4-FE-13); `BreadcrumbList` on every page with a breadcrumb, popular games on the
 > 404 page, and a site crawl that finds no broken link and reaches every game (P4-FE-12); every admin change
 > refreshes each page that shows it, checked per content type (P4-FE-14). Admin panel so far: the SEO screens
-> and cards, the CMS pages, revisions, the blog, FAQs
-> and navigation menus (P4-AD-01 to P4-AD-16).
+> and cards, the CMS pages, revisions, the blog, FAQs and navigation menus (P4-AD-01 to P4-AD-16), and the
+> Phase 4 end-to-end suite: scenarios 18 and 20, a CMS page with revision restore, a redirect, a footer link
+> and hostile rich text, with the role matrix and axe on the new screens (P4-AD-17, P4-PL-04, and the
+> end-to-end part of P4-PL-02).
 
 ---
 
