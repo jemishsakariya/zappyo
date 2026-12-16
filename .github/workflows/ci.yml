@@ -126,9 +126,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
+      # The packages the website reads from dist/ first (decision 0017); then the website itself, outside turbo,
+      # which would leave out the ad placeholder setting.
       - name: Build the website
-        working-directory: apps/web
-        run: node scripts/run-next.mjs build
+        run: |
+          pnpm turbo run build --filter=@zappyo/web^...
+          (cd apps/web && node scripts/run-next.mjs build)
         env:
           WEB_SHOW_AD_PLACEHOLDERS: 'true'
       # The worker draws the demo pictures, so it starts before the demo seed.

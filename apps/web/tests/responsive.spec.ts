@@ -9,12 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
 import { refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame } from './support/game-state';
+import { smallTargets } from './support/tap-targets';
 
 const WIDTHS = [360, 768, 1024, 1440, 1920] as const;
 const OVERFLOW_PROJECT = 'Desktop Chromium';
 const TOUCH_PROJECT = 'Phone Chromium';
-/** WCAG 2.5.5 and the design system: the smallest tap area. */
-const MIN_TARGET = 44;
 
 let catalog: Catalog | undefined;
 
@@ -46,52 +45,6 @@ async function sidewaysOverflow(page: Page): Promise<number> {
   return page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-}
-
-/**
- * The visible controls whose 44×44px square, centred on the control, is not all theirs: each is scrolled to
- * the middle of the window and the square's centre and corners are hit-tested.
- */
-async function smallTargets(page: Page): Promise<string[]> {
-  return page.evaluate((size) => {
-    const controls = [
-      ...document.querySelectorAll<HTMLElement>(
-        'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]',
-      ),
-    ].filter(
-      (control) =>
-        control.checkVisibility({ visibilityProperty: true }) &&
-        !control.closest('[inert], [aria-hidden="true"]') &&
-        // The skip link is off-screen until it has focus.
-        !control.matches('.sr-only'),
-    );
-    const problems: string[] = [];
-    for (const control of controls) {
-      control.scrollIntoView({ block: 'center', inline: 'center' });
-      const box = control.getBoundingClientRect();
-      const x = box.left + box.width / 2;
-      const y = box.top + box.height / 2;
-      const half = size / 2 - 1;
-      const points = [
-        [x, y],
-        [x - half, y - half],
-        [x + half, y - half],
-        [x - half, y + half],
-        [x + half, y + half],
-      ] as const;
-      const isTheirs = points.every(([px, py]) => {
-        const hit = document.elementFromPoint(px, py);
-        return hit !== null && control.contains(hit);
-      });
-      if (!isTheirs) {
-        const name = (control.getAttribute('aria-label') ?? control.textContent ?? '').trim();
-        problems.push(
-          `${control.tagName.toLowerCase()} "${name.slice(0, 40)}" ${String(Math.round(box.width))}×${String(Math.round(box.height))}`,
-        );
-      }
-    }
-    return [...new Set(problems)];
-  }, MIN_TARGET);
 }
 
 test.describe('the responsive pass', () => {
@@ -158,6 +111,28 @@ test.describe('the responsive pass', () => {
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
     expect(await smallTargets(page), 'the open drawer').toEqual([]);
+  });
+
+  test('the player’s start screen fits its stage on a phone', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== TOUCH_PROJECT, `${TOUCH_PROJECT} only.`);
+    await page.goto(`/games/${slugOf('games')}`);
+    await expect(page.locator('[data-player-focus]')).toBeVisible();
+    // Every visible line of the start screen (title, Play, the devices) lies inside the stage, which clips
+    // what does not fit: on a short stage the big icon is left out (P3-PL-05).
+    const outside = await page.evaluate(() => {
+      const play = document.querySelector('[data-player-focus]');
+      const stage = play?.closest('.overflow-hidden')?.getBoundingClientRect();
+      const lines = [...(play?.parentElement?.children ?? [])];
+      if (stage === undefined || lines.length === 0) {
+        return ['no start screen'];
+      }
+      return lines
+        .map((line) => ({ text: line.textContent ?? '', box: line.getBoundingClientRect() }))
+        .filter(({ box }) => box.height > 0)
+        .filter(({ box }) => box.top < stage.top || box.bottom > stage.bottom)
+        .map(({ text }) => text);
+    });
+    expect(outside).toEqual([]);
   });
 
   test('a game fills the phone screen in fullscreen and leaves it again', async ({

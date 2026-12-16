@@ -375,7 +375,8 @@ Rules:
   there is no room.
 - Touch targets are at least 44×44px on phones, even when the visible shape is smaller: the `touch-target`
   utility grows the tap area invisibly on touch screens, and controls whose neighbours are too close grow
-  themselves (footer links, sidebar rows) ([FE-0027](./decisions/FE-0027-touch-targets-and-the-phone-header.md)).
+  themselves (footer links, sidebar rows) or move apart on touch screens (the trending chips' rows are 10px
+  apart under `pointer: coarse`) ([FE-0027](./decisions/FE-0027-touch-targets-and-the-phone-header.md)).
 - No page scrolls sideways at 360, 768, 1024, 1440 or 1920px (`tests/responsive.spec.ts`).
 
 ## 7. Components

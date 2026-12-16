@@ -84,7 +84,8 @@ function TrendingSection({ section }: { section: Section<'TRENDING'> }): JSX.Ele
     <section aria-labelledby={headingId} className="flex flex-col gap-3.5">
       <SectionHeader title={section.title} headingId={headingId}>
         {section.categories.length === 0 ? null : (
-          <ul className="flex flex-wrap gap-2">
+          // On a touch screen the rows are 10px apart, so each chip's 44px tap area stays its own.
+          <ul className="flex flex-wrap gap-2 pointer-coarse:gap-y-2.5">
             {section.categories.slice(0, TRENDING_CHIPS).map((category) => (
               <li key={category.slug}>
                 <Chip

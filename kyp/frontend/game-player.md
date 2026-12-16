@@ -91,7 +91,7 @@ stateDiagram-v2
 
 | State | What the visitor sees | What happens |
 |---|---|---|
-| `idle` | Dimmed artwork, icon, title, big Play button, device line | Nothing is downloaded. No iframe exists. |
+| `idle` | Dimmed artwork, icon, title, big Play button, device line. On a stage under 320px tall (a phone, a wide game) the big icon is left out so the rest fits; the action bar below still shows the icon | Nothing is downloaded. No iframe exists. |
 | `checking` | Nothing of its own: drawn like `loading` | Browser, WebGL, device and orientation checks (section 7). They run as Play is pressed, so the state never reaches the screen. |
 | `unsupported` | A clear reason: "This game needs a keyboard, so it is desktop only." / "Your browser does not support WebGL." plus links to other games (the website's, around the player) | No iframe is created. |
 | `rotate` | "Rotate your device" prompt | Waits for the right orientation, then continues. |

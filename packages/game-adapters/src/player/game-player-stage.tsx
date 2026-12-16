@@ -107,7 +107,9 @@ function StageColumn({
 function IdleScreen({ player }: { player: GamePlayerHandle }): JSX.Element {
   const { game, view } = player;
   return (
-    <div className="absolute inset-0 grid place-items-center overflow-hidden">
+    // A size container: on a short stage (a phone, a wide game) the big icon would push the title and the Play
+    // button out of view, so it is left out there; the action bar below the stage still shows the icon.
+    <div className="absolute inset-0 grid place-items-center overflow-hidden [container-type:size]">
       {game.artworkUrl === null ? null : (
         <img
           src={game.artworkUrl}
@@ -117,7 +119,9 @@ function IdleScreen({ player }: { player: GamePlayerHandle }): JSX.Element {
       )}
       <div aria-hidden="true" className="absolute inset-0 bg-(image:--stage-overlay)" />
       <div className="relative flex flex-col items-center gap-4 p-4 text-center">
-        <GameIcon game={game} size="large" />
+        <div className="[@container(max-height:319px)]:hidden">
+          <GameIcon game={game} size="large" />
+        </div>
         <p className="text-title-intro text-white">{game.title}</p>
         <Button
           variant="warm"

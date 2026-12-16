@@ -209,6 +209,34 @@ Every data block has its three states:
 | Header account corner | A skeleton the size of "Log in" | — | Shows "Log in" |
 | Player | The loading screen with progress | — | The error, timeout and unsupported screens |
 
+### Phase review (P3-PL-05, 2026-12-16)
+
+The site was compared again with the three screenshots, this time with a full catalogue (the 40-game demo
+seed, `pnpm db:seed:demo`, with real pictures) instead of test data: home, category, game, search and the
+404 page at 1440, 820 and 390px wide, the home page in light at every width. The shell, hero, tile grid with
+its large tiles, chips, ad slots, strips, category cards, "Most played" list, intro panel, footer, the game
+page's two columns, action bar, info panel and "Popular right now" grid match the prototype. Fixed:
+
+- **The player's start screen on a phone.** A 360px-wide stage is about 270px tall for a 4:3 game and 200px
+  for a 16:9 one; the big icon, title, Play button and device line need about 300px, so the device line
+  (and on 16:9 the Play button's edge) was cut off. On a stage under 320px tall the big icon is now left out
+  (a size container query in `game-player-stage.tsx`; the action bar still shows the icon). Test:
+  `tests/responsive.spec.ts`, "the player's start screen fits its stage on a phone".
+- **Trending chips on a phone.** With six featured categories the chips wrap into two rows 8px apart, so
+  the 44px tap areas of the first row were covered by the second row's. On touch screens the rows are now
+  10px apart. Test: `tests/home.spec.ts`, "the trending chips keep a whole tap area each when they wrap on a
+  narrow phone" (the test catalogue's four chips wrap at 360px).
+
+Accepted, in addition to the table above:
+
+| Topic | Prototype | Real build | Why |
+|---|---|---|---|
+| HOT and TOP badges | NEW, HOT and TOP from made-up scores | NEW only, for 14 days after publishing | Only NEW has a real rule (BE-0013); HOT and TOP need the play statistics of Phase 7 |
+| "Log in" in the header | Always there | Hidden while player registration is off (the default) | FE-0025 |
+| Footer links | Collections, Cookie settings | All games; no Cookie settings | Footer links are managed by admins (Phase 1 navigation); cookie consent comes with ads in Phase 5 |
+| "More like this" | Six games | Games sharing the primary category or a tag, best first, as many as there are | A real relation only; the demo games have no tags, so a game there shows two or three |
+| Player stage shape | 16:9 | The game's own aspect ratio | Set per game in its configuration (P2-AD-14) |
+
 ## 6. Prototype sample data — do not copy
 
 The prototype makes up its numbers with small formulas so the screens look full. **None of this logic or

@@ -21,6 +21,7 @@ import {
   type SectionSpec,
 } from './support/homepage-state';
 import { unstickHeader } from './support/screenshots';
+import { smallTargets } from './support/tap-targets';
 
 const THEMES = ['dark', 'light'] as const;
 
@@ -259,6 +260,30 @@ test.describe('the homepage', () => {
       }
     });
   }
+
+  test('the trending chips keep a whole tap area each when they wrap on a narrow phone', async ({
+    browser,
+  }) => {
+    const phone = await browser.newContext({
+      ...devices['Pixel 7'],
+      viewport: { width: 360, height: 800 },
+    });
+    try {
+      const phonePage = await phone.newPage();
+      await openHome(phonePage);
+      const chips = phonePage.locator('[aria-labelledby="home-test-trending"] ul li');
+      // At 360px the four chips take two rows (P3-PL-05).
+      const tops = await chips.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size).toBeGreaterThan(1);
+      expect(await smallTargets(phonePage, '[aria-labelledby="home-test-trending"] ul')).toEqual(
+        [],
+      );
+    } finally {
+      await phone.close();
+    }
+  });
 
   // Last, because it changes the order the tests above read.
   test('a new order shows after the homepage is refreshed, and not before', async ({
