@@ -54,7 +54,7 @@ They render one building block or screen and act like a user.
 | Build status panel | Each status shows the right text and buttons; polling stops at a final status |
 | Game build upload | Limits are shown before choosing; a too-large or non-ZIP file is refused before upload |
 | Publish checklist | Publish is disabled while a required line is missing |
-| Rich-text editor and viewer | Pasted script tags and event-handler attributes never reach the DOM or the value; the viewer cleans stored HTML again and renders nothing on the server; the link dialog refuses anything but web, `mailto:` and site-path addresses; the toolbar is one tab stop with arrow keys, and Escape leaves the text (`components/rich-text/*.test.tsx`; the editor is found through the `editor` property TipTap puts on its element) |
+| Rich-text editor and viewer | Pasted script tags and event-handler attributes never reach the DOM or the value; the viewer cleans stored HTML again and renders nothing on the server; the link dialog refuses anything but web, `mailto:` and site-path addresses; the toolbar is one tab stop with arrow keys, and Escape leaves the text (`components/rich-text/*.test.tsx`; the editor is found through the `editor` property TipTap puts on its element); the internal link picker links a published game or a visible category, only with `games.view` (`components/pickers/internal-link-picker.test.tsx`) |
 | Each feature screen | The four states, and that buttons are gated by permission |
 
 Rule: **a component test never checks implementation details** (state variables, class names). It checks

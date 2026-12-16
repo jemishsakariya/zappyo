@@ -49,6 +49,7 @@ describe('routes', () => {
     expect(routes.page('p1')).toBe('/pages/p1');
     expect(routes.pageRevisions('p1')).toBe('/pages/p1/revisions');
     expect(routes.blogPost('b1')).toBe('/blog/posts/b1');
+    expect(routes.blogPostRevisions('b1')).toBe('/blog/posts/b1/revisions');
     expect(routes.faqs()).toBe('/faqs');
     expect(routes.collections()).toBe('/collections');
     expect(routes.newCollection()).toBe('/collections/new');

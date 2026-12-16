@@ -80,7 +80,9 @@ apps/admin/
 │   │                               table, the editor (PageForm, PageStatusCard, lib/page-form.ts), the
 │   │                               revisions screen
 │   ├── blog/                       The blog (P4-AD-11 on): blog-posts and blog-taxonomy api and queries
-│   │                               (posts; categories, tags and authors), the posts table
+│   │                               (posts; categories, tags and authors), the posts table, the post editor
+│   │                               (PostForm, RelatedPostsField, PostStatusCard, PostFactsCard,
+│   │                               lib/post-form.ts) and its revisions screen
 │   ├── faqs/
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)
@@ -107,7 +109,8 @@ apps/admin/
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       AppForm and useAppForm, the fields, sections, action bar, error banner
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
-│   │                               states, confirm dialog, stale-update dialog, schedule dialog (P4-AD-09)
+│   │                               states, confirm dialog, stale-update dialog, schedule dialog (P4-AD-09),
+│   │                               the website preview button (preview-button.tsx, P4-AD-12)
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  RichTextField (loads the TipTap editor lazily), the editor, its toolbar
 │   │                               and link dialog, the extensions (rich-text-extensions.ts), and the one
@@ -133,6 +136,8 @@ apps/admin/
 │   │                               game picker (game-picker.tsx: GamePickerDialog, P3-AD-01);
 │   │                               the published collections for a select (P3-AD-03);
 │   │                               a chosen game's row (picked-game-row.tsx, P3-AD-03, P3-AD-05);
+│   │                               the internal link picker of the link dialog (internal-link-picker.tsx,
+│   │                               P4-AD-12);
 │   │                               date-range picker later
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),

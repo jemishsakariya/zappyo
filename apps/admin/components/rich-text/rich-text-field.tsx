@@ -23,6 +23,8 @@ const RichTextEditor = dynamic(
 type RichTextFieldProps<Values extends FieldValues> = BaseFieldProps<Values> & {
   /** Offer tables (the content type allows them). */
   tables?: boolean | undefined;
+  /** Offer links to games and categories chosen by name (blog posts). */
+  internalLinks?: boolean | undefined;
 };
 
 export function RichTextField<Values extends FieldValues>({
@@ -33,6 +35,7 @@ export function RichTextField<Values extends FieldValues>({
   readOnly,
   className,
   tables,
+  internalLinks,
 }: RichTextFieldProps<Values>): JSX.Element {
   const { control } = useFormContext<Values>();
   const { field } = useController({ control, name });
@@ -58,6 +61,7 @@ export function RichTextField<Values extends FieldValues>({
           required={required}
           readOnly={readOnly}
           tables={tables}
+          internalLinks={internalLinks}
         />
       </div>
       {messageProps.error === undefined ? null : (

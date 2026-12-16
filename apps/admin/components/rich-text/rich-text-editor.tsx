@@ -35,6 +35,8 @@ export type RichTextEditorProps = {
   readOnly?: boolean | undefined;
   /** Offer tables (the content type allows them). */
   tables?: boolean | undefined;
+  /** Offer links to games and categories chosen by name in the link dialog (blog posts). */
+  internalLinks?: boolean | undefined;
 };
 
 type Accessibility = {
@@ -85,6 +87,7 @@ export function RichTextEditor({
   required = false,
   readOnly = false,
   tables = false,
+  internalLinks = false,
 }: RichTextEditorProps): JSX.Element {
   const [linkOpen, setLinkOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
@@ -212,7 +215,16 @@ export function RichTextEditor({
         onOpenChange={setLinkOpen}
         initialHref={currentHref}
         returnFocusTo={linkButton}
-        onSave={(href) => {
+        internalLinks={internalLinks}
+        onSave={(href, text) => {
+          // A game or category chosen with nothing selected: its name becomes the link's text.
+          if (text !== undefined && editor.state.selection.empty && !editor.isActive('link')) {
+            editor
+              .chain()
+              .insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] })
+              .run();
+            return;
+          }
           editor.chain().extendMarkRange('link').setLink({ href }).run();
         }}
         onRemove={

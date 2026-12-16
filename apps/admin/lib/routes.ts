@@ -80,6 +80,8 @@ export const routes = {
   blogPosts: (): string => '/blog/posts',
   newBlogPost: (): string => '/blog/posts/new',
   blogPost: (postId: string): string => `/blog/posts/${encodeURIComponent(postId)}`,
+  blogPostRevisions: (postId: string): string =>
+    `/blog/posts/${encodeURIComponent(postId)}/revisions`,
   /** The FAQ groups (P4-AD-14). */
   faqs: (): string => '/faqs',
   adminUsers: (): string => '/system/admin-users',

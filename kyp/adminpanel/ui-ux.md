@@ -142,7 +142,10 @@ Use the spacing scale from the design system. These are the admin defaults:
     whether they are on (`aria-pressed`). In the text, Tab moves between list items and table cells, so
     **Escape** moves from the text to the toolbar (a hidden hint says so); Shift+Tab from there leaves.
   - The link dialog takes a web address, an email link (`mailto:`) or a path on our site (`/games/…`), and
-    refuses anything else with a message. It also removes a link.
+    refuses anything else with a message. It also removes a link. Where the content type offers it (blog
+    posts), it also has **Link to a game or category**: **Choose a game…** opens the game picker with
+    published games only, and a select lists the visible categories; the choice fills the address with the
+    website's path, and with nothing selected the game's or category's name becomes the link's text.
   - The image button opens the media picker (images only); the image keeps the file's alt text and size.
   - Focus returns to the toolbar button when the link dialog or the picker closes.
 

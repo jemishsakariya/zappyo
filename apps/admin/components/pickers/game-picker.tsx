@@ -51,6 +51,10 @@ export type GamePickerDialogProps = {
   onPick: (games: PickedGame[]) => void;
   /** Where focus goes on close: the button that opened the picker. */
   returnFocusTo?: RefObject<HTMLElement | null> | undefined;
+  /** Published games only, without the "Include games that are not published" choice (links). */
+  publishedOnly?: boolean | undefined;
+  /** The button that ends the choice; "Use these games" when left out. */
+  pickLabel?: string | undefined;
 };
 
 function GameIcon({ url }: { url: string | null }): JSX.Element {
@@ -72,7 +76,12 @@ function PickerBody({
   selected,
   limit,
   onPick,
-}: Pick<GamePickerDialogProps, 'selected' | 'limit' | 'onPick'>): JSX.Element {
+  publishedOnly = false,
+  pickLabel = 'Use these games',
+}: Pick<
+  GamePickerDialogProps,
+  'selected' | 'limit' | 'onPick' | 'publishedOnly' | 'pickLabel'
+>): JSX.Element {
   const searchId = useId();
   const categoryId = useId();
   const mayRead = useCan('games.view');
@@ -148,17 +157,21 @@ function PickerBody({
           </Select>
         </div>
       </div>
-      <label className="flex items-center gap-2 text-body-sm">
-        <input
-          type="checkbox"
-          className="size-4 shrink-0 accent-acc"
-          checked={includeDrafts}
-          onChange={(event) => {
-            setIncludeDrafts(event.target.checked);
-          }}
-        />
-        Include games that are not published
-      </label>
+      {publishedOnly ? (
+        <p className="text-meta text-mute">Only published games are listed.</p>
+      ) : (
+        <label className="flex items-center gap-2 text-body-sm">
+          <input
+            type="checkbox"
+            className="size-4 shrink-0 accent-acc"
+            checked={includeDrafts}
+            onChange={(event) => {
+              setIncludeDrafts(event.target.checked);
+            }}
+          />
+          Include games that are not published
+        </label>
+      )}
 
       {search.isPending ? <p className="text-body-sm text-mute">Searching…</p> : null}
       {search.isError ? (
@@ -224,7 +237,7 @@ function PickerBody({
             onPick(chosen);
           }}
         >
-          Use these games
+          {pickLabel}
         </Button>
       </div>
     </div>
@@ -239,6 +252,8 @@ export function GamePickerDialog({
   limit,
   onPick,
   returnFocusTo,
+  publishedOnly,
+  pickLabel,
 }: GamePickerDialogProps): JSX.Element {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -256,6 +271,8 @@ export function GamePickerDialog({
         <PickerBody
           selected={selected}
           limit={limit}
+          publishedOnly={publishedOnly}
+          pickLabel={pickLabel}
           onPick={(games) => {
             onPick(games);
             onOpenChange(false);

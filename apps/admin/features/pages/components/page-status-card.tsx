@@ -2,22 +2,26 @@
 
 import { formatDate } from '@zappyo/utilities';
 import { publicPaths, type AdminPage } from '@zappyo/validation';
-import { Eye, Scale } from 'lucide-react';
-import { useId, useState, type JSX } from 'react';
+import { Scale } from 'lucide-react';
+import { useId, type JSX } from 'react';
 
 import { Button } from '@zappyo/ui';
 
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
+import { PreviewButton } from '@/components/feedback/preview-button';
 import { ScheduleDialog } from '@/components/feedback/schedule-dialog';
 import { toast } from '@/components/feedback/toast-store';
 import { FormSection } from '@/components/form';
 import { usePanelConfig } from '@/components/providers/panel-config';
-import { openPendingTab } from '@/lib/open-tab';
+import {
+  contentActionLabel,
+  offeredContentActions,
+  type ContentAction,
+} from '@/lib/content-actions';
 import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
 import { ApiError, isApiError } from '@/services/api-error';
 
 import { usePagePreviewToken, usePageStatus, type PageStatusRequest } from '../api/pages.queries';
-import { offeredPageActions, pageActionLabel, type PageAction } from '../lib/page-form';
 
 /** "18 Dec 2026, 09:00". */
 function timeText(iso: string): string {
@@ -52,7 +56,7 @@ function LegalReviewWarning(): JSX.Element {
 }
 
 /** The success toast of an action. */
-function doneMessage(saved: AdminPage, action: PageAction): string {
+function doneMessage(saved: AdminPage, action: ContentAction): string {
   if (action === 'publish') {
     return `Page published. ${WEBSITE_UPDATE_NOTE}`;
   }
@@ -62,47 +66,6 @@ function doneMessage(saved: AdminPage, action: PageAction): string {
       : `Page scheduled for ${timeText(saved.scheduledPublishAt)}.`;
   }
   return `Page unpublished. ${WEBSITE_UPDATE_NOTE}`;
-}
-
-/**
- * Opens the website's preview of the page in a new tab with a fresh 15-minute token. The tab is opened at
- * the click, before the token arrives, so the browser does not block it as a pop-up.
- */
-function PreviewButton({ page, disabled }: { page: AdminPage; disabled: boolean }): JSX.Element {
-  const { webOrigin } = usePanelConfig();
-  const token = usePagePreviewToken();
-  const [opening, setOpening] = useState(false);
-
-  async function open(): Promise<void> {
-    const tab = openPendingTab();
-    setOpening(true);
-    try {
-      const issued = await token.mutateAsync(page.id);
-      const url = `${webOrigin}${publicPaths.previewPage(page.id)}?token=${encodeURIComponent(issued.token)}`;
-      if (tab === null) {
-        toast.error(null, 'The browser blocked the preview tab. Allow pop-ups for this panel.');
-        return;
-      }
-      tab.go(url);
-    } catch (error) {
-      tab?.close();
-      toast.error(error, 'The preview could not be opened.');
-    } finally {
-      setOpening(false);
-    }
-  }
-
-  return (
-    <Button
-      variant="soft"
-      disabled={disabled || opening}
-      onClick={() => void open()}
-      aria-label="Preview (opens in a new tab)"
-    >
-      <Eye aria-hidden="true" />
-      {opening ? 'Opening…' : 'Preview'}
-    </Button>
-  );
 }
 
 /**
@@ -125,10 +88,12 @@ export function PageStatusCard({
   onStale: () => Promise<void>;
 }): JSX.Element {
   const status = usePageStatus();
+  const token = usePagePreviewToken();
+  const { webOrigin } = usePanelConfig();
   const waitId = useId();
   const confirmLegal = page.needsLegalReview;
 
-  async function run(action: PageAction, request: PageStatusRequest): Promise<void> {
+  async function run(action: ContentAction, request: PageStatusRequest): Promise<void> {
     try {
       const saved = await status.mutateAsync({ page, request });
       onChanged(saved);
@@ -148,14 +113,14 @@ export function PageStatusCard({
     }
   }
 
-  function trigger(action: PageAction): JSX.Element {
+  function trigger(action: ContentAction): JSX.Element {
     return (
       <Button
         variant={action === 'publish' ? 'solid' : 'soft'}
         disabled={hasUnsavedChanges}
         aria-describedby={hasUnsavedChanges ? waitId : undefined}
       >
-        {pageActionLabel(action, page.status)}
+        {contentActionLabel(action, page.status)}
       </Button>
     );
   }
@@ -163,8 +128,14 @@ export function PageStatusCard({
   return (
     <FormSection title="Publishing" description={pageStatusText(page)}>
       <div role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
-        <PreviewButton page={page} disabled={hasUnsavedChanges} />
-        {offeredPageActions(page.status).map((action) => {
+        <PreviewButton
+          disabled={hasUnsavedChanges}
+          previewUrl={async () => {
+            const issued = await token.mutateAsync(page.id);
+            return `${webOrigin}${publicPaths.previewPage(page.id)}?token=${encodeURIComponent(issued.token)}`;
+          }}
+        />
+        {offeredContentActions(page.status).map((action) => {
           if (action === 'schedule') {
             return (
               <ScheduleDialog

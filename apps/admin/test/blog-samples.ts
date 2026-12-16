@@ -1,10 +1,12 @@
 import type {
   AdminBlogAuthor,
+  AdminBlogPost,
   AdminBlogCategory,
   AdminBlogPostSummary,
   AdminBlogTag,
   ListBlogPostsQuery,
   ListBlogTaxonomyQuery,
+  MediaAssetSummary,
 } from '@zappyo/validation';
 
 import type { ListResult } from '@/services/api-client';
@@ -17,13 +19,26 @@ export const MAYA_AUTHOR_ID = '01900000-0000-7000-8000-0000000001a1';
 export const OMAR_AUTHOR_ID = '01900000-0000-7000-8000-0000000001a2';
 export const TIPS_TAG_ID = '01900000-0000-7000-8000-0000000001b1';
 
+export const WINTER_POST_ID = '01900000-0000-7000-8000-000000000101';
+
+/** The featured image of the sample post. */
+export const WINTER_IMAGE: MediaAssetSummary = {
+  id: '01900000-0000-7000-8000-0000000001e1',
+  kind: 'IMAGE',
+  status: 'READY',
+  url: 'https://assets.example.test/media/2026/12/snow.webp',
+  width: 1200,
+  height: 630,
+  altText: 'A snowy hill',
+};
+
 const EDITOR = { id: '01900000-0000-7000-8000-0000000000ad', displayName: 'Rita Editor' };
 
 /** "Ten winter games": published in News by Maya Writer. */
 export function sampleBlogPostSummary(
   overrides: Partial<AdminBlogPostSummary> = {},
 ): AdminBlogPostSummary {
-  const id = overrides.id ?? '01900000-0000-7000-8000-000000000101';
+  const id = overrides.id ?? WINTER_POST_ID;
   return {
     id,
     slug: 'ten-winter-games',
@@ -41,6 +56,26 @@ export function sampleBlogPostSummary(
     createdAt: '2026-12-01T09:00:00.000Z',
     updatedAt: '2026-12-04T10:00:00.000Z',
     updatedBy: EDITOR,
+    ...overrides,
+  };
+}
+
+/** "Ten winter games" with its content, as the editor loads it: two sections, tagged Tips. */
+export function sampleBlogPost(overrides: Partial<AdminBlogPost> = {}): AdminBlogPost {
+  return {
+    ...sampleBlogPostSummary(),
+    featuredMediaId: WINTER_IMAGE.id,
+    featured: WINTER_IMAGE,
+    contentJson: null,
+    contentHtml:
+      '<h2 id="sledging">Sledging</h2><p>Fast.</p><h3 id="hills">Hills</h3><p>Steep.</p>',
+    tableOfContents: [
+      { level: 2, text: 'Sledging', anchor: 'sledging' },
+      { level: 3, text: 'Hills', anchor: 'hills' },
+    ],
+    tags: [{ id: TIPS_TAG_ID, slug: 'tips', name: 'Tips' }],
+    relatedPosts: [],
+    revisionNumber: 2,
     ...overrides,
   };
 }

@@ -1,9 +1,4 @@
-import {
-  CreatePageBodySchema,
-  PageSlugSchema,
-  type AdminPage,
-  type ContentStatus,
-} from '@zappyo/validation';
+import { CreatePageBodySchema, PageSlugSchema, type AdminPage } from '@zappyo/validation';
 import { z } from 'zod';
 
 /*
@@ -72,31 +67,4 @@ export function pageFieldsOf(values: PageOutput): {
     showInHeader: values.showInHeader,
     showInFooter: values.showInFooter,
   };
-}
-
-/** A status action of the page editor. */
-export type PageAction = 'publish' | 'schedule' | 'unpublish';
-
-/** The actions each status offers: what the API allows (kyp/backend/api-design.md, pages). */
-export function offeredPageActions(status: ContentStatus): PageAction[] {
-  switch (status) {
-    case 'DRAFT':
-    case 'UNPUBLISHED':
-      return ['publish', 'schedule'];
-    case 'SCHEDULED':
-      return ['publish', 'schedule', 'unpublish'];
-    case 'PUBLISHED':
-      return ['unpublish'];
-  }
-}
-
-/** The button of an action: a scheduled page is published now, or its time changes. */
-export function pageActionLabel(action: PageAction, status: ContentStatus): string {
-  if (action === 'publish') {
-    return status === 'SCHEDULED' ? 'Publish now' : 'Publish';
-  }
-  if (action === 'schedule') {
-    return status === 'SCHEDULED' ? 'Change time…' : 'Schedule…';
-  }
-  return 'Unpublish';
 }

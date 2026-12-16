@@ -20,7 +20,6 @@ import { samplePage } from '@/test/page-samples';
 import { sampleSeoMetadata } from '@/test/seo-samples';
 
 import type { NewPageBody, PublishPageRequest, SchedulePageRequest } from '../api/pages.api';
-import { offeredPageActions } from '../lib/page-form';
 import { EditPageScreen, NewPageScreen } from './page-editor-screen';
 
 vi.mock('next/navigation', () => import('@/test/memory-router'));
@@ -228,11 +227,6 @@ describe('editing a page', () => {
 
 describe('the status actions', () => {
   it('are offered per status', async () => {
-    expect(offeredPageActions('DRAFT')).toEqual(['publish', 'schedule']);
-    expect(offeredPageActions('UNPUBLISHED')).toEqual(['publish', 'schedule']);
-    expect(offeredPageActions('SCHEDULED')).toEqual(['publish', 'schedule', 'unpublish']);
-    expect(offeredPageActions('PUBLISHED')).toEqual(['unpublish']);
-
     renderEdit();
     await screen.findByRole('group', { name: 'Status actions' });
     expect(actionNames()).toEqual(['Preview', 'Publish', 'Schedule…']);
