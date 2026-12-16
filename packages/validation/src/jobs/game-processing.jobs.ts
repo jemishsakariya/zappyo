@@ -88,3 +88,18 @@ export const DISABLE_GAME_ORIGIN = defineJobSpec({
   timeoutMs: 2 * MINUTE_MS,
   jobId: (payload) => stableJobId('disable-game-origin', payload.gameId),
 });
+
+/**
+ * Scans one file of a developer submission in quarantine (P6-BE-06, decision 0028 section 5): a game ZIP
+ * goes through the Phase 2 stages into a private preview build under `submissions/{submissionId}/…`; an
+ * icon or screenshot is scanned and decoded. Then the API decides the submission's next status.
+ */
+export const SCAN_SUBMISSION_FILE = defineJobSpec({
+  name: 'scan-submission-file',
+  queue: 'game-processing',
+  payload: z.strictObject({ fileId: IdSchema }),
+  attempts: 5,
+  backoff: { type: 'exponential', delayMs: 30 * SECOND_MS },
+  timeoutMs: 60 * MINUTE_MS,
+  jobId: (payload) => stableJobId('scan-submission-file', payload.fileId),
+});

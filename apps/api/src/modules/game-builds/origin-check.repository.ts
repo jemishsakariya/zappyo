@@ -38,6 +38,24 @@ async function findPreviewBuild(database: DatabaseClient, gameKey: string, build
   });
 }
 
+async function findSubmissionPreview(
+  database: DatabaseClient,
+  previewKey: string,
+  buildId: string,
+) {
+  return database.submissionFile.findFirst({
+    where: { previewBuildId: buildId, role: 'GAME_ZIP', submission: { previewKey } },
+    select: {
+      scanStatus: true,
+      previewStatus: true,
+      filesDeletedAt: true,
+      scanResult: true,
+      submission: { select: { id: true, status: true } },
+    },
+  });
+}
+
+export type SubmissionPreviewRow = NonNullable<Awaited<ReturnType<typeof findSubmissionPreview>>>;
 export type OriginGameRow = NonNullable<Awaited<ReturnType<typeof findPublishedGame>>>;
 export type PreviewBuildRow = NonNullable<Awaited<ReturnType<typeof findPreviewBuild>>>;
 export type HeaderConfigRow = NonNullable<OriginGameRow['runtimeConfig']>;
@@ -47,6 +65,8 @@ export interface OriginCheckRepository {
   findGameByKey(gameKey: string): Promise<OriginGameRow | null>;
   /** The build, only if it belongs to the game with this key. */
   findPreviewBuild(gameKey: string, buildId: string): Promise<PreviewBuildRow | null>;
+  /** A submission's game ZIP whose preview build this is, only if the submission has this preview key. */
+  findSubmissionPreview(previewKey: string, buildId: string): Promise<SubmissionPreviewRow | null>;
   /** An admin account that may still use what it was given: active and not deleted. */
   isActiveAdmin(adminUserId: string): Promise<boolean>;
 }
@@ -55,6 +75,8 @@ export function createOriginCheckRepository(database: DatabaseClient): OriginChe
   return {
     findGameByKey: async (gameKey) => findPublishedGame(database, gameKey),
     findPreviewBuild: async (gameKey, buildId) => findPreviewBuild(database, gameKey, buildId),
+    findSubmissionPreview: async (previewKey, buildId) =>
+      findSubmissionPreview(database, previewKey, buildId),
     async isActiveAdmin(adminUserId) {
       const count = await database.adminUser.count({
         where: { id: adminUserId, isActive: true, deletedAt: null },

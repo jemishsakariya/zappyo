@@ -19,6 +19,7 @@ export {
   type ObjectHeaders,
   type ObjectInfo,
   type ObjectLocation,
+  type SignGetObjectOptions,
   type Storage,
   type UploadedPart,
 } from './storage.js';

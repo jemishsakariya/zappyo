@@ -62,6 +62,7 @@ export * from './submissions/submission-enums.js';
 export * from './submissions/submission-transitions.js';
 export * from './submissions/submissions.schemas.js';
 export * from './submissions/admin-submissions.schemas.js';
+export * from './submissions/submission-scan.schemas.js';
 export * from './developers/developers.schemas.js';
 export * from './inbox/inbox.schemas.js';
 export * from './contact/contact.schemas.js';

@@ -14,7 +14,9 @@ import {
   type PlayerSettings,
   queuePrefixOf,
   RegistrationSettingsSchema,
+  SubmissionsSettingsSchema,
   UploadsSettingsSchema,
+  type UploadsSettings,
 } from '@zappyo/validation';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import {
@@ -87,6 +89,7 @@ import { playerLibraryModule } from './modules/player-library/index.js';
 import { searchModule } from './modules/search/index.js';
 import { createSeo, seoModule } from './modules/seo/index.js';
 import { settingsModule } from './modules/settings/index.js';
+import { submissionsModule } from './modules/submissions/index.js';
 import { tagsModule } from './modules/tags/index.js';
 import { uploadsModule } from './modules/uploads/index.js';
 
@@ -403,17 +406,18 @@ export async function buildApp({
     cacheInvalidator,
     cache,
   });
+  const readUploadsSettings = async (): Promise<UploadsSettings> =>
+    UploadsSettingsSchema.parse((await settings.getGroup('uploads')).values);
   uploadsModule(app, {
     database,
     storage: fileStorage,
     jobs: jobProducer,
     audit,
     clock,
-    readLimits: async () =>
-      UploadsSettingsSchema.parse((await settings.getGroup('uploads')).values),
+    readLimits: readUploadsSettings,
     logger,
   });
-  gameBuildsModule(app, {
+  const gameBuilds = gameBuildsModule(app, {
     database,
     storage: fileStorage,
     jobs: jobProducer,
@@ -454,6 +458,24 @@ export async function buildApp({
     clock,
   });
   developersModule(app, { database, audit, clock });
+  submissionsModule(app, {
+    database,
+    storage: fileStorage,
+    jobs: jobProducer,
+    audit,
+    notifier,
+    hashIp,
+    clock,
+    logger,
+    previewTokens: gameBuilds.previewTokens,
+    draftGames: games.draftGames,
+    readSettings: async () =>
+      SubmissionsSettingsSchema.parse((await settings.getGroup('submissions')).values),
+    readUploadsSettings,
+    webOrigin: config.sites.webOrigin,
+    adminOrigin: config.sites.adminOrigin,
+    internalSecret: config.internal.secret,
+  });
   const contact = contactModule(app, {
     database,
     readContactSettings: async () =>

@@ -4,10 +4,14 @@
  * - **Game origin** (`{gameKey}.<GAME_DOMAIN>`, HTML documents only): allowed only for the active build of
  *   a published game that is neither disabled nor in the bin. Draft builds are never served here. The
  *   decision and its headers are cached per game for a few seconds, so a page load costs one query at most.
- * - **Preview** (`preview-{gameKey}.<GAME_DOMAIN>`, every file): allowed only with a valid preview token for
- *   this game key and build, for a `READY` build whose files still exist, of a game not in the bin, issued
- *   to an admin who is still active. A disabled game can still be previewed by an admin: the preview runs
- *   on its own origin, in the same sandbox as public play. Not cached: an admin's change shows at once.
+ * - **Preview** (`preview-{key}.<GAME_DOMAIN>`, every file): allowed only with a valid preview token for
+ *   this key and build, issued to an admin who is still active. A game token needs a `READY` build whose
+ *   files still exist, of a game not in the bin; a disabled game can still be previewed by an admin (the
+ *   preview runs on its own origin, in the same sandbox as public play). A submission token (decision 0028
+ *   section 5) needs the submission's clean game ZIP with a `READY` preview whose files still exist, of a
+ *   submission that is not rejected, expired or converted. The answer names the storage folder to serve
+ *   (`games/{gameKey}/builds/{buildId}` or `submissions/{submissionId}/builds/{buildId}`), so the proxy
+ *   never builds a submission's path itself. Not cached: an admin's change shows at once.
  *
  * Both answer with the per-game headers (game-document-headers.ts). The facts arrive as `X-Zappyo-*`
  * headers; anything malformed is refused, never an error, so the proxy answers `404` or `403`.
@@ -18,6 +22,8 @@ import {
   IdSchema,
   PreviewCheckHeadersSchema,
   RuntimeConfigSchema,
+  SubmissionFileScanResultSchema,
+  type SubmissionStatus,
 } from '@zappyo/validation';
 import type { Logger } from 'pino';
 import { z } from 'zod';
@@ -29,9 +35,16 @@ import {
   type GameDocumentHeaders,
 } from './game-document-headers.js';
 import type { HeaderConfigRow, OriginCheckRepository } from './origin-check.repository.js';
-import type { PreviewTokens } from './preview-token.js';
+import { previewHostKeyOf, type PreviewTokens } from './preview-token.js';
 
-export type CheckResult = { allowed: false } | { allowed: true; headers: GameDocumentHeaders };
+export type CheckResult =
+  | { allowed: false }
+  | {
+      allowed: true;
+      headers: GameDocumentHeaders;
+      /** Previews: the storage folder to serve from (`X-Zappyo-Preview-Prefix`). */
+      previewPrefix?: string;
+    };
 
 export interface OriginCheckService {
   /** @param headers The request's headers, as Node gives them. */
@@ -77,6 +90,12 @@ const HeaderConfigSchema = RuntimeConfigSchema.pick({
 });
 
 const REFUSED: CheckResult = { allowed: false };
+/** A submission in one of these has no preview (decision 0028 section 5). */
+const CLOSED_SUBMISSION_STATUSES: readonly SubmissionStatus[] = [
+  'REJECTED',
+  'EXPIRED',
+  'CONVERTED_TO_DRAFT',
+];
 const NOTHING_SERVABLE: OriginDecision = { servableBuildId: null, headers: null };
 
 export function createOriginCheckService({
@@ -124,6 +143,33 @@ export function createOriginCheckService({
     };
   }
 
+  async function checkSubmissionPreview(
+    previewKey: string,
+    buildId: string,
+    adminUserId: string,
+  ): Promise<CheckResult> {
+    const file = await repository.findSubmissionPreview(previewKey, buildId);
+    if (
+      file === null ||
+      file.scanStatus !== 'CLEAN' ||
+      file.previewStatus !== 'READY' ||
+      file.filesDeletedAt !== null ||
+      CLOSED_SUBMISSION_STATUSES.includes(file.submission.status) ||
+      !(await repository.isActiveAdmin(adminUserId))
+    ) {
+      return REFUSED;
+    }
+    const config = SubmissionFileScanResultSchema.safeParse(file.scanResult).data
+      ?.previewRuntimeConfig;
+    return {
+      allowed: true,
+      headers: buildGameDocumentHeaders(headerConfigOf(config ?? null), {
+        frameAncestor: sites.adminOrigin,
+      }),
+      previewPrefix: `submissions/${file.submission.id}/builds/${buildId}`,
+    };
+  }
+
   const hostMatches = (host: string, label: string): boolean =>
     host.toLowerCase() === `${label}.${domainHost}`;
 
@@ -166,11 +212,14 @@ export function createOriginCheckService({
       const grant = previewTokens.read(token);
       if (
         grant === null ||
-        grant.gameKey !== gameKey ||
+        previewHostKeyOf(grant) !== gameKey ||
         grant.buildId !== buildId ||
         !hostMatches(host, `preview-${gameKey}`)
       ) {
         return REFUSED;
+      }
+      if (grant.kind === 'submission') {
+        return checkSubmissionPreview(gameKey, buildId, grant.adminUserId);
       }
       const build = await repository.findPreviewBuild(gameKey, buildId);
       if (
@@ -187,6 +236,7 @@ export function createOriginCheckService({
         headers: buildGameDocumentHeaders(headerConfigOf(build.game.runtimeConfig), {
           frameAncestor: sites.adminOrigin,
         }),
+        previewPrefix: `games/${gameKey}/builds/${buildId}`,
       };
     },
   };

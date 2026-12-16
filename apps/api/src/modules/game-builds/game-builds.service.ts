@@ -513,7 +513,12 @@ export function createGameBuildsService({
       if (build.filesDeletedAt !== null) {
         throw invalidState("This build's files were deleted, so it cannot be previewed.");
       }
-      const issued = previewTokens.issue({ gameKey, buildId, adminUserId: actor.adminUserId });
+      const issued = previewTokens.issue({
+        kind: 'game',
+        gameKey,
+        buildId,
+        adminUserId: actor.adminUserId,
+      });
       // It changes nothing, but it opens unpublished, untrusted content: who looked at what is kept.
       await audit.record({
         adminUserId: actor.adminUserId,

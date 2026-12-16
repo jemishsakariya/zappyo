@@ -36,6 +36,26 @@ describe('storage keys', () => {
     );
   });
 
+  it('keeps a submission under its own prefix, apart from every game key', () => {
+    const fileId = '0190f0f0-0000-7000-8000-000000000002';
+    expect(storageKeys.submissionPrefix(ID)).toBe(`submissions/${ID}/`);
+    expect(storageKeys.submissionBuildPrefix(ID, fileId)).toBe(
+      `submissions/${ID}/builds/${fileId}/`,
+    );
+    expect(storageKeys.submissionBuildFile(ID, fileId, 'Build/game.js')).toBe(
+      `submissions/${ID}/builds/${fileId}/Build/game.js`,
+    );
+    expect(storageKeys.submissionImagePreview(ID, fileId)).toBe(
+      `submissions/${ID}/images/${fileId}.webp`,
+    );
+    expect(codeOf(() => storageKeys.submissionPrefix('../x'))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.submissionBuildPrefix(ID, 'abc'))).toBe('INVALID_KEY');
+    expect(codeOf(() => storageKeys.submissionBuildFile(ID, fileId, '../x.js'))).toBe(
+      'INVALID_KEY',
+    );
+    expect(codeOf(() => storageKeys.submissionImagePreview(ID, '../x'))).toBe('INVALID_KEY');
+  });
+
   it.each([
     ['../escape.js'],
     ['Build/../../escape.js'],

@@ -238,13 +238,37 @@ describe('upload sessions', () => {
     };
 
     const owned = await database.uploadSession.create({
-      data: { ...session, submissionId: submission.id },
+      data: { ...session, submissionId: submission.id, submissionFileRole: 'GAME_ZIP' },
     });
     expect(owned.submissionId).toBe(submission.id);
 
     expect(String(await failureOf(database.uploadSession.create({ data: session })))).toContain(
       'upload_sessions_one_owner_check',
     );
+    // A submission's upload says which file it carries, and an admin's upload never does.
+    expect(
+      String(
+        await failureOf(
+          database.uploadSession.create({
+            data: { ...session, storageKey: `uploads/${unique()}`, submissionId: submission.id },
+          }),
+        ),
+      ),
+    ).toContain('upload_sessions_submission_role_check');
+    expect(
+      String(
+        await failureOf(
+          database.uploadSession.create({
+            data: {
+              ...session,
+              storageKey: `uploads/${unique()}`,
+              createdByAdminId: admin.id,
+              submissionFileRole: 'ICON',
+            },
+          }),
+        ),
+      ),
+    ).toContain('upload_sessions_submission_role_check');
     expect(
       String(
         await failureOf(
@@ -253,6 +277,7 @@ describe('upload sessions', () => {
               ...session,
               storageKey: `uploads/${unique()}`,
               submissionId: submission.id,
+              submissionFileRole: 'GAME_ZIP',
               createdByAdminId: admin.id,
             },
           }),

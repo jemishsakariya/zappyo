@@ -147,6 +147,12 @@ export const AUDIT_ACTIONS = [
   'ads.campaign_deleted',
   'games.ads_updated',
   'developers.updated',
+  'submissions.file_downloaded',
+  'submissions.preview_issued',
+  'submissions.changes_requested',
+  'submissions.approved',
+  'submissions.rejected',
+  'submissions.converted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

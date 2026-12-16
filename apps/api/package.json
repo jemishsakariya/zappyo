@@ -23,6 +23,7 @@
     "@fastify/swagger": "catalog:",
     "@fastify/swagger-ui": "catalog:",
     "@zappyo/database": "workspace:*",
+    "@zappyo/email-templates": "workspace:*",
     "@zappyo/storage": "workspace:*",
     "@zappyo/utilities": "workspace:*",
     "@zappyo/validation": "workspace:*",

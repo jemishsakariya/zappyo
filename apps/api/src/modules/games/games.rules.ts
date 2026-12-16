@@ -53,6 +53,21 @@ export function copyTitleOf(title: string): string {
 }
 
 /** Slugs to try for a copy, in order: `slug-copy`, `slug-copy-2`, … */
+/** Slugs for a game made from a submission: the title's own slug, then `-2`, `-3`… within the length limit. */
+export function draftSlugCandidates(
+  slug: string,
+  count: number,
+  maxLength = SLUG_MAX_LENGTH,
+): string[] {
+  return Array.from({ length: count }, (_unused, index) => {
+    if (index === 0) {
+      return slug.slice(0, maxLength).replace(/-+$/, '');
+    }
+    const suffix = `-${String(index + 1)}`;
+    return `${slug.slice(0, maxLength - suffix.length).replace(/-+$/, '')}${suffix}`;
+  });
+}
+
 export function copySlugCandidates(
   slug: string,
   count: number,
