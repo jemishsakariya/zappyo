@@ -90,7 +90,8 @@ Tests that change what every page shows (the menus, P4-FE-11; maintenance mode, 
 `--project="Site-wide Chromium" --no-deps`). Each puts back what it changed in `afterAll`. The site crawl
 (`tests/site-wide/crawl.spec.ts`, P4-FE-12) runs there too, so no other test adds or deletes data while it
 reads: from `/` and every sitemap page it checks for broken links, unreachable games, a missing `h1`, title
-or description, and breadcrumbs that differ from their `BreadcrumbList`.
+or description, breadcrumbs that differ from their `BreadcrumbList`, and indexable pages that share a title
+(seo.md section 13).
 
 ### Test data
 

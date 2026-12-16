@@ -170,6 +170,19 @@ test.describe('site crawl', () => {
       'indexable pages whose breadcrumb and BreadcrumbList differ',
     ).toEqual([]);
 
+    // Each indexable page has a title of its own (seo.md section 13); page 2 and later say their number.
+    const indexable = served.filter(
+      (page) => !UNINDEXED_PATHS.has(page.path.split('?')[0] ?? page.path),
+    );
+    const pathsByTitle = new Map<string, string[]>();
+    for (const page of indexable) {
+      pathsByTitle.set(page.title, [...(pathsByTitle.get(page.title) ?? []), page.path]);
+    }
+    expect(
+      [...pathsByTitle].filter(([, paths]) => paths.length > 1),
+      'indexable pages that share a title',
+    ).toEqual([]);
+
     // A sitemap lists only pages that are served and indexable.
     const badlyListed = listedPaths.filter(
       (path) => crawled.get(path)?.status !== 200 || UNINDEXED_PATHS.has(path),
