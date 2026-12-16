@@ -60,6 +60,7 @@ import type {
 import {
   checkMove,
   checkNewCategory,
+  descendantsOf,
   inTreeOrder,
   isCompleteSiblingList,
   type TreeProblem,
@@ -376,16 +377,23 @@ export function createCategoriesService({
           },
           transaction,
         );
-        // Game pages name the category: a new name, slug or place changes them.
-        const shownOnGamePages =
+        // Game pages name the category, and the pages of the categories under it show it in their
+        // breadcrumb and are public only while it is visible: a new name, slug, visibility or place
+        // changes them.
+        const shownOnOtherPages =
           before.name !== after.name ||
           before.slug !== after.slug ||
           before.isVisible !== after.isVisible ||
           before.parentId !== after.parentId;
+        const descendantSlugs = shownOnOtherPages
+          ? descendantsOf(categoryId, await repository.listAll(transaction)).map(
+              (descendant) => descendant.slug,
+            )
+          : [];
         return {
           tags: tagsForCategoryChange(
-            [before.slug, after.slug],
-            shownOnGamePages
+            [before.slug, after.slug, ...descendantSlugs],
+            shownOnOtherPages
               ? await publicGameSlugsIn(transaction, { categoryIds: [categoryId] })
               : [],
             { pathMoved: before.slug !== after.slug },

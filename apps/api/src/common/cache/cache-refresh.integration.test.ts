@@ -255,6 +255,57 @@ describe('catalogue, collection, homepage and settings changes', () => {
     ]);
   });
 
+  it('renaming or hiding a category refreshes the pages of the categories under it; a text edit does not', async () => {
+    const parent = await database.client.category.create({
+      data: { slug: `category-${unique()}`, name: 'Sports' },
+    });
+    const child = await database.client.category.create({
+      data: { slug: `category-${unique()}`, name: 'Football', parentId: parent.id },
+    });
+    const grandchild = await database.client.category.create({
+      data: { slug: `category-${unique()}`, name: 'Penalties', parentId: child.id },
+    });
+    const updatedAt = async () =>
+      (
+        await database.client.category.findUniqueOrThrow({ where: { id: parent.id } })
+      ).updatedAt.toISOString();
+
+    // Their breadcrumbs show the parent's name.
+    await sent('PATCH', `/v1/admin/categories/${parent.id}`, {
+      name: 'Team sports',
+      updatedAt: await updatedAt(),
+    });
+    expect(testApp.cacheRefreshes).toEqual([
+      [
+        'categories',
+        'navigation',
+        'home',
+        'games',
+        `category:${parent.slug}`,
+        `category:${child.slug}`,
+        `category:${grandchild.slug}`,
+      ],
+    ]);
+
+    // Under a hidden parent their pages answer 404.
+    testApp.cacheRefreshes.length = 0;
+    await sent('PATCH', `/v1/admin/categories/${parent.id}`, {
+      isVisible: false,
+      updatedAt: await updatedAt(),
+    });
+    expect(testApp.cacheRefreshes[0]).toContain(`category:${grandchild.slug}`);
+
+    // The description shows on the parent's own page only.
+    testApp.cacheRefreshes.length = 0;
+    await sent('PATCH', `/v1/admin/categories/${parent.id}`, {
+      descriptionHtml: '<p>Ball games.</p>',
+      updatedAt: await updatedAt(),
+    });
+    expect(testApp.cacheRefreshes).toEqual([
+      ['categories', 'navigation', 'home', 'games', `category:${parent.slug}`],
+    ]);
+  });
+
   it('deleting a tag refreshes the tag list, its page and the pages of its public games', async () => {
     const { game, tag } = await publishedGame();
     await sent('DELETE', `/v1/admin/tags/${tag.id}`);
@@ -277,7 +328,7 @@ describe('catalogue, collection, homepage and settings changes', () => {
     expect(testApp.cacheRefreshes).toEqual([['home']]);
   });
 
-  it('saving settings refreshes the website settings', async () => {
+  it('saving the general settings refreshes the website settings and every page’s SEO values', async () => {
     const response = await testApp.app.inject({
       method: 'GET',
       url: '/v1/admin/settings/general',
@@ -288,7 +339,73 @@ describe('catalogue, collection, homepage and settings changes', () => {
       values: group.values,
       updatedAt: group.updatedAt,
     });
-    expect(testApp.cacheRefreshes).toEqual([['settings']]);
+    // The site name and tagline fill the title templates of every page's `seo` block (P4-FE-14).
+    expect(testApp.cacheRefreshes).toEqual([['settings', 'seo']]);
+  });
+});
+
+describe('media changes', () => {
+  async function imageAsset() {
+    return database.client.mediaAsset.create({
+      data: {
+        kind: 'IMAGE',
+        status: 'READY',
+        storagePrefix: `media/${unique()}/`,
+        originalFileName: 'image.png',
+        mimeType: 'image/png',
+        sizeBytes: 100n,
+        checksumSha256: '0'.repeat(64),
+      },
+    });
+  }
+
+  async function changeAltText(assetId: string, altText: string): Promise<void> {
+    const row = await database.client.mediaAsset.findUniqueOrThrow({ where: { id: assetId } });
+    await sent('PATCH', `/v1/admin/media/${assetId}`, {
+      altText,
+      updatedAt: row.updatedAt.toISOString(),
+    });
+  }
+
+  it('a new alt text refreshes the public game pages that show the file as a screenshot', async () => {
+    const { game } = await publishedGame();
+    const draft = (await readyGame()).game;
+    const asset = await imageAsset();
+    await database.client.gameMedia.createMany({
+      data: [game.id, draft.id].map((gameId) => ({
+        gameId,
+        mediaAssetId: asset.id,
+        role: 'SCREENSHOT' as const,
+      })),
+    });
+    await changeAltText(asset.id, `Lap ${unique()}`);
+    expect(testApp.cacheRefreshes).toEqual([[`game:${game.slug}`]]);
+  });
+
+  it('a new alt text refreshes the blog and a published post that features the file; a title does not', async () => {
+    const asset = await imageAsset();
+    const post = await database.client.blogPost.create({
+      data: {
+        slug: `post-${unique()}`,
+        title: 'News',
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        featuredMediaId: asset.id,
+      },
+    });
+    await database.client.blogPost.create({
+      data: { slug: `post-${unique()}`, title: 'Draft', featuredMediaId: asset.id },
+    });
+    await changeAltText(asset.id, `Cover ${unique()}`);
+    expect(testApp.cacheRefreshes).toEqual([['blog', `blog-post:${post.slug}`]]);
+
+    testApp.cacheRefreshes.length = 0;
+    const row = await database.client.mediaAsset.findUniqueOrThrow({ where: { id: asset.id } });
+    await sent('PATCH', `/v1/admin/media/${asset.id}`, {
+      title: 'Only for admins',
+      updatedAt: row.updatedAt.toISOString(),
+    });
+    expect(testApp.cacheRefreshes).toEqual([]);
   });
 });
 

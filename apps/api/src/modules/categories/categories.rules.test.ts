@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkMove,
   checkNewCategory,
+  descendantsOf,
   inTreeOrder,
   isCompleteSiblingList,
   type TreeNode,
@@ -72,5 +73,17 @@ describe('isCompleteSiblingList', () => {
     expect(isCompleteSiblingList(null, ['puzzle', 'action', 'racing'], TREE)).toBe(false);
     expect(isCompleteSiblingList(null, ['puzzle', 'puzzle'], TREE)).toBe(false);
     expect(isCompleteSiblingList('action', ['racing'], TREE)).toBe(true);
+  });
+});
+
+describe('descendantsOf', () => {
+  it('lists every category under one, children before their own children', () => {
+    expect(descendantsOf('action', TREE).map((found) => found.id)).toEqual(['racing', 'cars']);
+    expect(descendantsOf('racing', TREE).map((found) => found.id)).toEqual(['cars']);
+  });
+
+  it('lists nothing under a category without children or an unknown one', () => {
+    expect(descendantsOf('puzzle', TREE)).toEqual([]);
+    expect(descendantsOf('unknown', TREE)).toEqual([]);
   });
 });

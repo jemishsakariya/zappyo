@@ -48,13 +48,16 @@ const BROWSER_PROJECTS = [
   { name: 'Phone WebKit', use: { ...devices['iPhone 15'] } },
 ];
 /**
- * Tests that change what the whole site shows (the homepage's order, registration). Saving the homepage
- * order sends every section, so a section another test adds at the same time would make it fail; these
- * run in a project of their own, after the browser projects, one test at a time. The SEO checks crawl the
- * whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile.
+ * Tests that change what the whole site shows (the homepage's order, registration, the site name, the SEO
+ * settings, menus). Saving the homepage order sends every section, so a section another test adds at the
+ * same time would make it fail, and the cache-refresh tests check that a change leaves an unrelated page's
+ * cached data alone, which a refresh sent by another test would spoil (P4-FE-14). The SEO checks crawl the
+ * whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile. These
+ * run in a project of their own, after the browser projects, one test at a time.
  */
 const SITE_WIDE_TESTS = [
   'public-site/homepage-and-settings.spec.ts',
+  'public-site/cache-refresh.spec.ts',
   'public-site/seo-checks.spec.ts',
 ];
 
@@ -77,6 +80,7 @@ export default defineConfig({
       // Run with `--project="Site-wide Chromium"`; it waits for the browser projects to finish.
       name: 'Site-wide Chromium',
       testMatch: SITE_WIDE_TESTS,
+      // One file at a time as well as one test at a time within each file.
       workers: 1,
       use: { ...devices['Desktop Chrome'], ...desktop, ...chromiumLaunch },
       dependencies: BROWSER_PROJECTS.map((project) => project.name),

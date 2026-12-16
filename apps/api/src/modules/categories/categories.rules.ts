@@ -130,3 +130,24 @@ export function isCompleteSiblingList(
     orderedIds.every((id) => siblings.includes(id))
   );
 }
+
+/**
+ * Everything under `categoryId` (children, their children, …), in tree order. Their pages show the category
+ * in their breadcrumb and are public only while it is visible, so a change to its name, slug, visibility or
+ * place refreshes them too (kyp/backend/caching.md section 6).
+ */
+export function descendantsOf<Node extends TreeNode>(
+  categoryId: string,
+  nodes: readonly Node[],
+): Node[] {
+  const children = childrenByParent(nodes);
+  const found: Node[] = [];
+  const visit = (parentId: string): void => {
+    for (const child of children.get(parentId) ?? []) {
+      found.push(child);
+      visit(child.id);
+    }
+  };
+  visit(categoryId);
+  return found;
+}

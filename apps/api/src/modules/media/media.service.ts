@@ -11,6 +11,8 @@
  * - Delete hides the asset at once and queues `delete-media-files`, which removes its files and its row.
  *   If the queue cannot be reached the asset stays hidden and the error is logged.
  * - Every change is audit-logged in its own transaction.
+ * - A new alt text refreshes the public pages that show it after the commit (`media.cache-tags.ts`):
+ *   the public games that show the file as a screenshot and the published posts it is the featured image of.
  */
 import { runInTransaction, type DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
@@ -27,6 +29,7 @@ import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import {
   BusinessRuleError,
   ConflictError,
@@ -37,6 +40,7 @@ import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForMediaAltTextChange } from './media.cache-tags.js';
 import { toAdminMediaAsset } from './media.mapper.js';
 import type { Database, MediaAssetRow, MediaRepository } from './media.repository.js';
 
@@ -58,6 +62,7 @@ export interface MediaServiceDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   jobs: JobProducer;
   audit: AuditLog;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   clock: Clock;
   logger: Logger;
 }
@@ -86,6 +91,7 @@ export function createMediaService({
   publicUrls,
   jobs,
   audit,
+  cacheInvalidator,
   clock,
   logger,
 }: MediaServiceDependencies): MediaService {
@@ -128,7 +134,7 @@ export function createMediaService({
     },
 
     async update(actor, mediaAssetId, { updatedAt, altText, title }, context) {
-      return runInTransaction(database, async (transaction) => {
+      const { detail, tags } = await runInTransaction(database, async (transaction) => {
         const before = await loadAsset(transaction, mediaAssetId);
         if (updatedAt !== before.updatedAt.toISOString()) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
@@ -159,8 +165,18 @@ export function createMediaService({
           },
           transaction,
         );
-        return detailOf(transaction, after);
+        return {
+          detail: await detailOf(transaction, after),
+          tags:
+            after.altText === before.altText
+              ? []
+              : tagsForMediaAltTextChange(
+                  await repository.publicPlacesOf(transaction, mediaAssetId),
+                ),
+        };
       });
+      await cacheInvalidator.invalidate(tags, context);
+      return detail;
     },
 
     async remove(actor, mediaAssetId, context) {

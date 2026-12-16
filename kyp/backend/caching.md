@@ -148,7 +148,7 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Active build changed (new version or rollback) | `game:{slug}` |
 | Runtime config saved | `game:{slug}` |
 | Manual game order changed | `games`, `home` |
-| Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation`, `games`; when a category is renamed, moved, hidden, merged or deleted, also `game:{slug}` of each public game in it (the game page shows its categories); when a public address moved (a new slug; a visible category merged or deleted into another), also `seo` (the redirect, P4-BE-03) |
+| Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation`, `games`; when a category is renamed, moved, hidden, merged or deleted, also `game:{slug}` of each public game in it (the game page shows its categories); when it is renamed, given a new slug, hidden or shown, or moved, also `category:{slug}` of every category under it (their breadcrumb shows it, and under a hidden category they answer `404`; P4-FE-14); when a public address moved (a new slug; a visible category merged or deleted into another), also `seo` (the redirect, P4-BE-03) |
 | Tag created, edited, merged, deleted | `tags`, `tag:{slug}`; when a tag is renamed, hidden, merged or deleted, also `game:{slug}` of each public game with it; when a public address moved (a new slug; a visible tag merged), also `seo` |
 | Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home`, `navigation` (a menu may link to it, P4-BE-11); a published collection's new slug also `seo` |
 | Homepage section changed | `home` |
@@ -162,7 +162,8 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Ad configuration changed | `ads` |
 | SEO settings (`settings.cache-tags.ts`) or a redirect (`tagsForRedirectChange` in `seo.cache-tags.ts`) changed | `seo` (the settings save also refreshes `settings`) |
 | Per-page SEO override changed (P4-BE-02, `seo.cache-tags.ts`) | The tag of that page while the public sees it (a game's through `runGameChange`); when its index switch changed, also its list (`categories`, `tags`, `collections`) and `seo` (the sitemap); a fixed page's override: `seo` |
-| Public settings changed | `settings` |
+| Public settings changed | `settings`; the `general` group also `seo` (P4-FE-14: its site name and tagline fill every page's `seo` title and last-resort description, which the website caches under `seo`); the `player` group also `games` and `home` (the website's game page carries `settings` for its rating) |
+| Media file's alt text changed (P4-FE-14, `media.cache-tags.ts`) | `game:{slug}` of each public game that shows the file as a screenshot; `blog` and `blog-post:{slug}` of each published post that features it. The title (admins only) changes nothing |
 
 Each module keeps this mapping in one small function in `<module>.cache-tags.ts` (for example
 `tagsForCollectionChange(before, after)`), with a unit test, so the list is not rebuilt by hand at every call

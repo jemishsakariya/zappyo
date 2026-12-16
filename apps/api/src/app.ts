@@ -410,6 +410,7 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     jobs: jobProducer,
     audit,
+    cacheInvalidator,
     clock,
     logger,
   });

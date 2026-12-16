@@ -2,7 +2,9 @@
 import type { DatabaseClient, Transaction } from '@zappyo/database';
 import type { MEDIA_SORT_FIELDS, MediaKind, MediaStatus } from '@zappyo/validation';
 
+import { PUBLIC_GAME_WHERE } from '../../common/catalogue/public-games.js';
 import type { PageWindow } from '../../common/http/paginate.js';
+import type { MediaPublicPlaces } from './media.cache-tags.js';
 
 export type Database = DatabaseClient | Transaction;
 
@@ -45,6 +47,8 @@ export interface MediaRepository {
   findById(database: Database, mediaAssetId: string): Promise<MediaAssetRow | null>;
   /** Every game and category that uses the asset, games in the bin included. */
   usageOf(database: Database, mediaAssetId: string): Promise<MediaUsageRow[]>;
+  /** The public pages that show the asset's alt text: public games' screenshots, published posts' images. */
+  publicPlacesOf(database: Database, mediaAssetId: string): Promise<MediaPublicPlaces>;
   /** Change alt text or title if the asset still has the `updatedAt` the caller read. */
   update(
     transaction: Transaction,
@@ -156,6 +160,30 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
           role: 'COVER',
         })),
       ];
+    },
+
+    async publicPlacesOf(client, mediaAssetId) {
+      const [games, posts] = await Promise.all([
+        client.game.findMany({
+          where: { ...PUBLIC_GAME_WHERE, media: { some: { mediaAssetId, role: 'SCREENSHOT' } } },
+          select: { slug: true },
+          orderBy: { slug: 'asc' },
+        }),
+        client.blogPost.findMany({
+          where: {
+            featuredMediaId: mediaAssetId,
+            status: 'PUBLISHED',
+            publishedAt: { not: null },
+            deletedAt: null,
+          },
+          select: { slug: true },
+          orderBy: { slug: 'asc' },
+        }),
+      ]);
+      return {
+        gameSlugs: games.map((game) => game.slug),
+        blogPostSlugs: posts.map((post) => post.slug),
+      };
     },
 
     async update(transaction, mediaAssetId, { altText, title }, readUpdatedAt, now) {

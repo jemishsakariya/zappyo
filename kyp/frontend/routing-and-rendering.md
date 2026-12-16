@@ -36,7 +36,7 @@ action refreshes which tags). Tag names are built by `cacheTags` in `@zappyo/val
 
 | Tag | Covers |
 |---|---|
-| `settings` | Site name, logo, default theme, feature switches |
+| `settings` | Site name, logo, default theme, feature switches. The game page carries it too (P4-FE-14): its rating appears only above the rating minimum (settings group `player`), and a settings save refreshes `settings`, not each game's tag |
 | `navigation` | Header, sidebar and footer menus |
 | `home` | Homepage sections and their game lists |
 | `games` | Every list of games (new, popular, trending, all, search suggestions) |
@@ -54,10 +54,49 @@ action refreshes which tags). Tag names are built by `cacheTags` in `@zappyo/val
 | `blog-category:{slug}` | One blog category page |
 | `faqs` | Global FAQ |
 | `ads` | Ad providers and placements |
-| `seo` | SEO defaults, robots rules, redirects, verification codes. Since P4-FE-01 the game, category, tag and collection fetchers also carry it, because their `seo` block uses the SEO settings and a settings save refreshes `seo`, not each item tag. Every page reads the SEO settings for its metadata (`getSeoSettings`). |
+| `seo` | SEO defaults, robots rules, redirects, verification codes. Since P4-FE-01 the game, category, tag and collection fetchers also carry it, because their `seo` block uses the SEO settings and a settings save refreshes `seo`, not each item tag. Every page reads the SEO settings for its metadata (`getSeoSettings`). A `general` settings save refreshes it too (P4-FE-14): the site name and tagline fill the API's titles and last-resort descriptions. |
 
 A safety time limit is also set on every cached fetch (for example 1 hour for lists, 24 hours for single
 pages), so a missed refresh heals itself.
+
+### What each admin change refreshes
+
+Checked in P4-FE-14 against the API's rules (`apps/api/src/**/*.cache-tags.ts`; every action is listed in
+[../backend/caching.md](../backend/caching.md) section 6) and the tags each service in `apps/web/services/`
+passes to `cachedRead`. The API sends the tags after the commit through the worker's `revalidate-web-cache`
+job (BE-0018); no admin change needs a manual cache clear or a rebuild. Browser test:
+`tests/e2e/public-site/cache-refresh.spec.ts` and the files beside it.
+
+| Content | Admin change | Tags the API refreshes | Pages that read those tags |
+|---|---|---|---|
+| Game | Published, hidden, archived, disabled, binned, restored or deleted; a card field edited (title, slug, short description, categories, tags, featured, devices, type, images); a build that becomes or stops being playable | `game:{slug}`, `games`, `home`, `categories`, `tags`, the game's `category:`, `tag:` and `collection:` tags before and after, `collections` when it is in one; a new slug also the old page and `seo` | `/games/{slug}`; every game list (`/games`, `/new-games`, `/popular-games`, `/trending-games`, the game page's related and popular strips, the `games` sitemap); `/`; the sidebar categories; its category, tag and collection pages |
+| Game | Anything only its page shows (texts, SEO fields, runtime settings, a new live version) | `game:{slug}` | `/games/{slug}` |
+| Game | Manual order; trending recomputed | `games`, `home` | Every game list, `/` |
+| Category | Created, edited, reordered, merged, deleted | `categories`, `navigation`, `home`, `games`, `category:{slug}` (old and new); a new name, slug, visibility or parent also the `category:` tag of every category under it (their breadcrumb shows it, and under a hidden one they are gone) and `game:{slug}` of its public games; a moved address also `seo` | `/category/{slug}` and the categories under it, the sidebar and menus, `/`, game cards (primary category), game pages, the `categories` sitemap |
+| Tag | Created, edited, merged, deleted | `tags`, `tag:{slug}` (old and new); a new name, visibility, a merge or a delete also `game:{slug}` of its public games; a moved address also `seo` | `/tag/{slug}`, the category pages' tag pills, game pages, the `tags` sitemap |
+| Collection | Any change while published before or after | `collections`, `collection:{slug}` (old and new), `home`, `navigation`; a new slug also `seo` | `/collection/{slug}`, `/`, menus that link to it, the `collections` sitemap |
+| CMS page | Any change while public before or after | `pages`, `page:{slug}` (old and new), `navigation`; published, unpublished, deleted, a new slug or index switch also `seo` | `/{slug}`, menus that link to it, the `pages` sitemap |
+| Blog post | Any change while public before or after | `blog`, `blog-post:{slug}` and `blog-category:{slug}` (old and new); published, unpublished, deleted, a new slug, index switch or category also `seo` | `/blog`, `/blog/{slug}` (every post page also reads `blog`: related posts, category names), `/blog/category/{slug}`, the `blog` sitemap |
+| Blog category, tag, author | Edited or deleted (a category also when created) | `blog`; a category also `blog-category:{slug}`, and `seo` for a new slug or a delete | Every blog page |
+| FAQ, site or developer | A group or question changed | `faqs` | `/faq` (the developer FAQs: `/submit-game`, Phase 6) |
+| FAQ, game | A group or question changed | `game:{slug}` while the game is public | `/games/{slug}` |
+| FAQ, category | A group or question changed | `category:{slug}` while the category is visible | `/category/{slug}` |
+| Navigation | A menu or item changed | `navigation` | Every page (header, sidebar, footer, social links, `Organization.sameAs`) |
+| Settings | Any group saved | `settings`; `player` also `games` and `home`; `general` and `seo` also `seo` | Every page (the layout: name, logo, theme, registration), `/manifest.webmanifest`, game pages and lists (the rating minimum); with `seo`, every page's title and description |
+| SEO settings, a fixed page's SEO values, a redirect | Saved or deleted | `seo` (the settings also `settings`) | Every page's metadata, every game, category, tag, collection, CMS page and blog post read, `robots.txt`, the sitemaps, the redirect lookup |
+| One item's SEO values | Saved | That item's tag while the public sees it; a changed index switch also its list and `seo` | That item's page |
+| Homepage sections | A section, its order or its games changed | `home` | `/` |
+| Media file | A new alt text (P4-FE-14) | `game:{slug}` of each public game that shows it as a screenshot; `blog` and `blog-post:{slug}` of each published post that features it | Those game and post pages and the blog cards |
+
+Not refreshed by tag, on purpose:
+
+- **The maintenance switch and the trusted game domains:** the proxy reads `/v1/settings` itself, by time
+  (at most 30 seconds for maintenance, section 8), not through the data cache.
+- **Votes:** a vote refreshes nothing (BE-0022); like counts on tiles and game pages follow within the cache
+  lifetimes. The rating buttons read the live answer.
+- **The NEW badge** (14 days after publishing) follows within the lists' lifetime (1 hour).
+- **A game's `lastmod` in the `games` sitemap after an edit only its page shows:** it follows within the
+  sitemap's lifetime (1 hour), because refreshing `games` for every text edit would rebuild every list.
 
 ### The internal revalidation endpoint
 
@@ -82,7 +121,7 @@ pages), so a missed refresh heals itself.
 |---|---|---|---|---|---|
 | `/` | Static + refresh. "Continue playing" is an island. | `home`, `settings` (the games come inside the homepage response, so `home` covers them; every page also carries the shell's `navigation` and `categories`) | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
 | `/games` | Static + refresh per page and sort | `games` | Paginated published games | Yes (page 1 and following pages; sort variants canonical to the default) | 3 |
-| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}` (24 hours); related games `game:{slug}` and `games`, popular games `games` (1 hour); `ads` from Phase 5 | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (kept for a day and refreshed by the API on every change since P3-PL-02; the Phase 2 minimal page kept it for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
+| `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}`, `seo`, `settings` (24 hours); related games `game:{slug}` and `games`, popular games `games` (1 hour); `ads` from Phase 5 | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (kept for a day and refreshed by the API on every change since P3-PL-02; the Phase 2 minimal page kept it for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
 | `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `tags` | Category, its tags, paginated games (FAQs from Phase 4) | Yes, when the category is indexable | 3 |
 | `/tag/{slug}` | Static + refresh per page and sort | `tag:{slug}`, `games` | Tag, paginated games; `BreadcrumbList` JSON-LD (the tag named without `#`) | Only when the tag is marked indexable | 3 |
 | `/collection/{slug}` | Static + refresh per page | `collection:{slug}`, `games` | Collection, its games in order; `BreadcrumbList` JSON-LD | Yes | 3 |

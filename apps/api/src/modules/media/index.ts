@@ -4,6 +4,7 @@ import type { PublicUrls } from '@zappyo/storage';
 import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -16,6 +17,7 @@ export interface MediaModuleDependencies {
   publicUrls: Pick<PublicUrls, 'media'>;
   jobs: JobProducer;
   audit: AuditLog;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
   clock: Clock;
   logger: Logger;
 }

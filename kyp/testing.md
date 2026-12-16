@@ -149,7 +149,14 @@ Since P3-PL-02, `public-site/cache-refresh.spec.ts` reads a game page and a cate
 cached) and then shows a title edit, a slug change, a category rename and hiding the game reaching them on
 their own; it also checks that a refresh call without the secret is refused. The tests no longer refresh the
 website themselves, except `publishRealBuild` when it publishes straight in the database (no API call, so no
-refresh is sent).
+refresh is sent). Since P4-FE-14 the same file has one test per other content type, each a change through
+the admin API (`tests/e2e/fixtures/content.ts`): a tag rename, a CMS page's and a blog post's new title, FAQ
+questions on the FAQ, game and category pages, a footer menu added and deleted, a new site name and a new SEO
+title template (both put back), and a new rating minimum (put back). Where a change must leave other pages
+alone, the test first reads a tag page written straight in PostgreSQL, then renames that tag there too
+(`untouchedTagPage`): the website still showing the old name proves the change did not refresh that page's
+data. A check like that is spoiled by any refresh another test sends meanwhile, so the file now runs in
+"Site-wide Chromium" too, which takes one test at a time (`workers: 1`).
 Since P3-PL-04, scenario 8 (`08-visitor-discovers-and-plays-a-game.spec.ts`) finds a real build published
 through the panel from a homepage section, its category page and the header search, plays it, and finds it
 in Recently played and Favorites after a reload; scenario 12 (`12-an-unpublished-game-is-gone-everywhere`)

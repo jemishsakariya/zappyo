@@ -214,8 +214,12 @@ describe('the other modules', () => {
 
   it('a homepage change refreshes the homepage; a settings change the settings', () => {
     expect(tagsForHomepageChange()).toEqual(['home']);
-    expect(tagsForSettingsChange('general')).toEqual(['settings']);
+    expect(tagsForSettingsChange('branding')).toEqual(['settings']);
     expect(tagsForSettingsChange('player')).toEqual(['settings', 'games', 'home']);
     expect(tagsForSettingsChange('seo')).toEqual(['settings', 'seo']);
+  });
+
+  it('a general settings change also refreshes seo: the site name and tagline fill every page’s title', () => {
+    expect(tagsForSettingsChange('general')).toEqual(['settings', 'seo']);
   });
 });

@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 describe('getGame', () => {
-  it('reads the game on the server, cached under its tag for a minute', async () => {
+  it('reads the game on the server, cached under its tag, `seo` and `settings` for a day', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(Response.json({ data: GAME })));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -80,7 +80,11 @@ describe('getGame', () => {
       'http://api.internal:4000/v1/games/car-racing',
       expect.objectContaining({
         cache: 'force-cache',
-        next: { tags: ['game:car-racing', 'seo'], revalidate: CACHE_LIFETIME_SECONDS.item },
+        // `settings`: the rating minimum (the `player` group) decides whether the page shows a rating.
+        next: {
+          tags: ['game:car-racing', 'seo', 'settings'],
+          revalidate: CACHE_LIFETIME_SECONDS.item,
+        },
       }),
     );
   });

@@ -226,7 +226,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 |---|---|---|---|---|
 | GET | `/v1/admin/media` | `media.manage`, `games.edit`, `categories.manage` or `collections.manage` (the route asks for a full session and the service checks; the picker inside a form needs only the form's permission) | Media library. Filters: kind, status, search (title, alt text, file name). Sorts: `createdAt`, `title`, `sizeBytes`. `url` is the widest WebP variant on the assets host, `null` until processed. | 2 |
 | GET | `/v1/admin/media/{mediaAssetId}` | `media.manage` | One asset with its variants and where it is used. | 2 |
-| PATCH | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Edit alt text and title. | 2 |
+| PATCH | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Edit alt text and title. A new alt text refreshes the pages that show it: each public game with the file as a screenshot, and the blog and each published post with it as featured image (P4-FE-14). | 2 |
 | DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while a game, a category or a collection (cover) uses the asset (`422 MEDIA_IN_USE`, `details.usage`). Hides it at once and queues `delete-media-files`, which removes its files and row. `204`. | 2 |
 
 Media files are uploaded through the `uploads` module with purpose `MEDIA`.
@@ -517,7 +517,8 @@ Admin:
 | PUT | `/v1/admin/settings/{group}` | `settings.manage` | Save one group. Validated by that group's schema. | 1 |
 | POST | `/v1/admin/settings/email/test` | `settings.manage` | Send a test email. | 6 |
 
-Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups; Phase 2 adds
+Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups (saving `general`
+also refreshes `seo`, since P4-FE-14: its site name and tagline fill every page's SEO title); Phase 2 adds
 `uploads` (P2-BE-05: archive, extracted, file-count, single-file, compression-ratio and media limits, and the
 session lifetime) and `games` (P2-BE-22: `trustedExternalDomains`, the trusted external domains list: up to
 200 domain names, lowercased, each once, no scheme, path, wildcard or IP address; a domain also covers its
