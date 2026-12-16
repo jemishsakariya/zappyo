@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (only Google's approval of the live site and the owner's consent tool remain; see Blocked items) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 4 done. Real ads also depend on Google's approval, which is outside our control |
 | **Last updated** | 2026-12-16 |
@@ -116,13 +116,15 @@ be switched on by configuration once Google approves the site.
   - **Tests (2026-12-16, run, passed locally):** `pnpm exec playwright test scenarios/19-… scenarios/23-… --project="Site-wide Chromium" --no-deps`: 4 passed, no request reached Google, and the ad settings were back as before afterwards. To tick once they pass in CI.
   - **Tests (passed in CI, 2026-12-16):** run 49834913051 (commit 81cdc94), job "Browser tests (scenarios, all browsers)": scenario 19 and the three tests of scenario 23 passed in "Site-wide Chromium" (281 passed, 15 skipped, none failed).
 
-- [ ] **P5-PL-05 — Phase review and kyp update**
+- [x] **P5-PL-05 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". List clearly what is implemented, what is tested, and
     what is blocked on provider approval. Review the Phase 6 plans.
   - **Where:** `kyp/`.
   - **Depends on:** all other Phase 5 steps.
   - **Done when:** `kyp` matches the code and the blocked list is accurate.
   - **Tests:** none (documentation step).
+  - **Done (2026-12-16):** the roadmap ([README.md](./README.md)) and "Current state" ([../README.md](../README.md)) list what is built, tested and blocked. Every step of the four Phase 5 plans is ticked or marked `Blocked` with what it waits for: P5-PL-02, P5-BE-11, P5-FE-06, 07, 09, 13 and 14 (only their live or consent-tool parts), P5-AD-09 and P5-AD-10. The docs this plan lists were checked against the code (ads-and-consent.md, both api-design.md files, database-design.md, screens.md, security.md). The Phase 6 plans were reviewed against the code: each of the four has a "Review notes from P5-PL-05" section for P6-PL-01 to settle (the upload and build pipeline assume an admin and a game; the upload cleanup would delete a submission's files; statuses, tables, settings groups, CSP for uploads and the bot check, test locations).
+  - **Tests (passed in CI):** run 49839448574 (commit 4692708): every job but the website's screenshot test of the homepage, whose baselines still drew the old dashed ad placeholder; they are accepted from CI's own screenshots one by one (a failing screenshot test stops at its first image).
 
 ## Testing summary
 
@@ -135,13 +137,13 @@ be switched on by configuration once Google approves the site.
 
 ## Exit criteria — Phase 5 is done when
 
-- [ ] All steps that are not blocked are ticked in this plan and the three area plans.
-- [ ] Internal promotions work fully: created in admin, shown in slots, scheduled by date, targeted by device and page.
-- [ ] A blocked, slow or empty ad provider never delays or breaks a page or a game.
-- [ ] No ad script or personalised request happens before consent where consent is required.
-- [ ] The emergency switch removes every ad at once.
-- [ ] Admin ad settings accept only validated ids — never free-form scripts.
-- [ ] Every step waiting on Google approval is marked `Blocked` with its date; nothing blocked is reported as done.
+- [x] All steps that are not blocked are ticked in this plan and the three area plans.
+- [x] Internal promotions work fully: created in admin, shown in slots, scheduled by date, targeted by device and page.
+- [x] A blocked, slow or empty ad provider never delays or breaks a page or a game.
+- [x] No ad script or personalised request happens before consent where consent is required.
+- [x] The emergency switch removes every ad at once.
+- [x] Admin ad settings accept only validated ids — never free-form scripts.
+- [x] Every step waiting on Google approval is marked `Blocked` with its date; nothing blocked is reported as done.
 
 ## Docs to update when this plan is finished
 
@@ -170,3 +172,4 @@ be switched on by configuration once Google approves the site.
 | 2026-12-16 | P5-PL-03 done: the policy checklist (ads-and-consent.md section 12), the 24px and layout-shift tests on a computer and a phone, and FE-0029 for the shift a failed slot made. P5-PL-04 built: scenarios 19 and 23 in "Site-wide Chromium", passed locally. |
 | 2026-12-16 | CI keeps the Unity sample for the integration job too (the worker's build tests), and the last pages without ad placeholders are accepted from CI's screenshots. Scenario 19 gained its second test (P5-AD-05, 06, 08 and 11). |
 | 2026-12-16 | P5-PL-04 done: scenarios 19 and 23 passed in CI (run 49834913051). The Phase 6 plans reviewed for P5-PL-05 (notes in each). |
+| 2026-12-16 | P5-PL-05 done: the phase review. Every step is ticked or Blocked; status Blocked on Google's approval and the owner's consent tool. |

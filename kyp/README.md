@@ -232,6 +232,32 @@ to build next. Code and `kyp` must always tell the same story.
 > check of one game, one category, one blog post and the home page in Google's Rich Results test and the
 > Schema.org validator, which needs a person with a browser (Google answers automated requests with a bot
 > check). The policy pages stay drafts until a professional legal review before launch.
+>
+> **Phase 5 — Advertising and Monetization is built and tested; what is left waits for Google and the owner**
+> (started 2026-12-16 at the owner's request, [plan](./plans/phase-5-advertising.md)): the plans were reviewed
+> against the code (P5-PL-01) and the open choices settled in
+> [decision 0027](./decisions/0027-phase-5-advertising-rules.md). Backend: the ad tables and seed, provider
+> settings with their secrets encrypted and never returned, placements, ad units, campaigns, the ad rules and
+> consent settings, the emergency switch, one public `GET /v1/ads/config`, `ads.txt`, each game's ad switch,
+> the reports model with its honest "waiting for the provider" state, and the `ads` cache tag with an audit
+> entry for every change (P5-BE-01 to P5-BE-10, P5-BE-12). Website: `@zappyo/ad-providers` with the test
+> provider, our own promotions, and the AdSense display and H5 Games Ads adapters; the real `AdSlot` on every
+> page type, which never moves the page (a slot that cannot be filled keeps its room while seen,
+> [FE-0029](./frontend/decisions/FE-0029-a-failed-ad-slot-keeps-its-room-while-seen.md)); the consent state,
+> Google Consent Mode defaults and a test consent banner; ad breaks inside games through the SDK and a
+> pre-game advert; child-directed pages; `/ads.txt`; the Content Security Policy for enabled providers only;
+> and the emergency drill (P5-FE-01 to P5-FE-05, P5-FE-08, P5-FE-10 to P5-FE-12). Admin panel: the ads
+> overview with the emergency switch and the top-bar chips, providers, placements, ad units, campaigns, ad
+> rules, `ads.txt`, consent settings, the reports screen and each game's Advertising tab, with the role
+> matrix and a check that no ad script loads in the panel (P5-AD-01 to P5-AD-08, P5-AD-11). The policy
+> checklist, 24px from every control and no layout shift on a computer or a phone (P5-PL-03), and end-to-end
+> scenarios 19 and 23 (P5-PL-04), green in CI run 49839448574; the phase review (P5-PL-05) also reviewed the
+> Phase 6 plans against the code (notes in each for P6-PL-01). The demo seed turns test mode on, so the site shows labelled test ads.
+> **Blocked:** sending the AdSense and H5 Games Ads applications (P5-PL-02: they review a live site on its
+> own domain, with the owner's Google accounts); live AdSense and H5 Games Ads delivery and the AdSense
+> host list checked against live reports (P5-FE-07, P5-FE-09, P5-FE-13); the adapter for a Google-certified
+> consent tool, which the owner chooses (P5-FE-06, P5-AD-09, and P5-FE-14's "consent tool blocked" case);
+> provider report fetching and its numbers (P5-BE-11, P5-AD-10).
 
 ---
 

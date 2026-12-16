@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (P5-BE-11 waits for provider approval and reporting access; every other step is done) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 4 done; platform step P5-PL-01 in [../../plans/phase-5-advertising.md](../../plans/phase-5-advertising.md) (plan review). Real ad units also depend on P5-PL-02 (outside approvals). |
 | **Last updated** | 2026-12-16 |
@@ -310,8 +310,8 @@ backend. Revenue reporting is designed but waits for provider approval.
 ## Definition of done
 
 - [x] All steps ticked, except those listed as blocked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All tests listed above pass in CI.
+- [x] Lint and type-check pass.
 - [x] A test proves no secret value can appear in any public response (`ads-secrets.integration.test.ts`).
 - [x] kyp docs updated (list below).
 
@@ -339,3 +339,4 @@ backend. Revenue reporting is designed but waits for provider approval.
 | 2026-12-16 | Reviewed at phase start (P5-PL-01): decisions from decision 0027 on P5-BE-01, 05, 07 and 09 (provider keys, system placements, campaign kinds and targets, one public configuration, in-game formats). |
 | 2026-12-16 | P5-BE-01 built and tested: the advertising tables, the seed and the phase's shared contracts. |
 | 2026-12-16 | P5-BE-02 to P5-BE-10 and P5-BE-12 built and tested: the `advertisements` module (providers, placements, units, campaigns, ad and consent settings with the emergency switch, the public configuration and `ads.txt`, a game's ads switch, the report, cache tags and audit). P5-BE-03: an unknown `AD_SLOT` key draws nothing, no cross-check. New contracts: error codes `AD_PROVIDER_INCOMPLETE`, `SYSTEM_PLACEMENT`, `PLACEMENT_HAS_UNIT`; `ListAdCampaignsQuerySchema`; media use `AD_CAMPAIGN`. |
+| 2026-12-16 | Phase review (P5-PL-05): the integration and unit tests pass in CI (run 49839448574); status Blocked on P5-BE-11 only. |

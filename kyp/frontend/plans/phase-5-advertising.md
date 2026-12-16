@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Blocked (P5-FE-06, 07, 09, 13 and 14 wait only for Google's approval or the owner's consent tool; every other step is done) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 2 and 3 done (player, SDK, ad slot placeholders). Backend Phase 5: public ad configuration, per-game ad switch, frequency rules. Outside: Google approval and the consent tool choice (see Blocked items). |
 | **Last updated** | 2026-12-16 |
@@ -130,6 +130,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Built (2026-12-16):** `ConsentModeScript` first in `<head>` with the request's nonce (added to the lint rule's `dangerouslySetInnerHTML` files); `ConsentProvider` in the root layout (`useSyncExternalStore` over the stub cookie: `unknown` on the server, `settled` in the browser; any tool but `STUB` reads as failed; the Consent Mode update when settled); `StubConsentBanner` ("Cookies and ads (test banner)": Accept all, Non-personalised ads only, Refuse); "Cookie settings" (`CookieSettingsButton`) as the last cell of the footer, only when the tool is not `NONE`.
   - **Tests (2026-12-16, run):** `features/consent/components/consent-provider.test.tsx` (9 tests: the banner, each choice, Cookie settings reopening it, nothing for `NONE`, the Consent Mode script with the nonce). Playwright — `tests/site-wide/ads.spec.ts` ("Site-wide Chromium", 10 tests, passed locally 2026-12-16): with STUB and AdSense, no request for Google's script before an answer or after Refuse; Cookie settings reopens the banner; after Accept all the script is requested once with the publisher id and the slot fills (Google's script answered by the test). **Stays Blocked:** the certified tool's adapter, and "the site and a game work when the tool script is blocked" with it.
 
+  - **Blocked (2026-12-16):** only the adapter for the Google-certified tool the owner chooses, and the "tool script blocked" test with it.
 ### Google providers
   - **Plan change (P4-PL-05 review, 2026-12-16):** the footer comes only from the admin menus (P4-FE-11), whose link types (`INTERNAL_PATH`, `CATEGORY`, `PAGE`, `COLLECTION`, `EXTERNAL`) cannot be an action, so "Cookie settings" needs either a fixed footer control in code or a new menu item type: decide first. The Consent Mode default script carries the request's nonce (`x-nonce`).
   - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) points 7 and 9):** a fixed "Cookie settings" control after the footer links, drawn only when a consent tool is configured; the stub adapter now, the real tool when the owner chooses.
@@ -149,6 +150,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests (2026-12-16, run):** `tests/site-wide/ads.spec.ts` ("Site-wide Chromium", 10 tests, passed locally 2026-12-16): with Google's script blocked at the network level the slot collapses and the game plays; with the script hanging the slot keeps its space and the game plays; with the script answered (faked) the unit fills with `data-ad-slot`. **Still to do:** an `unfilled` answer from a mocked script in Playwright (the collapse on `unfilled` runs with the test provider), and live verification (Blocked).
   - **Tests (P5-PL-03/04, 2026-12-16, run, passed):** `ads.spec.ts`: Google's tag faked to answer `unfilled` gives the slot up with layout shift under 0.1 (the mocked `unfilled` above is done); scenario 23 (`tests/e2e/scenarios/23-…`): blocked, never answering and empty scripts on both game-page slots of a real build. **Still Blocked:** live verification after approval.
 
+  - **Blocked (2026-12-16):** only live delivery, after AdSense approves the site.
 - [x] **P5-FE-08 — In-game ad break flow**
   - **Do:** In the player host, handle `ad_request`: check capability, per-game ads, global switch,
     consent and the frequency limit; answer `unavailable` at once when any says no; otherwise send
@@ -184,6 +186,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) point 8):** Google wants the tag and the Ad Placement API calls inside the game's iframe. The adapter is written for the game document and tested against a mocked `adBreak`; wiring it into the SDK and the stored game CSP waits for H5 Games Ads approval, so this step stays `Blocked` after the adapter is built.
   - **Built so far (2026-12-16):** `createH5GamesAdsProvider` with `H5GamesAdsConfigSchema`, written for the document it is given (`document` and `placementApi` options; Google's queue snippet by default): `adConfig` on load (ready on `onReady`), `adBreak` with `preroll` / `next` / `reward`, `adBreakDone`'s `breakStatus` mapped to our outcomes, the reward only from `adViewed` after `beforeReward`, never a throw. Unit-tested against a mocked `adBreak` (`providers/h5-games-ads.provider.test.ts`, run): shown, skipped, no fill (each "not shown" status) and error; reward only on the reward callback; a throwing `adBreak` or game hook still ends the break; non-personalised on child-directed pages. **Stays Blocked:** wiring into the game document (the SDK loading the tag after the host allows a break, and Google's hosts in the stored game CSP) waits for H5 Games Ads approval (decision 0027 point 8).
 
+  - **Blocked (2026-12-16):** the adapter is written and unit-tested; running it inside a game and live delivery wait for H5 Games Ads approval (decision 0027 point 8).
 - [x] **P5-FE-10 — Pre-game ad**
   - **Do:** Optional pre-game ad after the visitor presses Play and before the game loads, only when an
     approved in-game provider is active, the game allows ads and the frequency limit allows it. Any
@@ -237,6 +240,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests (2026-12-16, run):** `packages/ad-providers` `csp-sources.test.ts` (3 tests: each combination, nothing for a disabled provider), `lib/security-headers.test.ts`, `lib/external-frame-sources.test.ts`, `services/trusted-domains.service.test.ts`, `proxy.test.ts` (the ad hosts only while AdSense is on); `tests/site-wide/ads.spec.ts` ("Site-wide Chromium", 10 tests, passed locally 2026-12-16): no CSP violation on the six placements with the test provider. **Still to do:** the no-violation run with an internal promo campaign, and the AdSense host list checked against live reports (with P5-FE-07, Blocked).
   - **Tests (P5-PL-04, 2026-12-16, run, passed):** scenario 19 shows an internal promotion's banner from the media host on a game page with no CSP refusal (`securitypolicyviolation` recorded from the first script). **Still to do:** the AdSense host list checked against live reports (with P5-FE-07, Blocked).
 
+  - **Blocked (2026-12-16):** only the AdSense host list checked against live CSP reports, with P5-FE-07.
 - [ ] **P5-FE-14 — Emergency off and failure drill**
   - **Do:** Verify the emergency switch end to end and run the full failure matrix.
   - **Where:** `apps/web/tests/ads/`.
@@ -250,6 +254,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests so far (2026-12-16, run):** `tests/site-wide/ads.spec.ts` ("Site-wide Chromium", 10 tests, passed locally 2026-12-16): the emergency drill (test mode with every placement and the pre-game advert on; one save of `adsEnabled: false` and the cache refresh; the API answers `isEnabled: false`; no slot and no "Advertisement" on home, `/games`, the game page, the blog list and a post; Play goes straight to the game); Google's script blocked (slot collapses, page and game work) and hanging (slot waits, game plays). Every test stops any request to a Google ad host that the test does not answer itself and fails if one is made. **Still to do:** a mid-game `requestAd` answering `unavailable` with ads off (needs the SDK fixture of P5-FE-08); a hanging provider reaching the registry's timeout and collapsing (10 s); the consent tool blocked (needs the real tool, Blocked).
   - **Tests (P5-PL-03/04, 2026-12-16, run, passed):** `ads.spec.ts`: with ads off, a mid-game `requestAd` answers `unavailable` at once, with no pause and no advert; the hanging script reaches the 10 s limit and the slot is given up (emptied while seen, FE-0029) while the game stays ready. Scenario 19: the emergency switch from the admin panel's overview removes every ad from the website. Scenario 23: Google's script blocked, never answering or empty on a real build, the game plays whole rounds; with every ad off the game's own break goes straight on. **Blocked:** "consent tool blocked: the game plays" needs the real consent tool (P5-FE-06).
 
+  - **Blocked (2026-12-16):** only "consent tool blocked: the game plays", with the real tool (P5-FE-06). Every other case of the drill passes, in CI too (run 49839448574: scenarios 19 and 23).
 ## Testing summary
 
 | Level | What is covered | Tool |
@@ -261,12 +266,12 @@ internal promos. Real Google ads switch on by configuration once the outside app
 
 ## Definition of done
 
-- [ ] All steps ticked, or marked `Blocked` with the reason below.
+- [x] All steps ticked, or marked `Blocked` with the reason below.
 - [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] The spec scenario "advertising failure does not interrupt gameplay" passes.
-- [ ] Nothing in the UI shows revenue or performance numbers that did not come from a provider report.
-- [ ] kyp docs updated (see below).
+- [x] Lint and type-check pass.
+- [x] The spec scenario "advertising failure does not interrupt gameplay" passes.
+- [x] Nothing in the UI shows revenue or performance numbers that did not come from a provider report.
+- [x] kyp docs updated (see below).
 
 ## Docs to update when this plan is finished
 
@@ -283,6 +288,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
 | P5-FE-06 (real consent tool adapter only) | The owner's choice of a Google-certified consent tool and its account (open question 6). The stub adapter covers everything else. | 2026-12-04 |
 | P5-FE-07 (live verification only) | Google AdSense approval of the live site, publisher id and unit ids | 2026-12-04 |
 | P5-FE-09 (live verification only) | Google H5 Games Ads approval | 2026-12-04 |
+| P5-FE-13 (the AdSense host list against live reports only) | AdSense approval of the live site (with P5-FE-07) | 2026-12-16 |
 | P5-FE-14 (the consent tool blocked only) | The owner's choice of a Google-certified consent tool (P5-FE-06); everything else in the drill passes | 2026-12-16 |
 
 The code for these steps is written and tested against the test provider and mocked scripts. The steps are
@@ -300,3 +306,4 @@ ticked only after live verification; until then they stay `Blocked` and the phas
 | 2026-12-16 | P5-FE-08, P5-FE-10 and P5-FE-11 host logic built and unit-tested in `packages/game-adapters` (`decideInGameAd`, `createAdFrequencyLimit`, `createAdBreakHost`, the controller's `adBreaks` callback and `adBreak` view field, the machine's `advert` state). The overlay, page wiring and Playwright tests remain. |
 | 2026-12-16 | Website wiring: P5-FE-03, 04, 05, 10, 11 and 12 done (the ads service, the real `AdSlot` in every page type, the pre-game advert, `/ads.txt`); P5-FE-06, 07, 08, 13 and 14 built with their notes on what is left; `WEB_SHOW_AD_PLACEHOLDERS` removed. New `tests/site-wide/ads.spec.ts`. The Playwright website server now starts with an empty data cache. |
 | 2026-12-16 | P5-FE-08 done (its Playwright tests and the game's own break in scenario 23). P5-FE-02 `mediaOrigins`; P5-FE-07, 13 and 14 notes from P5-PL-03 and 04 (mocked `unfilled`, no CSP refusal with an internal promotion, mid-game `unavailable` while ads are off, the time limit); P5-FE-14's consent-tool case listed as Blocked. A failed slot keeps its room while seen (FE-0029). |
+| 2026-12-16 | Phase review (P5-PL-05): P5-FE-06, 07, 09, 13 and 14 marked Blocked with what each waits for; status Blocked. |
