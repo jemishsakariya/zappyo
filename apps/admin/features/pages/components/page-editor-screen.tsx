@@ -2,7 +2,8 @@
 
 import { publicPaths, type AdminPage } from '@zappyo/validation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Lock, Scale, Trash2 } from 'lucide-react';
+import { History, Lock, Scale, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 
@@ -112,6 +113,14 @@ function PageEditor({ loaded }: { loaded: AdminPage }): JSX.Element {
           <>
             {page.status === 'PUBLISHED' ? (
               <ViewOnSiteLink href={`${webOrigin}${publicPaths.cmsPage(page.slug)}`} />
+            ) : null}
+            {mayManage ? (
+              <Button asChild variant="soft">
+                <Link href={routes.pageRevisions(page.id)}>
+                  <History aria-hidden="true" />
+                  Revisions
+                </Link>
+              </Button>
             ) : null}
             {mayManage ? <DeletePageButton page={page} /> : null}
           </>

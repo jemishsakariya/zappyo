@@ -2,7 +2,10 @@ import type {
   AdminPage,
   AdminPageSummary,
   ContentPreviewToken,
+  ListPageRevisionsQuery,
   ListPagesQuery,
+  PageRevision,
+  PageRevisionSummary,
   UpdatePageBody,
 } from '@zappyo/validation';
 import {
@@ -23,8 +26,11 @@ import {
   createPagePreviewToken,
   deletePage,
   getPage,
+  getPageRevision,
+  listPageRevisions,
   listPages,
   publishPage,
+  restorePageRevision,
   schedulePage,
   unpublishPage,
   updatePage,
@@ -38,6 +44,11 @@ export const pageKeys = {
   list: (params: ListPagesQuery) => [...pageKeys.lists(), params] as const,
   details: () => [...pageKeys.all, 'detail'] as const,
   detail: (pageId: string) => [...pageKeys.details(), pageId] as const,
+  revisions: (pageId: string) => [...pageKeys.all, 'revisions', pageId] as const,
+  revisionList: (pageId: string, params: ListPageRevisionsQuery) =>
+    [...pageKeys.revisions(pageId), 'list', params] as const,
+  revision: (pageId: string, revisionId: string) =>
+    [...pageKeys.revisions(pageId), 'one', revisionId] as const,
 };
 
 /** One page of the pages table; the previous page stays on screen while the next loads. */
@@ -74,7 +85,10 @@ export function useFetchLatestPage(): (pageId: string) => Promise<AdminPage> {
 /** After a change: the saved page goes into its cache, and the lists load again. */
 async function remember(queryClient: QueryClient, saved: AdminPage): Promise<void> {
   queryClient.setQueryData(pageKeys.detail(saved.id), saved);
-  await queryClient.invalidateQueries({ queryKey: pageKeys.lists() });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: pageKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: pageKeys.revisions(saved.id) }),
+  ]);
 }
 
 export function useCreatePage(): UseMutationResult<AdminPage, Error, NewPageBody> {
@@ -139,6 +153,45 @@ export function usePageStatus(): UseMutationResult<
 /** A token for the website's preview of a page. */
 export function usePagePreviewToken(): UseMutationResult<ContentPreviewToken, Error, string> {
   return useMutation({ mutationFn: (pageId) => createPagePreviewToken(pageId) });
+}
+
+/** One page of a page's revision history, newest first. */
+export function usePageRevisions(
+  pageId: string,
+  params: ListPageRevisionsQuery,
+): UseQueryResult<ListResult<PageRevisionSummary>> {
+  return useQuery({
+    queryKey: pageKeys.revisionList(pageId, params),
+    queryFn: ({ signal }) => listPageRevisions(pageId, params, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One revision with its content, while one is chosen. A revision never changes once saved. */
+export function usePageRevision(
+  pageId: string,
+  revisionId: string | null,
+): UseQueryResult<PageRevision> {
+  return useQuery({
+    queryKey: pageKeys.revision(pageId, revisionId ?? ''),
+    queryFn: ({ signal }) => getPageRevision(pageId, revisionId ?? '', signal),
+    enabled: revisionId !== null,
+    staleTime: Infinity,
+  });
+}
+
+/** Restores a revision as a new one, against the `updatedAt` of the page shown. */
+export function useRestorePageRevision(): UseMutationResult<
+  AdminPage,
+  Error,
+  { page: Pick<AdminPage, 'id' | 'updatedAt'>; revisionId: string }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ page, revisionId }) =>
+      restorePageRevision(page.id, revisionId, { updatedAt: page.updatedAt }),
+    onSuccess: (saved) => remember(queryClient, saved),
+  });
 }
 
 /** Deletes a page; the lists load again and its cached copy goes. */

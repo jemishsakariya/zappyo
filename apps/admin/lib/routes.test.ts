@@ -47,6 +47,7 @@ describe('routes', () => {
     expect(routes.brokenLinks()).toBe('/seo/broken-links');
     expect(routes.editTag('tag 1')).toBe('/tags?edit=tag%201');
     expect(routes.page('p1')).toBe('/pages/p1');
+    expect(routes.pageRevisions('p1')).toBe('/pages/p1/revisions');
     expect(routes.blogPost('b1')).toBe('/blog/posts/b1');
     expect(routes.faqs()).toBe('/faqs');
     expect(routes.collections()).toBe('/collections');

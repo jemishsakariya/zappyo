@@ -2,12 +2,17 @@ import {
   AdminPageSchema,
   AdminPageSummarySchema,
   ContentPreviewTokenSchema,
+  PageRevisionSchema,
+  PageRevisionSummarySchema,
   type AdminPage,
   type AdminPageSummary,
   type ContentPreviewToken,
   type CreatePageBodySchema,
+  type ListPageRevisionsQuery,
   type ListPagesQuery,
   type PageActionBody,
+  type PageRevision,
+  type PageRevisionSummary,
   type PublishPageBodySchema,
   type SchedulePageBodySchema,
   type UpdatePageBody,
@@ -77,6 +82,45 @@ export function unpublishPage(pageId: string, body: PageActionBody): Promise<Adm
 /** `POST /pages/:id/preview-token`: a token for the website's preview of the page, valid 15 minutes. */
 export function createPagePreviewToken(pageId: string): Promise<ContentPreviewToken> {
   return apiClient.send('POST', `${pagePath(pageId)}/preview-token`, ContentPreviewTokenSchema);
+}
+
+/** `GET /pages/:id/revisions`: the saved versions, newest first. */
+export function listPageRevisions(
+  pageId: string,
+  params: ListPageRevisionsQuery,
+  signal?: AbortSignal,
+): Promise<ListResult<PageRevisionSummary>> {
+  return apiClient.list(`${pagePath(pageId)}/revisions`, PageRevisionSummarySchema, {
+    query: params,
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/** `GET /pages/:id/revisions/:revisionId`: one saved version with its content. */
+export function getPageRevision(
+  pageId: string,
+  revisionId: string,
+  signal?: AbortSignal,
+): Promise<PageRevision> {
+  return apiClient.get(
+    `${pagePath(pageId)}/revisions/${encodeURIComponent(revisionId)}`,
+    PageRevisionSchema,
+    { ...(signal === undefined ? {} : { signal }) },
+  );
+}
+
+/** `POST /pages/:id/revisions/:revisionId/restore`: the revision becomes the page, as a new revision. */
+export function restorePageRevision(
+  pageId: string,
+  revisionId: string,
+  body: PageActionBody,
+): Promise<AdminPage> {
+  return apiClient.send(
+    'POST',
+    `${pagePath(pageId)}/revisions/${encodeURIComponent(revisionId)}/restore`,
+    AdminPageSchema,
+    { body },
+  );
 }
 
 /** `DELETE /pages/:id`: the page goes with its revisions, SEO fields and menu links; its slug is free. */

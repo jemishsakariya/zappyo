@@ -57,7 +57,8 @@ apps/admin/
 │   │                               (P2-AD-23: api/, dashboard-numbers, lib/dashboard-cards.ts)
 │   ├── games/                      The game table, create form, editor shell and tabs; the Publication tab
 │   │                               (P2-AD-21: publish-checklist, status-actions, lib/publication.ts;
-│   │                               the schedule dialog moved to components/feedback/ in P4-AD-09); duplicate and the bin (P2-AD-22: games-bin-screen,
+│   │                               the schedule dialog moved to components/feedback/ in P4-AD-09);
+│   │                               duplicate and the bin (P2-AD-22: games-bin-screen,
 │   │                               copy-and-bin-actions, hooks/use-move-to-bin.ts, lib/game-bin.ts); bulk
 │   │                               Set category (P2-AD-25: set-category-dialog)
 │   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)
@@ -75,10 +76,13 @@ apps/admin/
 │   │                               line, starting settings, the form schema), the screen, the row,
 │   │                               HomepageSectionDialog and the per-type settings fields
 │   ├── navigation/
-│   ├── pages/
+│   ├── pages/                      CMS pages (P4-AD-08 to 10): pages.api.ts and pages.queries.ts, the
+│   │                               table, the editor (PageForm, PageStatusCard, lib/page-form.ts), the
+│   │                               revisions screen
 │   ├── blog/
 │   ├── faqs/
-│   ├── seo/
+│   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
+│   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)
 │   ├── ads/
 │   ├── analytics/
 │   ├── contact/
@@ -102,12 +106,15 @@ apps/admin/
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       AppForm and useAppForm, the fields, sections, action bar, error banner
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
-│   │                               states, confirm dialog, stale-update dialog
+│   │                               states, confirm dialog, stale-update dialog, schedule dialog (P4-AD-09)
 │   ├── status-badge/               One badge that knows every status value
 │   ├── rich-text/                  RichTextField (loads the TipTap editor lazily), the editor, its toolbar
 │   │                               and link dialog, the extensions (rich-text-extensions.ts), and the one
 │   │                               sanitised viewer, RichTextViewer (DOMPurify: sanitize-rich-text.ts),
 │   │                               AD-0010
+│   ├── revisions/                  The revision history of pages and posts (P4-AD-10): RevisionHistory
+│   │                               (the list, the chosen revision, restore with the stale-update dialog),
+│   │                               RevisionCompare and text-diff.ts (word-by-word Myers diff of the text)
 │   ├── upload/                     Image upload (P2-AD-02) and game build upload widgets, and their calls
 │   │                               (image-upload.api.ts: the upload limits, the upload, the wait until
 │   │                               processed; image-upload.queries.ts: the limits; P2-AD-16:

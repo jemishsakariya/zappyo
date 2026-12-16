@@ -1,10 +1,11 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { EditPageScreen, NewPageScreen, PagesScreen } from '@/features/pages';
+import { EditPageScreen, NewPageScreen, PageRevisionsScreen, PagesScreen } from '@/features/pages';
 import type { PermissionRule } from '@/lib/permissions';
 
 import PagePage, { metadata as pageMetadata } from './[pageId]/page';
+import PageRevisionsPage, { metadata as revisionsMetadata } from './[pageId]/revisions/page';
 import NewPagePage, { metadata as newMetadata } from './new/page';
 import PagesPage, { metadata } from './page';
 
@@ -27,7 +28,11 @@ function screenOf(
 
 describe('the CMS page routes', () => {
   it('are gated by pages.manage before anything is drawn', async () => {
-    for (const draw of [() => PagesPage(), () => NewPagePage()]) {
+    for (const draw of [
+      () => PagesPage(),
+      () => NewPagePage(),
+      () => PageRevisionsPage({ params }),
+    ]) {
       permissions.requirePermission.mockReset().mockRejectedValueOnce(new Error('NEXT_REDIRECT'));
       await expect(draw()).rejects.toThrow('NEXT_REDIRECT');
       expect(permissions.requirePermission).toHaveBeenCalledWith('pages.manage');
@@ -51,5 +56,8 @@ describe('the CMS page routes', () => {
     const edit = screenOf(await PagePage({ params }), EditPageScreen);
     expect(edit?.props).toEqual({ pageId: 'page-1' });
     expect(pageMetadata.title).toBe('Page');
+    const revisions = screenOf(await PageRevisionsPage({ params }), PageRevisionsScreen);
+    expect(revisions?.props).toEqual({ pageId: 'page-1' });
+    expect(revisionsMetadata.title).toBe('Page revisions');
   });
 });

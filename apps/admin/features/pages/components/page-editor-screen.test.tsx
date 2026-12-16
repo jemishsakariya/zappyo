@@ -194,6 +194,9 @@ describe('editing a page', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDefined();
     const view = screen.getByRole('link', { name: 'View on site (opens in a new tab)' });
     expect(view.getAttribute('href')).toBe('https://site.example.test/about');
+    expect(screen.getByRole('link', { name: 'Revisions' }).getAttribute('href')).toBe(
+      '/pages/about/revisions',
+    );
   });
 
   it('does not warn about a redirect for a draft', async () => {
@@ -212,6 +215,7 @@ describe('editing a page', () => {
     expect(screen.getByLabelText('Title (required)')).toHaveProperty('readOnly', true);
     expect(screen.queryByRole('group', { name: 'Status actions' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Revisions' })).toBeNull();
     expect(seoApi.getSeoMetadata).toHaveBeenCalledWith('page', 'about', expect.anything());
   });
 

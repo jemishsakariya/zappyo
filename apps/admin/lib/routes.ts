@@ -75,6 +75,7 @@ export const routes = {
   pages: (): string => '/pages',
   newPage: (): string => '/pages/new',
   page: (pageId: string): string => `/pages/${encodeURIComponent(pageId)}`,
+  pageRevisions: (pageId: string): string => `/pages/${encodeURIComponent(pageId)}/revisions`,
   /** The blog posts (P4-AD-11, P4-AD-12). */
   blogPosts: (): string => '/blog/posts',
   newBlogPost: (): string => '/blog/posts/new',
