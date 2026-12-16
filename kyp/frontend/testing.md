@@ -182,8 +182,8 @@ The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-u
 - A change in a screenshot fails CI until someone looks at it and accepts the new image on purpose.
 - The approved images are the ones Playwright's own Chromium draws (`playwright install chromium`), which
   is what CI uses. A different Chromium build (`PLAYWRIGHT_CHROMIUM_PATH`) smooths text a little
-  differently: the phone gallery images then differ by about 2% and fail locally, though they look the
-  same. Accept new images from a CI run, not from such a browser (2026-12-05: the two phone gallery images
+  differently: the phone gallery images (and, since the footer is in view on a phone, the Phone Chromium
+  shell images) then differ by about 2% and fail locally, though they look the same. Accept new images from a CI run, not from such a browser (2026-12-05: the two phone gallery images
   were replaced with CI's after exactly this). When a screenshot test fails in CI, the step "Print the drawn screenshots"
   writes every drawn image into the job log as base64 between `=== SCREENSHOT <path>` and `=== END
   SCREENSHOT`, so a new image can be taken from the log, looked at, and committed as the approved one.

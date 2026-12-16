@@ -14,6 +14,8 @@ import { withClient } from './support/database';
 const ONLY_PROJECT = 'Desktop Chromium';
 
 let catalog: Catalog | undefined;
+/** A published game of the first test's own, so the index has a games file whatever other tests do. */
+let indexCatalog: Catalog | undefined;
 
 function theGame(): { id: string; slug: string } {
   const game = catalog?.games[0];
@@ -57,8 +59,10 @@ test.describe('sitemaps and robots.txt', () => {
   });
 
   test.afterAll(async () => {
-    if (catalog !== undefined) {
-      await removeCatalog(catalog);
+    for (const made of [catalog, indexCatalog]) {
+      if (made !== undefined) {
+        await removeCatalog(made);
+      }
     }
   });
 
@@ -67,6 +71,11 @@ test.describe('sitemaps and robots.txt', () => {
     baseURL,
   }) => {
     const origin = new URL(baseURL ?? 'http://localhost').origin;
+    indexCatalog = await createCatalog({
+      categories: [{ name: 'Index Racers', hue: 80 }],
+      games: [{ title: 'Index Drift', categories: [0] }],
+    });
+    await refreshCaches(request, ['games']);
     const files = await locations(request, '/sitemap.xml');
     expect(files).toContain(`${origin}/sitemaps/static.xml`);
     expect((await gameFiles(request)).length).toBeGreaterThan(0);
