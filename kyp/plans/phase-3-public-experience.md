@@ -102,7 +102,7 @@ games. The site looks and behaves like the owner's prototype, built on real data
     Phone Chromium; `real-builds/game-page.spec.ts` 11 passed on Desktop Chromium (every real build, the Unity
     brotli build published through the panel); `games.service.test.ts` 8 passed; e2e `tsc` and ESLint clean.
 
-- [ ] **P3-PL-03 — Performance baseline**
+- [x] **P3-PL-03 — Performance baseline**
   - **Do:** Add Lighthouse CI for the homepage, a category page and a game page (before Play), on mobile
     and desktop profiles, against the Core Web Vitals targets. Start as a report; it becomes a hard gate in
     Phase 8. Seed enough realistic games (with real images) for the measurement to mean something.
@@ -116,6 +116,23 @@ games. The site looks and behaves like the owner's prototype, built on real data
     only. The "Demo categories and games" seed of [../backend/database-design.md](../backend/database-design.md)
     section 15 (development only) is built here, with images we are allowed to use (made by us or
     generated), never copied from other sites.
+  - **Built (2026-12-16, decision 0024):** `pnpm db:seed:demo` (`scripts/seed-demo.ts`, `scripts/src/demo/`)
+    adds 8 categories and 40 published games with invented names and numbers; each game is the SDK's Canvas
+    example as a READY build, with an icon and a thumbnail the script draws (shapes, no text) and the worker's
+    real `process-image` job turns into WebP and AVIF. It runs again safely and refuses production.
+    `pnpm lighthouse` (`scripts/lighthouse.ts`, `scripts/src/lighthouse/`, `@lhci/cli`) measures `/`,
+    `/category/action` and `/games/neon-runner` three times each on the phone and desktop profiles, writes
+    the table to the console, `lighthouse-report/summary.md` and the GitHub job summary, and keeps the
+    reports as the CI artifact `lighthouse-report`. CLS over 0.1 (median, with the empty ad slots drawn) fails
+    the job; LCP, TBT, performance and accessibility warn. CI job "Lighthouse (website)" builds the website,
+    starts the worker, seeds the demo catalogue, starts the API and the website and runs it on every pull
+    request and push. The baseline is in [../frontend/performance.md](../frontend/performance.md) section 11.
+  - **Tests (passed):** `scripts` unit tests for the catalogue (unique slugs and keys, every category used,
+    numbers stable), the drawn pictures (sizes, PNG) and the Lighthouse configuration (pages, profiles,
+    assertions, summary table): 14 tests, 52 in the package; type check and lint clean. The demo seed run
+    locally published 40 games (80 pictures processed by the worker) and reported "all there already" on the
+    second run. `pnpm lighthouse` run locally: CLS 0.000 to 0.001 on all six page and profile pairs (exit
+    code 0); scores in performance.md section 11.
 
 - [x] **P3-PL-04 — End-to-end scenarios for the public site**
   - **Do:** Write Playwright scenario 8 (a visitor discovers a game from the homepage, from a category and
@@ -203,3 +220,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Phase 3 started at the owner's request with Phase 2 waiting only for the owner's builds. No `Proposed` decisions. Plan changes in the four plans and a `CATEGORY` homepage section type in database-design.md (see the P3-PL-01 note). |
 | 2026-12-16 | P3-PL-02 done: an end-to-end test shows a title, slug, category and visibility change reaching the cached website on its own, and a refresh without the secret refused; the game page is kept for a day again. |
 | 2026-12-16 | P3-PL-04 done: scenarios 8 and 12, the visitor features (sidebar, theme, rotate hint, axe on each page type) on all five browser projects; the homepage tests run in their own project after the others. |
+| 2026-12-16 | P3-PL-03 done: the demo catalogue seed and the Lighthouse report on three pages and two profiles, with layout shift as the one gate (decision 0024); baseline recorded in frontend/performance.md. |

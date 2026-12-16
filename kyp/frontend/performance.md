@@ -137,6 +137,7 @@ Rules:
 | When | Tool | What |
 |---|---|---|
 | While developing | Browser dev tools, Lighthouse on a throttled phone profile | LCP, CLS, long tasks, bundle size |
+| In CI (from Phase 3, a report) | `pnpm lighthouse` (Lighthouse CI) on the homepage, a category page and a game page before Play, phone and desktop profiles, three runs each, against a production build with the demo catalogue and empty ad slots (decision 0024) | Scores, LCP, CLS and TBT in the job summary and the `lighthouse-report` artifact. CLS over 0.1 fails the job; the other targets only warn |
 | In CI (from Phase 8) | Lighthouse CI on key pages (home, a category, a game, a blog post) against a production build | Budgets for LCP, CLS, total blocking time and JavaScript size. Regressions fail the build. |
 | In CI | Playwright layout-shift check | CLS on key pages with ads on |
 | In production | Real-user monitoring: the `web-vitals` library sends LCP, INP and CLS to our own analytics endpoint | The 75th percentile per page type and device class, shown in the admin panel |
@@ -156,3 +157,26 @@ Lab numbers guide development. Only field numbers at the 75th percentile decide 
 - [ ] Lighthouse on a throttled phone profile: LCP under 2.5 s, CLS under 0.1, no long task over 200 ms
       caused by our code.
 - [ ] Checked in both themes and with the sidebar open and collapsed.
+
+## 11. Baseline (P3-PL-03, 2026-12-16)
+
+The first `pnpm lighthouse` run: a production build of the website with the 40-game demo catalogue
+(`pnpm db:seed:demo`) and the empty ad slots drawn, in the development container. Medians of three runs; the
+phone profile is Lighthouse's default throttled mobile one.
+
+| Page | Profile | Performance | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|---|
+| Homepage | Phone | 96 | 100 | 100 | 63 | 1.2 s | 0.000 | 236 ms |
+| Category page | Phone | 98 | 100 | 100 | 63 | 1.2 s | 0.000 | 177 ms |
+| Game page (before Play) | Phone | 97 | 100 | 100 | 66 | 1.2 s | 0.001 | 189 ms |
+| Homepage | Desktop | 100 | 100 | 100 | 63 | 0.3 s | 0.000 | 8 ms |
+| Category page | Desktop | 100 | 100 | 96 | 63 | 0.3 s | 0.000 | 1 ms |
+| Game page (before Play) | Desktop | 100 | 100 | 100 | 66 | 0.3 s | 0.000 | 1 ms |
+
+- Every page meets LCP and CLS on both profiles. The phone homepage's blocking time (median 205 ms in the
+  assertion's own runs, 236 ms in the run shown) is just over the 200 ms target: a warning to look at before
+  Phase 8 makes it a gate.
+- SEO is low only because development and CI builds send `noindex` (the "page is blocked from indexing"
+  audit); production does not.
+- Each CI run prints the same table in its job summary; these numbers are the reference to compare with.
+

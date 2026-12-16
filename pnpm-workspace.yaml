@@ -103,6 +103,8 @@ catalog:
   jsdom: 31.0.1
   '@playwright/test': 1.65.2
   '@axe-core/playwright': 4.14.1
+  # Lighthouse CI: the performance report on every pull request (P3-PL-03)
+  '@lhci/cli': 0.17.0
 
 # Packages whose install scripts are allowed to run (pnpm 10 blocks them by default).
 onlyBuiltDependencies:

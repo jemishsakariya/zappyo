@@ -166,7 +166,7 @@ favourites, recently played, not found). `publishRealBuild` returns the slug of 
 | Type safety | `tsc --noEmit` | Every commit, CI |
 | Lint and format | ESLint, Prettier | Every commit, CI |
 | Accessibility | axe checks inside Playwright; manual keyboard pass | Each new page; full review in Phase 8 |
-| Performance | Lighthouse CI on key pages against the Core Web Vitals targets | From Phase 3; gate in Phase 8 |
+| Performance | Lighthouse CI on key pages against the Core Web Vitals targets (`pnpm lighthouse`, CI job "Lighthouse (website)", decision 0024) | From Phase 3 as a report, with layout shift as the one gate; full gate in Phase 8 |
 | Security | Dependency audit, secret scanning; a manual review against [security.md](./security.md) | CI; full review in Phase 8 |
 | Load | A scripted load test of key public pages and the API | Phase 8 |
 | Unity headers | An automated check that game hosts return correct MIME types and encodings | Phase 2 onward |

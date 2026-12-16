@@ -27,6 +27,8 @@
     "db:migrate": "pnpm --filter @zappyo/database db:migrate",
     "db:deploy": "pnpm --filter @zappyo/database db:deploy",
     "db:seed": "pnpm --filter @zappyo/database db:seed",
+    "db:seed:demo": "tsx --conditions=@zappyo/source scripts/seed-demo.ts",
+    "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
     "prepare": "lefthook install",
     "docker:smoke": "tsx scripts/docker-smoke.ts"

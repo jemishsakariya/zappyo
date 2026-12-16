@@ -89,7 +89,7 @@ new decision record.
 | lucide-react | Icons (the icon set shadcn/ui uses) | [frontend/ui-ux-design-system.md](./frontend/ui-ux-design-system.md) | Phase 1 |
 | Testing Library | Component tests, run by Vitest | [testing.md](./testing.md) | Phase 1 |
 | axe (inside Playwright) | Automated accessibility checks | [testing.md](./testing.md) | Phase 3 |
-| Lighthouse CI | Measuring Core Web Vitals on key pages | [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) | Phase 3 |
+| Lighthouse CI (`@lhci/cli` 0.17.0, development only, in `scripts/`) | Measuring Core Web Vitals on key pages | [decisions/0024](./decisions/0024-lighthouse-report-and-demo-catalogue.md) | Phase 3 |
 | Cloudflare Turnstile | Bot protection on public forms | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
 | Mailpit | Catching emails in development and CI only | [plans/phase-6-developer-submissions.md](./plans/phase-6-developer-submissions.md) | Phase 6 |
 | Lefthook | Git hooks: format and lint staged files, check commit messages | [decisions/0018](./decisions/0018-lefthook-and-tsx-for-developer-tooling.md) | Phase 1 |

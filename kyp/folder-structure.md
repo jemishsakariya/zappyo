@@ -49,8 +49,9 @@ zappyo/
 │                            example-*.zip builds come from the built packages/game-sdk examples
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
-│                            commit-message check, the Docker image smoke test. Entry files at the
-│                            top, tested logic in src/
+│                            commit-message check, the Docker image smoke test, the demo catalogue
+│                            seed (seed-demo.ts), the Lighthouse report (lighthouse.ts, writes the
+│                            git-ignored lighthouse-report/). Entry files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml); .github/actions/ holds the shared setup steps
 ├── docker-compose.yml       Local development services

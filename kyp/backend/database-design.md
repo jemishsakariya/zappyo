@@ -363,4 +363,4 @@ All periods are settings, with these defaults.
 | Default homepage sections | All (Phase 3, built in P3-BE-06) | `seedHomepageSections`: the prototype's nine blocks in order (featured, continue playing, trending, the leaderboard ad, new this week, popular categories, most played, the intro text, the developer block), created only when the homepage has no sections, so admin changes are never undone. Not in the test template. |
 | Default navigation | All (Phase 4) | Menus matching the prototype |
 | Policy page templates | All (Phase 4) | Draft pages marked `needs_legal_review` |
-| Demo categories and games | Development only | Sample content so the site is not empty locally |
+| Demo categories and games | Development only (`pnpm db:seed:demo`, refuses production; built in P3-PL-03, decision 0024) | Sample content so the site is not empty locally: 8 categories and 40 published games with drawn pictures, also measured by Lighthouse in CI |

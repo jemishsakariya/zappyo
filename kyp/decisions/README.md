@@ -64,6 +64,7 @@ Numbers go up by one and are never reused.
 | [0021](./0021-proxy-reads-files-through-the-garage-web-endpoint.md) | The proxy reads game and media files through Garage's web endpoint | Accepted |
 | [0022](./0022-third-party-game-test-runs-only-in-ci.md) | The end-to-end test that plays a third-party game runs only in CI | Accepted |
 | [0023](./0023-open-source-engine-samples-as-test-builds.md) | Open-source engine samples stand in for the engine builds the owner has not sent | Accepted |
+| [0024](./0024-lighthouse-report-and-demo-catalogue.md) | Lighthouse CI runs as a report (layout shift is the one gate) on a seeded demo catalogue | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

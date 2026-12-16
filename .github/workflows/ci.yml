@@ -115,6 +115,48 @@ jobs:
           path: ${{ matrix.folder }}/playwright-report
           retention-days: 7
 
+  # Lighthouse on the homepage, a category page and a game page, phone and desktop profiles, against the
+  # demo catalogue (P3-PL-03, kyp/frontend/performance.md section 9). The scores are in the job summary;
+  # only a layout shift above 0.1 (empty ad slots drawn) fails the job until Phase 8.
+  lighthouse:
+    name: Lighthouse (website)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - name: Build the website
+        working-directory: apps/web
+        run: node scripts/run-next.mjs build
+        env:
+          WEB_SHOW_AD_PLACEHOLDERS: 'true'
+      # The worker draws the demo pictures, so it starts before the demo seed.
+      - name: Start the worker and add the demo catalogue
+        run: |
+          (cd apps/worker && nohup pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts > ../../worker.log 2>&1 &)
+          pnpm db:seed:demo
+      - name: Start the API and the website
+        run: |
+          (cd apps/api && nohup pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts > ../../api.log 2>&1 &)
+          (cd apps/web && WEB_SHOW_AD_PLACEHOLDERS=true nohup node scripts/run-next.mjs start --port 3000 > ../../web.log 2>&1 &)
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:4000/health/live
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3000/internal/health
+      - name: Measure with Lighthouse
+        run: pnpm lighthouse
+        env:
+          LIGHTHOUSE_BASE_URL: http://localhost:3000
+      - name: Show the server logs
+        if: failure()
+        run: tail -n 100 worker.log api.log web.log
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: lighthouse-report
+          retention-days: 14
+
   # The admin panel's own tests on the other desktop browsers: on main only, so pull requests stay quick
   # (kyp/adminpanel/testing.md section 5).
   e2e-admin-other-browsers:
