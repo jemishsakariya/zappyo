@@ -12,6 +12,7 @@ import {
   campaignStatusAt,
   CreateAdCampaignBodySchema,
   CreateAdPlacementBodySchema,
+  ListAdCampaignsQuerySchema,
 } from './ad-inventory.schemas.js';
 import {
   AD_PROVIDER_PUBLIC_CONFIG,
@@ -155,6 +156,19 @@ describe('campaigns', () => {
     expect(
       campaignStatusAt({ ...dates, endsAt: null, isEnabled: true }, new Date('2030-01-01')),
     ).toBe('RUNNING');
+  });
+
+  it('lists the newest start first unless asked otherwise, and filters by a known status', () => {
+    expect(ListAdCampaignsQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 24,
+      sort: '-startsAt',
+    });
+    expect(ListAdCampaignsQuerySchema.parse({ sort: 'priority', status: 'RUNNING' })).toMatchObject(
+      { sort: 'priority', status: 'RUNNING' },
+    );
+    expect(ListAdCampaignsQuerySchema.safeParse({ sort: 'targetUrl' }).success).toBe(false);
+    expect(ListAdCampaignsQuerySchema.safeParse({ status: 'PAUSED' }).success).toBe(false);
   });
 });
 

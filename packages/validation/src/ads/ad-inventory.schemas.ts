@@ -5,6 +5,8 @@ import { z } from 'zod';
 
 import { IdSchema } from '../common/ids.js';
 import { HttpsUrlSchema } from '../common/formats.js';
+import { PaginationQuerySchema } from '../common/pagination.js';
+import { sortValues } from '../common/sort.js';
 import { MediaAssetSummarySchema } from '../media/media.schemas.js';
 import {
   AdCampaignKindSchema,
@@ -186,6 +188,14 @@ export const AdminAdCampaignSchema = z.object({
 
 export const AdCampaignParamsSchema = z.object({ campaignId: IdSchema });
 
+export const AD_CAMPAIGN_SORT_FIELDS = ['startsAt', 'priority', 'name', 'createdAt'] as const;
+
+/** `GET /v1/admin/ads/campaigns`: newest start first by default; `status` as `campaignStatusAt` gives it. */
+export const ListAdCampaignsQuerySchema = PaginationQuerySchema.extend({
+  status: AdCampaignStatusSchema.optional(),
+  sort: z.enum(sortValues(AD_CAMPAIGN_SORT_FIELDS)).default('-startsAt'),
+});
+
 const CampaignFieldsSchema = z.strictObject({
   kind: AdCampaignKindSchema,
   name: z.string().trim().min(1).max(100),
@@ -228,4 +238,5 @@ export type UpdateAdUnitBody = z.infer<typeof UpdateAdUnitBodySchema>;
 export type AdCampaignStatus = z.infer<typeof AdCampaignStatusSchema>;
 export type AdminAdCampaign = z.infer<typeof AdminAdCampaignSchema>;
 export type CreateAdCampaignBody = z.infer<typeof CreateAdCampaignBodySchema>;
+export type ListAdCampaignsQuery = z.infer<typeof ListAdCampaignsQuerySchema>;
 export type UpdateAdCampaignBody = z.infer<typeof UpdateAdCampaignBodySchema>;

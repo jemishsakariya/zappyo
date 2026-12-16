@@ -31,7 +31,7 @@ import {
 import type { Logger } from 'pino';
 import { z } from 'zod';
 
-import type { AuditLog, JsonObject } from '../../common/audit/index.js';
+import type { AuditAction, AuditLog, JsonObject } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
@@ -52,6 +52,16 @@ const StoredSecretsSchema = z.record(z.string(), z.string());
 /** Values that passed a group schema are plain JSON; this gives them the JSON type Prisma takes. */
 const JsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), z.json());
 
+/**
+ * How a module that saves a group through its own route names the change in the audit log (the ads
+ * switch is `ads.switched_off`, not `settings.updated`). `details` are added to the usual before and after.
+ */
+export interface SettingsAuditEntry {
+  action: AuditAction;
+  summary: string;
+  details?: Record<string, unknown>;
+}
+
 export interface SettingsService {
   /** Every group, in the registry's order. */
   listGroups(): Promise<SettingsGroup[]>;
@@ -61,6 +71,7 @@ export interface SettingsService {
     group: string,
     body: SaveSettingsBody,
     context: RequestContext,
+    auditAs?: SettingsAuditEntry,
   ): Promise<SettingsGroup>;
   /** What the website may see. Cached. */
   publicSettings(): Promise<PublicSettings>;
@@ -252,7 +263,7 @@ export function createSettingsService({
       return toGroup(definition, await repository.findByGroup(database, definition.key));
     },
 
-    async saveGroup(actor, group, { values, secrets, updatedAt }, context) {
+    async saveGroup(actor, group, { values, secrets, updatedAt }, context, auditAs) {
       const definition = definitionOf(group);
       const parsed = definition.schema.safeParse(values);
       if (!parsed.success) {
@@ -303,15 +314,16 @@ export function createSettingsService({
         await audit.record(
           {
             adminUserId: actor.adminUserId,
-            action: 'settings.updated',
+            action: auditAs?.action ?? 'settings.updated',
             entityType: 'settings',
             entityId: definition.key,
-            summary: `Saved the ${definition.key} settings`,
+            summary: auditAs?.summary ?? `Saved the ${definition.key} settings`,
             details: {
               before: valuesOf(definition, current),
               after: parsed.data,
               // Only names: secret values never reach the audit log.
               encryptedFieldsChanged: changed,
+              ...auditAs?.details,
             },
             context,
           },

@@ -222,4 +222,9 @@ describe('the other modules', () => {
   it('a general settings change also refreshes seo: the site name and tagline fill every page’s title', () => {
     expect(tagsForSettingsChange('general')).toEqual(['settings', 'seo']);
   });
+
+  it('an ads or consent settings change refreshes the ad configuration and the public settings', () => {
+    expect(tagsForSettingsChange('ads')).toEqual(['settings', 'ads']);
+    expect(tagsForSettingsChange('consent')).toEqual(['settings', 'ads']);
+  });
 });

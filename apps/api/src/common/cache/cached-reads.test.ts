@@ -16,6 +16,9 @@ describe('cachedReadGroupsFor', () => {
     ]);
     expect(cachedReadGroupsFor(['seo'])).toEqual([CACHED_READS.seoSettings.group]);
     expect(cachedReadGroupsFor(['navigation'])).toEqual([CACHED_READS.navigation.group]);
+    expect(cachedReadGroupsFor(['ads'])).toEqual([CACHED_READS.adsConfig.group]);
+    // The ad configuration and ads.txt share one group, so any ad change makes both stale.
+    expect(CACHED_READS.adsTxt.group).toBe(CACHED_READS.adsConfig.group);
     expect(CACHED_READS.redirects.group).toBe(CACHED_READS.seoSettings.group);
     // Both SEO reads share one group, so one tag makes both stale.
     expect(CACHED_READS.publicSeoSettings.group).toBe(CACHED_READS.seoSettings.group);
@@ -42,5 +45,7 @@ describe('cachedReadGroupsFor', () => {
     expect(CACHED_READS.publicSeoSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.redirects.ttlSeconds).toBe(600);
     expect(CACHED_READS.navigation.ttlSeconds).toBe(600);
+    expect(CACHED_READS.adsConfig.ttlSeconds).toBe(300);
+    expect(CACHED_READS.adsTxt.ttlSeconds).toBe(600);
   });
 });

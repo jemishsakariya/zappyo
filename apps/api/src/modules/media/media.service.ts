@@ -7,7 +7,8 @@
  * - Listing is also open to `games.edit`, `categories.manage` and `collections.manage`: the media picker inside those forms needs
  *   only the form's permission (kyp/adminpanel/roles-and-permissions.md). Everything else needs
  *   `media.manage`.
- * - An asset that a game or category uses cannot be deleted (`422 MEDIA_IN_USE`, with where it is used).
+ * - An asset that a game, category, collection or ad campaign uses cannot be deleted (`422 MEDIA_IN_USE`,
+ *   with where it is used).
  * - Delete hides the asset at once and queues `delete-media-files`, which removes its files and its row.
  *   If the queue cannot be reached the asset stays hidden and the error is logged.
  * - Every change is audit-logged in its own transaction.

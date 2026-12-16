@@ -33,6 +33,8 @@ export const ERROR_CODES = [
    * `confirmLegalReviewPending: true`, or clear the mark first.
    */
   'LEGAL_REVIEW_PENDING',
+  /** The ad placement already has an ad unit; unlink that unit first (P5-BE-04). */
+  'PLACEMENT_HAS_UNIT',
   // 413
   'PAYLOAD_TOO_LARGE',
   'UPLOAD_TOO_LARGE',
@@ -54,7 +56,10 @@ export const ERROR_CODES = [
   'CATEGORY_CYCLE',
   /** The stored upload is not the size the browser declared; the upload must start again. */
   'UPLOAD_SIZE_MISMATCH',
-  /** A media asset that a game, category or collection uses cannot be deleted; `details.usage` says where. */
+  /**
+   * A media asset that a game, category, collection or ad campaign uses cannot be deleted; `details.usage`
+   * says where.
+   */
   'MEDIA_IN_USE',
   /**
    * A published external game keeps its address: the new one failed its check. `details` has
@@ -74,6 +79,13 @@ export const ERROR_CODES = [
   /** A blog author who still has posts cannot be deleted; give them another author first (P4-BE-08). */
   'BLOG_AUTHOR_HAS_POSTS',
   'FAQ_GROUP_FULL',
+  /**
+   * An ad provider cannot be switched on while a field it needs is empty; `details.missing` lists them
+   * (`missingProviderFields`, P5-BE-02).
+   */
+  'AD_PROVIDER_INCOMPLETE',
+  /** One of the website's six ad placements: it cannot be deleted, only switched off (P5-BE-03). */
+  'SYSTEM_PLACEMENT',
   // 429
   'RATE_LIMITED',
   // 500

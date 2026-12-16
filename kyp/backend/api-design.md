@@ -227,7 +227,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | GET | `/v1/admin/media` | `media.manage`, `games.edit`, `categories.manage` or `collections.manage` (the route asks for a full session and the service checks; the picker inside a form needs only the form's permission) | Media library. Filters: kind, status, search (title, alt text, file name). Sorts: `createdAt`, `title`, `sizeBytes`. `url` is the widest WebP variant on the assets host, `null` until processed. | 2 |
 | GET | `/v1/admin/media/{mediaAssetId}` | `media.manage` | One asset with its variants and where it is used. | 2 |
 | PATCH | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Edit alt text and title. A new alt text refreshes the pages that show it: each public game with the file as a screenshot, and the blog and each published post with it as featured image (P4-FE-14). | 2 |
-| DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while a game, a category or a collection (cover) uses the asset (`422 MEDIA_IN_USE`, `details.usage`). Hides it at once and queues `delete-media-files`, which removes its files and row. `204`. | 2 |
+| DELETE | `/v1/admin/media/{mediaAssetId}` | `media.manage` | Delete. Refused while a game, a category, a collection (cover) or an ad campaign (image, P5-BE-05) uses the asset (`422 MEDIA_IN_USE`, `details.usage`). Hides it at once and queues `delete-media-files`, which removes its files and row. `204`. | 2 |
 
 Media files are uploaded through the `uploads` module with purpose `MEDIA`.
 
@@ -411,32 +411,48 @@ Every change refreshes `navigation`. Category, page and collection links are sto
 
 ## advertisements
 
+Module `apps/api/src/modules/advertisements/` (P5-BE-02 to P5-BE-10, P5-BE-12; contracts in
+`packages/validation/src/ads/`). Reading needs `ads.view`, changing needs `ads.manage` (the SEO pattern of
+decision 0026). Every write is audited (`ads.*`, below) and refreshes the website's `ads` tag; a write
+that changes what `/v1/settings` reports (`adSources`) also refreshes `settings`. A secret value is never
+sent back, never logged and never written to the audit log ("set" or "cleared" only).
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/ads/config` | public | What the website needs to show ads: enabled providers, public ids, placements for this page type and device, test mode, consent requirements, frequency limits. No secrets. | 5 |
-| GET | `/v1/ads/ads-txt` | public | The `ads.txt` content. The website serves it at `/ads.txt`. | 5 |
-| GET | `/v1/admin/ads/providers` | `ads.view` | Providers with status. | 5 |
-| PATCH | `/v1/admin/ads/providers/{providerId}` | `ads.manage` | Enable or disable, set publisher id and validated settings. | 5 |
-| POST | `/v1/admin/ads/providers/{providerId}/test-connection` | `ads.manage` | Check the provider configuration. | 5 |
-| GET | `/v1/admin/ads/placements` | `ads.view` | Placements. | 5 |
-| POST | `/v1/admin/ads/placements` | `ads.manage` | Create a placement. | 5 |
-| PATCH | `/v1/admin/ads/placements/{placementId}` | `ads.manage` | Edit: page types, devices, size, enabled. | 5 |
-| DELETE | `/v1/admin/ads/placements/{placementId}` | `ads.manage` | Delete. | 5 |
-| GET | `/v1/admin/ads/units` | `ads.view` | Ad units. | 5 |
-| POST | `/v1/admin/ads/units` | `ads.manage` | Create a unit and link it to a placement. | 5 |
-| PATCH | `/v1/admin/ads/units/{unitId}` | `ads.manage` | Edit. | 5 |
-| DELETE | `/v1/admin/ads/units/{unitId}` | `ads.manage` | Delete. | 5 |
-| GET | `/v1/admin/ads/campaigns` | `ads.view` | Internal promos and direct sponsorship campaigns. | 5 |
-| POST | `/v1/admin/ads/campaigns` | `ads.manage` | Create a campaign with dates, image and link. | 5 |
-| PATCH | `/v1/admin/ads/campaigns/{campaignId}` | `ads.manage` | Edit. | 5 |
-| DELETE | `/v1/admin/ads/campaigns/{campaignId}` | `ads.manage` | Delete. | 5 |
-| GET | `/v1/admin/ads/settings` | `ads.view` | Global ad settings: emergency off switch, test mode, consent, interstitial frequency limits. | 5 |
-| PUT | `/v1/admin/ads/settings` | `ads.manage` | Save global ad settings. | 5 |
-| GET | `/v1/admin/ads/ads-txt` | `ads.view` | Read `ads.txt` lines. | 5 |
-| PUT | `/v1/admin/ads/ads-txt` | `ads.manage` | Save `ads.txt` lines (validated line by line). | 5 |
-| GET | `/v1/admin/ads/reports` | `ads.view` | Provider-reported numbers by date, placement, game, device, country. **Blocked** until providers approve the site. | 5 (blocked) |
+| GET | `/v1/ads/config` | public (`X-Website-Secret`, BE-0025) | `PublicAdsConfigSchema`, for the whole site (no query, decision 0027 point 5): `adsEnabled`, `testMode`, the enabled providers with their public ids only, the enabled placements with their page types, devices, sizes and what fills them (an AdSense unit id, or the campaigns that have not ended, highest priority first, with their dates and image), `inGame` (the provider and formats on offer), the frequency limits and break switches, and the consent settings. While the emergency switch is off it is exactly `ADS_OFF_CONFIG` with the consent settings. Cached in Redis (`ads:config`, group `ads`, 300 s); `public, max-age=60`. `503` in maintenance mode, as every visitor route. | 5 |
+| GET | `/v1/ads/ads-txt` | public (`X-Website-Secret`) | The saved `ads.txt`, exactly, as `text/plain; charset=utf-8`; `404` while none is saved. The website serves it at `/ads.txt`. Cached in Redis (`ads:txt`, group `ads`, 600 s); `503` in maintenance mode. | 5 |
+| GET | `/v1/admin/ads/overview` | `ads.view` | `AdsOverviewSchema`: the status below, each provider (on, needs approval, check result), placements total and enabled, running campaigns, the consent tool. | 5 |
+| GET | `/v1/admin/ads/status` | admin (any signed-in admin) | `{ adsEnabled, testMode, offReason }` for the top bar's chips. Not secret. | 5 |
+| PUT | `/v1/admin/ads/switch` | `ads.manage` | The emergency switch: `{ adsEnabled, reason }` (a reason of 3 to 500 characters is always needed). No stale check: the switch always wins. Audit `ads.switched_off` or `ads.switched_on` with the reason; refreshes `ads` and `settings`. Answers the status. | 5 |
+| GET | `/v1/admin/ads/settings` | `ads.view` | The `ads` settings group as `AdminAdsSettingsSchema`: switch, reason, test mode, interstitial gap and per-visit limit, pre-game and mid-game breaks, `updatedAt`. | 5 |
+| PUT | `/v1/admin/ads/settings` | `ads.manage` | Save test mode, the frequency limits and the break switches (`SaveAdsSettingsBodySchema`; the switch and `ads.txt` have their own routes). `updatedAt` as loaded, else `409 STALE_UPDATE`; a gap under `INTERSTITIAL_MIN_GAP_SECONDS` is `400`. Audit `ads.settings_updated` (the changed fields); refreshes `ads` and `settings`. The same group stays reachable, with `settings.manage`, through `/v1/admin/settings/ads`. | 5 |
+| GET | `/v1/admin/ads/consent` | `ads.view` | The `consent` settings group with `updatedAt`. | 5 |
+| PUT | `/v1/admin/ads/consent` | `ads.manage` | Save it; stale check as above. Audit `ads.consent_updated`; refreshes `ads` and `settings`. Also `/v1/admin/settings/consent` with `settings.manage`. | 5 |
+| GET | `/v1/admin/ads/ads-txt` | `ads.view` | `{ adsTxt, suggestedLines, updatedAt }`: `suggestedLines` is Google's line (`googleAdsTxtLine`) for each Google provider with a publisher id. `updatedAt` is the `ads` group's. | 5 |
+| PUT | `/v1/admin/ads/ads-txt` | `ads.manage` | Save `{ adsTxt, updatedAt }`, checked line by line (`400` names the broken lines; comments and blank lines kept); stale check. Audit `ads.txt_updated`; refreshes `ads` and `settings`. | 5 |
+| GET | `/v1/admin/ads/providers` | `ads.view` | The three providers in seed order (`internal_promo`, `adsense_display`, `h5_games_ads`): formats, on/off, `publicConfig`, `secrets` (`{ name: { isSet } }` only), `missingFields`, `needsApproval`, the last check (`connectionStatus`, `connectionMessage`, `lastCheckedAt`). Not paginated (a short fixed list). | 5 |
+| PATCH | `/v1/admin/ads/providers/{providerId}` | `ads.manage` | `{ isEnabled?, publicConfig?, secrets?, updatedAt }`. `publicConfig` is checked with the provider's schema (`AD_PROVIDER_PUBLIC_CONFIG`; a bad publisher id or an unknown field is `400`) and replaces the stored values; changed values reset the last check to `NOT_CHECKED`. In `secrets` a string sets, `null` clears, a missing name keeps; a name outside `AD_PROVIDER_SECRET_FIELDS` is `400`. Switching on with a required field empty is `422 AD_PROVIDER_INCOMPLETE` with the fields in `details`. Stale check. Audit `ads.provider_updated` (public values before and after, secret names under `encryptedFields.set` and `.cleared`); refreshes `ads` and `settings`. `404` for an unknown id. | 5 |
+| POST | `/v1/admin/ads/providers/{providerId}/test-connection` | `ads.manage` | Checks what can be checked without the provider's API, and stores it: `internal_promo` is always `OK`; `adsense_display` needs a publisher id and Google's line in the saved `ads.txt`, else `PROBLEM` with the line to add; `h5_games_ads` needs a publisher id, and says approval cannot be checked here. Keeps the provider's `updatedAt`; refreshes nothing (no public value changes). Audit `ads.provider_checked`. Answers `AdProviderCheckSchema`. | 5 |
+| GET | `/v1/admin/ads/placements` | `ads.view` | Every placement, by sort order then key: key, name, page types, `allowedPageTypes` (a system placement's own list; `home` for one an admin added), devices, sizes, `filledBy`, on/off, `isSystem`, its unit and the number of campaigns running in it. Not paginated. | 5 |
+| POST | `/v1/admin/ads/placements` | `ads.manage` | Create (`CreateAdPlacementBodySchema`): key format checked, `409 ALREADY_EXISTS` for a key in use. A new placement shows on `home` only (the website draws only the six system placements, plus homepage `AD_SLOT` sections). `filledBy` must serve display ads (`400`). Audit `ads.placement_created`. `201`. | 5 |
+| PATCH | `/v1/admin/ads/placements/{placementId}` | `ads.manage` | Edit every field but the key, with `updatedAt` (`409 STALE_UPDATE`). Page types may only narrow to the allowed list (`400` names the others). Audit `ads.placement_updated`. | 5 |
+| DELETE | `/v1/admin/ads/placements/{placementId}` | `ads.manage` | Delete one an admin added (its campaign links go; its unit stays, unlinked). A system placement is `422 SYSTEM_PLACEMENT`: switch it off instead. Audit `ads.placement_deleted`. `204`. | 5 |
+| GET | `/v1/admin/ads/units` | `ads.view` | Every unit with its provider, format, provider unit id and placement. Not paginated. | 5 |
+| POST | `/v1/admin/ads/units` | `ads.manage` | Create (`CreateAdUnitBodySchema`). The provider must serve the format; `internal_promo` has no units (it shows campaigns); an AdSense unit needs a 10-digit slot id; an H5 Games Ads unit has none; only a `DISPLAY` unit links to a placement, one unit per placement (`409 PLACEMENT_HAS_UNIT`). Problems are `400` with the field's path. Audit `ads.unit_created`. `201`. | 5 |
+| PATCH | `/v1/admin/ads/units/{unitId}` | `ads.manage` | Edit name, unit id, placement, on/off with `updatedAt`; same rules. Audit `ads.unit_updated`. | 5 |
+| DELETE | `/v1/admin/ads/units/{unitId}` | `ads.manage` | Delete. Audit `ads.unit_deleted`. `204`. | 5 |
+| GET | `/v1/admin/ads/campaigns` | `ads.view` | Promos and sponsor campaigns, paginated: `status` (`SCHEDULED`, `RUNNING`, `ENDED`, `OFF`, from `campaignStatusAt`), `sort` (`startsAt`, `priority`, `name`, `createdAt`; default `-startsAt`). Each with its image summary and placements. | 5 |
+| GET | `/v1/admin/ads/campaigns/{campaignId}` | `ads.view` | One campaign. | 5 |
+| POST | `/v1/admin/ads/campaigns` | `ads.manage` | Create (`CreateAdCampaignBodySchema`): `kind` (`PROMO`, `SPONSOR`), name, a ready library image (kind `IMAGE`), an `https://` address or a site path, alt text, start, optional end after the start, priority, on/off, placements (every one must exist). Problems are `400` with the field's path. The image then shows the campaign among its uses (`AD_CAMPAIGN`, so it cannot be deleted while used). Audit `ads.campaign_created`. `201`. | 5 |
+| PUT | `/v1/admin/ads/campaigns/{campaignId}` | `ads.manage` | Replace the whole campaign, with `updatedAt` (`409 STALE_UPDATE`). Audit `ads.campaign_updated`. | 5 |
+| DELETE | `/v1/admin/ads/campaigns/{campaignId}` | `ads.manage` | Delete. Audit `ads.campaign_deleted`. `204`. | 5 |
+| GET | `/v1/admin/ads/reports` | `ads.view` | `AdReportQuerySchema`: `from`, `to` (at most 366 days, `from` not after `to`, else `400`), `breakdown` (`date`, `placement`, `game`, `device`, `country`; default `date`), filters `provider`, `placement`, `gameId`, `device`, `country`. Sums the stored provider snapshots (`ad_reporting_snapshots`) and derives fill rate, CTR, CPM and RPM with `adReportMetrics` (`null` where it would divide by zero). `status` is `WAITING_FOR_PROVIDER_APPROVAL` with zero totals and no rows while no snapshot was ever stored, else `READY`. Never invents numbers; kept apart from our own analytics. Nothing stores snapshots yet: `fetch-ad-reports` (P5-BE-11) is blocked. | 5 |
+| GET | `/v1/admin/games/{gameId}/ads` | session; `ads.view` or `games.view` (checked in the service) | `AdminGameAdsSchema`: `isAdsEnabled`, the ad capabilities the game asks for (`interstitial`, `rewarded`, from its runtime config), `ageClassification`, `updatedAt` (the game's). `404` for an unknown or deleted game. | 5 |
+| PUT | `/v1/admin/games/{gameId}/ads` | session; `ads.manage` or `games.edit` | `{ isAdsEnabled, updatedAt }`: a game edit (`409 STALE_UPDATE`; moves the game's `updatedAt`). Audit `games.ads_updated`; refreshes the game's page (`game:{slug}`) while the public sees it. The public game answer carries `isAdsEnabled` and `ageClassification`; the website applies them. | 5 |
 
-Per-game ad on/off is a field on the game, changed with `PATCH /v1/admin/games/{gameId}`.
+`GET /v1/settings` reports `adSources` (from the providers that are on) and is refreshed with every
+provider change, switch, test mode or consent change. An `AD_SLOT` homepage section whose key matches no
+enabled placement draws nothing.
 
 ## developers
 

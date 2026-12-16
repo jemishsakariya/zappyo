@@ -27,6 +27,13 @@ export const CACHED_READS = {
   redirects: { name: 'seo:redirect', group: 'seo', ttlSeconds: 10 * 60 },
   /** `GET /v1/navigation`: every visible menu with its links resolved (P4-BE-13). */
   navigation: { name: 'navigation', group: 'navigation', ttlSeconds: 10 * 60 },
+  /**
+   * `GET /v1/ads/config`: the whole site's ad configuration (P5-BE-07). Five minutes at most, so a campaign
+   * that ends with nothing changed leaves within that time (the website applies the dates too).
+   */
+  adsConfig: { name: 'ads:config', group: 'ads', ttlSeconds: 5 * 60 },
+  /** `GET /v1/ads/ads-txt`: the saved `ads.txt` text (P5-BE-08). */
+  adsTxt: { name: 'ads:txt', group: 'ads', ttlSeconds: 10 * 60 },
 } as const;
 
 const GROUPS_BY_TAG = new Map<string, readonly string[]>([
@@ -38,6 +45,8 @@ const GROUPS_BY_TAG = new Map<string, readonly string[]>([
   ['seo', [CACHED_READS.seoSettings.group]],
   // Menus link to categories, pages and collections: their changes carry the `navigation` tag too.
   ['navigation', [CACHED_READS.navigation.group]],
+  // Every ad change (providers, placements, units, campaigns, the ads and consent settings) carries `ads`.
+  ['ads', [CACHED_READS.adsConfig.group]],
 ]);
 
 /** The cached-read groups behind these website tags, without duplicates. */
