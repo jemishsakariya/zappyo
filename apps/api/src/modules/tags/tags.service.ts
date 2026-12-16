@@ -50,6 +50,8 @@ export const TAG_LIST_PERMISSIONS = ['tags.manage', 'games.edit'] as const;
 export interface TagsService {
   /** A page of tags, for an admin with one of `TAG_LIST_PERMISSIONS`. */
   list(actor: AdminSessionContext, query: ListTagsQuery): Promise<Page<AdminTag>>;
+  /** One tag, for its edit dialog opened from a link (`/tags?edit={tagId}`, P4-AD-06). */
+  get(tagId: string): Promise<AdminTag>;
   create(
     actor: AdminSessionContext,
     body: CreateTagBody,
@@ -163,6 +165,10 @@ export function createTagsService({
       });
       await refresh(tagsForTagChange([created.slug]), context);
       return toAdminTag(created);
+    },
+
+    async get(tagId) {
+      return toAdminTag(await loadTag(database, tagId));
     },
 
     async update(actor, tagId, { updatedAt, ...change }, context) {

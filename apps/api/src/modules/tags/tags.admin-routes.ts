@@ -53,6 +53,17 @@ export function registerTagsRoutes(app: ZappyoApp, { service }: { service: TagsS
     },
   });
 
+  app.get('/v1/admin/tags/:tagId', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'One tag',
+      tags: TAGS,
+      params: TagParamsSchema,
+      response: { 200: dataOf(AdminTagSchema) },
+    },
+    handler: async (request) => ({ data: await service.get(request.params.tagId) }),
+  });
+
   app.patch('/v1/admin/tags/:tagId', {
     config: { permission: PERMISSION },
     schema: {

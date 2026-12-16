@@ -214,6 +214,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | GET | `/v1/tags` | public | Visible tags with `gamesCount`, paginated; `sort` by `gamesCount` (default `-gamesCount`) or `name`. `?category=<slug>` lists only the tags of that category's public games, counted there (the category page's tag pills; empty for a hidden or unknown category) ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)). `Cache-Control: public, max-age=60`. | 3 |
 | GET | `/v1/tags/{slug}` | public | One visible tag: name, description, indexable flag, `gamesCount`, and (Phase 4) its `seo` block; `404` when hidden, deleted or unknown. `Cache-Control: public, max-age=60`. | 3, 4 |
 | GET | `/v1/admin/tags` | `tags.manage` or `games.edit` | List and search tags (`q` matches name or slug; `sort` by `name`, `gamesCount` or `createdAt`). `games.edit` reads it too, for the game editor's tag input (`TAG_LIST_PERMISSIONS`; the route is `authenticated` and the service checks). | 2 |
+| GET | `/v1/admin/tags/{tagId}` | `tags.manage` | One tag, as the list gives it: for a link to a tag's edit dialog when the tag is not on the current page (P4-AD-06). | 4 |
 | POST | `/v1/admin/tags` | `tags.manage` | Create. | 2 |
 | PATCH | `/v1/admin/tags/{tagId}` | `tags.manage` | Edit. | 2 |
 | POST | `/v1/admin/tags/{tagId}/merge` | `tags.manage` | Merge into another tag: each game keeps the target once and this tag is deleted. The redirect is added from P4-BE-03. | 2 |

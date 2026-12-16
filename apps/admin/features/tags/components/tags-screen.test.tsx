@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => import('@/test/memory-router'));
 
 const api = vi.hoisted(() => ({
   listTags: vi.fn<(params: ListTagsQuery) => Promise<ListResult<AdminTag>>>(),
+  getTag: vi.fn<(id: string) => Promise<AdminTag>>(),
   createTag: vi.fn<(body: NewTagBody) => Promise<AdminTag>>(),
   updateTag: vi.fn<(id: string, body: UpdateTagBody) => Promise<AdminTag>>(),
   mergeTag: vi.fn<(id: string, body: { targetTagId: string }) => Promise<AdminTag>>(),
@@ -393,6 +394,41 @@ describe('creating and editing a tag', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(api.updateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe('opening a tag from a link (P4-AD-06)', () => {
+  it('opens the edit dialog of a tag on the page, and closing it takes the link out of the address', async () => {
+    memoryRouter.reset('/tags?edit=logic');
+    const user = renderScreen();
+    const dialog = await screen.findByRole('dialog', { name: 'Edit "Logic"' });
+    expect(api.getTag).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(memoryRouter.current()).toBe('/tags');
+  });
+
+  it('reads a tag that is not on the page on its own', async () => {
+    memoryRouter.reset('/tags?edit=far-away');
+    api.getTag.mockResolvedValue(sampleTag({ id: 'far-away', name: 'Far away', slug: 'far-away' }));
+    renderScreen();
+    const dialog = await screen.findByRole('dialog', { name: 'Edit "Far away"' });
+    expect(within(dialog).getByLabelText('Slug (required)')).toHaveProperty('value', 'far-away');
+    expect(api.getTag).toHaveBeenCalledWith('far-away', expect.anything());
+  });
+
+  it('says so when the linked tag is gone, and leaves the table as it is', async () => {
+    memoryRouter.reset('/tags?edit=gone');
+    api.getTag.mockRejectedValue(apiError(404, 'NOT_FOUND', 'Tag not found.'));
+    renderScreen();
+    await waitFor(() => {
+      expect(currentToasts().map((item) => item.message)).toEqual(['Tag not found.']);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(memoryRouter.current()).toBe('/tags');
+    expect(await screen.findByRole('button', { name: 'Logic' })).toBeDefined();
   });
 });
 

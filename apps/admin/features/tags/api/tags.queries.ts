@@ -10,13 +10,22 @@ import {
 
 import type { ListResult } from '@/services/api-client';
 
-import { createTag, deleteTag, listTags, mergeTag, updateTag, type NewTagBody } from './tags.api';
+import {
+  createTag,
+  deleteTag,
+  getTag,
+  listTags,
+  mergeTag,
+  updateTag,
+  type NewTagBody,
+} from './tags.api';
 
 /** Cache keys of the tags (kyp/adminpanel/conventions.md section 1). */
 export const tagKeys = {
   all: ['tags'] as const,
   lists: () => [...tagKeys.all, 'list'] as const,
   list: (params: ListTagsQuery) => [...tagKeys.lists(), params] as const,
+  detail: (tagId: string) => [...tagKeys.all, 'detail', tagId] as const,
 };
 
 /** One page of tags, for the table; the previous page stays on screen while the next loads. */
@@ -25,6 +34,15 @@ export function useTags(params: ListTagsQuery): UseQueryResult<ListResult<AdminT
     queryKey: tagKeys.list(params),
     queryFn: ({ signal }) => listTags(params, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** One tag by its id, read only when `tagId` is set: a link that opens its edit dialog. */
+export function useTag(tagId: string | null): UseQueryResult<AdminTag> {
+  return useQuery({
+    queryKey: tagKeys.detail(tagId ?? ''),
+    queryFn: ({ signal }) => getTag(tagId ?? '', signal),
+    enabled: tagId !== null,
   });
 }
 
@@ -39,7 +57,7 @@ function useTagChange<Result, Variables>(
   return useMutation({
     mutationFn: change,
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: tagKeys.lists() });
+      await queryClient.invalidateQueries({ queryKey: tagKeys.all });
     },
   });
 }

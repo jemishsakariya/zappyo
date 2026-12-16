@@ -30,6 +30,13 @@ export function listTags(
   });
 }
 
+/** `GET /tags/:tagId`: one tag, for its edit dialog opened from a link (`/tags?edit={tagId}`). */
+export function getTag(tagId: string, signal?: AbortSignal): Promise<AdminTag> {
+  return apiClient.get(tagPath(tagId), AdminTagSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
 /** What a create sends: the fields left out take the schema's defaults on the server. */
 export type NewTagBody = z.input<typeof CreateTagBodySchema>;
 

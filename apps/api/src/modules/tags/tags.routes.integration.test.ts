@@ -146,6 +146,22 @@ describe('create, list and change', () => {
     await testApp.close();
   });
 
+  it('reads one tag by its id, and 404 for one that does not exist (P4-AD-06)', async () => {
+    const { testApp, actor } = await setUp();
+    const tag = await createTag(testApp, actor);
+    const read = await send(testApp, actor, 'GET', `/v1/admin/tags/${tag.id}`);
+    expect(read.statusCode, read.body).toBe(200);
+    expect(TagBody.parse(read.json()).data).toEqual(tag);
+    const missing = await send(
+      testApp,
+      actor,
+      'GET',
+      '/v1/admin/tags/01900000-0000-7000-8000-000000000000',
+    );
+    expect(missing.statusCode).toBe(404);
+    await testApp.close();
+  });
+
   it('changes a tag, audits before and after, and refuses a stale form', async () => {
     const { testApp, actor } = await setUp();
     const tag = await createTag(testApp, actor);
@@ -254,6 +270,7 @@ describe('permissions', () => {
 
     const attempts = [
       send(testApp, viewer, 'GET', '/v1/admin/tags'),
+      send(testApp, viewer, 'GET', `/v1/admin/tags/${tag.id}`),
       send(testApp, viewer, 'POST', '/v1/admin/tags', { name: 'Nope' }),
       send(testApp, viewer, 'PATCH', `/v1/admin/tags/${tag.id}`, {
         name: 'Nope',

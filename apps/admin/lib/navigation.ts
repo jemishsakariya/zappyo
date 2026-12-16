@@ -1,5 +1,6 @@
 import type { PermissionKey } from '@zappyo/validation';
 import {
+  FileSearch,
   FolderTree,
   Gamepad2,
   House,
@@ -131,6 +132,13 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         permission: 'seo.manage',
         description:
           'Paths search engines may not read, the indexing rules and the sitemap counts.',
+      },
+      {
+        label: 'Missing metadata',
+        href: routes.missingMetadata(),
+        icon: FileSearch,
+        permission: 'seo.manage',
+        description: 'Public pages with no meta description or sharing image, or a title too long.',
       },
     ],
   },

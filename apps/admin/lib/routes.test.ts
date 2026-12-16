@@ -43,6 +43,11 @@ describe('routes', () => {
     expect(routes.seoSettings()).toBe('/seo/settings');
     expect(routes.redirects()).toBe('/seo/redirects');
     expect(routes.robots()).toBe('/seo/robots');
+    expect(routes.missingMetadata()).toBe('/seo/missing-metadata');
+    expect(routes.brokenLinks()).toBe('/seo/broken-links');
+    expect(routes.editTag('tag 1')).toBe('/tags?edit=tag%201');
+    expect(routes.page('p1')).toBe('/pages/p1');
+    expect(routes.blogPost('b1')).toBe('/blog/posts/b1');
     expect(routes.collections()).toBe('/collections');
     expect(routes.newCollection()).toBe('/collections/new');
     expect(routes.collection('a/b')).toBe('/collections/a%2Fb');

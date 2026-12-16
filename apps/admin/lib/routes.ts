@@ -55,6 +55,8 @@ export const routes = {
   newCategory: (): string => '/categories/new',
   category: (categoryId: string): string => `/categories/${encodeURIComponent(categoryId)}`,
   tags: (): string => '/tags',
+  /** The tags screen with one tag's edit dialog open (P4-AD-06: the SEO reports link it). */
+  editTag: (tagId: string): string => `/tags?edit=${encodeURIComponent(tagId)}`,
   collections: (): string => '/collections',
   newCollection: (): string => '/collections/new',
   collection: (collectionId: string): string => `/collections/${encodeURIComponent(collectionId)}`,
@@ -66,6 +68,17 @@ export const routes = {
   redirects: (): string => '/seo/redirects',
   /** The robots rules, the indexing rules and the sitemap status (`/seo/robots`). */
   robots: (): string => '/seo/robots',
+  /** The SEO reports (`/seo/missing-metadata`, `/seo/broken-links`). */
+  missingMetadata: (): string => '/seo/missing-metadata',
+  brokenLinks: (): string => '/seo/broken-links',
+  /** The CMS pages (P4-AD-08, P4-AD-09). */
+  pages: (): string => '/pages',
+  newPage: (): string => '/pages/new',
+  page: (pageId: string): string => `/pages/${encodeURIComponent(pageId)}`,
+  /** The blog posts (P4-AD-11, P4-AD-12). */
+  blogPosts: (): string => '/blog/posts',
+  newBlogPost: (): string => '/blog/posts/new',
+  blogPost: (postId: string): string => `/blog/posts/${encodeURIComponent(postId)}`,
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>
