@@ -26,6 +26,7 @@ const SETTINGS = {
   maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
   trustedExternalDomains: [],
   registrationOpen: false,
+  submissionsOpen: false,
   adSources: { providers: [], consentTool: 'NONE' as const },
 };
 

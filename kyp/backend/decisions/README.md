@@ -56,3 +56,4 @@ before the phase that depends on it starts.
 | [0011](../../decisions/0011-monitoring-and-ad-reports-come-later.md) | Monitoring and ad reports come later |
 | [0013](../../decisions/0013-uuid-v7-ids-and-random-game-keys.md) | UUID v7 ids and random game keys |
 | [BE-0026](./BE-0026-phase-6-table-details.md) | Phase 6 tables: contact and reports share the inbox enums and event shape; history rows have `created_at` only and refuse updates with `P0001`; an upload session has exactly one owner (a check); kebab-case email template names | Accepted |
+| [BE-0027](./BE-0027-emails-after-commit-and-the-public-settings-read.md) | Emails after a commit go through one notifier that never throws and sends staff emails one job per address; the test email answers `503` when the queue is down; the failing external game email repeats once a day; the public settings are a read group cleared by the `settings` tag, which the `developer-terms` page adds | Accepted |

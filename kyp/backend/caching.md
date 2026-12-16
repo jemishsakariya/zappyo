@@ -66,7 +66,7 @@ The client never queues commands while Redis is down: each command fails at once
 |---|---|---|---|
 | Admin session + permission set | `sess:admin:{tokenHash}` | 60 seconds | Logout, revocation, password change, role or permission change, account disabled |
 | Player session | `sess:player:{tokenHash}` | 60 seconds (never longer than the session has left) | Logout, revocation, password change, account deleted |
-| Public settings | `cache:settings:public` | 10 minutes | Any settings group is saved (built: P1-BE-21) |
+| Public settings (`GET /v1/settings`, also read by maintenance mode) | `cache:settings:public:v{n}` (group `settings:public`) | 10 minutes | Built (P1-BE-21; a read group since P6-BE-15): every change tagged `settings`: any settings group saved, an ad provider saved, and the `developer-terms` page published, unpublished or deleted (it decides `submissionsOpen`) |
 | Navigation menus (`GET /v1/navigation`) | `cache:navigation:v{n}` (group `navigation`) | 10 minutes | Built (P4-BE-13): every change tagged `navigation`: a menu or item changes (`navigation.cache-tags.ts`), and a category, a public CMS page or a public collection a menu can link to changes |
 | Homepage sections with games | `cache:homepage:v{n}` (group `homepage`) | 5 minutes | Built (P3-BE-08): every change tagged `home` (a section, a game shown there published, unpublished or listed differently, a category or collection change; trending recomputed, Phase 7) |
 | Category tree with counts | `cache:categories:v{n}` (group `categories`) | 10 minutes | Built (P3-BE-08): every change tagged `categories` (a category changes; a game is published, unpublished or re-categorised) |
@@ -155,13 +155,13 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Homepage section changed | `home` |
 | Trending or popularity recomputed | `games`, `home` |
 | Navigation menu or its items changed (P4-BE-11, `navigation.cache-tags.ts`) | `navigation` |
-| CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing |
+| CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing. The `developer-terms` page appearing or leaving (published, unpublished, deleted, a slug change to or from it) also refreshes `settings`: it opens or closes submissions (`submissionsOpen`, P6-BE-15) |
 | Blog post created, published, unpublished, edited, restored, deleted (P4-BE-08, `blogs.cache-tags.ts`) | While the public sees the post before or after: `blog`, `blog-post:{slug}` (old and new slug), `blog-category:{slug}` (old and new category); also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public post changes slug, index switch or category. A draft changes nothing |
 | Blog category created, edited, deleted | `blog`, `blog-category:{slug}` (old and new slug); a new slug or a delete also `seo` |
 | Blog tag or author edited or deleted | `blog` (cards and post pages show them; the website tags every post page with `blog` too) |
 | FAQ group or question changed (P4-BE-10, `faqs.cache-tags.ts`) | A global or developer group: `faqs`. A game group: `game:{slug}` while the game is public (`loadGameCacheFacts`), else nothing. A category group: `category:{slug}` while the category is visible, else nothing |
 | Ad configuration changed (P5-BE-12, `ads.changes.ts` `tagsForAdsChange`): a placement, unit or campaign | `ads` |
-| A provider saved (on/off, public ids, secrets) | `ads`, `settings` (`/v1/settings` reports `adSources`; the public settings read is thrown away by name) |
+| A provider saved (on/off, public ids, secrets) | `ads`, `settings` (`/v1/settings` reports `adSources`; the `settings` tag also clears the API's `settings:public` read group) |
 | The `ads` or `consent` settings group saved, through `/v1/admin/ads/…` or `/v1/admin/settings/…`: the emergency switch, test mode, frequency limits, breaks, consent, `ads.txt` (`settings.cache-tags.ts`) | `settings`, `ads` |
 | A game's ads switch (`PUT /v1/admin/games/{gameId}/ads`, through `runGameChange`) | `game:{slug}` while the public sees the game (the public game answer carries `isAdsEnabled`) |
 | SEO settings (`settings.cache-tags.ts`) or a redirect (`tagsForRedirectChange` in `seo.cache-tags.ts`) changed | `seo` (the settings save also refreshes `settings`) |

@@ -7,6 +7,7 @@ import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
 import {
+  EmailSettingsSchema,
   GamesSettingsSchema,
   PlayerSettingsSchema,
   type PlayerSettings,
@@ -37,7 +38,11 @@ import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cach
 import { createAuditLog } from './common/audit/index.js';
 import { createBotChecker, registerBotCheck } from './common/bot-check/index.js';
 import { createIpHasher, createVoterHasher, secretBoxFromConfig } from './common/crypto/index.js';
-import { createQueueEmailOutbox, type EmailOutbox } from './common/email/index.js';
+import {
+  createEmailNotifier,
+  createQueueEmailOutbox,
+  type EmailOutbox,
+} from './common/email/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
 import { createHtmlSanitizer } from './common/html/sanitize.js';
 import type { ZappyoApp } from './common/http/app-types.js';
@@ -263,8 +268,17 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     logger,
     clock,
+    emailOutbox: outbox,
+    adminOrigin: config.sites.adminOrigin,
   });
   const seo = createSeo({ database, cache, publicUrls: fileStorage.publicUrls, settings });
+  // Emails queued after a change was saved: never fail the request (decision 0028 section 6).
+  const notifier = createEmailNotifier({
+    outbox,
+    readEmailSettings: async () =>
+      EmailSettingsSchema.parse((await settings.getGroup('email')).values),
+    logger,
+  });
   seoModule(app, {
     seo,
     database,
@@ -320,6 +334,8 @@ export async function buildApp({
     webOrigin: config.sites.webOrigin,
     seo: seo.resolver,
     faqs: faqs.publicFaqs,
+    notifier,
+    adminOrigin: config.sites.adminOrigin,
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   searchModule(app, { database, publicGames: games.publicGames, cache });

@@ -1,0 +1,37 @@
+{
+  "name": "@zappyo/email-templates",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Every email Zappyo sends, as subject, plain text and HTML: rendered by the worker to send and by the API for the admin's email preview.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@zappyo/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage"
+  },
+  "dependencies": {
+    "@zappyo/validation": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

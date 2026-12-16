@@ -18,6 +18,10 @@ const MessageSchema = z.object({
   HTML: z.string(),
   From: z.object({ Address: z.string(), Name: z.string() }),
   To: z.array(z.object({ Address: z.string() })),
+  ReplyTo: z
+    .array(z.object({ Address: z.string() }))
+    .nullable()
+    .default([]),
 });
 
 export type CaughtEmail = z.infer<typeof MessageSchema>;

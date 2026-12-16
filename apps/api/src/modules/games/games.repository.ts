@@ -3,20 +3,21 @@
  * change data take the caller's transaction. Games in the bin are left out unless a method says otherwise.
  */
 import type { DatabaseClient, Transaction } from '@zappyo/database';
-import type {
-  AgeClassification,
-  BuildStatus,
-  ExternalCheckStatus,
-  GAME_SORT_FIELDS,
-  GameControl,
-  GameExtraHeaders,
-  GameMediaRole,
-  GameOrientation,
-  GameStatus,
-  GameType,
-  IntegrationMethod,
-  MediaKind,
-  MediaStatus,
+import {
+  type AgeClassification,
+  type BuildStatus,
+  EXTERNAL_CHECK_ALERT_AFTER,
+  type ExternalCheckStatus,
+  type GAME_SORT_FIELDS,
+  type GameControl,
+  type GameExtraHeaders,
+  type GameMediaRole,
+  type GameOrientation,
+  type GameStatus,
+  type GameType,
+  type IntegrationMethod,
+  type MediaKind,
+  type MediaStatus,
 } from '@zappyo/validation';
 
 import type { PageWindow } from '../../common/http/paginate.js';
@@ -77,6 +78,13 @@ function whereOf(filter: GameListFilter, idsWithBuildStatus: string[] | null) {
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.gameType === undefined ? {} : { gameType: filter.gameType }),
     ...(filter.featured === undefined ? {} : { isFeatured: filter.featured }),
+    ...(filter.externalCheckFailing === undefined
+      ? {}
+      : {
+          externalCheckFailures: filter.externalCheckFailing
+            ? { gte: EXTERNAL_CHECK_ALERT_AFTER }
+            : { lt: EXTERNAL_CHECK_ALERT_AFTER },
+        }),
     ...(filter.categoryId === undefined
       ? {}
       : { categories: { some: { categoryId: filter.categoryId } } }),
@@ -191,6 +199,8 @@ export interface GameListFilter {
   buildStatus?: BuildStatus | undefined;
   /** Featured games only (`true`) or the others (`false`). */
   featured?: boolean | undefined;
+  /** Games flagged for failing external URL checks (`true`) or the others (`false`). */
+  externalCheckFailing?: boolean | undefined;
   deleted: 'exclude' | 'only';
   sort: { field: (typeof GAME_SORT_FIELDS)[number]; direction: 'asc' | 'desc' };
 }
@@ -303,19 +313,20 @@ export interface GamesRepository {
   setExternalSource(
     transaction: Transaction,
     gameId: string,
-    change: ExternalCheckFields & { externalUrl: string },
+    change: ExternalCheckFields & { externalUrl: string; externalCheckFailures?: number },
     now: Date,
   ): Promise<void>;
   /**
-   * Saves a recheck if the game still has `externalUrl` and is not in the bin; `false` when it changed
-   * meanwhile. `updatedAt` stays: a background check must not make an open edit form stale.
+   * Saves a recheck if the game still has `externalUrl` and is not in the bin, and counts the failures in a
+   * row (`VALID` sets the count to 0). Answers the new count, or `null` when the game changed meanwhile.
+   * `updatedAt` stays: a background check must not make an open edit form stale.
    */
   saveExternalCheck(
     database: Database,
     gameId: string,
     externalUrl: string,
     fields: ExternalCheckFields,
-  ): Promise<boolean>;
+  ): Promise<{ externalCheckFailures: number } | null>;
   /** Published external games with an address, for the daily recheck. */
   findPublishedExternalIds(database: Database): Promise<string[]>;
   /** Scheduled games whose publish time has come, oldest first. Games in the bin are left out. */
@@ -560,13 +571,19 @@ export function createGamesRepository(): GamesRepository {
 
     async saveExternalCheck(database, gameId, externalUrl, fields) {
       // Raw SQL: Prisma's `@updatedAt` would move `updated_at` on any update it writes.
-      const count = await database.$executeRaw`
+      const rows = await database.$queryRaw<Array<{ external_check_failures: number }>>`
         UPDATE games
         SET external_check_status = ${fields.externalCheckStatus}::external_check_status,
             external_check_reason = ${fields.externalCheckReason},
-            external_checked_at = ${fields.externalCheckedAt}
-        WHERE id = ${gameId}::uuid AND external_url = ${externalUrl} AND deleted_at IS NULL`;
-      return count === 1;
+            external_checked_at = ${fields.externalCheckedAt},
+            external_check_failures = CASE
+              WHEN ${fields.externalCheckStatus} = 'VALID' THEN 0
+              ELSE external_check_failures + 1
+            END
+        WHERE id = ${gameId}::uuid AND external_url = ${externalUrl} AND deleted_at IS NULL
+        RETURNING external_check_failures`;
+      const [row] = rows;
+      return row === undefined ? null : { externalCheckFailures: row.external_check_failures };
     },
 
     async findPublishedExternalIds(database) {

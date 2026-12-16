@@ -41,7 +41,7 @@ export async function setRegistrationOpen(
       [JSON.stringify({ isOpen })],
     ),
   );
-  await deleteRedisKeys('zappyo:*:cache:settings:public');
+  await deleteRedisKeys('zappyo:*:cache:settings:public:v*');
 
   const response = await request.post('/internal/revalidate', {
     data: { tags: ['settings'] },

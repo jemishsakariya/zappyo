@@ -248,7 +248,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Email
 
-- [ ] **P6-BE-15 — Email settings, templates and test send**
+- [x] **P6-BE-15 — Email settings, templates and test send**
   - **Do:** The `email` settings group (sender name and address, reply-to, staff notification addresses).
     Templates for: submission verification, submission received, changes requested, approved, rejected, new
     submission (staff), contact received (staff), copyright report (staff). `POST …/settings/email/test`.
@@ -267,6 +267,35 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     daily checks in a row, a "published external game is failing" staff email (deduplicated per game and
     day) and a flag the admin game table can filter on. Tests: the counter rises and resets; the email is
     queued once on the third failure.
+  - **Built (2026-12-16):** package `packages/email-templates` (`@zappyo/email-templates`: `renderEmail`,
+    `layout.ts` with `escapeHtml`, `oneLine`, `formatUtc`, a details table and a quoted message), moved from
+    the worker, which renders with it; the eleven Phase 6 templates in `EmailMessageSchema` (kebab-case names,
+    [BE-0026](../decisions/BE-0026-phase-6-table-details.md)); `send-email` takes `fromName` and `replyTo`
+    (the transport keeps `EMAIL_FROM`'s address and sets the display name and Reply-To); settings groups
+    `submissions`, `email`, `contact` with the 0028 section 3 defaults; `submissionsOpen` in `GET /v1/settings`
+    (the switch and a published `developer-terms` page, `DEVELOPER_TERMS_PAGE_SLUG`), the public settings now a
+    `settings:public` read group cleared by the `settings` tag, which a `developer-terms` page appearing or
+    leaving adds; `common/email/email-notifier.ts` (`sendAfterCommit`, `notifyStaff`: never throws, logs no
+    address, one job per staff address); `POST /v1/admin/settings/email/test` (`settings.manage`, `202`); the
+    `games.external_check_failures` counter in `recheck` and `PUT …/external-source`,
+    `EXTERNAL_CHECK_ALERT_AFTER = 3`, the `staff-external-game-failing` email for a published game once per
+    game and day, `externalCheckFailing` on `GET /v1/admin/games` and `externalCheckFailures` on the admin game
+    and its list row. The emails of P6-BE-04 to P6-BE-14 are queued by their own steps through the notifier
+    ([BE-0027](../decisions/BE-0027-emails-after-commit-and-the-public-settings-read.md)).
+  - **Tests (passed, 2026-12-16):** unit — `packages/email-templates` `render-email.test.ts` (22: every
+    template, hostile values escaped, a text part, one-line subjects); `email-notifier.test.ts` (6: sender and
+    reply-to from settings, one job per staff address, a queue failure never throws and logs no address,
+    settings that cannot be read); `pages.cache-tags.test.ts` (the `developer-terms` page refreshes
+    `settings`); `cached-reads.test.ts`; `transport.test.ts` (`senderAddress`); validation `settings.schemas.test.ts`
+    (the new groups). Integration — `settings.phase-6.integration.test.ts` (8: groups read and save, duplicate
+    addresses and inquiry keys refused, `submissionsOpen` follows the switch and the terms page through publish
+    and unpublish, the test email's payload, a new key per click, `400`, `403`, `503`);
+    `external-source.routes.integration.test.ts` (3 new: the count rises, one email on the third failure with
+    the same dedupe key that day, `VALID` resets, a new address resets, no email for a draft; the list filter
+    and the detail field). Mail catcher — worker `mailpit.integration.test.ts`: the test email arrives in
+    Mailpit with the settings' sender name and Reply-To; with the SMTP server down the job is retried
+    (`delayed`, one attempt made) and nothing is delivered, while the API side never waits for SMTP. Suites:
+    API unit 589, API integration 763, worker unit 321, worker `src/email` integration 5, validation 890.
 
 - [ ] **P6-BE-16 — Retention for submissions**
   - **Do:** Maintenance job that deletes files of rejected and expired submissions after the retention
@@ -319,3 +348,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; each step carries its "Decided (P6-PL-01)" line from decision 0028. |
 | 2026-12-16 | P6-BE-01 built and tested: the Phase 6 tables, the append-only trigger, all Phase 6 contracts and the transition table ([BE-0026](../decisions/BE-0026-phase-6-table-details.md)). |
 | 2026-12-16 | P6-BE-02 built and tested: the `Idempotency-Key` hook (`config: { idempotency: true }`) and the `submission-status` bucket; the bot-check verifier came with P6-PL-03. |
+| 2026-12-16 | P6-BE-15 built and tested: `@zappyo/email-templates`, the Phase 6 templates, the `submissions`, `email` and `contact` settings groups, `submissionsOpen`, the email notifier, the test email route and the external URL failure counter with its staff email and admin filter. |

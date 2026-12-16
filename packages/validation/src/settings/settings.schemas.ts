@@ -4,7 +4,8 @@
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
  * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`; Phase 3 adds
- * `registration` and `player`; Phase 4 adds `seo`; Phase 5 adds `ads` and `consent`. File settings hold storage keys, never URLs: the API turns them into URLs
+ * `registration` and `player`; Phase 4 adds `seo`; Phase 5 adds `ads` and `consent`; Phase 6 adds
+ * `submissions`, `email` and `contact` (decision 0028 section 3). File settings hold storage keys, never URLs: the API turns them into URLs
  * when it answers.
  */
 import { z } from 'zod';
@@ -22,6 +23,9 @@ import {
   ConsentToolSchema,
 } from '../ads/ads-settings.js';
 import { TitleTemplateSchema } from '../seo/seo-templates.js';
+import { EmailSchema } from '../common/email.js';
+import { GAME_TYPES, GameTypeSchema } from '../games/game-enums.js';
+import { ContactInquiryTypeSchema } from '../contact/contact.schemas.js';
 
 /** A key in the media bucket (`media/…`), as `@zappyo/storage` builds them. Never a URL. */
 export const MediaKeySchema = z
@@ -244,6 +248,58 @@ export const SeoSettingsSchema = z.strictObject({
     .refine(eachOnce, { message: 'Each path may appear once.' }),
 });
 
+/**
+ * Developer submissions (decision 0028 section 3). Submissions are open only when `isOpen` is on **and** the
+ * `developer-terms` page is published.
+ */
+export const SubmissionsSettingsSchema = z.strictObject({
+  isOpen: z.boolean(),
+  allowedGameTypes: z
+    .array(GameTypeSchema)
+    .min(1, 'Allow at least one game type.')
+    .refine(eachOnce, { message: 'Each game type may appear once.' }),
+  maxZipSizeMb: z.number().int().min(1).max(5_000),
+  maxImageSizeMb: z.number().int().min(1).max(50),
+  maxScreenshots: z.number().int().min(0).max(20),
+  /** Submissions one email address may send in 24 hours (`429 SUBMISSION_LIMIT_REACHED` above). */
+  maxPerEmailPerDay: z.number().int().min(1).max(100),
+  /** A submission not verified and finished in this time expires and its files are deleted. */
+  unverifiedExpiryHours: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30),
+  /** A submission with changes requested and no new files in this time expires. */
+  changesRequestedExpiryDays: z.number().int().min(1).max(365),
+  /** A rejected or expired submission's files are deleted after this time (P6-BE-16). */
+  rejectedRetentionDays: z.number().int().min(1).max(3_650),
+});
+
+/**
+ * Emails (decision 0028 section 6). The sender address stays the `EMAIL_FROM` environment variable: Gmail
+ * sends only as the account's own address. Staff emails go to each address in their own job.
+ */
+export const EmailSettingsSchema = z.strictObject({
+  senderName: z.string().trim().min(1, 'Enter the sender name.').max(60),
+  /** Empty: no Reply-To, replies go to the sender address. */
+  replyToAddress: z.union([z.literal(''), EmailSchema]),
+  staffNotificationAddresses: z
+    .array(EmailSchema)
+    .max(10, 'Use at most 10 addresses.')
+    .refine(eachOnce, { message: 'Each address may appear once.' }),
+});
+
+/** The contact form's inquiry types, in the order the form lists them (keys unique). */
+export const ContactSettingsSchema = z.strictObject({
+  inquiryTypes: z
+    .array(ContactInquiryTypeSchema)
+    .min(1, 'Keep at least one inquiry type.')
+    .max(20)
+    .refine((types) => eachOnce(types.map((type) => type.key)), {
+      message: 'Each key may appear once.',
+    }),
+});
+
 export const SETTINGS_GROUPS = {
   general: GeneralSettingsSchema,
   branding: BrandingSettingsSchema,
@@ -255,6 +311,9 @@ export const SETTINGS_GROUPS = {
   seo: SeoSettingsSchema,
   ads: AdsSettingsSchema,
   consent: ConsentSettingsSchema,
+  submissions: SubmissionsSettingsSchema,
+  email: EmailSettingsSchema,
+  contact: ContactSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -269,6 +328,9 @@ export const SETTINGS_GROUP_KEYS = [
   'seo',
   'ads',
   'consent',
+  'submissions',
+  'email',
+  'contact',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
@@ -280,6 +342,9 @@ export type GamesSettings = z.infer<typeof GamesSettingsSchema>;
 export type RegistrationSettings = z.infer<typeof RegistrationSettingsSchema>;
 export type PlayerSettings = z.infer<typeof PlayerSettingsSchema>;
 export type SeoSettings = z.infer<typeof SeoSettingsSchema>;
+export type SubmissionsSettings = z.infer<typeof SubmissionsSettingsSchema>;
+export type EmailSettings = z.infer<typeof EmailSettingsSchema>;
+export type ContactSettings = z.infer<typeof ContactSettingsSchema>;
 export type SettingsValues<Group extends SettingsGroupKey> = z.infer<
   (typeof SETTINGS_GROUPS)[Group]
 >;
@@ -359,6 +424,30 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
   // Ads are allowed, but every provider and placement starts off (decision 0027).
   ads: ADS_SETTINGS_DEFAULTS,
   consent: CONSENT_SETTINGS_DEFAULTS,
+  // Decision 0028 section 3. A custom adapter needs an admin, so `CUSTOM` is left out.
+  submissions: {
+    isOpen: true,
+    allowedGameTypes: GAME_TYPES.filter((type) => type !== 'CUSTOM'),
+    maxZipSizeMb: 500,
+    maxImageSizeMb: 5,
+    maxScreenshots: 8,
+    maxPerEmailPerDay: 3,
+    unverifiedExpiryHours: 72,
+    changesRequestedExpiryDays: 30,
+    rejectedRetentionDays: 90,
+  },
+  email: { senderName: 'Zappyo', replyToAddress: '', staffNotificationAddresses: [] },
+  contact: {
+    inquiryTypes: [
+      { key: 'GENERAL', label: 'General question' },
+      { key: 'GAME_PROBLEM', label: 'A problem with a game' },
+      { key: 'ADVERTISING', label: 'Advertising' },
+      { key: 'PARTNERSHIP', label: 'Partnerships' },
+      { key: 'COPYRIGHT', label: 'Copyright' },
+      { key: 'PRIVACY', label: 'Privacy' },
+      { key: 'OTHER', label: 'Other' },
+    ],
+  },
 };
 
 /**
@@ -377,6 +466,9 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   seo: [],
   ads: [],
   consent: [],
+  submissions: [],
+  email: [],
+  contact: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────
@@ -446,6 +538,17 @@ export const PublicSettingsSchema = z.object({
   adSources: z
     .object({ providers: z.array(AdProviderKeySchema), consentTool: ConsentToolSchema })
     .default({ providers: [], consentTool: 'NONE' }),
+  /**
+   * Whether developers may submit games (decision 0028 section 3): the `submissions.isOpen` setting **and** a
+   * published `developer-terms` page. The home block and the footer follow it. An answer saved before this
+   * field existed reads as closed.
+   */
+  submissionsOpen: z.boolean().default(false),
 });
+
+/** `POST /v1/admin/settings/email/test`: sends `email-settings-test`, by default to the admin's own address. */
+export const SendTestEmailBodySchema = z.strictObject({ to: EmailSchema.optional() });
+export const TestEmailQueuedSchema = z.object({ queued: z.literal(true) });
+export type SendTestEmailBody = z.infer<typeof SendTestEmailBodySchema>;
 
 export type PublicSettings = z.infer<typeof PublicSettingsSchema>;

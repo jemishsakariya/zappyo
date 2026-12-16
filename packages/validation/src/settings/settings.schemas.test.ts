@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BrandingSettingsSchema,
+  ContactSettingsSchema,
+  EmailSettingsSchema,
+  SubmissionsSettingsSchema,
   GamesSettingsSchema,
   GeneralSettingsSchema,
   MaintenanceSettingsSchema,
@@ -176,5 +179,77 @@ describe('PublicSettingsSchema', () => {
 
   it('reads an answer saved before the domains existed as having none', () => {
     expect(PublicSettingsSchema.parse(ANSWER).trustedExternalDomains).toEqual([]);
+  });
+
+  it('reads an answer saved before Phase 6 as submissions closed', () => {
+    expect(PublicSettingsSchema.parse(ANSWER).submissionsOpen).toBe(false);
+  });
+});
+
+describe('Phase 6 settings groups (decision 0028 section 3)', () => {
+  it('submissions: open, every game type but CUSTOM, and the limits of the decision by default', () => {
+    expect(SETTINGS_DEFAULTS.submissions).toMatchObject({
+      isOpen: true,
+      maxZipSizeMb: 500,
+      maxImageSizeMb: 5,
+      maxScreenshots: 8,
+      maxPerEmailPerDay: 3,
+      unverifiedExpiryHours: 72,
+      changesRequestedExpiryDays: 30,
+      rejectedRetentionDays: 90,
+    });
+    expect(SETTINGS_DEFAULTS.submissions.allowedGameTypes).not.toContain('CUSTOM');
+    expect(SETTINGS_DEFAULTS.submissions.allowedGameTypes).toContain('EXTERNAL_IFRAME');
+    expect(
+      SubmissionsSettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS.submissions,
+        allowedGameTypes: [],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('email: an empty reply address means none; at most 10 staff addresses, each once', () => {
+    expect(SETTINGS_DEFAULTS.email).toEqual({
+      senderName: 'Zappyo',
+      replyToAddress: '',
+      staffNotificationAddresses: [],
+    });
+    const addresses = Array.from({ length: 11 }, (_, index) => `staff${index}@example.com`);
+    expect(
+      EmailSettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS.email,
+        staffNotificationAddresses: addresses,
+      }).success,
+    ).toBe(false);
+    expect(
+      EmailSettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS.email,
+        staffNotificationAddresses: ['a@example.com', 'A@example.com'],
+      }).success,
+    ).toBe(false);
+    expect(
+      EmailSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.email, replyToAddress: 'not an email' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('contact: the seven inquiry types by default, keys unique', () => {
+    expect(SETTINGS_DEFAULTS.contact.inquiryTypes.map((type) => type.key)).toEqual([
+      'GENERAL',
+      'GAME_PROBLEM',
+      'ADVERTISING',
+      'PARTNERSHIP',
+      'COPYRIGHT',
+      'PRIVACY',
+      'OTHER',
+    ]);
+    expect(
+      ContactSettingsSchema.safeParse({
+        inquiryTypes: [
+          { key: 'GENERAL', label: 'General' },
+          { key: 'GENERAL', label: 'Again' },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

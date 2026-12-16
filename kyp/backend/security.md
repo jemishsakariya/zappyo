@@ -42,6 +42,18 @@ model and the project-wide rules. Read that first.
 - No CMS field accepts raw third-party JavaScript. Ad and analytics tags are configured only through their
   own validated settings.
 
+### Email
+
+- Every value put into an email is user text until proven otherwise (a developer's game title, a visitor's
+  name and message, a report's page address). `@zappyo/email-templates` escapes every value in the HTML
+  part (`escapeHtml`), writes a visitor's message as a quote of plain text (line breaks become `<br>`, never
+  markup), and makes every subject one line (`oneLine`: control characters and line breaks become spaces,
+  so a value cannot add a header). Each Phase 6 template has a unit test with hostile values (P6-BE-15).
+- The sender address is always `EMAIL_FROM`; settings can change only its display name and the Reply-To.
+  A contact message's staff email answers to the visitor (Reply-To), never "from" them.
+- Logs never hold an email address: the notifier logs the template and the `dedupeKey` (ids and a SHA-256
+  prefix of the address), and the worker's log transport writes the subject and text only.
+
 ### SQL
 
 - All queries go through Prisma or parameterised tagged templates. String-built SQL is forbidden and checked

@@ -11,11 +11,16 @@
  *   job per published external game, and each job asks `recheck` to check one game. A recheck saves only
  *   the result, never moves `updatedAt`, and writes an audit entry only when the status changes. A failing
  *   game is not unpublished automatically.
+ * - Failures in a row are counted (`external_check_failures`, P6-BE-15). A `VALID` result and a new address
+ *   set the count to 0. From `EXTERNAL_CHECK_ALERT_AFTER` failures on, the admin game table can filter the
+ *   game, and after the commit every staff address gets the "published external game is failing" email,
+ *   at most once per game and day (the date is in its `dedupeKey`).
  * - The check runs before the transaction, so no row stays locked while a remote site answers.
  */
 import { runInTransaction, type DatabaseClient } from '@zappyo/database';
 import {
   CHECK_EXTERNAL_URL,
+  EXTERNAL_CHECK_ALERT_AFTER,
   type ExternalRecheckResult,
   type ExternalSource,
   type PutExternalSourceBody,
@@ -26,6 +31,7 @@ import type { AuditLog } from '../../common/audit/index.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import { runGameChange } from '../../common/catalogue/game-cache-tags.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
+import type { EmailNotifier } from '../../common/email/index.js';
 import { BusinessRuleError, ConflictError, NotFoundError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
@@ -61,6 +67,10 @@ export interface ExternalSourceServiceDependencies {
   readTrustedDomains: () => Promise<readonly string[]>;
   /** The website's origin, which the external page must let frame it. */
   webOrigin: string;
+  /** Emails staff about a published game that keeps failing its check. */
+  notifier: Pick<EmailNotifier, 'notifyStaff'>;
+  /** The admin panel's origin, for the link in that email. */
+  adminOrigin: string;
   /** Tests only: their own resolver, certificate and timeout. */
   fetchOptions?: ExternalCheckOptions['fetch'];
 }
@@ -96,6 +106,8 @@ export function createExternalSourceService({
   cacheInvalidator,
   readTrustedDomains,
   webOrigin,
+  notifier,
+  adminOrigin,
   fetchOptions,
 }: ExternalSourceServiceDependencies): ExternalSourceService {
   async function check(address: string): Promise<ExternalCheckResult> {
@@ -154,6 +166,8 @@ export function createExternalSourceService({
             );
           }
           const now = clock.now();
+          // A new address starts a new count; the same address keeps counting until it passes.
+          const resetsFailures = isNewAddress || result.status === 'VALID';
           await repository.setExternalSource(
             transaction,
             gameId,
@@ -162,6 +176,7 @@ export function createExternalSourceService({
               externalCheckStatus: result.status,
               externalCheckReason: result.reason,
               externalCheckedAt: now,
+              ...(resetsFailures ? { externalCheckFailures: 0 } : {}),
             },
             now,
           );
@@ -193,15 +208,16 @@ export function createExternalSourceService({
         return { externalCheckStatus: null };
       }
       const result = await check(address);
-      return runInTransaction(database, async (transaction) => {
+      const checkedAt = clock.now();
+      const saved = await runInTransaction(database, async (transaction) => {
         // Saved only if the address is still the one checked: an admin may have changed it meanwhile.
-        const isSaved = await repository.saveExternalCheck(transaction, gameId, address, {
+        const counted = await repository.saveExternalCheck(transaction, gameId, address, {
           externalCheckStatus: result.status,
           externalCheckReason: result.reason,
-          externalCheckedAt: clock.now(),
+          externalCheckedAt: checkedAt,
         });
-        if (!isSaved) {
-          return { externalCheckStatus: null };
+        if (counted === null) {
+          return null;
         }
         if (game.externalCheckStatus !== result.status) {
           await audit.record(
@@ -222,8 +238,32 @@ export function createExternalSourceService({
             transaction,
           );
         }
-        return { externalCheckStatus: result.status };
+        return counted;
       });
+      if (saved === null) {
+        return { externalCheckStatus: null };
+      }
+      if (
+        game.status === 'PUBLISHED' &&
+        saved.externalCheckFailures >= EXTERNAL_CHECK_ALERT_AFTER
+      ) {
+        const day = checkedAt.toISOString().slice(0, 10);
+        await notifier.notifyStaff(
+          {
+            template: 'staff-external-game-failing',
+            dedupeKey: `external-game-failing:${gameId}:${day}`,
+            variables: {
+              gameTitle: game.title,
+              externalUrl: address,
+              failureCount: saved.externalCheckFailures,
+              lastFailure: result.reason ?? result.status,
+              gameUrl: new URL(`/games/${gameId}`, adminOrigin).toString(),
+            },
+          },
+          { requestId: context.requestId },
+        );
+      }
+      return { externalCheckStatus: result.status };
     },
 
     async queueRechecks(context) {

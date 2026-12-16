@@ -33,6 +33,9 @@ export const SubmissionTokenHeadersSchema = z.object({
   [SUBMISSION_TOKEN_HEADER]: SubmissionTokenSchema,
 });
 
+/** The CMS page developers accept. Submissions stay closed until it is published (decision 0028 section 3). */
+export const DEVELOPER_TERMS_PAGE_SLUG = 'developer-terms';
+
 /** The terms version the form showed: `developer-terms@r<n>` (decision 0028 section 3). */
 export const TermsVersionSchema = z.string().regex(/^developer-terms@r[1-9]\d{0,8}$/);
 

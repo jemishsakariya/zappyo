@@ -44,4 +44,13 @@ describe('tagsForPageChange', () => {
     expect(tagsForPageChange(published, { ...published, status: 'UNPUBLISHED' })).toContain('seo');
     expect(tagsForPageChange(published, null)).toContain('seo');
   });
+
+  it('refreshes settings when the developer terms appear or leave, since they open submissions', () => {
+    const terms = { ...published, slug: 'developer-terms' };
+    expect(tagsForPageChange({ ...terms, status: 'DRAFT' }, terms)).toContain('settings');
+    expect(tagsForPageChange(terms, null)).toContain('settings');
+    expect(tagsForPageChange(published, terms)).toContain('settings');
+    expect(tagsForPageChange(terms, terms)).not.toContain('settings');
+    expect(tagsForPageChange(draft, published)).not.toContain('settings');
+  });
 });

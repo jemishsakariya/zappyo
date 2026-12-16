@@ -32,7 +32,9 @@ apps/api/
 │   │   │                          cache-invalidator.ts (invalidate and combine: the Redis reads and the
 │   │   │                          website refresh after a commit, caching.md sections 4 and 7)
 │   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
-│   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP)
+│   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP);
+│   │   │                          email-notifier.ts: emails after a commit, never throwing, one job per staff
+│   │   │                          address, sender name and reply-to from the `email` settings (P6-BE-15)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
 │   │   ├── content/               Shared by CMS pages and blog posts: preview tokens and the check that their admin still may preview (P4-BE-07); revisions.ts, the revision store over `content_revisions` (P4-BE-08)
@@ -76,7 +78,8 @@ apps/api/
 │       ├── contact/
 │       ├── game-reports/
 │       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); events and reports in Phase 7
-│       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21)
+│       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
+│                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15)
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
@@ -166,9 +169,9 @@ apps/worker/
 │   │   └── delete-media-files.job.ts
 │   │
 │   ├── email/
-│   │   ├── send-email.job.ts               Renders the template, sends through the transport
-│   │   ├── transport.ts                    Nodemailer through SMTP, or the log in development
-│   │   └── templates/                      layout.ts (shared frame) and index.ts (one case per email)
+│   │   ├── send-email.job.ts               Renders the template (@zappyo/email-templates), sends through the transport
+│   │   └── transport.ts                    Nodemailer through SMTP, or the log in development; the
+│   │                                       sender name and reply-to of the job
 │   │
 │   ├── analytics/
 │   │   ├── flush-event-buffer.job.ts
@@ -287,6 +290,22 @@ packages/storage/
 ```
 
 Only this package imports `@aws-sdk/*` (the S3 client, the URL signer and the streamed-upload helper).
+
+## `packages/email-templates`
+
+```text
+packages/email-templates/
+├── src/
+│   ├── index.ts                   renderEmail and the layout helpers
+│   ├── layout.ts                  The shared frame: escapeHtml, oneLine (one-line subjects), formatUtc,
+│   │                              renderLayout (text part, HTML part, details table, quoted message, button)
+│   ├── render-email.ts            One case per template of EmailMessageSchema (@zappyo/validation)
+│   └── render-email.test.ts       Each template renders and escapes hostile values
+└── package.json
+```
+
+Pure functions with no I/O: the worker renders with it to send (`send-email`), and the API can render the
+same email for the admin's preview (P6-BE-10). It imports only `@zappyo/validation`.
 
 ## How to add a new module
 

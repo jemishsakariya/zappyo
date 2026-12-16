@@ -9,6 +9,7 @@ import type { Logger } from 'pino';
 import type { AuditLog } from '../../common/audit/index.js';
 import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import type { EmailNotifier } from '../../common/email/index.js';
 import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
@@ -48,6 +49,10 @@ export interface GamesModuleDependencies {
   seo: Pick<SeoResolver, 'forItem'>;
   /** Gives the public game page its FAQ groups. */
   faqs: Pick<PublicFaqs, 'forGame'>;
+  /** Staff emails (a published external game that keeps failing its check). */
+  notifier: Pick<EmailNotifier, 'notifyStaff'>;
+  /** The admin panel's origin, for links in staff emails. */
+  adminOrigin: string;
   /** Tests only: how the external URL check connects. */
   externalFetch?: ExternalCheckOptions['fetch'];
 }
@@ -78,6 +83,8 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     cacheInvalidator: dependencies.cacheInvalidator,
     readTrustedDomains,
     webOrigin,
+    notifier: dependencies.notifier,
+    adminOrigin: dependencies.adminOrigin,
     ...(externalFetch === undefined ? {} : { fetchOptions: externalFetch }),
   });
   const bulk = createGamesBulkService({

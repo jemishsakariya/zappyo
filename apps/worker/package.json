@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@zappyo/database": "workspace:*",
+    "@zappyo/email-templates": "workspace:*",
     "@zappyo/storage": "workspace:*",
     "@zappyo/validation": "workspace:*",
     "bullmq": "catalog:",

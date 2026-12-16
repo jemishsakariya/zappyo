@@ -5,8 +5,10 @@
 import {
   dataOf,
   SaveSettingsBodySchema,
+  SendTestEmailBodySchema,
   SettingsGroupParamsSchema,
   SettingsGroupSchema,
+  TestEmailQueuedSchema,
 } from '@zappyo/validation';
 import { z } from 'zod';
 
@@ -14,12 +16,13 @@ import { requireAdminSession } from '../../common/auth/permission-guard.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import { requestContextOf } from '../../common/http/request-context.js';
 import type { SettingsService } from './settings.service.js';
+import type { TestEmailSender } from './settings.test-email.js';
 
 const TAGS = ['settings'];
 
 export function registerSettingsAdminRoutes(
   app: ZappyoApp,
-  { service }: { service: SettingsService },
+  { service, testEmail }: { service: SettingsService; testEmail: TestEmailSender },
 ): void {
   app.get('/v1/admin/settings', {
     config: { permission: 'settings.manage' },
@@ -59,5 +62,20 @@ export function registerSettingsAdminRoutes(
         requestContextOf(request),
       ),
     }),
+  });
+
+  app.post('/v1/admin/settings/email/test', {
+    config: { permission: 'settings.manage' },
+    schema: {
+      summary:
+        'Queue a test email from the saved email settings, to the given address or to yourself',
+      tags: TAGS,
+      body: SendTestEmailBodySchema,
+      response: { 202: dataOf(TestEmailQueuedSchema) },
+    },
+    handler: async (request, reply) => {
+      await testEmail.send(requireAdminSession(request), request.body, request.id);
+      return reply.code(202).send({ data: { queued: true } });
+    },
   });
 }

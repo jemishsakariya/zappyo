@@ -146,7 +146,7 @@ Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, featured (`featured=true` or `false`, P3-BE-17), the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. Each row (`AdminGameListItem`) has `createdAt` and `updatedAt`. | 2 |
+| GET | `/v1/admin/games` | `games.view` | Game table. Search (title, slug, game key); filters: status, type, category, developer, status of the newest build, featured (`featured=true` or `false`, P3-BE-17), a failing external URL (`externalCheckFailing=true`: `EXTERNAL_CHECK_ALERT_AFTER`, 3, or more daily checks failed in a row; `false` the others; P6-BE-15), the bin (`deleted=only`). Sorts: title, created, updated, published (drafts last either way), plays, manual order. Each row (`AdminGameListItem`) has `createdAt`, `updatedAt` and `externalCheckFailures` (the admin game too). | 2 |
 | POST | `/v1/admin/games` | `games.create` | Create a draft game with a new permanent `gameKey` and a slug from the title (`409 SLUG_TAKEN` if used). `201`. | 2 |
 | GET | `/v1/admin/games/{gameId}` | `games.view` | Full game record for the edit form, also for a game in the bin. | 2 |
 | PATCH | `/v1/admin/games/{gameId}` | `games.edit` | Change the Basic and Content fields, categories (the primary one must be among them) and tags, and the Game configuration fields (integration method, supported devices, engine), and the featured flag `isFeatured` (the panel features published games only, [AD-0012](../adminpanel/decisions/AD-0012-featuring-a-game-is-a-game-edit.md)). Sends `updatedAt` to detect stale edits. HTML is sanitised; content fields move `contentUpdatedAt`. A published or scheduled game keeps its integration method: a change is `409 INVALID_STATE_TRANSITION`. With an active build, `gameType` is the engine chosen for it and is saved as that build's `gameTypeOverride` too (`null` there when it is the detected engine; `gameType: null` means the detected engine), so activating the build again keeps it. The game's `activeBuild` gives `detectedGameType`. | 2 |
@@ -191,7 +191,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | POST | `/internal/external-url-checks` | internal | Called by the worker's daily `check-external-urls`: queues one `check-external-url` job per published external game with an address. `200` with `{ queued }`, or `403`. | 2 |
 | POST | `/internal/purge-inactive-builds` | internal | Called by the worker's daily `purge-inactive-builds`: deletes, with the rules of the admin's delete, the `READY` inactive builds beyond the newest `keptInactiveBuilds` of each game that are at least `inactiveBuildMinAgeDays` old (games in the bin are left alone), and queues `delete-build-files` again for every build deleted in the last two days. `200` with `{ deleted }`, or `403`. | 2 |
 | POST | `/internal/requeue-stuck-builds` | internal | Called by the worker's `requeue-stuck-builds` every 5 minutes: queues `process-build` again for every build still `QUEUED` 5 minutes after its last change (a waiting or running job is kept). `200` with `{ requeued }`, or `403`. | 2 |
-| POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
+| POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. It counts failures in a row (`games.external_check_failures`: `VALID` sets it to 0, as does a new address through `PUT …/external-source`); a **published** game at 3 or more gets the `staff-external-game-failing` email queued after the commit to each staff address, deduplicated per game and day (P6-BE-15). `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
 
 ## categories
 
@@ -544,7 +544,7 @@ Admin:
 | GET | `/v1/admin/settings` | `settings.manage` | All setting groups. Secret values are masked. | 1 |
 | GET | `/v1/admin/settings/{group}` | `settings.manage` | One group (`general`, `branding`, `contact`, `email`, `uploads`, `games`, `registration`, `storage`, `analytics`, `consent`, `player`, `features`, `maintenance`). | 1 |
 | PUT | `/v1/admin/settings/{group}` | `settings.manage` | Save one group. Validated by that group's schema. | 1 |
-| POST | `/v1/admin/settings/email/test` | `settings.manage` | Send a test email. | 6 |
+| POST | `/v1/admin/settings/email/test` | `settings.manage` | Built (P6-BE-15). Body `{ to? }` (an email address; default the signed-in admin's own). Queues the `email-settings-test` email from the saved `email` settings (sender name, reply-to) with a new `dedupeKey` per click and a link to the panel's `/system/settings/email`; answers `202 { data: { queued: true } }`. This email is the whole request, so a queue that is down answers `503` (unlike the emails sent after a change). Delivery itself is the worker's: an SMTP failure is retried there. | 6 |
 
 Phase 1 ships the settings engine with the `general`, `branding` and `maintenance` groups (saving `general`
 also refreshes `seo`, since P4-FE-14: its site name and tagline fill every page's SEO title); Phase 2 adds
@@ -557,7 +557,11 @@ default 7). Phase 3 adds `registration` (P3-BE-09: `isOpen`, off by default; `GE
 `registrationOpen`) and `player` (P3-BE-12: `ratingMinimumVotes`, 0–10,000, default 10; saving it also
 refreshes the game lists and the homepage, [BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md);
 P3-BE-13: `progressMaxBytes`, 1,024–16,384, default 16,384, the Game SDK's limit,
-[BE-0023](./decisions/BE-0023-saved-progress-rules.md)). Other groups are added by the phase that needs them. Phase 7 completes the list.
+[BE-0023](./decisions/BE-0023-saved-progress-rules.md)). Phase 6 adds `submissions` (`isOpen`, default on,
+`allowedGameTypes`, the size, screenshot, daily and expiry limits), `email` (`senderName`, `replyToAddress`,
+empty or one address, `staffNotificationAddresses`, at most 10, each once) and `contact` (`inquiryTypes`, 1–20
+`{ key, label }`, keys unique), with the defaults of decision 0028 section 3 (P6-BE-15). Other groups are
+added by the phase that needs them. Phase 7 completes the list.
 
 How the settings endpoints behave (built in P1-BE-21):
 
@@ -572,8 +576,13 @@ How the settings endpoints behave (built in P1-BE-21):
   maintenance: { isEnabled, message, retryAfterSeconds }, trustedExternalDomains }`, built field by field.
   `trustedExternalDomains` (from the `games` group, P2-FE-08) is what the website's `frame-src` allows
   ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md));
-  an answer without it reads as an empty list. Media URLs are built from
-  the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`.
+  an answer without it reads as an empty list. `registrationOpen` (P3-BE-09), `adSources` (P5) and
+  `submissionsOpen` (P6-BE-15: `submissions.isOpen` **and** a published, not deleted `developer-terms`
+  page; an answer without it reads as `false`) follow. Media URLs are built from
+  the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`. The API keeps the answer in
+  the `settings:public` read group (10 minutes), which every change tagged `settings` clears: a saved group,
+  an ad provider change, and the `developer-terms` page appearing or leaving (`tagsForPageChange` adds
+  `settings` for that page).
 - **Maintenance mode:** while `maintenance.isEnabled` is on, every `/v1/*` route except `/v1/admin/*` and
   `/v1/settings` answers `503 MAINTENANCE_MODE` with the maintenance message and `Retry-After`. Health checks
   and the admin API keep working. If the settings cannot be read, requests go through.
