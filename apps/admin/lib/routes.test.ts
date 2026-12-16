@@ -77,6 +77,19 @@ describe('routes', () => {
   it('builds the settings paths, the screen and each group', () => {
     expect(routes.settings()).toBe('/system/settings');
     expect(routes.settingsGroup('games')).toBe('/system/settings/games');
+    expect(routes.settingsGroup('email')).toBe('/system/settings/email');
+    expect(routes.settingsGroup('submissions')).toBe('/system/settings/submissions');
+    expect(routes.settingsGroup('contact')).toBe('/system/settings/contact');
+  });
+
+  it('builds the Phase 6 paths, the inboxes with the item whose drawer is open (BE-0028)', () => {
+    expect(routes.submissions()).toBe('/submissions');
+    expect(routes.developers()).toBe('/developers');
+    expect(routes.developer('d 1')).toBe('/developers/d%201');
+    expect(routes.contactInbox()).toBe('/inbox/contact');
+    expect(routes.contactInbox('c/1')).toBe('/inbox/contact?open=c%2F1');
+    expect(routes.gameReportsInbox()).toBe('/inbox/game-reports');
+    expect(routes.gameReportsInbox('r1')).toBe('/inbox/game-reports?open=r1');
   });
 
   it('builds the public addresses of games, categories and collections from the website origin', () => {

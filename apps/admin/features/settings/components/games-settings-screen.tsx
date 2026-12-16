@@ -28,6 +28,9 @@ import { withFormFieldNames } from '../lib/player-settings';
 const SETTINGS_SECTIONS: readonly { group: SettingsGroup; label: string }[] = [
   { group: 'games', label: 'Games' },
   { group: 'players', label: 'Players' },
+  { group: 'submissions', label: 'Submissions' },
+  { group: 'email', label: 'Email' },
+  { group: 'contact', label: 'Contact form' },
 ];
 
 /** The settings sub-navigation: one link per group, the open one marked. */

@@ -112,9 +112,28 @@ describe('visibleNavigation', () => {
       'Ad reports',
     ]);
     expect(labels(['ads.manage'])).toEqual(['Ad rules', 'ads.txt', 'Consent']);
+    expect(labels(['submissions.view'])).toEqual(['Submissions', 'Developers']);
+    expect(labels(['contact.manage'])).toEqual(['Contact messages']);
+    expect(labels(['reports.manage'])).toEqual(['Game reports']);
+    expect(
+      labels(['submissions.view', 'contact.manage', 'reports.manage', 'pages.manage']),
+    ).toEqual(['Submissions', 'Developers', 'Pages', 'Contact messages', 'Game reports']);
     expect(
       labels(['dashboard.view', 'categories.manage', 'tags.manage', 'media.manage', 'games.view']),
     ).toEqual(['Dashboard', 'Games', 'Categories', 'Tags', 'Media']);
+  });
+});
+
+describe('the inbox counts of the sidebar (P6-AD-08)', () => {
+  it('gives each count to the item of its list', () => {
+    const counted = NAVIGATION.flatMap((group) => group.items)
+      .filter((item) => item.count !== undefined)
+      .map((item) => [item.label, item.count]);
+    expect(counted).toEqual([
+      ['Submissions', 'submissionsPendingReview'],
+      ['Contact messages', 'contactOpen'],
+      ['Game reports', 'gameReportsOpen'],
+    ]);
   });
 });
 
@@ -137,5 +156,7 @@ describe('isActiveItem and activeItem', () => {
     expect(activeItem(NAVIGATION, '/ads/providers')?.label).toBe('Ad providers');
     expect(activeItem(NAVIGATION, '/ads/providers/p1')?.label).toBe('Ad providers');
     expect(activeItem(NAVIGATION, '/ads/ads-txt')?.label).toBe('ads.txt');
+    expect(activeItem(NAVIGATION, '/developers/d1')?.label).toBe('Developers');
+    expect(activeItem(NAVIGATION, '/inbox/contact')?.label).toBe('Contact messages');
   });
 });

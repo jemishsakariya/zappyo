@@ -3,7 +3,8 @@
  * (extended by P2-AD-24 with a game's own pages and a category's form, by P3-AD-09 with the homepage,
  * collections and player settings screens, by P4-AD-17 with the content and SEO screens, a page's and a
  * post's editor and revisions, a game's SEO tab and their API reads, and by P5-AD-11 with the advertising
- * screens, a game's Advertising tab and their API reads). One admin per built-in role signs in
+ * screens, a game's Advertising tab and their API reads, and by P6-AD-06 to P6-AD-11 with the inboxes, the
+ * developers, the Phase 6 settings groups and their API reads). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -130,6 +131,20 @@ const ADS_VIEWERS: readonly RoleKey[] = [
 /** The roles with `ads.manage` (P5-AD-01 to P5-AD-09). */
 const ADS_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'advertising-manager'];
 
+/** The roles with `submissions.view` (P6-AD-11): the developers screens. */
+const SUBMISSION_VIEWERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'submission-reviewer',
+];
+
+/** The roles with `contact.manage` (P6-AD-06). */
+const CONTACT_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'content-manager'];
+
+/** The roles with `reports.manage` (P6-AD-07). */
+const REPORT_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'game-manager'];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -145,6 +160,15 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/system/roles/:role', allowed: MANAGERS },
   { route: '/system/settings/games', allowed: SETTINGS_MANAGERS },
   { route: '/system/settings/players', allowed: SETTINGS_MANAGERS },
+  // Phase 6 (P6-AD-06 to P6-AD-11): the inboxes, the developers and the new settings groups. A developer
+  // that does not exist shows its not-found heading.
+  { route: '/system/settings/submissions', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/email', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/contact', allowed: SETTINGS_MANAGERS },
+  { route: '/inbox/contact', allowed: CONTACT_MANAGERS },
+  { route: '/inbox/game-reports', allowed: REPORT_MANAGERS },
+  { route: '/developers', allowed: SUBMISSION_VIEWERS },
+  { route: `/developers/${UNKNOWN_ID}`, allowed: SUBMISSION_VIEWERS },
   { route: '/homepage', allowed: HOMEPAGE_MANAGERS },
   { route: '/collections', allowed: COLLECTION_MANAGERS },
   { route: '/collections/new', allowed: COLLECTION_MANAGERS },
@@ -267,10 +291,23 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/ads/reports?from=2026-12-01&to=2026-12-16', allowed: ADS_VIEWERS },
   // A game's ads: games.view or ads.view, which every built-in role has.
   { route: '/api/v1/admin/games/:game/ads', allowed: GAME_VIEWERS },
+  // Phase 6: the sidebar counts are read by every signed-in admin (a count it may not see is null).
+  { route: '/api/v1/admin/inbox-counts', allowed: 'everyone' },
+  { route: '/api/v1/admin/contact-submissions', allowed: CONTACT_MANAGERS },
+  { route: '/api/v1/admin/game-reports', allowed: REPORT_MANAGERS },
+  { route: '/api/v1/admin/developers', allowed: SUBMISSION_VIEWERS },
+  { route: '/api/v1/admin/settings/submissions', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/email', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/contact', allowed: SETTINGS_MANAGERS },
 ];
 
+/** A sidebar item that can carry a count badge: its name, then "3 (3 waiting)" when work waits. */
+function counted(label: string): RegExp {
+  return new RegExp(`^${label}(\\d+\\+? \\(\\d+ waiting\\))?$`);
+}
+
 /** The sidebar of each role: every built-in role sees the dashboard. */
-function sidebarOf(role: RoleKey): string[] {
+function sidebarOf(role: RoleKey): Array<string | RegExp> {
   return [
     'Dashboard',
     ...(GAME_VIEWERS.includes(role) ? ['Games'] : []),
@@ -278,6 +315,7 @@ function sidebarOf(role: RoleKey): string[] {
     ...(TAG_MANAGERS.includes(role) ? ['Tags'] : []),
     ...(COLLECTION_MANAGERS.includes(role) ? ['Collections'] : []),
     ...(MEDIA_MANAGERS.includes(role) ? ['Media'] : []),
+    ...(SUBMISSION_VIEWERS.includes(role) ? [counted('Submissions'), 'Developers'] : []),
     ...(HOMEPAGE_MANAGERS.includes(role) ? ['Homepage'] : []),
     ...(CONTENT_MANAGERS.includes(role)
       ? [
@@ -298,6 +336,8 @@ function sidebarOf(role: RoleKey): string[] {
       : []),
     ...(ADS_MANAGERS.includes(role) ? ['Ad rules', 'ads.txt', 'Consent'] : []),
     ...(ADS_VIEWERS.includes(role) ? ['Ad reports'] : []),
+    ...(CONTACT_MANAGERS.includes(role) ? [counted('Contact messages')] : []),
+    ...(REPORT_MANAGERS.includes(role) ? [counted('Game reports')] : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
     ...(SETTINGS_MANAGERS.includes(role) ? ['Settings'] : []),
   ];

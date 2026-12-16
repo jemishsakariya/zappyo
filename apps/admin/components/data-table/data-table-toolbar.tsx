@@ -139,7 +139,7 @@ export function DataTableToolbar<Params>({
                   );
                 }}
               >
-                <option value="">{`${filter.label}: all`}</option>
+                <option value="">{filter.unsetLabel ?? `${filter.label}: all`}</option>
                 {filter.options.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}

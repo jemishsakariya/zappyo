@@ -1,21 +1,25 @@
-import type { PermissionKey } from '@zappyo/validation';
+import type { InboxCounts, PermissionKey } from '@zappyo/validation';
 import {
   BadgeDollarSign,
   ChartColumn,
+  Code,
   FileCheck,
   FileSearch,
   FileText,
+  Flag,
   FolderOpen,
   FolderTree,
   Gamepad2,
   Hash,
   House,
   Image,
+  Inbox,
   LayoutList,
   LayoutTemplate,
   Library,
   Menu,
   ListX,
+  Mail,
   MessageCircleQuestion,
   Megaphone,
   Newspaper,
@@ -51,6 +55,11 @@ export type NavigationItem = {
   readonly permission: PermissionKey;
   /** One line for the shortcut card on the dashboard: what the admin does there. */
   readonly description: string;
+  /**
+   * The count of `GET /v1/admin/inbox-counts` shown as a badge on the item (P6-AD-08): what waits there
+   * under the list's default filter.
+   */
+  readonly count?: keyof InboxCounts;
 };
 
 export type NavigationGroup = {
@@ -110,6 +119,26 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: Image,
         permission: 'media.manage',
         description: 'Upload images, write their alt text and delete the unused ones.',
+      },
+    ],
+  },
+  {
+    title: 'Submissions',
+    items: [
+      {
+        label: 'Submissions',
+        href: routes.submissions(),
+        icon: Inbox,
+        permission: 'submissions.view',
+        description: 'Games sent by developers: review, preview, approve or ask for changes.',
+        count: 'submissionsPendingReview',
+      },
+      {
+        label: 'Developers',
+        href: routes.developers(),
+        icon: Code,
+        permission: 'submissions.view',
+        description: 'The developers who sent games, with their submissions, games and notes.',
       },
     ],
   },
@@ -290,6 +319,27 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     ],
   },
   {
+    title: 'Inbox',
+    items: [
+      {
+        label: 'Contact messages',
+        href: routes.contactInbox(),
+        icon: Mail,
+        permission: 'contact.manage',
+        description: 'Messages sent with the contact form: triage, note and resolve them.',
+        count: 'contactOpen',
+      },
+      {
+        label: 'Game reports',
+        href: routes.gameReportsInbox(),
+        icon: Flag,
+        permission: 'reports.manage',
+        description: 'Problems players report about a game; hide a game in an emergency.',
+        count: 'gameReportsOpen',
+      },
+    ],
+  },
+  {
     title: 'System',
     items: [
       {
@@ -311,7 +361,8 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         href: routes.settings(),
         icon: Settings,
         permission: 'settings.manage',
-        description: 'Trusted domains for external games, and how many old game versions to keep.',
+        description:
+          'Trusted domains, old game versions, players, submissions, emails and the contact form.',
       },
     ],
   },

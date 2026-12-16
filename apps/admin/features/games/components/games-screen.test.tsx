@@ -233,6 +233,32 @@ describe('the game table', () => {
     expect(await screen.findByText('No games match these filters')).toBeDefined();
   });
 
+  it('flags an external game whose address keeps failing, and filters to those games', async () => {
+    stored = [
+      ...sampleGames(),
+      sampleGame({ id: 'gone-game', title: 'Gone Game', externalCheckFailures: 4 }),
+    ];
+    const user = renderScreen();
+    const gone = await rowOf('Gone Game');
+    expect(within(gone).getByText('Address failing 4 days')).toBeDefined();
+    const racing = await rowOf('Car Racing');
+    expect(within(racing).queryByText(/Address failing/)).toBeNull();
+    const check = screen.getByLabelText('Address check');
+    await user.selectOptions(check, 'true');
+    await waitFor(() => {
+      expect(memoryRouter.current()).toContain('externalCheckFailing=true');
+    });
+    await waitFor(() => {
+      expect(api.listGames).toHaveBeenLastCalledWith(
+        expect.objectContaining({ externalCheckFailing: 'true' }),
+        expect.anything(),
+      );
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Remove Address check: Address failing' }),
+    ).toBeDefined();
+  });
+
   it('sorts by plays, most first, and by title', async () => {
     const user = renderScreen();
     await rowOf('Car Racing');

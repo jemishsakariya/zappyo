@@ -456,6 +456,17 @@ describe('an external game’s address', () => {
     expect(within(address).queryByRole('button', { name: 'Check again' })).toBeNull();
   });
 
+  it('says how many daily checks in a row the address failed (P6-AD-10)', async () => {
+    renderTab({
+      ...EXTERNAL,
+      externalCheckStatus: 'UNREACHABLE',
+      externalCheckReason: 'We could not reach this address.',
+      externalCheckFailures: 3,
+    });
+    const address = await screen.findByRole('form', { name: 'Game address' });
+    expect(within(address).getByText('The daily check has failed 3 days in a row.')).toBeDefined();
+  });
+
   it('says an address was never checked, and offers no Check again after a refusal', async () => {
     renderTab({
       ...EXTERNAL,

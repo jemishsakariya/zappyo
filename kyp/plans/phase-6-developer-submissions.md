@@ -185,3 +185,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-PL-03: the register form sends the bot-check token; the step stays open until the contact, report and submission forms have it. |
 | 2026-12-16 | CI fix after the backend merge: the file-column test lists `GameSubmission.externalUrl` and `GameReport.pageUrl` as outside addresses, the admin status map loses a duplicate `EXPIRED` key, and `.gitleaksignore` names the sample Idempotency-Key in the contract tests. |
 | 2026-12-16 | The gallery note test waits for hydration before its first click; WebKit could submit the note form the browser way and reload the page. |
+| 2026-12-16 | Admin P6-AD-06, 07, 08, 10 and 11 done: the contact and game reports inboxes with Hide game, the sidebar counts and "Waiting for you" card, the Submissions, Email and Contact form settings, and the developers screens. |

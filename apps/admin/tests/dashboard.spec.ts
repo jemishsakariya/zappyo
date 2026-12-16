@@ -59,7 +59,7 @@ test('a Super Admin is greeted and can open each section from its shortcut', asy
     page.getByRole('heading', { level: 1, name: `Welcome, ${admin.displayName}` }),
   ).toBeVisible();
   await expect(page.getByText('Your role: Super Admin.')).toBeVisible();
-  await expect(shortcuts(page)).toHaveCount(31);
+  await expect(shortcuts(page)).toHaveCount(35);
 
   await page
     .getByRole('region', { name: 'Where to go' })
@@ -166,7 +166,7 @@ test('an admin who cannot manage admins sees only the sections their role opens'
 test('the dashboard passes axe in both themes', async ({ page, context }) => {
   await signInThroughApi(context, await createTestAdmin());
   await page.goto('/');
-  await expect(shortcuts(page)).toHaveCount(31);
+  await expect(shortcuts(page)).toHaveCount(35);
   for (const theme of ['dark', 'light']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;

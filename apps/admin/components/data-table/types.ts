@@ -81,4 +81,9 @@ export type DataTableFilter = {
   key: string;
   label: string;
   options: ReadonlyArray<{ value: string; label: string }>;
+  /**
+   * The first option, shown while the URL sets no value: `{label}: all` unless given. A filter whose schema
+   * has a default (the inboxes open on `OPEN`) names that default here, and offers "all" as an option.
+   */
+  unsetLabel?: string;
 };

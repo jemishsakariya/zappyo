@@ -1,9 +1,10 @@
-import type {
-  BulkGameResult,
-  ExternalCheckStatus,
-  IntegrationMethod,
-  PublishRequirementKey,
-  SupportedDevice,
+import {
+  EXTERNAL_CHECK_ALERT_AFTER,
+  type BulkGameResult,
+  type ExternalCheckStatus,
+  type IntegrationMethod,
+  type PublishRequirementKey,
+  type SupportedDevice,
 } from '@zappyo/validation';
 
 /*
@@ -58,6 +59,22 @@ export function playsText(count: number): string {
 /** "1 game", "12 games". */
 export function gamesText(count: number): string {
   return `${count} ${count === 1 ? 'game' : 'games'}`;
+}
+
+/**
+ * "Address failing 4 days": the flag of an external game whose daily address check failed
+ * `EXTERNAL_CHECK_ALERT_AFTER` days in a row or more (P6-AD-10); `null` below that.
+ */
+export function failingCheckText(failures: number): string | null {
+  return failures < EXTERNAL_CHECK_ALERT_AFTER ? null : `Address failing ${failures} days`;
+}
+
+/** "The daily check has failed 2 days in a row.", or `null` when the last one passed. */
+export function failedChecksText(failures: number): string | null {
+  if (failures === 0) {
+    return null;
+  }
+  return `The daily check has failed ${failures === 1 ? 'once' : `${failures} days in a row`}.`;
 }
 
 /** Why one game of a bulk action was refused, with what is missing when it is not ready to publish. */

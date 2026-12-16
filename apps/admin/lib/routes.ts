@@ -22,7 +22,17 @@ export type GameEditorTab =
   | 'advertising';
 
 /** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
-export type SettingsGroup = 'games' | 'players';
+export type SettingsGroup = 'games' | 'players' | 'submissions' | 'email' | 'contact';
+
+/** `?open={id}`: the item whose drawer is open over an inbox (BE-0028: the staff emails link to it). */
+export const OPEN_ITEM_PARAMETER = 'open';
+
+/** `path`, with `?open={id}` when an item is named. */
+function withOpenItem(path: string, itemId: string | undefined): string {
+  return itemId === undefined
+    ? path
+    : `${path}?${OPEN_ITEM_PARAMETER}=${encodeURIComponent(itemId)}`;
+}
 
 /**
  * The public website's address of an item, for "View on site" (P3-AD-08). `origin` is the website's
@@ -108,6 +118,16 @@ export const routes = {
   adsTxt: (): string => '/ads/ads-txt',
   adConsent: (): string => '/ads/consent',
   adReports: (): string => '/ads/reports',
+  /** The developer submissions queue (P6-AD-02). */
+  submissions: (): string => '/submissions',
+  /** The developers who submitted games (P6-AD-11). */
+  developers: (): string => '/developers',
+  developer: (developerId: string): string => `/developers/${encodeURIComponent(developerId)}`,
+  /** The contact inbox, with one message's drawer open when named (P6-AD-06). */
+  contactInbox: (contactSubmissionId?: string): string =>
+    withOpenItem('/inbox/contact', contactSubmissionId),
+  /** The game reports inbox, with one report's drawer open when named (P6-AD-07). */
+  gameReportsInbox: (reportId?: string): string => withOpenItem('/inbox/game-reports', reportId),
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>
