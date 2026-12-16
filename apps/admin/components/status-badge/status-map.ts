@@ -47,11 +47,13 @@ export const BUILD_STATUS_LOOKS: Record<BuildStatus, StatusLook> = {
 
 export const SUBMISSION_STATUS_LOOKS: Record<SubmissionStatus, StatusLook> = {
   PENDING_EMAIL_VERIFICATION: { label: 'Awaiting email check', tone: 'neutral' },
+  AWAITING_FILES: { label: 'Awaiting files', tone: 'neutral' },
   SCANNING: { label: 'Scanning', tone: 'info', busy: true },
   PENDING_REVIEW: { label: 'Needs review', tone: 'warning' },
   CHANGES_REQUESTED: { label: 'Changes requested', tone: 'accent' },
   APPROVED: { label: 'Approved', tone: 'success' },
   REJECTED: { label: 'Rejected', tone: 'danger' },
+  EXPIRED: { label: 'Expired', tone: 'muted' },
   CONVERTED_TO_DRAFT: { label: 'Converted to draft', tone: 'muted' },
 };
 

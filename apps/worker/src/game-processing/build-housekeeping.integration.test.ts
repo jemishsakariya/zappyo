@@ -43,6 +43,20 @@ import { manifestOf, writeManifest } from './stages/finalize.js';
 import { workFolderOf } from './work-folder.js';
 
 const database = useTestDatabase();
+
+/** Every upload session has an owner (decision 0028 section 2): the tests' uploads belong to this admin. */
+let uploaderId: string | undefined;
+async function uploader(): Promise<string> {
+  uploaderId ??= (
+    await database.client.adminUser.create({
+      data: {
+        email: `uploader-${randomBytes(6).toString('hex')}@zappyo.test`,
+        displayName: 'Uploader',
+      },
+    })
+  ).id;
+  return uploaderId;
+}
 const storage = useTestStorage();
 let tempDir = '';
 
@@ -152,6 +166,7 @@ async function createStoredBuild(
       storageKey: '',
       fileName: 'game.zip',
       declaredSizeBytes: 3n,
+      createdByAdminId: await uploader(),
       expiresAt: new Date(Date.now() + 3_600_000),
       completedAt: new Date(),
     },
@@ -558,6 +573,7 @@ describe('cleanup-upload-sessions', () => {
         storageKey: '',
         fileName: 'game.zip',
         declaredSizeBytes: 10n,
+        createdByAdminId: await uploader(),
         expiresAt: data.expiresAt,
       },
     });

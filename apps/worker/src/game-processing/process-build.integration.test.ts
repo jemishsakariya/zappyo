@@ -49,6 +49,20 @@ import { configureRuntime } from './stages/configure.js';
 import { STAGES, workFolderOf } from './work-folder.js';
 
 const database = useTestDatabase();
+
+/** Every upload session has an owner (decision 0028 section 2): the tests' uploads belong to this admin. */
+let uploaderId: string | undefined;
+async function uploader(): Promise<string> {
+  uploaderId ??= (
+    await database.client.adminUser.create({
+      data: {
+        email: `uploader-${randomBytes(6).toString('hex')}@zappyo.test`,
+        displayName: 'Uploader',
+      },
+    })
+  ).id;
+  return uploaderId;
+}
 const storage = useTestStorage();
 const clamav = createClamavClient({ ...inject('clamav'), timeoutMs: 60_000 });
 let tempDir = '';
@@ -129,6 +143,7 @@ async function createBuild(
       gameId: game.id,
       storageKey: '',
       fileName: isZip ? 'game.zip' : 'game',
+      createdByAdminId: await uploader(),
       declaredSizeBytes: BigInt(
         isZip
           ? upload.archive.length

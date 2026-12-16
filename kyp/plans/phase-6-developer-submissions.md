@@ -173,3 +173,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code of Phases 1–5; decisions in 0028; PL-03 also covers player registration; PL-04 owns scenarios 16 and 17. |
 | 2026-12-16 | P6-PL-02 done: Mailpit mail catcher in Docker Compose, `.env.example` and the worker tests. |
 | 2026-12-16 | P6-PL-03, API side: Turnstile verifier with test mode in `apps/api/src/common/bot-check/`, the check on player registration; the website widget and CSP remain. |
+| 2026-12-16 | P6-BE-01 done: the Phase 6 tables and contracts; `SUBMISSION_STATUSES` gains `AWAITING_FILES` and `EXPIRED` (the admin badges and the glossary follow). |

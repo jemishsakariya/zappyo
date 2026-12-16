@@ -464,31 +464,44 @@ enabled placement draws nothing.
 
 ## submissions
 
+The routes of [decision 0028](../decisions/0028-phase-6-submission-rules.md). The contracts are in
+`packages/validation/src/submissions/` (P6-BE-01); the status moves are `SUBMISSION_TRANSITIONS`. Tokens
+travel in a body or the `x-submission-token` header, never in a query string. Not built yet: each row
+names its step.
+
 Public:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/submissions/config` | public | Whether submissions are open, allowed game types, size limits. | 6 |
-| POST | `/v1/submissions` | public (rate limited, bot check, idempotency key) | Create a submission. Sends the verification email. | 6 |
-| POST | `/v1/submissions/{submissionId}/upload-sessions` | submission token | Open an upload session for the ZIP, icon or screenshots. | 6 |
-| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/parts` | submission token | Signed part URLs. | 6 |
-| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/complete` | submission token | Finish an upload. | 6 |
-| POST | `/v1/submissions/verify-email` | public | Confirm the email with a token. Moves the submission to `SCANNING`. | 6 |
-| POST | `/v1/submissions/{submissionId}/resend-verification` | public (rate limited) | Send the verification email again. | 6 |
-| GET | `/v1/submissions/status` | status token from email | Let the developer see the current status. | 6 |
+| GET | `/v1/submissions/config` | public | `SubmissionsConfigSchema`: `isOpen` (the `submissions.isOpen` setting **and** a published `developer-terms` page), `closedReason` (`SWITCHED_OFF`, `TERMS_NOT_PUBLISHED`), `termsVersion`, allowed game types, size limits, screenshot count, image types. P6-BE-03. | 6 |
+| POST | `/v1/submissions` | public (`submission-create`, bot check, `Idempotency-Key`) | `CreateSubmissionBodySchema` → `201 CreatedSubmissionSchema` (with a 24-hour upload token). Finds or creates the developer by email; flags a likely duplicate. `403 SUBMISSIONS_CLOSED`, `409 TERMS_CHANGED`, `422 GAME_TYPE_NOT_ALLOWED`, `429 SUBMISSION_LIMIT_REACHED` (per email per day). Queues the verification email. P6-BE-03. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions` | upload token (`submission-upload`) | `CreateSubmissionUploadBodySchema` (one file: `GAME_ZIP`, `ICON` or `SCREENSHOT`) → `SubmissionUploadSessionSchema`. Quarantine only. `422 SUBMISSION_FILE_LIMIT`. P6-BE-05. | 6 |
+| GET | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}` | upload token | `SubmissionUploadSessionDetailSchema`: the parts already uploaded, to resume. P6-BE-05. | 6 |
+| DELETE | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}` | upload token | Abort the upload. `204`. P6-BE-05. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/parts` | upload token | `SignSubmissionUploadPartsBodySchema` → `SignedUploadUrlsSchema`. P6-BE-05. | 6 |
+| POST | `/v1/submissions/{submissionId}/upload-sessions/{uploadSessionId}/complete` | upload token | `CompleteSubmissionUploadBodySchema` → `CompletedSubmissionUploadSchema` (the file row). P6-BE-05. | 6 |
+| POST | `/v1/submissions/{submissionId}/uploads-finished` | upload token | Checks the required files (a game ZIP unless `EXTERNAL_IFRAME`; an icon), sets `files_finished_at`, moves to `SCANNING` when the email is verified → `SubmissionStatusResultSchema`. `422 SUBMISSION_FILES_MISSING`. P6-BE-05. | 6 |
+| POST | `/v1/submissions/verify-email` | email token | `VerifySubmissionEmailBodySchema` → `VerifiedSubmissionSchema`. Moves to `SCANNING` when the files are finished, else `AWAITING_FILES`. Single use. P6-BE-04. | 6 |
+| POST | `/v1/submissions/resend-verification` | public (`email-resend`, bot check) | `ResendSubmissionVerificationBodySchema`: `{ token }` (the verify link's token, expired or used) or `{ submissionId, uploadToken }` → `202 { sent: true }`. P6-BE-04. | 6 |
+| POST | `/v1/submissions/status` | status token (`submission-status`) | `SubmissionStatusTokenBodySchema` → `PublicSubmissionStatusSchema`: status, dates, the change request or rejection reason, files; never internal notes. Unknown token `404`. P6-BE-07. | 6 |
+| POST | `/v1/submissions/status/upload-token` | status token (`submission-status`) | A fresh upload token while `CHANGES_REQUESTED` → `SubmissionUploadTokenSchema`. P6-BE-07. | 6 |
 
 Admin:
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/submissions` | `submissions.view` | List. Filters: status, developer, date. | 6 |
-| GET | `/v1/admin/submissions/{submissionId}` | `submissions.view` | Details, files, scan results, review notes, history. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/notes` | `submissions.review` | Add an internal note. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/preview-token` | `submissions.review` | Private preview URL for the submitted build. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/request-changes` | `submissions.review` | Ask for changes. Emails the developer. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/approve` | `submissions.review` | Approve. Emails the developer. Does not publish. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/reject` | `submissions.review` | Reject with a reason. Emails the developer. | 6 |
-| POST | `/v1/admin/submissions/{submissionId}/convert` | `submissions.review` + `games.create` | Create a draft game from an approved submission. | 6 |
+| GET | `/v1/admin/submissions` | `submissions.view` | `ListSubmissionsQuerySchema` (status, game type, developer, text, date range; oldest first) → `AdminSubmissionListItemSchema` with a scan summary. P6-BE-08. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}` | `submissions.view` | `AdminSubmissionSchema`: developer, every field, files with scan results and preview state, reviews, history with the emails sent. P6-BE-08. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}/files/{fileId}/image` | `submissions.view` | The re-encoded WebP of an icon or screenshot, `Cache-Control: private, no-store`. P6-BE-08. | 6 |
+| GET | `/v1/admin/submissions/{submissionId}/files/{fileId}/download` | `submissions.review` | `SubmissionFileDownloadSchema`: a five-minute signed URL with `Content-Disposition: attachment`. Audit logged. P6-BE-08. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/notes` | `submissions.review` | `AddSubmissionNoteBodySchema`: an internal note (`NOTE` review). P6-BE-08. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/email-preview` | `submissions.review` | `SubmissionEmailPreviewBodySchema` → `EmailPreviewSchema`: the email a decision would send. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/preview-token` | `submissions.review` | `PreviewTokenSchema` for the submission's preview build (token kind `submission`). P6-BE-09. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/request-changes` | `submissions.review` | `RequestSubmissionChangesBodySchema`. Emails the developer. `409 SUBMISSION_STATUS_CHANGED` when another reviewer acted first. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/approve` | `submissions.review` | `ApproveSubmissionBodySchema`. Emails the developer. Does not publish. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/reject` | `submissions.review` | `RejectSubmissionBodySchema` (reason required). Emails the developer. P6-BE-10. | 6 |
+| POST | `/v1/admin/submissions/{submissionId}/convert` | `submissions.review` + `games.create` | → `ConvertedSubmissionSchema`: a `DRAFT` game and its first build from an approved submission. Once. P6-BE-11. | 6 |
+| GET | `/v1/admin/inbox-counts` | any admin | `InboxCountsSchema`: submissions in `PENDING_REVIEW`, open contact messages, open game reports; `null` for a count the caller may not see. P6-BE-08 (built with the inboxes). | 6 |
 
 ## contact
 

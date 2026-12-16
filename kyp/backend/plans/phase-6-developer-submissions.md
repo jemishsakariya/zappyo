@@ -52,7 +52,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Schema and shared helpers
 
-- [ ] **P6-BE-01 — Tables for this phase**
+- [x] **P6-BE-01 — Tables for this phase**
   - **Do:** Migration for `developers`, `game_submissions`, `submission_files`, `submission_reviews`,
     `submission_status_history`, `submission_tokens`, `contact_submissions`, `game_reports`.
   - **Where:** `packages/database/prisma/`.
@@ -64,6 +64,24 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Plan change (P2-BE-01):** also add `games.developer_id` (FK to `developers`, `RESTRICT`, with its
     index) and `upload_sessions.submission_id` (FK to `game_submissions`), both nullable. P2-BE-01 left them
     out because their tables did not exist yet.
+  - **Built (2026-12-16):** migration `20261216180000_add_developers_and_submissions`: `developers`,
+    `game_submissions`, `submission_files`, `submission_reviews`, `submission_status_history`,
+    `submission_tokens`, `contact_submissions`, `contact_submission_events`, `game_reports`,
+    `game_report_events`; `games.developer_id`, `games.source_submission_id`, `games.external_check_failures`;
+    `upload_sessions.submission_id` with the one-owner check; `forbid_update()` and its four triggers; the
+    check constraints. Contracts for every Phase 6 route in `packages/validation/src/{submissions,developers,
+    inbox,contact,game-reports}/`, `IdempotencyKeyHeadersSchema`, the new error codes, `SUBMISSION_STATUSES`
+    with `AWAITING_FILES` and `EXPIRED`, `SUBMISSION_TRANSITIONS` with `canMoveSubmission`. The admin status
+    badges know the two new statuses. Details in [BE-0026](../decisions/BE-0026-phase-6-table-details.md).
+  - **Tests (passed, 2026-12-16):** `packages/database` integration (`pnpm run test:integration`, 6 files,
+    73 tests, with the new `submissions-schema.integration.test.ts`: developer email unique ignoring case and
+    lowercase-only, reuse after soft delete, a developer with a submission or game cannot be deleted,
+    idempotency key unique, preview key format, no self-duplicate, history and event rows refuse `UPDATE` but
+    can be deleted, one upload owner); `enums.test.ts` (32); `packages/validation` unit
+    (`submission-transitions.test.ts`, `submissions.schemas.test.ts`, `phase-6-json-schema.test.ts`, common:
+    139); admin `status-badge.test.tsx` (15); the API games, game-builds and uploads integration files (103)
+    and the worker `process-build` and `build-housekeeping` integration files (95), whose upload sessions now
+    have an owner. A fresh database migrated with `migrate deploy` shows no drift (`prisma migrate diff`).
 
 - [ ] **P6-BE-02 — Bot-check verifier and idempotency helper**
   - **Do:** One module that verifies the bot-check token server-side (provider chosen in P6-PL-03), with a
@@ -283,3 +301,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-06 | P2-BE-22: P6-BE-15 also adds the external URL failure counter and the staff email for a published external game that keeps failing its daily check. |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; each step carries its "Decided (P6-PL-01)" line from decision 0028. |
+| 2026-12-16 | P6-BE-01 built and tested: the Phase 6 tables, the append-only trigger, all Phase 6 contracts and the transition table ([BE-0026](../decisions/BE-0026-phase-6-table-details.md)). |

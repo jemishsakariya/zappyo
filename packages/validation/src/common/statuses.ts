@@ -25,13 +25,19 @@ export const BUILD_STATUSES = [
 export const BuildStatusSchema = z.enum(BUILD_STATUSES);
 export type BuildStatus = z.infer<typeof BuildStatusSchema>;
 
+/**
+ * The nine submission statuses (decision 0028 section 1). Their moves are `SUBMISSION_TRANSITIONS`
+ * (`submissions/submission-transitions.ts`).
+ */
 export const SUBMISSION_STATUSES = [
   'PENDING_EMAIL_VERIFICATION',
+  'AWAITING_FILES',
   'SCANNING',
   'PENDING_REVIEW',
   'CHANGES_REQUESTED',
   'APPROVED',
   'REJECTED',
+  'EXPIRED',
   'CONVERTED_TO_DRAFT',
 ] as const;
 export const SubmissionStatusSchema = z.enum(SUBMISSION_STATUSES);
