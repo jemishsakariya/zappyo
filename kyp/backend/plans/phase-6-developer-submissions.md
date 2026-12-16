@@ -30,6 +30,22 @@ and requests changes, approves or rejects, with emails sent at each step. An app
 - **Out:** developer login, developer dashboard and revenue sharing (the data model leaves room; not built);
   the public form UI (frontend); the review screens (admin panel).
 
+## Review notes from P5-PL-05 (2026-12-16)
+
+The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
+
+- **P6-BE-01, statuses:** `SUBMISSION_STATUSES` already exists (`packages/validation/src/common/statuses.ts`, 7 values, used by the admin status badges). It has no `EXPIRED` (P6-BE-04, P6-BE-16) and no state for "email verified, uploads not finished". Settle the list and the transition table.
+- **P6-BE-01, tables:** `game_reports` (database-design.md section 6) has no `build_id`, which P6-FE-08 sends; contact messages and reports have no status history, which P6-AD-01's `StatusTimeline` expects; `submission_files` has nothing for a preview build. Nothing stops the application updating history rows today, not even `audit_logs`: choose a trigger or a convention. `games` already has `developerName` and `developerWebsite` (the games list's `developer` filter searches them): decide how `developer_id` relates to them.
+- **P6-BE-02:** the rate-limit buckets exist (`submission-create`, `submission-upload`, `contact`, `game-report`, `email-resend` in `apps/api/src/common/rate-limit/buckets.ts`); reuse them and decide whether "per email per day" needs a new key.
+- **P6-BE-03 and P6-BE-13:** `SETTINGS_GROUP_KEYS` has no `submissions`, `email` or `contact` group; list each group's fields, and which `GameType`s a developer may submit (`EXTERNAL_IFRAME` and `CUSTOM` exist).
+- **P6-BE-04:** api-design.md says `verify-email` moves the submission to `SCANNING` unconditionally; resend is keyed by `submissionId` while the verify page holds only the token. Allow resend by an expired token and update api-design.md.
+- **P6-BE-05:** `uploads.service.ts` serves admins only (`AdminSessionContext`; `permissionForPurpose('SUBMISSION_FILE')` is `null`), a `MEDIA` upload goes straight to the public media bucket, and `cleanup-upload-sessions.job.ts` deletes a completed upload's quarantine files after 24 hours unless its build is queued, scanning or processing: a submission ZIP has no build, so it would be deleted before review. Add a non-admin actor, keep the icon and screenshots in quarantine, exempt submission sessions from the cleanup, and add `GET` (resume) and `DELETE` (cancel) for submission uploads.
+- **P6-BE-06 and P6-BE-09:** the pipeline and previews assume a game: keys are `games/{gameKey}/builds/{buildId}/` (`packages/storage/src/keys.ts`), `GameBuild.gameId` is required, `stages/configure.ts` writes a game's runtime config, preview tokens carry a `gameKey` and the proxy serves only `preview-{gameKey}.<GAME_DOMAIN>`. Write a decision on a submission preview's key, prefix, host and stage changes, and whether conversion runs the pipeline again.
+- **P6-BE-08, P6-BE-10:** api-design.md has no route for downloading a quarantined file, the email preview, the sidebar and dashboard counts, the developer's re-upload after "changes requested" or a new upload token; email templates render only in the worker (`apps/worker/src/email/templates/index.ts`). Add the routes, and move the renderer to a shared package if the preview stays.
+- **P6-BE-11:** an admin game has no link to its submission (P6-AD-05's banner needs one: add `sourceSubmissionId`). Phase 5: a converted game gets `isAdsEnabled = true` and only the `LIFECYCLE` capability; state how the submission's third-party SDK details set the ads switch and the `ADS_*` capabilities.
+- **P6-BE-12:** api-design.md has no `DELETE` for developers and no admin step builds a developers screen: add both or cut the scope and its test.
+- **P6-BE-15:** the sender is the `EMAIL_FROM` environment variable (an `email` settings group would need the worker to read settings); `SEND_EMAIL.to` is one address (staff lists need one job each); new templates go in `EmailMessageSchema` (`packages/validation/src/jobs/email.jobs.ts`); `EmailOutbox.send` answers `503` when the queue is down, against "never blocks the API request". Decide each.
+
 ## Steps
 
 ### Schema and shared helpers
@@ -250,3 +266,4 @@ and requests changes, approves or rejects, with emails sent at each step. An app
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | P6-BE-01 also adds `games.developer_id` and `upload_sessions.submission_id`, which P2-BE-01 left out. |
 | 2026-12-06 | P2-BE-22: P6-BE-15 also adds the external URL failure counter and the staff email for a published external game that keeps failing its daily check. |
+| 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |

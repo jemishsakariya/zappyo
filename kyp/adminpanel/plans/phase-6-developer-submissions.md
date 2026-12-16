@@ -30,6 +30,17 @@ inboxes for contact messages and player reports about games.
   Editing email templates in the UI (the wording lives in server templates; settings for sender details come
   in Phase 7).
 
+## Review notes from P5-PL-05 (2026-12-16)
+
+The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
+
+- **P6-AD-03:** the admin CSP allows a game frame only on the build preview route (`isBuildPreviewPath` in `apps/admin/lib/routes.ts`, AD-0011), so an inline preview on `/submissions/[id]` would be refused; give it its own route. `img-src` allows only the media host, so quarantined icons and screenshots need a decision (a signed URL with the storage host, or through the API).
+- **P6-AD-05:** the Submission Reviewer role has `games.create` but not `games.edit` (`packages/validation/src/permissions/permissions.ts`), so the new game's editor opens read only for them: say so or change the role.
+- **P6-AD-06 and P6-AD-07:** no step edits the inquiry types or the submissions open/closed switch (screens.md puts those settings in Phase 7): add a small settings step, or say the tests set them through the API.
+- **P6-AD-07:** hiding a game is `POST /v1/admin/games/{gameId}/unpublish` (`PUBLISHED` → `HIDDEN`), which takes no reason; the emergency `disable` does. Use `disable`, keep the reason on the report, or add a reason to `unpublish`.
+- **P6-AD-08:** there is no `components/layout/sidebar.tsx`: the sidebar is `panel-sidebar.tsx` and `sidebar-nav.tsx`, its items in `lib/navigation.ts`.
+- **P6-AD-09:** there is no `tests/e2e/admin/` and the e2e config would not run it: admin checks go in `apps/admin/tests/` (the role matrix, `role-matrix.spec.ts`, already has `submission-reviewer`), scenarios in `tests/e2e/scenarios/` (scenario 17 is P6-PL-04's).
+
 ## Steps
 
 ### Building blocks
@@ -168,3 +179,4 @@ inboxes for contact messages and player reports about games.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |

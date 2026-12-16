@@ -28,6 +28,17 @@ email. Visitors can send a message through the contact form and report a problem
 - **Out:** reviewing submissions (admin panel plan); scanning and processing uploads (backend); a developer
   dashboard and revenue sharing (future — nothing here should block it); emails themselves (backend).
 
+## Review notes from P5-PL-05 (2026-12-16)
+
+The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
+
+- **P6-FE-01 and P6-FE-07:** the homepage's "Make games?" block already links to `/submit-game` (`DeveloperBlock`); `STATIC_SEO_ROUTE_KEYS` (`packages/validation/src/seo/seo.schemas.ts`) and `STATIC_SITEMAP_PATHS` (`apps/api/src/modules/seo/sitemap.service.ts`) leave out `submit-game` and `contact-us`; remove `KNOWN_PHASE_6_GAPS` from `apps/web/tests/site-wide/crawl.spec.ts` and add `/submit-game/verify` to its unindexed paths.
+- **P6-FE-03:** the website's `connect-src` is `'self'` plus the ad sources (`apps/web/lib/security-headers.ts`) and `apps/web/lib/config.ts` has no storage upload address, so direct part uploads would be refused: allow the storage origin on `/submit-game` only. The admin upload client (`apps/admin/services/upload-client.ts`) is tied to the admin API client: share it through a package or copy it, and say which.
+- **P6-FE-04 and P6-FE-08:** the report endpoint needs the bot check too (P6-BE-14), but the widget and its CSP are planned only for the submission and contact pages. Since Phase 5 the proxy passes per-request sources (`adSources` in `proxy.ts`) and the policy is still report-only: add a bot-check source for the pages that need it, game pages included, and the widget to P6-FE-08.
+- **P6-FE-06:** the footer comes only from the admin menus (`features/navigation/components/site-footer.tsx`) and the developer block is an admin-placed `DEVELOPER_CTA` section, so a setting cannot hide them without new code: decide how they follow the setting. A test that flips a site-wide setting goes in `apps/web/tests/site-wide/` or `SITE_WIDE_TESTS`.
+- **Missing step:** no step builds the developer's status page (P6-BE-07's emailed link) or the re-upload page after "changes requested" (P6-BE-10).
+- **P6-FE-08:** the player's error and timeout screens are in the shared `packages/game-adapters/src/player/game-player-stage.tsx` (the admin preview uses it too), not `features/game`: add an optional "Report" action to it.
+
 ## Steps
 
 ### Submission page
@@ -167,3 +178,4 @@ email. Visitors can send a message through the contact form and report a problem
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | P2-AD-02: note on P6-FE-03 (the admin panel's own upload client instead of Uppy, AD-0009). |
+| 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |

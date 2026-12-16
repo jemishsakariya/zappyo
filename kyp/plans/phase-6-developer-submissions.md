@@ -46,6 +46,15 @@ contact form and game reports work the same managed way.
 4. Platform: PL-04 → PL-05     (e2e, phase review)
 ```
 
+## Review notes from P5-PL-05 (2026-12-16)
+
+The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
+
+- **P6-PL-01, page texts:** `submit-game` and `contact-us` are in `RESERVED_SLUGS` (`packages/validation/src/routes/public-paths.ts`), so no CMS page can live at those addresses; the seeded drafts are `developer-terms` and `submission-guidelines` (`packages/database/src/seed/policy-pages.ts`) and the FAQ scope `DEVELOPER` exists. Name the CMS page and FAQ group each form page reads.
+- **P6-PL-01, terms version:** decide whether the accepted "terms version" is the `developer-terms` page's revision or a settings value.
+- **P6-PL-03, registration:** `kyp/security.md` gives player registration a bot check "from Phase 6", but this step lists only the submission, contact and report forms. Add registration here or change security.md.
+- **P6-PL-04 and P6-AD-09:** both write scenario 17. P6-PL-04 owns it (as P5-PL-04 owned 19 and 23); P6-AD-09 refers to it.
+
 ## Steps
 
 - [ ] **P6-PL-01 — Review this phase's plans**
@@ -135,3 +144,4 @@ contact form and game reports work the same managed way.
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: Gmail is the SMTP server; policy text is written by the team. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the developer terms and submission guidelines get a professional legal review before launch. |
+| 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
