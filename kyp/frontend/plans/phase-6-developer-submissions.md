@@ -177,6 +177,14 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** component — reason required; pre-selection from the player error; dialog focus trap and Esc.
     Playwright — open from the game page, send, see the confirmation; open from a timeout state with the
     reason pre-selected; rate limit message.
+  - **Partly built (2026-12-16):** `GamePlayerStage` and `GamePlayer` take an optional
+    `onReport(reason)` (renamed from the unused `onReportProblem`); the problem, timeout and error screens
+    show "Report a problem", which calls it with `NOT_LOADING` (`NOT_LOADING_REPORT_REASON`). The admin
+    preview passes none and is unchanged. Still to build: the dialog, and passing `onReport` from
+    `features/game/components/player-frame.tsx`.
+  - **Tests (passed, 2026-12-16):** component — `packages/game-adapters/src/player/game-player.test.tsx`
+    (report on the timeout, error and set-up-wrong screens with `NOT_LOADING`, Retry before Report, no
+    report button without `onReport`); package coverage 99.9% of lines.
 
 ## Testing summary
 
@@ -218,3 +226,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; added P6-FE-09 (developer status and re-upload page). |
 | 2026-12-16 | P6-FE-03 partly built: the shared `@zappyo/upload-client` package (moved out of the admin panel, with parallel parts) and its unit tests; the admin panel switched to it. |
+| 2026-12-16 | P6-FE-08 partly built: the player's optional `onReport` ("Report a problem" on its problem, timeout and error screens) and its component tests. |

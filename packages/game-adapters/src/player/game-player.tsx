@@ -6,21 +6,16 @@
  */
 import type { JSX } from 'react';
 
-import { GamePlayerStage } from './game-player-stage.js';
+import { GamePlayerStage, type PlayerReportReason } from './game-player-stage.js';
 import { useGamePlayer, type UseGamePlayerOptions } from './use-game-player.js';
 
 export interface GamePlayerProps extends UseGamePlayerOptions {
-  readonly onReportProblem?: (() => void) | undefined;
+  /** Shown as "Report a problem" when a game does not load (`GamePlayerStage`); the admin passes none. */
+  readonly onReport?: ((reason: PlayerReportReason) => void) | undefined;
   readonly className?: string | undefined;
 }
 
-export function GamePlayer({
-  onReportProblem,
-  className,
-  ...options
-}: GamePlayerProps): JSX.Element {
+export function GamePlayer({ onReport, className, ...options }: GamePlayerProps): JSX.Element {
   const player = useGamePlayer(options);
-  return (
-    <GamePlayerStage player={player} onReportProblem={onReportProblem} className={className} />
-  );
+  return <GamePlayerStage player={player} onReport={onReport} className={className} />;
 }
