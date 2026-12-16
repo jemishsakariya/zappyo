@@ -9,7 +9,9 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
 > tables — `collections`, `collection_games`, `homepage_sections`, `homepage_section_games`, `player_users`,
 > `player_sessions`, `player_auth_tokens`, `game_favorites`, `game_play_history`, `game_ratings`,
 > `game_progress` — with the search columns of section 12 (P3-BE-01, migration
-> `20261215100450_add_collections_homepage_and_players`). Everything else is planned. When a migration adds or
+> `20261215100450_add_collections_homepage_and_players`), and the fifteen Phase 4 content and SEO tables of
+> section 8 with `games.is_indexable` (P4-BE-01, migration `20261216033331_add_content_and_seo`). Everything
+> else is planned. When a migration adds or
 > changes a table, update this file in the same commit.
 
 ## 1. Rules for every table
@@ -136,7 +138,7 @@ the database. Details: [auth-and-permissions.md](./auth-and-permissions.md).
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `primary_category_id`, `developer_id`, `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_keywords`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; GIN on `search_vector` (`games_search_vector_idx`) and trigram GIN on `title` (`games_title_trgm_idx`), both from P3-BE-01; later: index `developer_id` (Phase 6) |
+| `games` | `game_key`, `slug`, `title`, `short_description`, `long_description_html`, `how_to_play_html`, `features_html`, `tips_html`, `additional_content_html`, `controls` (jsonb list), `status`, `integration_method`, `game_type`, `active_build_id`, `external_url`, `external_check_status`, `external_check_reason`, `external_checked_at`, `primary_category_id`, `developer_id`, `developer_name`, `developer_website`, `publisher`, `language`, `age_classification`, `license_info`, `is_license_confirmed`, `is_featured`, `is_ads_enabled`, `is_disabled`, `is_indexable` (P4-BE-01), `supported_devices` (text[]), `sort_order`, `released_at`, `published_at`, `scheduled_publish_at`, `content_updated_at`, `plays_count`, `likes_count`, `dislikes_count`, `favorites_count`, `trending_score`, `popularity_score`, `search_keywords`, `search_vector`, `deleted_at` | Unique `game_key`; unique `slug` where not deleted; FK `active_build_id → game_builds` (`SET NULL`); FK `primary_category_id`; index `(status, published_at DESC)`; index `(status, popularity_score DESC)`; index `(status, trending_score DESC)`; index `(status, sort_order)`; index `primary_category_id`; index `scheduled_publish_at` where status is `SCHEDULED`; GIN on `search_vector` (`games_search_vector_idx`) and trigram GIN on `title` (`games_title_trgm_idx`), both from P3-BE-01; later: index `developer_id` (Phase 6) |
 | `game_builds` | `game_id`, `version_number`, `status`, `processing_stage`, `progress_percent`, `upload_session_id`, `storage_prefix`, `entry_point`, `detected_game_type`, `game_type_override`, `detection_details` (jsonb), `file_count`, `total_size_bytes`, `checksum_sha256`, `scan_result` (jsonb), `error_code`, `error_message`, `processing_log` (jsonb), `is_cancel_requested`, `version_note`, `uploaded_by_admin_id`, `processed_at`, `activated_at`, `files_deleted_at` | Unique `(game_id, version_number)`; index `(game_id, created_at DESC)`; index `status` |
 | `game_runtime_configs` | `game_id`, `aspect_ratio`, `orientation` (`ANY`, `LANDSCAPE`, `PORTRAIT`), `is_fullscreen_allowed`, `is_desktop_only`, `loading_timeout_seconds`, `iframe_permissions` (text[]), `sandbox_flags` (text[]), `is_cross_origin_isolated`, `network_allowlist` (text[]), `extra_headers` (jsonb), `runtime_parameters` (jsonb), `sdk_capabilities` (text[]), `min_memory_mb` | Unique `game_id`; cascade on game delete |
 | `upload_sessions` | `purpose` (`GAME_BUILD`, `MEDIA`, `SUBMISSION_FILE`), `kind` (`ZIP`, `FOLDER`, `SINGLE_FILE`), `status` (`OPEN`, `COMPLETED`, `ABORTED`, `EXPIRED`), `game_id`, `submission_id`, `storage_key`, `multipart_upload_id`, `file_name`, `declared_size_bytes`, `declared_checksum_sha256`, `manifest` (jsonb, folder uploads), `created_by_admin_id`, `expires_at`, `completed_at` | Index `(status, expires_at)`; index `game_id` |
@@ -235,28 +237,42 @@ revenue sharing can be added later without reshaping these tables.
 
 ## 8. Content (Phase 4)
 
+Built in P4-BE-01 (migration `20261216033331_add_content_and_seo`). Every table has `id` (UUIDv7),
+`created_at` and `updated_at` (link tables and revisions: `created_at` only) as section 1 says.
+
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `content_pages` | `slug`, `title`, `content_json` (editor document), `content_html` (sanitised), `status`, `template_key`, `show_in_header`, `show_in_footer`, `needs_legal_review`, `published_at`, `scheduled_publish_at`, `deleted_at` | Unique `slug` where not deleted; index `scheduled_publish_at` where status is `SCHEDULED` |
-| `blog_posts` | `slug`, `title`, `excerpt`, `content_json`, `content_html`, `table_of_contents` (jsonb), `reading_time_minutes`, `featured_media_id`, `author_id`, `blog_category_id`, `status`, `published_at`, `scheduled_publish_at`, `search_vector`, `deleted_at` | Unique `slug` where not deleted; index `(status, published_at DESC)`; index `blog_category_id`; GIN on `search_vector` |
-| `blog_categories` | `slug`, `name`, `description`, `sort_order` | Unique `slug` |
-| `blog_tags` | `slug`, `name` | Unique `slug` |
-| `blog_post_tags` | `blog_post_id`, `blog_tag_id` | Composite PK |
-| `blog_post_related` | `blog_post_id`, `related_post_id`, `sort_order` | Composite PK |
-| `blog_authors` | `slug`, `name`, `bio`, `avatar_media_id`, `admin_user_id` (nullable) | Unique `slug` |
-| `content_revisions` | `entity_type` (`CONTENT_PAGE`, `BLOG_POST`), `entity_id`, `revision_number`, `title`, `content_json`, `content_html`, `created_by_admin_id` | Unique `(entity_type, entity_id, revision_number)` |
-| `faq_groups` | `scope` (`GLOBAL`, `GAME`, `CATEGORY`, `DEVELOPER`), `game_id` (nullable), `category_id` (nullable), `title`, `is_visible`, `sort_order` | Index `(scope, sort_order)`; index `game_id`; index `category_id`; check that the owner column matches the scope |
+| `content_pages` | `slug`, `title`, `content_json` (editor document, nullable), `content_html` (sanitised), `status` (`content_status`), `template_key` (default `default`), `show_in_header`, `show_in_footer`, `needs_legal_review`, `is_indexable` (default true), `published_at`, `scheduled_publish_at`, `deleted_at` | Unique `slug` where not deleted; slug-format check; `PUBLISHED` needs `published_at`, `SCHEDULED` needs `scheduled_publish_at` (checks); index `scheduled_publish_at` where status is `SCHEDULED` |
+| `blog_posts` | `slug`, `title`, `excerpt`, `content_json`, `content_html`, `table_of_contents` (jsonb, default `[]`), `reading_time_minutes` (≥ 1), `featured_media_id`, `author_id`, `blog_category_id`, `status`, `is_indexable` (default true), `published_at`, `scheduled_publish_at`, `search_vector` (generated, section 12), `deleted_at` | Unique `slug` where not deleted; slug-format, published and scheduled checks as pages; FKs to `media_assets`, `blog_authors` and `blog_categories` all `RESTRICT` (a blog category with posts cannot be deleted); index `(status, published_at DESC)`; indexes on `blog_category_id`, `author_id`, `featured_media_id`; index `scheduled_publish_at` where `SCHEDULED`; GIN on `search_vector` (`blog_posts_search_vector_idx`) |
+| `blog_categories` | `slug`, `name`, `description`, `sort_order` | Unique `slug`; slug-format check |
+| `blog_tags` | `slug`, `name` | Unique `slug`; slug-format check |
+| `blog_post_tags` | `blog_post_id`, `blog_tag_id` | Composite PK; both FKs cascade; index `blog_tag_id` |
+| `blog_post_related` | `blog_post_id`, `related_post_id`, `sort_order` | Composite PK; both FKs cascade; never related to itself (check); index `related_post_id` |
+| `blog_authors` | `slug`, `name`, `bio`, `avatar_media_id`, `admin_user_id` (nullable) | Unique `slug`; slug-format check; FKs `RESTRICT` |
+| `content_revisions` | `entity_type` (`CONTENT_PAGE`, `BLOG_POST`), `entity_id` (no FK), `revision_number` (≥ 1), `title`, `content_json`, `content_html`, `created_by_admin_id` | Unique `(entity_type, entity_id, revision_number)`; deleted with the item by trigger (below) |
+| `faq_groups` | `scope` (`GLOBAL`, `GAME`, `CATEGORY`, `DEVELOPER`), `game_id` (nullable), `category_id` (nullable), `title`, `is_visible`, `sort_order` | Index `(scope, sort_order)`; index `game_id`; index `category_id`; both FKs cascade; check `faq_groups_owner_matches_scope_check`: a game exactly for `GAME`, a category exactly for `CATEGORY`, neither for `GLOBAL` (the site FAQ) and `DEVELOPER` (the developer pages' FAQ) |
 | `faqs` | `group_id`, `question`, `answer_html`, `is_visible`, `sort_order` | Index `(group_id, sort_order)`; cascade on group delete |
-| `navigation_menus` | `key` (`header`, `sidebar`, `footer-games`, `social`, …), `location` (`HEADER`, `SIDEBAR`, `FOOTER`, `SOCIAL`), `title`, `is_visible`, `sort_order` | Unique `key` |
-| `navigation_items` | `menu_id`, `label`, `link_type` (`INTERNAL_PATH`, `CATEGORY`, `PAGE`, `COLLECTION`, `EXTERNAL`), `target`, `icon`, `opens_new_tab`, `is_visible`, `sort_order` | Index `(menu_id, sort_order)`; cascade on menu delete |
-| `seo_metadata` | `entity_type` (`GAME`, `CATEGORY`, `TAG`, `COLLECTION`, `CONTENT_PAGE`, `BLOG_POST`, `STATIC_ROUTE`), `entity_id` or `route_key`, `meta_title`, `meta_description`, `canonical_url`, `og_title`, `og_description`, `og_image_media_id`, `is_indexable`, `structured_data_settings` (jsonb) | Unique `(entity_type, entity_id)`; unique `(entity_type, route_key)` |
-| `url_redirects` | `from_path`, `to_path`, `status_code` (301 or 302), `is_automatic`, `hit_count`, `last_hit_at` | Unique `from_path`; a check and a service rule refuse loops and chains |
+| `navigation_menus` | `key` (`header`, `sidebar`, `footer-games`, `social`, …), `location` (`HEADER`, `SIDEBAR`, `FOOTER`, `SOCIAL`), `title`, `is_visible`, `sort_order` | Unique `key`; key-format check (as homepage section keys); index `(location, sort_order)` |
+| `navigation_items` | `menu_id`, `label`, `link_type` (`INTERNAL_PATH`, `CATEGORY`, `PAGE`, `COLLECTION`, `EXTERNAL`), `target`, `icon` (nullable), `opens_new_tab`, `is_visible`, `sort_order` | Index `(menu_id, sort_order)`; index `(link_type, target)`; cascade on menu delete; check `navigation_items_target_matches_type_check`: a path starting with `/`, an `https://` URL, or the lowercase UUID of the category, page or collection (no FK; deleted with it by trigger) |
+| `seo_metadata` | `entity_type` (`GAME`, `CATEGORY`, `TAG`, `COLLECTION`, `CONTENT_PAGE`, `BLOG_POST`, `STATIC_ROUTE`), `entity_id` (no FK) or `route_key`, `meta_title`, `meta_description`, `canonical_path`, `og_title`, `og_description`, `og_image_media_id`, `structured_data_settings` (jsonb) | Unique `(entity_type, entity_id)`; unique `(entity_type, route_key)`; check: `STATIC_ROUTE` rows have a `route_key` and no `entity_id`, all others the reverse; `canonical_path` is a path starting with `/`, never a full URL; FK `og_image_media_id` `RESTRICT`. **No `is_indexable` here:** the flag lives on each item ([decision 0025](../decisions/0025-phase-4-seo-and-content-rules.md)) |
+| `seo_report_items` | `report_type` (`MISSING_METADATA`, `BROKEN_LINK`), `entity_type`, `entity_id`, `field`, `link_path` (broken links) | Index `(report_type, entity_type)`; the report job (P4-BE-05) replaces a type's rows in one go; deleted with the item by trigger |
+| `url_redirects` | `from_path`, `to_path`, `status_code` (301 or 302), `is_automatic`, `hit_count`, `last_hit_at` | Unique `from_path`; index `to_path`; checks: both are paths starting with `/` (no redirects to other sites), never equal, status 301 or 302, `hit_count ≥ 0`; longer loops and chains are refused by the service (P4-BE-03) |
 
 The spec's `game_faqs` table is folded into `faq_groups` + `faqs` with `scope = GAME`. One FAQ model serves
 global, game, category and developer FAQs.
 
 All HTML columns hold HTML that was **sanitised on write**. The editor's JSON document is kept beside it so
 content can be edited again without loss.
+
+**Rows without a foreign key** (`seo_metadata`, `seo_report_items`, `navigation_items` of an item type,
+`content_revisions`) point at items of several tables, so they cannot have one. **Decided in P4-BE-01:
+database triggers delete them with their item**, like the search keywords of section 12, so no service has
+to remember: a game deleted forever (not one moved to the trash, which can be restored); a category, tag,
+collection, page or post soft-deleted (deleted or merged away; none of these can be restored) or deleted.
+`delete_rows_pointing_at(seo_type, link_type, revision_type, ids)` does the work; the trigger function
+`item_removed_delete_rows_pointing_at` passes the item's types. FAQ groups of a game or category have real
+foreign keys: a game deleted forever takes them by cascade; a soft-deleted category's groups are moved or
+deleted by the service (P4-BE-10).
 
 ## 9. Advertising (Phase 5)
 
@@ -308,7 +324,9 @@ Details and formulas: [analytics.md](./analytics.md).
   `refresh_games_search_keywords(game_ids)`, which writes only rows whose keywords changed. It does not touch
   `updated_at`, so an admin's open form is not reported as changed by someone else. Soft-deleted tags and
   categories are left out. The app never writes the column.
-- `blog_posts.search_vector` works the same way for blog search.
+- `blog_posts.search_vector` works the same way for blog search: a stored generated column of title (A),
+  excerpt (B) and text with its HTML tags removed (C), with a GIN index (P4-BE-01). No route reads it yet:
+  blog search is not planned for the website (P4-BE-08).
 - Search only returns `PUBLISHED`, not deleted, not disabled games.
 - When the catalogue reaches thousands of games, revisit a search engine
   ([decision 0009](../decisions/0009-postgres-full-text-search-first.md)).
@@ -319,7 +337,8 @@ Details and formulas: [analytics.md](./analytics.md).
 2. Create the migration with Prisma Migrate in development. Give it a clear name
    (`add_game_builds`, `add_index_games_status_published_at`).
 3. Read the generated SQL. Add what Prisma cannot express by hand in the same migration: partial unique
-   indexes, check constraints, generated columns, GIN and trigram indexes, partitions.
+   indexes, check constraints, generated columns, GIN and trigram indexes, partitions, and the triggers of
+   sections 8 and 12.
 4. Never edit a migration that has been merged. Write a new one.
 5. Migrations must be safe on a live database: add columns as nullable or with a default; create large
    indexes concurrently; remove a column in a later release than the code that stopped using it.

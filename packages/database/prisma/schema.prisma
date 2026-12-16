@@ -65,6 +65,8 @@ model AdminUser {
   mediaUploaded  MediaAsset[]
   buildsUploaded GameBuild[]
   uploadSessions UploadSession[]
+  revisionsSaved ContentRevision[]
+  blogAuthors    BlogAuthor[]
 
   @@unique([email], map: "admin_users_email_key", where: raw("deleted_at IS NULL"))
   @@map("admin_users")
@@ -271,6 +273,7 @@ model Category {
   bannerMedia MediaAsset?    @relation("CategoryBanner", fields: [bannerMediaId], references: [id], onDelete: Restrict)
   games       GameCategory[]
   primaryFor  Game[]
+  faqGroups   FaqGroup[]
 
   @@unique([slug], map: "categories_slug_key", where: raw("deleted_at IS NULL"))
   @@index([parentId, sortOrder])
@@ -317,11 +320,14 @@ model MediaAsset {
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
-  uploadedByAdmin  AdminUser?   @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
-  categoryIcons    Category[]   @relation("CategoryIcon")
-  categoryBanners  Category[]   @relation("CategoryBanner")
+  uploadedByAdmin  AdminUser?    @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict)
+  categoryIcons    Category[]    @relation("CategoryIcon")
+  categoryBanners  Category[]    @relation("CategoryBanner")
   gameMedia        GameMedia[]
   collectionCovers Collection[]
+  seoImages        SeoMetadata[]
+  blogPostImages   BlogPost[]
+  blogAuthorImages BlogAuthor[]
 
   @@index([kind, createdAt(sort: Desc)])
   @@index([checksumSha256])
@@ -494,6 +500,8 @@ model Game {
   isFeatured            Boolean                  @default(false) @map("is_featured")
   isAdsEnabled          Boolean                  @default(true) @map("is_ads_enabled")
   isDisabled            Boolean                  @default(false) @map("is_disabled")
+  /// Off asks search engines not to index the game page (decision 0025).
+  isIndexable           Boolean                  @default(true) @map("is_indexable")
   supportedDevices      String[]                 @default([]) @map("supported_devices")
   sortOrder             Int                      @default(0) @map("sort_order")
   releasedAt            DateTime?                @map("released_at") @db.Date
@@ -528,6 +536,7 @@ model Game {
   playHistory      GamePlayHistory[]
   ratings          GameRating[]
   progress         GameProgress[]
+  faqGroups        FaqGroup[]
 
   @@unique([slug], map: "games_slug_key", where: raw("deleted_at IS NULL"))
   @@index([status, publishedAt(sort: Desc)])
@@ -933,4 +942,363 @@ model GameProgress {
   @@id([playerUserId, gameId])
   @@index([gameId])
   @@map("game_progress")
+}
+
+// ── Content and SEO (kyp/backend/database-design.md section 8, Phase 4) ────────────────────────────────────
+
+/// Equal to `SEO_ENTITY_TYPES` in @zappyo/validation.
+enum SeoEntityType {
+  GAME
+  CATEGORY
+  TAG
+  COLLECTION
+  CONTENT_PAGE
+  BLOG_POST
+  STATIC_ROUTE
+
+  @@map("seo_entity_type")
+}
+
+/// Equal to `SEO_REPORT_TYPES` in @zappyo/validation.
+enum SeoReportType {
+  MISSING_METADATA
+  BROKEN_LINK
+
+  @@map("seo_report_type")
+}
+
+/// Equal to `CONTENT_REVISION_ENTITY_TYPES` in @zappyo/validation.
+enum ContentRevisionEntityType {
+  CONTENT_PAGE
+  BLOG_POST
+
+  @@map("content_revision_entity_type")
+}
+
+/// Equal to `FAQ_SCOPES` in @zappyo/validation.
+enum FaqScope {
+  GLOBAL
+  GAME
+  CATEGORY
+  DEVELOPER
+
+  @@map("faq_scope")
+}
+
+/// Equal to `NAVIGATION_LOCATIONS` in @zappyo/validation.
+enum NavigationLocation {
+  HEADER
+  SIDEBAR
+  FOOTER
+  SOCIAL
+
+  @@map("navigation_location")
+}
+
+/// Equal to `NAVIGATION_LINK_TYPES` in @zappyo/validation.
+enum NavigationLinkType {
+  INTERNAL_PATH
+  CATEGORY
+  PAGE
+  COLLECTION
+  EXTERNAL
+
+  @@map("navigation_link_type")
+}
+
+/// SEO overrides for one item (`entityId`) or one fixed page (`routeKey`). Empty fields fall back to the
+/// `seo` settings. No foreign key: database triggers delete the row with its item (section 8).
+model SeoMetadata {
+  id                     String        @id @default(uuid(7)) @db.Uuid
+  entityType             SeoEntityType @map("entity_type")
+  entityId               String?       @map("entity_id") @db.Uuid
+  routeKey               String?       @map("route_key")
+  metaTitle              String?       @map("meta_title")
+  metaDescription        String?       @map("meta_description")
+  /// A path on this site, for example `/game/other-slug`; never a full URL (decision 0025).
+  canonicalPath          String?       @map("canonical_path")
+  ogTitle                String?       @map("og_title")
+  ogDescription          String?       @map("og_description")
+  ogImageMediaId         String?       @map("og_image_media_id") @db.Uuid
+  structuredDataSettings Json          @default("{}") @map("structured_data_settings")
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ogImageMedia MediaAsset? @relation(fields: [ogImageMediaId], references: [id], onDelete: Restrict)
+
+  @@unique([entityType, entityId])
+  @@unique([entityType, routeKey])
+  @@index([ogImageMediaId])
+  @@map("seo_metadata")
+}
+
+/// One row of the stored SEO reports (P4-BE-05). The report job replaces all rows of a type in one go.
+model SeoReportItem {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  reportType SeoReportType @map("report_type")
+  entityType SeoEntityType @map("entity_type")
+  entityId   String        @map("entity_id") @db.Uuid
+  /// What is missing (`metaTitle`, `metaDescription`) or which HTML field holds the broken link.
+  field      String
+  /// For `BROKEN_LINK`: the path the link points at.
+  linkPath   String?       @map("link_path")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([reportType, entityType])
+  @@map("seo_report_items")
+}
+
+model UrlRedirect {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  fromPath    String    @unique @map("from_path")
+  toPath      String    @map("to_path")
+  /// 301 or 302 (checked in the database).
+  statusCode  Int       @default(301) @map("status_code") @db.SmallInt
+  /// Made by a slug change or a merge, not typed by an admin.
+  isAutomatic Boolean   @default(false) @map("is_automatic")
+  hitCount    BigInt    @default(0) @map("hit_count")
+  lastHitAt   DateTime? @map("last_hit_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([toPath])
+  @@map("url_redirects")
+}
+
+model ContentPage {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  slug               String
+  title              String
+  /// The editor's document, kept so the page can be edited again without loss.
+  contentJson        Json?         @map("content_json")
+  /// Sanitised on write.
+  contentHtml        String        @default("") @map("content_html")
+  status             ContentStatus @default(DRAFT)
+  templateKey        String        @default("default") @map("template_key")
+  showInHeader       Boolean       @default(false) @map("show_in_header")
+  showInFooter       Boolean       @default(false) @map("show_in_footer")
+  /// Seeded policy pages start marked; publishing one asks for confirmation (P4-BE-12).
+  needsLegalReview   Boolean       @default(false) @map("needs_legal_review")
+  isIndexable        Boolean       @default(true) @map("is_indexable")
+  publishedAt        DateTime?     @map("published_at") @db.Timestamptz(3)
+  scheduledPublishAt DateTime?     @map("scheduled_publish_at") @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  @@unique([slug], map: "content_pages_slug_key", where: raw("deleted_at IS NULL"))
+  @@index([scheduledPublishAt], map: "content_pages_scheduled_publish_at_idx", where: raw("status = 'SCHEDULED'"))
+  @@map("content_pages")
+}
+
+/// One saved version of a page or post. No foreign key to the item: triggers delete the rows with it.
+model ContentRevision {
+  id               String                    @id @default(uuid(7)) @db.Uuid
+  entityType       ContentRevisionEntityType @map("entity_type")
+  entityId         String                    @map("entity_id") @db.Uuid
+  revisionNumber   Int                       @map("revision_number")
+  title            String
+  contentJson      Json?                     @map("content_json")
+  contentHtml      String                    @map("content_html")
+  createdByAdminId String?                   @map("created_by_admin_id") @db.Uuid
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdByAdmin AdminUser? @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+
+  @@unique([entityType, entityId, revisionNumber])
+  @@index([createdByAdminId])
+  @@map("content_revisions")
+}
+
+model BlogCategory {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  posts BlogPost[]
+
+  @@map("blog_categories")
+}
+
+model BlogTag {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  posts BlogPostTag[]
+
+  @@map("blog_tags")
+}
+
+model BlogAuthor {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  slug          String   @unique
+  name          String
+  bio           String   @default("")
+  avatarMediaId String?  @map("avatar_media_id") @db.Uuid
+  /// The admin who writes as this author, if any.
+  adminUserId   String?  @map("admin_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  avatarMedia MediaAsset? @relation(fields: [avatarMediaId], references: [id], onDelete: Restrict)
+  adminUser   AdminUser?  @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+  posts       BlogPost[]
+
+  @@index([avatarMediaId])
+  @@index([adminUserId])
+  @@map("blog_authors")
+}
+
+model BlogPost {
+  id                 String                   @id @default(uuid(7)) @db.Uuid
+  slug               String
+  title              String
+  excerpt            String                   @default("")
+  contentJson        Json?                    @map("content_json")
+  /// Sanitised on write.
+  contentHtml        String                   @default("") @map("content_html")
+  /// `[{ level, text, anchor }]`, calculated on save from the headings.
+  tableOfContents    Json                     @default("[]") @map("table_of_contents")
+  readingTimeMinutes Int                      @default(1) @map("reading_time_minutes")
+  featuredMediaId    String?                  @map("featured_media_id") @db.Uuid
+  authorId           String?                  @map("author_id") @db.Uuid
+  blogCategoryId     String?                  @map("blog_category_id") @db.Uuid
+  status             ContentStatus            @default(DRAFT)
+  isIndexable        Boolean                  @default(true) @map("is_indexable")
+  publishedAt        DateTime?                @map("published_at") @db.Timestamptz(3)
+  scheduledPublishAt DateTime?                @map("scheduled_publish_at") @db.Timestamptz(3)
+  /// Generated by PostgreSQL from the title, excerpt and text; never written by the app.
+  searchVector       Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?                @map("deleted_at") @db.Timestamptz(3)
+
+  featuredMedia MediaAsset?       @relation(fields: [featuredMediaId], references: [id], onDelete: Restrict)
+  author        BlogAuthor?       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  blogCategory  BlogCategory?     @relation(fields: [blogCategoryId], references: [id], onDelete: Restrict)
+  tags          BlogPostTag[]
+  related       BlogPostRelated[] @relation("RelatedFrom")
+  relatedTo     BlogPostRelated[] @relation("RelatedTo")
+
+  @@unique([slug], map: "blog_posts_slug_key", where: raw("deleted_at IS NULL"))
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([blogCategoryId])
+  @@index([authorId])
+  @@index([featuredMediaId])
+  @@index([scheduledPublishAt], map: "blog_posts_scheduled_publish_at_idx", where: raw("status = 'SCHEDULED'"))
+  @@index([searchVector], map: "blog_posts_search_vector_idx", type: Gin)
+  @@map("blog_posts")
+}
+
+model BlogPostTag {
+  blogPostId String   @map("blog_post_id") @db.Uuid
+  blogTagId  String   @map("blog_tag_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  blogPost BlogPost @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+  blogTag  BlogTag  @relation(fields: [blogTagId], references: [id], onDelete: Cascade)
+
+  @@id([blogPostId, blogTagId])
+  @@index([blogTagId])
+  @@map("blog_post_tags")
+}
+
+/// The manual related-posts list of a post, in order.
+model BlogPostRelated {
+  blogPostId    String @map("blog_post_id") @db.Uuid
+  relatedPostId String @map("related_post_id") @db.Uuid
+  sortOrder     Int    @map("sort_order")
+
+  blogPost    BlogPost @relation("RelatedFrom", fields: [blogPostId], references: [id], onDelete: Cascade)
+  relatedPost BlogPost @relation("RelatedTo", fields: [relatedPostId], references: [id], onDelete: Cascade)
+
+  @@id([blogPostId, relatedPostId])
+  @@index([relatedPostId])
+  @@map("blog_post_related")
+}
+
+/// A titled list of questions. The owner column matches the scope (checked in the database).
+model FaqGroup {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  scope      FaqScope
+  gameId     String?  @map("game_id") @db.Uuid
+  categoryId String?  @map("category_id") @db.Uuid
+  title      String
+  isVisible  Boolean  @default(true) @map("is_visible")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game     Game?     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  faqs     Faq[]
+
+  @@index([scope, sortOrder])
+  @@index([gameId])
+  @@index([categoryId])
+  @@map("faq_groups")
+}
+
+model Faq {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  groupId    String   @map("group_id") @db.Uuid
+  question   String
+  /// Sanitised on write.
+  answerHtml String   @map("answer_html")
+  isVisible  Boolean  @default(true) @map("is_visible")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  group FaqGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, sortOrder])
+  @@map("faqs")
+}
+
+model NavigationMenu {
+  id        String             @id @default(uuid(7)) @db.Uuid
+  /// A short name such as `header`, `sidebar`, `footer-games` or `social`.
+  key       String             @unique
+  location  NavigationLocation
+  title     String
+  isVisible Boolean            @default(true) @map("is_visible")
+  sortOrder Int                @default(0) @map("sort_order")
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items NavigationItem[]
+
+  @@index([location, sortOrder])
+  @@map("navigation_menus")
+}
+
+model NavigationItem {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  menuId      String             @map("menu_id") @db.Uuid
+  label       String
+  linkType    NavigationLinkType @map("link_type")
+  /// A path, an https URL, or the id of the category, page or collection (no foreign key: triggers delete
+  /// the item with its target, section 8).
+  target      String
+  /// A name from the website's icon list (`NAV_ICONS`), for sidebar links.
+  icon        String?
+  opensNewTab Boolean            @default(false) @map("opens_new_tab")
+  isVisible   Boolean            @default(true) @map("is_visible")
+  sortOrder   Int                @default(0) @map("sort_order")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  menu NavigationMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@index([menuId, sortOrder])
+  @@index([linkType, target])
+  @@map("navigation_items")
 }
