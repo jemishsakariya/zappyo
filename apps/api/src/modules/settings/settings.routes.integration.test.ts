@@ -277,6 +277,7 @@ describe('public settings', () => {
         maintenance: SETTINGS_DEFAULTS.maintenance,
         trustedExternalDomains: [],
         registrationOpen: false,
+        adSources: { providers: [], consentTool: 'NONE' },
       },
     });
     expect(settings.branding.logoUrl).toContain('assets.zappyo.test');

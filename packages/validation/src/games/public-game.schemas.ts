@@ -216,6 +216,11 @@ export const PublicGameSchema = z.object({
    * before this field existed reads as none.
    */
   faqs: z.array(PublicFaqGroupSchema).default([]),
+  /**
+   * Whether the game's page and the game may show ads (P5-BE-09). An answer saved before this field
+   * existed reads as allowed: the ads configuration still decides.
+   */
+  isAdsEnabled: z.boolean().default(true),
 });
 
 export const PublicGameParamsSchema = SlugParamsSchema;

@@ -328,6 +328,7 @@ model MediaAsset {
   seoImages        SeoMetadata[]
   blogPostImages   BlogPost[]
   blogAuthorImages BlogAuthor[]
+  adCampaigns      AdCampaign[]
 
   @@index([kind, createdAt(sort: Desc)])
   @@index([checksumSha256])
@@ -1313,4 +1314,181 @@ model NavigationItem {
   @@index([menuId, sortOrder])
   @@index([linkType, target])
   @@map("navigation_items")
+}
+
+// ── Advertising (Phase 5) ─────────────────────────────────────────────────────────────────────────────
+// kyp/backend/database-design.md section 9; decision 0027. The keys and lists match `@zappyo/validation`
+// (`AD_PROVIDER_KEYS`, `AD_FORMATS`, `AD_DEVICES`, `AD_PAGE_TYPES`, `AD_CAMPAIGN_KINDS`).
+
+enum AdProviderKey {
+  internal_promo
+  adsense_display
+  h5_games_ads
+}
+
+enum AdFormat {
+  DISPLAY
+  INTERSTITIAL
+  REWARDED
+}
+
+enum AdDevice {
+  DESKTOP
+  PHONE
+}
+
+enum AdPageType {
+  home
+  category
+  tag
+  collection
+  games_list
+  search
+  game
+  blog_list
+  blog_post
+}
+
+enum AdCampaignKind {
+  PROMO
+  SPONSOR
+}
+
+enum AdConnectionStatus {
+  NOT_CHECKED
+  OK
+  PROBLEM
+}
+
+/// One row per provider the code knows; seeded, never created by an admin.
+model AdProvider {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  key                   AdProviderKey      @unique
+  isEnabled             Boolean            @default(false) @map("is_enabled")
+  /// The provider's public values (publisher id and the like), checked by its schema.
+  publicConfig          Json               @default("{}") @map("public_config")
+  /// The provider's secret values as one encrypted JSON object, or null. Never sent back.
+  secretConfigEncrypted String?            @map("secret_config_encrypted")
+  connectionStatus      AdConnectionStatus @default(NOT_CHECKED) @map("connection_status")
+  /// What the last check found, for the admin.
+  connectionMessage     String             @default("") @map("connection_message")
+  lastCheckedAt         DateTime?          @map("last_checked_at") @db.Timestamptz(3)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  units AdUnit[]
+
+  @@map("ad_providers")
+}
+
+/// A named spot on the website's pages. System placements are seeded and never deleted.
+model AdPlacement {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  key           String         @unique
+  name          String
+  description   String         @default("")
+  /// One of the website's six placements: the key cannot change and the row cannot be deleted.
+  isSystem      Boolean        @default(false) @map("is_system")
+  pageTypes     AdPageType[]   @map("page_types")
+  devices       AdDevice[]
+  desktopWidth  Int            @map("desktop_width")
+  desktopHeight Int            @map("desktop_height")
+  phoneWidth    Int            @map("phone_width")
+  phoneHeight   Int            @map("phone_height")
+  /// Which provider fills it: its linked unit, or the running campaigns for `internal_promo`.
+  filledBy      AdProviderKey? @map("filled_by")
+  isEnabled     Boolean        @default(false) @map("is_enabled")
+  sortOrder     Int            @default(0) @map("sort_order")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  unit      AdUnit?
+  campaigns AdCampaignPlacement[]
+
+  @@index([sortOrder])
+  @@map("ad_placements")
+}
+
+/// A provider's ad unit: a display unit linked to one placement, or an in-game format (no placement).
+model AdUnit {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  providerId     String   @map("provider_id") @db.Uuid
+  format         AdFormat
+  name           String
+  /// The provider's own id for the unit (an AdSense slot id); empty where the provider has none.
+  providerUnitId String   @default("") @map("provider_unit_id")
+  /// At most one unit per placement.
+  placementId    String?  @unique @map("placement_id") @db.Uuid
+  isEnabled      Boolean  @default(true) @map("is_enabled")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider  AdProvider   @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  placement AdPlacement? @relation(fields: [placementId], references: [id], onDelete: SetNull)
+
+  @@index([providerId])
+  @@map("ad_units")
+}
+
+/// A house promotion or a direct sponsorship, served by `internal_promo`.
+model AdCampaign {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  kind         AdCampaignKind
+  name         String
+  imageMediaId String         @map("image_media_id") @db.Uuid
+  /// An https URL or a path on this site.
+  targetUrl    String         @map("target_url")
+  altText      String         @map("alt_text")
+  startsAt     DateTime       @map("starts_at") @db.Timestamptz(3)
+  /// Null: runs until switched off.
+  endsAt       DateTime?      @map("ends_at") @db.Timestamptz(3)
+  /// The higher wins when two campaigns run in one placement at once.
+  priority     Int            @default(0)
+  isEnabled    Boolean        @default(true) @map("is_enabled")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  image      MediaAsset            @relation(fields: [imageMediaId], references: [id], onDelete: Restrict)
+  placements AdCampaignPlacement[]
+
+  @@index([imageMediaId])
+  @@index([isEnabled, endsAt])
+  @@map("ad_campaigns")
+}
+
+model AdCampaignPlacement {
+  campaignId  String @map("campaign_id") @db.Uuid
+  placementId String @map("placement_id") @db.Uuid
+
+  campaign  AdCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  placement AdPlacement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, placementId])
+  @@index([placementId])
+  @@map("ad_campaign_placements")
+}
+
+/// One day of a provider's own report for one combination of dimensions. Filled only by the provider's
+/// reporting API (P5-BE-11, blocked until approval); never by us.
+model AdReportingSnapshot {
+  id                      String        @id @default(uuid(7)) @db.Uuid
+  providerKey             AdProviderKey @map("provider_key")
+  reportDate              DateTime      @map("report_date") @db.Date
+  /// Empty when the provider does not split by it.
+  placementKey            String        @default("") @map("placement_key")
+  gameId                  String?       @map("game_id") @db.Uuid
+  device                  String        @default("")
+  country                 String        @default("")
+  /// `placement|game|device|country`, so one row per combination even where some are empty.
+  dimensionKey            String        @map("dimension_key")
+  adRequests              BigInt        @default(0) @map("ad_requests")
+  impressions             BigInt        @default(0)
+  clicks                  BigInt        @default(0)
+  estimatedEarningsMicros BigInt        @default(0) @map("estimated_earnings_micros")
+  currency                String        @default("USD")
+  fetchedAt               DateTime      @default(now()) @map("fetched_at") @db.Timestamptz(3)
+
+  @@unique([providerKey, reportDate, dimensionKey])
+  @@index([reportDate])
+  @@map("ad_reporting_snapshots")
 }

@@ -17,3 +17,4 @@ export {
   seedNavigationMenus,
   type NavigationSeedReport,
 } from './navigation.js';
+export { seedAdvertising, type AdvertisingSeedReport } from './advertising.js';

@@ -89,6 +89,7 @@ const PAGE_SELECT = {
   publisher: true,
   language: true,
   ageClassification: true,
+  isAdsEnabled: true,
   releasedAt: true,
   publishedAt: true,
   contentUpdatedAt: true,

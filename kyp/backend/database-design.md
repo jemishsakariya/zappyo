@@ -279,14 +279,21 @@ deleted by the service (P4-BE-10).
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `ad_providers` | `key` (`adsense`, `h5-games-ads`, `ad-manager`, `direct`, `internal`), `name`, `is_enabled`, `is_test_mode`, `public_config` (jsonb: publisher id and other non-secret values), `secret_config_encrypted`, `connection_status`, `last_checked_at` | Unique `key`. Rows are seeded; an admin cannot create an unknown provider. |
-| `ad_placements` | `key` (`home_leaderboard`, `game_below_player`, `game_sidebar`), `name`, `description`, `page_types` (text[]), `devices` (text[]), `format` (`DISPLAY`, `SIDEBAR`, `IN_FEED`, `RESPONSIVE`), `reserved_width`, `reserved_height`, `is_enabled`, `sort_order` | Unique `key` |
-| `ad_units` | `provider_id`, `placement_id` (nullable for in-game formats), `format` (`DISPLAY`, `INTERSTITIAL`, `PREROLL`, `MIDROLL`, `REWARDED`), `provider_unit_id`, `settings` (jsonb), `is_enabled` | Index `placement_id`; index `provider_id` |
-| `ad_campaigns` | `placement_id`, `kind` (`INTERNAL_PROMO`, `DIRECT_SPONSOR`), `name`, `image_media_id`, `target_url`, `alt_text`, `starts_at`, `ends_at`, `is_enabled`, `priority` | Index `(placement_id, starts_at, ends_at)` |
-| `ad_reporting_snapshots` | `provider_id`, `report_date`, `placement_id`, `game_id`, `device`, `country`, `ad_requests`, `impressions`, `clicks`, `estimated_earnings_micros`, `currency`, `fetched_at` | Unique `(provider_id, report_date, placement_id, game_id, device, country)`. **Blocked** until providers approve the site. |
+Built in P5-BE-01 ([decision 0027](../decisions/0027-phase-5-advertising-rules.md)). The enum values match
+`@zappyo/validation` (`AD_PROVIDER_KEYS`, `AD_FORMATS`, `AD_DEVICES`, `AD_PAGE_TYPES`, `AD_CAMPAIGN_KINDS`).
 
-Global ad settings (emergency off switch, consent requirements, interstitial frequency limits, `ads.txt`
-lines) are stored as the `ads` group in `site_settings`.
+| Table | Key columns | Constraints and indexes |
+|---|---|---|
+| `ad_providers` | `key` (`internal_promo`, `adsense_display`, `h5_games_ads`), `is_enabled`, `public_config` (jsonb: publisher id and other non-secret values, checked by the provider's schema), `secret_config_encrypted` (the provider's secret fields as one encrypted JSON object, or null), `connection_status` (`NOT_CHECKED`, `OK`, `PROBLEM`), `connection_message`, `last_checked_at` | Unique `key`. One row per provider, seeded off; an admin cannot create one. The code-only `test` provider has no row. |
+| `ad_placements` | `key`, `name`, `description`, `is_system`, `page_types` (`ad_page_type[]`), `devices` (`ad_device[]`: `DESKTOP`, `PHONE`), `desktop_width`, `desktop_height`, `phone_width`, `phone_height`, `filled_by` (a provider key, nullable), `is_enabled`, `sort_order` | Unique `key`; `key` matches `^[a-z][a-z0-9_]{1,62}$`; every size above 0. The six system placements (`home_leaderboard`, `category_infeed`, `game_below_player`, `game_sidebar`, `blog_list_infeed`, `blog_post_bottom`) are seeded off and never deleted. |
+| `ad_units` | `provider_id`, `format` (`DISPLAY`, `INTERSTITIAL`, `REWARDED`), `name`, `provider_unit_id`, `placement_id` (nullable: in-game units have none), `is_enabled` | Unique `placement_id` (one unit per placement); only a `DISPLAY` unit may have a placement; index `provider_id`. FK `provider_id` `RESTRICT`, `placement_id` `SET NULL`. |
+| `ad_campaigns` | `kind` (`PROMO`, `SPONSOR`), `name`, `image_media_id`, `target_url` (https or a site path), `alt_text`, `starts_at`, `ends_at` (nullable: no end), `priority`, `is_enabled` | `ends_at` after `starts_at`; index `image_media_id` (FK `RESTRICT`); index `(is_enabled, ends_at)` |
+| `ad_campaign_placements` | `campaign_id`, `placement_id` | Primary key `(campaign_id, placement_id)`; both FKs `CASCADE`; index `placement_id` |
+| `ad_reporting_snapshots` | `provider_key`, `report_date`, `placement_key`, `game_id`, `device`, `country` (empty when the provider does not split by them), `dimension_key` (`placement\|game\|device\|country`), `ad_requests`, `impressions`, `clicks`, `estimated_earnings_micros`, `currency`, `fetched_at` | Unique `(provider_key, report_date, dimension_key)`; index `report_date`. Filled only from provider reports: **blocked** until providers approve the site (P5-BE-11). |
+
+Global ad settings (emergency switch, test mode, interstitial frequency limits, pre-game and mid-game
+switches, the `ads.txt` text) are the `ads` group in `site_settings`; consent settings are the `consent`
+group.
 
 ## 10. Analytics (Phase 7)
 

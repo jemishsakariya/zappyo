@@ -16,7 +16,7 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 
 import { createDatabaseClient } from '../client.js';
-import { seedPermissionsAndRoles, seedSettings } from '../seed/index.js';
+import { seedAdvertising, seedPermissionsAndRoles, seedSettings } from '../seed/index.js';
 
 const run = promisify(execFile);
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -72,6 +72,7 @@ export async function prepareTemplateDatabase(
   try {
     await seedPermissionsAndRoles(template);
     await seedSettings(template);
+    await seedAdvertising(template);
   } finally {
     await template.$disconnect();
   }

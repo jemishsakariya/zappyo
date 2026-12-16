@@ -4,7 +4,7 @@
  * to `SETTINGS_GROUPS`, and seed it (the seed reads `SETTINGS_DEFAULTS`).
  *
  * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`; Phase 3 adds
- * `registration` and `player`; Phase 4 adds `seo`. File settings hold storage keys, never URLs: the API turns them into URLs
+ * `registration` and `player`; Phase 4 adds `seo`; Phase 5 adds `ads` and `consent`. File settings hold storage keys, never URLs: the API turns them into URLs
  * when it answers.
  */
 import { z } from 'zod';
@@ -13,6 +13,14 @@ import {
   PROGRESS_MAX_BYTES,
   PROGRESS_MIN_LIMIT_BYTES,
 } from '../player-library/progress.schemas.js';
+import { AdProviderKeySchema } from '../ads/ad-enums.js';
+import {
+  ADS_SETTINGS_DEFAULTS,
+  AdsSettingsSchema,
+  CONSENT_SETTINGS_DEFAULTS,
+  ConsentSettingsSchema,
+  ConsentToolSchema,
+} from '../ads/ads-settings.js';
 import { TitleTemplateSchema } from '../seo/seo-templates.js';
 
 /** A key in the media bucket (`media/…`), as `@zappyo/storage` builds them. Never a URL. */
@@ -245,6 +253,8 @@ export const SETTINGS_GROUPS = {
   registration: RegistrationSettingsSchema,
   player: PlayerSettingsSchema,
   seo: SeoSettingsSchema,
+  ads: AdsSettingsSchema,
+  consent: ConsentSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -257,6 +267,8 @@ export const SETTINGS_GROUP_KEYS = [
   'registration',
   'player',
   'seo',
+  'ads',
+  'consent',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
@@ -344,6 +356,9 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     tagMinGamesToIndex: 1,
     robotsDisallowedPaths: [],
   },
+  // Ads are allowed, but every provider and placement starts off (decision 0027).
+  ads: ADS_SETTINGS_DEFAULTS,
+  consent: CONSENT_SETTINGS_DEFAULTS,
 };
 
 /**
@@ -360,6 +375,8 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   registration: [],
   player: [],
   seo: [],
+  ads: [],
+  consent: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────
@@ -421,6 +438,14 @@ export const PublicSettingsSchema = z.object({
    * the account pages only when it is on. An answer saved before this field existed reads as off.
    */
   registrationOpen: z.boolean().default(false),
+  /**
+   * What the website's Content Security Policy must allow for ads (P5-FE-13): the providers whose scripts
+   * may load (enabled, ads on, not in test mode) and the consent tool. An answer saved before this field
+   * existed reads as none.
+   */
+  adSources: z
+    .object({ providers: z.array(AdProviderKeySchema), consentTool: ConsentToolSchema })
+    .default({ providers: [], consentTool: 'NONE' }),
 });
 
 export type PublicSettings = z.infer<typeof PublicSettingsSchema>;

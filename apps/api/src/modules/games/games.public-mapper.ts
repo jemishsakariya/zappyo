@@ -221,5 +221,6 @@ export function toPublicGame(
     play,
     seo: null,
     faqs: [],
+    isAdsEnabled: row.isAdsEnabled,
   };
 }

@@ -55,6 +55,7 @@ function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
     publisher: '',
     language: 'en',
     ageClassification: 'ALL_AGES',
+    isAdsEnabled: false,
     releasedAt: new Date('2026-11-20T00:00:00.000Z'),
     publishedAt: PUBLISHED_AT,
     contentUpdatedAt: null,
@@ -224,6 +225,7 @@ describe('the public game mapper', () => {
       },
       seo: null,
       faqs: [],
+      isAdsEnabled: false,
     });
     expect(PublicGameSchema.parse(game)).toEqual(game);
   });

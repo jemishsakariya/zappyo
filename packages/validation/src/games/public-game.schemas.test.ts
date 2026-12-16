@@ -86,6 +86,7 @@ describe('the public game contract', () => {
         disabledStructuredData: [],
       },
       faqs: [{ title: 'Help', faqs: [{ question: 'Free?', answerHtml: '<p>Yes.</p>' }] }],
+      isAdsEnabled: false,
     };
     expect(PublicGameSchema.parse(game)).toEqual(game);
     expect(PublicGameSchema.parse({ ...game, play: EXTERNAL }).play).toEqual(EXTERNAL);
@@ -94,6 +95,9 @@ describe('the public game contract', () => {
     expect(PublicGameSchema.parse(withoutSeo).seo).toBeNull();
     // …and as having no FAQs before they existed (P4-BE-10).
     expect(PublicGameSchema.parse(withoutSeo).faqs).toEqual([]);
+    // …and as allowing ads before the per-game switch was public (P5-BE-09).
+    const { isAdsEnabled: _isAdsEnabled, ...withoutAdsSwitch } = game;
+    expect(PublicGameSchema.parse(withoutAdsSwitch).isAdsEnabled).toBe(true);
   });
 
   it('needs the build for a hosted game and the URL for an external one', () => {

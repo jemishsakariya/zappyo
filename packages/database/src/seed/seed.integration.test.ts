@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 
 import {
+  AD_PROVIDER_KEYS,
   defaultPermissionsOf,
   PERMISSION_KEYS,
   SETTINGS_DEFAULTS,
   SETTINGS_GROUP_KEYS,
+  SYSTEM_AD_PLACEMENT_KEYS,
   SYSTEM_ROLES,
 } from '@zappyo/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -16,6 +18,7 @@ import {
   DEFAULT_HOMEPAGE_SECTIONS,
   DEFAULT_NAVIGATION_MENUS,
   POLICY_PAGES,
+  seedAdvertising,
   seedFirstAdmin,
   seedHomepageSections,
   seedNavigationMenus,
@@ -334,5 +337,80 @@ describe('seedNavigationMenus', () => {
     await database.navigationMenu.delete({ where: { key: 'social' } });
     expect((await seedNavigationMenus(database)).menusCreated).toEqual([]);
     expect(await database.navigationMenu.count()).toBe(DEFAULT_NAVIGATION_MENUS.length - 1);
+  });
+});
+
+describe('seedAdvertising', () => {
+  it('creates the providers and the six system placements switched off, and only missing rows again', async () => {
+    // The test template is already seeded; start from empty tables.
+    await database.adProvider.deleteMany();
+    await database.adPlacement.deleteMany();
+
+    expect(await seedAdvertising(database)).toEqual({
+      providersCreated: [...AD_PROVIDER_KEYS],
+      placementsCreated: [...SYSTEM_AD_PLACEMENT_KEYS],
+    });
+    const providers = await database.adProvider.findMany({ orderBy: { key: 'asc' } });
+    expect(providers.every((provider) => !provider.isEnabled)).toBe(true);
+    const placements = await database.adPlacement.findMany({ orderBy: { sortOrder: 'asc' } });
+    expect(placements.map((placement) => placement.key)).toEqual(SYSTEM_AD_PLACEMENT_KEYS);
+    expect(placements.every((placement) => placement.isSystem && !placement.isEnabled)).toBe(true);
+    expect(placements[1]).toMatchObject({
+      key: 'category_infeed',
+      desktopWidth: 970,
+      desktopHeight: 90,
+      phoneWidth: 300,
+      phoneHeight: 250,
+      devices: ['DESKTOP', 'PHONE'],
+    });
+
+    // An admin's change stays; a deleted row comes back.
+    await database.adPlacement.update({
+      where: { key: 'game_sidebar' },
+      data: { isEnabled: true, desktopHeight: 600 },
+    });
+    await database.adProvider.delete({ where: { key: 'h5_games_ads' } });
+    expect(await seedAdvertising(database)).toEqual({
+      providersCreated: ['h5_games_ads'],
+      placementsCreated: [],
+    });
+    expect(
+      await database.adPlacement.findUniqueOrThrow({ where: { key: 'game_sidebar' } }),
+    ).toMatchObject({ isEnabled: true, desktopHeight: 600 });
+  });
+
+  it('keeps placement keys and provider keys unique, and one report row per day and dimensions', async () => {
+    const placement = await database.adPlacement.findUniqueOrThrow({
+      where: { key: 'home_leaderboard' },
+    });
+    await expect(
+      database.adPlacement.create({
+        data: {
+          key: placement.key,
+          name: 'Again',
+          pageTypes: ['home'],
+          devices: ['DESKTOP'],
+          desktopWidth: 1,
+          desktopHeight: 1,
+          phoneWidth: 1,
+          phoneHeight: 1,
+        },
+      }),
+    ).rejects.toSatisfy(isUniqueConstraintError);
+    await expect(
+      database.adProvider.create({ data: { key: 'adsense_display' } }),
+    ).rejects.toSatisfy(isUniqueConstraintError);
+
+    const row = {
+      providerKey: 'adsense_display' as const,
+      reportDate: new Date('2026-12-01'),
+      dimensionKey: 'home_leaderboard|||',
+      placementKey: 'home_leaderboard',
+      impressions: 10n,
+    };
+    await database.adReportingSnapshot.create({ data: row });
+    await expect(database.adReportingSnapshot.create({ data: row })).rejects.toSatisfy(
+      isUniqueConstraintError,
+    );
   });
 });

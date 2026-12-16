@@ -41,7 +41,7 @@ backend. Revenue reporting is designed but waits for provider approval.
 
 ## Steps
 
-- [ ] **P5-BE-01 — Tables and seed**
+- [x] **P5-BE-01 — Tables and seed**
   - **Do:** Migration for `ad_providers`, `ad_placements`, `ad_units`, `ad_campaigns`,
     `ad_reporting_snapshots`. Seed provider rows (all disabled) and the default placements the website uses
     (`home_leaderboard`, `game_below_player`, `game_sidebar`, and the list/blog/mobile slots agreed with the
@@ -51,6 +51,19 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Done when:** a fresh install has providers and placements, all off.
   - **Tests:** integration — seed idempotent; placement and provider keys unique; snapshot uniqueness key.
   - **Plan change (P4-PL-05 review, 2026-12-16):** the website already uses `home_leaderboard`, `category_infeed` (every list page), `game_below_player` and `game_sidebar` (`apps/web/features/ads/lib/placements.ts`), and the homepage seed holds an `AD_SLOT` section (`packages/database/src/seed/homepage.ts`). Seed exactly those keys, plus the new `blog_*` keys; `database-design.md` section 9 lists only three and needs `category_infeed`.
+  - **Built (2026-12-16):** migration `20261216123857_add_advertising` (six tables, the enums, and checks:
+    placement key format, sizes above 0, a campaign's end after its start, only display units in a
+    placement); `seedAdvertising` (`packages/database/src/seed/advertising.ts`) in `pnpm db:seed` and the
+    test template. The shared contracts for the whole phase are in `packages/validation/src/ads/`
+    (`AD_PROVIDER_KEYS`, `SYSTEM_AD_PLACEMENTS`, provider, placement, unit, campaign, settings, `ads.txt`,
+    public configuration and report schemas); the `ads` and `consent` settings groups are registered;
+    the public game answer gains `isAdsEnabled` and `/v1/settings` gains `adSources`.
+  - **Tests (passed, 2026-12-16):** integration (`seed.integration.test.ts`) — the seed creates three
+    providers and six system placements off, creates only missing rows again and keeps an admin's
+    change; placement and provider keys unique; one report row per provider, day and dimensions. Unit
+    (`packages/validation/src/ads/ads.test.ts`, `phase-5-json-schema.test.ts`) — provider formats,
+    publisher and slot id patterns, unknown provider fields refused, campaign targets and dates,
+    `ads.txt` lines, frequency minimums, derived report metrics, every contract converts to JSON Schema.
   - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md)):** seed the providers `internal_promo`, `adsense_display` and `h5_games_ads` (all off) and the six system placements `home_leaderboard`, `category_infeed`, `game_below_player`, `game_sidebar`, `blog_list_infeed`, `blog_post_bottom` (off, with their page types and a desktop and a phone size). A placement stores what fills it (a provider key); a campaign may run in several placements (`ad_campaign_placements`).
 
 - [ ] **P5-BE-02 — Provider configuration**
@@ -212,3 +225,4 @@ backend. Revenue reporting is designed but waits for provider approval.
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-BE-01, 02, 03, 06, 07, 08, 09 and 12: placement keys in use, the secret settings to reuse, the ads settings route, no device query, and what of the game fields and cache tag exists. |
 | 2026-12-16 | Reviewed at phase start (P5-PL-01): decisions from decision 0027 on P5-BE-01, 05, 07 and 09 (provider keys, system placements, campaign kinds and targets, one public configuration, in-game formats). |
+| 2026-12-16 | P5-BE-01 built and tested: the advertising tables, the seed and the phase's shared contracts. |

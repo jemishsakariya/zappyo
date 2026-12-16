@@ -21,6 +21,8 @@ import {
   MaintenanceSettingsSchema,
   PublicSettingsSchema,
   RegistrationSettingsSchema,
+  AdsSettingsSchema,
+  ConsentSettingsSchema,
   type PublicSettings,
   type SaveSettingsBody,
   type SettingsGroup,
@@ -200,6 +202,18 @@ export function createSettingsService({
     const maintenance = MaintenanceSettingsSchema.parse(read('maintenance'));
     const games = GamesSettingsSchema.parse(read('games'));
     const registration = RegistrationSettingsSchema.parse(read('registration'));
+    const ads = AdsSettingsSchema.parse(read('ads'));
+    const consent = ConsentSettingsSchema.parse(read('consent'));
+    // The providers whose scripts may load: none while ads are off or in test mode (which loads no
+    // provider script). Internal promotions load no script, so they never widen the policy.
+    const scriptProviders =
+      ads.adsEnabled && !ads.testMode
+        ? await database.adProvider.findMany({
+            where: { isEnabled: true, key: { not: 'internal_promo' } },
+            select: { key: true },
+            orderBy: { key: 'asc' },
+          })
+        : [];
     const mediaUrl = (key: string | null): string | null =>
       key === null ? null : publicUrls.media(key);
     return {
@@ -218,6 +232,10 @@ export function createSettingsService({
       },
       trustedExternalDomains: games.trustedExternalDomains,
       registrationOpen: registration.isOpen,
+      adSources: {
+        providers: scriptProviders.map((provider) => provider.key),
+        consentTool: consent.tool,
+      },
     };
   }
 

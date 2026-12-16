@@ -4,6 +4,7 @@
  */
 import { createDatabaseClient } from '../../src/client.js';
 import {
+  seedAdvertising,
   seedFirstAdmin,
   seedHomepageSections,
   seedNavigationMenus,
@@ -58,6 +59,14 @@ try {
     navigation.menusCreated.length === 0
       ? 'Navigation: menus already exist; nothing changed.'
       : `Navigation: default menus created (${navigation.menusCreated.join(', ')}).`,
+  );
+
+  const advertising = await seedAdvertising(database);
+  write(
+    advertising.providersCreated.length + advertising.placementsCreated.length === 0
+      ? 'Advertising: providers and placements already exist; nothing changed.'
+      : `Advertising: created providers (${advertising.providersCreated.join(', ') || 'none'}) and ` +
+          `placements (${advertising.placementsCreated.join(', ') || 'none'}), all switched off.`,
   );
 
   if (environment.seedAdminEmail === undefined) {
