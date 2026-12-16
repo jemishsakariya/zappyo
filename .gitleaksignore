@@ -14,3 +14,5 @@
 # this comment, which quoted that address.
 34acd37a2399c99b8916b0c10f6ae3410f6a0023:apps/web/services/categories.service.test.ts:generic-api-key:53
 e49f9d48d702f2a17f9872bb6921dccf68a3d9eb:.gitleaksignore:generic-api-key:12
+# A sample Idempotency-Key (a random UUID) in the submission contract tests, flagged by the generic rule.
+a39be8dcffe2c67d2f1ff3bfa4e0640ef89faffb:packages/validation/src/submissions/submissions.schemas.test.ts:generic-api-key:171

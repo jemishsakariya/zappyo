@@ -45,14 +45,7 @@ export const BUILD_STATUS_LOOKS: Record<BuildStatus, StatusLook> = {
   REJECTED: { label: 'Rejected', tone: 'danger', solid: true },
 };
 
-/**
- * Decision 0028 section 1 adds `AWAITING_FILES` and `EXPIRED` to `SUBMISSION_STATUSES` (backend P6-BE-01).
- * The badge knows them already, so the panel shows them by name the day the API sends them; once
- * `SubmissionStatus` has them, this union adds nothing and can be folded back into it.
- */
-type ShownSubmissionStatus = SubmissionStatus | 'AWAITING_FILES' | 'EXPIRED';
-
-export const SUBMISSION_STATUS_LOOKS: Record<ShownSubmissionStatus, StatusLook> = {
+export const SUBMISSION_STATUS_LOOKS: Record<SubmissionStatus, StatusLook> = {
   PENDING_EMAIL_VERIFICATION: { label: 'Awaiting email check', tone: 'neutral' },
   AWAITING_FILES: { label: 'Awaiting files', tone: 'neutral' },
   SCANNING: { label: 'Scanning', tone: 'info', busy: true },
@@ -62,7 +55,6 @@ export const SUBMISSION_STATUS_LOOKS: Record<ShownSubmissionStatus, StatusLook> 
   REJECTED: { label: 'Rejected', tone: 'danger' },
   EXPIRED: { label: 'Expired', tone: 'muted' },
   CONVERTED_TO_DRAFT: { label: 'Converted to draft', tone: 'muted' },
-  EXPIRED: { label: 'Expired', tone: 'muted' },
 };
 
 export const CONTENT_STATUS_LOOKS: Record<ContentStatus, StatusLook> = {

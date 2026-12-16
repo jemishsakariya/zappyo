@@ -16,6 +16,14 @@ const EXTERNAL_URL_COLUMNS = new Map<string, string>([
     "An external game's address on another site (Method C, game-pipeline.md section 12).",
   ],
   [
+    'GameSubmission.externalUrl',
+    'The external game or demo address a developer submits (decision 0028), never one of our files.',
+  ],
+  [
+    'GameReport.pageUrl',
+    'The website page a player reported a game from (decision 0028 section 2), never one of our files.',
+  ],
+  [
     'AdCampaign.targetUrl',
     'Where a sponsor or promotion banner leads: an https address or a path on this site (decision 0027).',
   ],
