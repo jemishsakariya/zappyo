@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1, 3 and 4 done (shell, forms, rich text, CMS content). Backend Phase 6: submission, upload session, email verification, contact and game report endpoints. SMTP details from the owner for real emails. |
 | **Last updated** | 2026-12-04 |
@@ -32,6 +32,8 @@ email. Visitors can send a message through the contact form and report a problem
 
 The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
 
+**Settled in P6-PL-01 (2026-12-16):** every note below is decided in [decision 0028](../../decisions/0028-phase-6-submission-rules.md); the steps follow it where they differ.
+
 - **P6-FE-01 and P6-FE-07:** the homepage's "Make games?" block already links to `/submit-game` (`DeveloperBlock`); `STATIC_SEO_ROUTE_KEYS` (`packages/validation/src/seo/seo.schemas.ts`) and `STATIC_SITEMAP_PATHS` (`apps/api/src/modules/seo/sitemap.service.ts`) leave out `submit-game` and `contact-us`; remove `KNOWN_PHASE_6_GAPS` from `apps/web/tests/site-wide/crawl.spec.ts` and add `/submit-game/verify` to its unindexed paths.
 - **P6-FE-03:** the website's `connect-src` is `'self'` plus the ad sources (`apps/web/lib/security-headers.ts`) and `apps/web/lib/config.ts` has no storage upload address, so direct part uploads would be refused: allow the storage origin on `/submit-game` only. The admin upload client (`apps/admin/services/upload-client.ts`) is tied to the admin API client: share it through a package or copy it, and say which.
 - **P6-FE-04 and P6-FE-08:** the report endpoint needs the bot check too (P6-BE-14), but the widget and its CSP are planned only for the submission and contact pages. Since Phase 5 the proxy passes per-request sources (`adSources` in `proxy.ts`) and the policy is still report-only: add a bot-check source for the pages that need it, game pages included, and the widget to P6-FE-08.
@@ -49,6 +51,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     contact, and developer FAQs. Text comes from the CMS page and FAQ group, the allowed game types and
     size limits come from settings. Link the homepage "Submit your game" button and the footer link here.
   - **Where:** `apps/web/app/(content)/submit-game/`, `apps/web/features/submissions/`.
+  - **Decided (P6-PL-01):** text from the `submission-guidelines` page and the `DEVELOPER` FAQ scope, a link to `developer-terms`; add `submit-game` and `contact-us` to `STATIC_SEO_ROUTE_KEYS` and `STATIC_SITEMAP_PATHS`; remove `KNOWN_PHASE_6_GAPS` from the crawl test (0028 section 3).
   - **Depends on:** Phase 4 CMS and FAQ; backend settings.
   - **Done when:** the page is server-rendered, indexable, and shows the current limits without a code
     change.
@@ -76,6 +79,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     progress, pause, resume, retry and cancel. Check type and size in the browser first for a quick
     message. Load the uploader code only on this page, on demand.
   - **Where:** `apps/web/features/submissions/components/`, `apps/web/features/submissions/lib/`.
+  - **Decided (P6-PL-01):** the shared `@zappyo/upload-client` package (moved out of the admin), no Uppy; the storage upload origin in `connect-src` on the developer pages only (0028 section 8).
   - **Depends on:** P6-FE-02; backend upload session endpoints.
   - **Plan change (P2-AD-02):** the admin panel chose its own small upload client over Uppy, because the
     API creates and completes each multipart upload itself and Uppy 6 does both in the browser
@@ -93,6 +97,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     behind a small adapter and loaded on demand. Show clear messages for rate limits (`429` with the wait
     time) and for a failed bot check. Add the widget's hosts to the CSP only on these pages.
   - **Where:** `apps/web/features/submissions/`, `apps/web/features/contact/`, CSP builder.
+  - **Decided (P6-PL-01):** Turnstile (decision 0029) on the submission, contact, registration and report forms; its origin added by the proxy on those pages and game pages (0028 section 8).
   - **Depends on:** P6-FE-02; backend choice of bot protection.
   - **Done when:** a normal person is not blocked and a rate-limited one is told when to try again.
   - **Tests:** component — the rate-limit message shows the wait time. Playwright — with the test key the
@@ -111,11 +116,25 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 - [ ] **P6-FE-06 — Submissions closed state**
   - **Do:** When submissions are turned off in settings, the page still explains the programme but replaces
     the form with a clear notice; the homepage "Make games?" block and footer link follow the same setting.
-  - **Where:** `apps/web/features/submissions/`, `apps/web/features/home/`.
+  - **Where:** `apps/web/features/submissions/`, `apps/web/features/home/`, `features/navigation/`.
+  - **Decided (P6-PL-01):** `submissionsOpen` in the public settings; `DeveloperBlock` renders nothing and the footer drops `/submit-game` links when closed; the test goes in `apps/web/tests/site-wide/` (0028 sections 3 and 8).
   - **Depends on:** P6-FE-01.
   - **Done when:** one setting opens and closes submissions everywhere on the site.
   - **Tests:** Playwright — with the setting off, no form is rendered and the notice shows; the home block
     is hidden; turning it on restores both after revalidation.
+
+- [ ] **P6-FE-09 — Developer status and re-upload page**
+  - **Do:** Build `/submit-game/status`: reads the status token from the emailed link, removes it from the
+    address, and shows the submission's public status, dates and the reviewer's change request. When changes
+    are requested it offers the upload area again (a fresh upload token from the API) and "Send for review"
+    (uploads finished). `noindex`, no referrer.
+  - **Where:** `apps/web/app/(content)/submit-game/status/`, `apps/web/features/submissions/`.
+  - **Depends on:** P6-FE-03; backend P6-BE-07 and P6-BE-10.
+  - **Done when:** a developer can follow their submission and answer a change request from the email link.
+  - **Tests:** Playwright — a valid token shows the status; a bad token shows "link not valid"; with changes
+    requested the message shows and a new upload returns the submission to scanning; the token is not in
+    the address or any link afterwards; the page is `noindex`.
+  - **Added (P6-PL-01):** the P5-PL-05 review found no step for this page.
 
 ### Contact and reports
 
@@ -134,7 +153,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     controls, inappropriate content, copyright concern, misleading content, advertising concern, other.
     Optional details and email. It attaches the game id, the active build id and basic browser information
     automatically. Show the link now that the dialog exists. Confirm with a toast.
-  - **Where:** `apps/web/features/game/components/`.
+  - **Where:** `apps/web/features/game/components/`, `packages/game-adapters/src/player/game-player-stage.tsx` (optional `onReport`).
   - **Depends on:** backend game report endpoint; Phase 3 game page.
   - **Done when:** a report made on the site appears for admins with the game and reason attached.
   - **Tests:** component — reason required; pre-selection from the player error; dialog focus trap and Esc.
@@ -179,3 +198,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | P2-AD-02: note on P6-FE-03 (the admin panel's own upload client instead of Uppy, AD-0009). |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
+| 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; added P6-FE-09 (developer status and re-upload page). |

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 2 (upload pipeline) and Phase 4 (CMS pages for terms and guidelines) done |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -50,6 +50,8 @@ contact form and game reports work the same managed way.
 
 The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
 
+**Settled in P6-PL-01 (2026-12-16):** every note below is decided in [decision 0028](../decisions/0028-phase-6-submission-rules.md) and moved into its step.
+
 - **P6-PL-01, page texts:** `submit-game` and `contact-us` are in `RESERVED_SLUGS` (`packages/validation/src/routes/public-paths.ts`), so no CMS page can live at those addresses; the seeded drafts are `developer-terms` and `submission-guidelines` (`packages/database/src/seed/policy-pages.ts`) and the FAQ scope `DEVELOPER` exists. Name the CMS page and FAQ group each form page reads.
 - **P6-PL-01, terms version:** decide whether the accepted "terms version" is the `developer-terms` page's revision or a settings value.
 - **P6-PL-03, registration:** `kyp/security.md` gives player registration a bot check "from Phase 6", but this step lists only the submission, contact and report forms. Add registration here or change security.md.
@@ -57,7 +59,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ## Steps
 
-- [ ] **P6-PL-01 — Review this phase's plans**
+- [x] **P6-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 6 plans against the code from Phases 1–5 and correct them. Confirm the
     `Proposed` decisions this phase depends on. Confirm with the owner the submission limits (file size,
     submissions per email per day) and the developer terms page content.
@@ -65,6 +67,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Depends on:** Phase 4.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
+  - **Done (2026-12-16):** the four plans were read against the code; [decision 0028](../decisions/0028-phase-6-submission-rules.md) settles every P5-PL-05 note. The owner's limits are recorded as panel settings with defaults (0028 section 3) that the owner can change; the developer terms keep their Blocked row (legal review), and submissions stay closed on the site until that page is published.
 
 - [ ] **P6-PL-02 — Local mail catcher**
   - **Do:** Add a mail-catching SMTP service (for example Mailpit) to Docker Compose and point the
@@ -75,8 +78,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** an integration test sends a test email and reads it back through the mail catcher's API.
 
 - [ ] **P6-PL-03 — Bot protection for public forms**
-  - **Do:** Add Cloudflare Turnstile (or the equivalent chosen by the owner) to the submission, contact and
-    report forms: a widget in the browser and token verification in the API. Provide a test mode with the
+  - **Do:** Add Cloudflare Turnstile (or the equivalent chosen by the owner) to the submission, contact,
+    report and player registration forms (decision 0028 section 7): a widget in the browser and token verification in the API. Provide a test mode with the
     provider's always-pass and always-fail keys. Record the choice as a decision.
   - **Where:** `apps/web` forms, `apps/api` common, `.env.example`, `kyp/decisions/`.
   - **Depends on:** P6-PL-01.
@@ -88,7 +91,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 - [ ] **P6-PL-04 — End-to-end scenarios for submissions**
   - **Do:** Write Playwright scenario 16 (a developer fills in the form, uploads a real build, receives the
     verification email, clicks the link, and the submission enters scanning then pending review) and
-    scenario 17 (a reviewer opens it, reads the scan result, previews it in isolation, adds a note, requests
+    scenario 17 (owned here; P6-AD-09 only refers to it) (a reviewer opens it, reads the scan result, previews it in isolation, adds a note, requests
     changes, then approves; a draft game is created and is **not** public; the developer receives each
     email). Add: an unverified submission never reaches the review queue; a malicious archive submitted
     publicly is rejected and never served; a rejected submission emails the reason; a contact message and a
@@ -145,3 +148,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: Gmail is the SMTP server; policy text is written by the team. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the developer terms and submission guidelines get a professional legal review before launch. |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
+| 2026-12-16 | P6-PL-01: reviewed at phase start against the code of Phases 1–5; decisions in 0028; PL-03 also covers player registration; PL-04 owns scenarios 16 and 17. |

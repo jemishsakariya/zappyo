@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 5 done (Phase 2 is the hard requirement: preview and build components). Backend Phase 6 (submissions, review actions, conversion to draft, developer emails, contact submissions, game reports). Frontend Phase 6 (`/submit-game`, contact form, report-game form). |
 | **Last updated** | 2026-12-04 |
@@ -33,6 +33,8 @@ inboxes for contact messages and player reports about games.
 ## Review notes from P5-PL-05 (2026-12-16)
 
 The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
+
+**Settled in P6-PL-01 (2026-12-16):** every note below is decided in [decision 0028](../../decisions/0028-phase-6-submission-rules.md); the steps follow it where they differ.
 
 - **P6-AD-03:** the admin CSP allows a game frame only on the build preview route (`isBuildPreviewPath` in `apps/admin/lib/routes.ts`, AD-0011), so an inline preview on `/submissions/[id]` would be refused; give it its own route. `img-src` allows only the media host, so quarantined icons and screenshots need a decision (a signed URL with the storage host, or through the API).
 - **P6-AD-05:** the Submission Reviewer role has `games.create` but not `games.edit` (`packages/validation/src/permissions/permissions.ts`), so the new game's editor opens read only for them: say so or change the role.
@@ -70,7 +72,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     controls, licensing, existing ad or SDK details, rights confirmation), files and screenshots, scan result
     card with the log, private preview using the Phase 2 preview frame, notes thread, status timeline, emails
     sent. Every submitted text is rendered as plain text.
-  - **Where:** `features/submissions/components/`, `app/(panel)/submissions/[submissionId]/`
+  - **Where:** `features/submissions/components/`, `app/(panel)/submissions/[submissionId]/`, preview on its own route `app/(panel)/submissions/[submissionId]/preview/`
+  - **Decided (P6-PL-01):** the preview route joins the frame rule beside the build preview; images come from the API's re-encoded previews (0028 section 9).
   - **Depends on:** P6-AD-01, P6-AD-02; Phase 2 preview frame; backend submission detail and preview token.
   - **Done when:** a reviewer can judge a submission without leaving the screen.
   - **Tests:** component — text containing a script tag shows as text; preview is offered only when the scan
@@ -93,6 +96,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     `submissions.review` and `games.create`. Show a clear banner on the new game: "Created from a
     submission — not published." Link each to the other.
   - **Where:** `features/submissions/`, `features/games/`
+  - **Decided (P6-PL-01):** the reviewer role keeps no `games.edit`; the banner says an editor finishes the game (0028 section 9).
   - **Depends on:** P6-AD-04; backend convert endpoint.
   - **Done when:** the submission becomes `CONVERTED_TO_DRAFT` and a `DRAFT` game exists with the build ready
     to preview. Nothing is published automatically.
@@ -116,6 +120,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     status and priority controls. Quick action **Hide game** (needs `games.publish`, confirm, reason
     required) for urgent cases such as copyright or inappropriate content.
   - **Where:** `features/game-reports/`, `app/(panel)/inbox/game-reports/`
+  - **Decided (P6-PL-01):** Hide game calls `disable` with its reason and adds a `STATUS` event to the report (0028 section 9).
   - **Depends on:** P6-AD-01; backend game reports endpoints.
   - **Done when:** a report can be handled end to end, including hiding the game.
   - **Tests:** component — Hide game hidden without `games.publish`; reports for the same game are grouped
@@ -127,10 +132,34 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Do:** Show counts on the sidebar items: submissions needing review, open contact messages, open game
     reports. Add a "Waiting for you" card to the dashboard. Counts are shown only to users who can open the
     item. Refresh on navigation and at a calm interval.
-  - **Where:** `components/layout/sidebar.tsx`, `features/dashboard/`
+  - **Where:** `lib/navigation.ts`, `components/layout/sidebar-nav.tsx`, `features/dashboard/`; counts from `GET /v1/admin/inbox-counts`
   - **Depends on:** P6-AD-02, P6-AD-06, P6-AD-07; backend counts endpoint.
   - **Done when:** counts match the default filters of each list.
   - **Tests:** component — no badge at zero; counts hidden without the permission.
+
+### Settings and developers
+
+- [ ] **P6-AD-10 — Submissions, email and contact settings**
+  - **Do:** Settings forms for the `submissions` group (open or closed, allowed game types, limits), the
+    `email` group (sender name, reply-to, staff addresses, "Send a test email") and the `contact` group
+    (inquiry types: add, rename, reorder, remove). Gated by `settings.manage`.
+  - **Where:** `features/settings/`, `app/(panel)/settings/`.
+  - **Depends on:** backend P6-BE-03, P6-BE-13, P6-BE-15.
+  - **Done when:** each value can be changed from the panel and the public site follows it.
+  - **Tests:** component — invalid email addresses refused; inquiry keys unique; the closed switch explains
+    that the terms page must be published too. Playwright — change and save each group; the test send
+    shows its result.
+  - **Added (P6-PL-01):** the P5-PL-05 review found no step that edits these settings.
+
+- [ ] **P6-AD-11 — Developers list and detail**
+  - **Do:** `/developers`: table (name, email with verified marker, submissions, games, last submission)
+    and a detail page with the developer's submissions and games and editable internal notes.
+  - **Where:** `features/developers/`, `app/(panel)/developers/`.
+  - **Depends on:** backend P6-BE-12.
+  - **Done when:** staff can see a developer's whole history.
+  - **Tests:** component — four states; notes shown as plain text; edit hidden without
+    `submissions.review`.
+  - **Added (P6-PL-01):** backend P6-BE-12 had no screen.
 
 ### End-to-end
 
@@ -141,7 +170,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     malicious archive shows as rejected by the scan; submitted text with a script tag renders as text;
     contact and game report triage; Hide game from a report. Extend the role matrix (Submission Reviewer).
     Accessibility scan of new screens.
-  - **Where:** `tests/e2e/admin/`
+  - **Where:** `apps/admin/tests/` (scenario 17 itself is P6-PL-04's, in `tests/e2e/scenarios/`)
   - **Depends on:** all steps above; frontend Phase 6.
   - **Done when:** the suite passes in CI.
   - **Tests:** this step is the tests.
@@ -180,3 +209,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
+| 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; fixed the sidebar and test paths; added P6-AD-10 (settings) and P6-AD-11 (developers). |

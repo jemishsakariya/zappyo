@@ -68,6 +68,8 @@ Numbers go up by one and are never reused.
 | [0025](./0025-phase-4-seo-and-content-rules.md) | Phase 4 rules: one index switch per item, SEO fields saved by `seo.manage` or the item's editor, shared paths and reserved slugs, maintenance mode for the new routes | Accepted |
 | [0026](./0026-admin-seo-settings-speak-media-ids.md) | The admin SEO settings speak media ids; the API keeps the storage key | Accepted |
 | [0027](./0027-phase-5-advertising-rules.md) | Phase 5 rules: one provider key list, system placements, one site-wide public ad configuration, sizes as CSS variables, Cookie settings in the footer, H5 Games Ads inside the game frame | Accepted |
+| [0028](./0028-phase-6-submission-rules.md) | Phase 6 rules: the submission transition table, append-only history, settings groups and limits, quarantined files and previews under a submission prefix, conversion re-runs the pipeline, a shared email renderer, a shared upload client | Accepted |
+| [0029](./0029-cloudflare-turnstile-for-public-forms.md) | Cloudflare Turnstile on public forms, verified once by the API, failing closed, with a test mode that never calls Cloudflare | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

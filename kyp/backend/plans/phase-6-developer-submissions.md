@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 5 done (Phase 2 pipeline is the hard requirement); platform steps P6-PL-01 to P6-PL-03 in [../../plans/phase-6-developer-submissions.md](../../plans/phase-6-developer-submissions.md) (plan review, local mail catcher, bot protection) |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -34,6 +34,8 @@ and requests changes, approves or rejects, with emails sent at each step. An app
 
 The Phase 5 phase review checked this plan against the code. P6-PL-01 settles each note below (in a decision record where it is a choice) and moves it into its step before any code is written.
 
+**Settled in P6-PL-01 (2026-12-16):** every note below is decided in [decision 0028](../../decisions/0028-phase-6-submission-rules.md); the steps follow it where they differ.
+
 - **P6-BE-01, statuses:** `SUBMISSION_STATUSES` already exists (`packages/validation/src/common/statuses.ts`, 7 values, used by the admin status badges). It has no `EXPIRED` (P6-BE-04, P6-BE-16) and no state for "email verified, uploads not finished". Settle the list and the transition table.
 - **P6-BE-01, tables:** `game_reports` (database-design.md section 6) has no `build_id`, which P6-FE-08 sends; contact messages and reports have no status history, which P6-AD-01's `StatusTimeline` expects; `submission_files` has nothing for a preview build. Nothing stops the application updating history rows today, not even `audit_logs`: choose a trigger or a convention. `games` already has `developerName` and `developerWebsite` (the games list's `developer` filter searches them): decide how `developer_id` relates to them.
 - **P6-BE-02:** the rate-limit buckets exist (`submission-create`, `submission-upload`, `contact`, `game-report`, `email-resend` in `apps/api/src/common/rate-limit/buckets.ts`); reuse them and decide whether "per email per day" needs a new key.
@@ -55,6 +57,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     `submission_status_history`, `submission_tokens`, `contact_submissions`, `game_reports`.
   - **Where:** `packages/database/prisma/`.
   - **Depends on:** P2-BE-01.
+  - **Decided (P6-PL-01):** the column, events-table and trigger changes in 0028 section 2; `SUBMISSION_STATUSES` gains `AWAITING_FILES` and `EXPIRED` and `SUBMISSION_TRANSITIONS` (section 1) goes in `@zappyo/validation`.
   - **Done when:** schema and [../database-design.md](../database-design.md) agree.
   - **Tests:** integration — developer email unique (case-insensitive); idempotency key unique; status
     history rows cannot be updated by the application.
@@ -81,6 +84,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     Find or create the developer by email. Detect likely duplicates (same developer and title) and link
     them. Status starts `PENDING_EMAIL_VERIFICATION`. Returns a submission upload token.
   - **Where:** `apps/api/src/modules/submissions/`, `modules/developers/`, `packages/validation/src/submissions/`.
+  - **Decided (P6-PL-01):** settings fields and defaults, "open only when the terms page is published", the terms version and the per-email limit in 0028 sections 3–4; `POST …/uploads-finished` in section 1.
   - **Depends on:** P6-BE-01, P6-BE-02.
   - **Done when:** a valid form creates one submission and one developer record.
   - **Tests:** integration — closed submissions refused with a clear code; missing rights confirmation or
@@ -92,7 +96,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     own rate limit. On success mark the developer's email verified and move the submission forward (to
     `SCANNING` if files are complete, else it waits for uploads). Unverified submissions expire after a set
     time and their files are deleted.
-  - **Where:** `apps/api/src/modules/submissions/verification.*`, `apps/worker/src/email/templates/`.
+  - **Where:** `apps/api/src/modules/submissions/verification.*`, `packages/email-templates/`.
+  - **Decided (P6-PL-01):** verify moves to `SCANNING` only when files are finished, else `AWAITING_FILES`; resend by `{ token }` or `{ submissionId, uploadToken }` (0028 sections 1 and 5).
   - **Depends on:** P6-BE-03, P1-BE-20, P6-PL-02.
   - **Done when:** nothing reaches the review queue without a verified email.
   - **Tests:** integration — token single-use and expiring; resend limit; wrong token; expiry job removes
@@ -103,6 +108,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     ZIP, icon, screenshots. Same limits and checks as admin uploads, with the submission size limits. Files
     go only to quarantine.
   - **Where:** `apps/api/src/modules/submissions/uploads.*`, reuse `modules/uploads/`.
+  - **Decided (P6-PL-01):** a submission actor on upload sessions, all roles in quarantine, `GET` and `DELETE` routes, and the cleanup exemption (0028 section 5).
   - **Depends on:** P6-BE-03, P2-BE-05.
   - **Done when:** a developer's browser can upload large files in parts without any admin session.
   - **Tests:** integration — token for another submission refused; expired token refused; over-size refused
@@ -114,6 +120,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     results per file. When all files are scanned move the submission to `PENDING_REVIEW`, or auto-reject on
     malware with a notice to staff. Notify staff by email of a new submission ready for review.
   - **Where:** `apps/worker/src/game-processing/scan-submission-file.job.ts`.
+  - **Decided (P6-PL-01):** stages take a destination; preview builds under `submissions/{submissionId}/builds/{previewBuildId}/`; images decoded and re-encoded to a WebP preview (0028 section 5).
   - **Depends on:** P6-BE-05, P2-BE-17.
   - **Done when:** every submission in the review queue has a scan result and, when safe, a previewable build.
   - **Tests:** integration — clean ZIP ends `PENDING_REVIEW` with a preview build; each `evil-*` fixture is
@@ -123,6 +130,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Do:** `GET /v1/submissions/status` with the status token from the email. Returns the public status and
     any change request message. No internal notes.
   - **Where:** `apps/api/src/modules/submissions/status.*`.
+  - **Decided (P6-PL-01):** `POST /v1/submissions/status` with `{ token }` and `POST /v1/submissions/status/upload-token` for re-uploads (0028 section 5).
   - **Depends on:** P6-BE-04.
   - **Done when:** a developer can see where their submission stands from the emailed link.
   - **Tests:** integration — valid token shows status; internal notes never included; bad token `404`.
@@ -133,6 +141,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Do:** List with filters; detail with developer, files, scan results, review entries and status
     history; add internal notes; signed download of a quarantined file (audit-logged).
   - **Where:** `apps/api/src/modules/submissions/submissions.admin-routes.ts`.
+  - **Decided (P6-PL-01):** also `…/files/{fileId}/image`, `…/files/{fileId}/download`, `…/email-preview` and `GET /v1/admin/inbox-counts` (0028 sections 6 and 9).
   - **Depends on:** P6-BE-06.
   - **Done when:** a reviewer has everything needed to decide on one screen.
   - **Tests:** integration — `submissions.view` reads, `submissions.review` writes; filters; download URL is
@@ -142,6 +151,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Do:** `POST …/preview-token` for the submission's preview build, using the same preview host, token
     and checks as game builds. No admin cookie reaches the game domain.
   - **Where:** `apps/api/src/modules/submissions/preview.*`, reuse `modules/game-builds/preview.*`.
+  - **Decided (P6-PL-01):** a `preview_key` per submission, a token kind, and the preview check answering `X-Zappyo-Preview-Prefix` for the proxy (0028 section 5).
   - **Depends on:** P6-BE-06, P2-BE-19.
   - **Done when:** a reviewer can play the submitted game safely before any game record exists.
   - **Tests:** integration — token works only for that submission's build; a flagged or rejected file has no
@@ -165,6 +175,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     and screenshots as media, set status `CONVERTED_TO_DRAFT`. Needs `submissions.review` and `games.create`.
     Can run only once.
   - **Where:** `apps/api/src/modules/submissions/convert.*`.
+  - **Decided (P6-PL-01):** conversion runs `process-build` again from the quarantined ZIP, copies images into media processing, sets `games.source_submission_id`, `developer_id` and the names, and the ads switch from the SDK details (0028 sections 2 and 5).
   - **Depends on:** P6-BE-10, P2-BE-09, P2-BE-17.
   - **Done when:** the new game appears in the admin games table as a draft with a build being processed.
   - **Tests:** integration — conversion creates exactly one draft game; second call refused; not-approved
@@ -173,6 +184,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 - [ ] **P6-BE-12 — Developers module**
   - **Do:** List, detail (with submissions and games) and edit with internal notes.
   - **Where:** `apps/api/src/modules/developers/`.
+  - **Decided (P6-PL-01):** no delete route (0028 section 9); the "cannot be hard-deleted" test checks the foreign key.
   - **Depends on:** P6-BE-01.
   - **Done when:** staff can see a developer's whole history.
   - **Tests:** integration — permission refusals; a developer with games cannot be hard-deleted.
@@ -184,6 +196,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     limit and idempotency; staff notification email; admin list, detail and update (status, priority,
     notes, resolution).
   - **Where:** `apps/api/src/modules/contact/`.
+  - **Decided (P6-PL-01):** the `contact` settings group and the events table (0028 sections 2–3).
   - **Depends on:** P6-BE-02.
   - **Done when:** a message from the site reaches the admin inbox and can be worked to resolution.
   - **Tests:** integration — validation; bot check required; rate limit; note and status history kept;
@@ -193,6 +206,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Do:** `POST /v1/games/{slug}/reports` with the reason list in spec section 14, bot check and rate
     limit; admin list, detail and update. Copyright reports are marked high priority and notify staff.
   - **Where:** `apps/api/src/modules/game-reports/`.
+  - **Decided (P6-PL-01):** the body also takes `buildId`, `pageUrl` and `viewport`; the events table (0028 section 2).
   - **Depends on:** P6-BE-02.
   - **Done when:** staff can triage reports per game.
   - **Tests:** integration — unpublished game `404`; reason enum enforced; rate limit; copyright report
@@ -205,7 +219,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     Templates for: submission verification, submission received, changes requested, approved, rejected, new
     submission (staff), contact received (staff), copyright report (staff). `POST …/settings/email/test`.
     All email text escapes user-supplied values.
-  - **Where:** `apps/worker/src/email/templates/`, `modules/settings/`.
+  - **Where:** `packages/email-templates/`, `modules/settings/`.
+  - **Decided (P6-PL-01):** `EMAIL_FROM` stays the address; one job per recipient; a shared renderer package; queuing after commit never fails the request (0028 section 6).
   - **Depends on:** P1-BE-20, P1-BE-21.
   - **Done when:** every email in this phase is sent from the worker with a dedupe key.
   - **Tests:** unit — each template renders with sample data and escapes HTML in user fields. Integration
@@ -267,3 +282,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-06 | P6-BE-01 also adds `games.developer_id` and `upload_sessions.submission_id`, which P2-BE-01 left out. |
 | 2026-12-06 | P2-BE-22: P6-BE-15 also adds the external URL failure counter and the staff email for a published external game that keeps failing its daily check. |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
+| 2026-12-16 | P6-PL-01: reviewed at phase start against the code; each step carries its "Decided (P6-PL-01)" line from decision 0028. |
