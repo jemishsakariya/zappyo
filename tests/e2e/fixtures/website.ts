@@ -55,6 +55,9 @@ export interface PublishedTestGame {
   buildId: string;
 }
 
+/** A game from `publishRealBuild`: also the slug of the category made for it, its only one. */
+export type RealBuildGame = PublishedTestGame & { categorySlug: string };
+
 export interface PublishOptions {
   /** Player settings to change after processing (the worker's suggestions are kept otherwise). */
   playerSettings?: Record<string, unknown>;
@@ -91,7 +94,7 @@ export async function publishRealBuild(
   page: Page,
   fixture: BuildArchive,
   { playerSettings, publishWith = 'database' }: PublishOptions = {},
-): Promise<PublishedTestGame> {
+): Promise<RealBuildGame> {
   const suffix = randomBytes(3).toString('hex');
   const title = `Real Build ${suffix}`;
   const category = await createTestCategory(page, { name: `Real Builds ${suffix}` });
@@ -137,7 +140,14 @@ export async function publishRealBuild(
     await markPublished(game.id);
     await refreshGameOnWebsite(game.slug);
   }
-  return { id: game.id, slug: game.slug, gameKey: game.gameKey, title, buildId };
+  return {
+    id: game.id,
+    slug: game.slug,
+    gameKey: game.gameKey,
+    title,
+    buildId,
+    categorySlug: category.slug,
+  };
 }
 
 /** The game page's Play button. */

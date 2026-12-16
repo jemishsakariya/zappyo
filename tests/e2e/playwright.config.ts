@@ -37,6 +37,23 @@ const chromiumLaunch =
   chromiumPath === undefined ? {} : { launchOptions: { executablePath: chromiumPath } };
 const desktop = { viewport: { width: 1440, height: 900 } };
 
+const BROWSER_PROJECTS = [
+  {
+    name: 'Desktop Chromium',
+    use: { ...devices['Desktop Chrome'], ...desktop, ...chromiumLaunch },
+  },
+  { name: 'Desktop Firefox', use: { ...devices['Desktop Firefox'], ...desktop } },
+  { name: 'Desktop WebKit', use: { ...devices['Desktop Safari'], ...desktop } },
+  { name: 'Phone Chromium', use: { ...devices['Pixel 7'], ...chromiumLaunch } },
+  { name: 'Phone WebKit', use: { ...devices['iPhone 15'] } },
+];
+/**
+ * Tests that change what the whole site shows (the homepage's order, registration). Saving the homepage
+ * order sends every section, so a section another test adds at the same time would make it fail; these
+ * run in a project of their own, after the browser projects, one test at a time.
+ */
+const SITE_WIDE_TESTS = 'public-site/homepage-and-settings.spec.ts';
+
 export default defineConfig({
   // The numbered scenarios, the real builds played on the website (P2-FE-15), and admin changes reaching
   // the public website (P3-AD-09).
@@ -51,14 +68,14 @@ export default defineConfig({
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: ADMIN_TEST_ORIGIN, trace: 'off' },
   projects: [
+    ...BROWSER_PROJECTS.map((project) => ({ ...project, testIgnore: SITE_WIDE_TESTS })),
     {
-      name: 'Desktop Chromium',
+      // Run with `--project="Site-wide Chromium"`; it waits for the browser projects to finish.
+      name: 'Site-wide Chromium',
+      testMatch: SITE_WIDE_TESTS,
       use: { ...devices['Desktop Chrome'], ...desktop, ...chromiumLaunch },
+      dependencies: BROWSER_PROJECTS.map((project) => project.name),
     },
-    { name: 'Desktop Firefox', use: { ...devices['Desktop Firefox'], ...desktop } },
-    { name: 'Desktop WebKit', use: { ...devices['Desktop Safari'], ...desktop } },
-    { name: 'Phone Chromium', use: { ...devices['Pixel 7'], ...chromiumLaunch } },
-    { name: 'Phone WebKit', use: { ...devices['iPhone 15'] } },
   ],
   webServer: [
     {

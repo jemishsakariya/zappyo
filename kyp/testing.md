@@ -140,14 +140,23 @@ collection's public page; scenarios 7 and 11 also read the game's category page 
 website is refreshed by the API's refresh job, so `tests/e2e/fixtures/public-site.ts` reads a page again
 until the change is there (`expectOnWebsite`, up to 30 seconds) and removes the sections and collections a
 test made. The homepage and the settings are shared by the whole site and saving the order sends every
-section, so `public-site/homepage-and-settings.spec.ts` runs its tests one after another on desktop
-Chromium only. The admin panel started by the config gets `WEB_ORIGIN` too, so "View on site" opens the test
+section, so `public-site/homepage-and-settings.spec.ts` runs its tests one after another, in a sixth
+project, "Site-wide Chromium", that starts once the five browser projects are done (since P3-PL-04, when
+other tests began adding homepage sections; locally `--project="Site-wide Chromium" --no-deps` runs it
+alone). The admin panel started by the config gets `WEB_ORIGIN` too, so "View on site" opens the test
 website.
 Since P3-PL-02, `public-site/cache-refresh.spec.ts` reads a game page and a category page first (so they are
 cached) and then shows a title edit, a slug change, a category rename and hiding the game reaching them on
 their own; it also checks that a refresh call without the secret is refused. The tests no longer refresh the
 website themselves, except `publishRealBuild` when it publishes straight in the database (no API call, so no
 refresh is sent).
+Since P3-PL-04, scenario 8 (`08-visitor-discovers-and-plays-a-game.spec.ts`) finds a real build published
+through the panel from a homepage section, its category page and the header search, plays it, and finds it
+in Recently played and Favorites after a reload; scenario 12 (`12-an-unpublished-game-is-gone-everywhere`)
+hides one and sees its page answer `404`, the lists and the homepage drop it and its game host stop
+serving it. `public-site/visitor-features.spec.ts` checks the sidebar (its rail, or the phone's drawer), the
+theme switch, the phone's rotate hint and an axe check of each page type (home, category, game, search,
+favourites, recently played, not found). `publishRealBuild` returns the slug of the category it made.
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

@@ -117,7 +117,7 @@ games. The site looks and behaves like the owner's prototype, built on real data
     section 15 (development only) is built here, with images we are allowed to use (made by us or
     generated), never copied from other sites.
 
-- [ ] **P3-PL-04 — End-to-end scenarios for the public site**
+- [x] **P3-PL-04 — End-to-end scenarios for the public site**
   - **Do:** Write Playwright scenario 8 (a visitor discovers a game from the homepage, from a category and
     from search, opens it and plays it) and scenario 12 (after unpublishing, the game page, its list
     entries, search results and its game host all stop serving it). Add: favourites and recently played
@@ -132,6 +132,24 @@ games. The site looks and behaves like the owner's prototype, built on real data
     publishes real builds through the admin panel (`fixtures/website.ts`: `publishRealBuild`, `pressPlay`).
     Its five browser projects are the desktop and phone runs this step needs. The "game does not load before
     Play" check exists for the minimal page (`real-builds/game-page.spec.ts`); keep it on the full page.
+  - **Built (2026-12-16):** `scenarios/08-visitor-discovers-and-plays-a-game.spec.ts`: a real build published
+    through the panel and put in a hand-picked homepage section is found from the homepage, its category page
+    and the header search; each time its page opens with nothing of the game loaded (no frame, no request to
+    the game host); Play loads and plays it; hearted, it is in Favorites, and it is in Recently played, both
+    still there after a reload. `scenarios/12-an-unpublished-game-is-gone-everywhere.spec.ts`: a published
+    real build is on its page, a homepage section, its category page, search and its game host; hidden from
+    the Publication tab, its page answers `404` (and draws no player), the lists and the homepage drop it, and
+    the game host answers `404` for its files. `public-site/visitor-features.spec.ts`: the sidebar collapses
+    to the 64px rail and stays so after a reload (the drawer opens and closes on a phone); the theme switch
+    keeps its choice after a reload; a phone held upright is asked to turn for a landscape game, which starts
+    once turned; axe finds nothing on the whole page of the home, category, game, search, favourites,
+    recently played and not-found pages. `homepage-and-settings.spec.ts` moved to a "Site-wide Chromium"
+    project that runs after the five browser projects, because the new scenarios add homepage sections while
+    it saves the order (kyp/testing.md section 6).
+  - **Tests (passed, 2026-12-16):** the three files on all five browser projects: Desktop Chromium, Firefox,
+    WebKit, Phone Chromium and Phone WebKit, 27 passed and 3 skipped by design (the rotate test is for
+    phones; one desktop sidebar run first failed on its animated width and was fixed to read the final CSS
+    width); "Site-wide Chromium" (`--no-deps`) 5 passed; e2e `tsc` and ESLint clean.
 
 - [ ] **P3-PL-05 — Phase review and kyp update**
   - **Do:** Compare each built screen with the prototype screenshots and the design system; list and fix
@@ -184,3 +202,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-PL-02 (the website's refresh endpoint and secret exist; only the sending side is missing) and P3-PL-04 (use the `tests/e2e/` harness). P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Phase 3 started at the owner's request with Phase 2 waiting only for the owner's builds. No `Proposed` decisions. Plan changes in the four plans and a `CATEGORY` homepage section type in database-design.md (see the P3-PL-01 note). |
 | 2026-12-16 | P3-PL-02 done: an end-to-end test shows a title, slug, category and visibility change reaching the cached website on its own, and a refresh without the secret refused; the game page is kept for a day again. |
+| 2026-12-16 | P3-PL-04 done: scenarios 8 and 12, the visitor features (sidebar, theme, rotate hint, axe on each page type) on all five browser projects; the homepage tests run in their own project after the others. |

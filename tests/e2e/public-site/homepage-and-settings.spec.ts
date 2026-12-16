@@ -28,11 +28,9 @@ import {
   uniqueSuffix,
 } from '../fixtures/public-site';
 
+// The homepage and the settings are shared by the whole site: these tests run one at a time, in the
+// "Site-wide Chromium" project, after every other test (playwright.config.ts).
 test.describe.configure({ mode: 'default' });
-test.skip(
-  ({ browserName, isMobile }) => browserName !== 'chromium' || isMobile,
-  'The homepage and the settings are shared by the whole site: one browser changes them at a time.',
-);
 
 test.afterEach(deleteTestSectionsAndCollections);
 test.afterEach(deleteTestGames);
