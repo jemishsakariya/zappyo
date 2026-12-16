@@ -5,14 +5,19 @@
  * the worker's real `process-image` job, so the website gets the same WebP and AVIF variants as an upload,
  * and the games are published only once their pictures are ready.
  *
- * Safe to run again: a category or a game whose slug is already there is left alone, so admin edits are
- * never undone. Development and test databases only; the entry point refuses production.
+ * It also turns the ads' test mode on and enables the six system ad placements (decision 0027 point 12), so
+ * every page draws its ad slots filled by the test provider and Lighthouse measures real slots.
+ *
+ * Safe to run again: a category or a game whose slug is already there is left alone, and the ad settings
+ * are changed only while none were ever saved, so admin edits are never undone. Development and test
+ * databases only; the entry point refuses production.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { storageKeys, type Storage } from '@zappyo/storage';
+import { SYSTEM_AD_PLACEMENT_KEYS } from '@zappyo/validation';
 import type pg from 'pg';
 
 import { drawDemoArt, type DemoArtRole } from './demo-art.js';
@@ -50,6 +55,8 @@ export interface DemoSeedServices {
 export interface DemoSeedReport {
   categoriesCreated: string[];
   gamesCreated: string[];
+  /** The system ad placements turned on with test mode; empty when the ad settings were already saved. */
+  adPlacementsEnabled: string[];
 }
 
 /** A UUID version 7 (time first, then random bits), like the ids the API makes (decision 0013). */
@@ -277,12 +284,41 @@ async function waitForPictures(services: DemoSeedServices, ids: readonly string[
   }
 }
 
+/**
+ * Turns test mode on and enables the system ad placements, only while no ads settings were ever saved:
+ * after that the ad settings are the admin's. Stores just `testMode`; the other fields read as defaults.
+ */
+export async function ensureTestAds(
+  database: pg.ClientBase,
+  report: DemoSeedReport,
+): Promise<void> {
+  const saved = await database.query("select 1 from site_settings where group_key = 'ads'");
+  if ((saved.rowCount ?? 0) > 0) {
+    return;
+  }
+  await database.query(
+    `insert into site_settings (id, group_key, value, updated_at) values ($1, 'ads', $2, now())`,
+    [uuidV7(), JSON.stringify({ testMode: true })],
+  );
+  const enabled = await database.query<{ key: string }>(
+    `update ad_placements set is_enabled = true, updated_at = now()
+     where is_system and key = any($1) returning key`,
+    [[...SYSTEM_AD_PLACEMENT_KEYS]],
+  );
+  report.adPlacementsEnabled.push(...enabled.rows.map((row) => row.key).sort());
+}
+
 /** Writes whatever of the demo catalogue is missing. */
 export async function seedDemo(services: DemoSeedServices): Promise<DemoSeedReport> {
-  const report: DemoSeedReport = { categoriesCreated: [], gamesCreated: [] };
+  const report: DemoSeedReport = {
+    categoriesCreated: [],
+    gamesCreated: [],
+    adPlacementsEnabled: [],
+  };
   const now = services.now ?? new Date();
   const { database } = services;
   const categoryIds = await ensureCategories(database, report);
+  await ensureTestAds(database, report);
 
   const existing = await database.query<{
     id: string;
@@ -316,6 +352,9 @@ export async function seedDemo(services: DemoSeedServices): Promise<DemoSeedRepo
   );
   if (missing.length === 0 && made.length === 0) {
     services.log('Demo games: all there already; nothing changed.');
+    if (report.adPlacementsEnabled.length > 0) {
+      await services.refreshCaches();
+    }
     return report;
   }
 
