@@ -11,6 +11,7 @@ import {
   LayoutList,
   Library,
   ListX,
+  MessageCircleQuestion,
   Newspaper,
   SearchCheck,
   Settings,
@@ -146,6 +147,14 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: UserPen,
         permission: 'blog.manage',
         description: 'The bylines of the posts, with a bio and a photo.',
+      },
+      {
+        label: 'FAQs',
+        href: routes.faqs(),
+        icon: MessageCircleQuestion,
+        permission: 'faqs.manage',
+        description:
+          'Questions and answers for the FAQ page, the developer pages, games and categories.',
       },
     ],
   },

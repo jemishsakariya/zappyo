@@ -85,7 +85,9 @@ apps/admin/
 │   │                               lib/post-form.ts) and its revisions screen; the categories, tags and
 │   │                               authors screens on one frame (taxonomy-screen.tsx, lib/taxonomy.ts,
 │   │                               P4-AD-13)
-│   ├── faqs/
+│   ├── faqs/                       FAQ groups (P4-AD-14): faqs api and queries, the /faqs screen, the
+│   │                               group card (FaqGroupCard, reused by the game and category editors)
+│   │                               and dialog, lib/faq-scopes.ts and lib/group-form.ts
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)
 │   ├── ads/
@@ -146,7 +148,9 @@ apps/admin/
 │   │                               the grip and the row; screens never import dnd-kit directly
 │   ├── charts/                     Recharts wrappers with our styling
 │   ├── revisions/                  Revision list, compare and restore (pages, blog posts)
-│   ├── faq-editor/                 Ordered questions and answers (global, game, category FAQs)
+│   ├── faq-editor/                 FaqEditor (P4-AD-14): the ordered questions of one FAQ group with
+│   │                               show/hide, reorder and the question dialog (faq-item-dialog.tsx,
+│   │                               faq-form.ts: an empty question or answer is refused)
 │   ├── notes-thread/               Internal notes on submissions, messages and reports
 │   └── status-timeline/            History of status changes with who, when and why
 │
