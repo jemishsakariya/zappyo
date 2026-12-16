@@ -1,3 +1,4 @@
+import { findUnsafeRichText, HOSTILE_RICH_TEXT } from '@zappyo/test-fixtures';
 import { describe, expect, it, vi } from 'vitest';
 
 import { sanitizeRichText } from './sanitize-rich-text';
@@ -74,4 +75,17 @@ describe('sanitizeRichText without a browser', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+describe('sanitizeRichText: the shared hostile set (P4-PL-02)', () => {
+  it.each(HOSTILE_RICH_TEXT.map((item) => [item.name, item] as const))(
+    '%s comes out harmless',
+    (_name, { html, mustKeep }) => {
+      const output = clean(html);
+      expect(findUnsafeRichText(output)).toEqual([]);
+      if (mustKeep !== undefined) {
+        expect(output).toContain(mustKeep);
+      }
+    },
+  );
 });

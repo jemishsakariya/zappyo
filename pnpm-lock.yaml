@@ -602,6 +602,9 @@ importers:
       '@zappyo/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      '@zappyo/test-fixtures':
+        specifier: workspace:*
+        version: link:../../tests/fixtures
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2

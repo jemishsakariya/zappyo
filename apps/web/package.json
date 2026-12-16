@@ -50,6 +50,7 @@
     "@vitejs/plugin-react": "catalog:",
     "@zappyo/config": "workspace:*",
     "@zappyo/game-sdk": "workspace:*",
+    "@zappyo/test-fixtures": "workspace:*",
     "esbuild": "catalog:",
     "eslint": "catalog:",
     "ioredis": "catalog:",
