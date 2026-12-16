@@ -1,10 +1,6 @@
-import { isNavIconName } from '@zappyo/ui';
 import { describe, expect, it } from 'vitest';
 
-import { routes } from '@/lib/routes';
-
-import { DEFAULT_NAVIGATION } from './default-navigation';
-import { isActiveLink } from './navigation';
+import { isActiveLink, menuLinkAttributes, type NavigationLink } from './navigation';
 
 describe('isActiveLink', () => {
   it('marks home only on the home page', () => {
@@ -23,28 +19,29 @@ describe('isActiveLink', () => {
   });
 });
 
-describe('DEFAULT_NAVIGATION', () => {
-  it('has the prototype main links, built with the route helpers, each with an allowed icon', () => {
-    expect(DEFAULT_NAVIGATION.main.map((link) => [link.label, link.href])).toEqual([
-      ['Home', routes.home()],
-      ['Recently played', routes.recentlyPlayed()],
-      ['New games', routes.newGames()],
-      ['Popular', routes.popularGames()],
-      ['Favorites', routes.favorites()],
-    ]);
-    for (const link of DEFAULT_NAVIGATION.main) {
-      expect(link.icon !== undefined && isNavIconName(link.icon)).toBe(true);
-    }
+describe('menuLinkAttributes', () => {
+  const link = (overrides: Partial<NavigationLink>): NavigationLink => ({
+    label: 'Blog',
+    href: '/blog',
+    isExternal: false,
+    opensNewTab: false,
+    ...overrides,
   });
 
-  it('has the footer columns Games, Company and Legal with site paths only', () => {
-    expect(DEFAULT_NAVIGATION.footer.map((section) => section.title)).toEqual([
-      'Games',
-      'Company',
-      'Legal',
-    ]);
-    for (const link of DEFAULT_NAVIGATION.footer.flatMap((section) => section.links)) {
-      expect(link.href).toMatch(/^\/[a-z-]*$/);
-    }
+  it('gives a link to this site in the same tab no target and no rel', () => {
+    expect(menuLinkAttributes(link({}))).toEqual({});
+  });
+
+  it('gives a link to another site rel="noopener noreferrer", in the same tab unless asked', () => {
+    expect(menuLinkAttributes(link({ href: 'https://x.test', isExternal: true }))).toEqual({
+      rel: 'noopener noreferrer',
+    });
+    expect(
+      menuLinkAttributes(link({ href: 'https://x.test', isExternal: true, opensNewTab: true })),
+    ).toEqual({ target: '_blank', rel: 'noopener noreferrer' });
+  });
+
+  it('opens a link to this site in a new tab when the admin asked for it', () => {
+    expect(menuLinkAttributes(link({ opensNewTab: true }))).toEqual({ target: '_blank' });
   });
 });

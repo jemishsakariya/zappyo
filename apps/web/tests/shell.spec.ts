@@ -3,12 +3,21 @@
  * drawer; the sidebar reaching the bottom of a long page; the skip link; axe and screenshots in both themes.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+import { dataOf, PublicNavigationSchema, type PublicNavigation } from '@zappyo/validation';
 
 import { readSiteName } from './support/backend-state';
 import { hideSidebarCategories } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;
+
+/** The menus the API gives now (the admin panel's, P4-FE-11). */
+async function readMenus(request: APIRequestContext): Promise<PublicNavigation> {
+  const response = await request.get('/api/v1/navigation');
+  expect(response.status()).toBe(200);
+  return dataOf(PublicNavigationSchema).parse(await response.json()).data;
+}
 
 /**
  * Opens a page in the shell. The home page by default; the screenshots use the 404 page, whose content
@@ -27,6 +36,7 @@ async function openHome(page: Page, theme?: (typeof THEMES)[number], path = '/')
 
 test('the shell shows the brand from the settings, the header, the menus and the footer', async ({
   page,
+  request,
   isMobile,
 }) => {
   const siteName = await readSiteName();
@@ -40,14 +50,15 @@ test('the shell shows the brand from the settings, the header, the menus and the
   // Registration is closed by default; the account tests open it in a project of their own.
   await expect(header.getByRole('link', { name: 'Log in' })).toHaveCount(0);
 
+  // The footer's columns are the footer menus the API gives (the seed's Games and Company; Legal only
+  // once a policy page is published), in the same order.
   const footer = page.getByRole('contentinfo');
-  for (const column of ['Games', 'Company', 'Legal']) {
-    await expect(footer.getByRole('heading', { name: column })).toBeVisible();
-  }
-  await expect(footer.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
-    'href',
-    '/privacy-policy',
+  const menus = await readMenus(request);
+  expect(menus.footer.map((section) => section.title)).toContain('Games');
+  await expect(footer.getByRole('heading')).toHaveText(
+    menus.footer.map((section) => section.title),
   );
+  await expect(footer.getByRole('link', { name: 'All games' })).toHaveAttribute('href', '/games');
 
   const main = page.getByRole('navigation', { name: 'Main' });
   if (isMobile) {

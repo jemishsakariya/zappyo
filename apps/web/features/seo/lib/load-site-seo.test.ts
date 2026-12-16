@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PublicSeo, PublicSeoSettings } from '@zappyo/validation';
 
+import { getNavigation } from '@/services/navigation.service';
 import { getSeoSettings } from '@/services/seo.service';
 import { getPublicSettings } from '@/services/settings.service';
 
-import { loadSiteSeo } from './load-site-seo';
+import { loadSiteSeo, socialProfilesFrom } from './load-site-seo';
 import { staticRouteMetadata, unindexedPageMetadata } from './route-metadata';
 
+vi.mock('@/services/navigation.service', () => ({ getNavigation: vi.fn() }));
 vi.mock('@/services/seo.service', () => ({ getSeoSettings: vi.fn() }));
 vi.mock('@/services/settings.service', () => ({ getPublicSettings: vi.fn() }));
 vi.mock('@/lib/server-log', () => ({ logServerWarning: vi.fn() }));
@@ -69,10 +71,42 @@ describe('loadSiteSeo', () => {
   it('uses the website’s own address and the built-in defaults when the API cannot answer', async () => {
     vi.mocked(getPublicSettings).mockRejectedValue(new Error('down'));
     vi.mocked(getSeoSettings).mockRejectedValue(new Error('down'));
+    vi.mocked(getNavigation).mockRejectedValue(new Error('down'));
     const loaded = await loadSiteSeo();
     expect(loaded.site.origin).toBe('http://localhost:3000');
     expect(loaded.site.siteName).toBe('Zappyo');
     expect(loaded.staticRoutes).toEqual({});
+    expect(loaded.siteFacts.sameAs).toEqual([]);
+  });
+
+  it('lists the social menu’s addresses as the organisation’s profiles', async () => {
+    vi.mocked(getPublicSettings).mockResolvedValue(SETTINGS);
+    vi.mocked(getSeoSettings).mockResolvedValue(SEO_SETTINGS);
+    vi.mocked(getNavigation).mockResolvedValue({
+      header: [],
+      main: [],
+      footer: [],
+      social: [
+        { label: 'YouTube', href: 'https://youtube.test/@zappyo', icon: null, opensNewTab: true },
+      ],
+    });
+    expect((await loadSiteSeo()).siteFacts.sameAs).toEqual(['https://youtube.test/@zappyo']);
+  });
+});
+
+describe('socialProfilesFrom', () => {
+  it('keeps only https addresses, in order, and none without menus', () => {
+    const link = { icon: null, opensNewTab: false };
+    expect(
+      socialProfilesFrom({
+        social: [
+          { ...link, label: 'X', href: 'https://x.test/zappyo' },
+          { ...link, label: 'About', href: '/about-us' },
+          { ...link, label: 'Discord', href: 'https://discord.test/zappyo' },
+        ],
+      }),
+    ).toEqual(['https://x.test/zappyo', 'https://discord.test/zappyo']);
+    expect(socialProfilesFrom(null)).toEqual([]);
   });
 });
 

@@ -27,7 +27,11 @@ export function Sidebar({ navigation }: SidebarProps): JSX.Element {
           <SidebarCategories categories={navigation.categories} />
         </div>
       </aside>
-      <SidebarDrawer links={navigation.main} categories={navigation.categories} />
+      <SidebarDrawer
+        links={navigation.main}
+        headerLinks={navigation.header}
+        categories={navigation.categories}
+      />
     </>
   );
 }

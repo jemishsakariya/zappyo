@@ -36,7 +36,11 @@ export function SiteShell({
         Skip to content
       </a>
       <div className="flex min-h-dvh flex-col">
-        <SiteHeader brand={brand} registrationEnabled={registrationEnabled} />
+        <SiteHeader
+          brand={brand}
+          links={navigation.header}
+          registrationEnabled={registrationEnabled}
+        />
         <div className="flex flex-1">
           <Sidebar navigation={navigation} />
           <div className="min-w-0 flex-1 px-[clamp(14px,2.5vw,32px)] pt-6">
@@ -48,7 +52,7 @@ export function SiteShell({
               >
                 {children}
               </main>
-              <SiteFooter brand={brand} sections={navigation.footer} />
+              <SiteFooter brand={brand} sections={navigation.footer} social={navigation.social} />
             </div>
           </div>
         </div>

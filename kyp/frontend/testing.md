@@ -78,12 +78,16 @@ Server components that only compose other components are covered by Playwright i
 | Phone Chromium | Chromium, emulating a recent Android phone | Device default |
 | Phone WebKit | WebKit, emulating a recent iPhone | Device default |
 | Accounts Chromium | Chromium, 1440×900: only `tests/accounts/`, after the two Chromium projects | 1440×900 |
+| Site-wide Chromium | Chromium, 1440×900: only `tests/site-wide/`, after Accounts Chromium | 1440×900 |
 
 Every flow runs on Desktop Chromium and Phone Chromium on each pull request. The full matrix runs before a
 release and nightly. The player account tests open registration, a setting that changes every page's
 header, so they run in "Accounts Chromium" once the others are done (on each pull request too; locally
 `--project="Accounts Chromium" --no-deps` runs them alone). The project has one worker, so its files run
 one after another; each opens registration at its start and closes it again at its end.
+Tests that change what every page shows (the menus, P4-FE-11; maintenance mode, P4-FE-13) live in
+`tests/site-wide/` and run in "Site-wide Chromium", after the account tests, one file at a time (locally
+`--project="Site-wide Chromium" --no-deps`). Each puts back what it changed in `afterAll`.
 
 ### Test data
 
@@ -126,7 +130,7 @@ one after another; each opens registration at its start and closes it again at i
 | 19 | `robots.txt` and the sitemap index are valid; a newly published game appears; an unpublished one disappears | 4 |
 | 20 | A changed slug redirects with a permanent redirect | 4 |
 | 21 | A CMS page and a blog post render sanitised rich text; a script in the content does not run | 4 |
-| 22 | Navigation and footer change after an admin edits them (cache tag refresh) | 4 |
+| 22 | Navigation and footer change after an admin edits them (cache tag refresh) (`tests/site-wide/navigation.spec.ts`, P4-FE-11) | 4 |
 | 23 | Ad slots reserve space; zero layout shift on home and game page | 5 |
 | 24 | With the test provider returning `blocked`, `error` and `timeout`, the game still plays | 5 |
 | 25 | With consent refused, no provider request is made | 5 |

@@ -36,6 +36,13 @@ const chromiumLaunch =
  * page's header. They run in a project of their own, after the others, so no other test sees it open.
  */
 const ACCOUNT_TESTS = '**/accounts/*.spec.ts';
+/**
+ * Tests that change what every page shows (the menus, maintenance mode). They run in a project of their
+ * own, one file at a time, after the account tests, so no other test sees the change.
+ */
+const SITE_WIDE_TESTS = '**/site-wide/*.spec.ts';
+/** The files the browser and phone projects leave to the two projects above. */
+const SERIAL_TESTS = [ACCOUNT_TESTS, SITE_WIDE_TESTS];
 const desktopChrome = {
   ...devices['Desktop Chrome'],
   viewport: { width: 1440, height: 900 },
@@ -60,27 +67,27 @@ export default defineConfig({
   projects: [
     {
       name: 'Desktop Chromium',
-      testIgnore: ACCOUNT_TESTS,
+      testIgnore: SERIAL_TESTS,
       use: desktopChrome,
     },
     {
       name: 'Phone Chromium',
-      testIgnore: ACCOUNT_TESTS,
+      testIgnore: SERIAL_TESTS,
       use: { ...devices['Pixel 7'], ...chromiumLaunch },
     },
     {
       name: 'Desktop Firefox',
-      testIgnore: ACCOUNT_TESTS,
+      testIgnore: SERIAL_TESTS,
       use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'Desktop WebKit',
-      testIgnore: ACCOUNT_TESTS,
+      testIgnore: SERIAL_TESTS,
       use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'Phone WebKit',
-      testIgnore: ACCOUNT_TESTS,
+      testIgnore: SERIAL_TESTS,
       use: { ...devices['iPhone 15'] },
     },
     {
@@ -90,6 +97,14 @@ export default defineConfig({
       // One file at a time: each opens registration at its start and closes it at its end.
       workers: 1,
       dependencies: ['Desktop Chromium', 'Phone Chromium'],
+      use: desktopChrome,
+    },
+    {
+      // Run with `--project="Site-wide Chromium"`; the account tests (and the two before them) run first.
+      name: 'Site-wide Chromium',
+      testMatch: SITE_WIDE_TESTS,
+      workers: 1,
+      dependencies: ['Accounts Chromium'],
       use: desktopChrome,
     },
   ],

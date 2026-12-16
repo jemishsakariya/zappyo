@@ -1,6 +1,6 @@
 /**
- * Seeds the default menus (P4-BE-11): the ones the website drew before admins could edit them
- * (`apps/web/features/navigation/lib/default-navigation.ts`), following the prototype. It runs only when
+ * Seeds the default menus (P4-BE-11): the ones the website drew before admins could edit them (its coded
+ * default, removed in P4-FE-11), following the prototype. It runs only when
  * there is no menu at all, so an admin's changes, deletions included, are never undone by a later seed.
  *
  * Run it after `seedPolicyPages`: the footer's About and legal links point at those pages by id, and stay

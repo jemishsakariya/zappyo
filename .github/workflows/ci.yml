@@ -75,8 +75,9 @@ jobs:
             package: '@zappyo/web'
             folder: apps/web
             browsers: chromium
-            # The account tests change a site-wide setting, so they run after the other two (playwright.config.ts).
-            projects: --project="Desktop Chromium" --project="Phone Chromium" --project="Accounts Chromium"
+            # The account tests change a site-wide setting, so they run after the other two, and the tests that
+            # change every page (menus, maintenance mode) after those (playwright.config.ts).
+            projects: --project="Desktop Chromium" --project="Phone Chromium" --project="Accounts Chromium" --project="Site-wide Chromium"
           # The end-to-end scenarios run on every browser and phone project (kyp/testing.md section 6).
           - name: scenarios, all browsers
             package: '@zappyo/e2e'

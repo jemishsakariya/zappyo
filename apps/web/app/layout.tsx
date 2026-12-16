@@ -4,13 +4,7 @@ import type { JSX, ReactNode } from 'react';
 
 import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
-import {
-  DEFAULT_NAVIGATION,
-  loadBrand,
-  loadSidebarCategories,
-  SidebarScript,
-  SiteShell,
-} from '@/features/navigation';
+import { loadBrand, loadSiteNavigation, SidebarScript, SiteShell } from '@/features/navigation';
 import {
   buildSiteMetadata,
   JsonLd,
@@ -44,11 +38,11 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // Pages render per request and read their API data from the tagged data cache (FE-0012). This also
   // keeps `next build` from calling the API.
   await connection();
-  const [defaultTheme, brand, sidebarCategories, registrationEnabled, { siteFacts }, nonce] =
+  const [defaultTheme, brand, navigation, registrationEnabled, { siteFacts }, nonce] =
     await Promise.all([
       loadDefaultTheme(),
       loadBrand(),
-      loadSidebarCategories(),
+      loadSiteNavigation(),
       accountsOpen(),
       loadSiteSeo(),
       requestNonce(),
@@ -71,11 +65,11 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
         <StyleNonce nonce={nonce} />
         <JsonLd nodes={[organizationJsonLd(siteFacts), webSiteJsonLd(siteFacts)]} nonce={nonce} />
         <ToastProvider>
-          {/* The menus are fixed until the navigation resource exists (backend Phase 4); the sidebar's
-              categories come from the API. "Log in" shows only while player accounts are open. */}
+          {/* The menus come from the admin panel, the sidebar's categories from the catalogue. "Log in"
+              shows only while player accounts are open. */}
           <SiteShell
             brand={brand}
-            navigation={{ ...DEFAULT_NAVIGATION, categories: sidebarCategories }}
+            navigation={navigation}
             registrationEnabled={registrationEnabled}
           >
             {children}

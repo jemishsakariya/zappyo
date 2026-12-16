@@ -13,11 +13,15 @@ import { SidebarToggle } from './sidebar-toggle';
 const pathname = vi.hoisted(() => ({ current: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
 
+const SITE_LINK = { isExternal: false, opensNewTab: false };
+
 const LINKS: NavigationLink[] = [
-  { label: 'Home', href: '/', icon: 'home' },
-  { label: 'New games', href: '/new-games', icon: 'new-games' },
-  { label: 'Favorites', href: '/favorites', icon: 'favorites' },
+  { ...SITE_LINK, label: 'Home', href: '/', icon: 'home' },
+  { ...SITE_LINK, label: 'New games', href: '/new-games', icon: 'new-games' },
+  { ...SITE_LINK, label: 'Favorites', href: '/favorites', icon: 'favorites' },
 ];
+
+const HEADER_LINKS: NavigationLink[] = [{ ...SITE_LINK, label: 'Blog', href: '/blog' }];
 
 const CATEGORIES: SidebarCategory[] = [
   { name: 'Racing', href: '/category/racing', colorHue: 60, gamesCount: 15 },
@@ -54,6 +58,37 @@ describe('SidebarNav', () => {
       ['New games', '/new-games'],
       ['Favorites', '/favorites'],
     ]);
+  });
+
+  it('draws a link to another site as a plain link with a safe rel, never marked as the page', () => {
+    pathname.current = '/';
+    render(
+      <SidebarNav
+        links={[
+          ...LINKS,
+          {
+            label: 'Our studio',
+            href: 'https://studio.test/',
+            isExternal: true,
+            opensNewTab: true,
+          },
+        ]}
+      />,
+    );
+    const studio = screen.getByRole('link', { name: 'Our studio' });
+    expect(studio.getAttribute('href')).toBe('https://studio.test/');
+    expect(studio.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(studio.getAttribute('target')).toBe('_blank');
+    expect(studio.getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('rel')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('target')).toBeNull();
+  });
+
+  it('keeps the icon square empty for a link without an icon', () => {
+    render(<SidebarNav links={[{ ...SITE_LINK, label: 'Blog', href: '/blog' }]} />);
+    const blog = screen.getByRole('link', { name: 'Blog' });
+    expect(blog.querySelector('svg')).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('marks only the link of the current page', () => {
@@ -100,7 +135,7 @@ describe('SidebarToggle', () => {
     return (
       <SidebarProvider>
         <SidebarToggle />
-        <SidebarDrawer links={LINKS} categories={CATEGORIES} />
+        <SidebarDrawer links={LINKS} headerLinks={HEADER_LINKS} categories={CATEGORIES} />
       </SidebarProvider>
     );
   }
@@ -148,6 +183,11 @@ describe('SidebarToggle', () => {
     await user.click(toggle);
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
     expect(within(drawer).getByRole('navigation', { name: 'Main' })).toBeDefined();
+    expect(
+      within(within(drawer).getByRole('navigation', { name: 'Header' })).getByRole('link', {
+        name: 'Blog',
+      }),
+    ).toBeDefined();
     expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBeNull();
 
     await user.click(within(drawer).getByRole('link', { name: 'Favorites' }));

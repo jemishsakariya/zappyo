@@ -80,7 +80,7 @@ pages), so a missed refresh heals itself.
 
 | URL | Mode | Cache tags | Data needed | Index | Phase |
 |---|---|---|---|---|---|
-| `/` | Static + refresh. "Continue playing" is an island. | `home`, `settings` (the games come inside the homepage response, so `home` covers them; `navigation` from Phase 4) | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
+| `/` | Static + refresh. "Continue playing" is an island. | `home`, `settings` (the games come inside the homepage response, so `home` covers them; every page also carries the shell's `navigation` and `categories`) | Homepage sections with their games, featured game, featured categories, intro text | Yes | 3 |
 | `/games` | Static + refresh per page and sort | `games` | Paginated published games | Yes (page 1 and following pages; sort variants canonical to the default) | 3 |
 | `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}` (24 hours); related games `game:{slug}` and `games`, popular games `games` (1 hour); `ads` from Phase 5 | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (kept for a day and refreshed by the API on every change since P3-PL-02; the Phase 2 minimal page kept it for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
 | `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `tags` | Category, its tags, paginated games (FAQs from Phase 4) | Yes, when the category is indexable | 3 |
@@ -169,7 +169,7 @@ enforces this list; the website keeps the same list in `lib/routes.ts`.
 
 | Layout | Applies to | Contains |
 |---|---|---|
-| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, and `SiteShell` (`SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`). It reads the brand and default theme (`settings`), the sidebar categories (`categories`) and whether accounts are open, so every page also carries those tags. The menus are `DEFAULT_NAVIGATION` until Phase 4. Consent tool from Phase 5, analytics client from Phase 7. There is no separate shell layout: the `(catalog)` and `(personal)` route groups only group folders |
+| Root layout | Everything | `<html lang>`, fonts, theme script, skip link, toasts, and `SiteShell` (`SiteHeader`, `Sidebar`, `<main>`, `SiteFooter`). It reads the brand and default theme (`settings`), the menus (`navigation`, `GET /v1/navigation`: header, sidebar, footer and social links, P4-FE-11), the sidebar categories (`categories`) and whether accounts are open, so every page also carries those tags. If the menus cannot be read, the shell draws none (and logs a warning) rather than a coded default. Consent tool from Phase 5, analytics client from Phase 7. There is no separate shell layout: the `(catalog)` and `(personal)` route groups only group folders |
 | Game page | `/games/{slug}` | Uses the shell. In fullscreen the player covers the shell. |
 
 The shell is server-rendered. Its interactive parts (sidebar toggle, search box, favorites count, theme

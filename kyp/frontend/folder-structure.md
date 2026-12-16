@@ -97,9 +97,11 @@ apps/web/
 │   │                             played in step with the account (P3-FE-16, FE-0026)
 │   ├── navigation/               The shell: SiteShell (skip link, header, sidebar, main, footer), SiteHeader,
 │   │                             Logo, SearchBox (also on /search, filled in), Sidebar (+ nav, drawer, state, before-paint script),
-│   │                             SidebarCategories (the "Categories" group, P3-FE-06), SiteFooter; lib:
-│   │                             menus (DEFAULT_NAVIGATION until Phase 4), sidebar storage, brand from
-│   │                             settings, sidebar-categories.ts (the top-level categories, loaded in the layout)
+│   │                             SidebarCategories (the "Categories" group, P3-FE-06), HeaderNav, MenuLink,
+│   │                             SiteFooter (with the social links); lib: navigation.ts (the SiteNavigation
+│   │                             shape, safe rel for other sites), load-navigation.ts (the admin's menus from
+│   │                             GET /v1/navigation plus the sidebar categories, P4-FE-11), sidebar storage,
+│   │                             brand from settings, sidebar-categories.ts (the top-level categories)
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
 │   ├── ads/                      AdSlot (server: placeholder or nothing, FE-0024) and AdSlotBox; lib:
 │   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14).
