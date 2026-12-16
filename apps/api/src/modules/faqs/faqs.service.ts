@@ -17,7 +17,6 @@
  */
 import { runInTransaction, type DatabaseClient, type Transaction } from '@zappyo/database';
 import {
-  cacheTags,
   FAQ_GROUP_MAX_QUESTIONS,
   type AdminFaqGroup,
   type CacheTag,
@@ -46,6 +45,7 @@ import type { SanitizeHtml } from '../../common/html/sanitize.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForFaqChange, type FaqPlaceFacts } from './faqs.cache-tags.js';
 import { faqAuditSnapshot, groupAuditSnapshot, toAdminFaqGroup } from './faqs.mapper.js';
 import type {
   Database,
@@ -173,18 +173,26 @@ export function createFaqsService({
 }: FaqsServiceDependencies): FaqsService {
   /** The website pages that show the groups of this place. */
   async function tagsForPlace(client: Database, place: FaqGroupPlace): Promise<CacheTag[]> {
+    return tagsForFaqChange(await placeFactsOf(client, place));
+  }
+
+  async function placeFactsOf(client: Database, place: FaqGroupPlace): Promise<FaqPlaceFacts> {
     if (place.gameId !== null) {
       const facts = (await loadGameCacheFacts(client, [place.gameId])).get(place.gameId);
-      return facts?.isPublic === true ? [cacheTags.game(facts.slug)] : [];
+      return facts === undefined
+        ? { kind: 'gone' }
+        : { kind: 'game', slug: facts.slug, isPublic: facts.isPublic };
     }
     if (place.categoryId !== null) {
       const category = await client.category.findFirst({
-        where: { id: place.categoryId, deletedAt: null, isVisible: true },
-        select: { slug: true },
+        where: { id: place.categoryId, deletedAt: null },
+        select: { slug: true, isVisible: true },
       });
-      return category === null ? [] : [cacheTags.category(category.slug)];
+      return category === null
+        ? { kind: 'gone' }
+        : { kind: 'category', slug: category.slug, isVisible: category.isVisible };
     }
-    return [cacheTags.faqs()];
+    return { kind: 'site' };
   }
 
   async function loadGroup(client: Database, groupId: string): Promise<FaqGroupRow> {

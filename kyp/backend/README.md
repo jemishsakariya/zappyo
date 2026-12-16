@@ -41,7 +41,8 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > revisions and preview, categories, tags, authors, related posts, the public blog); P4-BE-09 scheduled
 > publishing of pages and posts; P4-BE-10 FAQs (groups and questions for every scope, on the game and category
 > pages); P4-BE-05 the SEO reports (missing metadata and broken links, built by a daily job); P4-BE-11 navigation menus (`GET /v1/navigation`, admin menus and items, the default menus seeded);
-> P4-BE-12 the draft policy pages in the seed.
+> P4-BE-12 the draft policy pages in the seed; P4-BE-13 the cache tags (the public menus cached in Redis, group
+> `navigation`). Every Phase 4 backend step is done.
 
 ## What the backend is
 

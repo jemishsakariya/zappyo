@@ -40,6 +40,7 @@ import {
   type RedirectRow,
   type RedirectValues,
 } from './redirects.store.js';
+import { tagsForRedirectChange } from './seo.cache-tags.js';
 
 /** A cached lookup: the redirect's id is kept to count the hit. */
 const CachedRedirectSchema = z
@@ -159,7 +160,7 @@ export function createRedirectsService({
   }
 
   async function refresh(context: RequestContext): Promise<void> {
-    await cacheInvalidator.invalidate(['seo'], context);
+    await cacheInvalidator.invalidate(tagsForRedirectChange(), context);
   }
 
   return {

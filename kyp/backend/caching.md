@@ -67,7 +67,7 @@ The client never queues commands while Redis is down: each command fails at once
 | Admin session + permission set | `sess:admin:{tokenHash}` | 60 seconds | Logout, revocation, password change, role or permission change, account disabled |
 | Player session | `sess:player:{tokenHash}` | 60 seconds (never longer than the session has left) | Logout, revocation, password change, account deleted |
 | Public settings | `cache:settings:public` | 10 minutes | Any settings group is saved (built: P1-BE-21) |
-| Navigation menus | `cache:navigation` | 10 minutes | A menu or item changes |
+| Navigation menus (`GET /v1/navigation`) | `cache:navigation:v{n}` (group `navigation`) | 10 minutes | Built (P4-BE-13): every change tagged `navigation`: a menu or item changes (`navigation.cache-tags.ts`), and a category, a public CMS page or a public collection a menu can link to changes |
 | Homepage sections with games | `cache:homepage:v{n}` (group `homepage`) | 5 minutes | Built (P3-BE-08): every change tagged `home` (a section, a game shown there published, unpublished or listed differently, a category or collection change; trending recomputed, Phase 7) |
 | Category tree with counts | `cache:categories:v{n}` (group `categories`) | 10 minutes | Built (P3-BE-08): every change tagged `categories` (a category changes; a game is published, unpublished or re-categorised) |
 | Game lists: the first page of each unfiltered order | `cache:games:list:{sort}:{pageSize}:v{n}` (group `games:list`) | 5 minutes | Built (P3-BE-08): every change tagged `games` (a game listed differently, published or unpublished; the manual order; a category change; `compute-trending`, Phase 7). Later pages and filtered lists are not cached |
@@ -96,7 +96,7 @@ looks any more; deleting a single key could not promise that.
 
 The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
 cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
-`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups). So a read is
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups), `navigation` → the `navigation` group (the public menus). So a read is
 thrown away by the same rule that refreshes the website page showing it. A change made straight in the
 database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
 (`apps/api/test/helpers/cached-reads.ts`).
@@ -153,14 +153,14 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home`, `navigation` (a menu may link to it, P4-BE-11); a published collection's new slug also `seo` |
 | Homepage section changed | `home` |
 | Trending or popularity recomputed | `games`, `home` |
-| Navigation menu or its items changed (P4-BE-11) | `navigation` |
+| Navigation menu or its items changed (P4-BE-11, `navigation.cache-tags.ts`) | `navigation` |
 | CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing |
 | Blog post created, published, unpublished, edited, restored, deleted (P4-BE-08, `blogs.cache-tags.ts`) | While the public sees the post before or after: `blog`, `blog-post:{slug}` (old and new slug), `blog-category:{slug}` (old and new category); also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public post changes slug, index switch or category. A draft changes nothing |
 | Blog category created, edited, deleted | `blog`, `blog-category:{slug}` (old and new slug); a new slug or a delete also `seo` |
 | Blog tag or author edited or deleted | `blog` (cards and post pages show them; the website tags every post page with `blog` too) |
-| FAQ group or question changed (P4-BE-10, `faqs.service.ts`) | A global or developer group: `faqs`. A game group: `game:{slug}` while the game is public (`loadGameCacheFacts`), else nothing. A category group: `category:{slug}` while the category is visible, else nothing |
+| FAQ group or question changed (P4-BE-10, `faqs.cache-tags.ts`) | A global or developer group: `faqs`. A game group: `game:{slug}` while the game is public (`loadGameCacheFacts`), else nothing. A category group: `category:{slug}` while the category is visible, else nothing |
 | Ad configuration changed | `ads` |
-| SEO settings or a redirect changed | `seo` (the settings save also refreshes `settings`) |
+| SEO settings (`settings.cache-tags.ts`) or a redirect (`tagsForRedirectChange` in `seo.cache-tags.ts`) changed | `seo` (the settings save also refreshes `settings`) |
 | Per-page SEO override changed (P4-BE-02, `seo.cache-tags.ts`) | The tag of that page while the public sees it (a game's through `runGameChange`); when its index switch changed, also its list (`categories`, `tags`, `collections`) and `seo` (the sitemap); a fixed page's override: `seo` |
 | Public settings changed | `settings` |
 
@@ -221,7 +221,8 @@ sequenceDiagram
 | Admin endpoints | `no-store` (the admin route guard sets it on every answer, errors included) |
 | Auth and `/v1/me/…` endpoints | `no-store` |
 | Public lists and single items, search and suggestions | `public, max-age=60` (the website's tagged cache is the main cache) |
-| Public settings, navigation, categories | `public, max-age=300` |
+| Public settings, categories | `public, max-age=300` |
+| Navigation (`GET /v1/navigation`) | `public, max-age=60` (P4-BE-11: a menu links to pages and categories that may be unpublished at any time) |
 | `/v1/games/{slug}/play` | `public, max-age=30` |
 | `/v1/ads/config` | `public, max-age=60` |
 | Analytics ingestion | `no-store` |

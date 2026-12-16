@@ -25,6 +25,8 @@ export const CACHED_READS = {
   publicSeoSettings: { name: 'seo:public', group: 'seo', ttlSeconds: 10 * 60 },
   /** `GET /v1/seo/redirects/resolve`: the redirect from a path, or none, by a hash of the path (P4-BE-03). */
   redirects: { name: 'seo:redirect', group: 'seo', ttlSeconds: 10 * 60 },
+  /** `GET /v1/navigation`: every visible menu with its links resolved (P4-BE-13). */
+  navigation: { name: 'navigation', group: 'navigation', ttlSeconds: 10 * 60 },
 } as const;
 
 const GROUPS_BY_TAG = new Map<string, readonly string[]>([
@@ -34,6 +36,8 @@ const GROUPS_BY_TAG = new Map<string, readonly string[]>([
   // The site name and tagline are part of every title, so a settings change makes the SEO values stale too.
   ['settings', [CACHED_READS.playerSettings.group, CACHED_READS.seoSettings.group]],
   ['seo', [CACHED_READS.seoSettings.group]],
+  // Menus link to categories, pages and collections: their changes carry the `navigation` tag too.
+  ['navigation', [CACHED_READS.navigation.group]],
 ]);
 
 /** The cached-read groups behind these website tags, without duplicates. */

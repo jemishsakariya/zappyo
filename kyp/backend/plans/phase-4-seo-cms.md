@@ -215,7 +215,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Built (2026-12-16):** `packages/database/src/seed/policy-pages.ts` (`POLICY_PAGES`, `seedPolicyPages`, exported from `@zappyo/database/seed`), called from `prisma/seed/seed.ts` after the homepage. Eleven drafts with short starter text that says it must be replaced, each with revision 1 (no author), as a page made in the admin panel gets. Contact us and the FAQ are left out: they have their own routes (both slugs are reserved). The confirmation rule was built in P4-BE-06. Built before P4-BE-11, whose footer menu links to these pages. **Changed from the plan:** only the six pages with legal weight in [security.md](../../security.md) (privacy, terms, cookies, developer terms, submission guidelines, copyright and takedown) are marked `needs_legal_review`; the other five are published after the team's own review, as security.md says. A page is skipped when any page, deleted or not, has its slug, so a later seed never undoes an admin's edit or delete.
   - **Tests (passed, 2026-12-16):** database integration `seed.integration.test.ts` (`seedPolicyPages`: every page created once as a `DRAFT` with no publish date, the six flagged, one revision each; after an admin edits one and deletes another, a second run creates nothing and changes neither); API unit `pages/policy-pages.test.ts` (each slug is a valid, unreserved page slug, and the sanitiser keeps the starter text as it is).
 
-- [ ] **P4-BE-13 — Cache tags for content and SEO**
+- [x] **P4-BE-13 — Cache tags for content and SEO**
   - **Do:** Tag-mapping functions for pages, blog, FAQs, navigation, SEO settings, redirects and metadata,
     wired into every write path of this phase.
   - **Where:** each module's service, [../caching.md](../caching.md).
@@ -225,6 +225,8 @@ menus. Content has drafts, previews, scheduling and revision history.
     `blog`.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the mechanism exists since P3-BE-07 (BE-0018): services call the cache invalidator, which bumps the API's Redis group versions and queues `revalidate-web-cache` with the website tags. Add the new groups and tags there and to `cacheTags` in `@zappyo/validation`.
   - **Plan change (P4-PL-01, 2026-12-16):** `cacheTags` already has `navigation`, `pages`, `page:{slug}`, `blog`, `blog-post:{slug}`, `faqs` and `seo`. Add `blog-category:{slug}`. The work is in the API: Redis groups for navigation, the SEO settings and redirect lookups in `CACHED_READS` and `GROUPS_BY_TAG` (`common/cache/cached-reads.ts`; every value is in a group, BE-0019, so caching.md's ungrouped `cache:navigation` changes), one `*.cache-tags.ts` per new module, and the `seo` tag on slug changes and on saves of the `seo` group.
+  - **Built (2026-12-16):** most of the mapping was built with each module (`pages.cache-tags.ts`, `blogs.cache-tags.ts`, `seo.cache-tags.ts`'s `tagsForSeoSave`, `collections.cache-tags.ts` adding `navigation`, `tagsForSettingsChange('seo')`, `cacheTags.blogCategory`, and the SEO settings, public SEO settings and redirect lookups in the Redis group `seo`). This step adds what was left: `CACHED_READS.navigation` (`cache:navigation:v{n}`, group `navigation`, 10 minutes) with `navigation` → that group in `GROUPS_BY_TAG`, and `publicNavigation()` in `navigation.service.ts` now read through `cache.getOrLoad` (the navigation module takes `cache`); the inline rules moved into their own files: `navigation/navigation.cache-tags.ts` (`tagsForNavigationChange`), `faqs/faqs.cache-tags.ts` (`tagsForFaqChange` from the place's facts: a public game, a visible category, gone, or the site) and `tagsForRedirectChange` in `seo/seo.cache-tags.ts`, used by their services. caching.md section 5's navigation row is in group form and section 8 gives navigation its real `max-age=60`. A flaky preview test (a changed signature that could equal the real one, one run in 64) was fixed on the way (`preview.integration.test.ts`).
+  - **Tests (passed):** unit — `navigation.cache-tags.test.ts`, `faqs.cache-tags.test.ts` (4: public and hidden game, visible and hidden category, gone, site), `seo.cache-tags.test.ts` (`tagsForRedirectChange` and its Redis group), `blogs.cache-tags.test.ts` (`tagsForBlogLabelChange` added), `cached-reads.test.ts` (the `navigation` mapping and TTL, the redirect lookup's group and TTL); every other Phase 4 row was already covered (`pages.cache-tags.test.ts`, `blogs.cache-tags.test.ts`, `seo.cache-tags.test.ts`, `cache-tag-rules.test.ts` for settings, categories and collections). Integration — `navigation.integration.test.ts` (13): the Redis copy is served after a change made only in the database, and unpublishing the linked page through the API refreshes `navigation` and drops the link; `blogs.integration.test.ts` (publishing a post queues `blog`, `blog-post:{slug}`, `blog-category:{slug}` and `seo`), `faqs.integration.test.ts` and `redirects.integration.test.ts` pass on the moved rules.
 
 ## Testing summary
 
@@ -237,11 +239,11 @@ menus. Content has drafts, previews, scheduling and revision history.
 
 ## Definition of done
 
-- [ ] All steps ticked.
+- [x] All steps ticked.
 - [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
-- [ ] No draft, hidden or `noindex` item appears in sitemap data.
-- [ ] kyp docs updated (list below).
+- [x] Lint and type-check pass.
+- [x] No draft, hidden or `noindex` item appears in sitemap data (`sitemap.integration.test.ts`, P4-BE-04).
+- [x] kyp docs updated (list below).
 
 ## Docs to update when this plan is finished
 
@@ -280,3 +282,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-16 | P4-BE-12 done (before P4-BE-11, whose footer links to these pages): eleven draft policy pages seeded with starter text and a first revision; the six with legal weight are marked for legal review. |
 | 2026-12-16 | P4-BE-11 done: navigation menus and ordered items, `GET /v1/navigation` with links resolved to current paths and links to hidden items left out, the default menus seeded, collection changes refreshing `navigation`. |
 | 2026-12-16 | P4-BE-05 done: the missing-metadata and broken-links reports, built daily and on request by `build-seo-reports` through the API, stored with what is wrong and when they were checked. |
+| 2026-12-16 | P4-BE-13 done: the public navigation cached in Redis under the `navigation` group, and the FAQ, navigation and redirect tag rules in their own tested files. Every Phase 4 backend step is ticked. |

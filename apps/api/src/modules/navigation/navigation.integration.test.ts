@@ -322,6 +322,34 @@ describe('the public navigation', () => {
     expect(labels.map(([label]) => label)).not.toContain(`Draft ${id}`);
   });
 
+  it('serves the Redis copy until a change refreshes navigation', async () => {
+    const live = await publishPage(await createPage());
+    const menu = await createMenu();
+    await setItems(menu, [{ label: 'Before', linkType: 'PAGE', target: live.id }]);
+    expect(footerSection((await publicNavigation()).body, menu.title)?.links[0]?.label).toBe(
+      'Before',
+    );
+
+    // A change that skips the API refreshes nothing, so the cached answer stays.
+    await database.client.navigationItem.updateMany({
+      where: { menuId: menu.id },
+      data: { label: 'Changed in the database' },
+    });
+    expect(footerSection((await publicNavigation()).body, menu.title)?.links[0]?.label).toBe(
+      'Before',
+    );
+
+    // Unpublishing the linked page through the API refreshes `navigation`: the cached answer is dropped.
+    const page = await database.client.contentPage.findUniqueOrThrow({ where: { id: live.id } });
+    ok(
+      await send('POST', `/v1/admin/pages/${live.id}/unpublish`, {
+        updatedAt: page.updatedAt.toISOString(),
+      }),
+    );
+    expect(testApp.cacheRefreshes.at(-1)).toContain('navigation');
+    expect(footerSection((await publicNavigation()).body, menu.title)).toBeUndefined();
+  });
+
   it('is cached for a minute', async () => {
     const { headers } = await publicNavigation();
     expect(headers['cache-control']).toBe('public, max-age=60');

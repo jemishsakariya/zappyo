@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { tagsForSeoSave } from './seo.cache-tags.js';
+import { cachedReadGroupsFor, CACHED_READS } from '../../common/cache/cached-reads.js';
+import { tagsForRedirectChange, tagsForSeoSave } from './seo.cache-tags.js';
 
 describe('tagsForSeoSave', () => {
   it('refreshes the fixed pages through the seo tag', () => {
@@ -61,5 +62,12 @@ describe('tagsForSeoSave', () => {
     const draft = { entityType: 'COLLECTION', slug: 'draft', isPublished: false } as const;
     expect(tagsForSeoSave({ ...draft, indexChanged: false })).toEqual([]);
     expect(tagsForSeoSave({ ...draft, indexChanged: true })).toEqual(['seo']);
+  });
+});
+
+describe('tagsForRedirectChange', () => {
+  it('refreshes seo, which also makes the API’s cached redirect lookups stale', () => {
+    expect(tagsForRedirectChange()).toEqual(['seo']);
+    expect(cachedReadGroupsFor(tagsForRedirectChange())).toContain(CACHED_READS.redirects.group);
   });
 });

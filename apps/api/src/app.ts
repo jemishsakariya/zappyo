@@ -360,6 +360,7 @@ export async function buildApp({
     audit,
     clock,
     cacheInvalidator,
+    cache,
     publicCategories: categories.publicCategories,
   });
   homepageModule(app, {

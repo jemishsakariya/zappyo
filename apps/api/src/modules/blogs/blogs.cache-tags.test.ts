@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { tagsForBlogCategoryChange, tagsForBlogPostChange } from './blogs.cache-tags.js';
+import {
+  tagsForBlogCategoryChange,
+  tagsForBlogLabelChange,
+  tagsForBlogPostChange,
+} from './blogs.cache-tags.js';
 
 const draft = { slug: 'hello', status: 'DRAFT', isIndexable: true, categorySlug: 'news' };
 const published = { ...draft, status: 'PUBLISHED' };
@@ -56,5 +60,11 @@ describe('tagsForBlogCategoryChange', () => {
       'seo',
     ]);
     expect(tagsForBlogCategoryChange({ slug: 'news' }, null)).toContain('seo');
+  });
+});
+
+describe('tagsForBlogLabelChange', () => {
+  it('refreshes the blog tag, which every card and post page carries', () => {
+    expect(tagsForBlogLabelChange()).toEqual(['blog']);
   });
 });

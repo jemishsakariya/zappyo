@@ -7,12 +7,13 @@
  * - The items are saved whole, in order (`PUT …/items`), checked against the `updatedAt` the form loaded.
  *   A category, page or collection item must point at one that exists (not deleted); it may be hidden or
  *   unpublished, and then the public menu leaves it out until it is public.
- * - Every change refreshes `navigation`. The public answer is built on each request from the menus and the
- *   public catalogue, so a renamed or unpublished target shows at once.
+ * - Every change refreshes `navigation`. The public answer is built from the menus and the public catalogue and
+ *   kept in Redis (`CACHED_READS.navigation`, P4-BE-13); categories, pages and collections a menu can link to
+ *   carry the `navigation` tag on their changes too, so a renamed or unpublished target shows at once.
  */
 import { runInTransaction, type DatabaseClient, type Transaction } from '@zappyo/database';
 import {
-  cacheTags,
+  PublicNavigationSchema,
   type AdminNavigationMenu,
   type CreateNavigationMenuBody,
   type NavigationItemInput,
@@ -23,10 +24,13 @@ import {
 
 import type { AuditAction, AuditLog, JsonObject } from '../../common/audit/index.js';
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
+import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
+import { CACHED_READS } from '../../common/cache/cached-reads.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { tagsForNavigationChange } from './navigation.cache-tags.js';
 import type { LinkResolver } from './navigation.links.js';
 import {
   itemsAuditSnapshot,
@@ -71,6 +75,8 @@ export interface NavigationServiceDependencies {
   audit: Pick<AuditLog, 'record'>;
   clock: Clock;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  /** The public answer is cached in Redis (`CACHED_READS.navigation`), made stale by `navigation`. */
+  cache: Pick<Cache, 'getOrLoad'>;
 }
 
 export function createNavigationService({
@@ -80,6 +86,7 @@ export function createNavigationService({
   audit,
   clock,
   cacheInvalidator,
+  cache,
 }: NavigationServiceDependencies): NavigationService {
   async function present(client: Database, row: NavigationMenuRow): Promise<AdminNavigationMenu> {
     return toAdminNavigationMenu(row, await links.load(client, row.items));
@@ -131,7 +138,7 @@ export function createNavigationService({
     work: (transaction: Transaction) => Promise<Result>,
   ): Promise<Result> {
     const result = await runInTransaction(database, work);
-    await cacheInvalidator.invalidate([cacheTags.navigation()], context);
+    await cacheInvalidator.invalidate(tagsForNavigationChange(), context);
     return result;
   }
 
@@ -226,12 +233,19 @@ export function createNavigationService({
     },
 
     async publicNavigation() {
-      const rows = (await repository.listMenus(database)).filter((row) => row.isVisible);
-      const linkOf = await links.load(
-        database,
-        rows.flatMap((row) => row.items.filter((item) => item.isVisible)),
+      const { name, group, ttlSeconds } = CACHED_READS.navigation;
+      return cache.getOrLoad(
+        name,
+        { ttlSeconds, group, schema: PublicNavigationSchema },
+        async () => {
+          const rows = (await repository.listMenus(database)).filter((row) => row.isVisible);
+          const linkOf = await links.load(
+            database,
+            rows.flatMap((row) => row.items.filter((item) => item.isVisible)),
+          );
+          return toPublicNavigation(rows, linkOf);
+        },
       );
-      return toPublicNavigation(rows, linkOf);
     },
   };
 }

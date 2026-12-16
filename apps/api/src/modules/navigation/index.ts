@@ -5,6 +5,7 @@
 import type { DatabaseClient } from '@zappyo/database';
 
 import type { AuditLog } from '../../common/audit/index.js';
+import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
@@ -20,13 +21,21 @@ export interface NavigationModuleDependencies {
   audit: AuditLog;
   clock: Clock;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  cache: Pick<Cache, 'getOrLoad'>;
   /** Which categories the public sees, for category links. */
   publicCategories: Pick<PublicCategoriesService, 'listTreeWithIds'>;
 }
 
 export function navigationModule(
   app: ZappyoApp,
-  { database, audit, clock, cacheInvalidator, publicCategories }: NavigationModuleDependencies,
+  {
+    database,
+    audit,
+    clock,
+    cacheInvalidator,
+    cache,
+    publicCategories,
+  }: NavigationModuleDependencies,
 ): void {
   const repository = createNavigationRepository();
   const service = createNavigationService({
@@ -36,6 +45,7 @@ export function navigationModule(
     audit,
     clock,
     cacheInvalidator,
+    cache,
   });
   registerNavigationAdminRoutes(app, { service });
   registerPublicNavigationRoutes(app, { service });

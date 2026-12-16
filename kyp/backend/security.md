@@ -29,6 +29,8 @@ model and the project-wide rules. Read that first.
   site are kept: `javascript:`, `data:` and every other address lose their `href`. The admin's own `rel`
   and `target` are dropped.
 - Images are kept only from the assets host under `/media/` (the media library).
+- The allowlist is final for Phase 4 (pages, blog posts and FAQ answers use it unchanged); the only Phase 4
+  change is that the trusted list is the `seo` settings' `trustedLinkHosts`, read on every save (P4-BE-02).
 - Built in P2-BE-08: `createHtmlSanitizer()` in `apps/api/src/common/html/sanitize.ts` (sanitize-html,
   [decision 0015](../decisions/0015-sanitize-html-for-rich-text.md)) holds the allowlist; `buildApp` creates
   one and passes it to every module that writes HTML (categories today). Since P2-AD-04 the rules

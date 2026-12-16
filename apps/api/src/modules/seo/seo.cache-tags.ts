@@ -51,3 +51,11 @@ export function tagsForSeoSave({
       return [cacheTags.blogPost(slug), ...sitemap];
   }
 }
+
+/**
+ * Any redirect change refreshes `seo`: the website asks `GET /v1/seo/redirects/match` on a missing address and
+ * caches the answer under that tag, and the API's own redirect lookups sit in the `seo` Redis group.
+ */
+export function tagsForRedirectChange(): CacheTag[] {
+  return [cacheTags.seo()];
+}
