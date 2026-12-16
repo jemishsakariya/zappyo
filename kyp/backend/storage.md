@@ -47,7 +47,8 @@ records.
 All of them are listed in `.env.example`, validated at startup, and read only by the config module. The
 admin panel also reads `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT` and `STORAGE_MEDIA_PUBLIC_BASE_URL`,
 but keeps only their origins, for its content security policy (`apps/admin/lib/env.ts`); it never reads a
-storage key.
+storage key. The website does the same for its developer pages (`STORAGE_UPLOAD_ORIGIN`, else those two;
+`apps/web/lib/config.ts`, decision 0028 section 8).
 
 ### How a URL is made
 

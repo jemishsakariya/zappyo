@@ -142,7 +142,10 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
   are cached for the CSP `frame-src`), and
   `STORAGE_MEDIA_PUBLIC_BASE_URL` (shared with the API; its origin goes into the CSP `img-src`), and
   `GAME_DOMAIN` with `GAME_DOMAIN_PROTOCOL` (shared with the API and the worker; the game hosts go into the
-  CSP `frame-src` and the player builds game URLs from them). See `.env.example`.
+  CSP `frame-src` and the player builds game URLs from them), `STORAGE_UPLOAD_ORIGIN` (optional; else the
+  origin of `STORAGE_PUBLIC_ENDPOINT` or `STORAGE_ENDPOINT`, the admin panel's rule: the developer pages'
+  `connect-src`, decision 0028) and `BOT_CHECK_SITE_KEY` (optional; Cloudflare's always-pass test key
+  `1x00000000000000000000AA` by default, production sets its own; decision 0029). See `.env.example`.
 - Code outside `app/` and `features/` imports another feature only through its `index.ts`; ESLint refuses
   `@/features/<name>/…`.
 - Only variables that start with `NEXT_PUBLIC_` reach the browser. **Nothing secret may use that prefix.**

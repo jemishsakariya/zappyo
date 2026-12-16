@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { getConfig } from '@/lib/config';
 
+import BotCheckGalleryPage from './bot-check/page';
 import GameSurfacesGalleryPage from './games/page';
 import GalleryPage from './page';
 import SectionsGalleryPage from './sections/page';
@@ -23,9 +24,12 @@ describe('GalleryPage', () => {
       gameDomain: 'play.zappyo.games',
       gameDomainProtocol: 'https',
       gameFrameSource: 'https://*.play.zappyo.games',
+      storageUploadOrigin: 'https://upload.zappyo.games',
+      botCheckSiteKey: '1x00000000000000000000AA',
     });
     expect(() => GalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     expect(() => GameSurfacesGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     expect(() => SectionsGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    expect(() => BotCheckGalleryPage()).toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });
 });

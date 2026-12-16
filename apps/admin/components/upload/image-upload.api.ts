@@ -1,3 +1,4 @@
+import { waitFor, type UploadProgress } from '@zappyo/upload-client';
 import {
   UploadLimitsSchema,
   type AdminMediaAssetDetail,
@@ -7,7 +8,7 @@ import {
 
 import { getMediaAsset } from '@/components/media/media.api';
 import { apiClient } from '@/services/api-client';
-import { uploadFile, waitFor, type UploadProgress } from '@/services/upload-client';
+import { uploadFile } from '@/services/upload-client';
 
 /*
  * Plain calls for the image upload widget (kyp/backend/api-design.md, uploads): the limits, the upload and

@@ -113,6 +113,9 @@ it — all without touching code. Categories, tags and the media library are man
     can cancel) beside the query-hook polling rule.
     *Later (P2-AD-03):* the media calls and keys moved to `components/media` (`media.api.ts`,
     `media.queries.ts`; the alt text is saved with `useUpdateMediaAsset`).
+    *Later (2026-12-16, decision 0028 section 8):* the client's core moved to the shared package
+    `@zappyo/upload-client`; `services/upload-client.ts` is now the admin API's adapter for it (AD-0009
+    update).
   - **Tests (built):** unit — `services/upload-client.test.ts` 12, `components/upload/image-upload.api.test.ts`
     6, `lib/format.test.ts` 3, `lib/env.test.ts` 14, `lib/security-headers.test.ts` 8,
     `hooks/use-unsaved-guard.test.tsx` 6 (one new), `scripts/src/garage/upload-cors.test.ts` 7. Component —
@@ -1826,3 +1829,4 @@ it — all without touching code. Categories, tags and the media library are man
 | 2026-12-15 | P2-AD-24 part E: scenario 3 and the Unity variants of 4 and 5 run with the open-source Unity 6 Brotli build (decision 0023, amended), previewed until Unity has started; ticked once CI passes. |
 | 2026-12-15 | P2-AD-24 ticked: part E passed in CI (CI run 49459434323, commit cf021d3, 2026-12-15). Status: every step ticked; no blocked items. |
 | 2026-12-15 | P2-AD-24 extended: the preview test also runs the re-packed Gzip and uncompressed Unity variants. |
+| 2026-12-16 | Decision 0028 section 8: the upload client's core moved to `@zappyo/upload-client`; `services/upload-client.ts` is the admin adapter (note under P2-AD-02, AD-0009 update). The unit tests and the upload browser tests (image upload, build upload, media, build status, history and preview) pass unchanged. |

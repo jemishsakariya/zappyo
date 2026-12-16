@@ -663,6 +663,7 @@ panel can reuse the same player for build preview.
       file 11.8 KiB (gzipped) to what the home page loads, 13.7 KiB against the 40 kB budget.
     - `onProblem` is not sent anywhere: the website has no error reporting yet (decision 0011); the
       stage shows the error screen. `onReportProblem` waits for the report dialog (Phase 6).
+      *Later (2026-12-16):* renamed `onReport`, called with the reason hint `NOT_LOADING` (P6-FE-08).
     - `@zappyo/game-adapters` is now a dependency of `apps/web`.
   - **Tests (built):**
     - Unit and component (11): `games.service.test.ts` (4: the server cache, `404` as `null`, no call for

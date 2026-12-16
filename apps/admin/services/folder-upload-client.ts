@@ -8,6 +8,20 @@
  * skips the files storage already holds. Any other stop, and a cancel, deletes the session.
  */
 import {
+  asConnectionLost,
+  DEFAULT_RETRY_DELAYS_MS,
+  keepsSession,
+  NOT_RESUMABLE_MESSAGE,
+  sendPartWithXhr,
+  sendWithRetries,
+  UploadFailedError,
+  waitFor,
+  type OpenedUploadSession,
+  type PartSender,
+  type UploadProgress,
+  type Wait,
+} from '@zappyo/upload-client';
+import {
   CompletedUploadSchema,
   MAX_SIGNED_URLS_PER_REQUEST,
   SignedUploadUrlSchema,
@@ -19,17 +33,7 @@ import {
 import { z } from 'zod';
 
 import type { ApiClient } from './api-client';
-import {
-  asConnectionLost,
-  DEFAULT_RETRY_DELAYS_MS,
-  keepsSession,
-  sendPartWithXhr,
-  sendWithRetries,
-  UploadFailedError,
-  waitFor,
-  type PartSender,
-  type UploadProgress,
-} from './upload-client';
+import { isConnectionError } from './upload-client';
 
 /** The content type every folder file is signed for: storage keeps the bytes as they are. */
 export const FOLDER_FILE_CONTENT_TYPE = 'application/octet-stream';
@@ -42,11 +46,11 @@ type FolderUploadOptions = {
   files: readonly FolderFile[];
   signal?: AbortSignal;
   onProgress?: (progress: UploadProgress) => void;
-  onSessionOpened?: (session: UploadSession) => void;
+  onSessionOpened?: (session: OpenedUploadSession) => void;
   /** Defaults to `sendPartWithXhr`; tests pass their own. */
   sendPart?: PartSender;
   retryDelaysMs?: readonly number[];
-  wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
+  wait?: Wait;
 };
 
 export type UploadFolderOptions = FolderUploadOptions & {
@@ -82,10 +86,10 @@ export async function resumeFolder(options: ResumeFolderOptions): Promise<Comple
       ...(signal === undefined ? {} : { signal }),
     })
     .catch((error: unknown) => {
-      throw asConnectionLost(error, uploadSessionId);
+      throw asConnectionLost(error, uploadSessionId, isConnectionError);
     });
   if (session.status !== 'OPEN') {
-    throw new UploadFailedError('This upload can no longer be resumed. Start it again.');
+    throw new UploadFailedError(NOT_RESUMABLE_MESSAGE);
   }
   onSessionOpened?.(session);
   return finishFolder(options, session, new Set(session.uploadedFiles));
@@ -155,7 +159,7 @@ async function finishFolder(
         signal,
       })
       .catch((error: unknown) => {
-        throw asConnectionLost(error, session.id);
+        throw asConnectionLost(error, session.id, isConnectionError);
       });
   } catch (error) {
     if (!keepsSession(error, signal)) {
@@ -172,7 +176,7 @@ async function finishFolder(
         signal,
       })
       .catch((error: unknown) => {
-        throw asConnectionLost(error, session.id);
+        throw asConnectionLost(error, session.id, isConnectionError);
       });
     return new Map(urls.map((url) => [url.relativePath ?? '', url.url]));
   }

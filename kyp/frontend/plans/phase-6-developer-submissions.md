@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1, 3 and 4 done (shell, forms, rich text, CMS content). Backend Phase 6: submission, upload session, email verification, contact and game report endpoints. SMTP details from the owner for real emails. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -85,6 +85,24 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     API creates and completes each multipart upload itself and Uppy 6 does both in the browser
     ([AD-0009](../../adminpanel/decisions/AD-0009-our-own-upload-client-instead-of-uppy.md)). Review this
     choice when the phase starts; that client (`apps/admin/services/upload-client.ts`) is a good model.
+  - **Partly built (2026-12-16):** the shared client, `packages/upload-client` (`@zappyo/upload-client`):
+    `uploadFile` and `resumeFile` take the app's API calls (`openSession` or `readSession`, `signParts`,
+    `completeSession`, `abortSession`, `maxPartsPerSigning`, `isConnectionError`) and do the slicing,
+    `concurrentParts` parts in flight at once (default 1; the first failure stops the others and aborts the
+    session), progress over the whole file, retries with pauses, re-signing an expired URL once, pause
+    (`UploadPausedError` as the abort reason) and a lost connection (`ConnectionLostError`) keeping a
+    `resumable` session, and cancel aborting it. The admin panel uses it through its adapter
+    (`apps/admin/services/upload-client.ts`). The storage upload origin is in `connect-src` on
+    `/submit-game` and `/submit-game/status` (see P6-FE-04). Still to build: the website's adapter over the
+    public submission upload routes (upload token), the form's upload areas and their browser checks.
+  - **Tests (passed, 2026-12-16):** unit — `packages/upload-client`: `upload-file.test.ts` 21 (slicing and
+    the short last part, progress totals, batches of signed URLs, retry after a network or server failure,
+    giving up, a refused part not retried, re-signing, cancel calls abort, parallel parts in part order and
+    a failure stopping the parts in flight, pause and a lost connection keeping the session, pause then
+    resume to the end, resume of a closed session refused), `xhr-part-sender.test.ts` 4, `retry.test.ts` 3
+    (the abortable wait, which failures are retried); coverage 97.7% of lines. The admin's unit
+    tests (`services/`, `components/upload/`, 144) and its upload browser tests (Desktop Chromium, 20) pass
+    on the package.
   - **Done when:** a large ZIP uploads with visible progress, survives a dropped connection, and no file
     byte goes through the website or API server.
   - **Tests:** unit — client checks for type and size against the settings. Playwright — upload the small
@@ -102,6 +120,23 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a normal person is not blocked and a rate-limited one is told when to try again.
   - **Tests:** component — the rate-limit message shows the wait time. Playwright — with the test key the
     form submits; a failed check shows a message and keeps the form data; no CSP violation.
+  - **Partly built (2026-12-16):** the widget adapter, `apps/web/features/bot-check/` (`useBotCheck(siteKey)`
+    and `<BotCheck>`; script loaded on demand, explicit render, token, `reset()` after a refused submit,
+    a clear message with "Try again" when the script cannot load), the site key `BOT_CHECK_SITE_KEY` in
+    `lib/config.ts` (default: the test key), a gallery demo `/internal/gallery/bot-check`, and the CSP per
+    page (`lib/page-csp-sources.ts`, passed by `proxy.ts`): `https://challenges.cloudflare.com` in
+    `script-src` and `frame-src` on `/submit-game`, `/submit-game/verify`, `/contact-us`, `/register` and game
+    pages; the storage upload origin (`STORAGE_UPLOAD_ORIGIN`) in `connect-src` on `/submit-game` and
+    `/submit-game/status` ([FE-0030](../decisions/FE-0030-bot-check-adapter-and-per-page-csp-sources.md)).
+    Browser tests fake the widget with `fakeBotCheck` (`tests/support/bot-check-fake.ts`). Still to build:
+    the widget in the forms, the rate-limit message.
+  - **Tests (passed, 2026-12-16):** unit — `features/bot-check/lib/turnstile-script.test.ts` 5,
+    `components/bot-check.test.tsx` 6 (explicit render with the site key and the token, reset after a
+    refused submit, an expired token, the unavailable message and retry, a failed check, removal), `lib/page-csp-sources.test.ts`, `lib/security-headers.test.ts`, `proxy.test.ts`,
+    `lib/config.test.ts` (upload origin fallback, site key). Playwright (Desktop and Phone Chromium) —
+    `tests/bot-check.spec.ts` 4 (pass then reset, a failed check, an unreachable script then "Try again",
+    axe in both themes; the bot-check sources in the header and no CSP violation) and
+    `tests/security-headers.spec.ts` (each page kind gets exactly its own sources).
 
 - [ ] **P6-FE-05 — Email verification pages**
   - **Do:** After submitting, show a "Check your email" state with the address and a resend action. Build
@@ -159,6 +194,14 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** component — reason required; pre-selection from the player error; dialog focus trap and Esc.
     Playwright — open from the game page, send, see the confirmation; open from a timeout state with the
     reason pre-selected; rate limit message.
+  - **Partly built (2026-12-16):** `GamePlayerStage` and `GamePlayer` take an optional
+    `onReport(reason)` (renamed from the unused `onReportProblem`); the problem, timeout and error screens
+    show "Report a problem", which calls it with `NOT_LOADING` (`NOT_LOADING_REPORT_REASON`). The admin
+    preview passes none and is unchanged. Still to build: the dialog, and passing `onReport` from
+    `features/game/components/player-frame.tsx`.
+  - **Tests (passed, 2026-12-16):** component — `packages/game-adapters/src/player/game-player.test.tsx`
+    (report on the timeout, error and set-up-wrong screens with `NOT_LOADING`, Retry before Report, no
+    report button without `onReport`); package coverage 99.9% of lines.
 
 ## Testing summary
 
@@ -199,3 +242,6 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-06 | P2-AD-02: note on P6-FE-03 (the admin panel's own upload client instead of Uppy, AD-0009). |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; added P6-FE-09 (developer status and re-upload page). |
+| 2026-12-16 | P6-FE-03 partly built: the shared `@zappyo/upload-client` package (moved out of the admin panel, with parallel parts) and its unit tests; the admin panel switched to it. |
+| 2026-12-16 | P6-FE-08 partly built: the player's optional `onReport` ("Report a problem" on its problem, timeout and error screens) and its component tests. |
+| 2026-12-16 | P6-FE-04 partly built: the bot-check adapter and its browser-test fake, the CSP sources per page (bot check on the protected-form and game pages, the upload origin on the developer pages); FE-0030. |

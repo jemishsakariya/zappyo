@@ -14,6 +14,7 @@ vi.mock('@/lib/config', () => ({
     trustedDomainsMaxAgeMs: 300_000,
     mediaOrigin: 'https://media.zappyo.test',
     gameFrameSource: 'https://*.play.zappyo.test',
+    storageUploadOrigin: 'https://upload.zappyo.test',
   }),
 }));
 vi.mock('@/services/maintenance.service', () => ({ fetchMaintenance: vi.fn() }));
@@ -102,5 +103,30 @@ describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
     const policy = policyOf(await runProxy('/'));
     expect(policy).toMatch(/script-src [^;]*https:\/\/pagead2\.googlesyndication\.com/);
     expect(policy).toMatch(/frame-src [^;]*https:\/\/googleads\.g\.doubleclick\.net/);
+  });
+});
+
+describe('the proxy’s per-page sources (decision 0028 section 8)', () => {
+  function policyOf(response: Response): string {
+    return response.headers.get('content-security-policy-report-only') ?? '';
+  }
+
+  it('lets the submission form load the bot check and upload to storage', async () => {
+    const policy = policyOf(await runProxy('/submit-game'));
+    expect(policy).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+    expect(policy).toMatch(/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+    expect(policy).toMatch(/connect-src 'self' https:\/\/upload\.zappyo\.test;/);
+  });
+
+  it('lets a game page load the bot check of the report dialog, without the upload origin', async () => {
+    const policy = policyOf(await runProxy('/games/space-race'));
+    expect(policy).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+    expect(policy).toContain("connect-src 'self';");
+  });
+
+  it('gives other pages neither', async () => {
+    const policy = policyOf(await runProxy('/blog'));
+    expect(policy).not.toContain('challenges.cloudflare.com');
+    expect(policy).not.toContain('upload.zappyo.test');
   });
 });

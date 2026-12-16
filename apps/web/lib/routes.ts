@@ -116,6 +116,7 @@ export const routes = {
   contactUs: (): string => '/contact-us',
   submitGame: (): string => '/submit-game',
   submitGameVerify: (): string => '/submit-game/verify',
+  submitGameStatus: (): string => '/submit-game/status',
 
   // System
   robots: (): string => '/robots.txt',

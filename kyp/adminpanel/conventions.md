@@ -249,7 +249,7 @@ Every screen and every panel that loads data must build all four:
   (`READY`, `FAILED`, `REJECTED`). No hand-written timers. The one exception is a wait that is a step of an
   async flow the admin started and can cancel: the image upload widget waits for its processed asset with
   `waitUntilProcessed` (`components/upload/image-upload.api.ts`), which pauses with the abortable `waitFor`
-  of `services/upload-client.ts` and stops at a final status, on cancel or after a time limit.
+  of `@zappyo/upload-client` and stops at a final status, on cancel or after a time limit.
 - **Heavy parts are loaded on demand:** TipTap and Recharts are imported lazily on the screens that need
   them (`RichTextField` loads the editor with `next/dynamic`; never import `rich-text-editor.tsx` directly). (Uploads use our own small client, not Uppy: [AD-0009](./decisions/AD-0009-our-own-upload-client-instead-of-uppy.md).)
 - **No third-party scripts** are ever added to the admin app. See [security.md](./security.md).

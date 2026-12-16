@@ -12,6 +12,23 @@ const NO_AD_SOURCES: ProviderCspSources = {
 };
 
 /**
+ * The sources one kind of page adds for itself (decision 0028 section 8): the bot-check widget on pages
+ * with a protected form, the storage upload origin on the developer pages. Built by `pageCspSources`.
+ */
+export type PageCspSources = {
+  readonly scriptSources: readonly string[];
+  readonly frameSources: readonly string[];
+  readonly connectSources: readonly string[];
+};
+
+/** A page that adds nothing. */
+export const NO_PAGE_SOURCES: PageCspSources = {
+  scriptSources: [],
+  frameSources: [],
+  connectSources: [],
+};
+
+/**
  * Report-only until the site is ready to enforce it (kyp/frontend/security.md: it must enforce before
  * launch). Browsers report violations in the console without blocking anything. Flipping this one value
  * switches the header name and adds the directives a report-only policy cannot carry.
@@ -42,6 +59,8 @@ export type ContentSecurityPolicyOptions = {
    * scripts, frames, images and connections they need. None while no such provider is on.
    */
   readonly adSources?: ProviderCspSources;
+  /** What this page adds for itself (`pageCspSources`); nothing when left out. */
+  readonly pageSources?: PageCspSources;
   /** A report-only policy leaves out `upgrade-insecure-requests`, which browsers ignore there. */
   readonly reportOnly: boolean;
 };
@@ -51,7 +70,8 @@ export type ContentSecurityPolicyOptions = {
  *
  * - Scripts: our own files and inline scripts carrying the nonce. Never `'unsafe-inline'`; `'unsafe-eval'`
  *   only in development. No `'strict-dynamic'`, so a script can never load from a host this list does not
- *   name: the hosts of an ad provider are added only while the admins have it switched on (`adSources`).
+ *   name: the hosts of an ad provider are added only while the admins have it switched on (`adSources`),
+ *   and the bot-check widget's only on the pages with a protected form (`pageSources`).
  * - Styles: `<style>` and `<link>` need our origin or the nonce. `style` *attributes* are allowed because
  *   React renders component props such as a category hue as `style="…"`, and an attribute cannot carry a
  *   nonce; a style attribute cannot run code.
@@ -59,14 +79,15 @@ export type ContentSecurityPolicyOptions = {
 export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions): string {
   const nonce = `'nonce-${options.nonce}'`;
   const ads = options.adSources ?? NO_AD_SOURCES;
-  const scriptSources = ["'self'", nonce, ...ads.scriptSources];
+  const page = options.pageSources ?? NO_PAGE_SOURCES;
+  const scriptSources = ["'self'", nonce, ...ads.scriptSources, ...page.scriptSources];
   // A nonce in the list makes browsers ignore 'unsafe-inline', so development drops it for styles.
   let styleSources = ["'self'", nonce];
   if (options.development) {
     scriptSources.push("'unsafe-eval'");
     styleSources = ["'self'", "'unsafe-inline'"];
   }
-  const framed = [...options.frameSources, ...ads.frameSources];
+  const framed = [...options.frameSources, ...ads.frameSources, ...page.frameSources];
   const frameSources = framed.length > 0 ? framed : ["'none'"];
 
   const directives: readonly (readonly string[])[] = [
@@ -76,7 +97,7 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
     ['style-src-attr', "'unsafe-inline'"],
     ['img-src', "'self'", 'data:', ...options.imageSources, ...ads.imageSources],
     ['font-src', "'self'"],
-    ['connect-src', "'self'", ...ads.connectSources],
+    ['connect-src', "'self'", ...ads.connectSources, ...page.connectSources],
     ['frame-src', ...frameSources],
     ['frame-ancestors', "'none'"],
     ['base-uri', "'self'"],

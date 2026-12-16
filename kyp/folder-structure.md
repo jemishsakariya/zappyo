@@ -10,7 +10,8 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > (P2-PL-02) and `infrastructure/proxy` (P2-PL-03) were added on 2026-12-06, `packages/game-sdk` and
 > `packages/game-adapters` in Phase 2. Checked again at the end of Phase 3 (2026-12-16): only
 > `packages/ad-providers`, `infrastructure/backup`, `tests/load` and `docker-compose.prod.yml` were still to come;
-> `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01).
+> `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01), `packages/upload-client` in Phase 6
+> (2026-12-16, decision 0028 section 8).
 
 ## Top level
 
@@ -30,6 +31,8 @@ zappyo/
 │   ├── game-sdk/            The optional SDK that game developers add to their games
 │   ├── game-adapters/       Game player adapters (hosted HTML5, Unity WebGL, external iframe, custom)
 │   ├── ad-providers/        Ad provider adapters (AdSense, H5 Games Ads, internal promos, …)
+│   ├── upload-client/       Browser uploads straight to storage in parts (slicing, parallel parts,
+│   │                        progress, pause, resume, retry, cancel); each app passes its own API calls
 │   ├── utilities/           Small pure helpers used by several apps (slugs, dates, formatting)
 │   └── config/              Shared TypeScript, ESLint, Prettier and Tailwind configuration
 │
@@ -78,7 +81,7 @@ zappyo/
 | `kyp/frontend` | `apps/web`, `packages/ui`, `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers` |
 | `kyp/backend` | `apps/api`, `apps/worker`, `packages/database`, `packages/validation`, `packages/storage` |
 | `kyp/adminpanel` | `apps/admin` |
-| `kyp` (root) | `infrastructure/`, `tests/e2e`, `tests/fixtures`, `scripts/`, `packages/config`, `packages/utilities`, CI, and every rule shared by all areas |
+| `kyp` (root) | `infrastructure/`, `tests/e2e`, `tests/fixtures`, `scripts/`, `packages/config`, `packages/utilities`, `packages/upload-client` (used by the admin panel and the website), CI, and every rule shared by all areas |
 
 The detailed inside of each app is described in the area docs:
 
@@ -92,7 +95,7 @@ Every workspace package is named `@zappyo/<folder-name>`:
 
 `@zappyo/web`, `@zappyo/admin`, `@zappyo/api`, `@zappyo/worker`, `@zappyo/database`, `@zappyo/validation`,
 `@zappyo/storage`, `@zappyo/ui`, `@zappyo/game-sdk`, `@zappyo/game-adapters`, `@zappyo/ad-providers`,
-`@zappyo/utilities`, `@zappyo/config`.
+`@zappyo/utilities`, `@zappyo/upload-client`, `@zappyo/config`.
 
 ## Who may import what
 
@@ -103,6 +106,7 @@ apps/web ─────┐
 apps/admin ───┼──► packages/ui ──► packages/config
               ├──► packages/validation
               ├──► packages/utilities
+              ├──► packages/upload-client (imports none of our packages; the apps pass their API calls)
 apps/web ─────┼──► packages/game-adapters ──► packages/game-sdk (message types only)
               │                           ├─► packages/validation (game enums and rules)
               │                           ├─► packages/ui (the stage's Button)
@@ -120,7 +124,7 @@ Rules:
 1. **Apps never import from other apps.** If two apps need the same code, move it to a package.
 2. **Packages never import from apps.**
 3. **Browser apps (`web`, `admin`) never import `database` or `storage`.** They get data only through the API.
-4. **`validation`, `utilities` and `game-sdk` import nothing from our other packages.** They sit at the bottom
+4. **`validation`, `utilities`, `upload-client` and `game-sdk` import nothing from our other packages.** They sit at the bottom
    (`game-sdk` because it is published to game developers, [FE-0015](./frontend/decisions/FE-0015-sdk-messages-on-zod-mini.md)).
 5. **Only `packages/storage` imports `@aws-sdk/client-s3`.** Only `packages/database` imports Prisma.
 6. A package exposes its public surface through its `src/index.ts`. Other code imports from the package

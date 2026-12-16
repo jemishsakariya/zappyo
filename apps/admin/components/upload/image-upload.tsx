@@ -20,7 +20,7 @@ import { mediaKeys, useMediaAsset, useUpdateMediaAsset } from '@/components/medi
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { formatFileSize } from '@/lib/format';
 import { isApiError } from '@/services/api-error';
-import { UploadFailedError } from '@/services/upload-client';
+import { UploadFailedError } from '@zappyo/upload-client';
 
 import { StillProcessingError, uploadImage, waitUntilProcessed } from './image-upload.api';
 import { useUploadLimits } from './image-upload.queries';

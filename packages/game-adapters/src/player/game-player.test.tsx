@@ -40,11 +40,11 @@ afterEach(() => {
 const TIMEOUT_MS = SAMPLE_GAME.loadingTimeoutSeconds * 1000;
 
 /** The stage with the website's action bar buttons, as the game page will draw them. */
-function Page({ onReportProblem, ...options }: GamePlayerProps): JSX.Element {
+function Page({ onReport, ...options }: GamePlayerProps): JSX.Element {
   const player = useGamePlayer(options);
   return (
     <>
-      <GamePlayerStage player={player} onReportProblem={onReportProblem} />
+      <GamePlayerStage player={player} onReport={onReport} />
       <button type="button" onClick={player.restart} disabled={!player.canRestart}>
         Restart
       </button>
@@ -330,14 +330,37 @@ describe('GamePlayer', () => {
       expect(second).not.toBe(first);
     });
 
-    it('offers only reporting once no retry is left', async () => {
-      const onReportProblem = vi.fn();
-      const { user, advance } = setUp({ maxRetries: 0, onReportProblem });
+    it('offers only reporting once no retry is left, suggesting “not loading”', async () => {
+      const onReport = vi.fn();
+      const { user, advance } = setUp({ maxRetries: 0, onReport });
       await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
       advance(TIMEOUT_MS);
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Report a problem' }));
-      expect(onReportProblem).toHaveBeenCalledOnce();
+      expect(onReport).toHaveBeenCalledExactlyOnceWith('NOT_LOADING');
+    });
+
+    it('offers Retry and reporting together on a timeout while retries are left', async () => {
+      const onReport = vi.fn();
+      const { user, advance } = setUp({ onReport });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      advance(TIMEOUT_MS);
+      const alert = screen.getByRole('alert');
+      expect([...alert.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+        'Retry',
+        'Report a problem',
+      ]);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry' }));
+    });
+
+    it('shows no report button on a timeout or an error when the page passes no `onReport`', async () => {
+      const { user, frames, advance } = setUp({ maxRetries: 0 });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      advance(TIMEOUT_MS);
+      expect(screen.getByRole('alert').textContent).toContain('taking too long');
+      expect(screen.queryByRole('button', { name: 'Report a problem' })).toBeNull();
+      expect(screen.getByRole('alert').querySelectorAll('button')).toHaveLength(0);
+      expect(frames()).toHaveLength(0);
     });
 
     it('shows the error screen when the game stops with a fatal error', async () => {
@@ -355,6 +378,20 @@ describe('GamePlayer', () => {
       expect(screen.getByRole('alert').textContent).toContain('The game could not be loaded.');
       expect(screen.getByRole('alert').textContent).toContain('Try again in a moment.');
       expect(errors).toEqual(['game-error loading']);
+      expect(screen.queryByRole('button', { name: 'Report a problem' })).toBeNull();
+    });
+
+    it('offers reporting on the error screen, suggesting “not loading”', async () => {
+      const onReport = vi.fn();
+      const { user, frames } = setUp({ onReport });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+      const frame = onlyFrame(frames());
+      const sessionId = handshakeThrough(frame);
+      act(() => {
+        postFromGame(frame, createMessage('fatal_error', { message: 'crash' }, { sessionId }));
+      });
+      await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+      expect(onReport).toHaveBeenCalledExactlyOnceWith('NOT_LOADING');
     });
   });
 
@@ -434,6 +471,13 @@ describe('GamePlayer', () => {
       setUp({ adapters: [], onProblem });
       expect(screen.queryByRole('button', { name: 'Play Car Racing' })).toBeNull();
       expect(onProblem).toHaveBeenCalledWith('no-adapter');
+    });
+
+    it('offers reporting for a game set up wrongly when the page passes `onReport`', async () => {
+      const onReport = vi.fn();
+      const { user } = setUp({ adapters: [], onReport });
+      await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+      expect(onReport).toHaveBeenCalledExactlyOnceWith('NOT_LOADING');
     });
 
     it('shows the error screen without Play and reports the problem code', () => {

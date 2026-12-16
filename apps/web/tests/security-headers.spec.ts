@@ -103,6 +103,49 @@ test('the shell and the gallery run with no CSP violation: theme script, toggle 
   expect(await violations()).toEqual([]);
 });
 
+/** Where browsers send upload parts: the website's own rule (lib/config.ts). */
+function storageUploadOrigin(): string {
+  // eslint-disable-next-line no-restricted-properties -- test support reads the .env the config loaded
+  const { STORAGE_UPLOAD_ORIGIN, STORAGE_PUBLIC_ENDPOINT, STORAGE_ENDPOINT } = process.env;
+  const address = [STORAGE_UPLOAD_ORIGIN, STORAGE_PUBLIC_ENDPOINT, STORAGE_ENDPOINT].find(
+    (value) => value !== undefined && value !== '',
+  );
+  if (address === undefined) {
+    throw new Error('Set STORAGE_UPLOAD_ORIGIN or STORAGE_ENDPOINT in .env for the tests.');
+  }
+  return new URL(address).origin;
+}
+
+test('the pages with a protected form or an upload add exactly their own sources (decision 0028)', async ({
+  request,
+}) => {
+  const botCheck = 'https://challenges.cloudflare.com';
+  const upload = storageUploadOrigin();
+  const directive = (policy: string, name: string): string[] =>
+    policy
+      .split('; ')
+      .find((each) => each.startsWith(`${name} `))
+      ?.split(' ')
+      .slice(1) ?? [];
+  const expected: [string, { botCheck: boolean; upload: boolean }][] = [
+    ['/submit-game', { botCheck: true, upload: true }],
+    ['/submit-game/status', { botCheck: false, upload: true }],
+    ['/submit-game/verify', { botCheck: true, upload: false }],
+    ['/contact-us', { botCheck: true, upload: false }],
+    ['/register', { botCheck: true, upload: false }],
+    ['/games/any-game', { botCheck: true, upload: false }],
+    ['/', { botCheck: false, upload: false }],
+    ['/games', { botCheck: false, upload: false }],
+    ['/login', { botCheck: false, upload: false }],
+  ];
+  for (const [path, sources] of expected) {
+    const policy = (await request.get(path)).headers()[CSP_HEADER] ?? '';
+    expect(directive(policy, 'script-src').includes(botCheck), path).toBe(sources.botCheck);
+    expect(directive(policy, 'frame-src').includes(botCheck), path).toBe(sources.botCheck);
+    expect(directive(policy, 'connect-src').includes(upload), path).toBe(sources.upload);
+  }
+});
+
 test('another site cannot frame ours', async ({ page, baseURL }) => {
   const framer = 'http://framer.test/';
   await page.route(framer, (route) =>

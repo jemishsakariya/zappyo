@@ -11,7 +11,7 @@ import {
   UploadFailedError,
   UploadPausedError,
   type UploadProgress,
-} from '@/services/upload-client';
+} from '@zappyo/upload-client';
 
 import type { BuildSendOptions, ChosenBuild } from './game-build-upload.api';
 import { GameBuildUpload, RECONNECT_EVERY_MS } from './game-build-upload';

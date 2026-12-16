@@ -105,6 +105,42 @@ describe('buildContentSecurityPolicy', () => {
   });
 });
 
+describe('buildContentSecurityPolicy with page sources (decision 0028 section 8)', () => {
+  const PAGE = {
+    scriptSources: ['https://challenges.cloudflare.com'],
+    frameSources: ['https://challenges.cloudflare.com'],
+    connectSources: ['https://upload.zappyo.games'],
+  };
+
+  it('adds a page’s own sources after the ad sources', () => {
+    const policy = directives(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        adSources: adCspSources({ providers: ['adsense_display'], consentTool: 'NONE' }),
+        pageSources: PAGE,
+      }),
+    );
+    expect(policy.get('script-src')?.at(-1)).toBe('https://challenges.cloudflare.com');
+    expect(policy.get('script-src')).toContain('https://pagead2.googlesyndication.com');
+    expect(policy.get('frame-src')?.at(-1)).toBe('https://challenges.cloudflare.com');
+    expect(policy.get('connect-src')?.at(-1)).toBe('https://upload.zappyo.games');
+  });
+
+  it('replaces the empty frame list instead of keeping ’none’', () => {
+    const policy = directives(buildContentSecurityPolicy({ ...OPTIONS, pageSources: PAGE }));
+    expect(policy.get('frame-src')).toEqual(['https://challenges.cloudflare.com']);
+  });
+
+  it('adds nothing without page sources', () => {
+    expect(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        pageSources: { scriptSources: [], frameSources: [], connectSources: [] },
+      }),
+    ).toBe(buildContentSecurityPolicy(OPTIONS));
+  });
+});
+
 describe('createNonce', () => {
   it('returns 128 random bits in base64, different every time', () => {
     const first = createNonce();

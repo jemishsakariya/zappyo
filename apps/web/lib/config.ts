@@ -7,6 +7,15 @@ import 'server-only';
 
 import { z } from 'zod';
 
+const HttpUrl = z.url({ protocol: /^https?$/ });
+const OptionalHttpUrl = z.union([z.literal(''), HttpUrl]).optional();
+
+/**
+ * Cloudflare's published always-pass site key (decision 0029): its widget answers the dummy token the API
+ * accepts in `BOT_CHECK_MODE=test`. Production sets its own key.
+ */
+export const BOT_CHECK_TEST_SITE_KEY = '1x00000000000000000000AA';
+
 const BooleanText = z
   .enum(['true', 'false'])
   .default('false')
@@ -45,6 +54,19 @@ const EnvironmentSchema = z.object({
     .string()
     .regex(/^[a-z0-9.-]+(:\d{1,5})?$/, 'must be a lowercase host name, with an optional port'),
   GAME_DOMAIN_PROTOCOL: z.enum(['http', 'https']),
+  /**
+   * Where browsers send upload parts (decision 0028 section 8): its origin is allowed in `connect-src` on
+   * the developer pages. Empty or unset: `STORAGE_PUBLIC_ENDPOINT`, else `STORAGE_ENDPOINT`, the same rule
+   * as the admin panel, so one value serves both.
+   */
+  STORAGE_UPLOAD_ORIGIN: OptionalHttpUrl,
+  STORAGE_PUBLIC_ENDPOINT: OptionalHttpUrl,
+  STORAGE_ENDPOINT: OptionalHttpUrl,
+  /** The public bot-check (Turnstile) site key for the widget on public forms (decision 0029). */
+  BOT_CHECK_SITE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/, 'must be a Turnstile site key')
+    .default(BOT_CHECK_TEST_SITE_KEY),
 });
 
 export interface WebConfig {
@@ -65,6 +87,10 @@ export interface WebConfig {
   readonly gameDomainProtocol: 'http' | 'https';
   /** The CSP `frame-src` source that matches every game host, e.g. `https://*.play.zappyo.games`. */
   readonly gameFrameSource: string;
+  /** Scheme, host and port browsers send upload parts to, e.g. `https://upload.zappyo.games`. */
+  readonly storageUploadOrigin: string;
+  /** The bot-check widget's public site key. */
+  readonly botCheckSiteKey: string;
 }
 
 export class WebConfigError extends Error {
@@ -85,6 +111,16 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     );
   }
   const env = result.data;
+  const uploadAddress = [
+    env.STORAGE_UPLOAD_ORIGIN,
+    env.STORAGE_PUBLIC_ENDPOINT,
+    env.STORAGE_ENDPOINT,
+  ].find((value) => value !== undefined && value !== '');
+  if (uploadAddress === undefined) {
+    throw new WebConfigError([
+      '- STORAGE_UPLOAD_ORIGIN: required (or STORAGE_PUBLIC_ENDPOINT or STORAGE_ENDPOINT)',
+    ]);
+  }
   return {
     environment: env.NODE_ENV,
     webOrigin: env.WEB_ORIGIN.replace(/\/$/, ''),
@@ -98,6 +134,8 @@ export function parseWebConfig(environment: Record<string, string | undefined>):
     gameDomain: env.GAME_DOMAIN,
     gameDomainProtocol: env.GAME_DOMAIN_PROTOCOL,
     gameFrameSource: `${env.GAME_DOMAIN_PROTOCOL}://*.${env.GAME_DOMAIN}`,
+    storageUploadOrigin: new URL(uploadAddress).origin,
+    botCheckSiteKey: env.BOT_CHECK_SITE_KEY,
   };
 }
 

@@ -21,6 +21,7 @@ import {
   staysOpenDuringMaintenance,
   type MaintenanceState,
 } from '@/lib/maintenance';
+import { pageCspSources } from '@/lib/page-csp-sources';
 import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
@@ -73,6 +74,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     frameSources: [webConfig.gameFrameSource, ...externalSources],
     // The hosts of the ad providers and consent tool the admins switched on, and no other (P5-FE-13).
     adSources: adCspSources(adSources),
+    // The bot-check widget and the upload host, only on the pages that use them (decision 0028 section 8).
+    pageSources: pageCspSources(request.nextUrl.pathname, {
+      storageUploadOrigin: webConfig.storageUploadOrigin,
+    }),
     reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
   });
 

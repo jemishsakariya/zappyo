@@ -34,10 +34,23 @@ import type { PlayableGame } from '../types.js';
 import type { PlayerSnapshot } from './player-machine.js';
 import type { GamePlayerHandle } from './use-game-player.js';
 
+/**
+ * The report reason a player screen suggests: the game did not load. The same key as the game report's
+ * reason (`game_reports.reason`), so the report dialog can pre-select it (P6-FE-08).
+ */
+export const NOT_LOADING_REPORT_REASON = 'NOT_LOADING';
+
+/** A reason the player suggests when the visitor reports a problem from one of its screens. */
+export type PlayerReportReason = typeof NOT_LOADING_REPORT_REASON;
+
 export interface GamePlayerStageProps {
   readonly player: GamePlayerHandle;
-  /** Shown as "Report a problem" on the timeout and error screens when given. */
-  readonly onReportProblem?: (() => void) | undefined;
+  /**
+   * Shown as "Report a problem" on the screens of a game that did not load (timeout, error, a game set
+   * up wrongly) when given; called with the reason to pre-select (decision 0028 section 8). The website
+   * passes it; the admin preview does not, and shows no such button.
+   */
+  readonly onReport?: ((reason: PlayerReportReason) => void) | undefined;
   readonly className?: string | undefined;
   /**
    * Drawn over the game and the state screens, inside the stage (an ad break); nothing when not given. Mark
@@ -187,16 +200,22 @@ function LoadingScreen({ player }: { player: GamePlayerHandle }): JSX.Element {
 /** The screen over the stage for every state but `playing`. */
 function StateScreen({
   player,
-  onReportProblem,
+  onReport,
 }: {
   player: GamePlayerHandle;
-  onReportProblem: (() => void) | undefined;
+  onReport: ((reason: PlayerReportReason) => void) | undefined;
 }): JSX.Element | null {
   const { game, view } = player;
   const { snapshot } = view;
   const reportButton =
-    onReportProblem === undefined ? null : (
-      <Button variant="soft" size="action" onClick={onReportProblem}>
+    onReport === undefined ? null : (
+      <Button
+        variant="soft"
+        size="action"
+        onClick={() => {
+          onReport(NOT_LOADING_REPORT_REASON);
+        }}
+      >
         Report a problem
       </Button>
     );
@@ -262,7 +281,7 @@ function StateScreen({
 
 export function GamePlayerStage({
   player,
-  onReportProblem,
+  onReport,
   className,
   overlay = null,
 }: GamePlayerStageProps): JSX.Element {
@@ -328,7 +347,7 @@ export function GamePlayerStage({
             className="absolute inset-0 size-full border-0"
           />
         ) : null}
-        <StateScreen player={player} onReportProblem={onReportProblem} />
+        <StateScreen player={player} onReport={onReport} />
         {overlay}
         {fullscreen.needsRotation ? (
           <StageColumn game={game} copy={rotateCopyFor(game)} role="status" />

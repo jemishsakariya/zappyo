@@ -1,3 +1,11 @@
+import {
+  ConnectionLostError,
+  PartUploadError,
+  UploadFailedError,
+  UploadPausedError,
+  type PartSender,
+  type UploadProgress,
+} from '@zappyo/upload-client';
 import type { SignedUploadUrl, UploadSession, UploadSessionDetail } from '@zappyo/validation';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -9,14 +17,6 @@ import {
   uploadFolder,
   type FolderFile,
 } from './folder-upload-client';
-import {
-  ConnectionLostError,
-  PartUploadError,
-  UploadFailedError,
-  UploadPausedError,
-  type PartSender,
-  type UploadProgress,
-} from './upload-client';
 
 const SESSION_ID = '0190f0f0-0000-7000-8000-000000000011';
 const GAME_ID = '0190f0f0-0000-7000-8000-000000000012';

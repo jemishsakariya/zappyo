@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/services/api-error';
 import { createQueryClient } from '@/services/query-client';
-import { UploadFailedError, type UploadProgress } from '@/services/upload-client';
+import { UploadFailedError, type UploadProgress } from '@zappyo/upload-client';
 
 import type * as ImageUploadApi from './image-upload.api';
 import { StillProcessingError } from './image-upload.api';
