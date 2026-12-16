@@ -9,6 +9,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 import CollectionPage, { generateMetadata } from './page';
 
 vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
+vi.mock('@/lib/request-nonce', () => ({ requestNonce: () => Promise.resolve('test-nonce') }));
 vi.mock('@/services/collections.service', () => ({ getCollectionPage: vi.fn() }));
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({
@@ -76,6 +77,18 @@ describe('the collection page', () => {
       '/collection/staff-picks?page=2',
     );
     expect(screen.getByRole('heading', { level: 2, name: 'About this collection' })).toBeDefined();
+  });
+
+  it('describes its breadcrumb as structured data', async () => {
+    vi.mocked(getCollectionPage).mockResolvedValue(collection(''));
+    const { container } = render(
+      await CollectionPage({ params, searchParams: Promise.resolve({}) }),
+    );
+    const script = container.querySelector('script[type="application/ld+json"]');
+    expect(script?.textContent).toContain('"@type":"BreadcrumbList"');
+    expect(script?.textContent).toContain(
+      '"name":"Staff Picks","item":"https://zappyo.test/collection/staff-picks"',
+    );
   });
 
   it('leaves the description panel out when there is none', async () => {

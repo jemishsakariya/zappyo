@@ -203,7 +203,7 @@ to build next. Code and `kyp` must always tell the same story.
 > prototype, fixed the phone player's start screen and the trending chips' tap areas, and moved the rest to
 > Phase 4 plans or recorded it as an accepted difference (P3-PL-05). Not done by design: the menus stay a
 > fixed default until admins manage them in Phase 4 (P4-FE-11), and the 404 page's popular games come in
-> P4-FE-12. Not checked: a test on a real phone (only emulated phones in Playwright). Known gap: every page
+> P4-FE-12 (both since built). Not checked: a test on a real phone (only emulated phones in Playwright). Known gap: every page
 > loads 279 KiB of JavaScript against the 110 kB budget, handed to P8-FE-02 (frontend/performance.md section 11).
 >
 > **Phase 4 — SEO and CMS is in progress** (started 2026-12-16 at the owner's request,
@@ -219,7 +219,8 @@ to build next. Code and `kyp` must always tell the same story.
 > addresses (P4-FE-06); rich text with heading anchors and scrolling tables (P4-FE-07); CMS pages at `/{slug}`
 > and their preview (P4-FE-08); the blog list, category and post pages and the post preview (P4-FE-09); the `/faq` page and the game and category FAQ blocks (P4-FE-10); the header, sidebar, footer and social menus drawn from the admin panel's menus, with
 > no coded default (P4-FE-11); the maintenance page, which the proxy answers with (`503`, `Retry-After`) within
-> 30 seconds of the switch (P4-FE-13). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
+> 30 seconds of the switch (P4-FE-13); `BreadcrumbList` on every page with a breadcrumb, popular games on the
+> 404 page, and a site crawl that finds no broken link and reaches every game (P4-FE-12). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
 > and navigation menus (P4-AD-01 to P4-AD-16).
 
 ---

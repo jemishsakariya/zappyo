@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import type { StaticSeoRouteKey } from '@zappyo/validation';
+import type { PublicSeo, StaticSeoRouteKey } from '@zappyo/validation';
 
 import { loadSiteSeo, type LoadedSiteSeo } from './load-site-seo';
 import { buildPageMetadata, type PageFallback, type PageMetadataInput } from './page-metadata';
@@ -60,4 +60,9 @@ export function unindexedPageMetadata(page: {
     robots: { index: false, follow: page.follow },
     canonical: page.path !== null,
   }));
+}
+
+/** A fixed page's final SEO values from the SEO settings, or `null` when the admins set none. */
+export async function staticRouteSeo(key: StaticSeoRouteKey): Promise<PublicSeo | null> {
+  return (await loadSiteSeo()).staticRoutes[key] ?? null;
 }

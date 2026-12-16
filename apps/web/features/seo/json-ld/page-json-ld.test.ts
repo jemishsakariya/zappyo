@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { publicGame } from '@/test/fixtures/public-game';
 
 import { blogPostingJsonLd } from './blog-posting-json-ld';
-import { breadcrumbJsonLd } from './breadcrumb-json-ld';
+import { breadcrumbJsonLd, pageBreadcrumbJsonLd } from './breadcrumb-json-ld';
 import { faqPageJsonLd } from './faq-page-json-ld';
 import { videoGameJsonLd } from './video-game-json-ld';
 
@@ -56,6 +56,47 @@ describe('breadcrumbJsonLd', () => {
       { '@type': 'ListItem', position: 2, name: 'Lists' },
       { '@type': 'ListItem', position: 3, name: 'New', item: `${ORIGIN}/new-games` },
     ]);
+  });
+});
+
+describe('pageBreadcrumbJsonLd', () => {
+  const items = [{ label: 'Home', href: '/' }, { label: 'Cars' }];
+
+  it('points the last item at the page’s own address, keeping ?page= past page 1', () => {
+    const list = pageBreadcrumbJsonLd({
+      items,
+      origin: ORIGIN,
+      path: '/tag/cars',
+      seo: null,
+      page: 2,
+    });
+    expect(list?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: 'Cars', item: `${ORIGIN}/tag/cars?page=2` },
+    ]);
+  });
+
+  it('uses the admin’s canonical path, and is left out when the page turns it off', () => {
+    const list = pageBreadcrumbJsonLd({
+      items,
+      origin: ORIGIN,
+      path: '/tag/cars',
+      seo: seoWithout(),
+    });
+    expect(list?.itemListElement).toContainEqual({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Cars',
+      item: `${ORIGIN}/games/car-racing`,
+    });
+    expect(
+      pageBreadcrumbJsonLd({
+        items,
+        origin: ORIGIN,
+        path: '/tag/cars',
+        seo: seoWithout('BreadcrumbList'),
+      }),
+    ).toBeNull();
   });
 });
 

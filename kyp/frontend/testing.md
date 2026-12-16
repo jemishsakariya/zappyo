@@ -87,7 +87,10 @@ header, so they run in "Accounts Chromium" once the others are done (on each pul
 one after another; each opens registration at its start and closes it again at its end.
 Tests that change what every page shows (the menus, P4-FE-11; maintenance mode, P4-FE-13) live in
 `tests/site-wide/` and run in "Site-wide Chromium", after the account tests, one file at a time (locally
-`--project="Site-wide Chromium" --no-deps`). Each puts back what it changed in `afterAll`.
+`--project="Site-wide Chromium" --no-deps`). Each puts back what it changed in `afterAll`. The site crawl
+(`tests/site-wide/crawl.spec.ts`, P4-FE-12) runs there too, so no other test adds or deletes data while it
+reads: from `/` and every sitemap page it checks for broken links, unreachable games, a missing `h1`, title
+or description, and breadcrumbs that differ from their `BreadcrumbList`.
 
 ### Test data
 

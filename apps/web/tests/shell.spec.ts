@@ -8,7 +8,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { dataOf, PublicNavigationSchema, type PublicNavigation } from '@zappyo/validation';
 
 import { readSiteName } from './support/backend-state';
-import { hideSidebarCategories } from './support/screenshots';
+import { hideNotFoundGames, hideSidebarCategories } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;
 
@@ -195,6 +195,7 @@ for (const theme of THEMES) {
   test(`the shell looks as approved in the ${theme} theme`, async ({ page }) => {
     await openHome(page, theme, '/this-page-does-not-exist');
     await hideSidebarCategories(page);
+    await hideNotFoundGames(page);
     await expect(page).toHaveScreenshot(`shell-${theme}.png`);
   });
 }

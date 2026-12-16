@@ -13,7 +13,14 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { pageMetadata, redirectOrNotFound, siteTitle } from '@/features/seo';
+import {
+  JsonLd,
+  pageBreadcrumbJsonLd,
+  pageMetadata,
+  redirectOrNotFound,
+  siteTitle,
+  structuredDataContext,
+} from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { getCollectionPage } from '@/services/collections.service';
 
@@ -58,43 +65,61 @@ export default async function CollectionPage({
 }: CollectionPageProps): Promise<JSX.Element> {
   const { slug } = await params;
   const currentPage = parsePage((await searchParams).page);
-  const answer = await getCollectionPage(slug, currentPage);
+  const [answer, { origin, nonce }] = await Promise.all([
+    getCollectionPage(slug, currentPage),
+    structuredDataContext(),
+  ]);
   if (answer === null) {
     return redirectOrNotFound(routes.collection(slug));
   }
   const collection = answer.data;
+  const breadcrumb = [{ label: 'Home', href: routes.home() }, { label: collection.title }];
 
   return (
-    <ListPage
-      adSlot={<AdSlot placement="category_infeed" />}
-      markerFor={favoriteMarkerFor}
-      breadcrumb={[{ label: 'Home', href: routes.home() }, { label: collection.title }]}
-      title={collection.title}
-      description={collectionTagline(collection.gamesCount)}
-      hue={COLLECTION_HUE}
-      games={collection.games}
-      pagination={{
-        currentPage,
-        totalPages: answer.meta.totalPages,
-        hrefForPage: (page) => routes.collection(slug, { page }),
-      }}
-      empty={{
-        title: 'This collection is empty for now',
-        description: 'Its games will be back soon. Browse the whole catalogue in the meantime.',
-      }}
-    >
-      {hasRichText(collection.descriptionHtml) ? (
-        <section aria-labelledby="collection-about">
-          <ContentPanel>
-            <div className="flex flex-col gap-3">
-              <h2 id="collection-about" className="text-title-intro">
-                About this collection
-              </h2>
-              <RichText html={collection.descriptionHtml} className="text-body text-mute" />
-            </div>
-          </ContentPanel>
-        </section>
-      ) : null}
-    </ListPage>
+    <>
+      <JsonLd
+        nodes={[
+          pageBreadcrumbJsonLd({
+            items: breadcrumb,
+            origin,
+            path: routes.collection(collection.slug),
+            seo: collection.seo,
+            page: currentPage,
+          }),
+        ]}
+        nonce={nonce}
+      />
+      <ListPage
+        adSlot={<AdSlot placement="category_infeed" />}
+        markerFor={favoriteMarkerFor}
+        breadcrumb={breadcrumb}
+        title={collection.title}
+        description={collectionTagline(collection.gamesCount)}
+        hue={COLLECTION_HUE}
+        games={collection.games}
+        pagination={{
+          currentPage,
+          totalPages: answer.meta.totalPages,
+          hrefForPage: (page) => routes.collection(slug, { page }),
+        }}
+        empty={{
+          title: 'This collection is empty for now',
+          description: 'Its games will be back soon. Browse the whole catalogue in the meantime.',
+        }}
+      >
+        {hasRichText(collection.descriptionHtml) ? (
+          <section aria-labelledby="collection-about">
+            <ContentPanel>
+              <div className="flex flex-col gap-3">
+                <h2 id="collection-about" className="text-title-intro">
+                  About this collection
+                </h2>
+                <RichText html={collection.descriptionHtml} className="text-body text-mute" />
+              </div>
+            </ContentPanel>
+          </section>
+        ) : null}
+      </ListPage>
+    </>
   );
 }

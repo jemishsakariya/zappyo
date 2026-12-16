@@ -11,7 +11,14 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { AdSlot } from '@/features/ads';
-import { siteTitle, staticRouteMetadata } from '@/features/seo';
+import {
+  JsonLd,
+  pageBreadcrumbJsonLd,
+  siteTitle,
+  staticRouteMetadata,
+  staticRouteSeo,
+  structuredDataContext,
+} from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 
@@ -62,37 +69,52 @@ export async function FixedListPage({
 }: FixedListPageProps): Promise<JSX.Element> {
   const definition = FIXED_LISTS[list];
   const query = parseListQuery(searchParams);
-  const games = await listGames({
-    sort: definition.sort ?? query.sort,
-    page: query.page,
-    pageSize: LIST_PAGE_SIZE,
-  });
+  const [games, seo, { origin, nonce }] = await Promise.all([
+    listGames({ sort: definition.sort ?? query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
+    staticRouteSeo(SEO_ROUTE_KEY[list]),
+    structuredDataContext(),
+  ]);
   const hasSortSwitch = definition.sort === null;
+  const breadcrumb = [{ label: 'Home', href: routes.home() }, { label: definition.title }];
 
   return (
-    <ListPage
-      adSlot={<AdSlot placement="category_infeed" />}
-      breadcrumb={[{ label: 'Home', href: routes.home() }, { label: definition.title }]}
-      title={definition.title}
-      description={definition.description}
-      hue={definition.hue}
-      sort={
-        hasSortSwitch
-          ? { current: query.sort, hrefForSort: (sort) => definition.href({ sort }) }
-          : undefined
-      }
-      games={games.data}
-      {...(markerFor === undefined ? {} : { markerFor })}
-      pagination={{
-        currentPage: query.page,
-        totalPages: games.meta.totalPages,
-        hrefForPage: (page) =>
-          definition.href(hasSortSwitch ? { sort: query.sort, page } : { page }),
-      }}
-      empty={{
-        title: 'No games yet',
-        description: 'New games arrive often. Come back soon.',
-      }}
-    />
+    <>
+      <JsonLd
+        nodes={[
+          pageBreadcrumbJsonLd({
+            items: breadcrumb,
+            origin,
+            path: definition.href({}),
+            seo,
+            page: query.page,
+          }),
+        ]}
+        nonce={nonce}
+      />
+      <ListPage
+        adSlot={<AdSlot placement="category_infeed" />}
+        breadcrumb={breadcrumb}
+        title={definition.title}
+        description={definition.description}
+        hue={definition.hue}
+        sort={
+          hasSortSwitch
+            ? { current: query.sort, hrefForSort: (sort) => definition.href({ sort }) }
+            : undefined
+        }
+        games={games.data}
+        {...(markerFor === undefined ? {} : { markerFor })}
+        pagination={{
+          currentPage: query.page,
+          totalPages: games.meta.totalPages,
+          hrefForPage: (page) =>
+            definition.href(hasSortSwitch ? { sort: query.sort, page } : { page }),
+        }}
+        empty={{
+          title: 'No games yet',
+          description: 'New games arrive often. Come back soon.',
+        }}
+      />
+    </>
   );
 }

@@ -17,6 +17,7 @@ export {
   pageMetadata,
   siteTitle,
   staticRouteMetadata,
+  staticRouteSeo,
   unindexedPageMetadata,
 } from './lib/route-metadata';
 export { redirectOrNotFound, stepForMissingPath, type MissingPathStep } from './lib/redirects';
@@ -47,7 +48,7 @@ export {
 } from './lib/site-metadata';
 export { buildWebManifest, THEME_COLOR } from './lib/web-manifest';
 export { blogPostingJsonLd } from './json-ld/blog-posting-json-ld';
-export { breadcrumbJsonLd } from './json-ld/breadcrumb-json-ld';
+export { breadcrumbJsonLd, pageBreadcrumbJsonLd } from './json-ld/breadcrumb-json-ld';
 export { faqAnswerText, faqPageJsonLd } from './json-ld/faq-page-json-ld';
 export { JsonLd, type JsonLdProps } from './json-ld/json-ld';
 export { serializeJsonLd } from './json-ld/serialize-json-ld';

@@ -11,6 +11,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 import TagPage, { generateMetadata } from './page';
 
 vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
+vi.mock('@/lib/request-nonce', () => ({ requestNonce: () => Promise.resolve('test-nonce') }));
 vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
 vi.mock('@/services/tags.service', () => ({ getTag: vi.fn() }));
 vi.mock('@/lib/config', () => ({ getConfig: () => ({ allowIndexing: true }) }));
@@ -52,6 +53,18 @@ describe('the tag page', () => {
       robots: { index: false, follow: true },
       alternates: { canonical: 'https://zappyo.test/tag/cars' },
     });
+  });
+
+  it('describes its breadcrumb as structured data, naming the tag without the “#”', async () => {
+    answers(CARS, 3);
+    const { container } = render(
+      await TagPage({ params, searchParams: Promise.resolve({ page: '2' }) }),
+    );
+    const script = container.querySelector('script[type="application/ld+json"]');
+    expect(script?.getAttribute('nonce')).toBe('test-nonce');
+    expect(script?.textContent).toContain(
+      '{"@type":"ListItem","position":2,"name":"Cars","item":"https://zappyo.test/tag/cars?page=2"}',
+    );
   });
 
   it('lists the tag’s games in the chosen sort with sort and page links', async () => {

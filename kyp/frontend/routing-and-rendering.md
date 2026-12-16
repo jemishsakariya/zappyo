@@ -84,9 +84,9 @@ pages), so a missed refresh heals itself.
 | `/games` | Static + refresh per page and sort | `games` | Paginated published games | Yes (page 1 and following pages; sort variants canonical to the default) | 3 |
 | `/games/{slug}` | Static + refresh. Player, votes and favorite are islands. | `game:{slug}` (24 hours); related games `game:{slug}` and `games`, popular games `games` (1 hour); `ads` from Phase 5 | Game details, playable data, related games, popular games | Yes, unless the game is set to noindex (kept for a day and refreshed by the API on every change since P3-PL-02; the Phase 2 minimal page kept it for one minute: [FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) | 2 (minimal), 3 (full) |
 | `/category/{slug}` | Static + refresh per page and sort | `category:{slug}`, `games`, `tags` | Category, its tags, paginated games (FAQs from Phase 4) | Yes, when the category is indexable | 3 |
-| `/tag/{slug}` | Static + refresh per page and sort | `tag:{slug}`, `games` | Tag, paginated games | Only when the tag is marked indexable | 3 |
-| `/collection/{slug}` | Static + refresh per page | `collection:{slug}`, `games` | Collection, its games in order | Yes | 3 |
-| `/new-games` | Static + refresh per page | `games` | Paginated games, newest first | Yes | 3 |
+| `/tag/{slug}` | Static + refresh per page and sort | `tag:{slug}`, `games` | Tag, paginated games; `BreadcrumbList` JSON-LD (the tag named without `#`) | Only when the tag is marked indexable | 3 |
+| `/collection/{slug}` | Static + refresh per page | `collection:{slug}`, `games` | Collection, its games in order; `BreadcrumbList` JSON-LD | Yes | 3 |
+| `/new-games` | Static + refresh per page | `games` | Paginated games, newest first; `BreadcrumbList` JSON-LD (all four fixed lists) | Yes | 3 |
 | `/popular-games` | Static + refresh per page | `games` | Paginated games by plays | Yes | 3 |
 | `/trending-games` | Static + refresh per page | `games` | Paginated games by trend score | Yes | 3 |
 | `/search?q=` | Dynamic | none | Search results | **No** (`noindex, follow`) | 3 |
@@ -117,7 +117,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 
 | URL | Mode | Cache tags | Data needed | Index | Phase |
 |---|---|---|---|---|---|
-| `/blog` | Static + refresh per page | `blog` | Paginated published posts | Yes | 4 |
+| `/blog` | Static + refresh per page | `blog` | Paginated published posts; `BreadcrumbList` JSON-LD | Yes | 4 |
 | `/blog/{slug}` | Static + refresh | `blog-post:{slug}`, `blog`, `seo` | Post, author, related posts, "On this page" from the API's table of contents; `BlogPosting` and `BreadcrumbList` JSON-LD. `/blog/category` and `/blog/page` are never posts (`isReservedBlogPostSlug`) | Yes, unless set to noindex | 4 |
 | `/blog/category/{slug}` | Static + refresh per page | `blog-category:{slug}`, `blog` | Blog category, paginated posts; `BreadcrumbList` JSON-LD | Yes, when it has posts (`noindex` while empty) | 4 |
 | `/faq` | Static + refresh | `faqs` | Global FAQ groups (`GET /v1/faqs?scope=GLOBAL`), `FAQPage` and `BreadcrumbList` JSON-LD; game and category FAQs come with the game and category answers | Yes | 4 |
@@ -186,7 +186,8 @@ toggle, login state) are small client islands.
 | An error in the root layout | `global-error.tsx`: a minimal page with its own `<html>`, styles and fonts, the dark theme, and no data |
 
 The 404 page keeps the shell, says the page was not found in plain words, and offers a search box and a link
-home (links to popular games come with the internal-links work of P4-FE-12). It is `noindex`. Outside production every page is
+home, then links to the six most popular games with "See all" to `/popular-games` (P4-FE-12; the section is
+left out when the games cannot be read). It is `noindex`. Outside production every page is
 `noindex, nofollow`: a page that sets its own robots rule builds it with `robotsFor` (`lib/robots.ts`), so
 it cannot undo that.
 

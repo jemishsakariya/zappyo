@@ -7,6 +7,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 import { FixedListPage, fixedListMetadata } from './fixed-list-page';
 
 vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
+vi.mock('@/lib/request-nonce', () => ({ requestNonce: () => Promise.resolve('test-nonce') }));
 vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
 vi.mock('@/lib/config', () => ({ getConfig: () => ({ allowIndexing: true }) }));
 vi.mock('next/navigation', () => ({
@@ -23,6 +24,16 @@ function answer(totalPages: number): void {
 }
 
 describe('FixedListPage', () => {
+  it('describes its breadcrumb as structured data', async () => {
+    answer(1);
+    const { container } = render(await FixedListPage({ list: 'new', searchParams: {} }));
+    const script = container.querySelector('script[type="application/ld+json"]');
+    expect(script?.getAttribute('nonce')).toBe('test-nonce');
+    expect(script?.textContent).toContain(
+      '"name":"New Games","item":"https://zappyo.test/new-games"',
+    );
+  });
+
   it('asks /trending-games for the trending order, without a sort switch', async () => {
     answer(2);
     render(await FixedListPage({ list: 'trending', searchParams: { sort: 'new' } }));

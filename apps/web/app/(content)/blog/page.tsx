@@ -3,7 +3,14 @@ import type { JSX } from 'react';
 
 import { BlogListPage } from '@/features/blog';
 import { parsePage, type SearchParams } from '@/features/catalog';
-import { siteTitle, staticRouteMetadata } from '@/features/seo';
+import {
+  JsonLd,
+  pageBreadcrumbJsonLd,
+  siteTitle,
+  staticRouteMetadata,
+  staticRouteSeo,
+  structuredDataContext,
+} from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { listBlogCategories, listBlogPosts } from '@/services/blog.service';
 
@@ -29,20 +36,34 @@ export async function generateMetadata({ searchParams }: BlogPageProps): Promise
 /** `/blog` (P4-FE-09): published posts, newest first, twelve to a page, with the category links. */
 export default async function BlogPage({ searchParams }: BlogPageProps): Promise<JSX.Element> {
   const page = parsePage((await searchParams).page);
-  const [posts, categories] = await Promise.all([listBlogPosts({ page }), listBlogCategories()]);
+  const [posts, categories, seo, { origin, nonce }] = await Promise.all([
+    listBlogPosts({ page }),
+    listBlogCategories(),
+    staticRouteSeo('blog'),
+    structuredDataContext(),
+  ]);
+  const breadcrumb = [{ label: 'Home', href: routes.home() }, { label: BLOG_TITLE }];
   return (
-    <BlogListPage
-      breadcrumb={[{ label: 'Home', href: routes.home() }, { label: BLOG_TITLE }]}
-      title={BLOG_TITLE}
-      description={BLOG_DESCRIPTION}
-      categories={categories}
-      currentCategory={null}
-      posts={posts.data}
-      pagination={{
-        currentPage: page,
-        totalPages: posts.meta.totalPages,
-        hrefForPage: (target) => routes.blog({ page: target }),
-      }}
-    />
+    <>
+      <JsonLd
+        nodes={[
+          pageBreadcrumbJsonLd({ items: breadcrumb, origin, path: routes.blog(), seo, page }),
+        ]}
+        nonce={nonce}
+      />
+      <BlogListPage
+        breadcrumb={breadcrumb}
+        title={BLOG_TITLE}
+        description={BLOG_DESCRIPTION}
+        categories={categories}
+        currentCategory={null}
+        posts={posts.data}
+        pagination={{
+          currentPage: page,
+          totalPages: posts.meta.totalPages,
+          hrefForPage: (target) => routes.blog({ page: target }),
+        }}
+      />
+    </>
   );
 }

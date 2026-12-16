@@ -190,7 +190,7 @@ page**.
 | Page | Types | Fields |
 |---|---|---|
 | Every page | `Organization` (once, from settings), `WebSite` with a `SearchAction` pointing at `/search?q=` | Name, URL, logo (the uploaded icon, else `/icon-512.png`), social profiles (from the social menu, P4-FE-11) |
-| Every page with a breadcrumb | `BreadcrumbList` | The same items the visible breadcrumb shows |
+| Every page with a breadcrumb | `BreadcrumbList` | The same items the visible breadcrumb shows (`breadcrumbJsonLd`, or `pageBreadcrumbJsonLd` with the page's canonical address). The site crawl (`tests/site-wide/crawl.spec.ts`, P4-FE-12) checks every indexable page below home has both, of the same length |
 | Game | `VideoGame` (and `SoftwareApplication` fields where they apply) | `name`, `description`, `url`, `image`, `genre` (categories), `gamePlatform` ("Web browser"), `operatingSystem` ("Any"), `applicationCategory` ("GameApplication", the value search engines read), `author` or `publisher` (the developer), `datePublished`, `dateModified`, `offers` with price 0 (the game is free) |
 | Game with real ratings | Adds `aggregateRating` | Only when the rating is shown on the page **and** comes from real visitor votes **and** the number of votes passes a minimum set in settings. The API sends no rating below the minimum (BE-0022). The shown like share maps to `ratingValue` (percent), `bestRating` 100, `worstRating` 0, `ratingCount` likes + dislikes |
 | Blog post | `BlogPosting` (or `Article`) | Headline, image, author, dates, publisher |

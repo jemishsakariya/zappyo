@@ -12,7 +12,14 @@ import {
 } from '@/features/catalog';
 import { AdSlot } from '@/features/ads';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { pageMetadata, redirectOrNotFound, siteTitle } from '@/features/seo';
+import {
+  JsonLd,
+  pageBreadcrumbJsonLd,
+  pageMetadata,
+  redirectOrNotFound,
+  siteTitle,
+  structuredDataContext,
+} from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 import { getTag } from '@/services/tags.service';
@@ -58,32 +65,46 @@ export default async function TagPage({
     return redirectOrNotFound(routes.tag(slug));
   }
   const query = parseListQuery(await searchParams);
-  const games = await listGames({
-    tag: slug,
-    sort: query.sort,
-    page: query.page,
-    pageSize: LIST_PAGE_SIZE,
-  });
+  const [games, { origin, nonce }] = await Promise.all([
+    listGames({ tag: slug, sort: query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
+    structuredDataContext(),
+  ]);
+  const home = { label: 'Home', href: routes.home() };
 
   return (
-    <ListPage
-      adSlot={<AdSlot placement="category_infeed" />}
-      markerFor={favoriteMarkerFor}
-      breadcrumb={[{ label: 'Home', href: routes.home() }, { label: `# ${tag.name}` }]}
-      title={tagTitle(tag.name)}
-      description={tagTagline(tag)}
-      hue={TAG_HUE}
-      sort={{ current: query.sort, hrefForSort: (sort) => routes.tag(slug, { sort }) }}
-      games={games.data}
-      pagination={{
-        currentPage: query.page,
-        totalPages: games.meta.totalPages,
-        hrefForPage: (page) => routes.tag(slug, { sort: query.sort, page }),
-      }}
-      empty={{
-        title: 'No games with this tag yet',
-        description: 'New games arrive often. Browse the whole catalogue in the meantime.',
-      }}
-    />
+    <>
+      <JsonLd
+        nodes={[
+          pageBreadcrumbJsonLd({
+            // The structured data names the tag without the "#" the page draws.
+            items: [home, { label: tag.name }],
+            origin,
+            path: routes.tag(tag.slug),
+            seo: tag.seo,
+            page: query.page,
+          }),
+        ]}
+        nonce={nonce}
+      />
+      <ListPage
+        adSlot={<AdSlot placement="category_infeed" />}
+        markerFor={favoriteMarkerFor}
+        breadcrumb={[home, { label: `# ${tag.name}` }]}
+        title={tagTitle(tag.name)}
+        description={tagTagline(tag)}
+        hue={TAG_HUE}
+        sort={{ current: query.sort, hrefForSort: (sort) => routes.tag(slug, { sort }) }}
+        games={games.data}
+        pagination={{
+          currentPage: query.page,
+          totalPages: games.meta.totalPages,
+          hrefForPage: (page) => routes.tag(slug, { sort: query.sort, page }),
+        }}
+        empty={{
+          title: 'No games with this tag yet',
+          description: 'New games arrive often. Browse the whole catalogue in the meantime.',
+        }}
+      />
+    </>
   );
 }

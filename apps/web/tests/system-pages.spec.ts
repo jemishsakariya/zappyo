@@ -1,10 +1,14 @@
 /**
- * P1-FE-12: the 404 page, the error page with "Try again", and noindex outside production.
+ * P1-FE-12: the 404 page, the error page with "Try again", and noindex outside production. P4-FE-12: the
+ * 404 page links to popular games.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { z } from 'zod';
 
 import { readSiteName } from './support/backend-state';
+
+const PopularGamesSchema = z.object({ data: z.array(z.object({ slug: z.string() })) });
 
 test('an unknown URL answers 404 with the branded page inside the shell', async ({ page }) => {
   const response = await page.goto('/this-page-does-not-exist');
@@ -22,6 +26,22 @@ test('an unknown URL answers 404 with the branded page inside the shell', async 
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+});
+
+test('the 404 page links to the most popular games', async ({ page, request }) => {
+  const popular = PopularGamesSchema.parse(
+    await (await request.get('/api/v1/games?sort=popular&pageSize=6')).json(),
+  );
+  test.skip(popular.data.length === 0, 'No published game to link to.');
+  await page.goto('/this-page-does-not-exist');
+
+  const section = page.getByRole('region', { name: 'Popular games' });
+  const firstGame = popular.data[0];
+  await expect(section.locator(`a[href="/games/${firstGame?.slug ?? ''}"]`).first()).toBeVisible();
+  await expect(section.getByRole('link', { name: 'See all' })).toHaveAttribute(
+    'href',
+    '/popular-games',
+  );
 });
 
 test.describe('a page that fails', () => {

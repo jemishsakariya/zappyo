@@ -7,6 +7,7 @@ import { blogCategory, blogPostListItem } from '@/test/fixtures/blog-post';
 import BlogPage, { generateMetadata } from './page';
 
 vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
+vi.mock('@/lib/request-nonce', () => ({ requestNonce: () => Promise.resolve('test-nonce') }));
 vi.mock('@/services/blog.service', () => ({ listBlogPosts: vi.fn(), listBlogCategories: vi.fn() }));
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({ allowIndexing: true, webOrigin: 'https://zappyo.test' }),
@@ -40,6 +41,15 @@ describe('the blog list route', () => {
     );
     expect(screen.getByRole('link', { name: /previous/i }).getAttribute('href')).toBe('/blog');
     expect(screen.getByRole('link', { name: /next/i }).getAttribute('href')).toBe('/blog?page=3');
+  });
+
+  it('describes its breadcrumb as structured data', async () => {
+    vi.mocked(listBlogPosts).mockResolvedValue(posts(1));
+    vi.mocked(listBlogCategories).mockResolvedValue([]);
+    const { container } = render(await BlogPage({ searchParams: searchParams() }));
+    const script = container.querySelector('script[type="application/ld+json"]');
+    expect(script?.getAttribute('nonce')).toBe('test-nonce');
+    expect(script?.textContent).toContain('"name":"Blog","item":"https://zappyo.test/blog"');
   });
 
   it('answers 404 for a page past the last', async () => {

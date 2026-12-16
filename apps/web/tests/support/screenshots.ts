@@ -15,6 +15,20 @@ export async function hideSidebarCategories(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Takes the 404 page's popular games out of the page: they follow the catalogue, and the shell screenshots
+ * use the 404 page because the rest of it never changes.
+ */
+export async function hideNotFoundGames(page: Page): Promise<void> {
+  await page.locator('section[aria-labelledby="not-found-popular"]').evaluateAll((sections) => {
+    for (const section of sections) {
+      if (section instanceof HTMLElement) {
+        section.style.display = 'none';
+      }
+    }
+  });
+}
+
 /** The sticky header stays at the top of the page, so it does not cover the content in a screenshot. */
 export async function unstickHeader(page: Page): Promise<void> {
   await page.getByRole('banner').evaluate((header) => {
