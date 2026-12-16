@@ -201,6 +201,35 @@ Google ad host fails it (`@web-tests/ad-fakes`). The e2e website now starts with
 .next/cache/fetch-cache`), as the website's own config does: Next.js keeps tag refreshes in the server's
 memory only. No short ads lifetime is needed: the worker refreshes the test website's `ads` tag after each
 admin save.
+Since P6-PL-04, scenario 16 (`16-a-developer-submits-a-game.spec.ts`: a developer fills in `/submit-game`
+on the test website, uploads our real HTML5 Canvas example, an icon and a screenshot straight to storage,
+opens the verification email's link read from the mail catcher, and the submission is scanned and joins the
+review queue, which the status page from the next email shows; a submission whose email is never confirmed
+is never scanned and is not in the reviewer's queue; an archive with the antivirus test file sent the same
+way is rejected by the scan, nothing of it is stored for the game hosts, no reviewer gets a preview address
+and the game-host proxy answers nothing for its key) and scenario 17
+(`17-admin-reviews-the-submission-and-converts-it.spec.ts`: a Submission Reviewer finds it in the queue,
+reads the scan's result, plays it in the private preview served by the real game-host proxy on the
+submission's own preview host, in a frame that cannot reach the panel and gets no panel cookie, adds a
+note and asks for changes; the developer sends a new build from the status page linked in the email; the
+reviewer approves and converts it, and the draft game's public resource and website page answer `404`; the
+developer receives the five emails in order; a rejected submission emails the reason, which the status
+page shows) are built, with `public-site/public-forms-reach-the-inboxes.spec.ts` (a message sent on
+`/contact-us` and a report sent from a game page's dialog appear in their admin inboxes).
+`tests/e2e/fixtures/submissions.ts` sends a game on the website and follows the emails
+(`fixtures/mail-catcher.ts`: `uniqueTestAddress`, `waitForEmails`, `caughtEmails`, `linkIn`); the bot
+check is faked with the website's `@web-tests/bot-check-fake`, so nothing reaches Cloudflare. These tests
+run in every browser project, and two things they share are taken in turns, through a PostgreSQL advisory
+lock (`takeTurn`) held on a connection of its own (released when it closes, even if the worker dies):
+**opening submissions** (the setting on and `developer-terms` published, which the home block and footer
+follow) is done only for the moment a test fills in the form and sends its files, and the stored setting
+and page are put back as the turn ends (nothing after the form needs submissions open); and **the limits
+per address** (every browser comes from 127.0.0.1: 3 new submissions a day, 30 upload calls, 5 contact
+messages, 10 reports an hour) are forgotten at the start of each turn, with no other test using those
+routes until it ends. No other test outside "Site-wide Chromium" reads the developer blocks, and the
+site-wide tests run after the browser projects, so none sees submissions open. The worker sends through
+SMTP to Mailpit (`SMTP_HOST` and `MAILPIT_URL` from `.env`), and the quarantine bucket's CORS rule allows
+uploads from the e2e website's origin (`STORAGE_UPLOAD_TEST_ORIGINS` gained `http://localhost:3102`).
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks
