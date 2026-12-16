@@ -68,7 +68,7 @@ games. The site looks and behaves like the owner's prototype, built on real data
     (anonymous votes need a stable voter id), P3-FE-03 (no invented play counts), P3-FE-09 (where the search
     box lives), P3-AD-03 (type names) and P3-AD-06 (the featured flag's permission), and on P3-PL-03 below.
 
-- [ ] **P3-PL-02 — Prove on-demand cache refresh end to end**
+- [x] **P3-PL-02 — Prove on-demand cache refresh end to end**
   - **Do:** Wire the path "admin changes something → API signals the website → the cached page refreshes".
     Protect the website's refresh endpoint with a shared secret. Cover publish, unpublish, edit, slug
     change, category change and homepage section change.
@@ -87,6 +87,20 @@ games. The site looks and behaves like the owner's prototype, built on real data
     has `WEB_INTERNAL_URL`. Once the end-to-end test passes, set the website's game-page lifetime
     (`GAME_LIFETIME_SECONDS` in `apps/web/services/games.service.ts`, 60 seconds since P2-FE-13) back to
     `CACHE_LIFETIME_SECONDS.item`, and drop `refreshGameOnWebsite` where the API's own refresh now covers it.
+  - **Built (2026-12-16):** the website keeps a game for a day again (`CACHE_LIFETIME_SECONDS.item` in
+    `apps/web/services/games.service.ts`); the API's refresh brings changes in. `refreshGameOnWebsite` is now
+    called only where a test publishes straight in the database (`publishRealBuild` with a database publish);
+    scenario 15 and every panel publish rely on the API. `tests/e2e/public-site/cache-refresh.spec.ts`: a game
+    and its category page are read once (so they are cached), then a title edit, a slug change (the new path
+    shows the game, the old one answers `404`), a category rename and hiding the game (the page answers `404`)
+    each reach the website on their own, read again until the change is there (up to 30 seconds, in practice
+    a few seconds); a refresh call with no secret or a wrong one is refused with `401`. Publish, unpublish and a
+    homepage section change are covered end to end by scenarios 7 and 11 and `public-site/` (P3-AD-09); the
+    signal itself by the API's `cache-refresh.integration.test.ts` and the worker's
+    `revalidate-web-cache.integration.test.ts` (P3-BE-07).
+  - **Tests (passed, 2026-12-16):** `public-site/cache-refresh.spec.ts` 2 passed on Desktop Chromium and on
+    Phone Chromium; `real-builds/game-page.spec.ts` 11 passed on Desktop Chromium (every real build, the Unity
+    brotli build published through the panel); `games.service.test.ts` 8 passed; e2e `tsc` and ESLint clean.
 
 - [ ] **P3-PL-03 — Performance baseline**
   - **Do:** Add Lighthouse CI for the homepage, a category page and a game page (before Play), on mobile
@@ -169,3 +183,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the logo is supplied, so branding is no longer blocked. |
 | 2026-12-14 | Reviewed against Phase 2 as built (P2-PL-07): notes on P3-PL-02 (the website's refresh endpoint and secret exist; only the sending side is missing) and P3-PL-04 (use the `tests/e2e/` harness). P3-PL-01 still runs at phase start. |
 | 2026-12-15 | **Reviewed at phase start (P3-PL-01).** Phase 3 started at the owner's request with Phase 2 waiting only for the owner's builds. No `Proposed` decisions. Plan changes in the four plans and a `CATEGORY` homepage section type in database-design.md (see the P3-PL-01 note). |
+| 2026-12-16 | P3-PL-02 done: an end-to-end test shows a title, slug, category and visibility change reaching the cached website on its own, and a refresh without the secret refused; the game page is kept for a day again. |

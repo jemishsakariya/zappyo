@@ -240,3 +240,6 @@ sequenceDiagram
   its time limit and never holds the search text; publishing, unpublishing, a category rename and a homepage
   section change show at once; a description edit keeps the cached reads; with Redis down every read still
   answers from the database. `cached-reads.test.ts` covers the tag-to-group rule.
+- End to end (P3-PL-02), `tests/e2e/public-site/cache-refresh.spec.ts` changes a game and a category in the
+  admin panel and sees the cached website pages follow on their own; scenarios 7 and 11 and the other
+  `public-site/` tests cover publish, unpublish, homepage sections, collections and settings.

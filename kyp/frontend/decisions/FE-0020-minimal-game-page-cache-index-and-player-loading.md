@@ -22,6 +22,9 @@ rules from the docs do not fit it yet:
 
 - **The website keeps a game for 60 seconds** (`GAME_LIFETIME_SECONDS` in `games.service.ts`), under
   `game:{slug}`, until P3-BE-07 refreshes the tag. Then it becomes `CACHE_LIFETIME_SECONDS.item`.
+  *Update (P3-PL-02, 2026-12-16):* done. The API refreshes the tag on every change (P3-BE-07), shown end to
+  end by `tests/e2e/public-site/cache-refresh.spec.ts`, so the game is kept for `CACHE_LIFETIME_SECONDS.item`
+  (a day) and `GAME_LIFETIME_SECONDS` is gone.
 - **The minimal page is `noindex, follow`.** The full page (Phase 3) is indexed.
 - **The player is its own JavaScript file**, loaded with `next/dynamic` and still rendered on the server,
   so the Play screen is in the HTML. Its file loads with the page, not on Play. Measured at this step

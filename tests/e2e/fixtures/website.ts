@@ -31,7 +31,10 @@ import {
 export const WEB_TEST_PORT = 3102;
 export const WEB_TEST_ORIGIN = `http://localhost:${String(WEB_TEST_PORT)}`;
 
-/** Tells the website to drop its copy of the game, as the API will after a publish (Phase 3). */
+/**
+ * Tells the website to drop its copy of the game, as the API does after a change made through it: only for
+ * a game changed straight in PostgreSQL.
+ */
 export async function refreshGameOnWebsite(slug: string): Promise<void> {
   const response = await fetch(`${WEB_TEST_ORIGIN}/internal/revalidate`, {
     method: 'POST',
@@ -78,7 +81,7 @@ async function csrfHeaders(page: Page): Promise<Record<string, string>> {
 /**
  * A published game playing a real build: made in a new category through the API, the build uploaded on its
  * Builds tab, processed by the real worker and made live, every device supported, the player settings
- * changed if asked, then published and refreshed on the website. By default it is published straight in
+ * changed if asked, then published (and the website refreshed). By default it is published straight in
  * PostgreSQL (scenario 7 covers the Publish button); with `publishWith: 'panel'` the rest of what
  * publishing needs is filled in after processing, so the worker's suggested settings are kept, and the
  * game is published from the Publication tab. The signed-in admin's page is left on the Builds tab, or on
@@ -129,9 +132,11 @@ export async function publishRealBuild(
     await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
     await expect(page.getByText('Game published')).toBeVisible();
   } else {
+    // Straight in PostgreSQL the API never hears of it, so the test refreshes the website itself; the
+    // Publication tab's Publish refreshes it through the API (P3-PL-02).
     await markPublished(game.id);
+    await refreshGameOnWebsite(game.slug);
   }
-  await refreshGameOnWebsite(game.slug);
   return { id: game.id, slug: game.slug, gameKey: game.gameKey, title, buildId };
 }
 

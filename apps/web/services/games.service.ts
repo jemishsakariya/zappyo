@@ -19,15 +19,9 @@ import { cachedRead, readItemBySlug } from './catalog-request';
 const PublicGameResponseSchema = dataOf(PublicGameSchema);
 
 /**
- * How long the website keeps a game, in seconds. Nothing refreshes `game:{slug}` until the API sends
- * refreshes (P3-BE-07), so a publish, an unpublish or a new build shows within a minute; then it becomes
- * `CACHE_LIFETIME_SECONDS.item`.
- */
-export const GAME_LIFETIME_SECONDS = 60;
-
-/**
  * One published game, with how to play it (`GET /v1/games/{slug}`), cached on the server under
- * `game:{slug}`. `null` for a slug that is not a slug and for any game the public may not see.
+ * `game:{slug}` for a day: the API refreshes the tag when the game changes (P3-BE-07, P3-PL-02). `null`
+ * for a slug that is not a slug and for any game the public may not see.
  */
 export async function getGame(slug: string): Promise<PublicGame | null> {
   if (!SLUG_PATTERN.test(slug)) {
@@ -36,7 +30,7 @@ export async function getGame(slug: string): Promise<PublicGame | null> {
   try {
     const response = await apiRequest(`/v1/games/${slug}`, {
       schema: PublicGameResponseSchema,
-      cache: { tags: [cacheTags.game(slug)], revalidateSeconds: GAME_LIFETIME_SECONDS },
+      cache: { tags: [cacheTags.game(slug)], revalidateSeconds: CACHE_LIFETIME_SECONDS.item },
     });
     return response.data;
   } catch (error) {

@@ -34,7 +34,7 @@ import {
   publicGameStatus,
   uploadGameImage,
 } from '../fixtures/publication';
-import { gameFrame, pressPlay, refreshGameOnWebsite, WEB_TEST_ORIGIN } from '../fixtures/website';
+import { gameFrame, pressPlay, WEB_TEST_ORIGIN } from '../fixtures/website';
 
 /** The site's domain, as the admin types it into the trusted list. */
 const GAME_DOMAIN = 'marketjs.com';
@@ -121,7 +121,6 @@ test('an external game is trusted, checked, published and loaded on the game pag
   await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
   await expect(page.getByText('Game published')).toBeVisible();
   expect(await publicGameStatus(game.slug)).toBe(200);
-  await refreshGameOnWebsite(game.slug);
 
   // 4. Played on the game page: our frame shows the site's page, which the CSP `frame-src` lets through.
   await page.goto(`${WEB_TEST_ORIGIN}/games/${game.slug}`);

@@ -28,6 +28,8 @@ mix of old and new files.
   engine and the build's `activated_at`. The website cache refresh is not sent yet: nothing in the API or
   worker calls the website's `/internal/revalidate` until P3-BE-07 adds the sender (the Phase 2 game page
   keeps a game for one minute, FE-0020).
+  *Update (P3-BE-07, P3-PL-02):* activation now refreshes the game's tag through the cache invalidator, and
+  the website keeps a game for a day.
 - **Rollback is the same action** with an older build id. There is no separate rollback mechanism.
 - Publishing a *game* (making its page public) is a separate action from activating a *build*.
 

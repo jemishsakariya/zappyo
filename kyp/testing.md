@@ -143,6 +143,11 @@ test made. The homepage and the settings are shared by the whole site and saving
 section, so `public-site/homepage-and-settings.spec.ts` runs its tests one after another on desktop
 Chromium only. The admin panel started by the config gets `WEB_ORIGIN` too, so "View on site" opens the test
 website.
+Since P3-PL-02, `public-site/cache-refresh.spec.ts` reads a game page and a category page first (so they are
+cached) and then shows a title edit, a slug change, a category rename and hiding the game reaching them on
+their own; it also checks that a refresh call without the secret is refused. The tests no longer refresh the
+website themselves, except `publishRealBuild` when it publishes straight in the database (no API call, so no
+refresh is sent).
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

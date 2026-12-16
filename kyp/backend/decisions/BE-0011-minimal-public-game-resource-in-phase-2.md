@@ -65,4 +65,6 @@ The player needs every field of `PlayableGame` (`packages/game-adapters/src/type
 - Until P3-BE-07 wires the website's cache refresh, the website learns of a publish, an unpublish or an
   activation only when its cached copy runs out: one minute, set by P2-FE-13
   ([FE-0020](../../frontend/decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)).
+  *Update (P3-PL-02):* the API now refreshes the website on every change, and the website keeps a game for
+  a day.
 - P3-BE-02 extends `PublicGameSchema` and keeps the mapper's denylist test.

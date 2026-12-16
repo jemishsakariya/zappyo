@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CACHE_LIFETIME_SECONDS } from '@/lib/cache-tags';
 
 import { ApiServerError } from './api-errors';
-import { GAME_LIFETIME_SECONDS, getGame, listGames, listRelatedGames } from './games.service';
+import { getGame, listGames, listRelatedGames } from './games.service';
 
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({ apiInternalUrl: 'http://api.internal:4000' }),
@@ -78,10 +78,9 @@ describe('getGame', () => {
       'http://api.internal:4000/v1/games/car-racing',
       expect.objectContaining({
         cache: 'force-cache',
-        next: { tags: ['game:car-racing'], revalidate: GAME_LIFETIME_SECONDS },
+        next: { tags: ['game:car-racing'], revalidate: CACHE_LIFETIME_SECONDS.item },
       }),
     );
-    expect(GAME_LIFETIME_SECONDS).toBe(60);
   });
 
   it('gives null for a game the public may not see', async () => {
