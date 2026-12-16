@@ -205,6 +205,10 @@ to build next. Code and `kyp` must always tell the same story.
 > fixed default until admins manage them in Phase 4 (P4-FE-11), and the 404 page's popular games come in
 > P4-FE-12. Not checked: a test on a real phone (only emulated phones in Playwright). Known gap: every page
 > loads 279 KiB of JavaScript against the 110 kB budget, handed to P8-FE-02 (frontend/performance.md section 11).
+>
+> **Phase 4 — SEO and CMS is in progress** (started 2026-12-16 at the owner's request,
+> [plan](./plans/phase-4-seo-cms.md)): its four plans were reviewed against the code (P4-PL-01), with the
+> open choices settled in [decision 0025](./decisions/0025-phase-4-seo-and-content-rules.md).
 
 ---
 
@@ -381,3 +385,4 @@ A record of what was decided and where it is written down.
 | 2026-12-15 | Use an open-source Unity sample for the Unity tests. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md), [plans/phase-2-game-management.md](./plans/phase-2-game-management.md) |
 | 2026-12-15 | Make re-packed Gzip and uncompressed Unity variants from the sample. | [decisions/0023](./decisions/0023-open-source-engine-samples-as-test-builds.md) |
 | 2026-12-15 | Start Phase 3 development. | The "Current state" line at the top, [plans/phase-3-public-experience.md](./plans/phase-3-public-experience.md) |
+| 2026-12-16 | Start Phase 4 development. | The "Current state" line at the top, [plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md) |

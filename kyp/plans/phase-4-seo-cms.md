@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 3 done |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -47,7 +47,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 
 ## Steps
 
-- [ ] **P4-PL-01 — Review this phase's plans**
+- [x] **P4-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 4 plans against the code from Phases 1–3 and correct them. Confirm the
     `Proposed` decisions this phase depends on. The rich-text sanitiser was chosen and built in Phase 2;
     this phase reuses it for pages, blog posts and FAQs.
@@ -55,6 +55,15 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Depends on:** Phase 3.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
+  - **Built (2026-12-16):** three read-only reviews (backend, website, admin panel) compared the plans with
+    the code of Phases 1–3; each finding was checked in the code before it was written down. No decision is
+    `Proposed`. The choices the plans left open are settled in
+    [decision 0025](../decisions/0025-phase-4-seo-and-content-rules.md): one `is_indexable` per item, SEO
+    fields saved through their own route by `seo.manage` or the item's editor, editors that open read-only
+    for partial rights, shared public paths and reserved slugs in `@zappyo/validation`, maintenance mode
+    keeping the new routes closed, one heading-anchor function, and no analytics identifier before Phase 7.
+    Each affected step has a "Plan change (P4-PL-01)" note: 13 backend, 14 website, 12 admin panel and 4
+    platform steps, plus a sidebar and routes section in the admin plan.
 
 - [ ] **P4-PL-02 — Shared rich-text safety test set**
   - **Do:** Build one set of hostile rich-text inputs (script tags, event-handler attributes, `javascript:`
@@ -65,6 +74,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Done when:** no input in the set can produce executable output on a public or admin page.
   - **Tests:** unit tests on the sanitiser; an end-to-end test that saves hostile content in admin and
     confirms nothing executes on the public page.
+  - **Plan change (P4-PL-01, 2026-12-16):** the sanitiser on save (`apps/api/src/common/html/sanitize.ts`) and the website's renderer (`apps/web/lib/sanitize-rich-text.ts`) already share one allow-list (`rich-text-rules.ts` in `@zappyo/validation`, AD-0010) and each has its own hostile tests. The shared set goes in `@zappyo/test-fixtures` (`tests/fixtures/src/`, beside the other content fixtures) as a list of inputs with what must not survive, and both test suites read it, plus the admin viewer's sanitiser. The end-to-end part saves the set through a CMS page and a game's content and checks the public pages.
 
 - [ ] **P4-PL-03 — Automated SEO checks**
   - **Do:** Add a test that crawls the seeded site and asserts, for each page type: one `<title>`, one meta
@@ -75,6 +85,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Depends on:** frontend metadata, JSON-LD and sitemap steps.
   - **Done when:** the check runs in CI and fails when a page loses its metadata.
   - **Tests:** this step is the test.
+  - **Plan change (P4-PL-01, 2026-12-16):** the website of the end-to-end harness (`tests/e2e/playwright.config.ts`) runs with `WEB_ALLOW_INDEXING` off today, so every page says `noindex`; start it with indexing on (the website's own tests keep it off), so the crawl sees the production rules. The crawl lives in `tests/e2e/public-site/` and reuses the crawl script of P4-FE-12.
 
 - [ ] **P4-PL-04 — End-to-end scenarios for content and SEO**
   - **Do:** Write Playwright scenario 18 (an admin writes, previews, schedules and publishes a blog post; it
@@ -85,6 +96,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Depends on:** all backend, frontend and admin steps of this phase.
   - **Done when:** the scenarios pass in CI.
   - **Tests:** the scenarios themselves.
+  - **Plan change (P4-PL-01, 2026-12-16):** scenarios go in `tests/e2e/scenarios/` (numbered files, as in Phases 2 and 3); the CMS page, revision and footer checks in `tests/e2e/public-site/`. `public-site/cache-refresh.spec.ts` expects an old game slug to answer `404`; it changes to the `301` with P4-BE-03 and P4-FE-06.
 
 - [ ] **P4-PL-05 — Phase review and kyp update**
   - **Do:** Create the starter policy pages from templates, each with a visible "needs legal review" marker
@@ -93,6 +105,7 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
   - **Depends on:** all other Phase 4 steps.
   - **Done when:** `kyp` matches the code; policy templates exist as drafts, not published.
   - **Tests:** none (documentation step).
+  - **Plan change (P4-PL-01, 2026-12-16):** the policy drafts are seeded by P4-BE-12 with slugs that match the footer; this step checks them and the "needs legal review" marker in the panel.
 
 ## Testing summary
 
@@ -133,3 +146,4 @@ blog, FAQs and all navigation from the admin panel, with drafts, scheduling and 
 | 2026-12-04 | Plan created. |
 | 2026-12-04 | Recorded the owner's answers of 2026-12-04: the team writes the policy pages; a professional legal review is the owner's call. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the team decided a professional legal review of the pages with legal weight is required before launch. |
+| 2026-12-16 | **Reviewed at phase start (P4-PL-01).** Phase 4 started at the owner's request with Phase 3 done. No `Proposed` decisions. Decision 0025 settles the open choices; plan changes on every step of the four plans. |

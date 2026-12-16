@@ -5,7 +5,8 @@ architecture, not a late add-on. This file turns the SEO section of the original
 
 > **Status:** target design. Built mainly in Phase 4
 > ([plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md)); the basics (server rendering, clean URLs,
-> semantic HTML) start in Phase 1.
+> semantic HTML) start in Phase 1. Checked against the Phase 3 code at P4-PL-01 (2026-12-16): title patterns,
+> robots defaults, the tag rule and the static sitemap corrected.
 
 **What SEO work can and cannot do:** it makes pages discoverable and indexable. It does not guarantee
 rankings. We never promise a ranking.
@@ -38,7 +39,7 @@ For each field, the first value that exists wins:
 
 | Field | Rule |
 |---|---|
-| `<title>` | Unique on every page. Built with the title template from settings (for example `{title} — Play Free Online | {siteName}`). Kept near 60 characters. |
+| `<title>` | Unique on every page. Built with the title template from settings (for example `{title} | {siteName}`). Kept near 60 characters. |
 | Meta description | Unique. The override, or the short description, cut cleanly near 155 characters. Never a list of keywords. |
 | Canonical | Always present, absolute, on the canonical host. See section 3. |
 | Robots | `index, follow` by default. `noindex` where section 6 says so. |
@@ -52,14 +53,18 @@ For each field, the first value that exists wins:
 
 | Page | Pattern |
 |---|---|
-| Home | `{siteName} — Free Online Games` |
-| Game | `{gameTitle} — Play Free Online | {siteName}` |
-| Category | `{categoryName} Games — Play Free Online | {siteName}` |
+| Home | `{siteName}: {tagline}` (as built in Phase 3) |
+| Game | `{gameTitle} | {siteName}` |
+| Category | `{categoryName} Games | {siteName}` |
 | Tag | `{tagName} Games | {siteName}` |
 | Collection | `{collectionTitle} | {siteName}` |
 | List pages | `New Games | {siteName}`, `Popular Games | {siteName}`, … |
-| Blog post | `{postTitle} | {siteName} Blog` |
+| Blog post | `{postTitle} | {siteName} Blog` (set as an absolute title, so the site template is not added twice) |
 | CMS page | `{pageTitle} | {siteName}` |
+
+These are the patterns built in Phase 3 (the root layout's template adds ` | {siteName}`); Phase 4 moves them
+into the `seo` settings group with the same defaults (P4-PL-01, decision
+[0025](../decisions/0025-phase-4-seo-and-content-rules.md)).
 
 Page 2 and later add ` — Page {n}` to the title and the description, so they are not duplicates of page 1.
 
@@ -100,8 +105,10 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 ### Sitemap
 
 - `/sitemap.xml` is a **sitemap index**. It lists child sitemaps.
-- Child sitemaps at `/sitemaps/{name}.xml`: `games-1`, `games-2`, … (at most 5,000 URLs each), `categories`,
+- Child sitemaps at `/sitemaps/{name}.xml`: `static` (home, `/games`, the new, popular and trending lists,
+  `/faq`, `/blog`, blog categories), `games-1`, `games-2`, … (at most 5,000 URLs each), `categories`,
   `tags`, `collections`, `pages`, `blog`.
+- In maintenance mode the sitemaps and `robots.txt` answer `503` (decision 0025).
 - A URL is in a sitemap only if it is **published and indexable**. `noindex` pages are never listed.
 - Each entry has `<loc>` and `<lastmod>` (the real last change time). We do not send `priority` or
   `changefreq`.
@@ -113,8 +120,9 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 ### robots.txt
 
 - Built from SEO settings by `app/robots.ts`.
-- Default rules: allow everything, then disallow `/search`, `/favorites`, `/recently-played`, `/login`,
-  `/register`, `/account`, `/internal/`, `/api/`.
+- Default rules: allow everything, then disallow `/favorites`, `/recently-played`, `/login`, `/register`,
+  `/account`, `/forgot-password`, `/reset-password`, `/verify-email`, `/internal/`, `/api/`. `/search` is not
+  disallowed: it is `noindex, follow`, and a crawler must be able to read that (P4-PL-01).
 - It links the sitemap index.
 - On any environment that is not production, it disallows everything, and every page is `noindex`.
 - The admin panel has its own host with `Disallow: /` and `noindex` on every page.
@@ -127,16 +135,19 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 | Published game | Yes by default; an admin can set `noindex` per game |
 | Draft, in review, scheduled, hidden, archived game | Not reachable at all (`404`) |
 | Category | Yes when it is visible, has at least one published game and is not set to `noindex` |
-| Tag | **No by default.** Yes only when an admin marks the tag as indexable (it should have a description and enough games) |
+| Tag | Yes when it is visible, set as indexable (the default, as built in Phase 2) and has at least the minimum number of published games from the SEO settings; otherwise `noindex` |
 | Collection | Yes when published |
 | Blog list, post, blog category | Yes when published |
 | CMS page | Yes by default; per-page `noindex` |
 | Search results | No (`noindex, follow`) |
-| Favorites, recently played, login, register, account | No |
+| Favorites, recently played, login, register, account, forgot and reset password, verify email | No |
 | Empty list pages (a category with zero games) | No (`noindex`) until they have content |
 | 404 and error pages | No |
 
-The minimum number of games for a tag or category to be indexable is a setting, not a constant.
+The minimum number of games for a tag or category to be indexable is a setting, not a constant. The API
+applies these rules and returns the result as `seo.isIndexable`; the website adds only the rules for its own
+pages (search, personal pages, everything outside production). Each item has one index switch
+([decision 0025](../decisions/0025-phase-4-seo-and-content-rules.md)).
 
 ## 7. Structured data (JSON-LD)
 
@@ -224,7 +235,7 @@ Adding a second language will need a decision record (URL scheme, content model)
 | Robots rules | `robots.txt` |
 | Redirects | Redirect lookup (see [routing-and-rendering.md](./routing-and-rendering.md)) |
 | Search Console and other verification codes | Meta tags |
-| Analytics ids | Loaded only with consent ([ads-and-consent.md](./ads-and-consent.md)) |
+| Analytics ids | Phase 7, not in the Phase 4 SEO settings (decision 0025); loaded only with consent ([ads-and-consent.md](./ads-and-consent.md)) |
 
 Reports the admin panel shows (missing metadata, broken internal links) are described in
 [../adminpanel/README.md](../adminpanel/README.md).

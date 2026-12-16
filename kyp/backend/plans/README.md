@@ -15,7 +15,7 @@ plan template are in [../../plans/README.md](../../plans/README.md). Read that f
 | 1 | [phase-1-foundation.md](./phase-1-foundation.md) | API and worker skeleton, config, logging, errors, database, admin auth, two-factor, permissions, audit log base, settings engine, storage package | Done |
 | 2 | [phase-2-game-management.md](./phase-2-game-management.md) | Categories, tags, media, games, upload sessions, the build pipeline, preview, activate and rollback, publication workflow | In progress |
 | 3 | [phase-3-public-experience.md](./phase-3-public-experience.md) | Public read endpoints, search, collections, homepage sections, cache refresh, player accounts, favorites, ratings, recently played | Done (2026-12-16) |
-| 4 | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | SEO settings, redirects, sitemap data, CMS pages, blog, FAQs, navigation, revisions, scheduled publishing | Not started |
+| 4 | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | SEO settings, redirects, sitemap data, CMS pages, blog, FAQs, navigation, revisions, scheduled publishing | In progress |
 | 5 | [phase-5-advertising.md](./phase-5-advertising.md) | Ad providers, placements, units, campaigns, public ad config, `ads.txt`, consent settings; reporting is blocked on provider approval | Not started |
 | 6 | [phase-6-developer-submissions.md](./phase-6-developer-submissions.md) | Submissions, email verification, review workflow, developers, email jobs, contact form, game reports | Not started |
 | 7 | [phase-7-analytics-admin.md](./phase-7-analytics-admin.md) | Analytics ingestion and rollups, popularity and trending, reports, dashboard, audit-log views, full settings, feature flags | Not started |

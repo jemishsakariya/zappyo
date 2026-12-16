@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 3 done. Backend Phase 4 (SEO metadata, redirects, robots, sitemap, reports, CMS pages and revisions, blog, FAQs, navigation). |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -32,6 +32,14 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
 
 ## Steps
 
+### Sidebar and routes (added at P4-PL-01)
+
+The sidebar (`apps/admin/lib/navigation.ts`) has Catalogue, Website (Homepage) and System; each step that adds a
+screen adds its entry and its `routes.*` builder (`lib/routes.ts`) and, where a public page exists, a
+`publicSite.*` builder for View on site. The entries follow ui-ux.md: Website › Pages, Blog, FAQs,
+Navigation; SEO › Settings, Redirects, Robots, Missing metadata, Broken links. The media library list
+allows the new content permissions (decision 0025, consequences).
+
 ### SEO building blocks
 
 - [ ] **P4-AD-01 — SEO fields card and search preview**
@@ -44,6 +52,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** the card can be added to any form with one line.
   - **Tests:** component — counters and over-length warnings; empty fields show the default that will be
     used; preview follows the template.
+  - **Plan change (P4-PL-01, 2026-12-16):** reuse `MediaField` (`components/pickers/media-picker.tsx`) and the form blocks. The empty-field hints show the defaults from the `seo` settings group (P4-BE-02). The card saves through the SEO metadata route of decision 0025 point 2, separately from the item's own form, and also holds the item's index switch.
 
 - [ ] **P4-AD-02 — SEO on games, categories, tags and collections**
   - **Do:** Add the SEO tab to the game editor. Add the SEO card to the category form and collection form.
@@ -60,6 +69,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
     give the SEO save its own way to set only this role (with `seo.manage` or `games.edit`), and keep the
     Media tab's rule of sending back what it does not show.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the collections screens exist since Phase 3 (P3-AD); their form gets the SEO card like games, categories and tags.
+  - **Plan change (P4-PL-01, 2026-12-16):** no SEO tab exists: add `'seo'` to `GameEditorTab` (`lib/routes.ts`) and to `EDITOR_TABS`/`BUILT_TABS` (`features/games/lib/editor-tabs.ts`), between Content and Publication (ui-ux.md). `GameEditorShell` decides one `canEdit` from `games.edit` for every tab; it becomes per tab (the SEO tab with `seo.manage` or `games.edit`), which the planned test needs. The index switches that exist move into the SEO card instead of being added twice: the collection form's "Search engines may list its page" switch, and the `isIndexable` field of categories and tags, which the API has but neither form shows. Tags stay indexable by default (`CreateTagBodySchema`); thin tag pages are kept out of search by the minimum-games rule in the SEO settings (decision 0025 point 1), so "tags default to noindex" is dropped. The editors of collections, pages and posts open for `seo.manage` read-only except the SEO card (decision 0025 point 3): their route guards accept `seo.manage` too. Add meta title and description to the publish checklist's recommended hints (`features/games/lib/publication.ts`).
 
 ### SEO management
 
@@ -71,6 +81,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Depends on:** Phase 1 form blocks; backend SEO settings endpoints.
   - **Done when:** changing the title template changes the search preview everywhere.
   - **Tests:** component — template must contain the title placeholder; invalid identifier rejected.
+  - **Plan change (P4-PL-01, 2026-12-16):** settings screens live at `/system/settings/{group}` (`features/settings/`, `settings.manage`); `/seo/settings` is a separate route with `seo.manage` that follows the same pattern (one form per group, the whole group with `updatedAt`, the stale-update dialog). No analytics identifier here (decision 0025 point 7). The form also holds the trusted link hosts (P4-BE-02) with the note that the change applies to content saved afterwards, and the indexing rules (shared with P4-AD-05).
 
 - [ ] **P4-AD-04 — Redirects**
   - **Do:** Build `/seo/redirects`: table (from, to, type, hits, source: automatic or manual, created),
@@ -86,6 +97,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
     Once a slug change makes an automatic redirect, change it to say the old address will redirect, as
     conventions.md section 3 rule 6 asks, and update the tests that read it (`game-basic-form.test.tsx`,
     `tests/game-basic.spec.ts`).
+  - **Plan change (P4-PL-01, 2026-12-16):** `game-basic-form.test.tsx` matches only the start of the warning, so only `tests/game-basic.spec.ts` reads the full text. Only the game form passes `isPublished` to `SlugField`; categories, tags (visible), collections (published), pages and posts (published) get the same warning in this step. `conventions.md` section 3 rule 6 loses its "as built" exception.
 
 - [ ] **P4-AD-05 — Robots, indexing rules and sitemap status**
   - **Do:** Build `/seo/robots`: plain-text robots editor with validation and a live preview of the final
@@ -96,6 +108,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** the public `robots.txt` matches the preview.
   - **Tests:** component — "Disallow: /" for all agents needs typed confirmation; invalid syntax is flagged
     with the line number.
+  - **Plan change (P4-PL-01, 2026-12-16):** the typed confirmation is `ConfirmDialog`'s `typedConfirmation` prop (`components/feedback/confirm-dialog.tsx`); the Do and Tests mean the same thing.
 
 - [ ] **P4-AD-06 — Missing metadata report**
   - **Do:** Build `/seo/missing-metadata`: published items with a missing or too-long title, description or
@@ -104,6 +117,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Depends on:** P4-AD-02; backend report endpoint.
   - **Done when:** fixing an item removes it from the report.
   - **Tests:** component — four states, including the pleasant empty state "Nothing is missing".
+  - **Plan change (P4-PL-01, 2026-12-16):** the tag editor is a dialog on `/tags` with no address of its own: add `?edit={tagId}` to open it, so a report row can link to it. Game rows link to the SEO tab (P4-AD-02).
 
 - [ ] **P4-AD-07 — Broken internal links report**
   - **Do:** Build `/seo/broken-links`: source item, broken target, reason (not found, unpublished), last
@@ -132,6 +146,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** a page can go draft → preview → publish → unpublish, and be scheduled.
   - **Tests:** component — status actions offered per status; schedule must be in the future; slug-change
     warning on a published page.
+  - **Plan change (P4-PL-01, 2026-12-16):** "enable the table tool" means passing `tables` to `RichTextField`. `ScheduleDialog` is game-specific (`features/games/components/schedule-dialog.tsx`, `gameTitle`): move it to `components/` with a neutral title prop before pages and posts use it. Publishing a page still marked for legal review asks for confirmation and sends `confirmLegalReviewPending` (P4-BE-12 note).
 
 - [ ] **P4-AD-10 — Revisions**
   - **Do:** Build the reusable revision history: list of revisions (who, when), view one, compare with the
@@ -162,6 +177,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** a published post appears on the public blog with its links working (spec scenario 18).
   - **Tests:** component — internal link picker inserts a link to a published game; a post needs an author
     and a featured image to publish.
+  - **Plan change (P4-PL-01, 2026-12-16):** the link dialog takes typed addresses only (`components/rich-text/link-dialog.tsx`); the internal link picker adds a "Game or category" choice that reuses `GamePickerDialog` and `searchGames({ includeDrafts: false })`, and `readCategoryTree` (`components/pickers/catalogue.ts`), all readable with `games.view`.
 
 - [ ] **P4-AD-13 — Blog categories, tags and authors**
   - **Do:** Three small tables with dialog editors. Authors: name, slug, bio, photo. Delete is blocked while
@@ -180,6 +196,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Depends on:** Phase 2 sortable and rich-text blocks; backend FAQ endpoints.
   - **Done when:** questions can be added, edited, reordered and hidden per group.
   - **Tests:** component — empty question or answer is rejected; reorder saves; hidden items are marked.
+  - **Plan change (P4-PL-01, 2026-12-16):** build the editor like `ControlsEditor` (a `SortableList` inside a form, `features/games/components/controls-editor.tsx`). `/faqs` lists the groups of every scope with a scope filter, and a game or category group is added there by picking the game or category (decision 0025 point 3).
 
 - [ ] **P4-AD-15 — Game and category FAQs**
   - **Do:** Add `FaqEditor` to the game Content tab and to the category form.
@@ -188,6 +205,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Done when:** a game FAQ appears on the public game page.
   - **Tests:** component — gated by the host form's permission.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the game editor's Content tab (P2-AD-15) and the category form (P2-AD-06) are where the FAQ building block goes.
+  - **Plan change (P4-PL-01, 2026-12-16):** the FAQ card on the game Content tab and on the category form saves with `faqs.manage` or the host's edit permission, so it stays editable for a Content Manager when the rest of the tab is read-only; the category form needs `categories.manage` to open, so Content Managers edit category FAQs in `/faqs` (P4-AD-14 note). The test checks both rules.
 
 ### Navigation
 
@@ -199,6 +217,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Depends on:** Phase 2 sortable tree; backend navigation endpoints.
   - **Done when:** the public header, sidebar and footer follow the menus.
   - **Tests:** component — external link must be https; unpublished-target warning; reorder saves.
+  - **Plan change (P4-PL-01, 2026-12-16):** "fixed route" choices come from `publicPaths` in `@zappyo/validation` (decision 0025 point 4); the admin's `publicSite` today knows only games, categories and collections. Collection targets read `readPublishedCollections`, which needs `collections.manage`: the navigation picker gets its own small list route allowed for `navigation.manage`. Contact us and Submit a game are not offered until Phase 6.
 
 ### End-to-end
 
@@ -211,6 +230,7 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
   - **Depends on:** all steps above; frontend Phase 4 pages.
   - **Done when:** the suite passes in CI.
   - **Tests:** this step is the tests.
+  - **Plan change (P4-PL-01, 2026-12-16):** admin-only browser tests live in `apps/admin/tests/` (the role matrix in `role-matrix.spec.ts`, axe in `accessibility.spec.ts`); admin-to-site journeys in `tests/e2e/scenarios/` and `tests/e2e/public-site/` (kyp/adminpanel/testing.md), as recorded for P3-AD-09. The Content Manager and SEO Manager roles exist with their Phase 4 permissions; the matrix gains rows for the new screens.
 
 ## Testing summary
 
@@ -227,12 +247,12 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
 - [ ] All tests listed above pass in CI.
 - [ ] Lint and type-check pass.
 - [ ] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md),
-      [../security.md](../security.md) (final allowed rich-text elements).
+      [../security.md](../security.md) (the rich-text allow-list: one list for every content type, AD-0010, with tables switched on per field).
 
 ## Docs to update when this plan is finished
 
 - [../security.md](../security.md) — the exact list of rich-text elements allowed per content type.
-- [../folder-structure.md](../folder-structure.md) — new shared components (`revisions`, `faq-editor`).
+- [../folder-structure.md](../folder-structure.md) — check the planned `revisions/` and `faq-editor/` entries (already listed) against what is built.
 - [../README.md](../README.md), [README.md](./README.md) and the root roadmap — status.
 
 ## Blocked items
@@ -248,3 +268,4 @@ FAQs, and the header, sidebar and footer menus. No link or policy page is hardco
 | 2026-12-12 | Note added to P4-AD-04 (P2-AD-12): change the published-slug warning once slug changes make redirects. |
 | 2026-12-12 | Note added to P4-AD-02 (P2-AD-13): a game's social image is a media role, set today only by the Media tab's save, which needs `games.edit`. |
 | 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-AD-02 and 15: the collections form and where the FAQ editors go. |
+| 2026-12-16 | **Reviewed at phase start (P4-PL-01).** A sidebar and routes section; notes on 12 steps: the SEO tab and per-tab rights, the index switches that exist, read-only editors for SEO Managers (decision 0025), `/seo/settings` beside the settings screens, the shared schedule dialog, FAQ permissions, the internal link picker, and where the tests live. |

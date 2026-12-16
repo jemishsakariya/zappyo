@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phase 3 done. Backend Phase 4: SEO fields and settings, sitemap data, redirects, CMS pages, blog, FAQs, navigation menus, and revalidation calls for each. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -53,6 +53,8 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     add the 192 and 512 app icons with a web manifest here.
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** every route already has a small `generateMetadata` (title and description from the item) and the root layout sets the site-wide robots rule through `robotsFor` (`apps/web/lib/robots.ts`); the builders replace those, page by page.
+  - **Plan change (P4-PL-01, 2026-12-16):** today only some routes describe themselves: personal pages, search and the 404 set a title only, category and collection descriptions are generated lines, and no list page reads `searchParams`, so there is no "— Page n" suffix yet. The builders take the final values from the API's `seo` block (decision 0025 point 1) and set `metadataBase` once from the canonical origin; the game page's hand-made canonical goes. The default title patterns stay what is built (home `{siteName}: {tagline}`, others `%s | {siteName}` from the layout template; a blog post uses `title.absolute`); seo.md is corrected to match. The file-based `app/icon.png`, `apple-icon.png` and `favicon.ico` override metadata `icons`, so move them to `public/` and emit every icon (with the 192 and 512 icons and the manifest) through the builder. `<html lang>` stays `en` until a language setting exists.
+
 - [ ] **P4-FE-02 — Canonical and robots rules**
   - **Do:** Implement the canonical table and the indexing table from [../seo.md](../seo.md): self
     canonical with `page`, `sort` and unknown parameters removed, admin canonical override, `noindex` for
@@ -66,6 +68,8 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     is dropped; `/search` and a non-indexable tag are `noindex`.
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** `apps/web/lib/robots.ts` (`robotsFor`) already makes every non-production page `noindex, nofollow`; the personal pages and search set their own rule with it. Extend it rather than adding a second helper.
+  - **Plan change (P4-PL-01, 2026-12-16):** the website's tests run with `WEB_ALLOW_INDEXING=false` (`playwright.config.ts`, `.env.example`), so every page is `noindex` there. Check the canonical and indexing tables in unit tests; the end-to-end checks of indexable output run in the SEO crawl (P4-PL-03) against a website started with indexing on. The "empty list" and "tag with too few games" rules come from the API (`seo.isIndexable`, decision 0025 point 1); the website adds only the rules for its own pages (search, personal and account pages, `noindex` outside production). Search stays `noindex, follow` and is not disallowed in `robots.txt`, so crawlers can read the `noindex`; seo.md is corrected.
+
 - [ ] **P4-FE-03 — Structured data**
   - **Do:** Write JSON-LD builders and a safe serializer: `Organization` and `WebSite` with `SearchAction`
     (site-wide), `BreadcrumbList`, `VideoGame` for games (with `aggregateRating` only when the rating is
@@ -79,6 +83,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     breadcrumb items equal the visible breadcrumb; `</script>` in a title is escaped; a disabled type is
     omitted. Manual — validate one game, one category, one blog post and the home page in both validators
     and save the results in the plan change log.
+  - **Plan change (P4-PL-01, 2026-12-16):** no JSON-LD exists yet. The API already returns the rating as `null` below `ratingMinimumVotes` (BE-0022), so the website needs no minimum of its own. A game's `aggregateRating` maps the shown like share: `ratingValue` = like percent, `bestRating` 100, `worstRating` 0, `ratingCount` = likes + dislikes. Breadcrumb item names are the visible labels without decoration (a tag is `{name}`, not `# {name}`). `Organization.sameAs` comes from the social menu (P4-FE-11).
 
 ### Crawling
 
@@ -92,6 +97,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** unit — splitting at the limit; `noindex` and unpublished items excluded; XML escaping.
     Playwright — index lists the children; a newly published game appears after revalidation; an
     unpublished one disappears; a changed slug shows the new URL only.
+  - **Plan change (P4-PL-01, 2026-12-16):** route handlers do not go through the root layout's `connection()` (FE-0012), so the sitemap and robots handlers must call `connection()` (or be marked dynamic) and read through the tagged cache, or they would be built once at `next build`. There is no `sitemap` tag: a sitemap file is tagged with the item and list tags it lists (`games`, `categories`, …, `seo`). A `static` sitemap lists the indexable fixed routes (P4-BE-04 note). In maintenance mode they answer `503` (decision 0025 point 5).
 
 - [ ] **P4-FE-05 — robots.txt**
   - **Do:** Build `app/robots.ts` from SEO settings with the default disallow list and the sitemap link.
@@ -101,6 +107,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Done when:** `/robots.txt` reflects the admin's rules.
   - **Tests:** unit — default rules; custom rules; non-production disallows all. Playwright — the file is
     served as text and links the sitemap index.
+  - **Plan change (P4-PL-01, 2026-12-16):** the same dynamic-route note as P4-FE-04. The default disallow list adds `/forgot-password`, `/reset-password`, `/verify-email` and `/account`, and does not list `/search` (P4-FE-02 note). The end-to-end check of custom rules runs with indexing on (P4-PL-03); with indexing off the file disallows everything.
 
 - [ ] **P4-FE-06 — Redirects for changed slugs**
   - **Do:** On "not found" for a content route, ask the API for a redirect for that path and answer with
@@ -111,6 +118,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Done when:** an old game, category or page URL lands on the new one in a single hop.
   - **Tests:** Playwright — change a slug in the API, the old URL answers with a permanent redirect to the
     new URL; an admin-made redirect works; no redirect chain; an unknown path is still a 404.
+  - **Plan change (P4-PL-01, 2026-12-16):** trailing slashes already get Next.js's permanent `308` to the clean URL; only upper-case paths need adding (they fail `SLUG_PATTERN` and give `404` today, `services/catalog-request.ts`). The proxy has no tagged data cache, so the lookup goes in the render path: the not-found branch of the item reads (`readItemBySlug`) and the CMS `[slug]` route, which becomes the fallback for unknown first-level paths. Update `tests/e2e/public-site/cache-refresh.spec.ts`, which expects an old game slug to answer `404`.
 
 ### Content pages
 
@@ -127,6 +135,8 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     inside their box on a phone width.
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** a renderer already exists: `apps/web/components/rich-text.tsx` with `lib/sanitize-rich-text.ts` (Phase 2 and 3, the shared allow-list), used by the game info panel, category and collection pages and the homepage intro. Move it to `features/cms/` and add what is missing here (heading ids, table scrolling, image dimensions) instead of writing a second one.
+  - **Plan change (P4-PL-01, 2026-12-16):** most of this exists: `components/rich-text.tsx` with `lib/sanitize-rich-text.ts` and the shared rules (`@zappyo/validation` `rich-text-rules.ts`) already drop scripts, iframes, `on*` attributes, styles and `javascript:` links, add `rel="noopener nofollow"` to external links, keep only images from the media host, and have those tests. It is the shared renderer (game info panel, category and collection pages, homepage intro), not an interim one, so it stays in `components/` (the Phase 3 note to move it to `features/cms/` is withdrawn: the catalogue and home would import the CMS feature). What this step adds: heading ids from `headingAnchor` after sanitising (decision 0025 point 6), tables that scroll inside their box, and a size for images without one.
+
 - [ ] **P4-FE-08 — CMS pages**
   - **Do:** Build the catch-all `/{slug}` route for published CMS pages (About, Privacy Policy, Terms,
     Cookie Policy, and so on) with breadcrumb, title, last-updated date and `RichText`. Reserved slugs
@@ -136,6 +146,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Done when:** a page published in the admin panel appears at its URL and updates after an edit.
   - **Tests:** Playwright — a published page renders; a draft is 404; an edit plus revalidation shows the
     new text; a reserved slug is never served by this route; metadata comes from the page's SEO fields.
+  - **Plan change (P4-PL-01, 2026-12-16):** `RESERVED_SLUGS` moves to `@zappyo/validation` (decision 0025 point 4) with a test that every first-level folder of `apps/web/app` is reserved (today only the count is tested). `contact-us` and `submit-game` are reserved, so they cannot be CMS pages; they stay `404` until Phase 6, and no seeded menu links to them (P4-BE-11 note). The seeded policy page slugs match the footer links.
 
 - [ ] **P4-FE-09 — Blog**
   - **Do:** Build `/blog` (paginated cards with image, title, excerpt, date, reading time),
@@ -148,6 +159,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** unit — table of contents from headings; reading time comes from the API, not recomputed.
     Playwright — list pagination; post renders; scheduled or draft post is 404; category page lists its
     posts; `BlogPosting` JSON-LD present; axe passes.
+  - **Plan change (P4-PL-01, 2026-12-16):** `routes.blog`, `routes.blogPost` and `routes.blogCategory` exist. Add the `blog-category:{slug}` tag (P4-BE-13 note). Post anchors come from `headingAnchor`, as the API's table of contents does.
 
 - [ ] **P4-FE-10 — FAQ page and FAQ blocks**
   - **Do:** Build `/faq` with grouped global FAQs using `FaqItem`. Make sure game and category FAQ blocks
@@ -159,6 +171,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** component — groups and order; hidden questions absent. Playwright — open and close with the
     keyboard; JSON-LD matches the visible questions exactly.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the game page's info panel and the category page's "About + FAQ" panel (P3-FE) show no FAQ yet; this step adds their FAQ halves from the API.
+  - **Plan change (P4-PL-01, 2026-12-16):** `FaqItem` exists in `@zappyo/ui` (native `<details>`, used only in the gallery); answers render through `RichText`. The game's FAQ goes in `game-info-panel.tsx`, the category's in its `ContentPanel` (`category/[slug]/page.tsx`). Game and category FAQ changes refresh the `game:`/`category:` tags; `faqs` is the global FAQ page only.
 
 ### Navigation
 
@@ -174,6 +187,8 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     sidebar and footer.
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** the sidebar's "Categories" group already comes from the API (P3-FE-06). The main links and the footer columns are `DEFAULT_NAVIGATION` (`features/navigation/lib/default-navigation.ts`), drawn through the `SiteNavigation` shape in `lib/navigation.ts`; map the navigation resource into that shape and delete the default.
+  - **Plan change (P4-PL-01, 2026-12-16):** `SiteNavigation` today has `main`, `footer` and `categories`; add header links and social links, and an external flag that gives `target`/`rel` (the footer draws every link with `next/link`). The sidebar's Categories group stays from the catalogue (P4-BE-11 note), so "entirely from the navigation resource" means every link except that group. Read navigation under the `navigation` tag; if the API fails, the shell draws no menus rather than a coded default (and logs it), and the test covers it.
+
 - [ ] **P4-FE-12 — Breadcrumbs and internal links**
   - **Do:** Put `Breadcrumb` with matching `BreadcrumbList` on every page below home. Write a script that
     crawls the running site from the home page and reports broken internal links, pages that are
@@ -185,6 +200,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** Playwright/crawl — zero broken internal links; every seeded published game reachable by
     plain links; every crawled page has one `h1`, a title and a description.
   - **Plan change (P3-PL-05 review, 2026-12-16):** `Breadcrumb` already appears on the game, category, tag, collection, list and personal pages (Phase 3); this step adds the matching `BreadcrumbList` and the crawl script.
+  - **Plan change (P4-PL-01, 2026-12-16):** `Breadcrumb` is missing on login, register, account, forgot-password, reset-password and verify-email; add it (with `BreadcrumbList`) or leave them out of the crawl's rule as personal pages. Personal pages, search and the 404 get a description in P4-FE-01. The crawl script goes in `apps/web/tests/seo/`; until Phase 6, links to `/contact-us` and `/submit-game` are not in seeded menus, and the homepage developer block (`homepage-sections.tsx`, `DEVELOPER_CTA`) links to `/submit-game`, so the crawl lists that one path as a known Phase 6 gap instead of failing.
 
 ### System
 
@@ -196,6 +212,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Done when:** turning the setting on and off switches the whole public site in one step.
   - **Tests:** Playwright — with the setting on, pages answer `503` with the header; health still `200`;
     off restores the site.
+  - **Plan change (P4-PL-01, 2026-12-16):** the API part exists (P1-BE-21): `maintenance { isEnabled, message, retryAfterSeconds }` in `/v1/settings`, and visitor routes answer `503`. The website handles none of it today (a `503` from the API reaches `error.tsx`). The proxy already reads `/v1/settings` through an in-memory cache for the trusted domains; reuse it with a lifetime of at most 30 seconds for the maintenance check (decision 0025 point 5), exclude `/internal/*` from the check, answer with `Cache-Control: no-store`, and test that a `503` page is never cached.
 
 - [ ] **P4-FE-14 — Revalidation coverage check**
   - **Do:** For each content type (game, category, tag, collection, CMS page, blog post, FAQ, navigation,
@@ -207,6 +224,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** Playwright — one test per content type: change through the API, wait for revalidation,
     assert the page changed and an unrelated page did not re-render.
   - **Plan change (P3-PL-05 review, 2026-12-16):** cache tags are defined once in `@zappyo/validation` (`cacheTags`, re-exported by `apps/web/lib/cache-tags.ts`); the API refreshes them through its cache invalidator and the worker's `revalidate-web-cache` job (BE-0018), proved end to end by `tests/e2e/public-site/cache-refresh.spec.ts` (P3-PL-02). Extend that test to the new content types.
+  - **Plan change (P4-PL-01, 2026-12-16):** `apps/web/tests/support/cache-refresh.ts` maps only home, categories and games: extend it. Navigation is read under the `navigation` tag from P4-FE-11. The proxy's settings cache is not tag-driven (P4-FE-13 note), so the maintenance switch is checked by time, not by tag.
 
 ## Testing summary
 
@@ -246,3 +264,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | `middleware.ts` renamed to `proxy.ts` in the steps (the Next.js 16 name; the file exists since P1-FE-10). |
 | 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-FE-01, 02, 07, 10, 11, 12 and 14: what Phase 3 already built (metadata, robots helper, rich-text renderer, breadcrumbs, sidebar categories, cache tags) and where. |
+| 2026-12-16 | **Reviewed at phase start (P4-PL-01).** Notes on every step: what exists (metadata, robots helper, rich-text renderer, breadcrumbs, `FaqItem`, routes), dynamic sitemap and robots handlers, indexing in tests, icons through the builder, upper-case redirects only, the maintenance check in the proxy, and decision 0025. The Phase 3 note to move the renderer to `features/cms/` is withdrawn. |

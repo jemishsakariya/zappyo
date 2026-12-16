@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 3 done; platform steps P4-PL-01 and P4-PL-02 in [../../plans/phase-4-seo-cms.md](../../plans/phase-4-seo-cms.md) (plan review, shared rich-text safety test set) |
-| **Last updated** | 2026-12-06 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -42,6 +42,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Done when:** schema and [../database-design.md](../database-design.md) agree.
   - **Tests:** integration — `from_path` unique; FAQ group owner must match its scope; revision numbers
     unique per entity.
+  - **Plan change (P4-PL-01, 2026-12-16):** follow the built conventions: `uuid(7)` ids, `Timestamptz(3)`, slug uniqueness as a partial index where `deleted_at IS NULL` plus the slug-format check, the SCHEDULED/PUBLISHED checks of `games`, and a generated `search_vector` like `games` (migration `20261206034057_add_games_and_catalogue`). Reuse the existing `content_status` enum. Per [decision 0025](../../decisions/0025-phase-4-seo-and-content-rules.md): add `is_indexable` to `games`, `content_pages` and `blog_posts`, and leave it out of `seo_metadata`; `seo_metadata` stores `canonical_path` (a path on our site, not a full URL). Rows that point at an item without a foreign key (`seo_metadata`, `content_revisions`, `navigation_items.target`) are deleted with their item: add that to game delete-forever (P2-BE-29), category and tag merge and delete, and collection, page and post delete. `faq_groups.game_id` and `category_id` cascade. Add a table for the stored SEO report rows (P4-BE-05). Integration test added: deleting a game forever removes its SEO row and FAQ groups.
 
 ### SEO
 
@@ -60,6 +61,7 @@ menus. Content has drafts, previews, scheduling and revision history.
     on `trustedLinkHosts`, which is empty today. If the SEO settings should offer that list, add it to the
     `seo` group and pass it where `buildApp` creates the sanitiser; the stored HTML is cleaned on save, so
     say in the settings form that the change applies to content saved afterwards.
+  - **Plan change (P4-PL-01, 2026-12-16):** no `seo` settings group exists yet (groups: general, branding, maintenance, uploads, games, registration, player). Add it to the settings engine, but serve it at `/v1/admin/seo/settings` with `seo.manage` (the generic `/v1/admin/settings/{group}` needs `settings.manage`); saving it refreshes the `seo` and `settings` tags. Its fields are those of decision 0025 point 7: no analytics identifier (Phase 7). The default social image is a media key (`MediaKeySchema`). Per-item SEO saves through `PUT /v1/admin/seo/metadata/{entityType}/{entityId}` with `seo.manage` or the item's edit permission, checked in the service (decision 0025 point 2); it also saves the item's `isIndexable` and a game's `SOCIAL` media role. The sanitiser is built once in `buildApp` with fixed options, so `trustedLinkHosts` needs a reader of the current settings instead of a fixed list. Add the `seo` block in `games.public-mapper.ts`, `categories.public-mapper.ts`, `toPublicTag` (`tags.public-service.ts`) and `collections.mapper.ts`. Every write records an audit entry (new actions in `AUDIT_ACTIONS`). Add `seo.manage` to `MEDIA_LIST_PERMISSIONS` (with `pages.manage`, `blog.manage` and `faqs.manage` in their steps).
 
 - [ ] **P4-BE-03 — Redirects**
   - **Do:** Admin CRUD with loop and chain refusal and path normalising. Automatic 301 when the slug of a
@@ -78,6 +80,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Plan change (P2-BE-09):** the game hook goes in `update` of
     `apps/api/src/modules/games/games.service.ts`, inside its transaction, when `slug` changes on a game
     that has been published (`publishedAt` set).
+  - **Plan change (P4-PL-01, 2026-12-16):** slug changes also happen in `update` of categories (`categories.service.ts`), tags (`tags.service.ts`) and collections (`collections.service.ts`, built in Phase 3). "Published" means: a game with `publishedAt`, a visible category or tag, a published collection, page or post. Also: when a path is taken again (create, restore, rename), delete the automatic redirect from it, so a live page is never redirected. The slug-change cache tags of categories, tags and collections gain `seo`, like games. Hits are counted after the answer is sent (not awaited, errors logged); because the website caches each answer, the count is the number of website lookups, which the admin table says. `tests/e2e/public-site/cache-refresh.spec.ts` expects the old game slug to answer `404`: change it to the `301` in this step or P4-FE-06.
 
 - [ ] **P4-BE-04 — Sitemap and robots data**
   - **Do:** `GET /v1/seo/sitemap` (types and counts for a sitemap index) and `GET /v1/seo/sitemap/{type}`
@@ -92,6 +95,8 @@ menus. Content has drafts, previews, scheduling and revision history.
     index (checked with a few thousand rows).
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** list published games with the public rule the public endpoints use (`PUBLIC_GAME_SQL` / `PUBLIC_GAME_WHERE` in `apps/api/src/modules/games/games.public-repository.ts`), so the sitemap never lists a game the site would not show.
+  - **Plan change (P4-PL-01, 2026-12-16):** the public rule lives in `apps/api/src/common/catalogue/public-games.ts` (`PUBLIC_GAME_SQL`, `PUBLIC_GAME_WHERE`, `VISIBLE_CATALOGUE_WHERE`), not in `games.public-repository.ts` as the Phase 3 note said. Sitemap pages are not the list paging (`PAGE_SIZE_MAX` is 100): use a page size of 5,000 to match the website's file split. Add a `static` type for the indexable fixed routes (home, `/games`, the new, popular and trending lists, `/faq`, `/blog`, blog categories). Paths come from `publicPaths` in `@zappyo/validation` (decision 0025 point 4). These routes stay closed in maintenance mode (decision 0025 point 5).
+
 - [ ] **P4-BE-05 — SEO reports**
   - **Do:** Missing-metadata report (published items with no title or description override and no usable
     default) and broken-internal-links report (links in content HTML that point to a path with no published
@@ -101,6 +106,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Done when:** an SEO manager can see what to fix.
   - **Tests:** integration — a page with a link to an unpublished game appears; fixing it clears it; the
     report job is idempotent.
+  - **Plan change (P4-PL-01, 2026-12-16):** also depends on P4-BE-03 (a link with a redirect is not broken) and P4-BE-10 (FAQ answers are scanned). Scan every stored HTML field: game content fields, category and collection descriptions, pages, posts and FAQ answers; read links in relative and absolute own-site form. The job needs a spec in `packages/validation/src/jobs/maintenance.jobs.ts`, registration in `apps/worker/src/jobs.ts` and the scheduler, and an `/internal/*` route the worker calls (BE-0010).
 
 ### Content
 
@@ -114,6 +120,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Tests:** integration — the shared hostile rich-text set (P4-PL-02) is stored harmless; revisions
     increase and restore works; reserved slugs (`games`, `category`, `api`, `blog`, …) refused; draft `404`
     publicly; stale edit `409`.
+  - **Plan change (P4-PL-01, 2026-12-16):** `RESERVED_SLUGS` moves from `apps/web/lib/routes.ts` to `@zappyo/validation` with `admin` and `preview` added (decision 0025 point 4). Inject the sanitiser as the categories module does (`modules/categories/index.ts`). Stale edits use `LoadedUpdatedAtSchema` and `STALE_UPDATE`. A page is indexable unless its `is_indexable` is off (decision 0025 point 1). Add `pages.manage` to `MEDIA_LIST_PERMISSIONS`. The seeded policy page slugs must match the footer: `about-us`, `privacy-policy`, `terms-and-conditions`, `copyright-and-takedown` (P4-BE-12).
 
 - [ ] **P4-BE-07 — Content preview tokens**
   - **Do:** Short-lived signed tokens for a draft page or post; `GET /v1/preview/pages/{pageId}` and
@@ -123,6 +130,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Done when:** the website can render a draft for the admin who asked, and for nobody else.
   - **Tests:** integration — valid token works; expired, wrong item and tampered tokens fail; responses are
     `no-store`.
+  - **Plan change (P4-PL-01, 2026-12-16):** copy `modules/game-builds/preview-token.ts` (`createTokenSigner` with `deriveSecret` and a purpose of its own); audit each token issued, like `game_builds.preview_issued`. The token is sent as a `token` query parameter on the preview route (api-design.md is updated). `/v1/preview/*` is a visitor route: it sets `Cache-Control: no-store` itself and is closed in maintenance mode.
 
 - [ ] **P4-BE-08 — Blog**
   - **Do:** Posts (same draft, revision, publish and unpublish model as pages), blog categories, tags,
@@ -135,6 +143,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Tests:** unit — reading time; table of contents from headings (with stable anchors). Integration —
     list filters by category and tag; drafts hidden; related posts fall back correctly; deleting a category
     that has posts is refused; hostile rich-text set harmless.
+  - **Plan change (P4-PL-01, 2026-12-16):** the table of contents uses `headingAnchor` from `@zappyo/validation` (decision 0025 point 6); the sanitiser keeps stripping `id`s. Add `GET /v1/blog/categories/{slug}` for `/blog/category/{slug}`. Blog search is not planned for the website yet, so the `search_vector` column and index are built but no route reads them until a blog search step. Post slugs may not be `category` or `page`. Add `blog.manage` to `MEDIA_LIST_PERMISSIONS`.
 
 - [ ] **P4-BE-09 — Scheduled publishing for content**
   - **Do:** `POST …/schedule` for pages and posts; extend `publish-scheduled-content` to publish them with
@@ -144,6 +153,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Done when:** a scheduled post goes live within a minute of its time and refreshes the website.
   - **Tests:** integration (fake clock) — fires once at the right time; a post edited back to draft is not
     published; running the job twice publishes once.
+  - **Plan change (P4-PL-01, 2026-12-16):** the job only calls `POST /internal/publish-scheduled`, which publishes games (`games.internal-routes.ts`, `games.service.ts`). Extend that internal route (or add one per content type, called by the same job through `apps/worker/src/common/internal-api.ts`) and update the job spec's description in `maintenance.jobs.ts`.
 
 - [ ] **P4-BE-10 — FAQs**
   - **Do:** Groups with scope `GLOBAL`, `GAME`, `CATEGORY`, `DEVELOPER`; questions with order and visibility;
@@ -153,6 +163,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Done when:** every FAQ on the site comes from the database.
   - **Tests:** integration — scope rules; order kept; hidden items absent; a game FAQ change refreshes that
     game's tag only.
+  - **Plan change (P4-PL-01, 2026-12-16):** add `faqs` to the public game and category responses (`public-game.schemas.ts` with `games.public-mapper.ts`, `public-category.schemas.ts` with `categories.public-mapper.ts`). A game FAQ change refreshes the game's tag only while the game is public (`loadGameCacheFacts`). Category merge and delete move or delete that category's FAQ groups. Game and category groups save with `faqs.manage` or the host's edit permission (decision 0025 point 3), and the admin list returns groups of every scope with a scope filter. Add `faqs.manage` to `MEDIA_LIST_PERMISSIONS`.
 
 - [ ] **P4-BE-11 — Navigation menus**
   - **Do:** Menus by location (header, sidebar, footer sections, social) and ordered items of each link
@@ -166,6 +177,8 @@ menus. Content has drafts, previews, scheduling and revision history.
     links must be `https`; a renamed category's link follows the new slug.
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** the website already draws its menus from one shape (`SiteNavigation` in `apps/web/features/navigation/lib/navigation.ts`: main links with an allowed icon, footer sections, sidebar categories); design the public response so it maps onto it.
+  - **Plan change (P4-PL-01, 2026-12-16):** the response maps onto the website's `SiteNavigation`: header links, main (sidebar) links with an icon, footer sections and social links. The sidebar's Categories group stays the catalogue's visible top-level categories (P3-FE-06), so menus hold no category list. Icons are checked against a copy of `NAV_ICONS` (`@zappyo/ui`) in `@zappyo/validation` with a test that the two lists match, like `common/slug-rule.test.ts`. Paths come from `publicPaths`. The seed goes in `packages/database/src/seed/` (pattern: `homepage.ts`) called from `prisma/seed/seed.ts`, matches `default-navigation.ts`, and leaves out Contact us and Submit a game until Phase 6 builds them. Collection changes add the `navigation` tag (`collections.cache-tags.ts`), as categories already do. The route stays closed in maintenance mode.
+
 - [ ] **P4-BE-12 — Policy page templates**
   - **Do:** Seed draft pages for the policy list in spec section 13 with starter text, each marked
     `needs_legal_review`. Publishing one that is still marked asks for explicit confirmation.
@@ -173,6 +186,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Depends on:** P4-BE-06.
   - **Done when:** a fresh install has the drafts and none is public.
   - **Tests:** integration — seed is idempotent; the pages are `DRAFT` and flagged.
+  - **Plan change (P4-PL-01, 2026-12-16):** the seed lives in `packages/database/src/seed/` (with `prisma/seed/seed.ts`). Publishing a page still marked `needs_legal_review` answers `409` with the code `LEGAL_REVIEW_PENDING` unless the body has `confirmLegalReviewPending: true` (api-design.md is updated).
 
 - [ ] **P4-BE-13 — Cache tags for content and SEO**
   - **Do:** Tag-mapping functions for pages, blog, FAQs, navigation, SEO settings, redirects and metadata,
@@ -183,6 +197,7 @@ menus. Content has drafts, previews, scheduling and revision history.
   - **Tests:** unit — each mapping function. Integration — publishing a post queues `blog-post:{slug}` and
     `blog`.
   - **Plan change (P3-PL-05 review, 2026-12-16):** the mechanism exists since P3-BE-07 (BE-0018): services call the cache invalidator, which bumps the API's Redis group versions and queues `revalidate-web-cache` with the website tags. Add the new groups and tags there and to `cacheTags` in `@zappyo/validation`.
+  - **Plan change (P4-PL-01, 2026-12-16):** `cacheTags` already has `navigation`, `pages`, `page:{slug}`, `blog`, `blog-post:{slug}`, `faqs` and `seo`. Add `blog-category:{slug}`. The work is in the API: Redis groups for navigation, the SEO settings and redirect lookups in `CACHED_READS` and `GROUPS_BY_TAG` (`common/cache/cached-reads.ts`; every value is in a group, BE-0019, so caching.md's ungrouped `cache:navigation` changes), one `*.cache-tags.ts` per new module, and the `seo` tag on slug changes and on saves of the `seo` group.
 
 ## Testing summary
 
@@ -225,3 +240,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-06 | P2-BE-08 built the sanitiser (`apps/api/src/common/html/sanitize.ts`): note added to P4-BE-02 about its trusted link hosts. |
 | 2026-12-06 | P2-BE-09 built the games module: P4-BE-03 adds the game slug redirect in its `update`. |
 | 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-BE-04, 11 and 13: the public game rule to reuse, the website's navigation shape, and the cache invalidator built in Phase 3. |
+| 2026-12-16 | **Reviewed at phase start (P4-PL-01).** Notes on every step: built conventions for the new tables, one `is_indexable` per item and the SEO metadata route (decision 0025), slug hooks in categories, tags and collections, the internal publishing route, the report job wiring, maintenance mode, and the shared paths and reserved slugs. |
