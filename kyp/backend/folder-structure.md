@@ -36,6 +36,8 @@ apps/api/
 │   │   │                          email-notifier.ts: emails after a commit, never throwing, one job per staff
 │   │   │                          address, sender name and reply-to from the `email` settings (P6-BE-15)
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
+│   │   ├── inbox/                 inbox-update.ts: what the contact and game report inboxes share (a `PATCH`
+│   │   │                          as a row change and its events, the `OPEN` filter, the event row) (BE-0028)
 │   │   ├── crypto/                Hashing, token generation, encryption of secrets
 │   │   ├── content/               Shared by CMS pages and blog posts: preview tokens and the check that their admin still may preview (P4-BE-07); revisions.ts, the revision store over `content_revisions` (P4-BE-08)
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
@@ -73,10 +75,11 @@ apps/api/
 │       ├── faqs/                  FAQ groups and questions, `GET /v1/faqs`, the game and category pages' groups, category merge and delete hooks (P4-BE-10)
 │       ├── navigation/            Menus and ordered items (admin), `GET /v1/navigation` with each link resolved to its current path (`navigation.links.ts`) (P4-BE-11)
 │       ├── advertisements/
-│       ├── developers/
+│       ├── developers/            Developer list, history and edit, no delete (P6-BE-12)
 │       ├── submissions/
-│       ├── contact/
-│       ├── game-reports/
+│       ├── contact/               `GET /v1/contact/config`, `POST /v1/contact` and the contact inbox (P6-BE-13)
+│       ├── game-reports/          `POST /v1/games/{slug}/reports` and the game reports inbox (P6-BE-14)
+│       ├── inbox/                 `GET /v1/admin/inbox-counts`: the counts the caller may see
 │       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); events and reports in Phase 7
 │       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
 │                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15)

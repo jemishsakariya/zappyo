@@ -456,11 +456,15 @@ enabled placement draws nothing.
 
 ## developers
 
+Built (P6-BE-12). Contracts in `packages/validation/src/developers/`. A developer is created by their first
+submission (P6-BE-03), never here. There is no delete route (decision 0028 section 9): `games.developer_id`
+is `RESTRICT`, so a developer with games cannot be removed even in the database.
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/developers` | `submissions.view` | List developers. | 6 |
-| GET | `/v1/admin/developers/{developerId}` | `submissions.view` | One developer with their submissions and games. | 6 |
-| PATCH | `/v1/admin/developers/{developerId}` | `submissions.review` | Edit details, internal notes. | 6 |
+| GET | `/v1/admin/developers` | `submissions.view` | `ListDevelopersQuerySchema`: `q` (part of the name, contact name or email; `%` and `_` are plain characters), `verified` (`true`/`false`), `sort` `name` (ignoring case), `createdAt` (default `-createdAt`) or `lastSubmissionAt` (a developer with none last either way) → `AdminDeveloperListItemSchema` with `submissionsCount`, `gamesCount` and `lastSubmissionAt`. | 6 |
+| GET | `/v1/admin/developers/{developerId}` | `submissions.view` | `AdminDeveloperSchema`: the list fields plus `emailVerifiedAt`, `internalNotes`, every submission (`id`, `gameTitle`, `status`, `createdAt`) and every game (`id`, `title`, `slug`, `status`), newest first. | 6 |
+| PATCH | `/v1/admin/developers/{developerId}` | `submissions.review` | `UpdateDeveloperBodySchema`: `name`, `contactName`, `website` (https or `null`), `internalNotes`, with the loaded `updatedAt` (`409 STALE_UPDATE`). The email is not editable. Audit `developers.updated` with `details.changedFields` (the names only, never the text); sending the same values changes nothing and logs nothing. | 6 |
 
 ## submissions
 
@@ -501,26 +505,31 @@ Admin:
 | POST | `/v1/admin/submissions/{submissionId}/approve` | `submissions.review` | `ApproveSubmissionBodySchema`. Emails the developer. Does not publish. P6-BE-10. | 6 |
 | POST | `/v1/admin/submissions/{submissionId}/reject` | `submissions.review` | `RejectSubmissionBodySchema` (reason required). Emails the developer. P6-BE-10. | 6 |
 | POST | `/v1/admin/submissions/{submissionId}/convert` | `submissions.review` + `games.create` | → `ConvertedSubmissionSchema`: a `DRAFT` game and its first build from an approved submission. Once. P6-BE-11. | 6 |
-| GET | `/v1/admin/inbox-counts` | any admin | `InboxCountsSchema`: submissions in `PENDING_REVIEW`, open contact messages, open game reports; `null` for a count the caller may not see. P6-BE-08 (built with the inboxes). | 6 |
+| GET | `/v1/admin/inbox-counts` | any admin | `InboxCountsSchema`: submissions in `PENDING_REVIEW`, open contact messages, open game reports; `null` for a count the caller may not see (`submissions.view`, `contact.manage`, `reports.manage`). `Cache-Control: private, no-store`. Built with P6-BE-12 to P6-BE-14 (planned under P6-BE-08). | 6 |
 
 ## contact
 
+Built (P6-BE-13). Contracts in `packages/validation/src/contact/`; the inbox fields and events are shared with
+game reports (`packages/validation/src/inbox/`, `apps/api/src/common/inbox/`).
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/contact/config` | public | Inquiry types to show in the form. | 6 |
-| POST | `/v1/contact` | public (rate limited, bot check, idempotency key) | Send a contact message. | 6 |
-| GET | `/v1/admin/contact-submissions` | `contact.manage` | List. Filters: status, type, priority. | 6 |
-| GET | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | One message with notes and history. | 6 |
-| PATCH | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | Change status, priority; add a note or resolution. | 6 |
+| GET | `/v1/contact/config` | public | `ContactConfigSchema`: the `contact` settings group's inquiry types (`key`, `label`) in form order. `Cache-Control: public, max-age=300`. | 6 |
+| POST | `/v1/contact` | public (`contact` bucket 5 an hour, bot check, `Idempotency-Key`) | `CreateContactMessageBodySchema` → `201 { data: { sent: true } }`. An inquiry type the settings do not list is `400` on `inquiryType`. Stores a keyed hash of the IP and the user agent; after the commit emails every staff address (`staff-contact-received`, Reply-To the visitor, link `{admin}/inbox/contact?open={id}`); a queue failure never fails the request. | 6 |
+| GET | `/v1/admin/contact-submissions` | `contact.manage` | `ListContactSubmissionsQuerySchema`: `status` (an inbox status or `OPEN` = `NEW` and `IN_PROGRESS`), `inquiryType`, `priority`, `q` (name, email or subject), `sort` `createdAt`, `updatedAt`, `priority` → `AdminContactSubmissionListItemSchema` with the type's current label. | 6 |
+| GET | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | `AdminContactSubmissionSchema`: the message, resolution, `resolvedAt`, `handledBy` (who last changed the status) and the events, oldest first. | 6 |
+| PATCH | `/v1/admin/contact-submissions/{contactSubmissionId}` | `contact.manage` | `UpdateInboxItemBodySchema`: `status`, `priority`, `resolution`, `note`, with the loaded `updatedAt` (`409 STALE_UPDATE`). Each change is an event row (`STATUS`, `PRIORITY`, `RESOLUTION`, then `NOTE`); a note sent with a status change is that `STATUS` event's message instead of a `NOTE`. Closing sets `resolvedAt`, opening again clears it; the status changer is `handledBy`. Recorded in the events table, not the audit log ([BE-0028](./decisions/BE-0028-inbox-events-and-links.md)). | 6 |
 
 ## game-reports
 
+Built (P6-BE-14). Contracts in `packages/validation/src/game-reports/`.
+
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/games/{slug}/reports` | public (rate limited, bot check) | Report a problem with a game. | 6 |
-| GET | `/v1/admin/game-reports` | `reports.manage` | List. Filters: game, reason, status, priority. | 6 |
-| GET | `/v1/admin/game-reports/{reportId}` | `reports.manage` | One report. | 6 |
-| PATCH | `/v1/admin/game-reports/{reportId}` | `reports.manage` | Change status, priority; add a note or resolution. | 6 |
+| POST | `/v1/games/{slug}/reports` | public (`game-report` bucket 10 an hour, bot check, `Idempotency-Key`) | `CreateGameReportBodySchema`: `reason` (spec section 14), `message`, optional `reporterEmail`, `buildId`, `pageUrl`, `viewport` (`1280x720`) → `201 { data: { sent: true } }`. Only a game the public can see; any other slug `404`. A `buildId` that is not the game's is dropped. `COPYRIGHT` starts at `HIGH` and emails every staff address (`staff-copyright-report`, Reply-To the reporter when given, link `{admin}/inbox/game-reports?open={id}`); other reasons start at `NORMAL` and send nothing. | 6 |
+| GET | `/v1/admin/game-reports` | `reports.manage` | `ListGameReportsQuerySchema`: `gameId`, `reason`, `status` (or `OPEN`), `priority`, `sort` `createdAt`, `updatedAt`, `priority` → `AdminGameReportListItemSchema` with the game and `similarOpenCount` (the game's open reports, this one included). | 6 |
+| GET | `/v1/admin/game-reports/{reportId}` | `reports.manage` | `AdminGameReportSchema`: the list fields plus the message, reporter email, build, page, window size, user agent, resolution, `resolvedAt`, `resolvedBy` and the events. | 6 |
+| PATCH | `/v1/admin/game-reports/{reportId}` | `reports.manage` | As the contact PATCH. Closing (`RESOLVED`, `DISMISSED`) records `resolvedBy`; opening again clears it. | 6 |
 
 ## analytics
 

@@ -47,7 +47,8 @@ const InboxNoteSchema = z
 
 /**
  * `PATCH` of a contact message or game report: any of status, priority, a note and the resolution. Each
- * change adds one event; a note alone adds a `NOTE` event.
+ * change adds one event. A note sent with a status change is that change's reason (the `STATUS` event's
+ * message); otherwise it adds a `NOTE` event.
  */
 export const UpdateInboxItemBodySchema = z
   .strictObject({

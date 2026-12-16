@@ -176,6 +176,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     history; add internal notes; signed download of a quarantined file (audit-logged).
   - **Where:** `apps/api/src/modules/submissions/submissions.admin-routes.ts`.
   - **Decided (P6-PL-01):** also `…/files/{fileId}/image`, `…/files/{fileId}/download`, `…/email-preview` and `GET /v1/admin/inbox-counts` (0028 sections 6 and 9).
+  - **Plan change (2026-12-16):** `GET /v1/admin/inbox-counts` was built with P6-BE-12 to P6-BE-14
+    (`modules/inbox/`, [BE-0028](../decisions/BE-0028-inbox-events-and-links.md)); this step no longer builds it.
   - **Depends on:** P6-BE-06.
   - **Done when:** a reviewer has everything needed to decide on one screen.
   - **Tests:** integration — `submissions.view` reads, `submissions.review` writes; filters; download URL is
@@ -215,17 +217,31 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** integration — conversion creates exactly one draft game; second call refused; not-approved
     submission refused; the game is not public; the publish rules of Phase 2 still apply to it.
 
-- [ ] **P6-BE-12 — Developers module**
+- [x] **P6-BE-12 — Developers module**
   - **Do:** List, detail (with submissions and games) and edit with internal notes.
   - **Where:** `apps/api/src/modules/developers/`.
   - **Decided (P6-PL-01):** no delete route (0028 section 9); the "cannot be hard-deleted" test checks the foreign key.
   - **Depends on:** P6-BE-01.
   - **Done when:** staff can see a developer's whole history.
   - **Tests:** integration — permission refusals; a developer with games cannot be hard-deleted.
+  - **Built (2026-12-16):** `modules/developers/` (`GET /v1/admin/developers`, `GET …/{developerId}`,
+    `PATCH …/{developerId}`; no `DELETE`). The list is one SQL query with the submission and game counts and the
+    last submission as subqueries; `q` matches the name, contact name or email with `%`, `_` and `\` escaped;
+    `verified`; sorts `name` (ignoring case), `createdAt`, `lastSubmissionAt` (nulls last). The detail lists
+    the submissions and games newest first. The edit takes `name`, `contactName`, `website`, `internalNotes`
+    with the loaded `updatedAt`, saves nothing when nothing changes, and writes the new audit action
+    `developers.updated` with `details.changedFields`. Reads need `submissions.view`, the edit
+    `submissions.review`.
+  - **Tests (passed, 2026-12-16):** integration — `developers.integration.test.ts` (7: counts, last submission,
+    `q` by name and email with `%` and `_` taken literally, `verified`, every sort with nulls last; the detail's
+    submissions and games newest first; `404`; the edit with its audit entry naming only the changed fields,
+    clearing the website, an unchanged edit logging nothing; `409 STALE_UPDATE`, the email and an `http`
+    website refused; `submissions.view` reads, `submissions.review` edits, other admins `403`; no `DELETE`
+    route and `developer.delete` refused by the foreign key for a developer with a game).
 
 ### Contact and reports
 
-- [ ] **P6-BE-13 — Contact form**
+- [x] **P6-BE-13 — Contact form**
   - **Do:** `GET /v1/contact/config` (inquiry types from settings), `POST /v1/contact` with bot check, rate
     limit and idempotency; staff notification email; admin list, detail and update (status, priority,
     notes, resolution).
@@ -235,8 +251,24 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a message from the site reaches the admin inbox and can be worked to resolution.
   - **Tests:** integration — validation; bot check required; rate limit; note and status history kept;
     `contact.manage` required.
+  - **Built (2026-12-16):** `modules/contact/`: `GET /v1/contact/config` (the `contact` group's inquiry
+    types, `public, max-age=300`); `POST /v1/contact` (`contact` bucket, `botCheck`, `idempotency`; a key the
+    settings do not list is `400` on `inquiryType`; stores the IP hash and user agent; after the commit
+    `notifyStaff` sends `staff-contact-received` with Reply-To the visitor and the link
+    `{admin}/inbox/contact?open={id}`); the admin list (`status` with `OPEN`, `inquiryType`, `priority`, `q`,
+    sorts), detail with the events, and `PATCH` through `common/inbox/inbox-update.ts` (events in a fixed
+    order, a note with a status change is the `STATUS` reason, `resolvedAt` and `handledBy`), all
+    `contact.manage` ([BE-0028](../decisions/BE-0028-inbox-events-and-links.md)).
+  - **Tests (passed, 2026-12-16):** unit — `common/inbox/inbox-update.test.ts` (7: event order, the note as the
+    status reason, a note alone, unchanged values, `resolvedAt` set and cleared, the `OPEN` filter, the user
+    agent cut). Integration — `contact.integration.test.ts` (11: config; stored with an IP hash and one staff
+    email with Reply-To and the inbox link; an `Idempotency-Key` replay stores one message; no key `400`, no
+    or a wrong bot-check token `403`; an unknown inquiry type and invalid fields `400`; `201` while the queue
+    is down; the sixth message in an hour `429`; the `OPEN` list with the label and `403` without
+    `contact.manage`; a message worked to resolution with every event in order, reopened; `409` and the
+    events refusing an update; `404`).
 
-- [ ] **P6-BE-14 — Game reports**
+- [x] **P6-BE-14 — Game reports**
   - **Do:** `POST /v1/games/{slug}/reports` with the reason list in spec section 14, bot check and rate
     limit; admin list, detail and update. Copyright reports are marked high priority and notify staff.
   - **Where:** `apps/api/src/modules/game-reports/`.
@@ -245,6 +277,20 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** staff can triage reports per game.
   - **Tests:** integration — unpublished game `404`; reason enum enforced; rate limit; copyright report
     priority and notification; `reports.manage` required.
+  - **Built (2026-12-16):** `modules/game-reports/`: `POST /v1/games/{slug}/reports` (`game-report` bucket,
+    `botCheck`, `idempotency`; only a public game, `PUBLIC_GAME_WHERE`; a `buildId` that is not the game's is
+    dropped; `COPYRIGHT` is `HIGH` and sends `staff-copyright-report` with Reply-To the reporter and the link
+    `{admin}/inbox/game-reports?open={id}`; others `NORMAL`, no email); the admin list (`gameId`, `reason`,
+    `status` with `OPEN`, `priority`, sorts) and detail with `similarOpenCount`, and `PATCH` as the contact
+    inbox, closing records `resolvedBy`, all `reports.manage`. With the inboxes, `modules/inbox/` serves
+    `GET /v1/admin/inbox-counts` (any admin; `null` for each count the caller may not see).
+  - **Tests (passed, 2026-12-16):** integration — `game-reports.integration.test.ts` (9: stored with build,
+    page, window size, IP hash and no email; copyright `HIGH` with one staff email; another game's build
+    dropped and an empty email kept as none; a draft or unknown slug `404`, an unknown reason or bad window
+    size `400`; a wrong token `403`; the eleventh report in an hour `429`; `similarOpenCount` falling and
+    rising as one report is dismissed and reopened, `resolvedBy`, filters and the priority sort; `409`;
+    `403` without `reports.manage`, `404`); `inbox.integration.test.ts` (3: the three counts, `null` for each
+    missing permission, `401` signed out).
 
 ### Email
 
@@ -349,3 +395,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-BE-01 built and tested: the Phase 6 tables, the append-only trigger, all Phase 6 contracts and the transition table ([BE-0026](../decisions/BE-0026-phase-6-table-details.md)). |
 | 2026-12-16 | P6-BE-02 built and tested: the `Idempotency-Key` hook (`config: { idempotency: true }`) and the `submission-status` bucket; the bot-check verifier came with P6-PL-03. |
 | 2026-12-16 | P6-BE-15 built and tested: `@zappyo/email-templates`, the Phase 6 templates, the `submissions`, `email` and `contact` settings groups, `submissionsOpen`, the email notifier, the test email route and the external URL failure counter with its staff email and admin filter. |
+| 2026-12-16 | P6-BE-12, P6-BE-13 and P6-BE-14 built and tested: the developers module, the contact form and inbox, game reports and their inbox, and `GET /v1/admin/inbox-counts` (moved here from P6-BE-08); a note sent with a status change is that event's reason ([BE-0028](../decisions/BE-0028-inbox-events-and-links.md)). |

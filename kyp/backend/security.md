@@ -264,7 +264,8 @@ external URL recheck writes `games.external_check_changed` with no admin when a 
 | Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
 | Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
 | Money and risk | Built (P5-BE-12): `ads.switched_off` and `ads.switched_on` (with the reason), `ads.settings_updated`, `ads.consent_updated`, `ads.txt_updated`, `ads.provider_updated` (public values before and after; secrets only as names under `encryptedFields.set` and `.cleared`), `ads.provider_checked`, `ads.placement_*`, `ads.unit_*`, `ads.campaign_*` (`created`, `updated`, `deleted`), `games.ads_updated` |
-| Submissions | Every review decision and conversion |
+| Submissions | Every review decision and conversion; built (P6-BE-12): `developers.updated` (`details.changedFields`, the names only: the notes and names are personal data) |
+| Inboxes | Not in the audit log: each contact message and game report keeps its own append-only events table (status, priority, resolution and notes, with the admin), [BE-0028](decisions/BE-0028-inbox-events-and-links.md) |
 | Settings | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content) |
 | Sensitive reads | Signed download of a quarantined file |
 

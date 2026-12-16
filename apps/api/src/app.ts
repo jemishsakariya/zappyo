@@ -7,6 +7,7 @@ import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
 import {
+  ContactSettingsSchema,
   EmailSettingsSchema,
   GamesSettingsSchema,
   PlayerSettingsSchema,
@@ -69,11 +70,15 @@ import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import { faqsModule } from './modules/faqs/index.js';
 import { collectionsModule } from './modules/collections/index.js';
+import { contactModule } from './modules/contact/index.js';
+import { developersModule } from './modules/developers/index.js';
 import type { ExternalCheckOptions } from './modules/games/external-source.check.js';
 import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
+import { gameReportsModule } from './modules/game-reports/index.js';
 import { healthModule } from './modules/health/index.js';
 import { homepageModule } from './modules/homepage/index.js';
+import { inboxModule } from './modules/inbox/index.js';
 import { navigationModule } from './modules/navigation/index.js';
 import { mediaModule } from './modules/media/index.js';
 import { pagesModule } from './modules/pages/index.js';
@@ -447,6 +452,28 @@ export async function buildApp({
     cacheInvalidator,
     publicUrls: fileStorage.publicUrls,
     clock,
+  });
+  developersModule(app, { database, audit, clock });
+  const contact = contactModule(app, {
+    database,
+    readContactSettings: async () =>
+      ContactSettingsSchema.parse((await settings.getGroup('contact')).values),
+    notifier,
+    hashIp,
+    clock,
+    adminOrigin: config.sites.adminOrigin,
+  });
+  const gameReports = gameReportsModule(app, {
+    database,
+    notifier,
+    hashIp,
+    clock,
+    adminOrigin: config.sites.adminOrigin,
+  });
+  inboxModule(app, {
+    database,
+    countOpenContact: contact.countOpen,
+    countOpenGameReports: gameReports.countOpen,
   });
 
   return app;
