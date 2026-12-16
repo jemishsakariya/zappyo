@@ -65,11 +65,12 @@ let snapshot: AdsSnapshot | undefined;
 let reachedGoogle: string[] = [];
 let game: TestGame | undefined;
 /**
- * Games for the list pages: a list draws its in-feed slot only from 7 games on (`AD_SLOT_MIN_GAMES` in
- * `features/catalog/components/list-page.tsx`), and a fresh database has none.
+ * Games for the list pages, as a fresh database has none: a list draws its in-feed slot only from 7 games on
+ * (`AD_SLOT_MIN_GAMES` in `features/catalog/components/list-page.tsx`), and its page links only past one
+ * page of 24 (`LIST_PAGE_SIZE`). 25 games give `/games` both.
  */
 let listGames: Catalog | undefined;
-const LIST_GAMES_FOR_AN_AD = 7;
+const LIST_GAMES = 25;
 let postSlug = '';
 
 function slotOf(page: Page, placement: string): Locator {
@@ -245,7 +246,7 @@ test.describe('advertising', () => {
     snapshot = await snapshotAds();
     listGames = await createCatalog({
       categories: [{ name: 'Ad list games', hue: null }],
-      games: Array.from({ length: LIST_GAMES_FOR_AN_AD }, (_, index) => ({
+      games: Array.from({ length: LIST_GAMES }, (_, index) => ({
         title: `Ad list game ${String(index + 1)}`,
         categories: [0],
       })),
