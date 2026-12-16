@@ -463,7 +463,7 @@ games). Names below are the component names to use in code.
 | `GameGrid` | `repeat(auto-fill, minmax(180px, 1fr))`, gap 18px 16px, of `GameCard`. |
 | `TileGrid` | `repeat(auto-fill, minmax(<tile>px, 1fr))`, rows `<tile>px`, dense flow, gap 12px, of `GameTile`. |
 | `ContentPanel` | Radius 24, `bg-surf`, padding 32px, a two-column auto-fit grid with 32px gap. Used for the SEO intro block on the homepage and "About + FAQ" on category pages. Paragraphs 15px/1.6–1.65 `--mute`. |
-| `RichText` | Styles for CMS and blog content: headings from the type scale, 16px/1.65 body, links in `--acc`, lists, tables with `--line` borders, images with radius 16. Max line length about 720px. |
+| `RichText` | Styles for CMS and blog content: headings from the type scale, 16px/1.65 body, links in `--acc`, lists, tables with `--line` borders, images with radius 16. Max line length about 720px. Headings `h2`–`h4` carry the anchors a table of contents links to, and leave room above them for the sticky header when jumped to. A table sits in a box that scrolls sideways (focusable, so the keyboard can scroll it); the page never does. An image without its size keeps a 16:9 box and loads lazily. Shown on the gallery's `/internal/gallery/content`. |
 
 ### 7.6 Ads
 

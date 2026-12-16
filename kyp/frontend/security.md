@@ -151,6 +151,9 @@ Rules:
   `lib/sanitize-rich-text.ts` (sanitize-html, `server-only`, the same settings as the API sanitiser: links
   only to `http`/`https`, our pages or `mailto:`, images only from our assets host, external links get
   `rel="noopener nofollow"`), so no sanitiser is sent to the browser.
+- After cleaning, `lib/rich-text-layout.ts` (P4-FE-07) adds markup of the website's own, never the admin's:
+  heading `id`s from `headingAnchor` (only `[a-z0-9-]`), a `div` with `tabindex="0"` around each table, and
+  `loading="lazy" decoding="async"` on images. The allow-list itself is unchanged (decision 0025 point 6).
 - `dangerouslySetInnerHTML` is allowed in exactly four files: `rich-text.tsx` (after sanitising),
   `json-ld.tsx` (see below), and `theme-script.tsx` and `sidebar-script.tsx` (fixed scripts that run before
   first paint; a `<script>`'s text cannot be passed as React children without breaking it). ESLint forbids

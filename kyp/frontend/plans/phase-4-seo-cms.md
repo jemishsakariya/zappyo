@@ -138,7 +138,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 
 ### Content pages
 
-- [ ] **P4-FE-07 — Rich text renderer**
+- [x] **P4-FE-07 — Rich text renderer**
   - **Do:** Build `RichText`: sanitise with an allow-list, style headings, paragraphs, lists, links,
     images (assets host only, with dimensions), tables and quotes with the design tokens, add safe `rel`
     values to external links, and give headings ids for a table of contents. Replace the interim renderer
@@ -152,6 +152,8 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 
   - **Plan change (P3-PL-05 review, 2026-12-16):** a renderer already exists: `apps/web/components/rich-text.tsx` with `lib/sanitize-rich-text.ts` (Phase 2 and 3, the shared allow-list), used by the game info panel, category and collection pages and the homepage intro. Move it to `features/cms/` and add what is missing here (heading ids, table scrolling, image dimensions) instead of writing a second one.
   - **Plan change (P4-PL-01, 2026-12-16):** most of this exists: `components/rich-text.tsx` with `lib/sanitize-rich-text.ts` and the shared rules (`@zappyo/validation` `rich-text-rules.ts`) already drop scripts, iframes, `on*` attributes, styles and `javascript:` links, add `rel="noopener nofollow"` to external links, keep only images from the media host, and have those tests. It is the shared renderer (game info panel, category and collection pages, homepage intro), not an interim one, so it stays in `components/` (the Phase 3 note to move it to `features/cms/` is withdrawn: the catalogue and home would import the CMS feature). What this step adds: heading ids from `headingAnchor` after sanitising (decision 0025 point 6), tables that scroll inside their box, and a size for images without one.
+  - **Built (2026-12-16):** `lib/rich-text-layout.ts` runs three passes over the cleaned HTML, in `RichText` (`components/rich-text.tsx`) after `sanitizeRichText`: `addHeadingAnchors` (each `h2`–`h4` with text gets the `id` `headingAnchor` gives it, unique within the text, with the same pattern as `headingsOf`, so the ids match the API's table of contents), `wrapTables` (each table in a `div` that scrolls sideways, `tabindex="0"`) and `lazyImages` (`loading="lazy" decoding="async"`). Styles: an image without a `height` keeps a 16:9 box (`object-contain`); headings get `scroll-mt-24` for the sticky header; tables are full width with collapsed borders. The allow-list is unchanged. New gallery page `/internal/gallery/content` with a rich-text sample (two headings with the same text, a wide table, an internal and an external link, an unsafe `onclick` and `<script>`); it is not screenshot-tested.
+  - **Tests (passed, 2026-12-16):** unit — `rich-text-layout.test.ts` (5: unique ids equal to `headingsOf`'s anchors; no id for an empty heading, `h1`, `h5`; the table box; lazy images; all passes), `rich-text.test.tsx` (5, 2 new: scripts, `on*` attributes, inline styles, `javascript:` links, `<iframe>` and off-host images removed while lists, quotes, an on-host sized image and the external link's `rel` stay; unique heading ids and the table box), `sanitize-rich-text.test.ts` (4, unchanged). Playwright `tests/rich-text.spec.ts` (Desktop and Phone Chromium, 8): on a phone the table is wider than its box, which scrolls, while the page does not scroll sideways, and the box takes the focus; heading ids `how-to-play`, `controls`, `how-to-play-2`; no script or `onclick`; `rel` on the external link only; axe in both themes. The game page, category and home tests still pass (their screenshot failures are the known local-only ones, the same pixels on the base commit).
 
 - [ ] **P4-FE-08 — CMS pages**
   - **Do:** Build the catch-all `/{slug}` route for published CMS pages (About, Privacy Policy, Terms,
@@ -293,3 +295,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | P4-FE-04 and P4-FE-05 done: the sitemap index and child files, and `robots.txt` as a route handler (so it can answer `503`). |
 | 2026-12-16 | P4-AD-09 note on P4-FE-08: build the preview routes `/preview/pages/{pageId}` and `/preview/blog/posts/{postId}` that the admin panel opens. |
 | 2026-12-16 | P4-FE-06 done: one-hop redirects for moved game, category, tag and collection addresses and for upper-case addresses, read from the API's redirect lookup under the `seo` tag. |
+| 2026-12-16 | P4-FE-07 done: heading anchors, scrolling tables and lazy images added to the shared `RichText` after sanitising, with the gallery's content page. |
