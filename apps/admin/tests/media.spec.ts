@@ -137,6 +137,8 @@ test('the library, the details panel and the picker pass axe in both themes', as
       await page.getByRole('button', { name: `Open ${name}` }).click();
     }
     await expect(page.getByRole('dialog', { name }).getByText('Ready')).toBeVisible();
+    // The title can reach the page after its content (WebKit once ran axe before it): wait for it.
+    await expect(page).toHaveTitle(/Media/);
     const panel = await new AxeBuilder({ page }).analyze();
     expect(panel.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
     await page.keyboard.press('Escape');
