@@ -10,6 +10,8 @@
     // The admin panel's test helpers and the proxy's container helper, shared rather than copied.
     "paths": {
       "@admin-tests/*": ["../../apps/admin/tests/support/*"],
+      // The website's site crawl (P4-FE-12), reused by the SEO checks (P4-PL-03).
+      "@web-tests/*": ["../../apps/web/tests/support/*"],
       "@proxy-tests/*": ["../../infrastructure/proxy/test/support/*"]
     }
   },

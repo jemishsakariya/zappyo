@@ -50,9 +50,13 @@ const BROWSER_PROJECTS = [
 /**
  * Tests that change what the whole site shows (the homepage's order, registration). Saving the homepage
  * order sends every section, so a section another test adds at the same time would make it fail; these
- * run in a project of their own, after the browser projects, one test at a time.
+ * run in a project of their own, after the browser projects, one test at a time. The SEO checks crawl the
+ * whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile.
  */
-const SITE_WIDE_TESTS = 'public-site/homepage-and-settings.spec.ts';
+const SITE_WIDE_TESTS = [
+  'public-site/homepage-and-settings.spec.ts',
+  'public-site/seo-checks.spec.ts',
+];
 
 export default defineConfig({
   // The numbered scenarios, the real builds played on the website (P2-FE-15), and admin changes reaching
@@ -73,6 +77,7 @@ export default defineConfig({
       // Run with `--project="Site-wide Chromium"`; it waits for the browser projects to finish.
       name: 'Site-wide Chromium',
       testMatch: SITE_WIDE_TESTS,
+      workers: 1,
       use: { ...devices['Desktop Chrome'], ...desktop, ...chromiumLaunch },
       dependencies: BROWSER_PROJECTS.map((project) => project.name),
     },
@@ -135,6 +140,9 @@ export default defineConfig({
         API_INTERNAL_URL: API_TEST_URL,
         WEB_ORIGIN: WEB_TEST_ORIGIN,
         WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1',
+        // Indexing on, as in production, so the SEO checks see the real robots rules (P4-PL-03); the
+        // website's own tests keep it off.
+        WEB_ALLOW_INDEXING: 'true',
       },
       reuseExistingServer: !isCi,
       timeout: 240_000,

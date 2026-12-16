@@ -157,6 +157,12 @@ hides one and sees its page answer `404`, the lists and the homepage drop it and
 serving it. `public-site/visitor-features.spec.ts` checks the sidebar (its rail, or the phone's drawer), the
 theme switch, the phone's rotate hint and an axe check of each page type (home, category, game, search,
 favourites, recently played, not found). `publishRealBuild` returns the slug of the category it made.
+Since P4-PL-03, `public-site/seo-checks.spec.ts` crawls the site with JavaScript off (the website crawl of
+P4-FE-12, reached as `@web-tests/site-crawl`), with the e2e website started with indexing on
+(`WEB_ALLOW_INDEXING=true`, as in production). It checks each page type's title, description, `h1`,
+canonical, Open Graph tags, robots rule and JSON-LD; that drafts, search, personal pages and the admin
+panel stay out of search engines; and the sitemap files against the sitemap protocol. It runs in "Site-wide
+Chromium" (now one file at a time), so no other test adds or deletes data while it reads.
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks
