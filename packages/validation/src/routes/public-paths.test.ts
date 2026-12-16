@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { isReservedBlogPostSlug, isReservedSlug, publicPaths } from './public-paths.js';
+import {
+  isReservedBlogPostSlug,
+  isReservedSlug,
+  matchPublicPath,
+  publicPaths,
+} from './public-paths.js';
 
 describe('public paths', () => {
   it('build the website’s paths, slugs encoded', () => {
@@ -22,5 +27,39 @@ describe('public paths', () => {
     expect(isReservedBlogPostSlug('category')).toBe(true);
     expect(isReservedBlogPostSlug('page')).toBe(true);
     expect(isReservedBlogPostSlug('my-first-post')).toBe(false);
+  });
+});
+
+describe('matchPublicPath', () => {
+  it.each([
+    ['/', { kind: 'fixed' }],
+    ['/games', { kind: 'fixed' }],
+    ['/login', { kind: 'fixed' }],
+    ['/games/space-race', { kind: 'game', slug: 'space-race' }],
+    ['/category/racing', { kind: 'category', slug: 'racing' }],
+    ['/tag/cars', { kind: 'tag', slug: 'cars' }],
+    ['/collection/best', { kind: 'collection', slug: 'best' }],
+    ['/blog/news-1', { kind: 'blogPost', slug: 'news-1' }],
+    ['/blog/category/news', { kind: 'blogCategory', slug: 'news' }],
+    ['/about-us', { kind: 'cmsPage', slug: 'about-us' }],
+    ['/category/a%20b', { kind: 'category', slug: 'a b' }],
+  ])('reads %s', (path, match) => {
+    expect(matchPublicPath(path)).toEqual(match);
+  });
+
+  it.each(['/games/a/b', '/blog/page', '/old//page', '/x/y', '/games/%E0%A4%A', '/blog/category'])(
+    'gives no page for %s',
+    (path) => {
+      expect(matchPublicPath(path)).toBeNull();
+    },
+  );
+
+  it('reads back every path publicPaths writes', () => {
+    expect(matchPublicPath(publicPaths.game('x'))).toEqual({ kind: 'game', slug: 'x' });
+    expect(matchPublicPath(publicPaths.blogCategory('y'))).toEqual({
+      kind: 'blogCategory',
+      slug: 'y',
+    });
+    expect(matchPublicPath(publicPaths.cmsPage('z'))).toEqual({ kind: 'cmsPage', slug: 'z' });
   });
 });

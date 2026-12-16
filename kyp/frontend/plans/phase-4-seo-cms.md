@@ -120,6 +120,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** Playwright — change a slug in the API, the old URL answers with a permanent redirect to the
     new URL; an admin-made redirect works; no redirect chain; an unknown path is still a 404.
   - **Plan change (P4-PL-01, 2026-12-16):** trailing slashes already get Next.js's permanent `308` to the clean URL; only upper-case paths need adding (they fail `SLUG_PATTERN` and give `404` today, `services/catalog-request.ts`). The proxy has no tagged data cache, so the lookup goes in the render path: the not-found branch of the item reads (`readItemBySlug`) and the CMS `[slug]` route, which becomes the fallback for unknown first-level paths. Update `tests/e2e/public-site/cache-refresh.spec.ts`, which expects an old game slug to answer `404`.
+  - **Note (P4-BE-03, 2026-12-16):** the API side is built: `GET /v1/seo/redirects/resolve?path=` answers `{ data: { toPath, statusCode } }` or `{ data: null }`; send the path as the browser asked for it (the API lower-cases it and drops a trailing slash; `?` and `#` are refused). `statusCode` is `301` or `302`. Each lookup the API answers with a redirect counts a hit, so cache answers with the `seo` tag as planned. The `cache-refresh.spec.ts` change is this step's.
 
 ### Content pages
 
@@ -267,3 +268,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | Notes from the Phase 3 review (P3-PL-05) on P4-FE-01, 02, 07, 10, 11, 12 and 14: what Phase 3 already built (metadata, robots helper, rich-text renderer, breadcrumbs, sidebar categories, cache tags) and where. |
 | 2026-12-16 | **Reviewed at phase start (P4-PL-01).** Notes on every step: what exists (metadata, robots helper, rich-text renderer, breadcrumbs, `FaqItem`, routes), dynamic sitemap and robots handlers, indexing in tests, icons through the builder, upper-case redirects only, the maintenance check in the proxy, and decision 0025. The Phase 3 note to move the renderer to `features/cms/` is withdrawn. |
 | 2026-12-16 | Note from P4-BE-02 on P4-FE-01: where the API's final `seo` values come from, the `seo` tag the four page fetchers must add, and the shared `publicPaths`. |
+| 2026-12-16 | Note on P4-FE-06: the redirect lookup's shape from P4-BE-03. |

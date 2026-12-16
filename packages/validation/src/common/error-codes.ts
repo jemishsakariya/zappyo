@@ -60,6 +60,10 @@ export const ERROR_CODES = [
   'FAVORITES_LIMIT',
   /** The game does not have the `PROGRESS` capability, so it cannot save progress (decision BE-0023). */
   'PROGRESS_NOT_SUPPORTED',
+  /** The redirect would lead back to its own path, through other redirects or directly (P4-BE-03). */
+  'REDIRECT_LOOP',
+  /** A live page is at this path: a redirect from it would never be used (P4-BE-03). */
+  'REDIRECT_FROM_LIVE_PAGE',
   // 429
   'RATE_LIMITED',
   // 500

@@ -90,6 +90,9 @@ export const AUDIT_ACTIONS = [
   'media.updated',
   'media.deleted',
   'seo.metadata_saved',
+  'redirects.created',
+  'redirects.updated',
+  'redirects.deleted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

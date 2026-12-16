@@ -23,6 +23,8 @@ export const CACHED_READS = {
   seoSettings: { name: 'settings:seo', group: 'seo', ttlSeconds: 10 * 60 },
   /** `GET /v1/seo/settings`: verification codes and the fixed pages' SEO values. */
   publicSeoSettings: { name: 'seo:public', group: 'seo', ttlSeconds: 10 * 60 },
+  /** `GET /v1/seo/redirects/resolve`: the redirect from a path, or none, by a hash of the path (P4-BE-03). */
+  redirects: { name: 'seo:redirect', group: 'seo', ttlSeconds: 10 * 60 },
 } as const;
 
 const GROUPS_BY_TAG = new Map<string, readonly string[]>([

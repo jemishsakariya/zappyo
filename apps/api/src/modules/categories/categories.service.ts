@@ -25,6 +25,7 @@ import type { PublicUrls } from '@zappyo/storage';
 import { createSlug } from '@zappyo/utilities';
 import {
   CATEGORY_MAX_COUNT,
+  publicPaths,
   type AdminCategory,
   type CacheTag,
   type CreateCategoryBody,
@@ -46,6 +47,7 @@ import {
 } from '../../common/errors/index.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { changePublicPath, recordMovedPath, releasePath } from '../seo/index.js';
 import { tagsForCategoryChange } from './categories.cache-tags.js';
 import { auditSnapshot, toAdminCategory } from './categories.mapper.js';
 import type {
@@ -187,6 +189,24 @@ export function createCategoriesService({
     }
   }
 
+  /**
+   * A merge, or a delete into another category: the source's address leads to the target with a 301 when
+   * the public could see the source (P4-BE-03).
+   */
+  async function moveAddress(
+    transaction: Transaction,
+    source: Pick<CategoryRow, 'slug' | 'isVisible'>,
+    target: Pick<CategoryRow, 'slug'>,
+  ): Promise<void> {
+    if (source.isVisible) {
+      await recordMovedPath(
+        transaction,
+        publicPaths.category(source.slug),
+        publicPaths.category(target.slug),
+      );
+    }
+  }
+
   /** Runs a write; a unique-slug violation becomes `409 SLUG_TAKEN`. */
   async function withSlugCheck<Result>(write: () => Promise<Result>): Promise<Result> {
     try {
@@ -260,6 +280,7 @@ export function createCategoriesService({
         if (problem !== null) {
           throw treeProblemError(problem);
         }
+        await releasePath(transaction, publicPaths.category(slug));
         await requireImages(transaction, [body.iconMediaId, body.bannerMediaId]);
         const siblingOrders = all
           .filter((category) => category.parentId === body.parentId)
@@ -336,6 +357,12 @@ export function createCategoriesService({
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
         }
         const after = await loadCategory(transaction, categoryId);
+        // A category the public could see leaves a 301 from its old address (P4-BE-03).
+        await changePublicPath(transaction, {
+          oldPath: publicPaths.category(before.slug),
+          newPath: publicPaths.category(after.slug),
+          wasPublic: before.isVisible,
+        });
         await audit.record(
           {
             adminUserId: actor.adminUserId,
@@ -360,6 +387,7 @@ export function createCategoriesService({
             shownOnGamePages
               ? await publicGameSlugsIn(transaction, { categoryIds: [categoryId] })
               : [],
+            { pathMoved: before.slug !== after.slug },
           ),
           result: await present(transaction, after),
         };
@@ -409,6 +437,7 @@ export function createCategoriesService({
         await repository.moveGames(transaction, source.id, target.id, now);
         await repository.softDelete(transaction, source.id, now);
         await repository.recountGames(transaction, [target.id]);
+        await moveAddress(transaction, source, target);
         await audit.record(
           {
             adminUserId: actor.adminUserId,
@@ -426,7 +455,9 @@ export function createCategoriesService({
           transaction,
         );
         return {
-          tags: tagsForCategoryChange([source.slug, target.slug], gameSlugs),
+          tags: tagsForCategoryChange([source.slug, target.slug], gameSlugs, {
+            pathMoved: source.isVisible,
+          }),
           result: await present(transaction, await loadCategory(transaction, target.id)),
         };
       });
@@ -454,6 +485,7 @@ export function createCategoriesService({
         if (target !== null) {
           await repository.moveGames(transaction, source.id, target.id, now);
           await repository.recountGames(transaction, [target.id]);
+          await moveAddress(transaction, source, target);
         }
         await repository.softDelete(transaction, source.id, now);
         await audit.record(
@@ -475,6 +507,7 @@ export function createCategoriesService({
         return tagsForCategoryChange(
           target === null ? [source.slug] : [source.slug, target.slug],
           gameSlugs,
+          { pathMoved: target !== null && source.isVisible },
         );
       });
       await refresh(tags, context);

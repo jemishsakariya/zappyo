@@ -75,3 +75,62 @@ export function isReservedBlogPostSlug(slug: string): boolean {
   const lower = slug.toLowerCase();
   return RESERVED_BLOG_POST_SLUGS.some((reserved) => reserved === lower);
 }
+
+/** What a public path shows: a fixed page, or one item by its slug. */
+export type PublicPathMatch =
+  | { kind: 'fixed' }
+  | {
+      kind: 'game' | 'category' | 'tag' | 'collection' | 'blogPost' | 'blogCategory' | 'cmsPage';
+      slug: string;
+    };
+
+function decodedSlug(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Which page of the website a path (as `publicPaths` writes it) would show, or `null` when no page has that
+ * shape. The API uses it to tell whether a path is live, for example before a redirect from it is saved.
+ */
+export function matchPublicPath(path: string): PublicPathMatch | null {
+  if (path === '/') {
+    return { kind: 'fixed' };
+  }
+  const parts = path.split('/').slice(1);
+  if (parts.some((part) => part === '')) {
+    return null;
+  }
+  const slugs = parts.map(decodedSlug);
+  if (slugs.some((slug) => slug === null)) {
+    return null;
+  }
+  const [first = '', second, third] = parts;
+  const slug = (index: number): string => slugs[index] ?? '';
+  if (parts.length === 1) {
+    return isReservedSlug(first) ? { kind: 'fixed' } : { kind: 'cmsPage', slug: slug(0) };
+  }
+  if (parts.length === 2 && second !== undefined) {
+    switch (first) {
+      case 'games':
+        return { kind: 'game', slug: slug(1) };
+      case 'category':
+        return { kind: 'category', slug: slug(1) };
+      case 'tag':
+        return { kind: 'tag', slug: slug(1) };
+      case 'collection':
+        return { kind: 'collection', slug: slug(1) };
+      case 'blog':
+        return isReservedBlogPostSlug(second) ? null : { kind: 'blogPost', slug: slug(1) };
+      default:
+        return null;
+    }
+  }
+  if (parts.length === 3 && first === 'blog' && second === 'category' && third !== undefined) {
+    return { kind: 'blogCategory', slug: slug(2) };
+  }
+  return null;
+}

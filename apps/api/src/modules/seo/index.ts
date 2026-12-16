@@ -1,6 +1,7 @@
 /**
- * The SEO module (kyp/backend/api-design.md, SEO; decision 0025): the `seo` settings, per-page overrides
- * and the `seo` block of public responses.
+ * The SEO module (kyp/backend/api-design.md, SEO; decision 0025): the `seo` settings, per-page overrides,
+ * the `seo` block of public responses and redirects (`recordMovedPath` and `releasePath` are called by the
+ * modules whose public paths move).
  *
  * `createSeo` builds the resolver first, because the public games, categories, tags and collections services
  * need it; `seoModule` then registers the routes.
@@ -14,12 +15,15 @@ import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { SettingsService } from '../settings/index.js';
+import { registerPublicRedirectRoutes, registerRedirectAdminRoutes } from './redirects.routes.js';
+import { createRedirectsService } from './redirects.service.js';
 import { registerSeoAdminRoutes } from './seo.admin-routes.js';
 import { createSeoRepository, type SeoRepository } from './seo.repository.js';
 import { createSeoResolver, type SeoResolver } from './seo.resolver.js';
 import { registerPublicSeoRoutes } from './seo.routes.js';
 import { createSeoService } from './seo.service.js';
 
+export { changePublicPath, recordMovedPath, releasePath } from './redirects.store.js';
 export type { SeoResolver } from './seo.resolver.js';
 export { isCategoryIndexable, isTagIndexable } from './seo.rules.js';
 export {
@@ -68,7 +72,7 @@ export interface SeoModuleDependencies extends SeoDependencies {
 
 export function seoModule(
   app: ZappyoApp,
-  { seo, database, settings, audit, cacheInvalidator, publicUrls }: SeoModuleDependencies,
+  { seo, database, cache, settings, audit, cacheInvalidator, publicUrls }: SeoModuleDependencies,
 ): void {
   registerSeoAdminRoutes(app, {
     service: createSeoService({
@@ -82,4 +86,7 @@ export function seoModule(
     }),
   });
   registerPublicSeoRoutes(app, { resolver: seo.resolver });
+  const redirects = createRedirectsService({ database, cache, audit, cacheInvalidator });
+  registerRedirectAdminRoutes(app, { service: redirects });
+  registerPublicRedirectRoutes(app, { service: redirects });
 }

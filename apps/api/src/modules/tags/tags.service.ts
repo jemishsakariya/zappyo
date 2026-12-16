@@ -14,6 +14,7 @@ import { isUniqueConstraintError, runInTransaction, type DatabaseClient } from '
 import { createSlug } from '@zappyo/utilities';
 import {
   parseSort,
+  publicPaths,
   TAG_SORT_FIELDS,
   type AdminTag,
   type CacheTag,
@@ -35,6 +36,7 @@ import {
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { Clock } from '../../common/time/clock.js';
+import { changePublicPath, recordMovedPath, releasePath } from '../seo/index.js';
 import { tagsForTagChange } from './tags.cache-tags.js';
 import { auditSnapshot, toAdminTag } from './tags.mapper.js';
 import type { Database, TagRow, TagsRepository } from './tags.repository.js';
@@ -135,6 +137,7 @@ export function createTagsService({
         );
       }
       const created = await runInTransaction(database, async (transaction) => {
+        await releasePath(transaction, publicPaths.tag(slug));
         const created = await withSlugCheck(async () =>
           repository.create(transaction, {
             slug,
@@ -175,6 +178,12 @@ export function createTagsService({
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
         }
         const after = await loadTag(transaction, tagId);
+        // A tag the public could see leaves a 301 from its old address (P4-BE-03).
+        await changePublicPath(transaction, {
+          oldPath: publicPaths.tag(before.slug),
+          newPath: publicPaths.tag(after.slug),
+          wasPublic: before.isVisible,
+        });
         await audit.record(
           {
             adminUserId: actor.adminUserId,
@@ -196,6 +205,7 @@ export function createTagsService({
           tags: tagsForTagChange(
             [before.slug, after.slug],
             shownOnGamePages ? await publicGameSlugsIn(transaction, { tagIds: [tagId] }) : [],
+            { pathMoved: before.slug !== after.slug },
           ),
           after,
         };
@@ -219,6 +229,13 @@ export function createTagsService({
         await repository.moveGames(transaction, source.id, target.id, now);
         await repository.softDelete(transaction, source.id, now);
         await repository.recountGames(transaction, target.id);
+        if (source.isVisible) {
+          await recordMovedPath(
+            transaction,
+            publicPaths.tag(source.slug),
+            publicPaths.tag(target.slug),
+          );
+        }
         await audit.record(
           {
             adminUserId: actor.adminUserId,
@@ -236,7 +253,9 @@ export function createTagsService({
           transaction,
         );
         return {
-          tags: tagsForTagChange([source.slug, target.slug], gameSlugs),
+          tags: tagsForTagChange([source.slug, target.slug], gameSlugs, {
+            pathMoved: source.isVisible,
+          }),
           merged: await loadTag(transaction, target.id),
         };
       });

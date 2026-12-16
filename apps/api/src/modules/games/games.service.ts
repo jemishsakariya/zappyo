@@ -48,6 +48,7 @@ import { createSlug } from '@zappyo/utilities';
 import {
   APPLY_BUILD_HEADERS,
   DELETE_GAME_FILES,
+  publicPaths,
   DISABLE_GAME_ORIGIN,
   GAME_SORT_FIELDS,
   MAX_CATEGORIES_PER_GAME,
@@ -87,6 +88,7 @@ import type { RequestContext } from '../../common/http/request-context.js';
 import type { JobProducer } from '../../common/queues/job-producer.js';
 import type { Clock } from '../../common/time/clock.js';
 import { gameOriginCacheName } from '../game-builds/index.js';
+import { changePublicPath, releasePath } from '../seo/index.js';
 import { changeKindOf, tagsForGameOrderChange } from './games.cache-tags.js';
 import { toAdminGame, toAdminGameListItem, toRuntimeConfig } from './games.mapper.js';
 import type {
@@ -680,6 +682,7 @@ export function createGamesService({
       }
       return runInTransaction(database, async (transaction) => {
         await requireFreeSlug(transaction, slug);
+        await releasePath(transaction, publicPaths.game(slug));
         await repository.lockOrder(transaction);
         const sortOrder = await repository.unplacedSortOrder(transaction);
         const { id } = await withSlugCheck(async () =>
@@ -796,6 +799,14 @@ export function createGamesService({
         );
         if (!saved) {
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
+        }
+        if (fields.slug !== undefined) {
+          // A game that has been published leaves a 301 from its old address (P4-BE-03).
+          await changePublicPath(transaction, {
+            oldPath: publicPaths.game(before.slug),
+            newPath: publicPaths.game(fields.slug),
+            wasPublic: before.publishedAt !== null,
+          });
         }
         if (engine !== null && before.activeBuild !== null) {
           await repository.setBuildEngine(
@@ -951,6 +962,7 @@ export function createGamesService({
           );
         }
         await withSlugCheck(async () => repository.restore(transaction, gameId, clock.now()));
+        await releasePath(transaction, publicPaths.game(game.slug));
         if (game.status === 'PUBLISHED') {
           await repository.recountCatalogue(
             transaction,
@@ -1052,6 +1064,7 @@ export function createGamesService({
         if (slug === null) {
           throw new ConflictError('SLUG_TAKEN', 'Too many copies of this game already exist.');
         }
+        await releasePath(transaction, publicPaths.game(slug));
         await repository.lockOrder(transaction);
         const sortOrder = await repository.unplacedSortOrder(transaction);
         const { id } = await withSlugCheck(async () =>

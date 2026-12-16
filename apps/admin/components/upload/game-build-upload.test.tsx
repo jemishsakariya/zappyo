@@ -440,11 +440,16 @@ describe('GameBuildUpload', () => {
   });
 
   it('starts one resume when the browser says it is online twice at once', async () => {
+    const listen = vi.spyOn(window, 'addEventListener');
     const send = pendingSend();
     const user = renderWidget();
     await startZip(user);
     send.fail(new ConnectionLostError(SESSION_ID));
     await screen.findByText(/The connection dropped/);
+    // The listener is added in an effect, a moment after the screen shows the message: wait for it.
+    await waitFor(() => {
+      expect(listen).toHaveBeenCalledWith('online', expect.any(Function));
+    });
     pendingResume();
     act(() => {
       window.dispatchEvent(new Event('online'));

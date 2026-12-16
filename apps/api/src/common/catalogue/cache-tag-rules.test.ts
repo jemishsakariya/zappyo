@@ -180,6 +180,31 @@ describe('the other modules', () => {
       'collection:best-of-2026',
       'collection:top-picks',
       'home',
+      'seo',
+    ]);
+    // A draft's new slug moves no public address.
+    expect(tagsForCollectionChange(draft, { slug: 'top-picks', status: 'PUBLISHED' })).toEqual([
+      'collections',
+      'collection:top-picks',
+      'home',
+    ]);
+  });
+
+  it('a moved public address also refreshes seo (the redirects and the sitemap)', () => {
+    expect(tagsForCategoryChange(['puzzle', 'logic'], [], { pathMoved: true })).toEqual([
+      'categories',
+      'navigation',
+      'home',
+      'games',
+      'category:puzzle',
+      'category:logic',
+      'seo',
+    ]);
+    expect(tagsForTagChange(['retro', 'old-school'], [], { pathMoved: true })).toEqual([
+      'tags',
+      'tag:retro',
+      'tag:old-school',
+      'seo',
     ]);
   });
 

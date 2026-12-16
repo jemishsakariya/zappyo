@@ -17,6 +17,7 @@ import { createSlug } from '@zappyo/utilities';
 import {
   COLLECTION_SORT_FIELDS,
   parseSort,
+  publicPaths,
   type AdminCollection,
   type AdminCollectionSummary,
   type CreateCollectionBody,
@@ -38,6 +39,7 @@ import {
   toAdminCollection,
   toAdminCollectionSummary,
 } from './collections.mapper.js';
+import { changePublicPath, releasePath } from '../seo/index.js';
 import { tagsForCollectionChange } from './collections.cache-tags.js';
 import type { CollectionRow, CollectionsRepository, Database } from './collections.repository.js';
 
@@ -176,6 +178,7 @@ export function createCollectionsService({
       }
       const created = await runInTransaction(database, async (transaction) => {
         await requireCover(transaction, body.coverMediaId);
+        await releasePath(transaction, publicPaths.collection(slug));
         const { id } = await withSlugCheck(async () =>
           repository.create(
             transaction,
@@ -234,6 +237,12 @@ export function createCollectionsService({
           throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
         }
         const after = await loadCollection(transaction, collectionId);
+        // A published collection leaves a 301 from its old address (P4-BE-03).
+        await changePublicPath(transaction, {
+          oldPath: publicPaths.collection(before.slug),
+          newPath: publicPaths.collection(after.slug),
+          wasPublic: before.status === 'PUBLISHED',
+        });
         await audit.record(
           {
             adminUserId: actor.adminUserId,

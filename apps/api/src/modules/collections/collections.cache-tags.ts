@@ -11,7 +11,8 @@ export interface CollectionCacheFacts {
 /**
  * A collection the public could see before or after the change refreshes the collection list, its own page
  * (the old and the new slug) and the homepage (a homepage section may show it). A draft refreshes nothing.
- * `before` or `after` is `null` when the collection did not exist then.
+ * A published collection's new slug also refreshes `seo`: the redirect from its old address and the
+ * sitemap. `before` or `after` is `null` when the collection did not exist then.
  */
 export function tagsForCollectionChange(
   before: CollectionCacheFacts | null,
@@ -28,6 +29,9 @@ export function tagsForCollectionChange(
       cacheTags.collections(),
       ...seen.map((facts) => cacheTags.collection(facts.slug)),
       cacheTags.home(),
+      ...(before?.status === 'PUBLISHED' && after !== null && after.slug !== before.slug
+        ? [cacheTags.seo()]
+        : []),
     ]),
   ];
 }

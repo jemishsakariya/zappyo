@@ -75,7 +75,7 @@ The client never queues commands while Redis is down: each command fails at once
 | SEO settings (the `seo` group's values) | `cache:settings:seo:v{n}` (group `seo`) | 10 minutes | Built (P4-BE-02): every change tagged `settings` or `seo`. Read for every `seo` block and before each signed-in admin write (the trusted link hosts the sanitiser reads) |
 | Public SEO settings (`GET /v1/seo/settings`, with the fixed pages' values) | `cache:seo:public:v{n}` (group `seo`) | 10 minutes | Built (P4-BE-02): every change tagged `settings` or `seo` (SEO settings saved, a fixed page's override saved) |
 | Robots rules | `cache:seo:robots:v{n}` (group `seo`) | 10 minutes | SEO settings or redirects change (P4-BE-04) |
-| Redirect lookup | `cache:redirect:{pathHash}` | 10 minutes (misses too) | Any redirect changes (the whole group is cleared) |
+| Redirect lookup (`GET /v1/seo/redirects/resolve`) | `cache:seo:redirect:{sha256 of the path}:v{n}` (group `seo`) | 10 minutes (misses too) | Built (P4-BE-03): every change tagged `seo`: a redirect saved or deleted, a public address moved (slug change, merge), and the SEO settings. The key never holds the path |
 | Game-origin gate and headers | `cache:game-origin:{gameKey}` | 10 seconds (the proxy keeps the answer 5 seconds more) | Built (P2-BE-19, P2-BE-21): after every status change, disable or enable, delete or restore, saved runtime configuration, and build activation |
 | Search suggestions | `cache:search:suggest:{sha256 of the text}:v{n}` (group `search:suggest`) | 2 minutes | Built (P3-BE-08): every change tagged `games`, so an unpublished game leaves the suggestions at once. The key never holds the text |
 | Player settings (the rating minimum) | `cache:settings:player:v{n}` (group `settings`) | 10 minutes | Built (P3-BE-12): every change tagged `settings` (any settings group saved). Read on every game list and game page for the rating summary ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)) |
@@ -96,7 +96,7 @@ looks any more; deleting a single key could not promise that.
 
 The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
 cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
-`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings and the public SEO settings). So a read is
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups). So a read is
 thrown away by the same rule that refreshes the website page showing it. A change made straight in the
 database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
 (`apps/api/test/helpers/cached-reads.ts`).
@@ -147,9 +147,9 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Active build changed (new version or rollback) | `game:{slug}` |
 | Runtime config saved | `game:{slug}` |
 | Manual game order changed | `games`, `home` |
-| Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation`, `games`; when a category is renamed, moved, hidden, merged or deleted, also `game:{slug}` of each public game in it (the game page shows its categories) |
-| Tag created, edited, merged, deleted | `tags`, `tag:{slug}`; when a tag is renamed, hidden, merged or deleted, also `game:{slug}` of each public game with it |
-| Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home` |
+| Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation`, `games`; when a category is renamed, moved, hidden, merged or deleted, also `game:{slug}` of each public game in it (the game page shows its categories); when a public address moved (a new slug; a visible category merged or deleted into another), also `seo` (the redirect, P4-BE-03) |
+| Tag created, edited, merged, deleted | `tags`, `tag:{slug}`; when a tag is renamed, hidden, merged or deleted, also `game:{slug}` of each public game with it; when a public address moved (a new slug; a visible tag merged), also `seo` |
+| Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home`; a published collection's new slug also `seo` |
 | Homepage section changed | `home` |
 | Trending or popularity recomputed | `games`, `home` |
 | Navigation changed | `navigation` |

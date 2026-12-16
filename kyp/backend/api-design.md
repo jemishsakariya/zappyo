@@ -311,7 +311,7 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
 | GET | `/v1/seo/settings` | public | `canonicalOrigin`, the verification codes, the default social image URL and `staticRoutes`: the final `seo` values of each fixed page (`home`, `games`, `new-games`, `popular-games`, `trending-games`, `faq`, `blog`). Cached in Redis; `public, max-age=300`. | 4 |
-| GET | `/v1/seo/redirects/resolve` | public | Given `path`, return the redirect target if one exists. Used by the website on a 404. | 4 |
+| GET | `/v1/seo/redirects/resolve` | public | Given `path` (normalised: lower case, no trailing slash, no doubled `/`; `?` and `#` refused with `400`), `{ data: { toPath, statusCode } }`, or `{ data: null }` when it has no redirect. Used by the website on a 404. Cached in Redis per path, misses too; `public, max-age=60`. A found redirect's hit is counted after the answer is sent (not awaited; a failure is only logged); the website caches each answer, so the count is website lookups. | 4 |
 | GET | `/v1/seo/sitemap` | public | Sitemap index data: which sitemap files exist and their sizes. | 4 |
 | GET | `/v1/seo/sitemap/{type}` | public | Entries for one sitemap (`games`, `categories`, `tags`, `collections`, `pages`, `blog`), paginated. | 4 |
 | GET | `/v1/seo/robots` | public | Robots rules to render. | 4 |
@@ -321,10 +321,10 @@ Anonymous visitors keep favorites and recently played in the browser only. No en
 | PUT | `/v1/admin/seo/metadata/{entityType}/{entityId}` | as `GET` | Save the overrides (empty text means "use the default"), `isIndexable` (not for fixed pages) and, for a game, `socialImageMediaId`; `updatedAt` is the overrides' (`null` while none exist), else `409 STALE_UPDATE`. Images must be library images (`400`). Audit `seo.metadata_saved`. Refreshes the item's page while the public sees it, plus its list and `seo` when the index switch changed; fixed pages refresh `seo`. | 4 |
 | GET | `/v1/admin/seo/reports/missing-metadata` | `seo.manage` | Pages with no title or description. | 4 |
 | GET | `/v1/admin/seo/reports/broken-links` | `seo.manage` | Internal links in content that point to nothing. | 4 |
-| GET | `/v1/admin/redirects` | `redirects.manage` | List redirects. | 4 |
-| POST | `/v1/admin/redirects` | `redirects.manage` | Create. Refuses loops and chains. | 4 |
-| PATCH | `/v1/admin/redirects/{redirectId}` | `redirects.manage` | Edit. | 4 |
-| DELETE | `/v1/admin/redirects/{redirectId}` | `redirects.manage` | Delete. | 4 |
+| GET | `/v1/admin/redirects` | `redirects.manage` | List redirects, newest first, paginated: `q` (part of either path), `source` (`automatic` or `manual`). Each: `id`, `fromPath`, `toPath`, `statusCode` (`301` or `302`), `source`, `hitCount`, `lastHitAt`, `createdAt`, `updatedAt`. | 4 |
+| POST | `/v1/admin/redirects` | `redirects.manage` | Create `{ fromPath, toPath, statusCode }` (`statusCode` defaults to `301`; paths normalised as for resolve). A target that redirects on is replaced by its final target (A→B with B→C is stored A→C), and redirects that pointed at `fromPath` move to that target. `422 REDIRECT_LOOP` when the target leads back to `fromPath`; `409 REDIRECT_FROM_LIVE_PAGE` when the public sees a page at `fromPath` (a fixed page, a public game, a visible category or tag, a published collection, page or post, a blog category); `409 ALREADY_EXISTS` when another redirect starts there. Audit `redirects.created`; refreshes `seo`. `201`. | 4 |
+| PATCH | `/v1/admin/redirects/{redirectId}` | `redirects.manage` | Edit: the whole form `{ fromPath, toPath, statusCode, updatedAt }` with the same rules, else `409 STALE_UPDATE`. An automatic redirect becomes manual. Audit `redirects.updated`; refreshes `seo`. | 4 |
+| DELETE | `/v1/admin/redirects/{redirectId}` | `redirects.manage` | Delete. Audit `redirects.deleted`; refreshes `seo`. `204`. | 4 |
 
 ## pages
 
