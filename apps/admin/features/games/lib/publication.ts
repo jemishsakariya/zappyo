@@ -1,5 +1,6 @@
 import type {
   AdminGame,
+  AdminSeoMetadata,
   GameStatus,
   IntegrationMethod,
   PermissionKey,
@@ -82,11 +83,14 @@ function hasText(html: string): boolean {
 export type RecommendedHint = { label: string; isMet: boolean; tab: GameEditorTab };
 
 /**
- * The recommended lines, shown as hints that do not block publishing. The meta title and description join
- * them with the SEO tab (Phase 4).
+ * The recommended lines, shown as hints that do not block publishing. With the game's SEO fields (read only
+ * by an admin who may see them), a meta title and description of its own join them (P4-AD-02).
  */
-export function recommendedHints(game: AdminGame): RecommendedHint[] {
-  return [
+export function recommendedHints(
+  game: AdminGame,
+  seo: Pick<AdminSeoMetadata, 'metaTitle' | 'metaDescription'> | null = null,
+): RecommendedHint[] {
+  const hints: RecommendedHint[] = [
     { label: 'How to play', isMet: hasText(game.howToPlayHtml), tab: 'content' },
     { label: 'Controls', isMet: game.controls.length > 0, tab: 'content' },
     {
@@ -95,6 +99,13 @@ export function recommendedHints(game: AdminGame): RecommendedHint[] {
       tab: 'media',
     },
   ];
+  if (seo !== null) {
+    hints.push(
+      { label: 'A meta title', isMet: seo.metaTitle !== null, tab: 'seo' },
+      { label: 'A meta description', isMet: seo.metaDescription !== null, tab: 'seo' },
+    );
+  }
+  return hints;
 }
 
 /** The status changes the tab offers, and the switch that is not a status. */

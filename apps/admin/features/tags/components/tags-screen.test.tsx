@@ -25,6 +25,15 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('../api/tags.api', () => api);
 
+// The SEO card in the edit dialog reads its own route (tested with the card).
+vi.mock('@/features/seo/api/seo.api', async () => {
+  const { sampleSeoMetadata } = await import('@/test/seo-samples');
+  return {
+    getSeoMetadata: () => Promise.resolve(sampleSeoMetadata({ entityType: 'tag' })),
+    saveSeoMetadata: () => Promise.resolve(sampleSeoMetadata({ entityType: 'tag' })),
+  };
+});
+
 /** The tags the mocked API holds; tests change it to show what a change did. */
 let stored: AdminTag[] = [];
 
@@ -106,6 +115,28 @@ describe('the tags table', () => {
     const pixel = await rowOf('Pixel art');
     expect(within(pixel).getByText('Hidden')).toBeDefined();
     expect(within(pixel).getByText('0 games')).toBeDefined();
+  });
+
+  it('marks a tag kept out of search results (P4-AD-02)', async () => {
+    stored = [
+      sampleTag({ id: 'puzzle', name: 'Puzzle' }),
+      sampleTag({ id: 'old', name: 'Old', isIndexable: false }),
+    ];
+    renderScreen();
+    expect(within(await rowOf('Old')).getByText('Not in search')).toBeDefined();
+    expect(within(await rowOf('Puzzle')).queryByText('Not in search')).toBeNull();
+  });
+
+  it('shows the tag’s SEO fields in its edit dialog', async () => {
+    const user = renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Puzzle' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByRole('form', { name: 'Search engines and sharing' }),
+    ).toBeDefined();
+    expect(
+      within(dialog).getByRole('switch', { name: 'Search engines may list this page' }),
+    ).toBeDefined();
   });
 
   it('shows the error state with the request id', async () => {

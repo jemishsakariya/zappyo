@@ -289,33 +289,49 @@ export async function loadSeoItem(
   }
 }
 
-/** Saves an item's own index switch. Fixed pages have none. */
+/**
+ * Saves an item's own index switch. Fixed pages have none. The item's `updatedAt` is kept as it was: the
+ * switch belongs to the SEO fields (decision 0025 point 2), whose own `updatedAt` guards it, so the item's
+ * own form, open beside the SEO card, is not made stale by it (P4-AD-02).
+ */
 export async function saveItemIndexable(
   client: Transaction,
   owner: Exclude<SeoOwner, { entityType: 'STATIC_ROUTE' }>,
   isIndexable: boolean,
 ): Promise<void> {
   const where = { id: owner.entityId };
-  const data = { isIndexable };
+  const select = { updatedAt: true };
   switch (owner.entityType) {
-    case 'GAME':
-      await client.game.update({ where, data });
+    case 'GAME': {
+      const { updatedAt } = await client.game.findUniqueOrThrow({ where, select });
+      await client.game.update({ where, data: { isIndexable, updatedAt } });
       return;
-    case 'CATEGORY':
-      await client.category.update({ where, data });
+    }
+    case 'CATEGORY': {
+      const { updatedAt } = await client.category.findUniqueOrThrow({ where, select });
+      await client.category.update({ where, data: { isIndexable, updatedAt } });
       return;
-    case 'TAG':
-      await client.tag.update({ where, data });
+    }
+    case 'TAG': {
+      const { updatedAt } = await client.tag.findUniqueOrThrow({ where, select });
+      await client.tag.update({ where, data: { isIndexable, updatedAt } });
       return;
-    case 'COLLECTION':
-      await client.collection.update({ where, data });
+    }
+    case 'COLLECTION': {
+      const { updatedAt } = await client.collection.findUniqueOrThrow({ where, select });
+      await client.collection.update({ where, data: { isIndexable, updatedAt } });
       return;
-    case 'CONTENT_PAGE':
-      await client.contentPage.update({ where, data });
+    }
+    case 'CONTENT_PAGE': {
+      const { updatedAt } = await client.contentPage.findUniqueOrThrow({ where, select });
+      await client.contentPage.update({ where, data: { isIndexable, updatedAt } });
       return;
-    case 'BLOG_POST':
-      await client.blogPost.update({ where, data });
+    }
+    case 'BLOG_POST': {
+      const { updatedAt } = await client.blogPost.findUniqueOrThrow({ where, select });
+      await client.blogPost.update({ where, data: { isIndexable, updatedAt } });
       return;
+    }
   }
 }
 

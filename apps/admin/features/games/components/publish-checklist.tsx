@@ -7,6 +7,8 @@ import type { JSX } from 'react';
 
 import { cn } from '@zappyo/ui';
 
+import { useSeoMetadata } from '@/features/seo';
+import { useCan } from '@/hooks/use-can';
 import { routes } from '@/lib/routes';
 
 import { EDITOR_TABS } from '../lib/editor-tabs';
@@ -31,7 +33,10 @@ export function PublishChecklist({
   refused: readonly PublishRequirementKey[];
 }): JSX.Element {
   const lines = checklistLines(check.missing, game.integrationMethod, refused);
-  const hints = recommendedHints(game);
+  // The SEO fields are read only by those who may see them; the others get the hints without them.
+  const maySeeSeo = useCan({ anyOf: ['games.edit', 'seo.manage'] });
+  const seo = useSeoMetadata('game', game.id, maySeeSeo);
+  const hints = recommendedHints(game, seo.data ?? null);
   return (
     <div className="flex flex-col gap-4">
       <ul aria-label="Required to publish" className="flex flex-col gap-2">

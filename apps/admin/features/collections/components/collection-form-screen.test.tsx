@@ -3,6 +3,7 @@ import type {
   AdminCategory,
   AdminCollection,
   AdminGameListItem,
+  AdminSeoMetadata,
   ReplaceCollectionGamesBody,
   UpdateCollectionBody,
 } from '@zappyo/validation';
@@ -20,6 +21,7 @@ import { sampleCollection } from '@/test/collection-samples';
 import { gamePage, sampleGame } from '@/test/game-samples';
 import { sampleSectionGame } from '@/test/homepage-samples';
 import { memoryRouter } from '@/test/memory-router';
+import { sampleSeoMetadata } from '@/test/seo-samples';
 
 import type { NewCollectionBody } from '../api/collections.api';
 import { EditCollectionScreen, NewCollectionScreen } from './collection-form-screen';
@@ -36,6 +38,12 @@ const api = vi.hoisted(() => ({
   deleteCollection: vi.fn<(id: string) => Promise<void>>(),
 }));
 vi.mock('../api/collections.api', () => api);
+
+const seoApi = vi.hoisted(() => ({
+  getSeoMetadata: vi.fn<(target: string, id: string) => Promise<AdminSeoMetadata>>(),
+  saveSeoMetadata: vi.fn(),
+}));
+vi.mock('@/features/seo/api/seo.api', () => seoApi);
 
 const calls = vi.hoisted(() => ({
   searchGames: vi.fn<(search: Catalogue.GameSearch) => Promise<ListResult<AdminGameListItem>>>(),
@@ -102,6 +110,13 @@ beforeEach(() => {
     mock.mockReset();
   }
   api.getCollection.mockResolvedValue(sampleCollection());
+  seoApi.getSeoMetadata.mockReset().mockResolvedValue(
+    sampleSeoMetadata({
+      entityType: 'collection',
+      entityId: 'racing-picks',
+      label: 'Racing picks',
+    }),
+  );
   api.replaceCollectionGames.mockImplementation((_id, body) =>
     Promise.resolve(
       sampleCollection({
@@ -294,5 +309,41 @@ describe('editing a collection', () => {
       expect(memoryRouter.push).toHaveBeenCalledWith('/collections');
     });
     expect(api.deleteCollection).toHaveBeenCalledWith('racing-picks');
+  });
+
+  it('starts indexable and leaves the index switch to the SEO card (P4-AD-02)', async () => {
+    renderEdit();
+    await screen.findByRole('heading', { name: 'Racing picks' });
+    expect(screen.queryByLabelText('Search engines may list its page')).toBeNull();
+    const seo = await screen.findByRole('form', { name: 'Search engines and sharing' });
+    expect(
+      within(seo).getByRole('switch', { name: 'Search engines may list this page' }),
+    ).toBeDefined();
+    expect(seoApi.getSeoMetadata).toHaveBeenCalledWith(
+      'collection',
+      'racing-picks',
+      expect.anything(),
+    );
+  });
+
+  it('opens read only for an SEO Manager, who may change only the SEO fields (decision 0025 point 3)', async () => {
+    renderInPanel(<EditCollectionScreen collectionId="racing-picks" />, {
+      permissions: ['games.view', 'seo.manage'],
+    });
+    await screen.findByRole('heading', { name: 'Racing picks' });
+    expect(
+      screen.getByText(
+        'You can change only the SEO fields of this collection: the rest needs the Manage collections permission.',
+      ),
+    ).toBeDefined();
+    expect(screen.getByLabelText('Title (required)').hasAttribute('readonly')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Choose games…' })).toBeNull();
+    const games = screen.getByRole('list', { name: 'Games of Racing picks' });
+    expect(within(games).getAllByRole('listitem')).toHaveLength(2);
+    // The SEO card saves.
+    const seo = await screen.findByRole('form', { name: 'Search engines and sharing' });
+    expect(within(seo).getByLabelText('Meta title').hasAttribute('readonly')).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import type { DataTableColumn } from '@/components/data-table';
 import { StatusBadge } from '@/components/status-badge';
+import { NoindexMarker } from '@/features/seo';
 import { routes } from '@/lib/routes';
 
 /** "1 game", "12 games". */
@@ -36,7 +37,12 @@ export function collectionColumns(): DataTableColumn<AdminCollectionSummary>[] {
       header: 'Visibility',
       card: 'status',
       widthClass: 'w-32',
-      cell: (collection) => <StatusBadge kind="content" status={collection.status} />,
+      cell: (collection) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge kind="content" status={collection.status} />
+          {collection.isIndexable ? null : <NoindexMarker />}
+        </div>
+      ),
     },
     {
       id: 'gamesCount',

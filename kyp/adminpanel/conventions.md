@@ -154,6 +154,8 @@ Rules:
    fields read only when `canEdit` is false, and after a save puts the returned game in
    `gameKeys.detail(id)` and marks `gameKeys.publishCheck(id)` out of date. The warning dots come from
    `GET …/publish-check` through `requirementTab`: change that map when a requirement moves to another tab.
+   **As built (P4-AD-02):** `canEdit` is decided per tab by `tabEditRule` (`editor-tabs.ts`): `games.edit`
+   for every tab, and `games.edit` or `seo.manage` for the SEO tab (decision 0025 point 3).
    **As built (P2-AD-12):** the Basic tab (`GameBasicForm`) is the pattern for the next tabs: its schema
    takes each field from `UpdateGameBodySchema.shape`, an empty optional box is mapped to `null` before the
    shared schema checks it, the save sends every field of the tab with the `updatedAt` it loaded, and

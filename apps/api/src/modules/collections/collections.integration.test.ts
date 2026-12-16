@@ -309,6 +309,26 @@ describe('admin collections', () => {
     const manager = await loginAsAdmin(database.client, { permissions: ['collections.manage'] });
     expect((await send('GET', '/v1/admin/collections', undefined, manager)).statusCode).toBe(200);
   });
+
+  it('lets an SEO Manager read one collection, and change nothing (decision 0025 point 3)', async () => {
+    const collection = await createCollection();
+    const seoManager = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
+    const read = ok(
+      await send('GET', `/v1/admin/collections/${collection.id}`, undefined, seoManager),
+    );
+    expect(CollectionBody.parse(read.json()).data.id).toBe(collection.id);
+    const attempts = await Promise.all([
+      send('GET', '/v1/admin/collections', undefined, seoManager),
+      send(
+        'PATCH',
+        `/v1/admin/collections/${collection.id}`,
+        { title: 'x', updatedAt: collection.updatedAt },
+        seoManager,
+      ),
+      send('DELETE', `/v1/admin/collections/${collection.id}`, undefined, seoManager),
+    ]);
+    expect(attempts.map((response) => response.statusCode)).toEqual([403, 403, 403]);
+  });
 });
 
 describe('public collections', () => {

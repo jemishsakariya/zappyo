@@ -14,7 +14,7 @@ import {
   UpdateCollectionBodySchema,
 } from '@zappyo/validation';
 
-import { requireAdminSession } from '../../common/auth/permission-guard.js';
+import { requireAdminSession, requireAnyPermission } from '../../common/auth/permission-guard.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import { requestContextOf } from '../../common/http/request-context.js';
 import type { CollectionsService } from './collections.service.js';
@@ -55,15 +55,19 @@ export function registerCollectionsAdminRoutes(
     },
   });
 
+  // An SEO Manager reads the collection to see it beside its SEO card, read only (decision 0025 point 3).
   app.get('/v1/admin/collections/:collectionId', {
-    config: { permission: PERMISSION },
+    config: { permission: 'authenticated' },
     schema: {
-      summary: 'One collection with its games in order',
+      summary: 'One collection with its games in order (collections.manage or seo.manage)',
       tags: TAGS,
       params: CollectionParamsSchema,
       response: { 200: dataOf(AdminCollectionSchema) },
     },
-    handler: async (request) => ({ data: await service.get(request.params.collectionId) }),
+    handler: async (request) => {
+      requireAnyPermission(request, [PERMISSION, 'seo.manage']);
+      return { data: await service.get(request.params.collectionId) };
+    },
   });
 
   app.patch('/v1/admin/collections/:collectionId', {

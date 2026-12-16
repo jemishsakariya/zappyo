@@ -99,6 +99,7 @@ describe('the game editor shell', () => {
       'Media',
       'Game configuration',
       'Content',
+      'SEO',
       'Publication',
       'Builds',
     ]);
@@ -107,10 +108,12 @@ describe('the game editor shell', () => {
       `/games/${GAME.id}/media`,
       `/games/${GAME.id}/configuration`,
       `/games/${GAME.id}/content`,
+      `/games/${GAME.id}/seo`,
       `/games/${GAME.id}/publication`,
       `/games/${GAME.id}/builds`,
     ]);
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
+      null,
       null,
       null,
       null,
@@ -250,6 +253,31 @@ describe('the game editor shell', () => {
     expect(
       screen.getByText(
         'You can look at this game but not change it: that needs the Edit games permission.',
+      ),
+    ).toBeDefined();
+  });
+
+  it('lets an SEO Manager change the SEO tab only (decision 0025 point 3)', async () => {
+    memoryRouter.reset(`/games/${GAME.id}/seo`);
+    renderShell(['games.view', 'seo.manage']);
+    expect(await screen.findByText('Can edit')).toBeDefined();
+    cleanup();
+
+    memoryRouter.reset(`/games/${GAME.id}/basic`);
+    renderShell(['games.view', 'seo.manage']);
+    expect(await screen.findByText('Read only')).toBeDefined();
+    expect(
+      screen.getByText(
+        'You can look at this game but not change it: that needs the Edit games permission.',
+      ),
+    ).toBeDefined();
+    cleanup();
+
+    memoryRouter.reset(`/games/${GAME.id}/seo`);
+    renderShell(['games.view']);
+    expect(
+      await screen.findByText(
+        'You can look at this game’s SEO fields but not change them: that needs the Edit games or the SEO permission.',
       ),
     ).toBeDefined();
   });

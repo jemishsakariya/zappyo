@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BreadcrumbsProvider } from '@/components/layout/breadcrumbs';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
+import { sampleSeoMetadata } from '@/test/seo-samples';
 import { attributeOf } from '@/test/dom-text';
 import { sampleAdminGame } from '@/test/game-samples';
 import { memoryRouter } from '@/test/memory-router';
@@ -25,6 +26,10 @@ const api = vi.hoisted(() => ({
   listGames: vi.fn(),
 }));
 vi.mock('../api/games.api', () => api);
+
+// The SEO card reads its own route (tested with the card): here, a page with no SEO fields yet.
+const seoApi = vi.hoisted(() => ({ getSeoMetadata: vi.fn(), saveSeoMetadata: vi.fn() }));
+vi.mock('@/features/seo/api/seo.api', () => seoApi);
 
 const PUBLISHERS: readonly PermissionKey[] = ['games.view', 'games.edit', 'games.publish'];
 const READY: PublishCheck = { isReady: true, missing: [] };
@@ -73,6 +78,7 @@ function requiredLine(label: string): HTMLElement {
 }
 
 beforeEach(() => {
+  seoApi.getSeoMetadata.mockReset().mockResolvedValue(sampleSeoMetadata({ entityType: 'game' }));
   memoryRouter.reset(`/games/${GAME.id}/publication`);
   for (const mock of Object.values(api)) {
     mock.mockReset();
@@ -109,14 +115,29 @@ describe('the publish checklist', () => {
   });
 
   it('shows the recommended lines as hints with a link', async () => {
-    await renderTab();
+    await renderTab(GAME, ['games.view', 'games.publish']);
     const hints = await screen.findByRole('list', { name: 'Recommended' });
     expect(within(hints).getAllByText('Recommended, not required')).toHaveLength(3);
+    // Without the right to see the SEO fields, they are neither read nor hinted.
+    expect(seoApi.getSeoMetadata).not.toHaveBeenCalled();
     expect(
       within(hints)
         .getAllByRole('link', { name: 'Add on the Content tab' })[0]
         ?.getAttribute('href'),
     ).toBe(`/games/${GAME.id}/content`);
+  });
+
+  it('hints at a meta title and description on the SEO tab when the game has none (P4-AD-02)', async () => {
+    seoApi.getSeoMetadata.mockResolvedValue(
+      sampleSeoMetadata({ entityType: 'game', metaTitle: 'Race now', metaDescription: null }),
+    );
+    await renderTab(GAME, ['games.view', 'games.edit']);
+    const hints = await screen.findByRole('list', { name: 'Recommended' });
+    await within(hints).findByText('A meta description');
+    expect(within(hints).getAllByRole('listitem').at(-2)?.textContent).toContain('Done');
+    expect(
+      within(hints).getByRole('link', { name: 'Add on the SEO tab' }).getAttribute('href'),
+    ).toBe(`/games/${GAME.id}/seo`);
   });
 
   it('says when the checklist cannot be read, and Publish stays off', async () => {

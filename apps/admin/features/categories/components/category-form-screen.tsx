@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import type { JSX } from 'react';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
@@ -8,10 +9,11 @@ import { PageHeader } from '@/components/layout/page-header';
 import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
+import { SeoFieldsCard } from '@/features/seo';
 import { publicSite } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
 
-import { useCategory } from '../api/categories.queries';
+import { categoryKeys, useCategory } from '../api/categories.queries';
 import { CategoryForm } from './category-form';
 
 /** `/categories/new`. */
@@ -31,6 +33,7 @@ export function NewCategoryScreen(): JSX.Element {
 export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.Element {
   const query = useCategory(categoryId);
   const { webOrigin } = usePanelConfig();
+  const queryClient = useQueryClient();
 
   if (query.isPending) {
     return (
@@ -78,6 +81,15 @@ export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.
       {/* No new key when a refetch brings someone else's save: the form keeps the version it loaded and
           the stale-update dialog handles the rest. */}
       <CategoryForm mode="edit" category={category} />
+      <SeoFieldsCard
+        target="category"
+        entityId={category.id}
+        isOnWebsite={category.isVisible}
+        onSaved={() => {
+          // The tree shows the index switch.
+          void queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
+        }}
+      />
     </div>
   );
 }

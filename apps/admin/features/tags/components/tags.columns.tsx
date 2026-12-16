@@ -3,6 +3,7 @@ import type { AdminTag } from '@zappyo/validation';
 
 import type { DataTableColumn } from '@/components/data-table';
 import { StatusBadge } from '@/components/status-badge';
+import { NoindexMarker } from '@/features/seo';
 
 /** "1 game", "12 games". */
 export function gamesText(count: number): string {
@@ -43,7 +44,10 @@ export function tagColumns(
       card: 'status',
       widthClass: 'w-32',
       cell: (tag) => (
-        <StatusBadge kind="visibility" status={tag.isVisible ? 'VISIBLE' : 'HIDDEN'} />
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge kind="visibility" status={tag.isVisible ? 'VISIBLE' : 'HIDDEN'} />
+          {tag.isIndexable ? null : <NoindexMarker />}
+        </div>
       ),
     },
     {

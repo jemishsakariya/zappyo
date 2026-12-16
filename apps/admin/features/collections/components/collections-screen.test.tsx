@@ -76,6 +76,12 @@ describe('the collections table', () => {
     );
   });
 
+  it('marks a collection kept out of search results (P4-AD-02)', async () => {
+    stored = [sampleCollectionSummary({ isIndexable: false })];
+    renderScreen();
+    expect(within(await rowOf('Racing picks')).getByText('Not in search')).toBeDefined();
+  });
+
   it('shows the error state with the request id', async () => {
     api.listCollections.mockRejectedValue(
       new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Down.', requestId: 'req-9' }),

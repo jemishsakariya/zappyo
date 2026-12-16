@@ -1,5 +1,6 @@
 import type { IntegrationMethod, PublishRequirementKey } from '@zappyo/validation';
 
+import type { PermissionRule } from '@/lib/permissions';
 import type { GameEditorTab } from '@/lib/routes';
 
 /** One tab of the game editor (kyp/adminpanel/screens.md, `/games/[gameId]/…`). */
@@ -11,6 +12,7 @@ export const EDITOR_TABS: readonly EditorTabSpec[] = [
   { tab: 'media', label: 'Media' },
   { tab: 'configuration', label: 'Game configuration' },
   { tab: 'content', label: 'Content' },
+  { tab: 'seo', label: 'SEO' },
   { tab: 'publication', label: 'Publication' },
   { tab: 'builds', label: 'Builds' },
 ];
@@ -24,9 +26,19 @@ export const BUILT_TABS: ReadonlySet<GameEditorTab> = new Set<GameEditorTab>([
   'media',
   'configuration',
   'content',
+  'seo',
   'publication',
   'builds',
 ]);
+
+/**
+ * Who may change each tab (decision 0025 point 3): every tab needs `games.edit`, except the SEO tab, which
+ * an SEO Manager may change with `seo.manage` too. The Publication and Builds tabs check their own actions'
+ * permissions on top.
+ */
+export function tabEditRule(tab: GameEditorTab | null): PermissionRule {
+  return tab === 'seo' ? { anyOf: ['games.edit', 'seo.manage'] } : 'games.edit';
+}
 
 /** The tabs the tab bar shows, in order. */
 export function shownTabs(): EditorTabSpec[] {

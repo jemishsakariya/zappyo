@@ -6,13 +6,14 @@ import {
   EditCollectionScreen,
   NewCollectionScreen,
 } from '@/features/collections';
+import type { PermissionRule } from '@/lib/permissions';
 
 import CollectionPage, { metadata as collectionMetadata } from './[collectionId]/page';
 import NewCollectionPage, { metadata as newMetadata } from './new/page';
 import CollectionsPage, { metadata } from './page';
 
 const permissions = vi.hoisted(() => ({
-  requirePermission: vi.fn<(rule: string) => Promise<void>>(),
+  requirePermission: vi.fn<(rule: PermissionRule) => Promise<void>>(),
 }));
 vi.mock('@/lib/permissions.server', () => permissions);
 
@@ -30,15 +31,19 @@ function screenOf(
 
 describe('the collection pages', () => {
   it('are each gated by collections.manage before anything is drawn', async () => {
-    for (const draw of [
-      () => CollectionsPage(),
-      () => NewCollectionPage(),
-      () => CollectionPage({ params }),
-    ]) {
+    for (const draw of [() => CollectionsPage(), () => NewCollectionPage()]) {
       permissions.requirePermission.mockReset().mockRejectedValueOnce(new Error('NEXT_REDIRECT'));
       await expect(draw()).rejects.toThrow('NEXT_REDIRECT');
       expect(permissions.requirePermission).toHaveBeenCalledWith('collections.manage');
     }
+  });
+
+  it('opens one collection to an SEO Manager too, for its SEO fields (decision 0025 point 3)', async () => {
+    permissions.requirePermission.mockReset().mockRejectedValueOnce(new Error('NEXT_REDIRECT'));
+    await expect(CollectionPage({ params })).rejects.toThrow('NEXT_REDIRECT');
+    expect(permissions.requirePermission).toHaveBeenCalledWith({
+      anyOf: ['collections.manage', 'seo.manage'],
+    });
   });
 
   it('draw the list, the empty form and the form of the collection in the address', async () => {

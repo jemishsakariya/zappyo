@@ -242,7 +242,7 @@ unknown key is a `400`.
 | GET | `/v1/collections/{slug}` | public | One published collection: `{ data: { …, gamesCount, games }, meta }`, where `games` is one page of game tiles in the admins' order (games the public cannot see left out) and `meta` pages them. A draft or deleted collection is `404`. Phase 4 adds `data.seo`. `public, max-age=60`. | 3, 4 |
 | GET | `/v1/admin/collections` | `collections.manage` | List. Filters: `q` (title, slug), `status`. Sorts: `title`, `createdAt`, `updatedAt` (default `-updatedAt`). | 3 |
 | POST | `/v1/admin/collections` | `collections.manage` | Create (`DRAFT` unless sent `PUBLISHED`; slug from the title when not given; `409 SLUG_TAKEN`). | 3 |
-| GET | `/v1/admin/collections/{collectionId}` | `collections.manage` | One collection with its whole game list; each game has `isVisibleToPlayers`. | 3 |
+| GET | `/v1/admin/collections/{collectionId}` | `collections.manage` or `seo.manage` | One collection with its whole game list; each game has `isVisibleToPlayers`. An SEO Manager reads it to see the editor read only beside its SEO card (decision 0025 point 3; the route is `authenticated` and the handler checks, P4-AD-02). | 3, 4 |
 | PATCH | `/v1/admin/collections/{collectionId}` | `collections.manage` | Edit, with the `updatedAt` read (`409 STALE_UPDATE`). The first publication sets `publishedAt`, which is then kept. | 3 |
 | PUT | `/v1/admin/collections/{collectionId}/games` | `collections.manage` | Replace the ordered game list (at most 200, no repeats, with `updatedAt`). Games must exist and not be in the bin (`400`). | 3 |
 | DELETE | `/v1/admin/collections/{collectionId}` | `collections.manage` | Delete (soft). `204`. | 3 |

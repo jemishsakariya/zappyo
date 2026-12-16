@@ -104,6 +104,18 @@ describe('the categories tree: its states', () => {
     expect(within(rowOf('Shooter')).getByText('1 game')).toBeDefined();
   });
 
+  it('marks a category kept out of search results (P4-AD-02)', async () => {
+    api.listCategories.mockResolvedValue(
+      sampleCategoryTree().map((category) =>
+        category.name === 'Puzzle' ? { ...category, isIndexable: false } : category,
+      ),
+    );
+    renderScreen();
+    await screen.findByRole('list', { name: 'Categories' });
+    expect(within(rowOf('Puzzle')).getByText('Not in search')).toBeDefined();
+    expect(within(rowOf('Action')).queryByText('Not in search')).toBeNull();
+  });
+
   it('says where the order and the featured flag show on the website', async () => {
     renderScreen();
     expect(

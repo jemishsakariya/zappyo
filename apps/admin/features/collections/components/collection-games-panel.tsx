@@ -22,6 +22,8 @@ type CollectionGamesPanelProps = {
   collection: AdminCollection;
   /** After a save: the form keeps the new `updatedAt`. */
   onSaved: (collection: AdminCollection) => void;
+  /** The list only, with nothing to change: for an SEO Manager (decision 0025 point 3). */
+  readOnly?: boolean | undefined;
 };
 
 /**
@@ -32,6 +34,7 @@ type CollectionGamesPanelProps = {
 export function CollectionGamesPanel({
   collection,
   onSaved,
+  readOnly = false,
 }: CollectionGamesPanelProps): JSX.Element {
   const replace = useReplaceCollectionGames();
   const [picking, setPicking] = useState(false);
@@ -71,7 +74,17 @@ export function CollectionGamesPanel({
           ? ` ${gamesText(hidden)} not visible to players ${hidden === 1 ? 'is' : 'are'} left out of the website.`
           : ''}
       </p>
-      {games.length === 0 ? null : (
+      {readOnly && games.length > 0 ? (
+        <ol
+          aria-label={`Games of ${collection.title}`}
+          className="flex flex-col gap-1 text-body-sm"
+        >
+          {games.map((game) => (
+            <li key={game.id}>{game.title}</li>
+          ))}
+        </ol>
+      ) : null}
+      {readOnly || games.length === 0 ? null : (
         <SortableList
           label={`Games of ${collection.title}`}
           items={games}
@@ -96,30 +109,34 @@ export function CollectionGamesPanel({
           )}
         />
       )}
-      <div>
-        <Button
-          type="button"
-          disabled={replace.isPending}
-          onClick={(event) => {
-            chooseButton.current = event.currentTarget;
-            setPicking(true);
-          }}
-        >
-          <ListPlus aria-hidden="true" />
-          Choose games…
-        </Button>
-      </div>
-      <GamePickerDialog
-        open={picking}
-        onOpenChange={setPicking}
-        title={`Choose the games of ${collection.title}`}
-        selected={games}
-        limit={COLLECTION_MAX_GAMES}
-        onPick={(picked) => {
-          saveWithToast(picked, 'Games saved.');
-        }}
-        returnFocusTo={chooseButton}
-      />
+      {readOnly ? null : (
+        <>
+          <div>
+            <Button
+              type="button"
+              disabled={replace.isPending}
+              onClick={(event) => {
+                chooseButton.current = event.currentTarget;
+                setPicking(true);
+              }}
+            >
+              <ListPlus aria-hidden="true" />
+              Choose games…
+            </Button>
+          </div>
+          <GamePickerDialog
+            open={picking}
+            onOpenChange={setPicking}
+            title={`Choose the games of ${collection.title}`}
+            selected={games}
+            limit={COLLECTION_MAX_GAMES}
+            onPick={(picked) => {
+              saveWithToast(picked, 'Games saved.');
+            }}
+            returnFocusTo={chooseButton}
+          />
+        </>
+      )}
     </FormSection>
   );
 }

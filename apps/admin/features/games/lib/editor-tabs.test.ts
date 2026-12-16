@@ -8,6 +8,7 @@ import {
   requirementTab,
   shownTabs,
   isPageInsideTab,
+  tabEditRule,
   tabOfPath,
   tabsMissingData,
 } from './editor-tabs';
@@ -21,6 +22,7 @@ describe('the game editor tabs', () => {
       'Media',
       'Game configuration',
       'Content',
+      'SEO',
       'Publication',
       'Builds',
     ]);
@@ -32,6 +34,7 @@ describe('the game editor tabs', () => {
       { tab: 'media', label: 'Media' },
       { tab: 'configuration', label: 'Game configuration' },
       { tab: 'content', label: 'Content' },
+      { tab: 'seo', label: 'SEO' },
       { tab: 'publication', label: 'Publication' },
       { tab: 'builds', label: 'Builds' },
     ]);
@@ -76,5 +79,11 @@ describe('the game editor tabs', () => {
     expect(isPageInsideTab(`/games/${ID}/builds/`)).toBe(false);
     expect(isPageInsideTab(`/games/${ID}/history/${ID}`)).toBe(false);
     expect(isPageInsideTab(`/games/${ID}`)).toBe(false);
+  });
+
+  it('lets games.edit change every tab, and seo.manage the SEO tab too (decision 0025 point 3)', () => {
+    expect(tabEditRule('seo')).toEqual({ anyOf: ['games.edit', 'seo.manage'] });
+    expect(tabEditRule('basic')).toBe('games.edit');
+    expect(tabEditRule(null)).toBe('games.edit');
   });
 });

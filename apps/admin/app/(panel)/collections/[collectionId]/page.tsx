@@ -13,7 +13,8 @@ export default async function CollectionPage({
 }: {
   params: Promise<{ collectionId: string }>;
 }): Promise<JSX.Element> {
-  await requirePermission('collections.manage');
+  // An SEO Manager opens it read only, to change its SEO fields (decision 0025 point 3).
+  await requirePermission({ anyOf: ['collections.manage', 'seo.manage'] });
   const { collectionId } = await params;
   return (
     <>

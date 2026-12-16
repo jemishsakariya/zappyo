@@ -49,7 +49,7 @@ permission again on the server.
 | `faqs.manage` | FAQs | `/faqs` | FAQ groups and questions; game and category FAQ editors |
 | `navigation.manage` | Navigation | `/navigation` | Header, sidebar and footer menus |
 | `homepage.manage` | Homepage | `/homepage` | Sections: order, visibility, content |
-| `seo.manage` | SEO settings, Robots and sitemap, Metadata report, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links` | SEO fields on games, categories, tags, pages and posts; Rebuild sitemap |
+| `seo.manage` | SEO settings, Robots and sitemap, Metadata report, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links`; the editors of collections (built, P4-AD-02), pages and posts open read only except their SEO card (decision 0025 point 3) | SEO fields on games (the SEO tab), categories, tags, collections, pages and posts, with the index switch; Rebuild sitemap |
 | `redirects.manage` | Redirects | `/seo/redirects` | Add, edit, delete redirects |
 | `ads.view` | Advertising group | `/ads`, lists under `/ads/…`, `/ads/reports` | Read-only |
 | `ads.manage` | — | Provider form, `/ads/ads-txt`, `/ads/consent`, `/ads/settings` | Edit providers, placements, units, campaigns, test mode, **emergency ads off**, per-game Advertising tab |

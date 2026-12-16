@@ -83,6 +83,16 @@ describe('the recommended hints', () => {
     expect(recommendedHints(full).every((hint) => hint.isMet)).toBe(true);
   });
 
+  it('add a meta title and description of its own when the SEO fields could be read (P4-AD-02)', () => {
+    const game = sampleAdminGame();
+    const lines = recommendedHints(game, { metaTitle: 'Race now', metaDescription: null });
+    expect(lines.slice(3).map((hint) => [hint.label, hint.isMet, hint.tab])).toEqual([
+      ['A meta title', true, 'seo'],
+      ['A meta description', false, 'seo'],
+    ]);
+    expect(recommendedHints(game)).toHaveLength(3);
+  });
+
   it('does not count another image as a screenshot', () => {
     const game = sampleAdminGame({
       media: [{ role: 'ICON', sortOrder: 0, asset: summaryOf(sampleMedia()) }],

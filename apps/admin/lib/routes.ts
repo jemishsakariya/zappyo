@@ -12,7 +12,7 @@ function withNext(path: string, next: string | null | undefined): string {
 
 /** The game editor's tabs, each its own route (kyp/adminpanel/screens.md, `/games/[gameId]/…`). */
 export type GameEditorTab =
-  'basic' | 'media' | 'configuration' | 'content' | 'publication' | 'builds';
+  'basic' | 'media' | 'configuration' | 'content' | 'seo' | 'publication' | 'builds';
 
 /** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
 export type SettingsGroup = 'games' | 'players';

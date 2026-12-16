@@ -26,6 +26,7 @@ import {
   firstTab,
   isPageInsideTab,
   shownTabs,
+  tabEditRule,
   tabOfPath,
   tabsMissingData,
 } from '../lib/editor-tabs';
@@ -34,7 +35,10 @@ import { BIN_TOASTS, RESTORE_FAILED } from '../lib/game-bin';
 /** What every tab of the editor gets from the shell. */
 export type GameEditorValue = {
   readonly game: AdminGame;
-  /** False without `games.edit`, and for a game in the bin: the tab shows its data and saves nothing. */
+  /**
+   * False without the open tab's right to change it (`games.edit`; the SEO tab also `seo.manage`), and for
+   * a game in the bin: the tab shows its data and saves nothing.
+   */
   readonly canEdit: boolean;
 };
 
@@ -49,13 +53,19 @@ export function useGameEditor(): GameEditorValue {
   return value;
 }
 
-/** Why the tabs save nothing, or `null` when they can. */
-function readOnlyReason(game: AdminGame, mayEdit: boolean): string | null {
+/** Why the open tab saves nothing, or `null` when it can. */
+function readOnlyReason(
+  game: AdminGame,
+  mayEdit: boolean,
+  tab: GameEditorTab | null,
+): string | null {
   if (game.deletedAt !== null) {
     return 'This game is in the bin, so it cannot be changed. Restore it first.';
   }
   if (!mayEdit) {
-    return 'You can look at this game but not change it: that needs the Edit games permission.';
+    return tab === 'seo'
+      ? 'You can look at this game’s SEO fields but not change them: that needs the Edit games or the SEO permission.'
+      : 'You can look at this game but not change it: that needs the Edit games permission.';
   }
   return null;
 }
@@ -199,15 +209,17 @@ export function GameEditorShell({
   children: ReactNode;
 }): JSX.Element {
   const query = useGame(gameId);
-  const mayEdit = useCan('games.edit');
-  const mayRestore = useCan('games.delete');
   const pathname = usePathname();
+  const tab = tabOfPath(pathname);
+  // Each tab has its own right to change it: the SEO tab also opens to an SEO Manager.
+  const mayEdit = useCan(tabEditRule(tab));
+  const mayRestore = useCan('games.delete');
   const value = useMemo(
     () =>
       query.data === undefined
         ? null
-        : { game: query.data, canEdit: readOnlyReason(query.data, mayEdit) === null },
-    [query.data, mayEdit],
+        : { game: query.data, canEdit: readOnlyReason(query.data, mayEdit, tab) === null },
+    [query.data, mayEdit, tab],
   );
 
   if (query.isPending) {
@@ -239,12 +251,12 @@ export function GameEditorShell({
   }
 
   const { game } = value;
-  const reason = readOnlyReason(game, mayEdit);
+  const reason = readOnlyReason(game, mayEdit, tab);
   return (
     <div className="flex flex-col gap-6">
       <EditorBreadcrumbs
         game={game}
-        tab={tabOfPath(pathname)}
+        tab={tab}
         insideTab={isPageInsideTab(pathname) ? insideTabLabel(pathname) : null}
       />
       <EditorHeader game={game} />

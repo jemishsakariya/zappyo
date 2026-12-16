@@ -12,7 +12,6 @@ import type { z } from 'zod';
 
 import {
   AppForm,
-  CheckboxField,
   conflictAsFieldError,
   FormSection,
   MediaFormField,
@@ -39,7 +38,6 @@ export const CollectionFormSchema = CreateCollectionBodySchema.pick({
   title: true,
   descriptionHtml: true,
   status: true,
-  isIndexable: true,
 }).extend({
   slug: SlugSchema,
   cover: MediaAssetSummarySchema.nullable(),
@@ -54,7 +52,6 @@ const FIELD_LABELS = {
   descriptionHtml: 'Description',
   cover: 'Cover image',
   status: 'Visibility',
-  isIndexable: 'Search engines may list its page',
 };
 
 const EMPTY: CollectionValues = {
@@ -63,7 +60,6 @@ const EMPTY: CollectionValues = {
   descriptionHtml: '',
   cover: null,
   status: 'DRAFT',
-  isIndexable: true,
 };
 
 function valuesOf(collection: AdminCollection): CollectionValues {
@@ -73,11 +69,13 @@ function valuesOf(collection: AdminCollection): CollectionValues {
     descriptionHtml: collection.descriptionHtml,
     cover: collection.cover,
     status: collection.status,
-    isIndexable: collection.isIndexable,
   };
 }
 
-/** The fields both saves send: the cover as its id. */
+/**
+ * The fields both saves send: the cover as its id. The index switch is not here: it is in the SEO card
+ * (P4-AD-02), and a new collection starts indexable.
+ */
 function sharedFields(values: CollectionOutput) {
   return {
     title: values.title,
@@ -85,7 +83,6 @@ function sharedFields(values: CollectionOutput) {
     descriptionHtml: values.descriptionHtml,
     coverMediaId: values.cover?.id ?? null,
     status: values.status,
-    isIndexable: values.isIndexable,
   };
 }
 
@@ -97,6 +94,8 @@ type CollectionFormProps =
       collection: AdminCollection;
       /** After a save, or after loading the latest version following a stale save. */
       onSaved: (collection: AdminCollection) => void;
+      /** Shown to an SEO Manager without `collections.manage` (decision 0025 point 3). */
+      readOnly?: boolean | undefined;
     };
 
 /**
@@ -107,6 +106,7 @@ type CollectionFormProps =
 export function CollectionForm(props: CollectionFormProps): JSX.Element {
   const router = useRouter();
   const loaded = props.mode === 'edit' ? props.collection : null;
+  const readOnly = props.mode === 'edit' && props.readOnly === true;
   const form = useAppForm(CollectionFormSchema, loaded === null ? EMPTY : valuesOf(loaded));
   const create = useCreateCollection();
   const update = useUpdateCollection();
@@ -142,6 +142,7 @@ export function CollectionForm(props: CollectionFormProps): JSX.Element {
         loaded === null ? 'Collection created' : `Collection saved. ${WEBSITE_UPDATE_NOTE}`
       }
       fieldLabels={FIELD_LABELS}
+      readOnly={readOnly}
       onCancel={() => {
         router.push(routes.collections());
       }}
@@ -156,11 +157,18 @@ export function CollectionForm(props: CollectionFormProps): JSX.Element {
       }
     >
       <FormSection title="Details">
-        <TextField<CollectionValues> name="title" label="Title" required autoComplete="off" />
+        <TextField<CollectionValues>
+          name="title"
+          label="Title"
+          required
+          readOnly={readOnly}
+          autoComplete="off"
+        />
         <SlugField<CollectionValues>
           name="slug"
           label="Slug"
           required
+          readOnly={readOnly}
           sourceName="title"
           prefix="/collection/"
           hint="The end of the collection's address on the website."
@@ -168,12 +176,14 @@ export function CollectionForm(props: CollectionFormProps): JSX.Element {
         <RichTextField<CollectionValues>
           name="descriptionHtml"
           label="Description"
+          readOnly={readOnly}
           hint="Shown at the top of the collection page."
         />
         <MediaFormField<CollectionValues>
           name="cover"
           label="Cover image"
           kind="IMAGE"
+          readOnly={readOnly}
           hint="A wide image for the top of the collection page and for sharing."
         />
       </FormSection>
@@ -181,6 +191,7 @@ export function CollectionForm(props: CollectionFormProps): JSX.Element {
         <RadioField<CollectionValues>
           name="status"
           label="Visibility"
+          readOnly={readOnly}
           options={[
             { value: 'DRAFT', label: 'Draft', hint: 'Only admins see it.' },
             {
@@ -189,11 +200,6 @@ export function CollectionForm(props: CollectionFormProps): JSX.Element {
               hint: 'Its page is on the website, and it can be a homepage row.',
             },
           ]}
-        />
-        <CheckboxField<CollectionValues>
-          name="isIndexable"
-          label="Search engines may list its page"
-          hint="Untick to keep a published collection out of search results."
         />
       </FormSection>
     </AppForm>

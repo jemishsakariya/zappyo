@@ -8,6 +8,7 @@ import { RowActionsMenu } from '@/components/data-table/row-actions-menu';
 import type { RowAction } from '@/components/data-table';
 import type { SortableTreeItemControls } from '@/components/sortable';
 import { StatusBadge } from '@/components/status-badge';
+import { NoindexMarker } from '@/features/seo';
 import { routes } from '@/lib/routes';
 
 type CategoryRowProps = {
@@ -116,6 +117,7 @@ export function CategoryRow({
             Featured
           </span>
         ) : null}
+        {category.isIndexable ? null : <NoindexMarker />}
         <StatusBadge kind="visibility" status={category.isVisible ? 'VISIBLE' : 'HIDDEN'} />
         <span className="text-body-sm text-mute tabular-nums">{gamesCountText(category)}</span>
         <RowActionsMenu

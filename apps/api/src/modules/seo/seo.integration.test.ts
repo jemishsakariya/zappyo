@@ -269,6 +269,7 @@ describe('a page’s SEO fields', () => {
     ok(await saveMetadata(`category/${categoryId}`, { metaDescription: description }));
     expect(testApp.cacheRefreshes).toEqual([[`category:${categorySlug}`]]);
     testApp.cacheRefreshes.length = 0;
+    const before = await database.client.category.findUniqueOrThrow({ where: { id: categoryId } });
     ok(
       await saveMetadata(`category/${categoryId}`, {
         metaDescription: description,
@@ -276,6 +277,9 @@ describe('a page’s SEO fields', () => {
       }),
     );
     expect(testApp.cacheRefreshes).toEqual([[`category:${categorySlug}`, 'categories', 'seo']]);
+    // The switch is the SEO fields' own: the category's form, open beside them, is not made stale.
+    const after = await database.client.category.findUniqueOrThrow({ where: { id: categoryId } });
+    expect(after).toMatchObject({ isIndexable: false, updatedAt: before.updatedAt });
 
     const page = PublicCategorySchema.parse(
       dataOf(PublicCategorySchema).parse(

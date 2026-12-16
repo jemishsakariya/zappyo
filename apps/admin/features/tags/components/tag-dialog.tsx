@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { CreateTagBodySchema, SlugSchema, type AdminTag } from '@zappyo/validation';
 import { useState, type JSX, type RefObject } from 'react';
 import type { z } from 'zod';
@@ -15,10 +16,11 @@ import {
   TextField,
   useAppForm,
 } from '@/components/form';
+import { SeoFieldsCard } from '@/features/seo';
 import { UNSAVED_CHANGES_MESSAGE } from '@/hooks/use-unsaved-guard';
 import { savedMessageFor } from '@/lib/public-site';
 
-import { useCreateTag, useUpdateTag } from '../api/tags.queries';
+import { tagKeys, useCreateTag, useUpdateTag } from '../api/tags.queries';
 
 /** The create body's fields, with the slug always filled in (it follows the name until edited). */
 export const TagFormSchema = CreateTagBodySchema.pick({
@@ -72,6 +74,7 @@ export function TagDialog({
   const [opened] = useState(tag);
   const create = useCreateTag();
   const update = useUpdateTag();
+  const queryClient = useQueryClient();
 
   async function save(values: TagOutput): Promise<undefined> {
     const fields = {
@@ -112,7 +115,7 @@ export function TagDialog({
       <DialogContent
         title={tag === null ? 'New tag' : `Edit "${tag.name}"`}
         description="Tags describe what a game is like. A game can have several."
-        className="max-w-140"
+        className="max-w-180"
         onCloseAutoFocus={(event) => {
           const target =
             returnFocusTo.current?.isConnected === true
@@ -156,6 +159,22 @@ export function TagDialog({
             hint="A hidden tag stays on its games, but the website does not list it."
           />
         </AppForm>
+        {tag === null ? (
+          <p className="text-body-sm text-mute">
+            Its SEO fields and the switch that keeps it out of search results come once it is
+            created.
+          </p>
+        ) : (
+          <SeoFieldsCard
+            target="tag"
+            entityId={tag.id}
+            isOnWebsite={tag.isVisible}
+            onSaved={() => {
+              // The table shows the index switch.
+              void queryClient.invalidateQueries({ queryKey: tagKeys.lists() });
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

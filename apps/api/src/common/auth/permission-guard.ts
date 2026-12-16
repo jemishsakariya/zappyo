@@ -69,6 +69,21 @@ export function requireAdminSession(request: {
   return request.adminSession;
 }
 
+/**
+ * The session, when it holds at least one of `permissions`: for a route open to more than one permission
+ * (`config.permission: 'authenticated'`), such as an editor an SEO Manager may read (decision 0025 point 3).
+ */
+export function requireAnyPermission(
+  request: { adminSession: AdminSessionContext | null },
+  permissions: readonly PermissionKey[],
+): AdminSessionContext {
+  const session = requireAdminSession(request);
+  if (!permissions.some((permission) => session.permissions.includes(permission))) {
+    throw new ForbiddenError('FORBIDDEN', 'You do not have permission to do this.');
+  }
+  return session;
+}
+
 export interface AdminGuardOptions {
   authenticator: AdminSessionAuthenticator;
   cookie: SessionCookie;

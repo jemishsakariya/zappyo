@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MediaFieldProps } from '@/components/pickers/media-picker';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
+import { sampleSeoMetadata } from '@/test/seo-samples';
 import { sampleCategory } from '@/test/category-samples';
 import { memoryRouter } from '@/test/memory-router';
 import { createQueryClient } from '@/services/query-client';
@@ -25,6 +26,10 @@ const api = vi.hoisted(() => ({
   reorderCategories: vi.fn(),
 }));
 vi.mock('../api/categories.api', () => api);
+
+// The SEO card reads its own route (tested with the card): here, a page with no SEO fields yet.
+const seoApi = vi.hoisted(() => ({ getSeoMetadata: vi.fn(), saveSeoMetadata: vi.fn() }));
+vi.mock('@/features/seo/api/seo.api', () => seoApi);
 
 const PICKED: MediaAssetSummary = {
   id: '01900000-0000-7000-8000-0000000000aa',
@@ -132,6 +137,9 @@ function renderEdit(id: string): ReturnType<typeof renderInPanel> {
 }
 
 beforeEach(() => {
+  seoApi.getSeoMetadata
+    .mockReset()
+    .mockResolvedValue(sampleSeoMetadata({ entityType: 'category' }));
   memoryRouter.reset('/categories/new');
   for (const mock of Object.values(api)) {
     mock.mockReset();
@@ -240,6 +248,16 @@ describe('editing a category', () => {
     renderEdit(ID.shooter);
     await screen.findByRole('heading', { level: 1, name: 'Shooter' });
     expect(screen.queryByRole('link', { name: /View on site/ })).toBeNull();
+  });
+
+  it('shows the category’s SEO fields under its form (P4-AD-02)', async () => {
+    api.getCategory.mockResolvedValue(tree()[1] ?? sampleCategory());
+    renderEdit(ID.shooter);
+    const seo = await screen.findByRole('form', { name: 'Search engines and sharing' });
+    expect(
+      within(seo).getByRole('switch', { name: 'Search engines may list this page' }),
+    ).toBeDefined();
+    expect(seoApi.getSeoMetadata).toHaveBeenCalledWith('category', ID.shooter, expect.anything());
   });
 
   it('shows the category, and never offers itself or its subcategories as its parent', async () => {
