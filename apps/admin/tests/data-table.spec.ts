@@ -32,11 +32,11 @@ test('sorting, paging, search and filters live in the URL, and Back returns', as
   await expect(page).toHaveURL('/internal/gallery?sort=title');
   await expect(table(page).getByRole('row').nth(1)).toContainText('Block Drop 1');
 
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page).toHaveURL('/internal/gallery?page=2&sort=title');
   await expect(page.getByRole('navigation', { name: 'Pagination' })).toContainText('25–48 of 60');
 
-  await page.getByLabel('Status').selectOption('HIDDEN');
+  await page.getByLabel('Status', { exact: true }).selectOption('HIDDEN');
   await expect(page).toHaveURL('/internal/gallery?sort=title&status=HIDDEN');
   await page.getByLabel('Search sample games').fill('car');
   await expect(page).toHaveURL('/internal/gallery?q=car&sort=title&status=HIDDEN');
@@ -76,7 +76,7 @@ test('the row menu works from the keyboard and asks before a destructive action'
   ).toBeVisible();
   await expect(menuButton).toBeFocused();
   // Nothing is left blocking the page after the menu and the dialog.
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page).toHaveURL('/internal/gallery?page=2&sort=title');
 });
 

@@ -236,7 +236,7 @@ export async function signInThroughApi(context: BrowserContext, admin: TestAdmin
 
 /**
  * The link in the newest email of this template to this address, read from the queued `send-email` job
- * (development and tests have no mail server; the worker would only log it). `variable` names the link
+ * (the email itself goes to the mail catcher, or to the worker log when no mail server is set). `variable` names the link
  * in the template's variables, for example `resetUrl`.
  */
 export async function latestEmailLink(
@@ -259,6 +259,10 @@ export async function latestEmailLink(
       );
       cursor = next;
       for (const key of keys) {
+        // A job also owns `:lock` and `:logs` keys while the worker sends it; only the job itself is a hash.
+        if ((await redis.type(key)) !== 'hash') {
+          continue;
+        }
         const [data, timestamp] = await redis.hmget(key, 'data', 'timestamp');
         if (typeof data !== 'string') {
           continue;
