@@ -1,7 +1,7 @@
 /**
  * The SEO module (kyp/backend/api-design.md, SEO; decision 0025): the `seo` settings, per-page overrides,
- * the `seo` block of public responses and redirects (`recordMovedPath` and `releasePath` are called by the
- * modules whose public paths move).
+ * the `seo` block of public responses, redirects, and the sitemap and robots data. The modules whose public
+ * paths move call `recordMovedPath`, `releasePath` and `changePublicPath` in their own transaction.
  *
  * `createSeo` builds the resolver first, because the public games, categories, tags and collections services
  * need it; `seoModule` then registers the routes.
@@ -22,6 +22,8 @@ import { createSeoRepository, type SeoRepository } from './seo.repository.js';
 import { createSeoResolver, type SeoResolver } from './seo.resolver.js';
 import { registerPublicSeoRoutes } from './seo.routes.js';
 import { createSeoService } from './seo.service.js';
+import { registerSitemapRoutes } from './sitemap.routes.js';
+import { createSitemapService } from './sitemap.service.js';
 
 export { changePublicPath, recordMovedPath, releasePath } from './redirects.store.js';
 export type { SeoResolver } from './seo.resolver.js';
@@ -89,4 +91,11 @@ export function seoModule(
   const redirects = createRedirectsService({ database, cache, audit, cacheInvalidator });
   registerRedirectAdminRoutes(app, { service: redirects });
   registerPublicRedirectRoutes(app, { service: redirects });
+  registerSitemapRoutes(app, {
+    service: createSitemapService({
+      database,
+      publicUrls,
+      seoSettings: async () => seo.resolver.settings(),
+    }),
+  });
 }

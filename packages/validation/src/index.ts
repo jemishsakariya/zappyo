@@ -38,3 +38,4 @@ export * from './routes/public-paths.js';
 export * from './seo/redirects.schemas.js';
 export * from './seo/seo-templates.js';
 export * from './seo/seo.schemas.js';
+export * from './seo/sitemap.schemas.js';

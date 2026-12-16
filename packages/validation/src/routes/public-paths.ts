@@ -28,6 +28,8 @@ export const publicPaths = {
   faq: (): string => '/faq',
   /** A CMS page such as `/about-us`. */
   cmsPage: (slug: string): string => `/${segment(slug)}`,
+  /** The sitemap index; its files are at `/sitemaps/{name}.xml`. */
+  sitemapIndex: (): string => '/sitemap.xml',
 } as const;
 
 /**

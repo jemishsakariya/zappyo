@@ -121,8 +121,10 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 
 - Built from SEO settings by `app/robots.ts`.
 - Default rules: allow everything, then disallow `/favorites`, `/recently-played`, `/login`, `/register`,
-  `/account`, `/forgot-password`, `/reset-password`, `/verify-email`, `/internal/`, `/api/`. `/search` is not
-  disallowed: it is `noindex, follow`, and a crawler must be able to read that (P4-PL-01).
+  `/account`, `/forgot-password`, `/reset-password`, `/verify-email`, `/internal/`, `/api/`, `/admin/`,
+  `/preview/` (`ROBOTS_ALWAYS_DISALLOWED`, P4-BE-04), then the admin's own paths. `/search` is not
+  disallowed: it is `noindex, follow`, and a crawler must be able to read that (P4-PL-01). The API gives the
+  list at `GET /v1/seo/robots`.
 - It links the sitemap index.
 - On any environment that is not production, it disallows everything, and every page is `noindex`.
 - The admin panel has its own host with `Disallow: /` and `noindex` on every page.

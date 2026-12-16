@@ -99,6 +99,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     Playwright — index lists the children; a newly published game appears after revalidation; an
     unpublished one disappears; a changed slug shows the new URL only.
   - **Plan change (P4-PL-01, 2026-12-16):** route handlers do not go through the root layout's `connection()` (FE-0012), so the sitemap and robots handlers must call `connection()` (or be marked dynamic) and read through the tagged cache, or they would be built once at `next build`. There is no `sitemap` tag: a sitemap file is tagged with the item and list tags it lists (`games`, `categories`, …, `seo`). A `static` sitemap lists the indexable fixed routes (P4-BE-04 note). In maintenance mode they answer `503` (decision 0025 point 5).
+  - **Note (P4-BE-04, 2026-12-16):** the API side is built. `GET /v1/seo/sitemap` gives `{ type, count, pages, lastModified }` per type (`SITEMAP_TYPES` in `@zappyo/validation`); name the files `{type}` when `pages` is 1 and `{type}-{n}` above (seo.md shows `games-1`, `games-2`), and skip a type with `pages` 0. `GET /v1/seo/sitemap/{type}?page=` gives `{ path, lastModified, imageUrl }` entries (`imageUrl` for games only; `lastModified` is `null` for the fixed pages). `GET /v1/seo/robots` gives `{ disallow, sitemapPath }` for P4-FE-05.
 
 - [ ] **P4-FE-05 — robots.txt**
   - **Do:** Build `app/robots.ts` from SEO settings with the default disallow list and the sitemap link.
@@ -269,3 +270,4 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | **Reviewed at phase start (P4-PL-01).** Notes on every step: what exists (metadata, robots helper, rich-text renderer, breadcrumbs, `FaqItem`, routes), dynamic sitemap and robots handlers, indexing in tests, icons through the builder, upper-case redirects only, the maintenance check in the proxy, and decision 0025. The Phase 3 note to move the renderer to `features/cms/` is withdrawn. |
 | 2026-12-16 | Note from P4-BE-02 on P4-FE-01: where the API's final `seo` values come from, the `seo` tag the four page fetchers must add, and the shared `publicPaths`. |
 | 2026-12-16 | Note on P4-FE-06: the redirect lookup's shape from P4-BE-03. |
+| 2026-12-16 | Note on P4-FE-04: the sitemap and robots data shapes from P4-BE-04. |
