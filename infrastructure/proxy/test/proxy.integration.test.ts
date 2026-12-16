@@ -35,6 +35,17 @@ const MEDIA_ASSET = randomUUID();
 const MEDIA_DATE = new Date('2026-12-06T00:00:00Z');
 
 const VALID_TOKEN = `valid-${randomBytes(12).toString('hex')}`;
+/** A developer submission's private preview (P6-BE-09): its own key, its build under `submissions/`. */
+const SUBMISSION = randomUUID();
+const SUBMISSION_BUILD = randomUUID();
+const SUBMISSION_UPLOAD = randomUUID();
+const PREVIEW_KEY = gameKeyOf('ps');
+const SUBMISSION_FOLDER = `submissions/${SUBMISSION}/builds/${SUBMISSION_BUILD}`;
+const SUBMISSION_TOKEN = `submission-${randomBytes(12).toString('hex')}`;
+const NO_PREFIX_TOKEN = `no-prefix-${randomBytes(12).toString('hex')}`;
+const OTHER_GAME_PREFIX_TOKEN = `other-prefix-${randomBytes(12).toString('hex')}`;
+const OTHER_BUILD_PREFIX_TOKEN = `other-build-prefix-${randomBytes(12).toString('hex')}`;
+const ESCAPING_PREFIX_TOKEN = `escaping-${randomBytes(12).toString('hex')}`;
 const EXPIRED_TOKEN = `expired-${randomBytes(12).toString('hex')}`;
 const OTHER_BUILD_TOKEN = `other-${randomBytes(12).toString('hex')}`;
 
@@ -96,6 +107,28 @@ beforeAll(async () => {
     cacheControl: IMMUTABLE,
     metadata: { isolation: 'on' },
   });
+  await storage.putObject(
+    'games',
+    storageKeys.submissionBuildFile(SUBMISSION, SUBMISSION_BUILD, 'index.html'),
+    PAGE,
+    { contentType: 'text/html; charset=utf-8', cacheControl: 'public, max-age=60' },
+  );
+  await storage.putObject(
+    'games',
+    storageKeys.submissionBuildFile(SUBMISSION, SUBMISSION_BUILD, 'js/game.js'),
+    GAME_JS,
+    { contentType: 'text/javascript', cacheControl: IMMUTABLE },
+  );
+  // A submission's quarantined upload and image copy: never served by any host.
+  await storage.putObject('quarantine', storageKeys.uploadArchive(SUBMISSION_UPLOAD), 'zip', {
+    contentType: 'application/zip',
+  });
+  await storage.putObject(
+    'quarantine',
+    storageKeys.submissionImagePreview(SUBMISSION, SUBMISSION_UPLOAD),
+    'webp',
+    { contentType: 'image/webp' },
+  );
   // A manifest lives in the games bucket too, but outside any game's folder: it must never be reachable.
   await storage.putObject('games', storageKeys.buildManifest(BUILD), '{}', {
     contentType: 'application/json',
@@ -118,6 +151,31 @@ beforeAll(async () => {
       [VALID_TOKEN, { gameKey: GAME, buildId: BUILD }],
       [EXPIRED_TOKEN, { gameKey: GAME, buildId: BUILD, expired: true }],
       [OTHER_BUILD_TOKEN, { gameKey: GAME, buildId: OTHER_BUILD }],
+      [
+        SUBMISSION_TOKEN,
+        { gameKey: PREVIEW_KEY, buildId: SUBMISSION_BUILD, prefix: SUBMISSION_FOLDER },
+      ],
+      [NO_PREFIX_TOKEN, { gameKey: GAME, buildId: BUILD, prefix: null }],
+      [
+        OTHER_GAME_PREFIX_TOKEN,
+        { gameKey: OTHER_GAME, buildId: BUILD, prefix: `games/${GAME}/builds/${BUILD}` },
+      ],
+      [
+        OTHER_BUILD_PREFIX_TOKEN,
+        {
+          gameKey: PREVIEW_KEY,
+          buildId: BUILD,
+          prefix: `submissions/${SUBMISSION}/builds/${SUBMISSION_BUILD}`,
+        },
+      ],
+      [
+        ESCAPING_PREFIX_TOKEN,
+        {
+          gameKey: PREVIEW_KEY,
+          buildId: SUBMISSION_BUILD,
+          prefix: `submissions/../games/${GAME}/builds/${SUBMISSION_BUILD}`,
+        },
+      ],
     ]),
   });
   proxy = await startProxyContainer({
@@ -137,6 +195,9 @@ afterAll(async () => {
     await storage.deletePrefix('games', `games/${gameKey}/`);
   }
   await storage.deleteObject('games', storageKeys.buildManifest(BUILD));
+  await storage.deletePrefix('games', storageKeys.submissionPrefix(SUBMISSION));
+  await storage.deletePrefix('quarantine', storageKeys.submissionPrefix(SUBMISSION));
+  await storage.deletePrefix('quarantine', storageKeys.uploadPrefix(SUBMISSION_UPLOAD));
   for (const variant of ['w640', 'original']) {
     await storage.deleteObject(
       'media',
@@ -311,6 +372,74 @@ describe('preview hosts', () => {
 
   it('answers 404 for a missing file behind a valid token', async () => {
     expect((await get(previewHost(GAME), `/${VALID_TOKEN}/${BUILD}/missing.js`)).status).toBe(404);
+  });
+
+  it('serves a submission’s preview build from the folder the check names', async () => {
+    for (const path of ['index.html', 'js/game.js']) {
+      const response = await get(
+        previewHost(PREVIEW_KEY),
+        `/${SUBMISSION_TOKEN}/${SUBMISSION_BUILD}/${path}`,
+      );
+      expect(response.status, path).toBe(200);
+      expect(response.headers['cache-control'], path).toBe('no-store');
+      expect(response.headers['referrer-policy'], path).toBe('no-referrer');
+    }
+    // The token opens only its own build, on its own host.
+    expect(
+      (await get(previewHost(PREVIEW_KEY), `/${SUBMISSION_TOKEN}/${BUILD}/index.html`)).status,
+    ).toBe(403);
+    expect(
+      (await get(previewHost(GAME), `/${SUBMISSION_TOKEN}/${SUBMISSION_BUILD}/index.html`)).status,
+    ).toBe(403);
+  });
+
+  it('answers 404 when the check names no folder, another game’s, another build’s or a bad one', async () => {
+    expect((await get(previewHost(GAME), `/${NO_PREFIX_TOKEN}/${BUILD}/index.html`)).status).toBe(
+      404,
+    );
+    expect(
+      (await get(previewHost(OTHER_GAME), `/${OTHER_GAME_PREFIX_TOKEN}/${BUILD}/index.html`))
+        .status,
+    ).toBe(404);
+    expect(
+      (await get(previewHost(PREVIEW_KEY), `/${OTHER_BUILD_PREFIX_TOKEN}/${BUILD}/index.html`))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await get(
+          previewHost(PREVIEW_KEY),
+          `/${ESCAPING_PREFIX_TOKEN}/${SUBMISSION_BUILD}/index.html`,
+        )
+      ).status,
+    ).toBe(404);
+  });
+});
+
+describe('submitted files are never public', () => {
+  it('no game host can name a submission’s preview build', async () => {
+    for (const host of [gameHost(GAME), gameHost(PREVIEW_KEY), gameHost(SUBMISSION.slice(0, 8))]) {
+      expect((await get(host, `/${SUBMISSION_BUILD}/index.html`)).status, host).toBe(404);
+      expect((await get(host, `/${SUBMISSION_BUILD}/js/game.js`)).status, host).toBe(404);
+    }
+    // A path that climbs above the root is refused by nginx itself (400) before any key is built.
+    const climbing = await get(
+      gameHost(GAME),
+      `/${BUILD}/../../../submissions/${SUBMISSION}/builds/${SUBMISSION_BUILD}/index.html`,
+    );
+    expect([400, 404]).toContain(climbing.status);
+  });
+
+  it('the media host serves neither submission files nor quarantined uploads', async () => {
+    for (const path of [
+      `/${SUBMISSION_FOLDER}/index.html`,
+      `/${storageKeys.submissionImagePreview(SUBMISSION, SUBMISSION_UPLOAD)}`,
+      `/${storageKeys.uploadArchive(SUBMISSION_UPLOAD)}`,
+      `/media/../${SUBMISSION_FOLDER}/index.html`,
+      `/media/%2e%2e/${storageKeys.uploadArchive(SUBMISSION_UPLOAD)}`,
+    ]) {
+      expect((await get('localhost:8080', path)).status, path).toBe(404);
+    }
   });
 });
 

@@ -39,7 +39,7 @@ const DOMAIN = (STORAGE_ENV.GAME_DOMAIN ?? '').replace(/:\d+$/, '');
 
 const UNKNOWN_ID = '0190f0f0-0000-7000-8000-00000000000a';
 const PreviewBody = dataOf(PreviewTokenSchema);
-const { contentSecurityPolicy, permissionsPolicy, crossOriginIsolation } =
+const { contentSecurityPolicy, permissionsPolicy, crossOriginIsolation, previewPrefix } =
   GAME_CHECK_RESPONSE_HEADERS;
 
 let testApp: TestApp;
@@ -301,6 +301,8 @@ describe('GET /internal/preview-check', () => {
       ]);
       expect(String(response.headers[permissionsPolicy])).toContain('fullscreen=(self)');
       expect(response.headers[crossOriginIsolation]).toBeUndefined();
+      // The proxy serves the preview from the folder the check names (P6-BE-09).
+      expect(response.headers[previewPrefix]).toBe(`games/${game.gameKey}/builds/${build.id}`);
     }
   });
 
@@ -472,6 +474,8 @@ describe('GET /internal/game-origin-check', () => {
     expect(directives.get('connect-src')).toEqual(["'self'", 'data:', 'blob:']);
     expect(String(response.headers[permissionsPolicy])).toContain('camera=()');
     expect(response.headers[crossOriginIsolation]).toBeUndefined();
+    // The public game host builds its keys itself; only a preview names a folder.
+    expect(response.headers[previewPrefix]).toBeUndefined();
   });
 
   it('never serves a draft build on the published host, even with a valid preview token around', async () => {

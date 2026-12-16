@@ -1,11 +1,16 @@
 # Zappyo's local hosts on port 8080 (kyp/backend/storage.md section 6):
 #
 #   {gameKey}.${PROXY_GAME_DOMAIN}                       /{buildId}/<path>          a game's files
-#   preview-{gameKey}.${PROXY_GAME_DOMAIN}               /{token}/{buildId}/<path>  a build's private preview
+#   preview-{key}.${PROXY_GAME_DOMAIN}                   /{token}/{buildId}/<path>  a private preview: a game
+#                                                                                    build, or a developer
+#                                                                                    submission's build
 #   localhost                                            /media/<key>               media files
 #
-# Files come from Garage's web endpoint (decision 0021). The object key is always built here from the host
-# and the path, so a request can never name another game's files or anything outside its build. HTML
+# Files come from Garage's web endpoint (decision 0021). On a game host the object key is always built here
+# from the host and the path, so a request can never name another game's files or anything outside its
+# build. On a preview host the API's check names the build's folder (X-Zappyo-Preview-Prefix, decision
+# 0028 section 5), and the proxy accepts only the two folder shapes below, for this host and this build id.
+# HTML
 # documents on a game host, and every request on a preview host, are first checked by the API through
 # auth_request (BE-0007); the contract of those checks is in README.md.
 
@@ -72,6 +77,19 @@ map "$upstream_http_x_amz_meta_isolation:$check_isolation" $isolation_coep {
 map $check_isolation $check_coop {
   on same-origin;
   default "";
+}
+
+# The folder a preview is served from: what the preview check answered (X-Zappyo-Preview-Prefix, read
+# with auth_request_set), accepted only when it is
+#   games/{key}/builds/{buildId}              a game build: the key is this host's, the id the path's
+#   submissions/{submissionId}/builds/{buildId}  a submission's preview build: the id is the path's
+# Anything else (no header, another game's folder, another build) gives a folder that never exists, so
+# the answer is 404. `volatile`: worked out again on each use, never before the check has answered.
+map "$preview_prefix|$game_key|$preview_build_id" $preview_folder {
+  volatile;
+  "~^(games/([a-z0-9]{4,32})/builds/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))\|\2\|\3$" $1;
+  "~^(submissions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/builds/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))\|[a-z0-9]{4,32}\|\2$" $1;
+  default "__zappyo-no-preview";
 }
 
 # Public game hosts.
@@ -178,6 +196,7 @@ server {
     auth_request_set $check_csp $upstream_http_x_zappyo_content_security_policy;
     auth_request_set $check_permissions $upstream_http_x_zappyo_permissions_policy;
     auth_request_set $check_isolation $upstream_http_x_zappyo_cross_origin_isolation;
+    auth_request_set $preview_prefix $upstream_http_x_zappyo_preview_prefix;
     include /etc/nginx/conf.d/game-file.inc;
     include /etc/nginx/conf.d/game-document.inc;
     # A preview is never cached, and its URL (which holds the token) is never sent to other hosts.
@@ -187,7 +206,7 @@ server {
     # A refused token stays 403, so the admin panel can tell an expired preview from a missing file.
     error_page 404 /__zappyo/not-found;
     error_page 500 =503 /__zappyo/unavailable;
-    proxy_pass http://garage_web/games/$game_key/builds/$preview_build_id/$preview_file_path;
+    proxy_pass http://garage_web/$preview_folder/$preview_file_path;
   }
 
   location = /__zappyo/preview-check {
