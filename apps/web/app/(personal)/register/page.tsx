@@ -3,11 +3,18 @@ import type { JSX } from 'react';
 
 import { AccountCard, RegisterForm } from '@/features/account';
 import { requireAccountsOpen } from '@/lib/accounts';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
+import { routes } from '@/lib/routes';
 
 /** Never indexed. Read per request: `next build` runs without the environment. */
-export function generateMetadata(): Metadata {
-  return { title: 'Create an account', robots: robotsFor({ index: false, follow: false }) };
+export function generateMetadata(): Promise<Metadata> {
+  return unindexedPageMetadata({
+    title: 'Create an account',
+    description:
+      'Create a free player account to keep your favorites and progress on every device.',
+    path: routes.register(),
+    follow: false,
+  });
 }
 
 /** `/register` (P3-FE-15). */

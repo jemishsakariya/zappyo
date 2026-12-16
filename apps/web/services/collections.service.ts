@@ -22,7 +22,8 @@ export function getCollectionPage(
     cachedRead(
       `/v1/collections/${checked}`,
       PublicCollectionPageSchema,
-      [cacheTags.collection(checked), cacheTags.games()],
+      // `seo`: an SEO settings save changes the page's final values (P4-BE-02).
+      [cacheTags.collection(checked), cacheTags.games(), cacheTags.seo()],
       CACHE_LIFETIME_SECONDS.item,
       { page },
     ),

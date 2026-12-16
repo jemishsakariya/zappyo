@@ -12,26 +12,22 @@ import {
   SidebarScript,
   SiteShell,
 } from '@/features/navigation';
+import { buildSiteMetadata, loadSiteSeo } from '@/features/seo';
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { accountsOpen } from '@/lib/accounts';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
-import { robotsFor } from '@/lib/robots';
 import { NONCE_HEADER } from '@/lib/security-headers';
 
 import '@/styles/globals.css';
 
 /**
- * The defaults every page starts from. Only production allows indexing (`WEB_ALLOW_INDEXING`); every
- * other environment tells search engines `noindex, nofollow` on every page (pages that set their own
- * robots rule use `robotsFor` too). Phase 4 adds the title
- * template and descriptions from the SEO settings.
+ * The defaults every page starts from (`buildSiteMetadata`): the canonical origin as the base address, the
+ * verification codes, the icons and manifest, and the robots rule. Only production allows indexing
+ * (`WEB_ALLOW_INDEXING`); every other environment tells search engines `noindex, nofollow` on every page.
+ * Each page sets its own title, description, canonical and sharing tags through `features/seo`.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const brand = await loadBrand();
-  return {
-    title: { default: brand.siteName, template: `%s | ${brand.siteName}` },
-    robots: robotsFor({ index: true, follow: true }),
-  };
+  return buildSiteMetadata((await loadSiteSeo()).siteMetadata);
 }
 
 type RootLayoutProps = {

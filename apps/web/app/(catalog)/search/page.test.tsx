@@ -7,6 +7,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 
 import SearchPage, { generateMetadata } from './page';
 
+vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
 vi.mock('@/services/search.service', async (importOriginal) => ({
   ...(await importOriginal<typeof SearchService>()),
   searchGames: vi.fn(),
@@ -62,9 +63,12 @@ describe('the search page', () => {
   });
 
   it('is never indexed', async () => {
-    expect(await generateMetadata({ searchParams: Promise.resolve({ q: 'neon' }) })).toEqual({
-      title: 'Results for “neon”',
+    const metadata = await generateMetadata({ searchParams: Promise.resolve({ q: 'neon' }) });
+    expect(metadata).toMatchObject({
+      title: { absolute: 'Results for “neon” | Zappyo' },
+      description: 'Free online games matching “neon”, ready to play in your browser.',
       robots: { index: false, follow: true },
     });
+    expect(metadata.alternates).toBeUndefined();
   });
 });

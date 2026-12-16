@@ -48,7 +48,7 @@ unchanged in [../reference/brand/](../reference/brand/README.md).
 | 1 | **Full logo** (the word "Zappyo") | **Received** 2026-12-05: `zappyo-logo-full-v2.webp`, 1443×724, transparent background. Work copy trimmed to the artwork: `apps/web/public/brand/zappyo-logo.webp` (251×112) | Header in both themes, admin login, emails |
 | 2 | **Full logo** for **light** backgrounds | **Not needed.** The dark purple and yellow-to-orange outlines keep the same file readable on both theme backgrounds (checked) | — |
 | 3 | **Icon only** | **Received** 2026-12-05: `zappyo-logo-icon-v2.webp`, 724×724. Its background outside the rounded square is **light grey, not transparent**: the work copy `apps/web/public/brand/zappyo-icon.webp` (P1-FE-11, 128×128) cuts it away with a rounded mask, unless the owner sends a transparent or SVG version | Collapsed sidebar, phone header, loading screen, and the source for every favicon and app icon |
-| 4 | **Social sharing image** (1200×630) | **Made by the team** in Phase 3 from the full logo on the brand purple | Shown when a Zappyo link is shared; the default for pages without their own image |
+| 4 | **Social sharing image** (1200×630) | **Made by the team** (P4-FE-01, 2026-12-16): `apps/web/public/social-default.png`, the full logo (820 pixels wide) on a radial gradient from the logo purple `#6214B7` to the deep purple `#2C024E`. An image set in the SEO settings replaces it | Shown when a Zappyo link is shared; the default for pages without their own image |
 
 From asset 3 we generate the rest ourselves: `favicon.ico`, the SVG favicon, the 180×180 Apple touch icon and
 the 192 and 512 app icons. The owner does not need to make those. 724 pixels is enough for all of them. At
@@ -58,8 +58,13 @@ the 192 and 512 app icons. The owner does not need to make those. 724 pixels is 
 background gone) is in `apps/web/app/` as Next.js file conventions, so every page links them: `favicon.ico`
 (16, 32 and 48 pixels), `icon.png` (32) and `apple-icon.png` (180). Checked by eye at 16 and 32 on dark and
 light: the "Z" reads, the sparks blur as expected. Still to come: the SVG favicon waits for a vector logo
-(open question 9); the 192 and 512 app icons come with the web manifest, and a favicon uploaded in settings
-replaces these, both in P4-FE-01.
+(open question 9).
+
+**Moved and added (P4-FE-01, 2026-12-16):** the icons are now in `apps/web/public/` and the metadata builder
+links them (Next.js file conventions would override an uploaded favicon), with two new app icons cut the
+same way: `icon-192.png` and `icon-512.png`, listed in the web manifest `/manifest.webmanifest`. A favicon
+uploaded in settings replaces the built-in ones. The two brand colours that code outside the theme needs
+(the manifest's theme colour) are tokens in `@zappyo/ui` (`BRAND_COLORS`, `packages/ui/src/tokens/brand-colors.ts`).
 
 Nice to have, not blocking (open question 9 in the root README): vector (SVG) versions of both logos, which
 stay sharp at every size; the icon with a transparent background; and the name of the font in the logo.

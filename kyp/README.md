@@ -212,6 +212,8 @@ to build next. Code and `kyp` must always tell the same story.
 > tables, SEO settings and overrides, redirects, the sitemap and robots data, CMS pages, content preview
 > tokens, the blog, scheduled publishing of pages and posts, FAQs, the draft policy pages, navigation menus, the
 > SEO reports and the cache tags for all of them: **the Phase 4 backend steps are done** (P4-BE-01 to P4-BE-13).
+> Website so far: every page's metadata (title, description, canonical, robots, sharing tags, icons, web
+> manifest) built from the API's SEO values (P4-FE-01, P4-FE-02).
 
 ---
 

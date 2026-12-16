@@ -8,6 +8,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 
 import CollectionPage, { generateMetadata } from './page';
 
+vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
 vi.mock('@/services/collections.service', () => ({ getCollectionPage: vi.fn() }));
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({
@@ -48,8 +49,8 @@ const params = Promise.resolve({ slug: 'staff-picks' });
 describe('the collection page', () => {
   it('names the collection and counts its games', async () => {
     vi.mocked(getCollectionPage).mockResolvedValue(collection(''));
-    expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toEqual({
-      title: 'Staff Picks',
+    expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toMatchObject({
+      title: { absolute: 'Staff Picks | Zappyo' },
       description: '2 games, picked by our team.',
       robots: { index: true, follow: true },
     });

@@ -118,8 +118,8 @@ test.describe('the visual and state review', () => {
     request,
   }) => {
     await page.goto('/');
-    const icon = page.locator('head link[rel="icon"][type="image/png"]');
-    await expect(icon).toHaveAttribute('sizes', '32x32');
+    const icon = page.locator('head link[rel="icon"][type="image/png"][sizes="32x32"]');
+    await expect(icon).toHaveAttribute('href', '/icon.png');
     const appleIcon = page.locator('head link[rel="apple-touch-icon"]');
     await expect(appleIcon).toHaveAttribute('sizes', '180x180');
 

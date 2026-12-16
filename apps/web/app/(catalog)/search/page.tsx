@@ -7,7 +7,7 @@ import { ListPage, parsePage, type SearchParams } from '@/features/catalog';
 import { SearchBox } from '@/features/navigation';
 import { searchResultsCount, SEARCH_HUE } from '@/features/search';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { cleanSearchText, searchGames } from '@/services/search.service';
 
@@ -16,10 +16,15 @@ type SearchPageProps = { searchParams: Promise<SearchParams> };
 /** Never indexed: search results are thin and endless (kyp/frontend/seo.md). */
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
   const text = cleanSearchText((await searchParams).q);
-  return {
+  return unindexedPageMetadata({
     title: text === null ? 'Search' : `Results for “${text}”`,
-    robots: robotsFor({ index: false, follow: true }),
-  };
+    description:
+      text === null
+        ? 'Search every game on the site by name.'
+        : `Free online games matching “${text}”, ready to play in your browser.`,
+    path: null,
+    follow: true,
+  });
 }
 
 /**

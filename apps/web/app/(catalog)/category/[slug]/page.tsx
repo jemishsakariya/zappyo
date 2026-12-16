@@ -20,7 +20,7 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { robotsFor } from '@/lib/robots';
+import { pageMetadata, siteTitle } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { getCategory } from '@/services/categories.service';
 import { listGames } from '@/services/games.service';
@@ -31,17 +31,29 @@ type CategoryPageProps = {
   searchParams: Promise<SearchParams>;
 };
 
-/** The basic title and description; Phase 4 adds the category's own SEO fields. */
-export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+/**
+ * The category's final SEO values from the API (its index switch and the games minimum included); page 2
+ * and later get the page suffix and their own canonical, and the sort never changes the canonical.
+ */
+export async function generateMetadata({
+  params,
+  searchParams,
+}: CategoryPageProps): Promise<Metadata> {
   const category = await getCategory((await params).slug);
   if (category === null) {
     return {};
   }
-  return {
-    title: categoryTitle(category.name),
-    description: categoryTagline(category.name),
-    robots: robotsFor({ index: category.isIndexable, follow: true }),
-  };
+  const { page } = parseListQuery(await searchParams);
+  return pageMetadata(({ site }) => ({
+    seo: category.seo,
+    fallback: {
+      title: siteTitle(categoryTitle(category.name), site.siteName),
+      description: categoryTagline(category.name),
+      path: routes.category(category.slug),
+      isIndexable: category.isIndexable,
+    },
+    page,
+  }));
 }
 
 /**

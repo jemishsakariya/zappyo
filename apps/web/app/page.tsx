@@ -2,18 +2,18 @@ import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
 import { HomepageSections } from '@/features/home';
-import { robotsFor } from '@/lib/robots';
+import { staticRouteMetadata } from '@/features/seo';
+import { routes } from '@/lib/routes';
 import { getHomepage } from '@/services/homepage.service';
 import { getPublicSettings } from '@/services/settings.service';
 
-/** The homepage's basic title and description; Phase 4 adds the full metadata from the SEO settings. */
-export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getPublicSettings();
-  return {
-    title: { absolute: `${settings.siteName}: ${settings.tagline}` },
-    description: settings.tagline,
-    robots: robotsFor({ index: true, follow: true }),
-  };
+/** The SEO settings' values for the home page, else `{siteName}: {tagline}` and the tagline. */
+export function generateMetadata(): Promise<Metadata> {
+  return staticRouteMetadata('home', ({ site, tagline }) => ({
+    title: `${site.siteName}: ${tagline}`,
+    description: tagline,
+    path: routes.home(),
+  }));
 }
 
 /**

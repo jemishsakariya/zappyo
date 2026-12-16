@@ -54,7 +54,7 @@ action refreshes which tags). Tag names are built by `cacheTags` in `@zappyo/val
 | `blog-category:{slug}` | One blog category page |
 | `faqs` | Global FAQ |
 | `ads` | Ad providers and placements |
-| `seo` | SEO defaults, robots rules, redirects, verification codes |
+| `seo` | SEO defaults, robots rules, redirects, verification codes. Since P4-FE-01 the game, category, tag and collection fetchers also carry it, because their `seo` block uses the SEO settings and a settings save refreshes `seo`, not each item tag. Every page reads the SEO settings for its metadata (`getSeoSettings`). |
 
 A safety time limit is also set on every cached fetch (for example 1 hour for lists, 24 hours for single
 pages), so a missed refresh heals itself.
@@ -131,6 +131,7 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | URL | Mode | Notes | Phase |
 |---|---|---|---|
 | `/robots.txt` | Static + refresh (`seo`) | Built from SEO settings | 4 |
+| `/manifest.webmanifest` | Route handler (dynamic, `Cache-Control: public, max-age=3600`) | Web manifest: site name and tagline from settings, the 192 and 512 icons (P4-FE-01) | 4 |
 | `/sitemap.xml` | Static + refresh | Sitemap index | 4 |
 | `/sitemaps/{name}.xml` | Static + refresh | Child sitemaps: games, categories, tags, collections, pages, blog | 4 |
 | `/ads.txt` | Static + refresh (`ads`) | Text managed by admins | 5 |

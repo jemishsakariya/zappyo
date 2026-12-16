@@ -3,15 +3,21 @@ import type { JSX } from 'react';
 
 import { AccountCard, ResetPasswordForm } from '@/features/account';
 import { requireAccountsOpen, singleParam } from '@/lib/accounts';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
+import { routes } from '@/lib/routes';
 
 type ResetPasswordPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 /** Never indexed. Read per request: `next build` runs without the environment. */
-export function generateMetadata(): Metadata {
-  return { title: 'Set a new password', robots: robotsFor({ index: false, follow: false }) };
+export function generateMetadata(): Promise<Metadata> {
+  return unindexedPageMetadata({
+    title: 'Set a new password',
+    description: 'Choose a new password for your player account.',
+    path: routes.resetPassword(),
+    follow: false,
+  });
 }
 
 /** `/reset-password?token=…` (P3-FE-15), from the emailed link. */

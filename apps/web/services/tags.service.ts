@@ -1,4 +1,10 @@
-import { dataOf, listOf, PublicTagSchema, type PublicTag } from '@zappyo/validation';
+import {
+  dataOf,
+  listOf,
+  PublicTagPageSchema,
+  PublicTagSchema,
+  type PublicTagPage,
+} from '@zappyo/validation';
 import type { z } from 'zod';
 
 import { CACHE_LIFETIME_SECONDS, cacheTags, type CacheTag } from '@/lib/cache-tags';
@@ -37,12 +43,13 @@ export function listTags(filter: TagListFilter = {}): Promise<TagPage> {
 }
 
 /** One visible tag (`GET /v1/tags/{slug}`), or `null`. */
-export async function getTag(slug: string): Promise<PublicTag | null> {
+export async function getTag(slug: string): Promise<PublicTagPage | null> {
   const answer = await readItemBySlug(slug, (checked) =>
     cachedRead(
       `/v1/tags/${checked}`,
-      dataOf(PublicTagSchema),
-      [cacheTags.tag(checked)],
+      dataOf(PublicTagPageSchema),
+      // `seo`: an SEO settings save changes the page's final values (P4-BE-02).
+      [cacheTags.tag(checked), cacheTags.seo()],
       CACHE_LIFETIME_SECONDS.item,
     ),
   );

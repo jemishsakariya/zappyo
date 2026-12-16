@@ -15,8 +15,8 @@ import {
   toPlayableGame,
 } from '@/features/game';
 import { GamePagePlayer } from '@/features/player';
+import { pageMetadata, siteTitle } from '@/features/seo';
 import { getConfig } from '@/lib/config';
-import { robotsFor } from '@/lib/robots';
 import { logServerWarning } from '@/lib/server-log';
 import { routes } from '@/lib/routes';
 import { getGame, listGames, listRelatedGames } from '@/services/games.service';
@@ -42,20 +42,23 @@ async function orNone<T>(read: Promise<T>, none: T, what: string): Promise<T> {
 }
 
 /**
- * Indexed, with its canonical address on the website's own origin. Phase 4 adds the game's own SEO fields
- * (meta title and description, Open Graph, structured data).
+ * The game's final SEO values from the API (its own fields, else its text, else the site defaults); an old
+ * cached answer without them falls back to the title, short description and thumbnail.
  */
 export async function generateMetadata({ params }: GamePageProps): Promise<Metadata> {
   const game = await getGame((await params).slug);
   if (game === null) {
     return {};
   }
-  return {
-    title: game.title,
-    description: game.shortDescription,
-    robots: robotsFor({ index: true, follow: true }),
-    alternates: { canonical: `${getConfig().webOrigin}${routes.game(game.slug)}` },
-  };
+  return pageMetadata(({ site }) => ({
+    seo: game.seo,
+    fallback: {
+      title: siteTitle(game.title, site.siteName),
+      description: game.shortDescription,
+      path: routes.game(game.slug),
+      imageUrl: game.artworkUrl ?? game.iconUrl,
+    },
+  }));
 }
 
 /**

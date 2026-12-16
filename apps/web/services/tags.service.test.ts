@@ -44,9 +44,9 @@ describe('tags', () => {
     });
   });
 
-  it('reads one tag under its tag', async () => {
+  it('reads one tag under its tag and seo, with its SEO values (null in an older answer)', async () => {
     const fetchMock = answer({ data: TAG });
-    expect(await getTag('cars')).toEqual(TAG);
-    expect(lastCall(fetchMock)).toMatchObject({ tags: ['tag:cars'] });
+    expect(await getTag('cars')).toEqual({ ...TAG, seo: null });
+    expect(lastCall(fetchMock)).toMatchObject({ tags: ['tag:cars', 'seo'] });
   });
 });

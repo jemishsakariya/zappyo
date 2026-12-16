@@ -6,7 +6,8 @@ architecture, not a late add-on. This file turns the SEO section of the original
 > **Status:** target design. Built mainly in Phase 4
 > ([plans/phase-4-seo-cms.md](./plans/phase-4-seo-cms.md)); the basics (server rendering, clean URLs,
 > semantic HTML) start in Phase 1. Checked against the Phase 3 code at P4-PL-01 (2026-12-16): title patterns,
-> robots defaults, the tag rule and the static sitemap corrected.
+> robots defaults, the tag rule and the static sitemap corrected. Metadata (section 2) and the canonical and
+> indexing rules (sections 3 and 6) are built (P4-FE-01, P4-FE-02).
 
 **What SEO work can and cannot do:** it makes pages discoverable and indexable. It does not guarantee
 rankings. We never promise a ranking.
@@ -27,6 +28,26 @@ rankings. We never promise a ranking.
 Every page builds its metadata on the server with `generateMetadata`, using builders in
 `apps/web/features/seo`. No page writes meta tags by hand.
 
+### How it is built (P4-FE-01)
+
+- The API gives the final values (decision [0025](../decisions/0025-phase-4-seo-and-content-rules.md) point 1):
+  the `seo` block of a game, category, tag or collection (`title` is the whole `<title>`, with the template
+  already applied), and `GET /v1/seo/settings` for the canonical origin, verification codes, default social
+  image and the titles of the static routes. The website only maps them; it never applies the order of
+  sources itself. When `seo` is `null` (an answer cached before the field existed), the page's own values
+  are used.
+- `loadSiteSeo()` reads the public settings and the SEO settings once per request (both cached with tags; a
+  failed read falls back to the built-in defaults and logs a warning). The canonical origin is the SEO
+  setting, or `WEB_ORIGIN` when it is empty.
+- `buildSiteMetadata` (root layout): `metadataBase`, the title template `%s | {siteName}`, the robots rule,
+  verification (`google-site-verification`, and `msvalidate.01` for Bing), icons, the web manifest and the
+  Open Graph and Twitter defaults.
+- `buildPageMetadata` (every page, through `pageMetadata`, `staticRouteMetadata` or `unindexedPageMetadata`
+  in `route-metadata.ts`): absolute title, description, robots, canonical, Open Graph and Twitter card.
+- Text helpers in `seo-text.ts`: `cutDescription` cuts at a word boundary at most 155 characters and ends
+  with `…`; `withPageSuffix` adds ` — Page {n}` from page 2. The social title and description never get the
+  suffix.
+
 ### Order of sources
 
 For each field, the first value that exists wins:
@@ -46,8 +67,10 @@ For each field, the first value that exists wins:
 | Open Graph | `og:title`, `og:description`, `og:url`, `og:type`, `og:image` (1200×630), `og:site_name`, `og:locale`. Game pages use the game's social image, or its featured image. Blog posts use `article` type with published and modified times. |
 | Twitter card | `summary_large_image` with the same title, description and image. |
 | Verification | Search Console (and other) verification codes from SEO settings, as meta tags. |
-| `<html lang>` | The site language from settings. |
-| Icons | Favicon and app icons from site settings. |
+| `<html lang>` | `en`, and `og:locale` `en_US` (`SITE_LOCALE`), until a language setting exists (P4-PL-01). |
+| Icons | The favicon uploaded in site settings when there is one; otherwise the built-in `favicon.ico`, `icon.png` (32), `icon-192.png`, `icon-512.png` and `apple-icon.png` (180) in `apps/web/public/`. All are emitted by `buildSiteMetadata`, not by Next.js file conventions. |
+| Web manifest | `/manifest.webmanifest` (`app/manifest.webmanifest/route.ts`): site name, tagline, theme colour `BRAND_COLORS.purple`, the 192 and 512 icons. |
+| Default social image | The SEO setting, or the built-in `/social-default.png` (1200×630, the logo on the brand gradient). |
 
 ### Default title patterns (changeable in admin)
 
@@ -77,7 +100,7 @@ Page 2 and later add ` — Page {n}` to the title and the description, so they a
 | A sorted list (`?sort=new`) | The same URL **without** `sort`. Sort variants are not separate pages for search engines. |
 | Unknown or tracking parameters (`?utm_…`) | The URL without them |
 | A game in several categories | The game has one URL (`/games/{slug}`), so there is no duplicate |
-| An admin-set canonical on a game, page or post | The admin's value wins |
+| An admin-set canonical on a game, page or post | The admin's value wins (the API returns it as `seo.canonicalPath`; `?page=n` is kept only when the canonical is the page's own path) |
 | `/search` | No canonical needed; the page is `noindex` |
 
 Other rules:

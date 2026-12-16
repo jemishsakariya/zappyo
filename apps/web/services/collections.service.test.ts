@@ -54,7 +54,7 @@ describe('getCollectionPage', () => {
     expect(await getCollectionPage('best-of-2026', 2)).toEqual(page);
     expect(lastCall(fetchMock)).toMatchObject({
       url: 'http://api.internal:4000/v1/collections/best-of-2026?page=2',
-      tags: ['collection:best-of-2026', 'games'],
+      tags: ['collection:best-of-2026', 'games', 'seo'],
     });
   });
 });

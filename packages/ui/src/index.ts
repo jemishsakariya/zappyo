@@ -5,6 +5,7 @@ export {
   normalizeHue,
   type CategoryColors,
 } from './tokens/category-color.js';
+export { BRAND_COLORS } from './tokens/brand-colors.js';
 
 export { cn, TEXT_STYLES } from './lib/cn.js';
 export { hueStyle, type HueStyle } from './lib/hue.js';

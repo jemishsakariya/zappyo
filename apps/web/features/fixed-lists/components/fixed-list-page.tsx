@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { PublicGameSummary } from '@zappyo/validation';
+import type { PublicGameSummary, StaticSeoRouteKey } from '@zappyo/validation';
 import type { JSX, ReactNode } from 'react';
 
 import {
@@ -11,7 +11,7 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { AdSlot } from '@/features/ads';
-import { robotsFor } from '@/lib/robots';
+import { siteTitle, staticRouteMetadata } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 
@@ -22,14 +22,33 @@ export type FixedListPageProps = {
   markerFor?: (game: PublicGameSummary) => ReactNode;
 };
 
-/** A fixed list's title and description; Phase 4 adds the SEO settings' own. */
-export function fixedListMetadata(list: FixedListKey): Metadata {
+/** The fixed page whose SEO values each list uses (`GET /v1/seo/settings`). */
+const SEO_ROUTE_KEY: Readonly<Record<FixedListKey, StaticSeoRouteKey>> = {
+  all: 'games',
+  new: 'new-games',
+  popular: 'popular-games',
+  trending: 'trending-games',
+};
+
+/**
+ * A fixed list's metadata: the SEO settings' values for the list, else its own title and description;
+ * page 2 and later get the page suffix and their own canonical (the sort never does).
+ */
+export async function fixedListMetadata(
+  list: FixedListKey,
+  searchParams: Promise<SearchParams>,
+): Promise<Metadata> {
   const definition = FIXED_LISTS[list];
-  return {
-    title: definition.title,
-    description: definition.description,
-    robots: robotsFor({ index: true, follow: true }),
-  };
+  const { page } = parseListQuery(await searchParams);
+  return staticRouteMetadata(
+    SEO_ROUTE_KEY[list],
+    ({ site }) => ({
+      title: siteTitle(definition.title, site.siteName),
+      description: definition.description,
+      path: definition.href({}),
+    }),
+    page,
+  );
 }
 
 /**

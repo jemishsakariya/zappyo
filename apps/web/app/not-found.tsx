@@ -5,14 +5,16 @@ import type { JSX } from 'react';
 import { Button, EmptyState } from '@zappyo/ui';
 
 import { SearchBox } from '@/features/navigation';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
 import { routes } from '@/lib/routes';
 
-export function generateMetadata(): Metadata {
-  return {
+export function generateMetadata(): Promise<Metadata> {
+  return unindexedPageMetadata({
     title: 'Page not found',
-    robots: robotsFor({ index: false, follow: true }),
-  };
+    description: 'This page does not exist or has moved. Find a game to play from the home page.',
+    path: null,
+    follow: true,
+  });
 }
 
 /**

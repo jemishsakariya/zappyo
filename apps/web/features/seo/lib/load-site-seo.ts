@@ -1,0 +1,71 @@
+import {
+  SETTINGS_DEFAULTS,
+  type PublicSeo,
+  type PublicSeoSettings,
+  type PublicSettings,
+  type StaticSeoRouteKey,
+} from '@zappyo/validation';
+
+import { getConfig } from '@/lib/config';
+import { logServerWarning } from '@/lib/server-log';
+import { getSeoSettings } from '@/services/seo.service';
+import { getPublicSettings } from '@/services/settings.service';
+
+import type { SiteSeo } from './page-metadata';
+import { siteSeoOf, type SiteMetadataInput } from './site-metadata';
+
+/** What the metadata builders read once per request: the site facts and the fixed pages' values. */
+export interface LoadedSiteSeo {
+  readonly site: SiteSeo;
+  readonly siteMetadata: SiteMetadataInput;
+  readonly tagline: string;
+  readonly staticRoutes: Partial<Record<StaticSeoRouteKey, PublicSeo>>;
+}
+
+async function orFallback<T>(read: () => Promise<T>, fallback: T, what: string): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    logServerWarning(`Metadata: ${what} not read, defaults used`, { error: String(error) });
+    return fallback;
+  }
+}
+
+/** The settings the metadata reads. */
+type BrandSettings = Pick<PublicSettings, 'siteName' | 'tagline' | 'branding'>;
+
+const DEFAULT_BRAND: BrandSettings = {
+  siteName: SETTINGS_DEFAULTS.general.siteName,
+  tagline: SETTINGS_DEFAULTS.general.tagline,
+  branding: { logoUrl: null, iconUrl: null, faviconUrl: null },
+};
+
+/**
+ * The site settings and the SEO settings, each from the tagged cache (`settings` and `seo`). If the API
+ * cannot answer, the built-in defaults are used, so metadata never stops a page: the page's own data shows
+ * the real error.
+ */
+export async function loadSiteSeo(): Promise<LoadedSiteSeo> {
+  const [settings, seo] = await Promise.all([
+    orFallback<BrandSettings>(getPublicSettings, DEFAULT_BRAND, 'site settings'),
+    // `null`: the website's own address, no codes, no default image, no fixed-page values.
+    orFallback<PublicSeoSettings | null>(getSeoSettings, null, 'SEO settings'),
+  ]);
+  const origin = (seo?.canonicalOrigin ?? getConfig().webOrigin).replace(/\/+$/, '');
+  return {
+    site: siteSeoOf({
+      siteName: settings.siteName,
+      origin,
+      defaultSocialImageUrl: seo?.defaultSocialImageUrl ?? null,
+    }),
+    siteMetadata: {
+      siteName: settings.siteName,
+      origin,
+      googleSiteVerification: seo?.googleSiteVerification ?? '',
+      bingSiteVerification: seo?.bingSiteVerification ?? '',
+      faviconUrl: settings.branding.faviconUrl,
+    },
+    tagline: settings.tagline,
+    staticRoutes: seo?.staticRoutes ?? {},
+  };
+}

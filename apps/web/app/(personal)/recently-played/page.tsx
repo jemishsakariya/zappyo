@@ -11,15 +11,20 @@ import {
   RECENTLY_PLAYED_TITLE,
   RecentlyPlayedList,
 } from '@/features/recently-played';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
 import { routes } from '@/lib/routes';
 
 /**
  * Never indexed: the list is the visitor's own (FE-0005). A function, so the configuration is read for each
  * request and not when the module loads: `next build` runs without the environment.
  */
-export function generateMetadata(): Metadata {
-  return { title: RECENTLY_PLAYED_TITLE, robots: robotsFor({ index: false, follow: true }) };
+export function generateMetadata(): Promise<Metadata> {
+  return unindexedPageMetadata({
+    title: RECENTLY_PLAYED_TITLE,
+    description: 'The games you played lately, newest first, kept in this browser or your account.',
+    path: routes.recentlyPlayed(),
+    follow: true,
+  });
 }
 
 /**

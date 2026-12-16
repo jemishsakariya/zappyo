@@ -11,15 +11,20 @@ import {
   FAVORITES_TITLE,
   FavoritesList,
 } from '@/features/favorites';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
 import { routes } from '@/lib/routes';
 
 /**
  * Never indexed: the list is the visitor's own (FE-0005). A function, so the configuration is read for each
  * request and not when the module loads: `next build` runs without the environment.
  */
-export function generateMetadata(): Metadata {
-  return { title: FAVORITES_TITLE, robots: robotsFor({ index: false, follow: true }) };
+export function generateMetadata(): Promise<Metadata> {
+  return unindexedPageMetadata({
+    title: FAVORITES_TITLE,
+    description: 'The games you marked as favorites, kept in this browser or your account.',
+    path: routes.favorites(),
+    follow: true,
+  });
 }
 
 /**

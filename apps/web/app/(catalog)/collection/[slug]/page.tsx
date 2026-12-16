@@ -14,7 +14,7 @@ import {
   type SearchParams,
 } from '@/features/catalog';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { robotsFor } from '@/lib/robots';
+import { pageMetadata, siteTitle } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { getCollectionPage } from '@/services/collections.service';
 
@@ -23,17 +23,30 @@ type CollectionPageProps = {
   searchParams: Promise<SearchParams>;
 };
 
-/** The basic title and description; Phase 4 adds the SEO settings' own. */
-export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
+/**
+ * The collection's final SEO values from the API; page 2 and later get the page suffix and their own
+ * canonical.
+ */
+export async function generateMetadata({
+  params,
+  searchParams,
+}: CollectionPageProps): Promise<Metadata> {
   const answer = await getCollectionPage((await params).slug);
   if (answer === null) {
     return {};
   }
-  return {
-    title: answer.data.title,
-    description: collectionTagline(answer.data.gamesCount),
-    robots: robotsFor({ index: answer.data.isIndexable, follow: true }),
-  };
+  const collection = answer.data;
+  const page = parsePage((await searchParams).page);
+  return pageMetadata(({ site }) => ({
+    seo: collection.seo,
+    fallback: {
+      title: siteTitle(collection.title, site.siteName),
+      description: collectionTagline(collection.gamesCount),
+      path: routes.collection(collection.slug),
+      isIndexable: collection.isIndexable,
+    },
+    page,
+  }));
 }
 
 /**

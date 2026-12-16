@@ -33,7 +33,8 @@ export async function getCategory(slug: string): Promise<PublicCategory | null> 
     cachedRead(
       `/v1/categories/${checked}`,
       dataOf(PublicCategorySchema),
-      [cacheTags.category(checked)],
+      // `seo`: an SEO settings save changes the page's final values (P4-BE-02).
+      [cacheTags.category(checked), cacheTags.seo()],
       CACHE_LIFETIME_SECONDS.item,
     ),
   );

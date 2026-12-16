@@ -240,7 +240,7 @@ menus. Content has drafts, previews, scheduling and revision history.
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI.
+- [x] All tests listed above pass in CI (run 49735257053 on 4a0ff72, every job green).
 - [x] Lint and type-check pass.
 - [x] No draft, hidden or `noindex` item appears in sitemap data (`sitemap.integration.test.ts`, P4-BE-04).
 - [x] kyp docs updated (list below).
@@ -283,3 +283,4 @@ menus. Content has drafts, previews, scheduling and revision history.
 | 2026-12-16 | P4-BE-11 done: navigation menus and ordered items, `GET /v1/navigation` with links resolved to current paths and links to hidden items left out, the default menus seeded, collection changes refreshing `navigation`. |
 | 2026-12-16 | P4-BE-05 done: the missing-metadata and broken-links reports, built daily and on request by `build-seo-reports` through the API, stored with what is wrong and when they were checked. |
 | 2026-12-16 | P4-BE-13 done: the public navigation cached in Redis under the `navigation` group, and the FAQ, navigation and redirect tag rules in their own tested files. Every Phase 4 backend step is ticked. |
+| 2026-12-16 | Definition of done complete: every job of CI run 49735257053 passed on the last backend commit. |

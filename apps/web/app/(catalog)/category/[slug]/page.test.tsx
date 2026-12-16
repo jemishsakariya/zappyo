@@ -10,6 +10,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 
 import CategoryPage, { generateMetadata } from './page';
 
+vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
 vi.mock('@/services/categories.service', () => ({ getCategory: vi.fn() }));
 vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
 vi.mock('@/services/tags.service', () => ({ listTags: vi.fn() }));
@@ -65,11 +66,25 @@ async function renderPage(search: Record<string, string> = {}): Promise<void> {
 describe('the category page', () => {
   it('names the category and follows its indexing choice', async () => {
     answers({ ...RACING, isIndexable: false });
-    expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toEqual({
-      title: 'Racing Games',
+    expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toMatchObject({
+      title: { absolute: 'Racing Games | Zappyo' },
       description: 'Play free racing games online in your browser.',
       robots: { index: false, follow: true },
     });
+  });
+
+  it('keeps the canonical on the category’s own address: no sort or other parameters, page 2 its own', async () => {
+    answers(RACING);
+    const sorted = await generateMetadata({
+      params,
+      searchParams: Promise.resolve({ sort: 'new', utm_source: 'mail' }),
+    });
+    expect(sorted.alternates).toEqual({ canonical: 'https://zappyo.test/category/racing' });
+    const second = await generateMetadata({
+      params,
+      searchParams: Promise.resolve({ sort: 'new', page: '2' }),
+    });
+    expect(second.alternates).toEqual({ canonical: 'https://zappyo.test/category/racing?page=2' });
   });
 
   it('reads the chosen sort and page of the category, with its tags', async () => {

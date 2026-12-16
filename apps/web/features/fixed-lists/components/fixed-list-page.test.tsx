@@ -6,6 +6,7 @@ import { gameSummary } from '@/test/fixtures/game-summary';
 
 import { FixedListPage, fixedListMetadata } from './fixed-list-page';
 
+vi.mock('@/features/seo/lib/load-site-seo', () => import('@/test/fixtures/site-seo'));
 vi.mock('@/services/games.service', () => ({ listGames: vi.fn() }));
 vi.mock('@/lib/config', () => ({ getConfig: () => ({ allowIndexing: true }) }));
 vi.mock('next/navigation', () => ({
@@ -59,11 +60,21 @@ describe('FixedListPage', () => {
     expect(() => render(page)).toThrow('NEXT_NOT_FOUND');
   });
 
-  it('names the list in the metadata and lets it be indexed', () => {
-    expect(fixedListMetadata('popular')).toEqual({
-      title: 'Popular Games',
+  it('names the list in the metadata and lets it be indexed', async () => {
+    expect(await fixedListMetadata('popular', Promise.resolve({}))).toMatchObject({
+      title: { absolute: 'Popular Games | Zappyo' },
       description: 'The games people are playing most right now.',
       robots: { index: true, follow: true },
+      alternates: { canonical: 'https://zappyo.test/popular-games' },
+    });
+  });
+
+  it('gives page 2 the page suffix and its own canonical, never the sort', async () => {
+    const metadata = await fixedListMetadata('all', Promise.resolve({ page: '2', sort: 'new' }));
+    expect(metadata).toMatchObject({
+      title: { absolute: 'All Games | Zappyo — Page 2' },
+      description: 'Every game on the site, ready to play in your browser. — Page 2',
+      alternates: { canonical: 'https://zappyo.test/games?page=2' },
     });
   });
 });

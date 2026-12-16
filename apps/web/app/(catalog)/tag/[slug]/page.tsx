@@ -13,7 +13,7 @@ import {
 } from '@/features/catalog';
 import { AdSlot } from '@/features/ads';
 import { favoriteMarkerFor } from '@/features/favorites';
-import { robotsFor } from '@/lib/robots';
+import { pageMetadata, siteTitle } from '@/features/seo';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 import { getTag } from '@/services/tags.service';
@@ -23,17 +23,26 @@ type TagPageProps = {
   searchParams: Promise<SearchParams>;
 };
 
-/** The basic title and description; Phase 4 adds the SEO settings' own. */
-export async function generateMetadata({ params }: TagPageProps): Promise<Metadata> {
+/**
+ * The tag's final SEO values from the API (its index switch and the games minimum included); page 2 and
+ * later get the page suffix and their own canonical.
+ */
+export async function generateMetadata({ params, searchParams }: TagPageProps): Promise<Metadata> {
   const tag = await getTag((await params).slug);
   if (tag === null) {
     return {};
   }
-  return {
-    title: tagTitle(tag.name),
-    description: tagTagline(tag),
-    robots: robotsFor({ index: tag.isIndexable, follow: true }),
-  };
+  const { page } = parseListQuery(await searchParams);
+  return pageMetadata(({ site }) => ({
+    seo: tag.seo,
+    fallback: {
+      title: siteTitle(tagTitle(tag.name), site.siteName),
+      description: tagTagline(tag),
+      path: routes.tag(tag.slug),
+      isIndexable: tag.isIndexable,
+    },
+    page,
+  }));
 }
 
 /**

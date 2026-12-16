@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { SLUG_PATTERN } from '@zappyo/validation';
+
 import { isReservedSlug, RESERVED_SLUGS, routes, withListQuery } from './routes';
 
 describe('routes', () => {
@@ -88,6 +90,11 @@ describe('reserved slugs', () => {
 
     expect(firstLevel).toContain('games');
     for (const name of firstLevel) {
+      // A file route such as `manifest.webmanifest` can never be a page slug: slugs have no dots.
+      if (!SLUG_PATTERN.test(name)) {
+        expect(name, `/${name} is a file route`).toContain('.');
+        continue;
+      }
       expect(isReservedSlug(name), `/${name} is a website folder`).toBe(true);
     }
   });

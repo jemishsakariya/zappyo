@@ -63,8 +63,9 @@ describe('categories', () => {
       seo: null,
       faqs: [],
     };
-    answer({ data: one });
+    const itemFetch = answer({ data: one });
     expect(await getCategory('racing')).toEqual(one);
+    expect(lastCall(itemFetch).tags).toEqual(['category:racing', 'seo']);
   });
 
   it('gives null for a hidden category without failing', async () => {

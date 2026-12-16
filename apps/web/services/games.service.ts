@@ -30,7 +30,11 @@ export async function getGame(slug: string): Promise<PublicGame | null> {
   try {
     const response = await apiRequest(`/v1/games/${slug}`, {
       schema: PublicGameResponseSchema,
-      cache: { tags: [cacheTags.game(slug)], revalidateSeconds: CACHE_LIFETIME_SECONDS.item },
+      // `seo`: an SEO settings save changes the page's final values (P4-BE-02).
+      cache: {
+        tags: [cacheTags.game(slug), cacheTags.seo()],
+        revalidateSeconds: CACHE_LIFETIME_SECONDS.item,
+      },
     });
     return response.data;
   } catch (error) {

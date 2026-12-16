@@ -80,7 +80,7 @@ describe('getGame', () => {
       'http://api.internal:4000/v1/games/car-racing',
       expect.objectContaining({
         cache: 'force-cache',
-        next: { tags: ['game:car-racing'], revalidate: CACHE_LIFETIME_SECONDS.item },
+        next: { tags: ['game:car-racing', 'seo'], revalidate: CACHE_LIFETIME_SECONDS.item },
       }),
     );
   });

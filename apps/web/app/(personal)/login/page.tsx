@@ -3,15 +3,21 @@ import type { JSX } from 'react';
 
 import { AccountCard, LoginForm, safeNextPath } from '@/features/account';
 import { requireAccountsOpen } from '@/lib/accounts';
-import { robotsFor } from '@/lib/robots';
+import { unindexedPageMetadata } from '@/features/seo';
+import { routes } from '@/lib/routes';
 
 type LoginPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 /** Never indexed. Read per request: `next build` runs without the environment. */
-export function generateMetadata(): Metadata {
-  return { title: 'Log in', robots: robotsFor({ index: false, follow: false }) };
+export function generateMetadata(): Promise<Metadata> {
+  return unindexedPageMetadata({
+    title: 'Log in',
+    description: 'Log in to keep your favorites and game progress on every device.',
+    path: routes.login(),
+    follow: false,
+  });
 }
 
 /**
