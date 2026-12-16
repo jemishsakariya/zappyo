@@ -251,7 +251,7 @@ to build next. Code and `kyp` must always tell the same story.
 > rules, `ads.txt`, consent settings, the reports screen and each game's Advertising tab, with the role
 > matrix and a check that no ad script loads in the panel (P5-AD-01 to P5-AD-08, P5-AD-11). The policy
 > checklist, 24px from every control and no layout shift on a computer or a phone (P5-PL-03), and end-to-end
-> scenarios 19 and 23 (P5-PL-04), green in CI run 49839448574; the phase review (P5-PL-05) also reviewed the
+> scenarios 19 and 23 (P5-PL-04). CI run 49853776281 is green on every job. The phase review (P5-PL-05) also reviewed the
 > Phase 6 plans against the code (notes in each for P6-PL-01). The demo seed turns test mode on, so the site shows labelled test ads.
 > **Blocked:** sending the AdSense and H5 Games Ads applications (P5-PL-02: they review a live site on its
 > own domain, with the owner's Google accounts); live AdSense and H5 Games Ads delivery and the AdSense

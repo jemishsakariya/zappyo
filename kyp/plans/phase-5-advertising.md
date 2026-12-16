@@ -173,3 +173,4 @@ be switched on by configuration once Google approves the site.
 | 2026-12-16 | CI keeps the Unity sample for the integration job too (the worker's build tests), and the last pages without ad placeholders are accepted from CI's screenshots. Scenario 19 gained its second test (P5-AD-05, 06, 08 and 11). |
 | 2026-12-16 | P5-PL-04 done: scenarios 19 and 23 passed in CI (run 49834913051). The Phase 6 plans reviewed for P5-PL-05 (notes in each). |
 | 2026-12-16 | P5-PL-05 done: the phase review. Every step is ticked or Blocked; status Blocked on Google's approval and the owner's consent tool. |
+| 2026-12-16 | CI run 49853776281 (commit 0321d63) is green on every job, with every Phase 5 test in it. |
