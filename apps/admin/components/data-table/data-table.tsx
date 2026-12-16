@@ -463,6 +463,7 @@ export function DataTable<Row extends RowData>({
           {...(pending.spec.typedConfirmation === undefined
             ? {}
             : { typedConfirmation: pending.spec.typedConfirmation })}
+          confirmDisabled={pending.spec.confirmDisabled === true}
           onConfirm={pending.run}
         />
       )}

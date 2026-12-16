@@ -82,6 +82,10 @@ export const routes = {
   blogPost: (postId: string): string => `/blog/posts/${encodeURIComponent(postId)}`,
   blogPostRevisions: (postId: string): string =>
     `/blog/posts/${encodeURIComponent(postId)}/revisions`,
+  /** The blog's categories, tags and authors (P4-AD-13). */
+  blogCategories: (): string => '/blog/categories',
+  blogTags: (): string => '/blog/tags',
+  blogAuthors: (): string => '/blog/authors',
   /** The FAQ groups (P4-AD-14). */
   faqs: (): string => '/faqs',
   adminUsers: (): string => '/system/admin-users',

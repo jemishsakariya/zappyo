@@ -82,7 +82,9 @@ apps/admin/
 │   ├── blog/                       The blog (P4-AD-11 on): blog-posts and blog-taxonomy api and queries
 │   │                               (posts; categories, tags and authors), the posts table, the post editor
 │   │                               (PostForm, RelatedPostsField, PostStatusCard, PostFactsCard,
-│   │                               lib/post-form.ts) and its revisions screen
+│   │                               lib/post-form.ts) and its revisions screen; the categories, tags and
+│   │                               authors screens on one frame (taxonomy-screen.tsx, lib/taxonomy.ts,
+│   │                               P4-AD-13)
 │   ├── faqs/
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)

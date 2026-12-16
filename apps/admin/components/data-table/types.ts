@@ -37,6 +37,8 @@ export type ConfirmSpec = {
   confirmLabel: string;
   tone?: 'default' | 'danger';
   typedConfirmation?: string;
+  /** Keeps the confirm button off: the action is not allowed now, and the description says why. */
+  confirmDisabled?: boolean;
 };
 
 /** One item of a row's action menu. */

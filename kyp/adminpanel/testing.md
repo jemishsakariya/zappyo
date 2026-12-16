@@ -47,7 +47,7 @@ They render one building block or screen and act like a user.
 | Form building blocks | Field errors show next to the field; Save is disabled until dirty; server validation errors land on the right fields |
 | Unsaved-changes guard | Leaving a dirty form asks first; a clean form does not |
 | Stale-update dialog | A `409 STALE_UPDATE` opens the dialog and never overwrites silently |
-| `ConfirmDialog` | The named action runs only after confirm; typed confirmation is enforced for high-impact actions; fields inside it and `confirmDisabled` keep the action off until they allow it; focus returns to the opener, or to the fallback once the opener is gone |
+| `ConfirmDialog` | The named action runs only after confirm; typed confirmation is enforced for high-impact actions; fields inside it and `confirmDisabled` keep the action off until they allow it (also from a row menu's `ConfirmSpec`, P4-AD-13); focus returns to the opener, or to the fallback once the opener is gone |
 | `StatusBadge` | Renders text and tone for each kind and value |
 | `Can` and sidebar | Hidden without the permission, shown with it |
 | Login and two-factor forms | Error messages for wrong password, wrong code, rate limit; code input submits at six digits |
