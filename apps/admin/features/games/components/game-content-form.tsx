@@ -5,6 +5,7 @@ import { useState, type JSX } from 'react';
 
 import { AppForm, FormSection, useAppForm } from '@/components/form';
 import { RichTextField } from '@/components/rich-text';
+import { OwnerFaqsSection } from '@/features/faqs';
 import { savedMessageFor } from '@/lib/public-site';
 
 import { useFetchLatestGame, useUpdateGame } from '../api/games.queries';
@@ -109,8 +110,21 @@ export function GameContentForm({ game, canEdit }: GameContentFormProps): JSX.El
   );
 }
 
-/** `/games/[gameId]/content`: the form for the game the editor shell loaded. */
+/**
+ * `/games/[gameId]/content`: the form for the game the editor shell loaded, then the game's FAQs
+ * (P4-AD-15), which save on their own with `faqs.manage` or `games.edit`.
+ */
 export function GameContentTab(): JSX.Element {
   const { game, canEdit } = useGameEditor();
-  return <GameContentForm key={game.id} game={game} canEdit={canEdit} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <GameContentForm key={game.id} game={game} canEdit={canEdit} />
+      <OwnerFaqsSection
+        key={`faqs-${game.id}`}
+        owner={{ scope: 'GAME', id: game.id, name: game.title }}
+        hostPermission="games.edit"
+        readOnly={game.deletedAt !== null}
+      />
+    </div>
+  );
 }

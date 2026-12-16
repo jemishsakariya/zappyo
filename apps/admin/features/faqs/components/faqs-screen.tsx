@@ -2,37 +2,23 @@
 
 import { ListFaqGroupsQuerySchema, type AdminFaqGroup } from '@zappyo/validation';
 import { MessageCircleQuestion, Plus } from 'lucide-react';
-import { useId, useRef, useState, type JSX } from 'react';
+import { useId, useRef, type JSX } from 'react';
 
 import { Button, EmptyState, Select, Skeleton } from '@zappyo/ui';
 
-import type { RowAction } from '@/components/data-table';
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
-import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { LoadingRegion } from '@/components/feedback/skeletons';
-import { toast } from '@/components/feedback/toast-store';
 import { PageHeader } from '@/components/layout/page-header';
 import { useUrlTableState } from '@/hooks/use-url-table-state';
-import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
 
-import { useDeleteFaqGroup, useFaqGroups, useReloadFaqGroups } from '../api/faqs.queries';
+import { useFaqGroups } from '../api/faqs.queries';
 import { SCOPE_OPTIONS } from '../lib/faq-scopes';
 
 import { FaqGroupCard } from './faq-group-card';
-import { FaqGroupDialog } from './faq-group-dialog';
-
-/** The open dialog: a new group, editing one, or the delete question, and the button that opened it. */
-type OpenDialog =
-  | { kind: 'new'; opener: HTMLElement | null }
-  | { kind: 'edit' | 'delete'; groupId: string; opener: HTMLElement | null };
+import { useFaqGroupDialogs } from './use-faq-group-dialogs';
 
 const NO_GROUPS: readonly AdminFaqGroup[] = [];
-
-/** "1 question", "3 questions". */
-function questionsText(count: number): string {
-  return count === 1 ? '1 question' : `${String(count)} questions`;
-}
 
 function NewGroupButton({ onOpen }: { onOpen: (opener: HTMLElement) => void }): JSX.Element {
   return (
@@ -101,42 +87,12 @@ function ScopeFilter({
 export function FaqsScreen(): JSX.Element {
   const table = useUrlTableState(ListFaqGroupsQuerySchema);
   const groups = useFaqGroups(table.params);
-  const reload = useReloadFaqGroups();
-  const remove = useDeleteFaqGroup();
-  const [open, setOpen] = useState<OpenDialog | null>(null);
-  const [reloads, setReloads] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = groups.data?.data ?? NO_GROUPS;
-  const chosen =
-    open === null || open.kind === 'new'
-      ? undefined
-      : list.find((group) => group.id === open.groupId);
-
-  function openNew(opener: HTMLElement): void {
-    setOpen({ kind: 'new', opener });
-  }
-
-  function close(): void {
-    setOpen(null);
-  }
-
-  function groupActions(group: AdminFaqGroup): RowAction[] {
-    return [
-      {
-        label: 'Edit group…',
-        onSelect: (opener) => {
-          setOpen({ kind: 'edit', groupId: group.id, opener });
-        },
-      },
-      {
-        label: 'Delete group…',
-        destructive: true,
-        onSelect: (opener) => {
-          setOpen({ kind: 'delete', groupId: group.id, opener });
-        },
-      },
-    ];
-  }
+  const { openNew, actionsFor, dialogs } = useFaqGroupDialogs({
+    groups: list,
+    fallbackFocusTo: heading,
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -178,7 +134,7 @@ export function FaqsScreen(): JSX.Element {
         <>
           <div className="flex flex-col gap-4">
             {list.map((group) => (
-              <FaqGroupCard key={group.id} group={group} actions={groupActions(group)} />
+              <FaqGroupCard key={group.id} group={group} actions={actionsFor(group)} />
             ))}
           </div>
           <DataTablePagination
@@ -189,48 +145,7 @@ export function FaqsScreen(): JSX.Element {
           />
         </>
       ) : null}
-      {open?.kind === 'new' ? (
-        <FaqGroupDialog
-          group={null}
-          onClose={close}
-          onReloadLatest={reload}
-          returnFocusTo={{ current: open.opener }}
-          fallbackFocusTo={heading}
-        />
-      ) : null}
-      {open?.kind === 'edit' && chosen !== undefined ? (
-        <FaqGroupDialog
-          key={reloads}
-          group={chosen}
-          onClose={close}
-          onReloadLatest={async () => {
-            await reload();
-            setReloads((count) => count + 1);
-          }}
-          returnFocusTo={{ current: open.opener }}
-          fallbackFocusTo={heading}
-        />
-      ) : null}
-      {open?.kind === 'delete' && chosen !== undefined ? (
-        <ConfirmDialog
-          open
-          onOpenChange={(isOpen) => {
-            if (!isOpen) {
-              close();
-            }
-          }}
-          title={`Delete "${chosen.title}"?`}
-          description={`The group and its ${questionsText(chosen.faqs.length)} disappear from the website. This cannot be undone.`}
-          confirmLabel="Delete group"
-          tone="danger"
-          returnFocusTo={{ current: open.opener }}
-          fallbackFocusTo={heading}
-          onConfirm={async () => {
-            await remove.mutateAsync(chosen.id);
-            toast.success(`${chosen.title} deleted. ${WEBSITE_UPDATE_NOTE}`);
-          }}
-        />
-      ) : null}
+      {dialogs}
     </div>
   );
 }

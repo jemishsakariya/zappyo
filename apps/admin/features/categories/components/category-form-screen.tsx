@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
+import { OwnerFaqsSection } from '@/features/faqs';
 import { SeoFieldsCard } from '@/features/seo';
 import { publicSite } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
@@ -89,6 +90,10 @@ export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.
           // The tree shows the index switch.
           void queryClient.invalidateQueries({ queryKey: categoryKeys.tree() });
         }}
+      />
+      <OwnerFaqsSection
+        owner={{ scope: 'CATEGORY', id: category.id, name: category.name }}
+        hostPermission="categories.manage"
       />
     </div>
   );

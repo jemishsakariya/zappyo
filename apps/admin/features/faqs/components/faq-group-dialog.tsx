@@ -31,6 +31,7 @@ import { groupPlace, scopeHint, scopeLabel } from '../lib/faq-scopes';
 import {
   GroupFormSchema,
   groupChanges,
+  type FaqOwner,
   groupValuesOf,
   newGroupBody,
   type GroupFormOutput,
@@ -143,6 +144,8 @@ function NewGroupPlaceFields({ mayPickOwner }: { mayPickOwner: boolean }): JSX.E
 type FaqGroupDialogProps = {
   /** The group to change, or `null` for a new one. */
   group: AdminFaqGroup | null;
+  /** The game or category a new group belongs to, in its editor; on `/faqs` the admin chooses. */
+  owner?: FaqOwner | undefined;
   onClose: () => void;
   /** After someone else changed the group: the list loads again, and the dialog opens afresh. */
   onReloadLatest: () => Promise<void>;
@@ -157,12 +160,13 @@ type FaqGroupDialogProps = {
  */
 export function FaqGroupDialog({
   group,
+  owner,
   onClose,
   onReloadLatest,
   returnFocusTo,
   fallbackFocusTo,
 }: FaqGroupDialogProps): JSX.Element {
-  const form = useAppForm(GroupFormSchema, groupValuesOf(group));
+  const form = useAppForm(GroupFormSchema, groupValuesOf(group, owner));
   const mayPickOwner = useCan('games.view');
   const create = useCreateFaqGroup();
   const update = useUpdateFaqGroup();
@@ -215,9 +219,15 @@ export function FaqGroupDialog({
           onCancel={onClose}
           onReloadLatest={onReloadLatest}
         >
-          {isNew ? (
+          {isNew && owner === undefined ? (
             <NewGroupPlaceFields mayPickOwner={mayPickOwner} />
-          ) : (
+          ) : null}
+          {isNew && owner !== undefined ? (
+            <p className="text-body-sm text-mute">
+              Shown on: {groupPlace({ scope: owner.scope, ownerName: owner.name })}.
+            </p>
+          ) : null}
+          {isNew ? null : (
             <p className="text-body-sm text-mute">
               Shown on: {groupPlace(group)}. The place of a saved group does not change.
             </p>

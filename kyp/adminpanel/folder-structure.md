@@ -86,8 +86,10 @@ apps/admin/
 │   │                               authors screens on one frame (taxonomy-screen.tsx, lib/taxonomy.ts,
 │   │                               P4-AD-13)
 │   ├── faqs/                       FAQ groups (P4-AD-14): faqs api and queries, the /faqs screen, the
-│   │                               group card (FaqGroupCard, reused by the game and category editors)
-│   │                               and dialog, lib/faq-scopes.ts and lib/group-form.ts
+│   │                               group card (FaqGroupCard) and dialog, the shared group dialogs
+│   │                               (use-faq-group-dialogs.tsx), the FAQs card of the game and category
+│   │                               editors (OwnerFaqsSection, P4-AD-15), lib/faq-scopes.ts and
+│   │                               lib/group-form.ts
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)
 │   ├── ads/

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MediaFieldProps } from '@/components/pickers/media-picker';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
+import { onePage } from '@/test/blog-samples';
 import { sampleSeoMetadata } from '@/test/seo-samples';
 import { sampleCategory } from '@/test/category-samples';
 import { memoryRouter } from '@/test/memory-router';
@@ -30,6 +31,10 @@ vi.mock('../api/categories.api', () => api);
 // The SEO card reads its own route (tested with the card): here, a page with no SEO fields yet.
 const seoApi = vi.hoisted(() => ({ getSeoMetadata: vi.fn(), saveSeoMetadata: vi.fn() }));
 vi.mock('@/features/seo/api/seo.api', () => seoApi);
+
+// The FAQ section reads its own route (tested with the section): here, a category with no FAQs yet.
+const faqsApi = vi.hoisted(() => ({ listFaqGroups: vi.fn(), createFaqGroup: vi.fn() }));
+vi.mock('@/features/faqs/api/faqs.api', () => faqsApi);
 
 const PICKED: MediaAssetSummary = {
   id: '01900000-0000-7000-8000-0000000000aa',
@@ -140,6 +145,7 @@ beforeEach(() => {
   seoApi.getSeoMetadata
     .mockReset()
     .mockResolvedValue(sampleSeoMetadata({ entityType: 'category' }));
+  faqsApi.listFaqGroups.mockReset().mockResolvedValue(onePage([]));
   memoryRouter.reset('/categories/new');
   for (const mock of Object.values(api)) {
     mock.mockReset();
@@ -273,6 +279,17 @@ describe('editing a category', () => {
       within(seo).getByRole('switch', { name: 'Search engines may list this page' }),
     ).toBeDefined();
     expect(seoApi.getSeoMetadata).toHaveBeenCalledWith('category', ID.shooter, expect.anything());
+  });
+
+  it('shows the category’s FAQs under its form, editable with categories.manage (P4-AD-15)', async () => {
+    api.getCategory.mockResolvedValue(tree()[1] ?? sampleCategory());
+    renderEdit(ID.shooter);
+    const faqs = await screen.findByRole('region', { name: 'FAQs' });
+    expect(
+      await within(faqs).findByText('This category has no FAQs yet. Its page shows none.'),
+    ).toBeDefined();
+    expect(within(faqs).getByRole('button', { name: 'Add an FAQ group' })).toBeDefined();
+    expect(faqsApi.listFaqGroups.mock.lastCall?.[0]).toHaveProperty('categoryId', ID.shooter);
   });
 
   it('shows the category, and never offers itself or its subcategories as its parent', async () => {

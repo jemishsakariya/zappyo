@@ -36,10 +36,27 @@ export const GroupFormSchema = z
     }
   });
 
+/** The game or category whose editor holds the FAQ section: its new groups belong to it (P4-AD-15). */
+export type FaqOwner = { scope: 'GAME' | 'CATEGORY'; id: string; name: string };
+
 export type GroupFormValues = z.input<typeof GroupFormSchema>;
 export type GroupFormOutput = z.output<typeof GroupFormSchema>;
 
-export function groupValuesOf(group: AdminFaqGroup | null): GroupFormValues {
+/** The form's values: the group as saved, or a new site group, or a new group of the owner. */
+export function groupValuesOf(
+  group: AdminFaqGroup | null,
+  owner: FaqOwner | undefined = undefined,
+): GroupFormValues {
+  if (group === null && owner !== undefined) {
+    return {
+      scope: owner.scope,
+      game: owner.scope === 'GAME' ? { id: owner.id, title: owner.name } : null,
+      categoryId: owner.scope === 'CATEGORY' ? owner.id : null,
+      title: '',
+      isVisible: true,
+      sortOrder: 0,
+    };
+  }
   if (group === null) {
     return {
       scope: 'GLOBAL',

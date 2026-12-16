@@ -25,6 +25,8 @@ type FaqGroupCardProps = {
   readOnly?: boolean | undefined;
   /** The group's own menu (Edit group…, Delete group…); none when left out. */
   actions?: readonly RowAction[] | undefined;
+  /** `h3` inside a section that has its own `h2` (the game and category editors). */
+  headingLevel?: 'h2' | 'h3' | undefined;
 };
 
 /** Only the fields the admin changed, with the `updatedAt` the question was read with. */
@@ -50,7 +52,13 @@ function changesOf(faq: AdminFaq, values: FaqFormOutput): UpdateFaqBody | null {
  * One FAQ group (P4-AD-14): its title, where it shows, a Hidden badge, its menu, and its questions in the
  * `FaqEditor`. Each question change saves at once. Used by `/faqs` and by the game and category editors.
  */
-export function FaqGroupCard({ group, readOnly = false, actions }: FaqGroupCardProps): JSX.Element {
+export function FaqGroupCard({
+  group,
+  readOnly = false,
+  actions,
+  headingLevel = 'h2',
+}: FaqGroupCardProps): JSX.Element {
+  const Heading = headingLevel;
   const heading = useRef<HTMLHeadingElement>(null);
   const create = useCreateFaq();
   const update = useUpdateFaq();
@@ -82,14 +90,14 @@ export function FaqGroupCard({ group, readOnly = false, actions }: FaqGroupCardP
     >
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2
+          <Heading
             id={`faq-group-${group.id}`}
             ref={heading}
             tabIndex={-1}
             className="text-title-small text-ink outline-none"
           >
             {group.title}
-          </h2>
+          </Heading>
           <p className="text-body-sm text-mute">{groupPlace(group)}</p>
         </div>
         {group.isVisible ? null : <StatusBadge kind="visibility" status="HIDDEN" />}

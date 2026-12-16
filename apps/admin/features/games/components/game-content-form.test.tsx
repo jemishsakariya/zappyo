@@ -1,5 +1,12 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import type { AdminGame, PermissionKey, PublishCheck, UpdateGameBody } from '@zappyo/validation';
+import type {
+  AdminFaqGroup,
+  AdminGame,
+  ListFaqGroupsQuery,
+  PermissionKey,
+  PublishCheck,
+  UpdateGameBody,
+} from '@zappyo/validation';
 import type { JSX } from 'react';
 import { useController, useFormContext } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,8 +15,11 @@ import { toast } from '@/components/feedback/toast-store';
 import { BreadcrumbsProvider } from '@/components/layout/breadcrumbs';
 import { PanelConfigProvider } from '@/components/providers/panel-config';
 import { RichTextViewer } from '@/components/rich-text/rich-text-viewer';
+import type { ListResult } from '@/services/api-client';
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
+import { onePage } from '@/test/blog-samples';
+import { sampleGameFaqGroup } from '@/test/faq-samples';
 import { sampleAdminGame } from '@/test/game-samples';
 import { memoryRouter } from '@/test/memory-router';
 
@@ -24,6 +34,11 @@ const api = vi.hoisted(() => ({
   updateGame: vi.fn<(gameId: string, body: UpdateGameBody) => Promise<AdminGame>>(),
 }));
 vi.mock('../api/games.api', () => api);
+
+const faqsApi = vi.hoisted(() => ({
+  listFaqGroups: vi.fn<(params: ListFaqGroupsQuery) => Promise<ListResult<AdminFaqGroup>>>(),
+}));
+vi.mock('@/features/faqs/api/faqs.api', () => faqsApi);
 
 // The real editor is tested on its own; here a plain text box holds the HTML.
 vi.mock('@/components/rich-text', () => ({
@@ -128,6 +143,9 @@ beforeEach(() => {
     mock.mockReset();
   }
   api.getGame.mockResolvedValue(GAME);
+  faqsApi.listFaqGroups
+    .mockReset()
+    .mockResolvedValue(onePage([sampleGameFaqGroup({ gameId: GAME_ID, isVisible: true })]));
   api.getPublishCheck.mockResolvedValue({ isReady: true, missing: [] });
   api.updateGame.mockImplementation((_gameId, body) =>
     Promise.resolve({
@@ -319,5 +337,26 @@ describe('the Content tab', () => {
     expect(viewer.tagName).toBe('STRONG');
     expect(screen.getByText('Collect keys').tagName).toBe('LI');
     expect(document.querySelector('section script')).toBeNull();
+  });
+
+  it('shows the game’s FAQs with faqs.manage or games.edit, editable even when the form is read only', async () => {
+    renderTab(['games.view', 'faqs.manage']);
+    await screen.findByRole('form', { name: 'Content' });
+    // A Content Manager: the form is read only, the FAQs are not.
+    expect(within(form()).queryByRole('button', { name: 'Save' })).toBeNull();
+    const faqs = await screen.findByRole('region', { name: 'FAQs' });
+    expect(
+      await within(faqs).findByRole('region', { name: 'Pixel Racer questions' }),
+    ).toBeDefined();
+    expect(within(faqs).getByRole('button', { name: 'Add an FAQ group' })).toBeDefined();
+    expect(within(faqs).getByRole('button', { name: 'Add a question' })).toBeDefined();
+    expect(faqsApi.listFaqGroups.mock.lastCall?.[0]).toHaveProperty('gameId', GAME_ID);
+  });
+
+  it('leaves the FAQs out without faqs.manage or games.edit', async () => {
+    renderTab(['games.view']);
+    await screen.findByRole('form', { name: 'Content' });
+    expect(screen.queryByRole('region', { name: 'FAQs' })).toBeNull();
+    expect(faqsApi.listFaqGroups).not.toHaveBeenCalled();
   });
 });
