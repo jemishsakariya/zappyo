@@ -25,6 +25,7 @@ describe('the game editor tabs', () => {
       'SEO',
       'Publication',
       'Builds',
+      'Advertising',
     ]);
   });
 
@@ -37,6 +38,7 @@ describe('the game editor tabs', () => {
       { tab: 'seo', label: 'SEO' },
       { tab: 'publication', label: 'Publication' },
       { tab: 'builds', label: 'Builds' },
+      { tab: 'advertising', label: 'Advertising' },
     ]);
     expect(firstTab()).toBe('basic');
   });
@@ -67,6 +69,7 @@ describe('the game editor tabs', () => {
   it('reads the tab from an editor address', () => {
     expect(tabOfPath(`/games/${ID}/builds`)).toBe('builds');
     expect(tabOfPath(`/games/${ID}/configuration`)).toBe('configuration');
+    expect(tabOfPath(`/games/${ID}/advertising`)).toBe('advertising');
     expect(tabOfPath(`/games/${ID}`)).toBeNull();
     expect(tabOfPath(`/games/${ID}/history`)).toBeNull();
   });
@@ -81,8 +84,9 @@ describe('the game editor tabs', () => {
     expect(isPageInsideTab(`/games/${ID}`)).toBe(false);
   });
 
-  it('lets games.edit change every tab, and seo.manage the SEO tab too (decision 0025 point 3)', () => {
+  it('lets games.edit change every tab, seo.manage the SEO tab and ads.manage the Advertising tab too', () => {
     expect(tabEditRule('seo')).toEqual({ anyOf: ['games.edit', 'seo.manage'] });
+    expect(tabEditRule('advertising')).toEqual({ anyOf: ['games.edit', 'ads.manage'] });
     expect(tabEditRule('basic')).toBe('games.edit');
     expect(tabEditRule(null)).toBe('games.edit');
   });

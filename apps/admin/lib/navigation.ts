@@ -1,5 +1,8 @@
 import type { PermissionKey } from '@zappyo/validation';
 import {
+  BadgeDollarSign,
+  ChartColumn,
+  FileCheck,
   FileSearch,
   FileText,
   FolderOpen,
@@ -9,17 +12,23 @@ import {
   House,
   Image,
   LayoutList,
+  LayoutTemplate,
   Library,
   Menu,
   ListX,
   MessageCircleQuestion,
+  Megaphone,
   Newspaper,
+  PlugZap,
+  RectangleHorizontal,
   SearchCheck,
   Settings,
   Signpost,
   ShieldCheck,
+  SlidersHorizontal,
   Tags,
   Unlink,
+  UserCheck,
   UserPen,
   Users,
   type LucideIcon,
@@ -209,6 +218,78 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     ],
   },
   {
+    title: 'Advertising',
+    items: [
+      {
+        label: 'Ads overview',
+        href: routes.ads(),
+        icon: BadgeDollarSign,
+        permission: 'ads.view',
+        description:
+          'Which providers are on, test mode, consent, and the switch that turns all ads off.',
+      },
+      {
+        label: 'Ad providers',
+        href: routes.adProviders(),
+        icon: PlugZap,
+        permission: 'ads.view',
+        description:
+          'AdSense, H5 Games Ads and our own promotions: their ids and whether they are on.',
+      },
+      {
+        label: 'Placements',
+        href: routes.adPlacements(),
+        icon: LayoutTemplate,
+        permission: 'ads.view',
+        description:
+          'Where ads may show on the website, on which devices, and what fills each place.',
+      },
+      {
+        label: 'Ad units',
+        href: routes.adUnits(),
+        icon: RectangleHorizontal,
+        permission: 'ads.view',
+        description: 'The providers’ ad unit ids, each linked to the placement it fills.',
+      },
+      {
+        label: 'Campaigns',
+        href: routes.adCampaigns(),
+        icon: Megaphone,
+        permission: 'ads.view',
+        description: 'Our own promotions and direct sponsorships: an image, a link and dates.',
+      },
+      {
+        label: 'Ad rules',
+        href: routes.adRules(),
+        icon: SlidersHorizontal,
+        permission: 'ads.manage',
+        description: 'How often in-game ads may show, pre-game and mid-game ads, and test mode.',
+      },
+      {
+        label: 'ads.txt',
+        href: routes.adsTxt(),
+        icon: FileCheck,
+        permission: 'ads.manage',
+        description: 'The list of sellers allowed to sell ads on the site, checked line by line.',
+      },
+      {
+        label: 'Consent',
+        href: routes.adConsent(),
+        icon: UserCheck,
+        permission: 'ads.manage',
+        description:
+          'Whether visitors are asked before personalised ads, and what happens without it.',
+      },
+      {
+        label: 'Ad reports',
+        href: routes.adReports(),
+        icon: ChartColumn,
+        permission: 'ads.view',
+        description: 'The numbers the ad providers report, once they have approved the site.',
+      },
+    ],
+  },
+  {
     title: 'System',
     items: [
       {
@@ -257,17 +338,21 @@ export function isActiveItem(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** The item the page belongs to, for the breadcrumbs. */
+/**
+ * The item the page belongs to, for the sidebar and the breadcrumbs: the one with the longest matching
+ * address, so `/ads/providers` belongs to Ad providers and not to the Ads overview at `/ads`.
+ */
 export function activeItem(
   groups: readonly NavigationGroup[],
   pathname: string,
 ): NavigationItem | null {
+  let found: NavigationItem | null = null;
   for (const group of groups) {
     for (const item of group.items) {
-      if (isActiveItem(pathname, item.href)) {
-        return item;
+      if (isActiveItem(pathname, item.href) && item.href.length > (found?.href.length ?? -1)) {
+        found = item;
       }
     }
   }
-  return null;
+  return found;
 }

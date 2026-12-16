@@ -36,8 +36,8 @@ import { BIN_TOASTS, RESTORE_FAILED } from '../lib/game-bin';
 export type GameEditorValue = {
   readonly game: AdminGame;
   /**
-   * False without the open tab's right to change it (`games.edit`; the SEO tab also `seo.manage`), and for
-   * a game in the bin: the tab shows its data and saves nothing.
+   * False without the open tab's right to change it (`games.edit`; the SEO tab also `seo.manage`, the
+   * Advertising tab also `ads.manage`), and for a game in the bin: the tab shows its data and saves nothing.
    */
   readonly canEdit: boolean;
 };
@@ -53,6 +53,16 @@ export function useGameEditor(): GameEditorValue {
   return value;
 }
 
+const DEFAULT_READ_ONLY_REASON =
+  'You can look at this game but not change it: that needs the Edit games permission.';
+
+/** The tabs another permission may change too say so (`tabEditRule`). */
+const READ_ONLY_REASONS: Partial<Record<GameEditorTab, string>> = {
+  seo: 'You can look at this game’s SEO fields but not change them: that needs the Edit games or the SEO permission.',
+  advertising:
+    'You can look at this game’s ads but not change them: that needs the Edit games or the advertising permission.',
+};
+
 /** Why the open tab saves nothing, or `null` when it can. */
 function readOnlyReason(
   game: AdminGame,
@@ -63,9 +73,7 @@ function readOnlyReason(
     return 'This game is in the bin, so it cannot be changed. Restore it first.';
   }
   if (!mayEdit) {
-    return tab === 'seo'
-      ? 'You can look at this game’s SEO fields but not change them: that needs the Edit games or the SEO permission.'
-      : 'You can look at this game but not change it: that needs the Edit games permission.';
+    return READ_ONLY_REASONS[tab ?? 'basic'] ?? DEFAULT_READ_ONLY_REASON;
   }
   return null;
 }

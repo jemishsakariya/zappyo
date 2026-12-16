@@ -9,7 +9,12 @@ import { FieldMessage } from './field-message';
 import { Switch } from './switch';
 import { labelText, useField, type BaseFieldProps } from './use-field';
 
-export type FieldOption = { value: string; label: string };
+export type FieldOption = {
+  value: string;
+  label: string;
+  /** Shown but not choosable (a provider that is off); the label should say why. */
+  disabled?: boolean | undefined;
+};
 
 type SelectFieldProps<Values extends FieldValues> = BaseFieldProps<Values> & {
   options: readonly FieldOption[];
@@ -43,7 +48,7 @@ export function SelectField<Values extends FieldValues>({
       >
         {emptyLabel === undefined ? null : <option value="">{emptyLabel}</option>}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}

@@ -18,7 +18,7 @@ Update the status column whenever a plan changes state.
 | 2 | [Universal Game Management](./phase-2-game-management.md) | Categories, tags, media library, games list and editor, upload, processing status, preview, build history, activate and rollback | In progress |
 | 3 | [Public Gaming Experience](./phase-3-public-experience.md) | Homepage sections, collections, featured and ordering controls that drive the public site | Done (2026-12-16) |
 | 4 | [SEO and CMS](./phase-4-seo-cms.md) | SEO settings and tabs, redirects, robots, reports, CMS pages with revisions, blog, FAQs, navigation | In progress |
-| 5 | [Advertising and Monetization](./phase-5-advertising.md) | Providers, placements, units, campaigns, ads.txt, consent, test mode, emergency off, reports (blocked on provider approval) | Not started |
+| 5 | [Advertising and Monetization](./phase-5-advertising.md) | Providers, placements, units, campaigns, ads.txt, consent, test mode, emergency off, reports (blocked on provider approval) | In progress: every screen built and component-tested (P5-AD-02 and 04 done); the rest wait for the frontend Phase 5 checks, consent and reports for the owner and the providers |
 | 6 | [Developer Submission System](./phase-6-developer-submissions.md) | Submissions queue and review, convert to draft, contact and game-report inboxes | Not started |
 | 7 | [Analytics and Administration](./phase-7-analytics-admin.md) | Real dashboard, analytics reports, audit log, global settings, feature flags, jobs and storage | Not started |
 | 8 | [Production Hardening](./phase-8-production-hardening.md) | Permission audit, accessibility, browsers, security review, performance, admin guide | Not started |

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { JSX } from 'react';
 
 import { useAdminSession } from '@/components/providers/session-provider';
-import { NAVIGATION, isActiveItem, visibleNavigation } from '@/lib/navigation';
+import { NAVIGATION, activeItem, visibleNavigation } from '@/lib/navigation';
 
 type SidebarNavProps = {
   /** Called after a link is followed: the overlay closes. */
@@ -21,6 +21,7 @@ type SidebarNavProps = {
 export function SidebarNav({ onNavigate }: SidebarNavProps): JSX.Element {
   const pathname = usePathname();
   const groups = visibleNavigation(NAVIGATION, useAdminSession().permissions);
+  const current = activeItem(groups, pathname);
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-4">
@@ -33,7 +34,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps): JSX.Element {
           )}
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
-              const active = isActiveItem(pathname, item.href);
+              const active = item.href === current?.href;
               const Icon = item.icon;
               return (
                 <li key={item.href}>

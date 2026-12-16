@@ -38,6 +38,20 @@ describe('routes', () => {
     }
   });
 
+  it('builds the advertising paths', () => {
+    expect(routes.ads()).toBe('/ads');
+    expect(routes.adProviders()).toBe('/ads/providers');
+    expect(routes.adProvider('p/1')).toBe('/ads/providers/p%2F1');
+    expect(routes.adPlacements()).toBe('/ads/placements');
+    expect(routes.adUnits()).toBe('/ads/units');
+    expect(routes.adCampaigns()).toBe('/ads/campaigns');
+    expect(routes.adRules()).toBe('/ads/settings');
+    expect(routes.adsTxt()).toBe('/ads/ads-txt');
+    expect(routes.adConsent()).toBe('/ads/consent');
+    expect(routes.adReports()).toBe('/ads/reports');
+    expect(routes.gameTab('g1', 'advertising')).toBe('/games/g1/advertising');
+  });
+
   it('builds the homepage and collection paths', () => {
     expect(routes.homepage()).toBe('/homepage');
     expect(routes.seoSettings()).toBe('/seo/settings');
