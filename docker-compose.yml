@@ -84,6 +84,23 @@ services:
       timeout: 5s
       retries: 60
 
+  mailpit:
+    # Catches every email in development and CI (kyp/getting-started.md): nothing leaves the machine. The
+    # inbox is at http://127.0.0.1:8025, and tests read it through Mailpit's API on the same port.
+    image: axllent/mailpit:v1.28.0
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+      MP_MAX_MESSAGES: '5000'
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   proxy:
     # Serves game hosts, preview hosts and media on port 8080, as the production proxy will
     # (infrastructure/proxy/README.md). It asks the API on the host machine to check previews and game pages.

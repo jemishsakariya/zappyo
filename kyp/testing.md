@@ -40,6 +40,8 @@ validation; submission workflow transitions; slug generation; message validation
 database operations and constraints; the upload and processing workflow; object storage; background jobs;
 authentication and sessions; game publication; build rollback; CMS operations; ad configuration; cache
 invalidation.
+Emails are read back from Mailpit, the local mail catcher (`MAILPIT_URL`), never sent to a real mailbox;
+each test sends to its own random `@example.test` address.
 
 **End-to-end** — what a real person does, in a real browser, on desktop and mobile sizes.
 

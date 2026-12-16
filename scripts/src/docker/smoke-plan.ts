@@ -25,7 +25,7 @@ export function containerNameOf(app: SmokeApp['name']): string {
 }
 
 /** The variables only developer tools read; they never go into an app container. */
-const NOT_FOR_CONTAINERS = new Set(['DOCKER_BUILD_EXTRA_CA', 'DATABASE_TEST_URL']);
+const NOT_FOR_CONTAINERS = new Set(['DOCKER_BUILD_EXTRA_CA', 'DATABASE_TEST_URL', 'MAILPIT_URL']);
 
 /** Points a `localhost` URL at a Compose service, keeping its port, path and credentials. */
 function onService(value: string | undefined, host: string): string | undefined {
@@ -45,7 +45,7 @@ function isLocalHost(host: string | undefined): boolean {
 
 /**
  * The environment of one app container: the `.env` values the apps read, with the database, Redis,
- * storage, ClamAV and API addresses moved from `localhost` to the Compose service names. Process variables of
+ * storage, ClamAV, mail catcher and API addresses moved from `localhost` to the Compose service names. Process variables of
  * this machine (PATH, HOME, proxies) are left out: only names `.env.example` uses are passed. `NODE_ENV`
  * comes from `.env` too (development locally): production settings need HTTPS origins and a mail server.
  */
@@ -64,6 +64,7 @@ export function containerEnvironment(
     STORAGE_ENDPOINT: onService(picked.STORAGE_ENDPOINT, 'garage'),
     API_INTERNAL_URL: `http://${containerNameOf('api')}:4000`,
     CLAMAV_HOST: isLocalHost(picked.CLAMAV_HOST) ? 'clamav' : picked.CLAMAV_HOST,
+    SMTP_HOST: isLocalHost(picked.SMTP_HOST) ? 'mailpit' : picked.SMTP_HOST,
   };
   return Object.fromEntries(
     Object.entries({ ...picked, ...moved }).filter(

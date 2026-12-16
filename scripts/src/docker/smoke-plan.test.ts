@@ -18,6 +18,7 @@ STORAGE_ENDPOINT=http://localhost:3900
 API_INTERNAL_URL=http://localhost:4000
 SMTP_HOST=
 CLAMAV_HOST=localhost
+MAILPIT_URL=http://127.0.0.1:8025
 `;
 
 describe('variableNamesOf', () => {
@@ -32,6 +33,7 @@ describe('variableNamesOf', () => {
       'API_INTERNAL_URL',
       'SMTP_HOST',
       'CLAMAV_HOST',
+      'MAILPIT_URL',
     ]);
   });
 });
@@ -50,6 +52,7 @@ describe('containerEnvironment', () => {
     PATH: '/usr/bin',
     HTTPS_PROXY: 'http://127.0.0.1:1234',
     DOCKER_BUILD_EXTRA_CA: '/tmp/ca.crt',
+    MAILPIT_URL: 'http://127.0.0.1:8025',
   };
 
   it('moves the service addresses to the Compose service names and keeps the credentials', () => {
@@ -63,6 +66,16 @@ describe('containerEnvironment', () => {
     expect(env.CLAMAV_HOST).toBe('clamav');
   });
 
+  it('sends a local mail server to the Mailpit service and keeps a real one', () => {
+    const known = variableNamesOf(EXAMPLE);
+    expect(containerEnvironment({ ...values, SMTP_HOST: '127.0.0.1' }, known).SMTP_HOST).toBe(
+      'mailpit',
+    );
+    expect(containerEnvironment({ ...values, SMTP_HOST: 'smtp.gmail.com' }, known).SMTP_HOST).toBe(
+      'smtp.gmail.com',
+    );
+  });
+
   it('keeps a ClamAV host that is not this machine', () => {
     const env = containerEnvironment(
       { ...values, CLAMAV_HOST: 'scanner.internal' },
@@ -73,7 +86,13 @@ describe('containerEnvironment', () => {
 
   it('passes only the app variables: no machine paths, proxies or test database', () => {
     const env = containerEnvironment(values, variableNamesOf(EXAMPLE));
-    for (const name of ['PATH', 'HTTPS_PROXY', 'DOCKER_BUILD_EXTRA_CA', 'DATABASE_TEST_URL']) {
+    for (const name of [
+      'PATH',
+      'HTTPS_PROXY',
+      'DOCKER_BUILD_EXTRA_CA',
+      'DATABASE_TEST_URL',
+      'MAILPIT_URL',
+    ]) {
       expect(env).not.toHaveProperty(name);
     }
     // Local runs keep development: production settings need HTTPS origins and a mail server.

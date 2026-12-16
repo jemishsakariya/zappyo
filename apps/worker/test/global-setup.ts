@@ -2,7 +2,8 @@
  * Runs once before the worker integration tests: rebuilds the test database from the migrations and hands
  * its URL to the test files (`inject('databaseTemplateUrl')`), which copy it into private databases.
  * Also hands over the Redis URL (`inject('redisUrl')`), each test file using its own key scope, and the
- * local Garage settings (`inject('storageEnv')`) and the ClamAV address (`inject('clamav')`).
+ * local Garage settings (`inject('storageEnv')`), the ClamAV address (`inject('clamav')`) and the mail
+ * catcher (`inject('mailpit')`).
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -19,7 +20,15 @@ declare module 'vitest' {
     storageEnv: Record<string, string>;
     /** The local ClamAV daemon (`CLAMAV_HOST`, `CLAMAV_PORT`). */
     clamav: { host: string; port: number };
+    /** The local mail catcher: its SMTP server and its web API (`SMTP_HOST`, `SMTP_PORT`, `MAILPIT_URL`). */
+    mailpit: { smtpHost: string; smtpPort: number; apiUrl: string };
   }
+}
+
+/** An environment variable, with an empty value read as not set. */
+function valueOf(name: string): string | undefined {
+  const value = process.env[name];
+  return value === undefined || value === '' ? undefined : value;
 }
 
 export async function setup({ provide }: TestProject): Promise<void> {
@@ -46,6 +55,12 @@ export async function setup({ provide }: TestProject): Promise<void> {
   provide('clamav', {
     host: process.env.CLAMAV_HOST ?? 'localhost',
     port: Number(process.env.CLAMAV_PORT ?? '3310'),
+  });
+  provide('mailpit', {
+    // An older .env has these empty (emails to the log): the tests still use the local Mailpit.
+    smtpHost: valueOf('SMTP_HOST') ?? '127.0.0.1',
+    smtpPort: Number(valueOf('SMTP_PORT') ?? '1025'),
+    apiUrl: valueOf('MAILPIT_URL') ?? 'http://127.0.0.1:8025',
   });
   provide('databaseTemplateUrl', await prepareTemplateDatabase(url, 'worker'));
 }

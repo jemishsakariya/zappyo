@@ -23,10 +23,10 @@ How to run Zappyo on your own machine.
 |---|---|---|
 | Node.js | 24 LTS | Runs every app |
 | pnpm | Latest 10.x (through Corepack) | Package manager for the monorepo |
-| Docker with Docker Compose | Recent | Runs PostgreSQL, Valkey (Redis), Garage, ClamAV (port 3310) and the local Nginx proxy (port 8080) |
+| Docker with Docker Compose | Recent | Runs PostgreSQL, Valkey (Redis), Garage, ClamAV (port 3310), the Mailpit mail catcher (ports 1025 and 8025) and the local Nginx proxy (port 8080) |
 | Git | Recent | Version control |
 
-Nothing else is installed globally. PostgreSQL, Redis, Garage, ClamAV and the proxy run in Docker, so your machine stays clean
+Nothing else is installed globally. PostgreSQL, Redis, Garage, ClamAV, Mailpit and the proxy run in Docker, so your machine stays clean
 and everyone has the same versions.
 
 ## 3. First-time setup
@@ -109,6 +109,7 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | Garage (S3 API) | `http://localhost:3900` |
 | Garage (admin API, local only) | `http://localhost:3903` |
 | ClamAV (virus scanner, used by the worker) | `localhost:3310` |
+| Mailpit (catches every email in development and CI) | SMTP `127.0.0.1:1025`; inbox and API at `http://127.0.0.1:8025` |
 | Local game hosts | `http://{gameKey}.games.localhost:8080/{buildId}/…` — served by the local proxy (Nginx, `infrastructure/proxy/`) from Garage, so each game gets its own origin, like production. Previews: `http://preview-{gameKey}.games.localhost:8080/{token}/{buildId}/…` |
 | Media files | `http://localhost:8080/media/…` — the same proxy |
 | Worker status (health checks) | `http://localhost:4002/health/live` and `/health/ready` |
@@ -144,9 +145,11 @@ calls `/api/...`.
 Open the link to choose a password, then sign in with the email and password. Two-factor is off by default;
 turn it on under My account (decision 0019). Running the seed again prints a fresh link until the password is set.
 
-Emails: with `SMTP_HOST` empty (the default in development), the worker writes each email, with its link, to
-its log instead of sending it. Start the worker (`pnpm dev` starts it with the rest) to see invite and reset
-links. To send real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` and
+Emails: `.env.example` points `SMTP_*` at Mailpit, so every email the worker sends (`pnpm dev` starts it with
+the rest) lands in the inbox at `http://127.0.0.1:8025` and never leaves your machine; tests read the same
+inbox through Mailpit's API (`MAILPIT_URL`). With `SMTP_HOST` empty the worker writes each email, with its
+link, to its log instead. An older `.env` has `SMTP_HOST` empty: copy the `SMTP_*` and `MAILPIT_URL` lines
+from `.env.example`. To send real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` and
 `EMAIL_FROM` in `.env`; never commit the password.
 
 ## 8. Doing a piece of work

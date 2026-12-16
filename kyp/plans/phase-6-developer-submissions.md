@@ -69,13 +69,20 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Tests:** none (documentation step).
   - **Done (2026-12-16):** the four plans were read against the code; [decision 0028](../decisions/0028-phase-6-submission-rules.md) settles every P5-PL-05 note. The owner's limits are recorded as panel settings with defaults (0028 section 3) that the owner can change; the developer terms keep their Blocked row (legal review), and submissions stay closed on the site until that page is published.
 
-- [ ] **P6-PL-02 — Local mail catcher**
+- [x] **P6-PL-02 — Local mail catcher**
   - **Do:** Add a mail-catching SMTP service (for example Mailpit) to Docker Compose and point the
     development and CI `SMTP_*` variables at it, so emails can be read by tests and never leave the machine.
   - **Where:** `docker-compose.yml`, `.env.example`, [../getting-started.md](../getting-started.md).
   - **Depends on:** P6-PL-01.
   - **Done when:** an email sent by the worker appears in the mail catcher's inbox and its API.
   - **Tests:** an integration test sends a test email and reads it back through the mail catcher's API.
+  - **Built (2026-12-16):** Mailpit `v1.28.0` in `docker-compose.yml` (SMTP 1025, inbox and API 8025, both on
+    127.0.0.1); `.env.example` points `SMTP_*` at it and adds `MAILPIT_URL` (test only, never passed to the
+    app containers by the image smoke test, which sends a local `SMTP_HOST` to the `mailpit` service). The
+    worker tests get it through `inject('mailpit')` and read emails with `test/helpers/mailpit.ts`.
+  - **Tests (passed, 2026-12-16):** `apps/worker/src/email/mailpit.integration.test.ts` queues an invite, the
+    worker sends it over SMTP, and the test reads subject, sender, recipient, link and escaped HTML back
+    through Mailpit's API; `scripts/src/docker/smoke-plan.test.ts` covers the mail server mapping.
 
 - [ ] **P6-PL-03 — Bot protection for public forms**
   - **Do:** Add Cloudflare Turnstile (or the equivalent chosen by the owner) to the submission, contact,
@@ -149,3 +156,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the developer terms and submission guidelines get a professional legal review before launch. |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code of Phases 1–5; decisions in 0028; PL-03 also covers player registration; PL-04 owns scenarios 16 and 17. |
+| 2026-12-16 | P6-PL-02 done: Mailpit mail catcher in Docker Compose, `.env.example` and the worker tests. |
