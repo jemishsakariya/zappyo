@@ -407,6 +407,7 @@ describe('GameBuildUpload', () => {
   });
 
   it('carries on by itself once the connection is back', async () => {
+    const listen = vi.spyOn(window, 'addEventListener');
     const send = pendingSend();
     const user = renderWidget();
     const file = zip();
@@ -425,6 +426,10 @@ describe('GameBuildUpload', () => {
     window.dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(true);
 
+    // The listener is added in an effect, a moment after the screen shows the message: wait for it.
+    await waitFor(() => {
+      expect(listen).toHaveBeenCalledWith('online', expect.any(Function));
+    });
     const resume = pendingResume();
     act(() => {
       window.dispatchEvent(new Event('online'));
