@@ -82,7 +82,7 @@ Vitals. We track it on its own as "game load duration".
 | First-load JavaScript shared by all pages (framework + shell islands) | 110 kB or less |
 | Extra JavaScript for a list page or the home page | 30 kB or less |
 | Extra JavaScript for the game page **before** Play | 40 kB or less |
-| The player core, loaded on Play | Loaded on demand, not counted above. As built (P2-FE-13): its own file, loaded with the game page and rendered on the server; the game page needs 13.7 KiB more than the home page with it, so it is counted in the 40 kB ([FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) |
+| The player core, loaded on Play | Loaded on demand, not counted above. As built (P2-FE-13, changed at P3-PL-05): part of the game page's own code, loaded with that page only and rendered on the server in place (no `next/dynamic`, whose streamed placeholder shifted the page); the game page needs 14 KiB more than the home page with it, so it is counted in the 40 kB ([FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) |
 | Ad and consent scripts | Third-party; loaded after the page is interactive and only with consent |
 
 Budgets are checked in CI from Phase 8 (a build that goes over fails). Before that, the bundle report is
@@ -92,7 +92,7 @@ Rules:
 
 - Do not import a large library for a small job. Check the size before adding a dependency.
 - Import only what is used (`import { Heart } from 'lucide-react'`, never the whole set).
-- Code that only some visitors need is loaded on demand with dynamic import: the player core, the report
+- Code that only some visitors need is loaded on demand with dynamic import: the report
   dialog, the share menu, the rich upload form on `/submit-game`, the mobile drawer.
 - No client-side data library and no global state library in the shell.
 - Third-party scripts go through `next/script` with the latest safe strategy, never in `<head>` blocking.
@@ -102,7 +102,7 @@ Rules:
 | Thing | When it loads |
 |---|---|
 | The game iframe | Only after Play |
-| The player core JavaScript | On Play (and prefetched when the Play button becomes visible or is hovered) |
+| The player core JavaScript | With the game page, rendered on the server, so the Play screen is in the HTML (FE-0020); the game's own files only after Play |
 | Images below the fold | When they near the viewport |
 | Ad slots | When they near the viewport and consent allows |
 | "More like this", "Popular right now" | Streamed after the main content with `Suspense` |
@@ -179,4 +179,29 @@ phone profile is Lighthouse's default throttled mobile one.
 - SEO is low only because development and CI builds send `noindex` (the "page is blocked from indexing"
   audit); production does not.
 - Each CI run prints the same table in its job summary; these numbers are the reference to compare with.
+
+**Phase review (P3-PL-05, 2026-12-16).** CI's run on commit acd14ef measured a layout shift of 0.137 on the
+phone game page (LCP 2.8 s, performance 90): the player came through `next/dynamic`, so the server streamed
+a placeholder first and the taller player later. The gate takes the median of three runs and let it
+through; the table's middle run showed it. Fixed by importing the player directly (FE-0020 update). The
+local run after the fix:
+
+| Page | Profile | Performance | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|---|
+| Homepage | Phone | 99 | 100 | 100 | 63 | 0.9 s | 0.000 | 144 ms |
+| Category page | Phone | 98 | 100 | 100 | 63 | 1.2 s | 0.000 | 170 ms |
+| Game page (before Play) | Phone | 96 | 100 | 100 | 66 | 1.2 s | 0.001 | 224 ms |
+| Homepage | Desktop | 100 | 100 | 100 | 63 | 0.3 s | 0.000 | 2 ms |
+| Category page | Desktop | 100 | 100 | 96 | 63 | 0.3 s | 0.000 | 13 ms |
+| Game page (before Play) | Desktop | 100 | 100 | 100 | 66 | 0.3 s | 0.000 | 9 ms |
+
+**JavaScript, checked by hand at the end of Phase 3** (section 5 asks for this before Phase 8): the gzipped
+size of every `<script src>` a page loads, production build. Every page loads **279 KiB**; the game page
+**293 KiB** (14 KiB more, within its 40 kB). The shared part is **far over the 110 kB budget**. Of it, the
+framework (React DOM, the Next.js router and runtime) is about 155 KiB, Zod and the schemas the website
+uses about 54 KiB, and the rest is our components, Radix and the icons. The review also found every admin
+schema in the website's bundle, because `@zappyo/validation` did not say it has no side effects; with
+`"sideEffects": false` they are gone (5 KiB). Bringing the shared JavaScript within budget, or changing the
+budget with a decision record, is P8-FE-02 (plan note there). The Lighthouse numbers above stay within
+target meanwhile.
 

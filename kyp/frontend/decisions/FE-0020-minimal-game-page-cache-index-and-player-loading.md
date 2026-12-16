@@ -30,6 +30,15 @@ rules from the docs do not fit it yet:
   so the Play screen is in the HTML. Its file loads with the page, not on Play. Measured at this step
   (gzipped): the page adds 1.9 KiB to the home page's 52.7 KiB, and the player file is 11.8 KiB, so the
   game page needs 13.7 KiB more than the home page before Play, against a budget of 40 kB.
+  *Update (P3-PL-05, 2026-12-16):* `next/dynamic` is gone; `GamePagePlayer` imports `PlayerFrame`
+  directly. A dynamic boundary suspends on the server while its file loads, so the HTML streamed a 16:9
+  placeholder first and the player about 50 KB later. A browser that painted in between saw the player card
+  (stage and action bar, 447px on a phone) replace a 216px placeholder: a layout shift of 0.135 on the
+  phone game page, every run in CI's Lighthouse job. Next.js already splits client code by route and only
+  the game page imports the player, so its code still loads on that page alone (checked: no chunk of the
+  home page holds it), and the game page still needs 14 KiB more than the home page.
+  `tests/game-page-content.spec.ts` checks the server HTML has the Play screen before the page content and
+  no placeholder.
 
 ## Why
 

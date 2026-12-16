@@ -55,6 +55,12 @@ Nothing new is built here; everything is measured, fixed and proven.
   - **Depends on:** P8-FE-01.
   - **Done when:** a deliberate regression (a big import in the shell) fails CI.
   - **Tests:** the deliberate-regression check, then revert.
+  - **Plan change (P3-PL-05 review, 2026-12-16):** at the end of Phase 3 every page loads 279 KiB of
+    gzipped JavaScript against the 110 kB shared budget ([../performance.md](../performance.md) section 11):
+    about 155 KiB is the framework, about 54 KiB Zod and the website's schemas. Before the check can pass,
+    cut the shared JavaScript (for example Zod's smaller `zod/mini` on the client, or checking API answers
+    only on the server) or record a new budget with a decision. Measure it the same way: every
+    `<script src>` of a page, gzipped.
 
 - [ ] **P8-FE-03 — Image, font and third-party audit**
   - **Do:** Check every image use has `sizes` and dimensions and never requests an oversized file; confirm
@@ -196,3 +202,4 @@ Nothing new is built here; everything is measured, fixed and proven.
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-16 | P8-FE-02: plan note from the Phase 3 review — the shared JavaScript is 279 KiB against the 110 kB budget. |

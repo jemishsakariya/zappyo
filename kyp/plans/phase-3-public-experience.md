@@ -188,12 +188,21 @@ games. The site looks and behaves like the owner's prototype, built on real data
     (routing-and-rendering, ui-ux-design-system, both folder-structure files, caching, api-design,
     database-design, security rate limits, auth-and-permissions, BE-0003, the admin screens and roles, and
     every README), and the Phase 4 plans got notes for what Phase 3 left them (P4-FE-01, 02, 07, 10, 11, 12,
-    14; P4-BE-04, 11, 13; P4-AD-02, 15). The roadmap and "Current state" say Phase 3 is done.
+    14; P4-BE-04, 11, 13; P4-AD-02, 15). The roadmap and "Current state" say Phase 3 is done. CI's
+    Lighthouse run on the review commit showed a layout shift of 0.137 on the phone game page: the player
+    came through `next/dynamic`, so the server streamed a placeholder first. The player is now imported
+    directly (FE-0020 update), and `@zappyo/validation` is marked free of side effects, which drops the admin
+    schemas from the website. The JavaScript size was checked by hand: 279 KiB shared against the 110 kB
+    budget, handed to P8-FE-02 ([performance.md](../frontend/performance.md) section 11).
   - **Tests (passed, 2026-12-16):** for the two fixes, a new website test that every part of the start
     screen lies inside the stage on a phone (Phone Chromium), and one that the trending chips wrap on a 360px
     phone with no tap area overlapping another; both pass locally and in CI (website job on acd14ef), with
     the `game-adapters` player tests (200), ESLint and `tsc`. Not done: a test on a real phone; the phone
-    checks ran in Playwright's emulated Pixel 7 and iPhone.
+    checks ran in Playwright's emulated Pixel 7 and iPhone. For the player fix: a website test that the
+    server HTML has the Play screen before the page content and no placeholder (Desktop Chromium); the
+    layout shift measured on the phone game page went from 0.135 to 0.001 in three runs, and the local
+    `pnpm lighthouse` shows 0.001; website unit tests (87 files, 440 tests), ESLint, `tsc` and the admin
+    panel build pass.
 
 ## Testing summary
 
@@ -240,3 +249,4 @@ games. The site looks and behaves like the owner's prototype, built on real data
 | 2026-12-16 | P3-PL-04 done: scenarios 8 and 12, the visitor features (sidebar, theme, rotate hint, axe on each page type) on all five browser projects; the homepage tests run in their own project after the others. |
 | 2026-12-16 | P3-PL-03 done: the demo catalogue seed and the Lighthouse report on three pages and two profiles, with layout shift as the one gate (decision 0024); baseline recorded in frontend/performance.md. |
 | 2026-12-16 | P3-PL-05 done: the phase review fixed the phone player's start screen and the trending chips' tap areas, recorded the accepted differences, brought kyp up to date and left notes in the Phase 4 plans. Exit criteria met; **Phase 3 is done**. |
+| 2026-12-16 | Phase review follow-up: the player is rendered in place (no `next/dynamic`) after CI showed a 0.137 layout shift on the phone game page; the shared JavaScript size goes to P8-FE-02. |

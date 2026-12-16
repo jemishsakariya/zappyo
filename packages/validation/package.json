@@ -4,6 +4,7 @@
   "private": true,
   "description": "Zod schemas: the API contracts shared by the API, the worker, the website and the admin panel.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "@zappyo/source": "./src/index.ts",

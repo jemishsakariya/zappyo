@@ -118,6 +118,19 @@ test.describe('the full game page', () => {
     }
   });
 
+  test('the server HTML has the Play screen in place, with no loading placeholder to swap', async ({
+    request,
+  }) => {
+    // A placeholder streamed before the player is swapped for it once the rest arrives, which moved the page
+    // by the height of the action bar (layout shift 0.135 on a phone, P3-PL-05).
+    const html = await (await request.get(`/games/${pageGame().slug}`)).text();
+    const main = html.slice(html.indexOf('<main'));
+    expect(main).not.toContain('animate-pulse');
+    expect(main).not.toContain('<template id="B:');
+    expect(main.indexOf('>Play<')).toBeGreaterThan(-1);
+    expect(main.indexOf('>Play<')).toBeLessThan(main.indexOf('How to play'));
+  });
+
   test('"More like this" and "Popular right now" link to other games', async ({ page }) => {
     await openGame(page);
     const related = page.getByRole('region', { name: 'More like this' }).getByRole('link');

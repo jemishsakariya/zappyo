@@ -6,8 +6,7 @@ import { useKnownSession } from '@/features/account';
 import { recordPlay } from '@/features/recently-played';
 import { loadProgress, saveProgress } from '@/services/player-library.service';
 
-import { LazyPlayerFrame } from './lazy-player-frame';
-import type { PlayerFrameProps } from './player-frame';
+import { PlayerFrame, type PlayerFrameProps } from './player-frame';
 
 export type GamePagePlayerProps = Omit<
   PlayerFrameProps,
@@ -22,6 +21,10 @@ export type GamePagePlayerProps = Omit<
  * screen, not when its page opens (P3-FE-11): a visitor who only looks at a page has not played it. A
  * logged-in player with a confirmed email keeps the game's saved progress in the account (P3-FE-16,
  * BE-0023); for everyone else the player refuses saves and loads nothing, as the SDK expects.
+ *
+ * The frame is imported directly, not with `next/dynamic`: a dynamic boundary makes the server stream a
+ * placeholder first and the player later, and swapping one for the other moved the page (FE-0020 update).
+ * Only the game page imports this file, so the player's code is still loaded on that page alone.
  */
 export function GamePagePlayer({ slug, ...frame }: GamePagePlayerProps): JSX.Element {
   const session = useKnownSession();
@@ -36,7 +39,7 @@ export function GamePagePlayer({ slug, ...frame }: GamePagePlayerProps): JSX.Ele
       }
     : {};
   return (
-    <LazyPlayerFrame
+    <PlayerFrame
       {...frame}
       {...progress}
       onReady={() => {

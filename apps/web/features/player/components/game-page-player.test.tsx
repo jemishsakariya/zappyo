@@ -18,8 +18,8 @@ const frames = vi.hoisted(() => {
 });
 
 // The real frame starts a game; this one only offers the ready event the player would send.
-vi.mock('./lazy-player-frame', () => ({
-  LazyPlayerFrame: (props: PlayerFrameProps) => {
+vi.mock('./player-frame', () => ({
+  PlayerFrame: (props: PlayerFrameProps) => {
     frames.last = props;
     return (
       <button type="button" onClick={props.onReady}>

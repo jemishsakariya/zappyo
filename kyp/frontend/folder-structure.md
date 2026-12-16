@@ -79,8 +79,8 @@ apps/web/
 │   │                             month), rating-votes.ts (the vote shown before the API answers); the
 │   │                             report dialog comes with Phase 6
 │   ├── player/                   The GamePlayer client island (uses packages/game-adapters): `PlayerFrame`,
-│   │                             `PlayerActionBar`, `LazyPlayerFrame` (its own file, FE-0020) and
-│   │                             `GamePagePlayer` (records a play when the game is ready, P3-FE-11)
+│   │                             `PlayerActionBar` and `GamePagePlayer` (records a play when the game is
+│   │                             ready, P3-FE-11; imports `PlayerFrame` directly, FE-0020 update)
 │   ├── search/                   The results page's texts (hue, count line); the box is `SearchBox` in navigation/
 │   ├── favorites/                Favorites on the device (P3-FE-10): storage and store (lib), useFavorites,
 │   │                             FavoriteButton, FavoritesCount (header), FavoriteMarker and
