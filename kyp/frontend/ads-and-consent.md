@@ -99,7 +99,7 @@ const adsConfig = await loadAdsConfig(); // apps/web/lib/ads-config.ts: once per
 | **Lazy** | The provider is asked for an ad only when the slot is within 200px of the viewport (`NEAR_VIEWPORT_MARGIN`); further down the slot waits, reserved. |
 | **Consent** | A provider that tracks (`adsense_display`) waits until the consent state is settled and is asked only when it allows ads (section 6). `internal_promo` and `test` track nothing and are asked at once with `UNTRACKED_CONSENT` (ads allowed, never personalised). When consent is required and the consent tool is `NONE`, a tracking provider's slot is off on the server (`no-consent-tool`): its ad could never show, so no space is kept. |
 | **Disabled** | If the placement is off, ads are globally off, the page rule excludes it, or the game has ads disabled, the slot renders **nothing at all** — no box, no label, no reserved space. This is decided on the server. |
-| **Unfilled or blocked** | If the provider returns no ad, the request fails, or an ad blocker stops it, the slot collapses cleanly: the label hides and the box closes in one step after a short wait. It never shows a broken frame and never shows a "please disable your ad blocker" message. |
+| **Unfilled or blocked** | If the provider returns no ad, the request fails, or an ad blocker stops it, the slot is given up without moving the page ([FE-0029](./decisions/FE-0029-a-failed-ad-slot-keeps-its-room-while-seen.md)): off the screen it closes at once, label and box in one step; on the screen it is emptied (no label, no content, its room kept, `data-ad-state="emptied"`) and closes as soon as it is off the screen. It never shows a broken frame and never shows a "please disable your ad blocker" message. |
 | **No overlap** | The slot never overlays other content and nothing overlays it. |
 | **Isolation** | A failure inside the slot is caught by its own error boundary. |
 | **Development** | No placeholder any more: turn on admin test mode and the placements (the demo seed does both), and every slot is filled by the `test` provider's labelled box. |
@@ -114,9 +114,12 @@ const adsConfig = await loadAdsConfig(); // apps/web/lib/ads-config.ts: once per
   (`waiting`, then `filled`), the sizes as the CSS variables `--ad-w`, `--ad-h`, `--ad-w-phone`, `--ad-h-phone`
   in `style`, the device classes, the label and the box (`data-testid="ad-box"`). Near the viewport it
   calls `fillSlot` (load the provider once through the page's registry, then `fillDisplay` with the box's
-  size). Any outcome but `filled` clears the box and removes the whole slot (label and box in one step).
+  size). Any outcome but `filled` clears the box; the slot closes (label and box in one step) at once when
+  it is off the screen, or is `emptied` (label hidden, room kept) until an `IntersectionObserver` sees it
+  leave the screen (FE-0029).
   Outside an `AdServicesProvider` it draws nothing.
-- `AdServicesProvider` (in the root layout, with the configuration's `providers` and `testMode`) makes one
+- `AdServicesProvider` (in the root layout, with the configuration's `providers` and `testMode`, and the
+  media host's origin for `internal_promo`) makes one
   registry per page with the `test`, `internal_promo` and `adsense_display` adapters; `load` runs once per
   provider and is tried again after a `no_consent`. Outcomes go to `reportAdOutcome`, which sends nothing
   until the Phase 7 analytics client. `h5_games_ads` is not in the page's registry: it runs inside the game
@@ -135,6 +138,10 @@ const adsConfig = await loadAdsConfig(); // apps/web/lib/ads-config.ts: once per
 - Between sections, under the player frame, in the side column. Never inside the player stage.
 - At least the spacing of a section gap (40px) between an ad and game tiles on the homepage.
 - Never directly above or below the Play button, the action bar buttons or pagination, with less than 24px.
+  24px is the minimum the tests assert (section 12): it is the spacing WCAG 2.2 asks between small targets
+  (2.5.8 Target Size), and it keeps a slightly missed tap on a control from landing on the ad, which
+  Google's policies forbid as encouraging accidental clicks. The layout gives more (a section gap of 40px
+  or the player's own margin); 24px is the floor, not the aim.
 - On phones, never a fixed or floating ad that covers content or controls.
 
 ## 4. Provider adapters
@@ -204,8 +211,11 @@ Rules for every adapter:
   slot's `now` (`pickRunningCampaign`: started, not ended; ties go to the newest start, then the id). An
   image link sized to the box with `object-fit: contain`, `alt` from the campaign. A path on our site
   (one `/`) stays in this tab; an `https://` link opens a new tab with `rel="sponsored noopener noreferrer"`;
-  anything else, a missing or non-`https` image, or an image that fails to load is `unfilled`. It loads no
-  script and tracks nothing, so it shows without consent.
+  anything else, a missing or non-`https` image, or an image that fails to load is `unfilled`. The one
+  exception to `https`: an image on one of the site's own media origins given at creation
+  (`mediaOrigins`; the website passes the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`, already in its CSP
+  `img-src`), because the media host is plain `http://localhost:8080` in development and the end-to-end
+  tests. It loads no script and tracks nothing, so it shows without consent.
 - **`adsense_display`** (`createAdsenseDisplayProvider`): adds
   `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<publisher id>` once per page
   (`loadScriptOnce`), only with consent for ads; a script that fails to load is `blocked`. Each slot is an
@@ -431,13 +441,42 @@ maintenance the proxy answers it with the maintenance `503` (FE-0028).
 ## 11. Testing
 
 - Unit: adapter config validation, result mapping, frequency limit logic, the order of switches.
-- Component: `AdSlot` reserves the right size per device; renders nothing when disabled; collapses when
-  unfilled.
+- Component: `AdSlot` reserves the right size per device; renders nothing when disabled; when unfilled,
+  is emptied while on the screen and closes once off it (FE-0029).
 - Playwright: the page has zero layout shift with ads on; with the `test` adapter forced to `blocked`,
   `error` and `timeout`, the game still loads and plays (the spec's "advertising failure does not interrupt
   gameplay"); with consent refused, no provider request is made.
 - As built: `apps/web/tests/site-wide/ads.spec.ts` ("Site-wide Chromium") against the real API. Google's
   script is answered by the test (`page.route`), and any other request bound for a Google ad host is
-  stopped and fails the test: no test reaches Google.
+  stopped and fails the test: no test reaches Google. The fakes of Google's script, the guard and the
+  helpers that ask for an ad from inside the game's frame are shared in `apps/web/tests/support/ad-fakes.ts`
+  (`@web-tests/ad-fakes` in the end-to-end tests).
+- End to end (P5-PL-04): scenario 19 (`tests/e2e/scenarios/19-admin-runs-an-ad-campaign.spec.ts`) drives
+  the admin panel's own screens: our promotions turned on, "Below the player" set to game pages on
+  tablets and computers, a banner uploaded and a campaign run on it; the website shows it, labelled, on a
+  game page on a computer only; the game's Advertising tab removes it from that game; the emergency switch
+  removes every ad. Scenario 23 (`23-a-broken-ad-provider-never-breaks-the-site.spec.ts`) plays a real
+  build of the Canvas SDK example with Google's script blocked, never answering or empty; checks that no
+  ad script loads before consent where it is required; and lets the game ask for an interstitial at its
+  natural break (shown, held back by the frequency limit, refused with every ad off), the game going on
+  each time. Both run in "Site-wide Chromium" and put every ad setting back after each test.
 
 Details: [testing.md](./testing.md).
+
+## 12. Policy checklist (P5-PL-03)
+
+Every placement on every page type, checked against the rules of section 1 and section 3 on a computer
+(1440 wide) and a phone (390 wide). "Test" names the check that runs; everything here ran and passed on
+2026-12-16. The website's six placements are the only places an ad can be: `home_leaderboard` and custom
+homepage placements (home), `category_infeed` (category, tag, collection, search and the fixed lists),
+`game_below_player` and `game_sidebar` (game page), `blog_list_infeed` and `blog_post_bottom` (blog).
+
+| Check | Home | Listing | Game | Blog (list and post) | Test |
+|---|---|---|---|---|---|
+| Labelled "Advertisement" | Yes, both sizes | Yes, both sizes | Yes, both sizes | Yes, both sizes | The label is part of every slot (`AdSlotView`, `ad-slot.test.tsx`); `ads.spec.ts` "test mode draws the six system placements" fills every placement on both sizes; scenario 19 reads the label over an internal promotion. |
+| Not next to controls or Play (at least 24px from the ad's box) | No controls beside it: it sits between two homepage sections | ≥ 24px from the pagination, both sizes | ≥ 24px from Play, Restart and Play fullscreen, both sizes | No controls beside it: after the post list, or after the tags and before the author box | `ads.spec.ts` "no ad sits within 24px of Play, the action bar or the page links, on a computer or a phone". |
+| No overlap with the game | — | — | No slot inside the player stage, both sizes; the in-game advert covers the game's own box only during a break, with the game paused | — | `ads.spec.ts` (slots inside the stage: 0; the mid-game advert's bounds equal the game's, also in fullscreen). |
+| Reserved size, no layout shift | Yes | Yes | Yes | Yes | `ads.spec.ts` checks each placement's box size on both sizes; layout shift ≤ 0.1 on home, `/games`, a game page, `/blog` and a post on both sizes with ads 2.5 s late; and on a game page and a post, also at a phone's own height (390 × 844), when the provider never answers and the slot is given up at 10 s (emptied while seen, FE-0029). An unfilled slot in view: layout shift 0. |
+| Interstitials only at breaks, with a frequency limit | No interstitials | No interstitials | Only when the game asks at a break (`requestAd`) or before the game loads (pre-game, off by default); `interstitialMinSeconds` and `interstitialMaxPerSession` per visit | No interstitials | `ad-frequency.test.ts`, `in-game-ad-decision.test.ts`; scenario 23 (an interstitial at the game's natural break, the next break held back by the limit). Display slots never show interstitials (section 1, rule 6). |
+| Child-directed games get no personalised ads | Only with the site-wide flag | Only with the site-wide flag | A `CHILD_DIRECTED` game's page and its in-game ads are non-personalised whatever the consent | Only with the site-wide flag | `ad-slot-decision.test.ts`, `display-slot-request.test.ts` (AdSense `requestNonPersonalizedAds` and the age-treatment tag), `ad-break-host.test.ts`, `h5-games-ads.provider.test.ts`. |
+| Nothing asks people to click | Yes | Yes | Yes | Yes | Reviewed: the site adds only the label; an internal promotion is the campaign's image and description; a slot that cannot fill is given up and never asks to turn off an ad blocker (section 3). |

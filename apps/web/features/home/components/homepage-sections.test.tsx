@@ -115,7 +115,7 @@ describe('HomepageSections', () => {
 
   it('draws the ad slot of the section’s placement on the home page when it is on', () => {
     const { container } = render(
-      <AdServicesProvider providers={[]} testMode>
+      <AdServicesProvider providers={[]} testMode mediaOrigin="https://media.zappyo.test">
         <HomepageSections
           sections={[{ key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' }]}
           adsConfig={testModeAdsConfig([testPlacement('home_leaderboard')])}

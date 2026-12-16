@@ -17,6 +17,7 @@ import {
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { accountsOpen } from '@/lib/accounts';
 import { loadAdsConfig } from '@/lib/ads-config';
+import { getConfig } from '@/lib/config';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { requestNonce } from '@/lib/request-nonce';
 
@@ -73,7 +74,11 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
         <ToastProvider>
           {/* Every ad slot and ad break reads the visitor's consent and uses one provider registry. */}
           <ConsentProvider settings={adsConfig.consent}>
-            <AdServicesProvider providers={adsConfig.providers} testMode={adsConfig.testMode}>
+            <AdServicesProvider
+              providers={adsConfig.providers}
+              testMode={adsConfig.testMode}
+              mediaOrigin={getConfig().mediaOrigin}
+            >
               {/* The menus come from the admin panel, the sidebar's categories from the catalogue. "Log
                   in" shows only while player accounts are open; "Cookie settings" only with a tool. */}
               <SiteShell

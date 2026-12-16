@@ -52,14 +52,18 @@ const BROWSER_PROJECTS = [
  * settings, the footer menus). Saving the homepage order sends every section, so a section another test adds
  * at the same time would make it fail, and the cache-refresh tests check that a change leaves an unrelated
  * page's cached data alone, which a refresh sent by another test would spoil (P4-FE-14). The SEO checks crawl
- * the whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile. These
- * run in a project of their own, after the browser projects, one test at a time.
+ * the whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile. The
+ * ad scenarios (P5-PL-04) turn ads on for the whole site, and put every ad setting back after each test, so
+ * no other test ever sees an ad. These run in a project of their own, after the browser projects, one test
+ * at a time.
  */
 const SITE_WIDE_TESTS = [
   'public-site/homepage-and-settings.spec.ts',
   'public-site/cache-refresh.spec.ts',
   'public-site/seo-checks.spec.ts',
   'public-site/footer-navigation.spec.ts',
+  'scenarios/19-admin-runs-an-ad-campaign.spec.ts',
+  'scenarios/23-a-broken-ad-provider-never-breaks-the-site.spec.ts',
 ];
 
 export default defineConfig({
@@ -137,7 +141,9 @@ export default defineConfig({
     },
     {
       // The website, built here against the test API (its /api forwarding address is fixed at build time).
-      command: `pnpm exec turbo run build --filter="@zappyo/web^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(WEB_TEST_PORT)}`,
+      // Its data cache on disk is emptied first: Next.js keeps tag refreshes in the server's memory only,
+      // so a copy stored by an earlier server (ads turned on by a test, say) would outlive the refresh.
+      command: `rm -rf .next/cache/fetch-cache && pnpm exec turbo run build --filter="@zappyo/web^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(WEB_TEST_PORT)}`,
       cwd: '../../apps/web',
       url: `${WEB_TEST_ORIGIN}/internal/health`,
       // The trusted external domains are read again every second, so scenario 15 sees the one it adds.

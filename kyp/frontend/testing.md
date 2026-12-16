@@ -143,11 +143,11 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 | 20 | A changed slug redirects with a permanent redirect (`tests/e2e/scenarios/20-…`, `tests/e2e/public-site/cache-refresh.spec.ts`; an admin's redirect: `tests/e2e/public-site/redirects.spec.ts`) | 4 |
 | 21 | A CMS page and a blog post render sanitised rich text; a script in the content does not run (the shared hostile set through a CMS page and a game: `tests/e2e/public-site/hostile-rich-text.spec.ts`) | 4 |
 | 22 | Navigation and footer change after an admin edits them (cache tag refresh) (`tests/site-wide/navigation.spec.ts`, P4-FE-11; from the admin panel: `tests/e2e/public-site/footer-navigation.spec.ts`) | 4 |
-| 23 | Ad slots reserve space; zero layout shift on home and game page (`tests/site-wide/ads.spec.ts`, P5-FE-04) | 5 |
-| 24 | With the test provider returning `blocked`, `error` and `timeout`, the game still plays (`ads.spec.ts`: a failed pre-game advert, a blocked and a hanging AdSense script; mid-game outcomes are unit-tested only so far) | 5 |
-| 25 | With consent refused, no provider request is made (`ads.spec.ts`, the STUB banner) | 5 |
-| 26 | An SDK game requests an interstitial: the game is paused, the overlay shows, the game resumes (unit-tested; the Playwright test is still to do, P5-FE-08) | 5 |
-| 27 | Emergency global off removes every ad (`ads.spec.ts`, P5-FE-14) | 5 |
+| 23 | Ad slots reserve space; layout shift ≤ 0.1 on home, lists, game page, blog list and post, on a computer and a phone, with ads late or never coming (`tests/site-wide/ads.spec.ts`, P5-FE-04, P5-PL-03) | 5 |
+| 24 | With the test provider returning `blocked`, `error` and `timeout`, the game still plays (`ads.spec.ts`: a failed pre-game advert, mid-game `error`, `blocked` and `timeout`, a blocked, unfilled and hanging AdSense script; end to end: `tests/e2e/scenarios/23-…`) | 5 |
+| 25 | With consent refused, no provider request is made (`ads.spec.ts`, the STUB banner; before an answer, end to end: `tests/e2e/scenarios/23-…`) | 5 |
+| 26 | An SDK game requests an interstitial: the game is paused, the overlay shows, the game resumes (`ads.spec.ts`: asked through the SDK inside the Canvas SDK example's frame, rewarded shown and skipped, fullscreen, the time limit; `tests/e2e/scenarios/23-…`: at the game's own break, then held back by the frequency limit, P5-FE-08) | 5 |
+| 27 | Emergency global off removes every ad, and a mid-game `requestAd` answers `unavailable` (`ads.spec.ts`, P5-FE-14; from the admin panel: `tests/e2e/scenarios/19-…`) | 5 |
 | 28 | `/submit-game`: validation errors, a successful submission with a resumable upload, the verify page | 6 |
 | 29 | Contact form and game report dialog submit successfully; rate limit message is shown | 6 |
 | 30 | Analytics: play click, load success and load failure events are sent with the right names | 7 |

@@ -183,6 +183,21 @@ followed; it changes the shared footer, so it runs in "Site-wide Chromium" besid
 `tests/e2e/fixtures/cms-content.ts` makes CMS pages, blog authors and categories through the API, removes the
 pages, posts, media, menus and redirects a test made, and reads the sitemaps, a path's first hop and a page's
 title and canonical.
+Since P5-PL-04, scenario 19 (`19-admin-runs-an-ad-campaign.spec.ts`: our promotions turned on, the "Below
+the player" placement set to game pages on tablets and computers, a 728 × 90 banner uploaded and a campaign
+run on it, all on the panel's own screens; the website shows it, labelled, on a computer and not on a phone
+or other pages; the game's Advertising tab removes it from one game; the emergency switch, typed `ADS OFF`
+and a reason, removes every ad) and scenario 23 (`23-a-broken-ad-provider-never-breaks-the-site.spec.ts`: a
+real build of the Canvas SDK example with AdSense on the game page and Google's script blocked, never
+answering or empty; no ad script before consent where it is required; an interstitial at the game's natural
+break shown, held back by the frequency limit, and refused with every ad off, the game going on each time)
+are built. Both change ads for the whole site, so they run in "Site-wide Chromium", take a snapshot of the ad
+settings, placements and providers and put it back after every test (`tests/e2e/fixtures/ads.ts`, over the
+website's `@web-tests/ads-state`); Google's script is answered by the test and any other request bound for a
+Google ad host fails it (`@web-tests/ad-fakes`). The e2e website now starts with an empty data cache (`rm -rf
+.next/cache/fetch-cache`), as the website's own config does: Next.js keeps tag refreshes in the server's
+memory only. No short ads lifetime is needed: the worker refreshes the test website's `ads` tag after each
+admin save.
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

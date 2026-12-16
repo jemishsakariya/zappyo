@@ -11,7 +11,11 @@ afterEach(() => {
 
 describe('createAdServices', () => {
   it('holds the test, house and AdSense providers, and not H5 Games Ads (it runs in the game)', () => {
-    const { registry } = createAdServices({ providers: [], testMode: true });
+    const { registry } = createAdServices({
+      providers: [],
+      testMode: true,
+      mediaOrigin: 'https://media.zappyo.test',
+    });
     expect(registry.names()).toEqual(
       expect.arrayContaining(['test', 'internal_promo', 'adsense_display']),
     );
@@ -24,6 +28,7 @@ describe('createAdServices', () => {
         { key: 'adsense_display', publisherId: 'ca-pub-1234567890123456', adChannelId: null },
       ],
       testMode: false,
+      mediaOrigin: 'https://media.zappyo.test',
     });
     await expect(services.load('adsense_display', NO_CONSENT)).resolves.toEqual({
       outcome: 'no_consent',
@@ -40,7 +45,11 @@ describe('createAdServices', () => {
 
   it('gives the test provider the outcomes of its cookie, in test mode only', async () => {
     document.cookie = `${TEST_AD_OUTCOMES_COOKIE}=${encodeURIComponent('{"display":"blocked","delayMs":0}')}; path=/`;
-    const services = createAdServices({ providers: [], testMode: true });
+    const services = createAdServices({
+      providers: [],
+      testMode: true,
+      mediaOrigin: 'https://media.zappyo.test',
+    });
     await services.load('test', FULL_CONSENT);
     const box = document.createElement('div');
     const result = await services.registry.fillDisplay('test', box, {

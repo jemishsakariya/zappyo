@@ -30,7 +30,13 @@ export const TEST_ADSENSE_UNIT = '1234567890';
 export type AdsSnapshot = {
   ads: string;
   consent: string;
-  placements: { key: string; isEnabled: boolean; filledBy: string | null }[];
+  placements: {
+    key: string;
+    isEnabled: boolean;
+    filledBy: string | null;
+    devices: string;
+    pageTypes: string;
+  }[];
   providers: { key: string; isEnabled: boolean; publicConfig: string }[];
   unitIds: string[];
 };
@@ -47,11 +53,17 @@ export async function snapshotAds(): Promise<AdsSnapshot> {
       }
       return row.value;
     };
+    // The arrays as text (`{DESKTOP,PHONE}`), written back as they were read.
     const placements = await client.query<{
       key: string;
       is_enabled: boolean;
       filled_by: string | null;
-    }>(`select key, is_enabled, filled_by from ad_placements`);
+      devices: string;
+      page_types: string;
+    }>(
+      `select key, is_enabled, filled_by, devices::text as devices, page_types::text as page_types
+       from ad_placements`,
+    );
     const providers = await client.query<{ key: string; is_enabled: boolean; config: string }>(
       `select key, is_enabled, public_config::text as config from ad_providers`,
     );
@@ -63,6 +75,8 @@ export async function snapshotAds(): Promise<AdsSnapshot> {
         key: row.key,
         isEnabled: row.is_enabled,
         filledBy: row.filled_by,
+        devices: row.devices,
+        pageTypes: row.page_types,
       })),
       providers: providers.rows.map((row) => ({
         key: row.key,
@@ -87,9 +101,16 @@ export async function restoreAds(request: APIRequestContext, snapshot: AdsSnapsh
     await client.query(`delete from ad_units where not (id = any($1::uuid[]))`, [snapshot.unitIds]);
     for (const placement of snapshot.placements) {
       await client.query(
-        `update ad_placements set is_enabled = $2, filled_by = $3::"AdProviderKey", updated_at = now()
+        `update ad_placements set is_enabled = $2, filled_by = $3::"AdProviderKey",
+           devices = $4::"AdDevice"[], page_types = $5::"AdPageType"[], updated_at = now()
          where key = $1`,
-        [placement.key, placement.isEnabled, placement.filledBy],
+        [
+          placement.key,
+          placement.isEnabled,
+          placement.filledBy,
+          placement.devices,
+          placement.pageTypes,
+        ],
       );
     }
     for (const provider of snapshot.providers) {

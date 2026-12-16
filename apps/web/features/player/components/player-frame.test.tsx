@@ -117,7 +117,7 @@ describe('PlayerFrame', () => {
     cleanup();
 
     render(
-      <AdServicesProvider providers={[]} testMode>
+      <AdServicesProvider providers={[]} testMode mediaOrigin="https://media.zappyo.test">
         <PlayerFrame game={GAME} hosting={HOSTING} ads={ads} />
       </AdServicesProvider>,
     );

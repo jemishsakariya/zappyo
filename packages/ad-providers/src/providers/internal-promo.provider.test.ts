@@ -72,6 +72,20 @@ describe('the internal promo provider', () => {
     expect(box.childElementCount).toBe(0);
   });
 
+  it('uses a plain http image only from the site’s own media origin', async () => {
+    const local = campaign({ imageUrl: 'http://localhost:8080/media/promo.webp' });
+    const provider = createInternalPromoProvider({ mediaOrigins: ['http://localhost:8080'] });
+    const { box } = freshPage();
+    const filling = provider.fillDisplay(box, slotRequest({ campaigns: [local] }));
+    box.querySelector('img')?.dispatchEvent(new Event('load'));
+    await expect(filling).resolves.toEqual({ outcome: 'filled' });
+
+    const other = campaign({ imageUrl: 'http://elsewhere.example/promo.webp' });
+    await expect(
+      provider.fillDisplay(freshPage().box, slotRequest({ campaigns: [other] })),
+    ).resolves.toEqual({ outcome: 'unfilled', detail: 'no-image' });
+  });
+
   it('is unfilled for a link that is neither https nor a path on the site', async () => {
     const { result } = await fill(
       slotRequest({ campaigns: [campaign({ targetUrl: 'javascript:alert(1)' })] }),

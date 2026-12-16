@@ -9,6 +9,8 @@
  * - A link to another site opens in a new tab with `rel="sponsored noopener noreferrer"`; a path on our
  *   site stays in this tab.
  * - The image fills the reserved box without being cropped or stretched (`object-fit: contain`).
+ * - An image address must be `https://`, or on one of the site's own media origins given at creation (the
+ *   media host is plain `http://` in local development and the end-to-end tests).
  */
 import { InternalPromoPublicConfigSchema, type PublicAdCampaign } from '@zappyo/validation';
 
@@ -21,13 +23,22 @@ export const EXTERNAL_PROMO_REL = 'sponsored noopener noreferrer';
 /** Marks what the adapter drew, so `clear` removes only that. */
 const PROMO_ATTRIBUTE = 'data-internal-promo';
 
-/** An image address the browser may load: `https://` only. */
-function isSafeImageUrl(imageUrl: string): boolean {
+/** An image address the browser may load: `https://`, or on one of the site's own media origins. */
+function isSafeImageUrl(imageUrl: string, mediaOrigins: readonly string[]): boolean {
   try {
-    return new URL(imageUrl).protocol === 'https:';
+    const url = new URL(imageUrl);
+    return url.protocol === 'https:' || mediaOrigins.includes(url.origin);
   } catch {
     return false;
   }
+}
+
+export interface InternalPromoOptions {
+  /**
+   * The origins of the site's own media host (`STORAGE_MEDIA_PUBLIC_BASE_URL`), whose images may be used
+   * whatever their scheme. The website's CSP already allows them in `img-src`.
+   */
+  readonly mediaOrigins?: readonly string[];
 }
 
 /** The link with its image, sized to the reserved box. */
@@ -63,7 +74,9 @@ function drawPromo(
 }
 
 /** Creates the `internal_promo` adapter. */
-export function createInternalPromoProvider(): AdProviderAdapter {
+export function createInternalPromoProvider({
+  mediaOrigins = [],
+}: InternalPromoOptions = {}): AdProviderAdapter {
   return {
     name: 'internal_promo',
     formats: ['DISPLAY'],
@@ -79,7 +92,7 @@ export function createInternalPromoProvider(): AdProviderAdapter {
         return Promise.resolve({ outcome: 'unfilled', detail: 'no-campaign' });
       }
       const link = campaignLinkOf(campaign.targetUrl);
-      if (campaign.imageUrl.trim() === '' || !isSafeImageUrl(campaign.imageUrl)) {
+      if (campaign.imageUrl.trim() === '' || !isSafeImageUrl(campaign.imageUrl, mediaOrigins)) {
         return Promise.resolve({ outcome: 'unfilled', detail: 'no-image' });
       }
       if (link === null) {

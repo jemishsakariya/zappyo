@@ -14,15 +14,18 @@ import { AdSlot } from './ad-slot';
 /** What the stub observer calls: only `isIntersecting` is read. */
 type NearCallback = (entries: readonly { isIntersecting: boolean }[]) => void;
 
-/** The observers the slots made, to say when their slot comes near the window. */
-let observers: { callback: NearCallback; options: IntersectionObserverInit }[] = [];
+/**
+ * The observers the slots made: with the near-window margin, to say when their slot comes near; without
+ * one, to say when an emptied slot leaves the screen.
+ */
+let observers: { callback: NearCallback; options: IntersectionObserverInit | undefined }[] = [];
 
 beforeEach(() => {
   observers = [];
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(callback: NearCallback, options: IntersectionObserverInit) {
+      constructor(callback: NearCallback, options?: IntersectionObserverInit) {
         observers.push({ callback, options });
       }
       observe(): void {}
@@ -54,10 +57,25 @@ function scrollNear(): void {
   });
 }
 
+/** The emptied slots are seen on the screen (`true`) or have left it (`false`). */
+function onScreen(isIntersecting: boolean): void {
+  act(() => {
+    for (const { callback, options } of observers) {
+      if (options === undefined) {
+        callback([{ isIntersecting }]);
+      }
+    }
+  });
+}
+
 function Page({ config, children }: { config: PublicAdsConfig; children: ReactNode }) {
   return (
     <ConsentProvider settings={config.consent}>
-      <AdServicesProvider providers={config.providers} testMode={config.testMode}>
+      <AdServicesProvider
+        providers={config.providers}
+        testMode={config.testMode}
+        mediaOrigin="https://media.zappyo.test"
+      >
         {children}
       </AdServicesProvider>
     </ConsentProvider>
@@ -128,7 +146,7 @@ describe('AdSlot', () => {
       </Page>,
     );
     const box = screen.getByTestId('ad-box');
-    expect(observers[0]?.options.rootMargin).toBe('200px 0px');
+    expect(observers[0]?.options?.rootMargin).toBe('200px 0px');
     expect(box.textContent).toBe('');
 
     scrollNear();
@@ -138,9 +156,10 @@ describe('AdSlot', () => {
     expect(box.textContent).toContain('Test ad · game_below_player');
   });
 
-  it.each(['unfilled', 'blocked', 'error'])(
-    'collapses label and box together when the provider answers %s',
+  it.each(['unfilled', 'blocked', 'error', 'timeout'])(
+    'gives the slot up when the provider answers %s: the label at once, the room once off the screen',
     async (display) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       setTestOutcomes({ display, delayMs: 0 });
       const { container } = render(
         <Page config={TEST_MODE}>
@@ -148,11 +167,42 @@ describe('AdSlot', () => {
         </Page>,
       );
       scrollNear();
+      // A provider that never answers is given up at the registry's time limit.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(11_000);
+      });
+      const slot = screen.getByTestId('ad-box').parentElement;
+      await waitFor(() => {
+        expect(slot?.getAttribute('data-ad-state')).toBe('emptied');
+      });
+      vi.useRealTimers();
+      expect(slot?.getAttribute('aria-hidden')).toBe('true');
+      expect(screen.getByText('Advertisement').className).toContain('invisible');
+      expect(screen.getByTestId('ad-box').textContent).toBe('');
+
+      // Still seen: the room stays, so nothing under it moves.
+      onScreen(true);
+      expect(slot?.getAttribute('data-ad-state')).toBe('emptied');
+      // Off the screen: label and box go together.
+      onScreen(false);
       await waitFor(() => {
         expect(container.innerHTML).toBe('');
       });
     },
   );
+
+  it('closes at once in a browser that cannot tell when the slot is off the screen', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    setTestOutcomes({ display: 'unfilled', delayMs: 0 });
+    const { container } = render(
+      <Page config={TEST_MODE}>
+        <AdSlot config={TEST_MODE} placement="game_below_player" pageType="game" game={GAME} />
+      </Page>,
+    );
+    await waitFor(() => {
+      expect(container.innerHTML).toBe('');
+    });
+  });
 
   it('loads no AdSense script before the visitor answers the consent banner', async () => {
     const config: PublicAdsConfig = {
@@ -211,6 +261,12 @@ describe('AdSlot', () => {
     );
     scrollNear();
     fireEvent.click(await screen.findByRole('button', { name: 'Refuse' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('ad-box').parentElement?.getAttribute('data-ad-state')).toBe(
+        'emptied',
+      );
+    });
+    onScreen(false);
     await waitFor(() => {
       expect(screen.queryByTestId('ad-box')).toBeNull();
     });

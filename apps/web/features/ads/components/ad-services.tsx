@@ -31,6 +31,8 @@ export type AdServicesSettings = {
   /** The enabled providers with their public ids (`providers` of the public ad configuration). */
   readonly providers: readonly PublicAdProvider[];
   readonly testMode: boolean;
+  /** The origin of the site's media host, whose campaign images `internal_promo` may use (config). */
+  readonly mediaOrigin: string;
 };
 
 /** The registry and the loader for these settings. Browser only: the adapters use the page's document. */
@@ -38,7 +40,7 @@ export function createAdServices(settings: AdServicesSettings): AdServices {
   const registry = createAdProviderRegistry({
     adapters: [
       createTestAdProvider(),
-      createInternalPromoProvider(),
+      createInternalPromoProvider({ mediaOrigins: [settings.mediaOrigin] }),
       createAdsenseDisplayProvider(),
     ],
     onOutcome: reportAdOutcome,
@@ -87,12 +89,13 @@ type AdServicesProviderProps = AdServicesSettings & { readonly children: ReactNo
 export function AdServicesProvider({
   providers,
   testMode,
+  mediaOrigin,
   children,
 }: AdServicesProviderProps): JSX.Element {
   const [get] = useState(() => {
     let services: AdServices | null = null;
     return (): AdServices => {
-      services ??= createAdServices({ providers, testMode });
+      services ??= createAdServices({ providers, testMode, mediaOrigin });
       return services;
     };
   });

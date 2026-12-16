@@ -42,7 +42,11 @@ describe('createAdBreakContainer', () => {
 
 describe('createShowAdBreak', () => {
   it('draws the test provider’s break in the overlay’s box, then answers', async () => {
-    const services = createAdServices({ providers: [], testMode: true });
+    const services = createAdServices({
+      providers: [],
+      testMode: true,
+      mediaOrigin: 'https://media.zappyo.test',
+    });
     const container = createAdBreakContainer();
     const box = document.createElement('div');
     const show = createShowAdBreak(() => services, container);
@@ -55,7 +59,11 @@ describe('createShowAdBreak', () => {
   });
 
   it('answers an error for a provider the page does not serve (H5 Games Ads)', async () => {
-    const services = createAdServices({ providers: [], testMode: false });
+    const services = createAdServices({
+      providers: [],
+      testMode: false,
+      mediaOrigin: 'https://media.zappyo.test',
+    });
     const show = createShowAdBreak(() => services, createAdBreakContainer());
     await expect(show('h5_games_ads', REQUEST)).resolves.toMatchObject({
       outcome: 'error',
