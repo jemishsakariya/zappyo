@@ -214,7 +214,8 @@ to build next. Code and `kyp` must always tell the same story.
 > SEO reports and the cache tags for all of them: **the Phase 4 backend steps are done** (P4-BE-01 to P4-BE-13).
 > Website so far: every page's metadata (title, description, canonical, robots, sharing tags, icons, web
 > manifest) built from the API's SEO values (P4-FE-01, P4-FE-02); structured data builders, with the site-wide,
-> game and category JSON-LD in place (P4-FE-03 built; its check in Google's online validators waits for the owner).
+> game and category JSON-LD in place (P4-FE-03 built; its check in Google's online validators waits for the owner);
+> the sitemaps and `robots.txt` (P4-FE-04, P4-FE-05).
 
 ---
 

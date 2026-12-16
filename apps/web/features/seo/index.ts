@@ -2,6 +2,7 @@
  * SEO for the public pages (kyp/frontend/seo.md): metadata builders and structured data (JSON-LD). Server-only: the loader reads the
  * settings through the services.
  */
+export { crawlerFileResponse, crawlerFileUnavailable } from './lib/crawler-responses';
 export { loadSiteSeo, type LoadedSiteSeo } from './lib/load-site-seo';
 export {
   buildPageMetadata,
@@ -18,6 +19,16 @@ export {
   staticRouteMetadata,
   unindexedPageMetadata,
 } from './lib/route-metadata';
+export { buildRobotsTxt } from './lib/robots-txt';
+export {
+  buildSitemapIndexXml,
+  buildUrlSetXml,
+  escapeXml,
+  findSitemapFile,
+  SITEMAP_FILES_PATH,
+  sitemapFiles,
+  type SitemapFileRef,
+} from './lib/sitemap-xml';
 export {
   cutDescription,
   DESCRIPTION_MAX_LENGTH,

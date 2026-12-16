@@ -130,10 +130,10 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 
 | URL | Mode | Notes | Phase |
 |---|---|---|---|
-| `/robots.txt` | Static + refresh (`seo`) | Built from SEO settings | 4 |
+| `/robots.txt` | Route handler (dynamic) reading the tagged cache (`seo`) | Built from SEO settings; `503` when the API cannot answer (P4-FE-05) | 4 |
 | `/manifest.webmanifest` | Route handler (dynamic, `Cache-Control: public, max-age=3600`) | Web manifest: site name and tagline from settings, the 192 and 512 icons (P4-FE-01) | 4 |
-| `/sitemap.xml` | Static + refresh | Sitemap index | 4 |
-| `/sitemaps/{name}.xml` | Static + refresh | Child sitemaps: games, categories, tags, collections, pages, blog | 4 |
+| `/sitemap.xml` | Route handler (dynamic) reading the tagged cache (every listed type's tag and `seo`) | Sitemap index; `503` when the API cannot answer (P4-FE-04) | 4 |
+| `/sitemaps/{name}.xml` | Route handler (dynamic) reading the tagged cache (the file's list tag and `seo`) | Child sitemaps: `static`, `games` (or `games-1`, `games-2`, … above 5,000 URLs), `categories`, `tags`, `collections`, `pages`, `blog`; an unlisted name is `404` | 4 |
 | `/ads.txt` | Static + refresh (`ads`) | Text managed by admins | 5 |
 | `/internal/revalidate` | Server only | See above. Blocked from the public. | 1 |
 | `/internal/health` | Server only | Health check for the proxy and Docker | 1 |

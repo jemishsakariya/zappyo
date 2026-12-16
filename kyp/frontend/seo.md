@@ -136,13 +136,17 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 - Each entry has `<loc>` and `<lastmod>` (the real last change time). We do not send `priority` or
   `changefreq`.
 - Game entries include image entries for the thumbnail.
-- Sitemaps are cached with tags and refresh after publish, unpublish, delete and slug change.
+- Sitemaps are cached with tags (each file under the list tag of what it lists, and `seo`) and refresh after
+  publish, unpublish, delete and slug change (P4-FE-04). A name the index does not list is a `404`.
+- When the API cannot answer (maintenance included), the sitemaps and `robots.txt` answer `503` with
+  `Retry-After` and `Cache-Control: no-store`.
 - The sitemap data comes from a dedicated API resource that returns only slug and last-modified time, so
   building it is cheap.
 
 ### robots.txt
 
-- Built from SEO settings by `app/robots.ts`.
+- Built from SEO settings by the route handler `app/robots.txt/route.ts` (`buildRobotsTxt`; a route handler,
+  not `app/robots.ts`, so it can answer `503`).
 - Default rules: allow everything, then disallow `/favorites`, `/recently-played`, `/login`, `/register`,
   `/account`, `/forgot-password`, `/reset-password`, `/verify-email`, `/internal/`, `/api/`, `/admin/`,
   `/preview/` (`ROBOTS_ALWAYS_DISALLOWED`, P4-BE-04), then the admin's own paths. `/search` is not

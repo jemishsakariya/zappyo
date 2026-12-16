@@ -94,7 +94,7 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 
 ### Crawling
 
-- [ ] **P4-FE-04 — Sitemaps**
+- [x] **P4-FE-04 — Sitemaps**
   - **Do:** Build `/sitemap.xml` (index) and `/sitemaps/{name}.xml` children for games (split every 5,000
     URLs), categories, tags, collections, pages and blog, from the sitemap resource. Only published and
     indexable URLs, real `lastmod`, image entries for games. Cache with tags.
@@ -106,8 +106,10 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
     unpublished one disappears; a changed slug shows the new URL only.
   - **Plan change (P4-PL-01, 2026-12-16):** route handlers do not go through the root layout's `connection()` (FE-0012), so the sitemap and robots handlers must call `connection()` (or be marked dynamic) and read through the tagged cache, or they would be built once at `next build`. There is no `sitemap` tag: a sitemap file is tagged with the item and list tags it lists (`games`, `categories`, …, `seo`). A `static` sitemap lists the indexable fixed routes (P4-BE-04 note). In maintenance mode they answer `503` (decision 0025 point 5).
   - **Note (P4-BE-04, 2026-12-16):** the API side is built. `GET /v1/seo/sitemap` gives `{ type, count, pages, lastModified }` per type (`SITEMAP_TYPES` in `@zappyo/validation`); name the files `{type}` when `pages` is 1 and `{type}-{n}` above (seo.md shows `games-1`, `games-2`), and skip a type with `pages` 0. `GET /v1/seo/sitemap/{type}?page=` gives `{ path, lastModified, imageUrl }` entries (`imageUrl` for games only; `lastModified` is `null` for the fixed pages). `GET /v1/seo/robots` gives `{ disallow, sitemapPath }` for P4-FE-05.
+  - **Built (2026-12-16):** `services/sitemap.service.ts` reads the index (tags of every listed type and `seo`), one file's page (its list tag and `seo`: `static` → `seo`, `games` → `games`, …) and the robots rules (`seo`), each with the list lifetime. `features/seo/lib/sitemap-xml.ts`: `sitemapFiles` (`{type}` or `{type}-{n}`, none for a type with no URL), `findSitemapFile` (only the names the index lists; anything else is a 404), `buildSitemapIndexXml` and `buildUrlSetXml` (absolute escaped `<loc>`, `<lastmod>` only when known, `image:image` for games, no `priority` or `changefreq`). Route handlers `app/sitemap.xml/route.ts` and `app/sitemaps/[name]/route.ts` (`force-dynamic`, `application/xml`, `Cache-Control: public, max-age=600`); when the API cannot answer (maintenance included) they answer `503` with the API's `Retry-After` (else 600 seconds) and `no-store` (`crawler-responses.ts`).
+  - **Tests (passed, 2026-12-16):** unit — `sitemap-xml.test.ts` (split over numbered files and a type with no URL skipped; only listed names found; XML escaping; index and URL set output with no `priority`), `sitemap.service.test.ts` (the tags of the index, a page and the robots rules), `app/sitemaps/[name]/route.test.ts` (XML and text answers, 404 for an unlisted file, 503 with `Retry-After` and `no-store`). The API already leaves out `noindex` and unpublished items (`sitemap.integration.test.ts`, P4-BE-04). Playwright `tests/sitemaps.spec.ts` (Desktop Chromium): the index lists `static.xml` and the game files and every listed file is XML; an unknown file is 404; a game published, then hidden, then given a new slug appears, leaves, and is listed under its new address only, each after a cache refresh.
 
-- [ ] **P4-FE-05 — robots.txt**
+- [x] **P4-FE-05 — robots.txt**
   - **Do:** Build `app/robots.ts` from SEO settings with the default disallow list and the sitemap link.
     Disallow everything outside production.
   - **Where:** `apps/web/app/robots.ts`.
@@ -116,6 +118,9 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
   - **Tests:** unit — default rules; custom rules; non-production disallows all. Playwright — the file is
     served as text and links the sitemap index.
   - **Plan change (P4-PL-01, 2026-12-16):** the same dynamic-route note as P4-FE-04. The default disallow list adds `/forgot-password`, `/reset-password`, `/verify-email` and `/account`, and does not list `/search` (P4-FE-02 note). The end-to-end check of custom rules runs with indexing on (P4-PL-03); with indexing off the file disallows everything.
+  - **Plan change (2026-12-16):** built as a route handler, `app/robots.txt/route.ts`, instead of `app/robots.ts`: the metadata file cannot answer `503`, which maintenance mode needs (decision 0025 point 5).
+  - **Built (2026-12-16):** `buildRobotsTxt` (`features/seo/lib/robots-txt.ts`): in production `User-agent: *`, `Allow: /`, one `Disallow` per path from `GET /v1/seo/robots` (the fixed list, then the admin's), and `Sitemap: {origin}/sitemap.xml`; anywhere else `Disallow: /` only. Served as `text/plain`, `503` like the sitemaps when the API cannot answer.
+  - **Tests (passed, 2026-12-16):** unit — production rules with custom paths and the sitemap line; non-production disallows all; the route's text answer and its `503`. Playwright — `/robots.txt` is `text/plain` and, with indexing off, is exactly `User-agent: *` / `Disallow: /`.
 
 - [ ] **P4-FE-06 — Redirects for changed slugs**
   - **Do:** On "not found" for a content route, ask the API for a redirect for that path and answer with
@@ -281,4 +286,5 @@ FAQ page. Navigation and footer are fully driven by the admin panel.
 | 2026-12-16 | Note on P4-FE-06: the redirect lookup's shape from P4-BE-03. |
 | 2026-12-16 | Note on P4-FE-04: the sitemap and robots data shapes from P4-BE-04. |
 | 2026-12-16 | P4-FE-01 and P4-FE-02 done: metadata builders in `features/seo`, the canonical and indexing rules, icons in `public/` with the 192 and 512 icons, the default social image and the web manifest. |
+| 2026-12-16 | P4-FE-04 and P4-FE-05 done: the sitemap index and child files, and `robots.txt` as a route handler (so it can answer `503`). |
 | 2026-12-16 | P4-FE-03 built and tested (JSON-LD builders, serializer, site-wide, game and category structured data); its manual validation in the two online tools is blocked and waits for the owner. |
