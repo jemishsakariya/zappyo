@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PRODUCTION, SAMPLE_GAME } from '../adapters/adapter.test-helpers.js';
 import { SDK_HELLO_GRACE_MS } from '../adapters/hosted-html5.adapter.js';
+import type { AdBreakAnswer, AdBreakHost } from '../ads/ad-break-host.js';
 import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec } from '../frame/frame-builder.js';
 import type { PlayableGame } from '../types.js';
@@ -219,6 +220,37 @@ describe('GamePlayer', () => {
         'session-end restart',
         'load-start restart',
         'timeout 60',
+      ]);
+    });
+  });
+
+  describe('the pre-game ad', () => {
+    it('shows the advert screen without a frame, then loads the game when the ad ends', async () => {
+      let endAd: (answer: AdBreakAnswer) => void = () => undefined;
+      const adBreaks: AdBreakHost = {
+        decide: () => ({ allowed: true, provider: 'test' }),
+        run: () =>
+          new Promise<AdBreakAnswer>((resolve) => {
+            endAd = resolve;
+          }),
+      };
+      const { user, frames, events } = setUp({ adBreaks });
+      await user.click(screen.getByRole('button', { name: 'Play Car Racing' }));
+
+      const advert = screen.getByRole('status');
+      expect(advert.textContent).toContain('Advertisement');
+      expect(advert.textContent).toContain('Your game starts after this short ad.');
+      expect(frames()).toHaveLength(0);
+
+      await act(async () => {
+        endAd({ status: 'shown', rewarded: false });
+        await Promise.resolve();
+      });
+      expect(onlyFrame(frames())).toBeTruthy();
+      expect(events.map((event) => event.type)).toEqual([
+        'play-click',
+        'pre-game-ad',
+        'load-start',
       ]);
     });
   });

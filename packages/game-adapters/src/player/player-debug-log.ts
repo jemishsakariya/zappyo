@@ -63,6 +63,8 @@ export function describePlayerEvent(event: PlayerEvent, snapshot: PlayerSnapshot
         return 'Waiting for the device to be turned';
       case 'rotated':
         return 'Device turned';
+      case 'pre-game-ad':
+        return 'Pre-game ad';
       case 'load-start':
         return `Frame ${event.loadCount} loading (${event.cause})`;
       case 'ready':

@@ -10,8 +10,12 @@
  * - The iframe is drawn by React in `loading` and `playing`; `attachFrame` follows it through the adapter
  *   and its cleanup stops following it. A new `frameKey` means a new frame (Retry, Restart).
  * - A request from the game is answered by the page's handler when it has one (`onProgressSave`,
- *   `onProgressLoad`); every other request is refused at once, so the SDK is never left waiting. Ads
- *   have no handler until Phase 5.
+ *   `onProgressLoad`, `adBreaks`); without one it is refused at once, so the SDK is never left waiting.
+ * - Ad breaks (P5-FE-08, P5-FE-10; ads-and-consent.md section 5): the page's `adBreaks` host decides and
+ *   runs them. A mid-game `ad_request` the host refuses is answered `unavailable` at once, without a
+ *   pause; an allowed one pauses the game (`host_pause`, `reason: 'ad'`), runs, resumes the game and
+ *   answers. When the checks pass, an allowed pre-game ad runs in the `advert` state before the frame
+ *   loads. Either way a break that never ends is stopped by `AD_BREAK_GUARD_MS`, and only one runs at once.
  * - The admin preview gives `previewSource`, the API's private preview URL: the frame loads that address
  *   (checked by `buildPreviewFrameSpec`) instead of the public one, and messages are expected from the
  *   preview host. A new source (a refreshed token) is used from the next frame on, so the game that is
@@ -19,6 +23,8 @@
  */
 import type { ProgressData, ZappyoMessage } from '@zappyo/game-sdk';
 
+import { AD_UNAVAILABLE, type AdBreakAnswer, type AdBreakHost } from '../ads/ad-break-host.js';
+import type { InGameAdRequest } from '../ads/in-game-ad-decision.js';
 import type { BrowserEnvironment } from '../checks/environment.js';
 import {
   buildPreviewFrameSpec,
@@ -38,11 +44,25 @@ import type {
 } from '../types.js';
 import {
   createPlayerMachine,
+  SYSTEM_PLAYER_CLOCK,
   type PlayerClock,
   type PlayerListener,
   type PlayerMachine,
   type PlayerSnapshot,
 } from './player-machine.js';
+
+/**
+ * The longest an ad break may hold the player before it goes on without the provider's answer. Longer than
+ * the ad registry's own limit (90 s), so the provider's timeout normally comes first, and shorter than the
+ * SDK's wait for `ad_result` (`AD_TIMEOUT_MS`, 120 s), so the game always hears the host's answer.
+ */
+export const AD_BREAK_GUARD_MS = 110_000;
+
+/** The ad that may run between Play and loading (P5-FE-10): an interstitial, never a rewarded ad. */
+export const PRE_GAME_AD_REQUEST: InGameAdRequest = { format: 'INTERSTITIAL', moment: 'pre-game' };
+
+/** The SDK's ad types and the formats the host decides with. */
+const SDK_AD_FORMATS = { interstitial: 'INTERSTITIAL', rewarded: 'REWARDED' } as const;
 
 /** Why a game cannot be loaded at all: no adapter for it, or the frame could not be built safely. */
 export type PlayerProblem = FrameBuildErrorCode | 'no-adapter';
@@ -61,6 +81,8 @@ export interface PlayerView {
   readonly warnings: readonly LoadWarning[];
   /** Changes whenever a new frame must replace the current one: the iframe's React key. */
   readonly frameKey: string;
+  /** The ad break that runs now (the page draws its ad over the stage); `null` when none runs. */
+  readonly adBreak: InGameAdRequest | null;
 }
 
 export interface PlayerControllerOptions {
@@ -100,6 +122,11 @@ export interface PlayerControllerCallbacks {
    * answers `null`. A rejection answers `null`.
    */
   readonly onProgressLoad?: () => Promise<ProgressData | null>;
+  /**
+   * Decides and runs ad breaks (`createAdBreakHost`). Without it every `ad_request` is refused and no
+   * pre-game ad runs.
+   */
+  readonly adBreaks?: AdBreakHost;
 }
 
 export interface PlayerController {
@@ -119,7 +146,10 @@ export interface PlayerController {
   readonly startOver: () => void;
   /** In `rotate`: reads the browser again and goes on once the device is held the right way. */
   readonly checkOrientation: () => void;
-  /** Pauses the game while the page is hidden and resumes it when shown (`reason: 'visibility'`). */
+  /**
+   * Pauses the game while the page is hidden and resumes it when shown (`reason: 'visibility'`). While an
+   * ad break holds the game it sends nothing: the break's own resume waits for a shown page.
+   */
   readonly setPageHidden: (isHidden: boolean) => void;
   /** Follows the iframe React created for the current `frameKey`. Returns the function that stops it. */
   readonly attachFrame: (frame: FrameElement) => () => void;
@@ -158,6 +188,7 @@ function answerRequest(
   messenger: HostMessenger,
   message: ZappyoMessage,
   callbacks: PlayerControllerCallbacks,
+  onAdRequest: (request: InGameAdRequest, requestId: string) => void,
 ): void {
   const { requestId } = message;
   if (requestId === undefined) {
@@ -183,8 +214,16 @@ function answerRequest(
       () => messenger.refuse('progress_load', requestId),
     );
   } else if (message.type === 'ad_request') {
-    // Ads come in Phase 5; until then every ad request is refused at once.
-    messenger.refuse('ad_request', requestId);
+    onAdRequest({ format: SDK_AD_FORMATS[message.payload.adType], moment: 'mid-game' }, requestId);
+  }
+}
+
+/** Whether the page's host allows this ad now. A host that throws allows nothing. */
+function isAdAllowed(adBreaks: AdBreakHost, request: InGameAdRequest): boolean {
+  try {
+    return adBreaks.decide(request).allowed;
+  } catch {
+    return false;
   }
 }
 
@@ -220,6 +259,7 @@ function prepare(
 
 export function createPlayerController(options: PlayerControllerOptions): PlayerController {
   const { game, hosting, detectEnvironment } = options;
+  const clock = options.clock ?? SYSTEM_PLAYER_CLOCK;
   let preparation = prepare(
     game,
     hosting,
@@ -232,6 +272,9 @@ export function createPlayerController(options: PlayerControllerOptions): Player
   let generation = 0;
   let isStopped = false;
   let handle: AdapterHandle | null = null;
+  let isPageHidden = false;
+  /** Ends the ad break that runs now with "no ad"; `null` when none runs. */
+  let endAdBreak: (() => void) | null = null;
 
   function update(changes: Partial<PlayerView>): void {
     view = { ...view, ...changes };
@@ -274,7 +317,84 @@ export function createPlayerController(options: PlayerControllerOptions): Player
     environment: null,
     warnings: [],
     frameKey: frameKeyOf(machine.getSnapshot()),
+    adBreak: null,
   };
+
+  /**
+   * Runs one allowed ad break and calls `finish` once with the game's answer: the host's, or "no ad" when
+   * the host fails, the guard runs out or the player stops.
+   */
+  function runAdBreak(
+    adBreaks: AdBreakHost,
+    request: InGameAdRequest,
+    finish: (answer: AdBreakAnswer) => void,
+  ): void {
+    let isDone = false;
+    const done = (answer: AdBreakAnswer): void => {
+      if (isDone) {
+        return;
+      }
+      isDone = true;
+      cancelGuard();
+      endAdBreak = null;
+      update({ adBreak: null });
+      finish(answer);
+    };
+    const cancelGuard = clock.schedule(() => {
+      done(AD_UNAVAILABLE);
+    }, AD_BREAK_GUARD_MS);
+    endAdBreak = () => {
+      done(AD_UNAVAILABLE);
+    };
+    update({ adBreak: request });
+    // Through a promise, so a host that throws at once is a failure like a rejection.
+    Promise.resolve()
+      .then(() => adBreaks.run(request))
+      .then(done, () => {
+        done(AD_UNAVAILABLE);
+      });
+  }
+
+  /** A mid-game `requestAd`: refused at once unless the host allows it while the game plays. */
+  function answerAdRequest(
+    messenger: HostMessenger,
+    request: InGameAdRequest,
+    requestId: string,
+  ): void {
+    const { adBreaks } = callbacks;
+    const isPlaying = machine.getSnapshot().state === 'playing';
+    if (
+      adBreaks === undefined ||
+      !isPlaying ||
+      endAdBreak !== null ||
+      !isAdAllowed(adBreaks, request)
+    ) {
+      messenger.refuse('ad_request', requestId);
+      return;
+    }
+    messenger.send('host_pause', { reason: 'ad' });
+    runAdBreak(adBreaks, request, (answer) => {
+      // A hidden page keeps the game paused; showing the page resumes it (`setPageHidden`).
+      if (!isPageHidden) {
+        messenger.send('host_resume', { reason: 'ad' });
+      }
+      messenger.answer('ad_request', requestId, answer);
+    });
+  }
+
+  /** The checks passed: the pre-game ad when the host allows one, then the game loads whatever it came to. */
+  function startLoading(): void {
+    const { adBreaks } = callbacks;
+    if (adBreaks === undefined || !isAdAllowed(adBreaks, PRE_GAME_AD_REQUEST)) {
+      machine.send({ type: 'CHECKS_PASSED' });
+      return;
+    }
+    const forMachine = machine;
+    forMachine.send({ type: 'PRE_GAME_AD' });
+    runAdBreak(adBreaks, PRE_GAME_AD_REQUEST, () => {
+      forMachine.send({ type: 'AD_FINISHED' });
+    });
+  }
 
   /** In `checking`: the adapter's checks decide the next state. */
   function runChecks(environment: BrowserEnvironment): void {
@@ -283,7 +403,7 @@ export function createPlayerController(options: PlayerControllerOptions): Player
     }
     const result = preparation.adapter.checkSupport(game, environment);
     if (result.outcome === 'pass') {
-      machine.send({ type: 'CHECKS_PASSED' });
+      startLoading();
     } else if (result.outcome === 'rotate') {
       machine.send({ type: 'ROTATE_NEEDED' });
     } else {
@@ -299,6 +419,8 @@ export function createPlayerController(options: PlayerControllerOptions): Player
   function stop(): void {
     detach();
     machine.dispose();
+    // After the machine and the messenger are gone, so ending the break neither loads nor answers.
+    endAdBreak?.();
     isStopped = true;
   }
 
@@ -360,6 +482,10 @@ export function createPlayerController(options: PlayerControllerOptions): Player
       runChecks(environment);
     },
     setPageHidden: (isHidden) => {
+      isPageHidden = isHidden;
+      if (endAdBreak !== null) {
+        return;
+      }
       handle?.messenger.send(isHidden ? 'host_pause' : 'host_resume', { reason: 'visibility' });
     },
     attachFrame: (frame) => {
@@ -385,7 +511,9 @@ export function createPlayerController(options: PlayerControllerOptions): Player
           },
           onMessage: (message) => {
             // Called only after `attach` has returned: a message arrives in a later task.
-            answerRequest(attached.messenger, message, callbacks);
+            answerRequest(attached.messenger, message, callbacks, (request, requestId) => {
+              answerAdRequest(attached.messenger, request, requestId);
+            });
             callbacks.onMessage?.(message);
           },
           onDrop: (reason, data) => {

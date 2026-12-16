@@ -23,6 +23,7 @@
     "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage"
   },
   "dependencies": {
+    "@zappyo/ad-providers": "workspace:*",
     "@zappyo/game-sdk": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/validation": "workspace:*",

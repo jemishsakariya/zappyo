@@ -288,6 +288,11 @@ packages/game-adapters/
 │   │   ├── player-debug-log.ts   The admin preview's log: usePlayerDebugLog and the line wording
 │   │   ├── player-debug-log-list.tsx  Draws the log as a list
 │   │   └── player.test-helpers.ts  A clock moved by hand and two browsers (not built)
+│   ├── ads/                      In-game ads, host side (P5-FE-08, P5-FE-10)
+│   │   ├── in-game-ad-decision.ts  decideInGameAd: whether an in-game ad may run, and through which provider
+│   │   ├── ad-frequency.ts       createAdFrequencyLimit: the interstitial gap and per-visit maximum
+│   │   ├── ad-break-host.ts      createAdBreakHost: decides, runs the break through the page's provider call, answers
+│   │   └── in-game-ad.test-helpers.ts  A configuration with in-game ads on (not built)
 │   ├── adapters/
 │   │   ├── adapter-names.ts      Which adapter each integration method and engine needs (data)
 │   │   ├── adapter.test-helpers.ts  Fake page, frame and game for the adapter tests (not built)
@@ -310,7 +315,9 @@ definition. It also uses `@zappyo/validation` (the runtime-config allowlists the
 P2-FE-10 it is a React package like `packages/ui` (React is a peer dependency) and uses
 `@zappyo/ui` (`Button`, `cn`) and `lucide-react` for the stage; both apps' Tailwind scan
 `src/player` for its classes. Its component tests run in jsdom (files that start with
-`// @vitest-environment jsdom`); the rest run in Node.
+`// @vitest-environment jsdom`); the rest run in Node. Since P5-FE-08 it also uses `@zappyo/ad-providers` for the in-game ad
+types (`ConsentState`, `AdBreakRequest`, `AdBreakResult`); the provider adapters themselves stay in that
+package and the page passes their `showAdBreak` in.
 
 ## 4. `packages/game-sdk` — the optional SDK for game developers
 

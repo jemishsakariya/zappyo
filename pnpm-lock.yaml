@@ -831,6 +831,9 @@ importers:
 
   packages/game-adapters:
     dependencies:
+      '@zappyo/ad-providers':
+        specifier: workspace:*
+        version: link:../ad-providers
       '@zappyo/game-sdk':
         specifier: workspace:*
         version: link:../game-sdk

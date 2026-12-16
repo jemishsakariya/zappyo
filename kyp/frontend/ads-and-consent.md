@@ -14,7 +14,9 @@ Advertising is a core business feature, so it is built as a system, not as scrip
 >
 > **Built so far (2026-12-16):** `packages/ad-providers` with the interface, the registry and the four
 > adapters (section 4); the website's decision function `decideAdSlot` (section 7) and the consent logic
-> (section 6). All unit-tested; the website does not draw real slots yet (P5-FE-04 wires `AdSlot`).
+> (section 6); the player's in-game ad host, its decision, frequency limit and pre-game `advert` state
+> (section 5). All unit-tested; the website does not draw real slots or ad breaks yet (P5-FE-04 wires
+> `AdSlot`, P5-FE-08 the overlay).
 >
 > **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
 > a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
@@ -251,6 +253,31 @@ Rules:
   H5 Games Ads approval, when it can be tested against the live API; until then the adapter's callback
   mapping (`adBreakDone` is always called; `beforeAd`/`afterAd` only when an ad shows; the reward only from
   `adViewed`) is tested against a mocked `adBreak`. The `test` provider's overlay is drawn by the host.
+
+### As built (host side, P5-FE-08, P5-FE-10, P5-FE-11)
+
+In `packages/game-adapters/src/ads/` (the package depends on `@zappyo/ad-providers`):
+
+- `decideInGameAd(request, { config, game, consent, frequency })`, pure, for a request
+  `{ format: 'INTERSTITIAL' | 'REWARDED', moment: 'pre-game' | 'mid-game' }`. The first "no" wins, in this
+  order: `ads-off` (emergency switch), `game-ads-off` (the game's `isAdsEnabled`), `no-capability`
+  (mid-game only: `ADS_INTERSTITIAL` / `ADS_REWARDED`), `no-provider` (`inGame.provider`; test mode uses
+  `test`), `format-not-offered` (`inGame.formats`), `moment-off` (`preGameAdsEnabled` with an interstitial
+  only, or `midGameAdsEnabled`), `no-consent` (`ConsentState.adsAllowed`), then for interstitials
+  `too-soon` / `session-limit`. A "yes" names the provider.
+- `createAdFrequencyLimit({ minSeconds, maxPerSession })`: one per visit, so the pre-game and mid-game
+  interstitials count together. Only a **shown** interstitial counts; rewarded ads, which the player chose,
+  are not limited.
+- `createAdBreakHost({ config, game, consent, showAdBreak, frequency?, isSiteChildDirected? })`: `decide`
+  (changes nothing) and `run` (decides again, calls `showAdBreak(provider, request)` with the consent at
+  that moment, `childDirected` for a `CHILD_DIRECTED` game or a child-directed site, and `testMode`;
+  maps the result to the game's answer; never rejects). The website will pass the registry's
+  `showAdBreak`, adding the overlay's `container`.
+- The player controller runs it (game-player.md section 10, "Ad messages"): mid-game refusals answer at
+  once without a pause; an allowed break pauses, runs under a 110-second guard, resumes and answers once.
+  The pre-game ad is the player state `advert` (game-player.md section 3): any outcome goes on to loading.
+- Until the in-game wiring of `h5_games_ads` (point above, Blocked on approval) only the `test` provider
+  serves in-game ads, in test mode.
 
 ## 6. Consent
 

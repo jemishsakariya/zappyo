@@ -1,6 +1,6 @@
 /**
  * Coverage of the player core (kyp/testing.md section 10). The player states, the pre-load checks, the frame
- * builder, the host messaging, the adapters, the registry and the player controller decide what a visitor
+ * builder, the host messaging, the adapters, the registry, in-game ads and the player controller decide what a visitor
  * sees, when a game is removed and what a game may do, so every line and branch of them must be covered.
  * Run with `pnpm test:coverage`; CI runs it.
  */
@@ -25,6 +25,8 @@ export default mergeConfig(
         'src/messaging/**': { lines: 100, branches: 100 },
         'src/adapters/**': { lines: 100, branches: 100 },
         'src/registry.ts': { lines: 100, branches: 100 },
+        // In-game ads decide what a game may show and when the player pauses it (P5-FE-08, P5-FE-10).
+        'src/ads/**': { lines: 100, branches: 100 },
       }),
     },
   }),

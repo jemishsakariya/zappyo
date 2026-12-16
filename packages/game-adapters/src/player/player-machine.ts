@@ -12,6 +12,7 @@ export const PLAYER_STATES = [
   'checking',
   'unsupported',
   'rotate',
+  'advert',
   'loading',
   'playing',
   'timeout',
@@ -26,6 +27,8 @@ export type PlayerErrorReason = 'frame-failed' | 'game-error';
 export type PlayerInput =
   | { type: 'PLAY' }
   | { type: 'CHECKS_PASSED' }
+  | { type: 'PRE_GAME_AD' }
+  | { type: 'AD_FINISHED' }
   | { type: 'CHECKS_FAILED'; reason: UnsupportedReason }
   | { type: 'ROTATE_NEEDED' }
   | { type: 'ROTATED' }
@@ -42,8 +45,15 @@ export const PLAYER_TRANSITIONS: {
   readonly [State in PlayerState]: Readonly<Partial<Record<Move, PlayerState>>>;
 } = {
   idle: { PLAY: 'checking' },
-  checking: { CHECKS_FAILED: 'unsupported', ROTATE_NEEDED: 'rotate', CHECKS_PASSED: 'loading' },
+  checking: {
+    CHECKS_FAILED: 'unsupported',
+    ROTATE_NEEDED: 'rotate',
+    CHECKS_PASSED: 'loading',
+    PRE_GAME_AD: 'advert',
+  },
   rotate: { ROTATED: 'checking' },
+  // The pre-game ad (P5-FE-10): whatever it comes to, the game loads next.
+  advert: { AD_FINISHED: 'loading' },
   unsupported: {},
   loading: { READY: 'playing', TIMED_OUT: 'timeout', FAILED: 'error' },
   playing: { FAILED: 'error', RESTART: 'loading' },
@@ -74,6 +84,7 @@ export type PlayerEvent =
   | { type: 'unsupported'; reason: UnsupportedReason }
   | { type: 'rotate-needed' }
   | { type: 'rotated' }
+  | { type: 'pre-game-ad' }
   | { type: 'load-start'; loadCount: number; cause: 'play' | 'retry' | 'restart' }
   | { type: 'ready'; loadMs: number }
   | { type: 'timeout'; seconds: number }
@@ -88,7 +99,8 @@ export interface PlayerClock {
   schedule(callback: () => void, milliseconds: number): () => void;
 }
 
-const SYSTEM_CLOCK: PlayerClock = {
+/** The real clock: `performance.now()` and `setTimeout`. */
+export const SYSTEM_PLAYER_CLOCK: PlayerClock = {
   now: () => performance.now(),
   schedule: (callback, milliseconds) => {
     const handle = setTimeout(callback, milliseconds);
@@ -121,7 +133,11 @@ export interface PlayerMachine {
 }
 
 export function createPlayerMachine(options: PlayerMachineOptions): PlayerMachine {
-  const { loadingTimeoutSeconds, maxRetries = DEFAULT_MAX_RETRIES, clock = SYSTEM_CLOCK } = options;
+  const {
+    loadingTimeoutSeconds,
+    maxRetries = DEFAULT_MAX_RETRIES,
+    clock = SYSTEM_PLAYER_CLOCK,
+  } = options;
   if (!Number.isFinite(loadingTimeoutSeconds) || loadingTimeoutSeconds <= 0) {
     throw new RangeError('loadingTimeoutSeconds must be a positive number of seconds.');
   }
@@ -202,10 +218,19 @@ export function createPlayerMachine(options: PlayerMachineOptions): PlayerMachin
       case 'ROTATED':
         events.push({ type: 'rotated' });
         break;
+      case 'PRE_GAME_AD':
+        events.push({ type: 'pre-game-ad' });
+        break;
       case 'CHECKS_PASSED':
+      case 'AD_FINISHED':
       case 'RETRY':
       case 'RESTART': {
-        const cause = { CHECKS_PASSED: 'play', RETRY: 'retry', RESTART: 'restart' } as const;
+        const cause = {
+          CHECKS_PASSED: 'play',
+          AD_FINISHED: 'play',
+          RETRY: 'retry',
+          RESTART: 'restart',
+        } as const;
         const retriesLeft = next.retriesLeft - (input.type === 'RETRY' ? 1 : 0);
         next = { ...next, loadCount: next.loadCount + 1, retriesLeft };
         loadStartedAt = now;
