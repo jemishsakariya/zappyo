@@ -5,7 +5,7 @@
 | **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 5 done (Phase 2 is the hard requirement: preview and build components). Backend Phase 6 (submissions, review actions, conversion to draft, developer emails, contact submissions, game reports). Frontend Phase 6 (`/submit-game`, contact form, report-game form). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -47,7 +47,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Building blocks
 
-- [ ] **P6-AD-01 — Notes thread and status timeline**
+- [x] **P6-AD-01 — Notes thread and status timeline**
   - **Do:** Build `NotesThread` (internal notes with author and time, add a note, notes are plain text) and
     `StatusTimeline` (status changes with who, when and reason).
   - **Where:** `components/notes-thread/`, `components/status-timeline/`
@@ -55,6 +55,8 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** both can be reused by submissions, contact messages and game reports.
   - **Tests:** component — a note containing markup is shown as text; empty note rejected; timeline order is
     newest first.
+  - **Built (2026-12-16):** `NotesThread` (`components/notes-thread/`) takes `ThreadNote`s (`id`, `message`, `authorName`, `createdAt`) in any order and shows them oldest first, each with its author ("A removed admin" when the account is gone) and time, the text as plain text with its line breaks; `maxLength` is the API's limit and `onAdd` saves (left out, the thread is read only, for an admin without the permission). The box "Add a note" trims the note and refuses an empty or too long one in place (`noteProblem`, `note-rules.ts`), adds with the button or Ctrl/⌘ + Enter, shows the note in the thread as "Adding…" at once and empties the box; a failed save gives the text back with the API's message and request id (`FormErrorBanner`), and a success is announced ("Note added."). `onAdd` should resolve after the query's invalidation, so the note does not blink. `StatusTimeline` (`components/status-timeline/`) takes `TimelineEntry`s (`createdAt`, `actorName`, `field`, `fromValue`, `toValue`, `reason`) and shows them newest first (`newestFirst`; the later of two at the same moment on top): what changed ("Priority:", for a history of several things), from → to (with "changed from … to" for screen readers; "set to" without a before value), who ("System" when `null`) and when, and the reason as plain text. `renderValue` draws a value (`StatusBadge` for a status). Both are generic: a submission maps its status history and `NOTE` reviews, a contact message or game report splits its events by kind (`NOTE` to the thread; `STATUS`, `PRIORITY`, `RESOLUTION` to the timeline, decision 0028 section 2). The gallery (`/internal/gallery`) shows both under "Notes and status history". Also for the later screens: `formatWaitingTime` (`lib/format.ts`: "under a minute", "12 minutes", "5 hours", "3 days", rounded down) and the badges of the two new statuses of decision 0028 section 1, `AWAITING_FILES` ("Awaiting files", neutral) and `EXPIRED` ("Expired", muted), in the status map ahead of `SUBMISSION_STATUSES` (a union that adds nothing once the backend adds them).
+  - **Tests (passed, 2026-12-16):** `components/notes-thread/notes-thread.test.tsx` (a note containing markup is shown as text and makes no element; an empty note and a too long one are refused with the box marked and focused and nothing sent; the pending note shows while saving, then in the thread; a failed save gives the text back with the request id; Ctrl + Enter adds, Enter alone is a new line; no box without `onAdd`; the empty text), `components/status-timeline/status-timeline.test.tsx` (newest first whatever the order, ties included; who, when, from → to and reason; a reason with markup is text; a field name for inbox histories; the empty text), `lib/format.test.ts` (waiting time), `components/status-badge/status-badge.test.tsx` (the two new statuses), the gallery page test; the whole admin unit suite (222 files, 1,666 tests). Playwright `tests/gallery.spec.ts` on Desktop Chromium (8 passed): a note added with Ctrl + Enter and shown as text, the empty-note refusal keeping the focus, a failed save giving the text back; axe finds nothing on the gallery in either theme.
 
 ### Submissions
 
@@ -210,3 +212,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Reviewed in the Phase 5 phase review (P5-PL-05): notes for P6-PL-01 under "Review notes from P5-PL-05". |
 | 2026-12-16 | P6-PL-01: reviewed at phase start against the code; "Decided (P6-PL-01)" lines from decision 0028; fixed the sidebar and test paths; added P6-AD-10 (settings) and P6-AD-11 (developers). |
+| 2026-12-16 | P6-AD-01 done: `NotesThread` and `StatusTimeline`, with the waiting-time formatter and the `AWAITING_FILES` and `EXPIRED` badges for the later screens. |

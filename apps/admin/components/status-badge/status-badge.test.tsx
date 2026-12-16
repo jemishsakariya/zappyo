@@ -18,7 +18,8 @@ import { STATUS_LOOKS, statusLook, type StatusKind } from './status-map';
 const ALL_VALUES: Array<[StatusKind, readonly string[]]> = [
   ['game', GAME_STATUSES],
   ['build', BUILD_STATUSES],
-  ['submission', SUBMISSION_STATUSES],
+  // The two statuses of decision 0028 section 1 are shown before they reach `SUBMISSION_STATUSES`.
+  ['submission', [...new Set<string>([...SUBMISSION_STATUSES, 'AWAITING_FILES', 'EXPIRED'])]],
   ['content', CONTENT_STATUSES],
   ['adminUser', AdminUserStatusSchema.options],
   ['media', MEDIA_STATUSES],
@@ -53,6 +54,11 @@ describe('the status mapping', () => {
       solid: true,
     });
     expect(statusLook('build', 'PROCESSING')).toMatchObject({ tone: 'info', busy: true });
+    expect(statusLook('submission', 'AWAITING_FILES')).toEqual({
+      label: 'Awaiting files',
+      tone: 'neutral',
+    });
+    expect(statusLook('submission', 'EXPIRED')).toEqual({ label: 'Expired', tone: 'muted' });
   });
 
   it('falls back to neutral with the raw value for an unknown status', () => {

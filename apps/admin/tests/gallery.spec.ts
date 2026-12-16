@@ -2,7 +2,8 @@
  * P1-AD-13: the feedback building blocks in a real browser, on the development-only gallery. Toasts show
  * and leave, an error toast keeps its request id; the confirm dialog traps focus, enforces typed
  * confirmation, shows a refusal and returns focus to its opener; every status badge shows (P1-AD-14);
- * axe finds nothing in either theme.
+ * the notes thread and the status timeline work from the keyboard (P6-AD-01); axe finds nothing in either
+ * theme.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -92,6 +93,36 @@ test('every status badge shows its label', async ({ page }) => {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   }
   await expect(page.getByText('Active', { exact: true }).first()).toBeVisible();
+});
+
+test('a note is added from the keyboard, shown as text, and given back when the save fails', async ({
+  page,
+}) => {
+  const notes = page.getByRole('list', { name: 'Internal notes' });
+  await expect(notes).toContainText('The <b>pause</b> button is hard to reach.');
+  await expect(notes.locator('b')).toHaveCount(0);
+
+  const box = page.getByRole('textbox', { name: 'Add a note' });
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await expect(page.getByText('Write the note first.')).toBeVisible();
+  await expect(box).toBeFocused();
+
+  await box.pressSequentially('Checked the <i>credits</i>.');
+  await page.keyboard.press('Control+Enter');
+  await expect(notes.getByRole('listitem').last()).toContainText('Checked the <i>credits</i>.');
+  await expect(notes.getByRole('listitem').last()).not.toContainText('Adding…');
+  await expect(box).toHaveValue('');
+
+  await page.getByRole('button', { name: 'Fail the next note' }).click();
+  await box.fill('This one fails.');
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'req-gallery-note' })).toBeVisible();
+  await expect(box).toHaveValue('This one fails.');
+  await expect(notes.getByRole('listitem')).toHaveCount(2);
+
+  const history = page.getByRole('list', { name: 'Status history' });
+  await expect(history.getByRole('listitem').first()).toContainText('Changes requested');
+  await expect(history.getByRole('listitem').last()).toContainText('Awaiting email check');
 });
 
 test('the gallery and an open confirm dialog pass axe in both themes', async ({ page }) => {

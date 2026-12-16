@@ -20,6 +20,7 @@ import { ApiError } from '@/services/api-error';
 import { FormDemo } from './form-demo';
 import { ImageUploadDemo } from './image-upload-demo';
 import { MediaPickerDemo } from './media-picker-demo';
+import { NotesTimelineDemo } from './notes-timeline-demo';
 import { RichTextDemo } from './rich-text-demo';
 import { SortableDemo } from './sortable-demo';
 import { TableDemo } from './table-demo';
@@ -203,6 +204,10 @@ export function GalleryDemos(): JSX.Element {
 
       <Section title="Rich text">
         <RichTextDemo />
+      </Section>
+
+      <Section title="Notes and status history">
+        <NotesTimelineDemo />
       </Section>
 
       <Section title="Skeletons">

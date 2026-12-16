@@ -172,12 +172,14 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Build | `FAILED` | Failed | danger |
 | Build | `REJECTED` | Rejected | danger (solid) |
 | Submission | `PENDING_EMAIL_VERIFICATION` | Awaiting email check | neutral |
+| Submission | `AWAITING_FILES` | Awaiting files | neutral |
 | Submission | `SCANNING` | Scanning | info (with spinner) |
 | Submission | `PENDING_REVIEW` | Needs review | warning |
 | Submission | `CHANGES_REQUESTED` | Changes requested | accent |
 | Submission | `APPROVED` | Approved | success |
 | Submission | `REJECTED` | Rejected | danger |
 | Submission | `CONVERTED_TO_DRAFT` | Converted to draft | muted |
+| Submission | `EXPIRED` | Expired | muted |
 | Content | `DRAFT` | Draft | neutral |
 | Content | `SCHEDULED` | Scheduled | accent |
 | Content | `PUBLISHED` | Published | success |

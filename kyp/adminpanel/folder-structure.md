@@ -160,8 +160,12 @@ apps/admin/
 │   ├── faq-editor/                 FaqEditor (P4-AD-14): the ordered questions of one FAQ group with
 │   │                               show/hide, reorder and the question dialog (faq-item-dialog.tsx,
 │   │                               faq-form.ts: an empty question or answer is refused)
-│   ├── notes-thread/               Internal notes on submissions, messages and reports
-│   └── status-timeline/            History of status changes with who, when and why
+│   ├── notes-thread/               NotesThread (P6-AD-01): the internal notes of a submission, contact
+│   │                               message or game report, oldest first, as plain text, and the box to
+│   │                               add one (pending, refused and failed states); note-rules.ts (trim,
+│   │                               empty or too long refused)
+│   └── status-timeline/            StatusTimeline (P6-AD-01): the history of changes, newest first, with
+│                                   who, when, from → to and the reason; the screen draws the values
 │
 ├── hooks/                          Hooks used by many features (useCan, useUrlTableState, useUnsavedGuard,
 │                                   useLocalTableState: the same list state kept in a component, for
@@ -198,7 +202,8 @@ apps/admin/
 │   ├── game-type-labels.ts         The engine names, shared by the games and game-builds features
 │   ├── public-site.ts              What admins are told about the website ("The website updates within a
 │   │                               few seconds.", P3-AD-02; savedMessageFor, P3-AD-08)
-│   └── format.ts                   Admin-only formatting (file sizes, durations)
+│   └── format.ts                   Admin-only formatting (file sizes; the waiting time of a submission
+│                                   or message, formatWaitingTime, P6-AD-01)
 │
 ├── styles/
 │   └── globals.css                 Tailwind entry; imports the shared tokens from packages/ui
