@@ -54,6 +54,7 @@ const SEO_SETTINGS: PublicSeoSettings = {
     faq: HOME,
     blog: HOME,
     'contact-us': HOME,
+    'submit-game': HOME,
   },
 };
 

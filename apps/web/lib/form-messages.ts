@@ -23,7 +23,7 @@ const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 
 /** "3 minutes", "1 hour", "24 hours": the wait, rounded up, at least one minute. */
-function waitText(retryAfterSeconds: number | null): string {
+export function waitText(retryAfterSeconds: number | null): string {
   const minutes = Math.max(
     1,
     Math.ceil((retryAfterSeconds ?? SECONDS_PER_MINUTE) / SECONDS_PER_MINUTE),

@@ -6,13 +6,21 @@ import { Redis } from 'ioredis';
 
 import { requiredEnv, withClient } from './database';
 
+/** The rate-limit buckets of the public forms and the developer pages (decision 0028 section 4). */
+export type PublicFormBucket =
+  | 'contact'
+  | 'game-report'
+  | 'submission-create'
+  | 'submission-upload'
+  | 'submission-status'
+  | 'email-resend';
+
 /**
  * Forgets the counts of these rate-limit buckets. Every test comes from the same address, and the limits
- * are small: 5 contact messages and 10 game reports an hour from one address.
+ * are small: 5 contact messages and 10 game reports an hour, 3 submissions a day, 3 resent emails an hour
+ * from one address.
  */
-export async function forgetRateLimits(
-  buckets: readonly ('contact' | 'game-report')[],
-): Promise<void> {
+export async function forgetRateLimits(buckets: readonly PublicFormBucket[]): Promise<void> {
   const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
   await redis.connect();
   try {

@@ -129,7 +129,7 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 
 - `/sitemap.xml` is a **sitemap index**. It lists child sitemaps.
 - Child sitemaps at `/sitemaps/{name}.xml`: `static` (home, `/games`, the new, popular and trending lists,
-  `/faq`, `/blog`, `/contact-us`, blog categories), `games-1`, `games-2`, … (at most 5,000 URLs each), `categories`,
+  `/faq`, `/blog`, `/contact-us`, `/submit-game`, blog categories), `games-1`, `games-2`, … (at most 5,000 URLs each), `categories`,
   `tags`, `collections`, `pages`, `blog`.
 - In maintenance mode the sitemaps and `robots.txt` answer `503` (decision 0025).
 - A URL is in a sitemap only if it is **published and indexable**. `noindex` pages are never listed.
@@ -169,7 +169,9 @@ See [decisions/FE-0007-real-page-urls-for-pagination.md](./decisions/FE-0007-rea
 | Blog list, post, blog category | Yes when published |
 | CMS page | Yes by default; per-page `noindex` |
 | Search results | No (`noindex, follow`) |
+| `/contact-us`, `/submit-game` (a fixed route each: `contact-us`, `submit-game` in `STATIC_SEO_ROUTE_KEYS`, with its title and description in the API's `STATIC_SEO_ROUTES`) | Yes; `/submit-game` stays indexable while submissions are closed: it still explains the programme |
 | Favorites, recently played, login, register, account, forgot and reset password, verify email | No |
+| `/submit-game/verify`, `/submit-game/status` (emailed links with a token) | No (`noindex, nofollow`, no referrer) |
 | Empty list pages (a category with zero games) | No (`noindex`) until they have content |
 | 404 and error pages | No |
 

@@ -268,7 +268,12 @@ to build next. Code and `kyp` must always tell the same story.
 > developers, contact and reports (P6-BE-12 to P6-BE-14), email settings and templates (P6-BE-15) and
 > submission retention (P6-BE-16). Admin built and tested: every step P6-AD-01 to P6-AD-11 (the submissions
 > queue, review screen, private preview, review actions and convert to draft, the inboxes, counts, settings,
-> developers and the Phase 6 browser suite). The website steps are tracked in their own Phase 6 plan.
+> developers and the Phase 6 browser suite).
+> Website built and tested: every step (P6-FE-01 to P6-FE-09):
+> `/submit-game` (the programme, limits from the settings, the form, resumable uploads straight to
+> quarantine storage, the closed notice), `/submit-game/verify` and `/submit-game/status` (the emailed token
+> read and removed from the address, no referrer, re-upload on changes requested), `/contact-us` and the
+> game report dialog; every protected form has the bot check (P6-PL-03).
 
 ---
 

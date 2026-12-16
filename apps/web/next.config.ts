@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import type { NextConfig } from 'next';
 
-import { STATIC_SECURITY_HEADERS } from './lib/security-headers';
+import { staticHeaderRules } from './lib/security-headers';
 
 /**
  * Where `/api/*` goes when the website itself receives it: in local development and tests. In production
@@ -22,8 +22,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   poweredByHeader: false,
   headers() {
-    // Every response; the Content Security Policy is per request and set in proxy.ts.
-    return Promise.resolve([{ source: '/:path*', headers: [...STATIC_SECURITY_HEADERS] }]);
+    // Every response, and no referrer on the token pages; the Content Security Policy is per request and
+    // set in proxy.ts.
+    return Promise.resolve(staticHeaderRules());
   },
   rewrites() {
     return Promise.resolve([{ source: '/api/:path*', destination: `${apiForRewrites}/:path*` }]);

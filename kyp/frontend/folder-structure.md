@@ -45,7 +45,9 @@ apps/web/
 │   │   ├── blog/[slug]/page.tsx
 │   │   ├── blog/category/[slug]/page.tsx
 │   │   ├── faq/page.tsx
-│   │   ├── submit-game/page.tsx
+│   │   ├── submit-game/page.tsx        The programme, the form and the uploads (P6-FE-01 to 04)
+│   │   ├── submit-game/verify/page.tsx The emailed verify link lands here (P6-FE-05)
+│   │   ├── submit-game/status/page.tsx The emailed status link: status, history, re-upload (P6-FE-09)
 │   │   ├── contact-us/page.tsx
 │   │   └── [slug]/page.tsx                 CMS pages: /about-us, /privacy-policy, …
 │   └── internal/                 Server-only endpoints called by our own systems
@@ -133,7 +135,14 @@ apps/web/
 │   │                             (token, status, reset after a refused submit, retry), BotCheck (the box,
 │   │                             a loading line, a clear message with Try again); lib/turnstile-script.ts
 │   │                             loads the script on demand, once, with a 15-second limit
-│   ├── submissions/              /submit-game form and upload
+│   ├── submissions/              The developer pages (Phase 6): SubmitGamePage (the programme, the
+│   │                             guidelines, the developer FAQ, the closed notice), SubmitGameFlow (the
+│   │                             form, then the files), SubmissionDetailsForm, SubmissionFiles,
+│   │                             FileUploadArea/UploadRow, ResendVerification, SubmissionVerifyResult,
+│   │                             SubmissionStatusView, DeveloperLinkCard; hooks: useSubmissionUploads
+│   │                             (resumable uploads with @zappyo/upload-client), useAddressTokenRequest;
+│   │                             lib: the form schema, file checks, labels, messages, the upload API and
+│   │                             address-token.ts (reads the emailed token and strips it from the address)
 │   ├── contact/                  /contact-us (P6-FE-07): ContactPage (the fixed text, decision 0028) and
 │   │                             ContactForm (topics from the settings, bot check, Idempotency-Key)
 │   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
@@ -170,6 +179,8 @@ apps/web/
 │   ├── player-library.service.ts The signed-in player's favorites, plays and saved progress (browser)
 │   ├── contact.service.ts        `getContactConfig()` (`settings` tag), `sendContactMessage(body, key)` (browser)
 │   ├── game-reports.service.ts   `sendGameReport(slug, body, key)` (browser)
+│   ├── submissions.service.ts    The developer submission calls: the config (`settings` tag), create,
+│   │                             verify, resend, status, upload sessions and parts, finish (Phase 6)
 │   ├── csrf-token.ts             The CSRF token the API asks for on a player's changes
 │   └── …
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
@@ -220,6 +231,9 @@ apps/web/
 │   ├── game-actions.spec.ts      Votes that survive a reload, the count, Share's copied link (P3-FE-13)
 │   ├── responsive.spec.ts        No sideways scroll at five widths, 44px tap areas and fullscreen on a phone (P3-FE-17)
 │   ├── visual-review.spec.ts     Player, empty favorites and empty search in both themes; favicons; a failing list (P3-FE-18)
+│   ├── submit-game-page.spec.ts  /submit-game without JavaScript, its metadata and JSON-LD, axe (P6-FE-01)
+│   ├── submit-game-verify.spec.ts  The verify link: confirmed, expired, used, resend, no referrer (P6-FE-05)
+│   ├── submit-game-status.spec.ts  The status link: details, history, invalid links, re-upload (P6-FE-09)
 │   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
 │   │                             after the others, one file at a time: accounts.spec.ts (P3-FE-15) and
 │   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)
@@ -228,7 +242,8 @@ apps/web/
 │   ├── site-wide/                Tests that change every page, in "Site-wide Chromium": crawl, maintenance,
 │   │                             navigation, ads.spec.ts (the six placements in test mode, collapse,
 │   │                             the pre-game advert, the STUB banner, ads.txt, the emergency drill, P5)
-│   │                             and submissions-closed.spec.ts (the developer blocks and footer links, P6-FE-06)
+│   │                             submissions-closed.spec.ts (the developer blocks and footer links, P6-FE-06)
+│   │                             and submit-game.spec.ts (the form, uploads, limits, resume, P6-FE-01 to 04)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
@@ -241,8 +256,10 @@ apps/web/
 │                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back;
 │                                 bot-check-fake.ts fakes Turnstile with page.route (pass, fail, unreachable)
 │                                 and stops anything else bound for Cloudflare; submissions-state.ts opens
-│                                 and closes developer submissions and puts them back; inbox-state.ts
-│                                 forgets the contact and report rate limits and reads what was stored
+│                                 and closes developer submissions, sets their limits and puts them back;
+│                                 inbox-state.ts forgets the public form rate limits and reads what was
+│                                 stored; submission-records.ts seeds submissions with their emailed
+│                                 tokens; token-page.ts checks an emailed token left the page
 ├── test/                         Vitest setup and stand-ins (setup.ts, empty-module.ts for `server-only`);
 │                                 fixtures/ (`gameSummary()`, a tile's game; `publicGame()`, a game page's game;
 │                                 `testModeAdsConfig()`, `testPlacement()`); setup.ts stands in for

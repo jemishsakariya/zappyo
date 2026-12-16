@@ -6,7 +6,9 @@ import {
   buildContentSecurityPolicy,
   type ContentSecurityPolicyOptions,
   createNonce,
+  NO_REFERRER_PATHS,
   STATIC_SECURITY_HEADERS,
+  staticHeaderRules,
 } from './security-headers';
 
 const OPTIONS: ContentSecurityPolicyOptions = {
@@ -171,5 +173,19 @@ describe('STATIC_SECURITY_HEADERS', () => {
 
   it('names no feature current browsers reject (each one is an error in the console)', () => {
     expect(byName.get('Permissions-Policy')).not.toContain('browsing-topics');
+  });
+});
+
+describe('staticHeaderRules', () => {
+  it('sends the static headers everywhere, then no referrer on the token pages (decision 0028 section 8)', () => {
+    const rules = staticHeaderRules();
+    expect(rules[0]).toEqual({ source: '/:path*', headers: [...STATIC_SECURITY_HEADERS] });
+    expect(rules.slice(1)).toEqual(
+      ['/submit-game/verify', '/submit-game/status'].map((source) => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
+    );
+    expect(NO_REFERRER_PATHS).toHaveLength(2);
   });
 });

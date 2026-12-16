@@ -59,6 +59,7 @@ export const STATIC_SITEMAP_PATHS: readonly string[] = [
   publicPaths.faq(),
   publicPaths.blog(),
   publicPaths.contactUs(),
+  publicPaths.submitGame(),
 ];
 
 function entryOf(path: string, lastModified: Date | null, imageUrl: string | null = null) {

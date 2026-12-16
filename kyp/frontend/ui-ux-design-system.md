@@ -480,6 +480,21 @@ games). Names below are the component names to use in code.
 
 Ads never use game-card styling. A visitor must always be able to tell an ad from a game.
 
+### 7.7 Developer submissions
+
+`features/submissions` (P6-FE-01 to P6-FE-06, P6-FE-09). No prototype screen exists for these; they use the
+tokens and controls above.
+
+| Component | Spec |
+|---|---|
+| `SubmitGamePage` | `/submit-game`: breadcrumb, `h1` (`display-list`), an intro (`body-lg` `--mute`, 720px) and, while open, a "Go to the form" link to `#submission-form`. Then a grid of info cards (`repeat(auto-fit, minmax(min(100%, 320px), 1fr))`, gap 20px; each radius 24, `bg-surf`, padding 24px, `title-card` `h2`, body `--mute`): why publish, supported technologies (from the settings), submission requirements (limits from the settings), technical requirements, how the review works (a numbered list), intellectual property, ads and money, questions (link to the contact form). Then the `submission-guidelines` page (`h2` its title, `RichText`), "Developer questions" (`FaqGroups`, 720px), and the form section (radius 24, `bg-surf`, padding 24px, 32px from 640px) with `h2` "Send us your game". |
+| `SubmissionsClosedNotice` | The form's place while closed: the `EmptyState` block without a button. `SWITCHED_OFF`: "Submissions are closed for now"; `TERMS_NOT_PUBLISHED`: "Submissions open soon". |
+| `SubmissionDetailsForm` | Four `fieldset`s with a `title-small` legend: "About you", "About the game", "Licensing and ads", "Agreement". `Field` controls; the devices are a fieldset of checkbox rows (44px, `bg-surf2`, radius 12); the two confirmations are the same rows with the error below. The terms link opens in a new tab and says so. Then the bot-check box and "Send and add files" (Accent, 44px). Focus goes to the first field to fix. |
+| `SubmitGameFlow` steps | After the form, a step heading (`title-card`, focused when it opens): "Check your email" with the address in `--ink` and "Send the email again"; "Add your game’s files" with the upload areas; then "Your files are in" (waiting for the email) or "Your game is in the review queue", each with a `FormAlert`. |
+| `FileUploadArea` | One kind of file: the title (`title-small`, "(optional)" for screenshots), the rules in `meta` `--mute` (type and size from the settings), then a drop zone (radius 12, 2px dashed `--line`, padding 20px 16px, centred; `--acc` border and `bg-surf2` while a file is dragged over) holding a 24px icon, the choose button (a `label` styled as the Soft 40px button, for the visually hidden file input; focus ring on the label when the input has focus) and "or drop it here". A refused file shows a 14px `--danger` message with `role="alert"`. |
+| `UploadRow` | A list item: radius 12, 1px `--line`, `bg-surf`, padding 12px 16px. The file name (`body-sm`/600, breaks anywhere) with its size (`meta` `--mute`) at the right; while on its way, a progress bar 8px high, pill, track `--line`, fill `--acc` (`role="progressbar"`, named "Upload of {file}"); one line of status (`meta`, `role="status"`; a failure in `--danger` with `role="alert"`): "Uploading… N%", "Paused at N%.", "The connection dropped. The upload carries on by itself when it is back.", "Uploaded.". The buttons the stage allows (32px, pill): Pause, Resume, Cancel, Try again, Remove, each named with the file for screen readers. |
+| `SubmissionVerifyResult`, `SubmissionStatusView` | In a centred card (`DeveloperLinkCard`: radius 24, `bg-surf`, padding 24px, 32px from 640px, up to 720px wide, `h1` `title-section`). The result as an `h2` with one line of `--mute` text. The status page: the game's title (`body-sm` `--mute`) over the status name (`h2`, `title-section`) and its explanation, "Sent" and "Last change" dates, then parts divided by a `--line` rule, each with a `title-card` `h2`: the team's message (`bg-surf2`, radius 12, plain text with its line breaks), the upload areas, the files, the history. |
+
 ## 8. States
 
 Every screen and every data-driven block has four states. All four are designed, built and tested.

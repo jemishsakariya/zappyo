@@ -45,7 +45,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 
 ### Submission page
 
-- [ ] **P6-FE-01 — `/submit-game` page content**
+- [x] **P6-FE-01 — `/submit-game` page content**
   - **Do:** Build the page: why publish on Zappyo, supported game technologies, submission and technical
     requirements, the review process, intellectual property requirements, monetization note, developer
     contact, and developer FAQs. Text comes from the CMS page and FAQ group, the allowed game types and
@@ -57,8 +57,25 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     change.
   - **Tests:** Playwright — content present with JavaScript disabled; limits match settings; metadata and
     breadcrumb present; axe passes.
+  - **Built (2026-12-16):** `app/(content)/submit-game/page.tsx` (server-rendered, indexable, metadata of
+    the new static route `submit-game`: `STATIC_SEO_ROUTE_KEYS`, the API's `STATIC_SEO_ROUTES` and
+    `STATIC_SITEMAP_PATHS`, `publicPaths.submitGame`) and `features/submissions/components/submit-game-page.tsx`
+    (`SubmitGamePage`): why publish on Zappyo, the technologies (the allowed game types), the requirements
+    with the ZIP, image and screenshot limits read from `GET /v1/submissions/config` (`settings` tag,
+    `services/submissions.service.ts`), the review, intellectual property, the ads and money note, the
+    `submission-guidelines` CMS page when published, the `DEVELOPER` FAQ groups (with `FAQPage` JSON-LD),
+    a link to `developer-terms`, a contact link to `/contact-us`, the breadcrumb and its JSON-LD. The
+    homepage block already links here; footer links are added by admins. `KNOWN_PHASE_6_GAPS` left the
+    crawl test, which now also knows `/submit-game/verify` and `/submit-game/status` as unindexed pages.
+  - **Tests (passed, 2026-12-16):** Playwright (Desktop and Phone Chromium) —
+    `tests/submit-game-page.spec.ts` 4: with JavaScript off the headings, the limits stored in the settings,
+    the technologies and the contact link are in the server's HTML; title, description, canonical address,
+    breadcrumb and JSON-LD; axe in both themes. ("Site-wide Chromium") — `tests/site-wide/submit-game.spec.ts`
+    shows a published guidelines page and a `DEVELOPER` FAQ group; `tests/site-wide/crawl.spec.ts` 2 with
+    no known gaps. Unit — `features/seo/lib/load-site-seo.test.ts`; API — `sitemap.integration.test.ts`
+    (`/submit-game` in the sitemap) and the `seo` module unit tests.
 
-- [ ] **P6-FE-02 — Submission form**
+- [x] **P6-FE-02 — Submission form**
   - **Do:** Build the form with React Hook Form and the shared Zod schema: developer or studio name,
     contact name, email, website, game title, description, game type, proposed categories, external game
     or demo URL, supported devices, controls, licensing information, existing ads or third-party SDKs,
@@ -72,8 +89,24 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     required; submit disabled while sending; focus moves to the first error. Playwright — fill and submit
     successfully; a double click creates one submission; a server validation error is shown on the right
     field.
+  - **Built (2026-12-16):** `SubmitGameFlow` (the form, then the files, then "Check your email") and
+    `SubmissionDetailsForm`: React Hook Form with `submission-form-schema.ts` (the shared
+    `CreateSubmissionBodySchema`, the same rules the API checks, with the categories typed as one line),
+    the fields grouped into "About you", "About the game", "Licensing and ads" and "Agreement",
+    the game types from the settings, both checkboxes required with links to the guidelines and the
+    developer terms (its version sent as `acceptedTermsVersion`), errors next to fields with focus on the
+    first, the entered data kept on a refused send, the API's field problems put on their fields, the
+    button disabled while sending, and an `Idempotency-Key` that stays the same while the same data is
+    retried. `TERMS_CHANGED` asks to read the terms again and takes the new version.
+  - **Tests (passed, 2026-12-16):** component — `features/submissions/components/submission-details-form.test.tsx`
+    11 (each required field's message and focus, URL and email checks, both checkboxes, the body sent, the
+    button while sending, a server field problem, the same key on a retry, changed terms);
+    `lib/submission-form-schema.test.ts` 5; `lib/submission-messages.test.ts` 10. Playwright
+    ("Site-wide Chromium", desktop and phone) — `tests/site-wide/submit-game.spec.ts`: a double click
+    creates one submission with its key and body stored; field messages, focus and axe; a server `400`
+    on the game title keeps what was typed; changed terms.
 
-- [ ] **P6-FE-03 — Resumable file uploads**
+- [x] **P6-FE-03 — Resumable file uploads**
   - **Do:** Add Uppy with S3 multipart upload for the game ZIP, the icon and screenshots. The API issues
     the upload session and signed part URLs; bytes go straight to quarantine storage. Show per-file
     progress, pause, resume, retry and cancel. Check type and size in the browser first for a quick
@@ -109,8 +142,25 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     fixture ZIP and see 100%; an oversized file is refused with the limit in the message; a wrong file type
     is refused; a simulated network drop then resume completes; cancel stops the upload and tells the API;
     requests for file parts go to the storage host, not to `/api`.
+  - **Built (2026-12-16):** the website's adapter over the public upload routes
+    (`lib/submission-upload-api.ts`: upload sessions, signed parts, complete and abort with the upload
+    token in a header, never in an address or a log), `hooks/use-submission-uploads.ts` (one upload per
+    file with `@zappyo/upload-client`, progress, pause, resume, retry, cancel, and an automatic resume
+    when the browser is back online after `ConnectionLostError`), `FileUploadArea` and `UploadRow` per file
+    role (game ZIP, icon, screenshots up to the limit), quick browser checks of type and size against the
+    settings (`lib/file-checks.ts`, the limit in the message), and "Send for review" (uploads finished)
+    once the ZIP and icon are in. The code is a client island of `/submit-game` only. The upload token
+    lives in memory only.
+  - **Tests (passed, 2026-12-16):** unit — `lib/file-checks.test.ts` 9, `hooks/use-submission-uploads.test.ts`
+    9 (progress, pause and resume, a lost connection then online, retry, cancel, finished),
+    `components/file-upload-area.test.tsx` 9. Playwright ("Site-wide Chromium") —
+    `tests/site-wide/submit-game.spec.ts`: the small generated ZIP, icon and screenshot reach 100% and the
+    part `PUT`s go to the local storage host, none to `/api`; the limits follow the settings (1 MB) and a
+    file over them, a `.txt` and a `.gif` are refused with the limit in the message; the connection
+    dropped then back resumes by itself to the end; pause then resume; cancel sends the `DELETE`; on a
+    phone too.
 
-- [ ] **P6-FE-04 — Bot protection and friendly limits**
+- [x] **P6-FE-04 — Bot protection and friendly limits**
   - **Do:** Add the bot-protection widget chosen with the backend to the submission and contact forms,
     behind a small adapter and loaded on demand. Show clear messages for rate limits (`429` with the wait
     time) and for a failed bot check. Add the widget's hosts to the CSP only on these pages.
@@ -141,8 +191,18 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     (P6-FE-08), and the rate-limit message ("Too many tries. Try again in N minutes.", from `Retry-After`)
     and the refused-check message are built for every public form in `apps/web/lib/form-messages.ts`, with
     their tests. Still to build: the widget in the submission form (P6-FE-02).
+  - **Built (2026-12-16):** the widget in the submission form (its token sent with the form, reset after a
+    refused send) and on the verify page's resend; the submission messages
+    (`lib/submission-messages.ts`): the daily limit (`SUBMISSION_LIMIT_REACHED`, "Try again in N hours"),
+    the shared "Too many tries" with its wait for the other buckets, the refused check, closed
+    submissions and changed terms. The page CSP sources from FE-0030 are used unchanged.
+  - **Tests (passed, 2026-12-16):** unit — `lib/submission-messages.test.ts` 10 (each limit with its
+    wait, the refused check, closed, changed terms). Playwright ("Site-wide Chromium") —
+    `tests/site-wide/submit-game.spec.ts`: the form submits with the faked widget, a `429`
+    `SUBMISSION_LIMIT_REACHED` says to try again in 5 hours and keeps the data, no CSP violation and
+    nothing sent to Cloudflare.
 
-- [ ] **P6-FE-05 — Email verification pages**
+- [x] **P6-FE-05 — Email verification pages**
   - **Do:** After submitting, show a "Check your email" state with the address and a resend action. Build
     `/submit-game/verify`: reads the token from the URL, asks the API, and shows success ("Your game is in
     the review queue"), expired (with resend) or invalid. `noindex`.
@@ -151,8 +211,27 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Done when:** a developer who clicks the email link sees a clear result in every case.
   - **Tests:** Playwright — valid token shows success; expired token shows resend and resend works; garbage
     token shows invalid; the page is `noindex`; the token is not kept in any link on the page.
+  - **Built (2026-12-16):** the "Check your email" state of `SubmitGameFlow` (the address, a resend with
+    `ResendVerification`, the files can be added meanwhile); `app/(content)/submit-game/verify/page.tsx`
+    (`noindex, nofollow`, `<meta name="referrer" content="no-referrer">`) with `DeveloperLinkCard` and
+    `SubmissionVerifyResult`. The token is read in the browser from the address and removed from it at once
+    (`lib/address-token.ts`, `hooks/use-address-token-request.ts`, one request per attempt even in React's
+    strict mode); the page shows "Your email is confirmed" (files still to add), "Your game is in the review
+    queue", "This link has expired or was already used" (a resend by the old token, with the bot check) or
+    "This link is not valid" (a token of the wrong shape is not sent). `lib/security-headers.ts` sends
+    `Referrer-Policy: no-referrer` on `/submit-game/verify` and `/submit-game/status`
+    (`staticHeaderRules`, used by `next.config.ts`).
+  - **Tests (passed, 2026-12-16):** unit — `lib/address-token.test.ts` 4,
+    `components/submission-verify-result.test.tsx` 5, `lib/security-headers.test.ts`,
+    `services/api-client.test.ts` (headers sent). Playwright (Desktop and Phone Chromium) —
+    `tests/submit-game-verify.spec.ts` 6: a working link confirms (the submission waits for files in the
+    database), with `Referrer-Policy`, `no-store`, the referrer meta and `noindex`, and leaves the token in
+    no address, attribute or text; an expired and a used link offer a new one and asking for it issues a
+    second token; a garbage token says not valid and sends nothing; axe in both themes.
+    ("Site-wide Chromium") — `tests/site-wide/submit-game.spec.ts` follows the emailed link after the files
+    to scanning or review.
 
-- [ ] **P6-FE-06 — Submissions closed state**
+- [x] **P6-FE-06 — Submissions closed state**
   - **Do:** When submissions are turned off in settings, the page still explains the programme but replaces
     the form with a clear notice; the homepage "Make games?" block and footer link follow the same setting.
   - **Where:** `apps/web/features/submissions/`, `apps/web/features/home/`, `features/navigation/`.
@@ -168,6 +247,13 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     be read) and `SiteShell` drops footer links to `/submit-game` and the pages under it, and a column left
     empty (`footerWithoutSubmissionLinks` in `features/navigation/lib/navigation.ts`). Still to build: the
     `/submit-game` page's closed notice (with P6-FE-01).
+  - **Built (2026-12-16):** `/submit-game` keeps explaining the programme while closed and replaces the
+    form with `SubmissionsClosedNotice` ("Submissions are closed for now", or "Submissions open soon" while
+    the developer terms are not published, from `closedReason`); a `SUBMISSIONS_CLOSED` answer to a send
+    shows the same message.
+  - **Tests (passed, 2026-12-16):** Playwright ("Site-wide Chromium") —
+    `tests/site-wide/submissions-closed.spec.ts` 2 now also check `/submit-game`: the requirements stay,
+    no form and the matching notice while closed, the form back once open.
   - **Tests (passed, 2026-12-16):** unit — `features/navigation/lib/navigation.test.ts` (submission links
     and empty columns dropped), `features/home/components/homepage-sections.test.tsx` (the developer block
     only while open), `app/page.test.tsx` (closed homepage). Playwright ("Site-wide Chromium") —
@@ -176,7 +262,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     submissions too (helpers in `tests/support/submissions-state.ts`). `tests/home.spec.ts` opens
     submissions for its own layout and puts them back.
 
-- [ ] **P6-FE-09 — Developer status and re-upload page**
+- [x] **P6-FE-09 — Developer status and re-upload page**
   - **Do:** Build `/submit-game/status`: reads the status token from the emailed link, removes it from the
     address, and shows the submission's public status, dates and the reviewer's change request. When changes
     are requested it offers the upload area again (a fresh upload token from the API) and "Send for review"
@@ -188,6 +274,20 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     requested the message shows and a new upload returns the submission to scanning; the token is not in
     the address or any link afterwards; the page is `noindex`.
   - **Added (P6-PL-01):** the P5-PL-05 review found no step for this page.
+  - **Built (2026-12-16):** `app/(content)/submit-game/status/page.tsx` (`noindex, nofollow`, no referrer)
+    with `SubmissionStatusView`: the token read and removed from the address as on the verify page; the
+    game title, the status name and what it means, sent and last-change dates, the team's change request or
+    rejection reason as plain text, the files and the history. With changes requested it asks the API for
+    an upload token (kept in memory only) and shows the upload areas with the files already in; "Send for
+    review" finishes the uploads and the status is read again. A `404` or no token says "This link is not
+    valid"; a `409` on the upload token says the submission no longer takes files.
+  - **Tests (passed, 2026-12-16):** unit — `components/submission-status-view.test.tsx` 5 (details and
+    dates, the team's message as text, the upload area only with changes requested, not valid, the `409`).
+    Playwright (Desktop and Phone Chromium) — `tests/submit-game-status.spec.ts` 6: a pending submission's
+    status, files and history, then no token in the address, attributes or text, the headers and
+    `noindex`; an unknown and an expired link are not valid; with changes requested the message shows, a
+    new ZIP and icon go to storage (none to `/api`) and the submission returns to scanning with both files;
+    axe in both themes with the upload area shown.
 
 ### Contact and reports
 
@@ -307,3 +407,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | P6-FE-07 built: `/contact-us` (fixed text, topics from the settings, bot check, `Idempotency-Key`), the `contact-us` static route and sitemap entry; the shared form pieces moved out of `features/account`. |
 | 2026-12-16 | P6-FE-08 built: the game report dialog in `features/game-report` (from the info panel and the player's problem screens), its toast and tests. |
 | 2026-12-16 | P6-FE-06 partly built: the homepage's developer blocks and the footer's `/submit-game` links follow `submissionsOpen`; the site-wide closed-state test. The website's browser-test origin (`http://localhost:3100`) joined `STORAGE_UPLOAD_TEST_ORIGINS` in `.env.example` for the submission form's uploads. |
+| 2026-12-16 | P6-FE-01, 02, 03, 04, 05, 06 and 09 built: `/submit-game` (the programme, limits from the settings, guidelines, developer FAQ, closed notice), the submission form, resumable uploads to storage, the bot check and limit messages in the form, `/submit-game/verify` and `/submit-game/status` (token read and removed from the address, no referrer, re-upload on changes requested); the `submit-game` static route and sitemap entry; `KNOWN_PHASE_6_GAPS` removed from the crawl test. |

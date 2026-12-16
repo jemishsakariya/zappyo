@@ -21,13 +21,8 @@ import {
 } from '../support/site-crawl';
 
 /**
- * Links the site has before their pages exist: the developer block and footer point at `/submit-game`,
- * which comes later in Phase 6 (plan P4-PL-01 note on P4-FE-12). `/contact-us` exists since P6-FE-07.
- */
-const KNOWN_PHASE_6_GAPS = new Set(['/submit-game']);
-
-/**
- * The pages that are `noindex` by design (`unindexedPageMetadata`): personal and account pages and search.
+ * The pages that are `noindex` by design (`unindexedPageMetadata`): personal and account pages, search,
+ * and the developer pages opened from our emails.
  * They need no breadcrumb. The robots tag cannot tell them apart here: outside production every page is
  * `noindex` (`WEB_ALLOW_INDEXING`).
  */
@@ -41,6 +36,8 @@ const UNINDEXED_PATHS = new Set([
   '/reset-password',
   '/verify-email',
   '/search',
+  '/submit-game/verify',
+  '/submit-game/status',
 ]);
 
 /** More than the seeded site has, so a crawl that stops here means a link loop to look at. */
@@ -127,9 +124,7 @@ test.describe('site crawl', () => {
     const pages = [...crawled.values()];
     expect(pages.length, 'the crawl stopped at its limit').toBeLessThan(MAX_PAGES);
 
-    const broken = pages.filter(
-      (page) => page.status !== 200 && !KNOWN_PHASE_6_GAPS.has(page.path),
-    );
+    const broken = pages.filter((page) => page.status !== 200);
     expect(broken, `broken links:\n${listOf(broken)}`).toEqual([]);
 
     // Every published game the API lists is reachable by plain links from the home page.

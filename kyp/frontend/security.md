@@ -275,14 +275,32 @@ Rules:
 
 ## 11. Uploads from the public site
 
-The only public upload is on `/submit-game` (Phase 6).
+The only public uploads are the developer's game files on `/submit-game` and, after a change request,
+on `/submit-game/status` (Phase 6, built in P6-FE-03 and P6-FE-09).
 
-- Files go **straight to private quarantine storage** with signed multipart URLs issued by the API. They
-  never pass through the website server.
-- The client checks file type and size first for a fast, friendly error. The real checks happen on the
-  server; the client check is only for convenience.
-- The form has bot protection, rate limits (server side) and email verification.
+- Files go **straight to private quarantine storage** with signed multipart URLs issued by the API
+  (`@zappyo/upload-client` with the website's adapter, `features/submissions/lib/submission-upload-api.ts`).
+  They never pass through the website server or the API. The storage origin is in `connect-src` on these
+  two pages only (section 3).
+- The client checks file type and size against the settings first (`file-checks.ts`) for a fast, friendly
+  error. The real checks happen on the server and in the scan; the client check is only for convenience.
+- The form has bot protection, rate limits (server side), an `Idempotency-Key` and email verification.
 - The website never shows or links an uploaded file back to the public.
+
+**The developer's tokens** ([decision 0028](../decisions/0028-phase-6-submission-rules.md) sections 5 and 8):
+
+- The **upload token** from create, and the fresh one the status page asks for, live only in the page's
+  memory (React state). They go in the `x-submission-token` header, never in an address, and are never
+  stored on the device or logged (`ApiRequestOptions.headers` are never logged).
+- The **emailed tokens** (`/submit-game/verify?token=…`, `/submit-game/status?token=…`): the server never
+  reads them. The page takes `token` out of the address at once with `history.replaceState`
+  (`features/submissions/lib/address-token.ts`), checks its shape, and sends it in a request body. It is in
+  no link, attribute or text of the page afterwards (browser-tested). Both pages send
+  `Referrer-Policy: no-referrer` (a `next.config.ts` header rule after the site-wide one, and the
+  `referrer` meta), are `noindex, nofollow`, and their responses are `no-store`. Next.js's inline router
+  data still holds the address the page was requested with; it stays in the page and is never sent on.
+- A token that is missing or malformed is never sent to the API; an unknown, used or expired one gets the
+  API's single answer, so the page cannot tell anyone more than "not valid" or "expired or already used".
 
 ## 12. Checklist for a frontend change
 
