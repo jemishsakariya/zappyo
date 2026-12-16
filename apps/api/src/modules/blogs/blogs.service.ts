@@ -12,6 +12,9 @@
  *   exist, not be deleted and not be the post itself.
  * - Every change checks the `updatedAt` the form loaded and is audit-logged in its own transaction.
  * - Delete is a soft delete, so the slug becomes free again; the post leaves every related list.
+ * - Scheduling (P4-BE-09) sets a future time on a post that is not published; the worker's minute job
+ *   publishes it through `publishScheduled`, which checks again that the post is still scheduled and due, so
+ *   a post unpublished or published by hand meanwhile is left alone, and a second run publishes nothing.
  */
 import {
   isUniqueConstraintError,
@@ -35,6 +38,8 @@ import {
   type CreateBlogPostBody,
   type ListBlogPostsQuery,
   type ListContentRevisionsQuery,
+  type ScheduleContentBody,
+  type ScheduledContentPublishResult,
   type UpdateBlogPostBody,
 } from '@zappyo/validation';
 
@@ -91,6 +96,15 @@ export interface BlogPostsService {
     body: ContentActionBody,
     context: RequestContext,
   ): Promise<AdminBlogPost>;
+  /** Publish at a set time (P4-BE-09). */
+  schedule(
+    actor: AdminSessionContext,
+    postId: string,
+    body: ScheduleContentBody,
+    context: RequestContext,
+  ): Promise<AdminBlogPost>;
+  /** Publishes the scheduled posts whose time has come; run every minute by the worker. */
+  publishScheduled(context: RequestContext): Promise<ScheduledContentPublishResult>;
   listRevisions(
     postId: string,
     query: ListContentRevisionsQuery,
@@ -118,7 +132,7 @@ export interface BlogPostsServiceDependencies {
   sanitizeHtml: SanitizeHtml;
   audit: AuditLog;
   clock: Clock;
-  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate' | 'combine'>;
   previewTokens: Pick<ContentPreviewTokens, 'issue'>;
   publicUrls: Pick<PublicUrls, 'media'>;
 }
@@ -136,10 +150,13 @@ type PostAction =
   | 'blog_posts.updated'
   | 'blog_posts.published'
   | 'blog_posts.unpublished'
+  | 'blog_posts.scheduled'
   | 'blog_posts.revision_restored';
 
 const NOT_FOUND_MESSAGE = 'This post does not exist.';
 const STALE_MESSAGE = 'Someone else changed this post. Reload and try again.';
+/** Scheduled posts published per run; the rest wait for the next minute. */
+const SCHEDULED_BATCH = 50;
 
 /** The cleaned content with what its save calculates. */
 function contentFields(cleanHtml: string): {
@@ -337,6 +354,57 @@ export function createBlogPostsService({
     });
   }
 
+  /**
+   * Publishes one scheduled post if it is still scheduled and due, with the same change, audit entry and
+   * refresh as the publish button (no admin: the schedule did it). `null` when there is nothing to do, or
+   * another change got there first.
+   */
+  async function publishIfDue(
+    postId: string,
+    now: Date,
+    context: RequestContext,
+  ): Promise<BlogPostRow | null> {
+    const outcome = await runInTransaction(database, async (transaction) => {
+      const before = await repository.findById(transaction, postId);
+      if (
+        before?.status !== 'SCHEDULED' ||
+        before.scheduledPublishAt === null ||
+        before.scheduledPublishAt > now
+      ) {
+        return null;
+      }
+      const saved = await repository.update(
+        transaction,
+        postId,
+        { status: 'PUBLISHED', publishedAt: before.publishedAt ?? now, scheduledPublishAt: null },
+        before.updatedAt,
+        now,
+      );
+      if (!saved) {
+        return null;
+      }
+      const after = await loadPost(transaction, postId);
+      await audit.record(
+        {
+          adminUserId: null,
+          action: 'blog_posts.published',
+          entityType: 'blog_post',
+          entityId: postId,
+          summary: `Published post ${after.title} as scheduled`,
+          details: { scheduled: true, before: auditSnapshot(before), after: auditSnapshot(after) },
+          context,
+        },
+        transaction,
+      );
+      return { before, after };
+    });
+    if (outcome === null) {
+      return null;
+    }
+    await refresh(outcome.before, outcome.after, context);
+    return outcome.after;
+  }
+
   return {
     async list(query) {
       return paginate(query, async (window) => {
@@ -464,6 +532,47 @@ export function createBlogPostsService({
       });
       await refresh(before, after, context);
       return toAdminBlogPost(after, publicUrls);
+    },
+
+    async schedule(actor, postId, { updatedAt, publishAt }, context) {
+      const time = new Date(publishAt);
+      if (time.getTime() <= clock.now().getTime()) {
+        throw new ValidationError('VALIDATION_ERROR', 'Choose a time in the future.', {
+          publishAt,
+        });
+      }
+      const { before, after } = await change(actor, postId, updatedAt, context, (post) => {
+        if (post.status === 'PUBLISHED') {
+          throw new ConflictError(
+            'INVALID_STATE_TRANSITION',
+            'This post is already published. Unpublish it first to schedule it.',
+          );
+        }
+        return {
+          change: { status: 'SCHEDULED', scheduledPublishAt: time },
+          saveRevision: false,
+          action: 'blog_posts.scheduled',
+          summary: 'Scheduled post',
+          details: { publishAt: time.toISOString() },
+        };
+      });
+      // A scheduled post is not public yet: nothing on the website changes until it is published.
+      await refresh(before, after, context);
+      return toAdminBlogPost(after, publicUrls);
+    },
+
+    async publishScheduled(context) {
+      const now = clock.now();
+      const published: string[] = [];
+      // One website refresh for the whole run.
+      await cacheInvalidator.combine(async () => {
+        for (const postId of await repository.findDueScheduled(database, now, SCHEDULED_BATCH)) {
+          if ((await publishIfDue(postId, now, context)) !== null) {
+            published.push(postId);
+          }
+        }
+      }, context);
+      return { published };
     },
 
     async listRevisions(postId, query) {

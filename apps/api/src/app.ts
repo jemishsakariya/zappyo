@@ -333,6 +333,7 @@ export async function buildApp({
     cacheInvalidator,
     seo: seo.resolver,
     encryptionKeyHex: config.encryption.current.keyHex,
+    internalSecret: config.internal.secret,
   });
   blogsModule(app, {
     database,
@@ -343,6 +344,7 @@ export async function buildApp({
     seo: seo.resolver,
     publicUrls: fileStorage.publicUrls,
     encryptionKeyHex: config.encryption.current.keyHex,
+    internalSecret: config.internal.secret,
   });
   homepageModule(app, {
     database,

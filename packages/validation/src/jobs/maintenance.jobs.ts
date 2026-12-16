@@ -27,7 +27,10 @@ function maintenanceJob(name: string, timeoutMinutes: number) {
   });
 }
 
-/** Publishes games whose `scheduled_publish_at` has passed, with the same rules as a manual publish. */
+/**
+ * Publishes the games, CMS pages and blog posts whose `scheduled_publish_at` has passed, with the same rules
+ * as a manual publish (through the API's internal routes, P4-BE-09).
+ */
 export const PUBLISH_SCHEDULED_CONTENT = maintenanceJob('publish-scheduled-content', 5);
 /** Aborts expired upload sessions and deletes their parts and old quarantine files. */
 export const CLEANUP_UPLOAD_SESSIONS = maintenanceJob('cleanup-upload-sessions', 15);

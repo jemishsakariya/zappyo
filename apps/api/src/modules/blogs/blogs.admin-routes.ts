@@ -16,6 +16,7 @@ import {
   listOf,
   ListBlogPostsQuerySchema,
   ListContentRevisionsQuerySchema,
+  ScheduleContentBodySchema,
   UpdateBlogPostBodySchema,
 } from '@zappyo/validation';
 
@@ -101,6 +102,25 @@ export function registerBlogPostsAdminRoutes(
     },
     handler: async (request) => ({
       data: await service.publish(
+        requireAdminSession(request),
+        request.params.postId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/blog/posts/:postId/schedule', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Publish a post at a set time',
+      tags: TAGS,
+      params: BlogPostParamsSchema,
+      body: ScheduleContentBodySchema,
+      response: { 200: dataOf(AdminBlogPostSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.schedule(
         requireAdminSession(request),
         request.params.postId,
         request.body,

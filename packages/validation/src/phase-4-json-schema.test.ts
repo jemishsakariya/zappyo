@@ -12,6 +12,7 @@ import * as publicBlog from './blog/public-blog.schemas.js';
 import * as contentEnums from './content/content-enums.js';
 import * as contentPreview from './content/content-preview.schemas.js';
 import * as contentRevisions from './content/content-revisions.schemas.js';
+import * as contentSchedule from './content/content-schedule.schemas.js';
 import * as pages from './pages/pages.schemas.js';
 import * as publicPage from './pages/public-page.schemas.js';
 import * as redirects from './seo/redirects.schemas.js';
@@ -25,6 +26,7 @@ const MODULES = {
   contentEnums,
   contentPreview,
   contentRevisions,
+  contentSchedule,
   pages,
   publicPage,
   redirects,

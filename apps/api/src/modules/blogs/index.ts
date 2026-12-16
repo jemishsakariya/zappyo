@@ -16,6 +16,7 @@ import { registerBlogTaxonomyAdminRoutes } from './blog-taxonomy.admin-routes.js
 import { createBlogTaxonomyRepository } from './blog-taxonomy.repository.js';
 import { createBlogTaxonomyService } from './blog-taxonomy.service.js';
 import { registerBlogPostsAdminRoutes } from './blogs.admin-routes.js';
+import { registerBlogsInternalRoutes } from './blogs.internal-routes.js';
 import { createPublicBlogService, createPublicPostBuilder } from './blogs.public-service.js';
 import { createBlogPostsRepository } from './blogs.repository.js';
 import { registerPublicBlogRoutes } from './blogs.routes.js';
@@ -28,12 +29,14 @@ export interface BlogsModuleDependencies {
   audit: AuditLog;
   clock: Clock;
   sanitizeHtml: SanitizeHtml;
-  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate' | 'combine'>;
   /** Gives the public post its `seo` block. */
   seo: Pick<SeoResolver, 'forItem'>;
   publicUrls: Pick<PublicUrls, 'media'>;
   /** The current `ENCRYPTION_KEY` (hex), from which the preview tokens' secret is derived. */
   encryptionKeyHex: string;
+  /** `API_INTERNAL_SECRET`: the worker's key to the scheduled-publication route. */
+  internalSecret: string;
 }
 
 export function blogsModule(
@@ -47,6 +50,7 @@ export function blogsModule(
     seo,
     publicUrls,
     encryptionKeyHex,
+    internalSecret,
   }: BlogsModuleDependencies,
 ): void {
   const repository = createBlogPostsRepository(database);
@@ -54,18 +58,18 @@ export function blogsModule(
     encryptionKeyHex,
     now: () => clock.now().getTime(),
   });
-  registerBlogPostsAdminRoutes(app, {
-    service: createBlogPostsService({
-      database,
-      repository,
-      sanitizeHtml,
-      audit,
-      clock,
-      cacheInvalidator,
-      previewTokens,
-      publicUrls,
-    }),
+  const posts = createBlogPostsService({
+    database,
+    repository,
+    sanitizeHtml,
+    audit,
+    clock,
+    cacheInvalidator,
+    previewTokens,
+    publicUrls,
   });
+  registerBlogPostsAdminRoutes(app, { service: posts });
+  registerBlogsInternalRoutes(app, { service: posts, internalSecret });
   registerBlogTaxonomyAdminRoutes(app, {
     service: createBlogTaxonomyService({
       database,

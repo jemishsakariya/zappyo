@@ -240,6 +240,8 @@ export interface BlogPostsRepository {
   ): Promise<void>;
   /** The post goes from every manual related list too. */
   softDelete(transaction: Transaction, postId: string, now: Date): Promise<void>;
+  /** Scheduled posts whose time has come, oldest first (P4-BE-09). */
+  findDueScheduled(client: Database, now: Date, limit: number): Promise<string[]>;
   addRevision(
     transaction: Transaction,
     postId: string,
@@ -424,6 +426,16 @@ export function createBlogPostsRepository(database: DatabaseClient): BlogPostsRe
           })),
         });
       }
+    },
+
+    async findDueScheduled(client, now, limit) {
+      const rows = await client.blogPost.findMany({
+        where: { status: 'SCHEDULED', scheduledPublishAt: { lte: now }, deletedAt: null },
+        orderBy: [{ scheduledPublishAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
     },
 
     async softDelete(transaction, postId, now) {

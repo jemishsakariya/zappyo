@@ -44,6 +44,7 @@ export * from './pages/public-page.schemas.js';
 export * from './content/content-preview.schemas.js';
 export * from './rich-text/headings.js';
 export * from './content/content-revisions.schemas.js';
+export * from './content/content-schedule.schemas.js';
 export * from './blog/blog-taxonomy.schemas.js';
 export * from './blog/blog.schemas.js';
 export * from './blog/public-blog.schemas.js';

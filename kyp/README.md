@@ -210,7 +210,8 @@ to build next. Code and `kyp` must always tell the same story.
 > [plan](./plans/phase-4-seo-cms.md)): its four plans were reviewed against the code (P4-PL-01), with the
 > open choices settled in [decision 0025](./decisions/0025-phase-4-seo-and-content-rules.md). Backend so far: the content and SEO
 > tables, SEO settings and overrides, redirects, the sitemap and robots data, CMS pages, content preview
-> tokens and the blog (P4-BE-01 to P4-BE-04, P4-BE-06 to P4-BE-08).
+> tokens, the blog and scheduled publishing of pages and posts (P4-BE-01 to P4-BE-04, P4-BE-06 to
+> P4-BE-09).
 
 ---
 

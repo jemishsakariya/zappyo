@@ -17,6 +17,7 @@ import {
   PageRevisionSchema,
   PageRevisionSummarySchema,
   PublishPageBodySchema,
+  SchedulePageBodySchema,
   UpdatePageBodySchema,
 } from '@zappyo/validation';
 
@@ -102,6 +103,25 @@ export function registerPagesAdminRoutes(
     },
     handler: async (request) => ({
       data: await service.publish(
+        requireAdminSession(request),
+        request.params.pageId,
+        request.body,
+        requestContextOf(request),
+      ),
+    }),
+  });
+
+  app.post('/v1/admin/pages/:pageId/schedule', {
+    config: { permission: PERMISSION },
+    schema: {
+      summary: 'Publish a page at a set time',
+      tags: TAGS,
+      params: PageParamsSchema,
+      body: SchedulePageBodySchema,
+      response: { 200: dataOf(AdminPageSchema) },
+    },
+    handler: async (request) => ({
+      data: await service.schedule(
         requireAdminSession(request),
         request.params.pageId,
         request.body,

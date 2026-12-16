@@ -20,6 +20,7 @@ import {
   ContentRevisionSummarySchema,
   ListContentRevisionsQuerySchema,
 } from '../content/content-revisions.schemas.js';
+import { ScheduleContentBodySchema } from '../content/content-schedule.schemas.js';
 import { isReservedSlug } from '../routes/public-paths.js';
 
 /** The longest stored editor document, in characters of JSON. */
@@ -125,6 +126,11 @@ export const PublishPageBodySchema = z.strictObject({
   confirmLegalReviewPending: z.boolean().default(false),
 });
 
+/** `POST …/schedule`: a page still marked for legal review is scheduled only with the confirmation. */
+export const SchedulePageBodySchema = ScheduleContentBodySchema.extend({
+  confirmLegalReviewPending: z.boolean().default(false),
+});
+
 /** `POST …/unpublish` and `POST …/revisions/{revisionId}/restore`. */
 export const PageActionBodySchema = ContentActionBodySchema;
 export const PageRevisionSummarySchema = ContentRevisionSummarySchema;
@@ -138,6 +144,7 @@ export type ListPagesQuery = z.infer<typeof ListPagesQuerySchema>;
 export type CreatePageBody = z.infer<typeof CreatePageBodySchema>;
 export type UpdatePageBody = z.infer<typeof UpdatePageBodySchema>;
 export type PublishPageBody = z.infer<typeof PublishPageBodySchema>;
+export type SchedulePageBody = z.infer<typeof SchedulePageBodySchema>;
 export type PageActionBody = z.infer<typeof PageActionBodySchema>;
 export type PageRevisionSummary = z.infer<typeof PageRevisionSummarySchema>;
 export type PageRevision = z.infer<typeof PageRevisionSchema>;

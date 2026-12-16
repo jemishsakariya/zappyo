@@ -117,6 +117,8 @@ export interface PagesRepository {
     now: Date,
   ): Promise<boolean>;
   softDelete(transaction: Transaction, pageId: string, now: Date): Promise<void>;
+  /** Scheduled pages whose time has come, oldest first (P4-BE-09). */
+  findDueScheduled(client: Database, now: Date, limit: number): Promise<string[]>;
   /**
    * Save the page's content as its next revision. Call it after the page row was written in the same
    * transaction: that write locks the row, so two saves cannot take the same number.
@@ -217,6 +219,16 @@ export function createPagesRepository(database: DatabaseClient): PagesRepository
         data: { ...definedFieldsOf(change), updatedAt: now },
       });
       return count === 1;
+    },
+
+    async findDueScheduled(client, now, limit) {
+      const rows = await client.contentPage.findMany({
+        where: { status: 'SCHEDULED', scheduledPublishAt: { lte: now }, deletedAt: null },
+        orderBy: [{ scheduledPublishAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
     },
 
     async softDelete(transaction, pageId, now) {

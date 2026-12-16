@@ -69,6 +69,20 @@ describe('internal API client', () => {
     });
   });
 
+  it.each([
+    ['publishScheduledPages', '/internal/pages/publish-scheduled'],
+    ['publishScheduledPosts', '/internal/blog/posts/publish-scheduled'],
+  ] as const)('%s asks the API at %s and returns its answer', async (method, url) => {
+    const { baseUrl, seen } = await fakeApi(200, { data: { published: [GAME_ID] } });
+    const api = createInternalApi({ baseUrl, secret: SECRET });
+    expect(await api[method](new AbortController().signal)).toEqual({ published: [GAME_ID] });
+    expect(seen[0]).toMatchObject({
+      method: 'POST',
+      url,
+      headers: { 'x-internal-secret': SECRET },
+    });
+  });
+
   it('asks the API to queue the external URL checks', async () => {
     const { baseUrl, seen } = await fakeApi(200, { data: { queued: 3 } });
     const api = createInternalApi({ baseUrl, secret: SECRET });

@@ -8,8 +8,11 @@
  *   The first publication sets `publishedAt`; unpublishing keeps it.
  * - The content is sanitised on save. Every save of a page (create, edit, restore) keeps a revision with its
  *   title and content; restoring an older revision saves it again as the newest one.
- * - A page still marked for legal review (a seeded policy text) is published only with
+ * - A page still marked for legal review (a seeded policy text) is published or scheduled only with
  *   `confirmLegalReviewPending: true`.
+ * - Scheduling (P4-BE-09) sets a future time on a page that is not published; the worker's minute job
+ *   publishes it through `publishScheduled`, which checks again that the page is still scheduled and due, so
+ *   a page unpublished or published by hand meanwhile is left alone, and a second run publishes nothing.
  * - Every change checks the `updatedAt` the form loaded and is audit-logged in its own transaction.
  * - Delete is a soft delete, so the slug becomes free again; the database deletes the revisions with it.
  */
@@ -30,6 +33,8 @@ import {
   type PageRevision,
   type PageRevisionSummary,
   type PublishPageBody,
+  type ScheduledContentPublishResult,
+  type SchedulePageBody,
   type UpdatePageBody,
 } from '@zappyo/validation';
 
@@ -79,6 +84,15 @@ export interface PagesService {
     body: PageActionBody,
     context: RequestContext,
   ): Promise<AdminPage>;
+  /** Publish at a set time (P4-BE-09). */
+  schedule(
+    actor: AdminSessionContext,
+    pageId: string,
+    body: SchedulePageBody,
+    context: RequestContext,
+  ): Promise<AdminPage>;
+  /** Publishes the scheduled pages whose time has come; run every minute by the worker. */
+  publishScheduled(context: RequestContext): Promise<ScheduledContentPublishResult>;
   listRevisions(pageId: string, query: ListPageRevisionsQuery): Promise<Page<PageRevisionSummary>>;
   getRevision(pageId: string, revisionId: string): Promise<PageRevision>;
   restoreRevision(
@@ -103,12 +117,16 @@ export interface PagesServiceDependencies {
   sanitizeHtml: SanitizeHtml;
   audit: AuditLog;
   clock: Clock;
-  cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  cacheInvalidator: Pick<CacheInvalidator, 'invalidate' | 'combine'>;
   previewTokens: Pick<ContentPreviewTokens, 'issue'>;
 }
 
 const NOT_FOUND_MESSAGE = 'This page does not exist.';
 const STALE_MESSAGE = 'Someone else changed this page. Reload and try again.';
+const LEGAL_REVIEW_MESSAGE =
+  'This page is a starter text that still needs a legal review. Confirm to publish it anyway.';
+/** Scheduled pages published per run; the rest wait for the next minute. */
+const SCHEDULED_BATCH = 50;
 
 export function createPagesService({
   database,
@@ -173,7 +191,12 @@ export function createPagesService({
     plan: (before: PageRow) => {
       change: PageChange;
       saveRevision: boolean;
-      action: 'pages.updated' | 'pages.published' | 'pages.unpublished' | 'pages.revision_restored';
+      action:
+        | 'pages.updated'
+        | 'pages.published'
+        | 'pages.unpublished'
+        | 'pages.scheduled'
+        | 'pages.revision_restored';
       summary: string;
       details?: Record<string, unknown>;
     },
@@ -212,6 +235,57 @@ export function createPagesService({
       );
       return { before, after };
     });
+  }
+
+  /**
+   * Publishes one scheduled page if it is still scheduled and due, with the same change, revision rule,
+   * audit entry and refresh as the publish button (no admin: the schedule did it). `null` when there is
+   * nothing to do, or another change got there first.
+   */
+  async function publishIfDue(
+    pageId: string,
+    now: Date,
+    context: RequestContext,
+  ): Promise<PageRow | null> {
+    const outcome = await runInTransaction(database, async (transaction) => {
+      const before = await repository.findById(transaction, pageId);
+      if (
+        before?.status !== 'SCHEDULED' ||
+        before.scheduledPublishAt === null ||
+        before.scheduledPublishAt > now
+      ) {
+        return null;
+      }
+      const saved = await repository.update(
+        transaction,
+        pageId,
+        { status: 'PUBLISHED', publishedAt: before.publishedAt ?? now, scheduledPublishAt: null },
+        before.updatedAt,
+        now,
+      );
+      if (!saved) {
+        return null;
+      }
+      const after = await loadPage(transaction, pageId);
+      await audit.record(
+        {
+          adminUserId: null,
+          action: 'pages.published',
+          entityType: 'content_page',
+          entityId: pageId,
+          summary: `Published page ${after.title} as scheduled`,
+          details: { scheduled: true, before: auditSnapshot(before), after: auditSnapshot(after) },
+          context,
+        },
+        transaction,
+      );
+      return { before, after };
+    });
+    if (outcome === null) {
+      return null;
+    }
+    await refresh(outcome.before, outcome.after, context);
+    return outcome.after;
   }
 
   return {
@@ -295,10 +369,7 @@ export function createPagesService({
           throw new ConflictError('INVALID_STATE_TRANSITION', 'This page is already published.');
         }
         if (page.needsLegalReview && !confirmLegalReviewPending) {
-          throw new ConflictError(
-            'LEGAL_REVIEW_PENDING',
-            'This page is a starter text that still needs a legal review. Confirm to publish it anyway.',
-          );
+          throw new ConflictError('LEGAL_REVIEW_PENDING', LEGAL_REVIEW_MESSAGE);
         }
         return {
           change: {
@@ -330,6 +401,53 @@ export function createPagesService({
       });
       await refresh(before, after, context);
       return toAdminPage(after);
+    },
+
+    async schedule(actor, pageId, { updatedAt, publishAt, confirmLegalReviewPending }, context) {
+      const time = new Date(publishAt);
+      if (time.getTime() <= clock.now().getTime()) {
+        throw new ValidationError('VALIDATION_ERROR', 'Choose a time in the future.', {
+          publishAt,
+        });
+      }
+      const { before, after } = await change(actor, pageId, updatedAt, context, (page) => {
+        if (page.status === 'PUBLISHED') {
+          throw new ConflictError(
+            'INVALID_STATE_TRANSITION',
+            'This page is already published. Unpublish it first to schedule it.',
+          );
+        }
+        if (page.needsLegalReview && !confirmLegalReviewPending) {
+          throw new ConflictError('LEGAL_REVIEW_PENDING', LEGAL_REVIEW_MESSAGE);
+        }
+        return {
+          change: { status: 'SCHEDULED', scheduledPublishAt: time },
+          saveRevision: false,
+          action: 'pages.scheduled',
+          summary: 'Scheduled page',
+          details: {
+            publishAt: time.toISOString(),
+            confirmedLegalReviewPending: page.needsLegalReview,
+          },
+        };
+      });
+      // A scheduled page is not public yet: nothing on the website changes until it is published.
+      await refresh(before, after, context);
+      return toAdminPage(after);
+    },
+
+    async publishScheduled(context) {
+      const now = clock.now();
+      const published: string[] = [];
+      // One website refresh for the whole run.
+      await cacheInvalidator.combine(async () => {
+        for (const pageId of await repository.findDueScheduled(database, now, SCHEDULED_BATCH)) {
+          if ((await publishIfDue(pageId, now, context)) !== null) {
+            published.push(pageId);
+          }
+        }
+      }, context);
+      return { published };
     },
 
     async listRevisions(pageId, query) {

@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 
 import { createDatabaseClient } from '@zappyo/database';
-import type { ScheduledPublishResult } from '@zappyo/validation';
+import type { ScheduledContentPublishResult, ScheduledPublishResult } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
 import type { InternalApi } from '#src/common/internal-api.js';
@@ -21,6 +21,9 @@ const UNUSED_DATABASE = createDatabaseClient({
 });
 const GAME_ID = '0190f0f0-0000-7000-8000-000000000001';
 const OTHER_ID = '0190f0f0-0000-7000-8000-000000000002';
+const PAGE_ID = '0190f0f0-0000-7000-8000-000000000003';
+const POST_ID = '0190f0f0-0000-7000-8000-000000000004';
+const NONE: ScheduledContentPublishResult = { published: [] };
 
 function run(internalApi: InternalApi) {
   const captured = captureLogger();
@@ -47,22 +50,45 @@ function run(internalApi: InternalApi) {
   return { outcome, lines: captured.lines };
 }
 
-function answering(result: ScheduledPublishResult, calls: AbortSignal[] = []): InternalApi {
+function answering(
+  games: ScheduledPublishResult,
+  calls: string[] = [],
+  content: { pages?: ScheduledContentPublishResult; posts?: ScheduledContentPublishResult } = {},
+): InternalApi {
   return {
     ...unusedInternalApi(),
-    publishScheduled: (signal) => {
-      calls.push(signal);
-      return Promise.resolve(result);
+    publishScheduled: () => {
+      calls.push('games');
+      return Promise.resolve(games);
+    },
+    publishScheduledPages: () => {
+      calls.push('pages');
+      return Promise.resolve(content.pages ?? NONE);
+    },
+    publishScheduledPosts: () => {
+      calls.push('posts');
+      return Promise.resolve(content.posts ?? NONE);
     },
   };
 }
 
 describe('publish-scheduled-content', () => {
-  it('asks the API once and logs what it published and skipped', async () => {
-    const calls: AbortSignal[] = [];
-    const { outcome, lines } = run(answering({ published: [GAME_ID], skipped: [OTHER_ID] }, calls));
+  it('asks the API once for games, pages and posts, and logs what it published and skipped', async () => {
+    const calls: string[] = [];
+    const { outcome, lines } = run(
+      answering({ published: [GAME_ID], skipped: [OTHER_ID] }, calls, {
+        pages: { published: [PAGE_ID] },
+        posts: { published: [POST_ID] },
+      }),
+    );
     await outcome;
-    expect(calls).toHaveLength(1);
+    expect(calls.sort()).toEqual(['games', 'pages', 'posts']);
+    expect(lines.find((line) => line.msg === 'scheduled pages published')).toMatchObject({
+      published: [PAGE_ID],
+    });
+    expect(lines.find((line) => line.msg === 'scheduled posts published')).toMatchObject({
+      published: [POST_ID],
+    });
     expect(lines.find((line) => line.msg === 'scheduled games handled')).toMatchObject({
       published: [GAME_ID],
       skipped: [OTHER_ID],
@@ -72,7 +98,7 @@ describe('publish-scheduled-content', () => {
   it('logs nothing extra on a quiet minute', async () => {
     const { outcome, lines } = run(answering({ published: [], skipped: [] }));
     await outcome;
-    expect(lines.some((line) => line.msg === 'scheduled games handled')).toBe(false);
+    expect(lines.some((line) => String(line.msg).startsWith('scheduled '))).toBe(false);
   });
 
   it('fails, to be retried, when the API cannot be reached', async () => {
@@ -81,5 +107,21 @@ describe('publish-scheduled-content', () => {
       publishScheduled: () => Promise.reject(new Error('connect ECONNREFUSED')),
     });
     await expect(outcome).rejects.toThrow('ECONNREFUSED');
+  });
+
+  it('still asks for pages and posts when the games call fails, then fails to be retried', async () => {
+    const calls: string[] = [];
+    const api = answering({ published: [], skipped: [] }, calls, {
+      posts: { published: [POST_ID] },
+    });
+    const { outcome, lines } = run({
+      ...api,
+      publishScheduled: () => Promise.reject(new Error('The API answered 500.')),
+    });
+    await expect(outcome).rejects.toThrow('The API answered 500.');
+    expect(calls.sort()).toEqual(['pages', 'posts']);
+    expect(lines.find((line) => line.msg === 'scheduled posts published')).toMatchObject({
+      published: [POST_ID],
+    });
   });
 });
