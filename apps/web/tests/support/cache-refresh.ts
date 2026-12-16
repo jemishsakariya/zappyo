@@ -35,7 +35,17 @@ export async function refreshCaches(
   } finally {
     redis.disconnect();
   }
+  await revalidateWebsiteTags(request, tags);
+}
 
+/**
+ * Refreshes website cache tags only, for content the API does not keep in Redis (a CMS page by its
+ * `page:{slug}` tag, a blog post).
+ */
+export async function revalidateWebsiteTags(
+  request: APIRequestContext,
+  tags: readonly string[],
+): Promise<void> {
   const response = await request.post('/internal/revalidate', {
     data: { tags },
     headers: { [REVALIDATE_SECRET_HEADER]: revalidateSecret() },

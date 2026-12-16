@@ -5,7 +5,7 @@ may index it, and which phase builds it.
 
 > **Status:** being built. Built in Phase 1: the placeholder home `/`, the 404 and error pages, `/internal/health`,
 > `/internal/revalidate`, and `/internal/gallery` (development and tests only). Built in Phase 2: the minimal
-> `/games/{slug}` page. Built in Phase 3 (P3-FE-01 to 18): the real homepage `/`, the full game page, `/games`, `/new-games`, `/popular-games`, `/trending-games`, `/category/{slug}`, `/tag/{slug}`, `/collection/{slug}`, `/search`, `/favorites`, `/recently-played` and the account pages. The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
+> `/games/{slug}` page. Built in Phase 3 (P3-FE-01 to 18): the real homepage `/`, the full game page, `/games`, `/new-games`, `/popular-games`, `/trending-games`, `/category/{slug}`, `/tag/{slug}`, `/collection/{slug}`, `/search`, `/favorites`, `/recently-played` and the account pages. Built in Phase 4: the CMS pages `/{slug}` and their preview (P4-FE-08). The rest of the table is planned for the phase shown. Add a row here in the same commit that adds a route.
 
 ## 1. Rendering modes
 
@@ -121,11 +121,11 @@ links to `/login` and `/forgot-password` ([BE-0020](../backend/decisions/BE-0020
 | `/blog/{slug}` | Static + refresh | `blog-post:{slug}`, `blog` | Post, author, related posts | Yes, unless set to noindex | 4 |
 | `/blog/category/{slug}` | Static + refresh per page | `blog-category:{slug}`, `blog` | Blog category, paginated posts | Yes, when it has posts | 4 |
 | `/faq` | Static + refresh | `faqs` | Global FAQ groups | Yes | 4 |
-| `/{slug}` (CMS pages: `/about-us`, `/privacy-policy`, `/terms-and-conditions`, …) | Static + refresh | `page:{slug}`, `pages` | CMS page | Yes, unless set to noindex | 4 |
+| `/{slug}` (CMS pages: `/about-us`, `/privacy-policy`, `/terms-and-conditions`, …) | Static + refresh (`app/(content)/[slug]`, built in P4-FE-08) | `page:{slug}`, `seo` (24 hours) | CMS page: breadcrumb, title, last updated, text; `BreadcrumbList` JSON-LD. A reserved slug is a 404 without asking the API; a page the public cannot see goes through the redirect step (section 7) | Yes, unless set to noindex | 4 |
 | `/contact-us` | Static + refresh, form island | `page:contact-us`, `settings` | Page text, inquiry types | Yes | 6 |
 | `/submit-game` | Static + refresh, form island | `page:submit-game`, `faqs`, `settings` | Page text, developer FAQs, allowed game types, size limits, submissions on/off | Yes | 6 |
 | `/submit-game/verify` | Dynamic | none | Email verification token result | No | 6 |
-| `/preview/pages/{pageId}?token=`, `/preview/blog/posts/{postId}?token=` | Dynamic, never cached | none | The page or post in any status from `GET /v1/preview/pages/{pageId}?token=` or `GET /v1/preview/blog/posts/{postId}?token=` (`no-store`), with a visible "Preview" banner. The admin panel opens these (`publicPaths.previewPage`, `publicPaths.previewBlogPost`; P4-AD-09, P4-AD-12). A refused or expired token shows a plain "This preview link has expired" page. | **No** (`noindex`; `/preview/` is in `ROBOTS_ALWAYS_DISALLOWED`) | 4 |
+| `/preview/pages/{pageId}?token=`, `/preview/blog/posts/{postId}?token=` | Dynamic, never cached | none | The page or post in any status from `GET /v1/preview/pages/{pageId}?token=` or `GET /v1/preview/blog/posts/{postId}?token=` (`no-store`), with a visible "Preview" banner. The admin panel opens these (`publicPaths.previewPage`, `publicPaths.previewBlogPost`; P4-AD-09, P4-AD-12). A refused or expired token shows a plain "This preview link has expired" page; an id that is not one, or a deleted page, is a 404. The page route is built (P4-FE-08, `app/preview/pages/[pageId]`, the same `CmsPage` view as `/{slug}`); the post route comes with P4-FE-09. | **No** (`noindex`; `/preview/` is in `ROBOTS_ALWAYS_DISALLOWED`) | 4 |
 
 ### System
 
@@ -201,7 +201,8 @@ A draft, hidden, scheduled or archived game returns exactly the same 404 as a ga
   `permanentRedirect` and `redirect`; search engines treat `308` and `307` as `301` and `302`).
 - Built (P4-FE-06): `redirectOrNotFound(path)` (`features/seo/lib/redirects.ts`) is called where the game,
   category, tag and collection pages find nothing; it reads `resolveRedirect` (`services/redirects.service.ts`).
-  First-level paths (`/{slug}`) join when the CMS page route arrives (P4-FE-08).
+  The CMS page route `/{slug}` calls it too (P4-FE-08), so an old first-level path (an admin's redirect
+  from `/old-page`) works as well.
 - Admin-managed redirects (any old path → new path) use the same lookup.
 - Redirect lookups are cached with the `seo` tag, which a redirect change and a slug change refresh. A path
   the API refuses as a path has no redirect.

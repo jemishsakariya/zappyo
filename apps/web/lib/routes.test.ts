@@ -89,7 +89,9 @@ describe('reserved slugs', () => {
     const firstLevel = folders(appFolder);
 
     expect(firstLevel).toContain('games');
-    for (const name of firstLevel) {
+    // The CMS page route itself (`(content)/[slug]`) is the one dynamic first-level folder.
+    expect(firstLevel.filter((name) => name.startsWith('['))).toEqual(['[slug]']);
+    for (const name of firstLevel.filter((folder) => !folder.startsWith('['))) {
       // A file route such as `manifest.webmanifest` can never be a page slug: slugs have no dots.
       if (!SLUG_PATTERN.test(name)) {
         expect(name, `/${name} is a file route`).toContain('.');
