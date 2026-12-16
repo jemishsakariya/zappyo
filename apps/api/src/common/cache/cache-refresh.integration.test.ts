@@ -267,7 +267,9 @@ describe('catalogue, collection, homepage and settings changes', () => {
     expect(testApp.cacheRefreshes).toEqual([]);
     const { id, updatedAt } = CollectionBody.parse(created).data;
     await sent('PATCH', `/v1/admin/collections/${id}`, { status: 'PUBLISHED', updatedAt });
-    expect(testApp.cacheRefreshes).toEqual([['collections', `collection:${slug}`, 'home']]);
+    expect(testApp.cacheRefreshes).toEqual([
+      ['collections', `collection:${slug}`, 'home', 'navigation'],
+    ]);
   });
 
   it('a homepage change refreshes the homepage', async () => {

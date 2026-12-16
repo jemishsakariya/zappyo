@@ -6,6 +6,7 @@ import { createDatabaseClient } from '../../src/client.js';
 import {
   seedFirstAdmin,
   seedHomepageSections,
+  seedNavigationMenus,
   seedPermissionsAndRoles,
   seedPolicyPages,
   seedSettings,
@@ -49,6 +50,14 @@ try {
     policyPages.pagesCreated.length === 0
       ? 'Policy pages: every page already exists; nothing changed.'
       : `Policy pages: drafts created (${policyPages.pagesCreated.join(', ')}); none is public.`,
+  );
+
+  // After the policy pages: the footer links to them.
+  const navigation = await seedNavigationMenus(database);
+  write(
+    navigation.menusCreated.length === 0
+      ? 'Navigation: menus already exist; nothing changed.'
+      : `Navigation: default menus created (${navigation.menusCreated.join(', ')}).`,
   );
 
   if (environment.seedAdminEmail === undefined) {

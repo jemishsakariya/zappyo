@@ -169,17 +169,20 @@ describe('the other modules', () => {
       'collections',
       'collection:best-of-2026',
       'home',
+      'navigation',
     ]);
     expect(tagsForCollectionChange(published, null)).toEqual([
       'collections',
       'collection:best-of-2026',
       'home',
+      'navigation',
     ]);
     expect(tagsForCollectionChange(published, { slug: 'top-picks', status: 'PUBLISHED' })).toEqual([
       'collections',
       'collection:best-of-2026',
       'collection:top-picks',
       'home',
+      'navigation',
       'seo',
     ]);
     // A draft's new slug moves no public address.
@@ -187,6 +190,7 @@ describe('the other modules', () => {
       'collections',
       'collection:top-picks',
       'home',
+      'navigation',
     ]);
   });
 

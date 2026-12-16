@@ -66,6 +66,7 @@ import { gamesModule } from './modules/games/index.js';
 import { gameBuildsModule } from './modules/game-builds/index.js';
 import { healthModule } from './modules/health/index.js';
 import { homepageModule } from './modules/homepage/index.js';
+import { navigationModule } from './modules/navigation/index.js';
 import { mediaModule } from './modules/media/index.js';
 import { pagesModule } from './modules/pages/index.js';
 import { createPlayerAuthModule } from './modules/player-auth/index.js';
@@ -349,6 +350,13 @@ export async function buildApp({
     publicUrls: fileStorage.publicUrls,
     encryptionKeyHex: config.encryption.current.keyHex,
     internalSecret: config.internal.secret,
+  });
+  navigationModule(app, {
+    database,
+    audit,
+    clock,
+    cacheInvalidator,
+    publicCategories: categories.publicCategories,
   });
   homepageModule(app, {
     database,

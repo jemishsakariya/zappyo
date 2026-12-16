@@ -219,6 +219,7 @@ allows the new content permissions (decision 0025, consequences).
   - **Done when:** the public header, sidebar and footer follow the menus.
   - **Tests:** component — external link must be https; unpublished-target warning; reorder saves.
   - **Plan change (P4-PL-01, 2026-12-16):** "fixed route" choices come from `publicPaths` in `@zappyo/validation` (decision 0025 point 4); the admin's `publicSite` today knows only games, categories and collections. Collection targets read `readPublishedCollections`, which needs `collections.manage`: the navigation picker gets its own small list route allowed for `navigation.manage`. Contact us and Submit a game are not offered until Phase 6.
+  - **Note (P4-BE-11 built, 2026-12-16):** the menu list answers every item with `href` (`null` while its target is not public: the unpublished warning) and `targetName`; items are saved by `PUT …/items` with the whole ordered list and the menu's `updatedAt`. Icons are `NAVIGATION_ICON_NAMES`. The picker's list route for `navigation.manage` was not built in P4-BE-11: build it with this step, with its integration test.
 
 ### End-to-end
 

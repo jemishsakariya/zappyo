@@ -125,6 +125,10 @@ export const AUDIT_ACTIONS = [
   'faqs.updated',
   'faqs.deleted',
   'faqs.reordered',
+  'navigation.menu_created',
+  'navigation.menu_updated',
+  'navigation.menu_deleted',
+  'navigation.items_replaced',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

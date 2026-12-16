@@ -49,3 +49,4 @@ export * from './blog/blog-taxonomy.schemas.js';
 export * from './blog/blog.schemas.js';
 export * from './blog/public-blog.schemas.js';
 export * from './faqs/faqs.schemas.js';
+export * from './navigation/navigation.schemas.js';

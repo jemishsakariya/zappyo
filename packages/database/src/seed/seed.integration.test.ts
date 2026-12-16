@@ -14,9 +14,11 @@ import { isUniqueConstraintError } from '../errors.js';
 import { createIsolatedDatabase, type IsolatedDatabase } from '../testing/index.js';
 import {
   DEFAULT_HOMEPAGE_SECTIONS,
+  DEFAULT_NAVIGATION_MENUS,
   POLICY_PAGES,
   seedFirstAdmin,
   seedHomepageSections,
+  seedNavigationMenus,
   seedPermissionsAndRoles,
   seedPolicyPages,
   seedSettings,
@@ -281,5 +283,56 @@ describe('seedPolicyPages', () => {
     expect((await database.contentPage.findFirst({ where: { slug: 'about-us' } }))?.title).toBe(
       'About Zappyo',
     );
+  });
+});
+
+describe('seedNavigationMenus', () => {
+  it('creates the default menus once, with page links by id, and never again once menus exist', async () => {
+    // Runs after seedPolicyPages above, as `pnpm db:seed` does.
+    const first = await seedNavigationMenus(database);
+    expect(first.menusCreated).toEqual(DEFAULT_NAVIGATION_MENUS.map((menu) => menu.key));
+
+    const menus = await database.navigationMenu.findMany({
+      orderBy: [{ location: 'asc' }, { sortOrder: 'asc' }],
+      select: {
+        key: true,
+        location: true,
+        sortOrder: true,
+        items: {
+          orderBy: { sortOrder: 'asc' },
+          select: { label: true, linkType: true, target: true, icon: true },
+        },
+      },
+    });
+    expect(menus.map((menu) => [menu.key, menu.location, menu.sortOrder])).toEqual([
+      ['header', 'HEADER', 0],
+      ['sidebar', 'SIDEBAR', 0],
+      ['footer-games', 'FOOTER', 0],
+      ['footer-company', 'FOOTER', 1],
+      ['footer-legal', 'FOOTER', 2],
+      ['social', 'SOCIAL', 0],
+    ]);
+    const sidebar = menus.find((menu) => menu.key === 'sidebar');
+    expect(sidebar?.items.map((item) => [item.label, item.target, item.icon])).toEqual([
+      ['Home', '/', 'home'],
+      ['Recently played', '/recently-played', 'recently-played'],
+      ['New games', '/new-games', 'new-games'],
+      ['Popular', '/popular-games', 'popular'],
+      ['Favorites', '/favorites', 'favorites'],
+    ]);
+    const privacy = await database.contentPage.findFirstOrThrow({
+      where: { slug: 'privacy-policy' },
+    });
+    const legal = menus.find((menu) => menu.key === 'footer-legal');
+    expect(legal?.items[0]).toEqual({
+      label: 'Privacy policy',
+      linkType: 'PAGE',
+      target: privacy.id,
+      icon: null,
+    });
+
+    await database.navigationMenu.delete({ where: { key: 'social' } });
+    expect((await seedNavigationMenus(database)).menusCreated).toEqual([]);
+    expect(await database.navigationMenu.count()).toBe(DEFAULT_NAVIGATION_MENUS.length - 1);
   });
 });

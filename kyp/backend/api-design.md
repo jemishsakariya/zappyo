@@ -394,12 +394,14 @@ Every change marks its group changed (`updatedAt`) and refreshes only the pages 
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/navigation` | public | All visible menus (header, sidebar, footer sections, social links) in one response. | 4 |
-| GET | `/v1/admin/navigation/menus` | `navigation.manage` | List menus. | 4 |
-| POST | `/v1/admin/navigation/menus` | `navigation.manage` | Create a menu (for example a new footer section). | 4 |
-| PATCH | `/v1/admin/navigation/menus/{menuId}` | `navigation.manage` | Rename, toggle visibility. | 4 |
-| DELETE | `/v1/admin/navigation/menus/{menuId}` | `navigation.manage` | Delete. | 4 |
-| PUT | `/v1/admin/navigation/menus/{menuId}/items` | `navigation.manage` | Replace the ordered item list. | 4 |
+| GET | `/v1/navigation` | public | All visible menus in one response (`PublicNavigation`): `header`, `main` (the sidebar menus' links), `footer` (one `{ title, links }` section per footer menu that has a link to show) and `social`. Each link is `{ label, href, icon, opensNewTab }`; `href` is a site path or an `https` address. Hidden menus and items are left out, and so is a link to a category, page or collection the public cannot see. Closed in maintenance mode. `Cache-Control: public, max-age=60`. | 4 |
+| GET | `/v1/admin/navigation/menus` | `navigation.manage` | Every menu with its items, by location and order. Each item adds `href` (where it leads now, `null` while its target is hidden) and `targetName` (the category's, page's or collection's name). | 4 |
+| POST | `/v1/admin/navigation/menus` | `navigation.manage` | Create a menu: `key` (lower-case words joined by hyphens, unique: `409 ALREADY_EXISTS`), `location` (`HEADER`, `SIDEBAR`, `FOOTER`, `SOCIAL`), `title`, `isVisible`. It goes after the other menus of its location. Audit `navigation.menu_created`. `201`. | 4 |
+| PATCH | `/v1/admin/navigation/menus/{menuId}` | `navigation.manage` | `title`, `isVisible`, `sortOrder` with `updatedAt` (`409 STALE_UPDATE`); the key and location never change. Audit `navigation.menu_updated`. | 4 |
+| DELETE | `/v1/admin/navigation/menus/{menuId}` | `navigation.manage` | Delete with its items. Audit `navigation.menu_deleted`. `204`. | 4 |
+| PUT | `/v1/admin/navigation/menus/{menuId}/items` | `navigation.manage` | `{ items, updatedAt }`: the whole ordered list (at most 50). Each item: `label`, `linkType` (`INTERNAL_PATH`, `EXTERNAL`, `CATEGORY`, `PAGE`, `COLLECTION`), `target` (a site path starting with one `/`, an `https://` address, or the item's id), `icon` (one of the website's `NAV_ICONS`, or `null`), `opensNewTab`, `isVisible`. A target that does not fit its type is `400`; a category, page or collection that does not exist is `400`. Marks the menu changed. Audit `navigation.items_replaced`. | 4 |
+
+Every change refreshes `navigation`. Category, page and collection links are stored by id and resolved to the current path (`publicPaths`) when read, so a renamed item's link follows its new slug.
 
 ## advertisements
 

@@ -12,3 +12,8 @@ export {
   type PolicyPage,
   type PolicyPagesSeedReport,
 } from './policy-pages.js';
+export {
+  DEFAULT_NAVIGATION_MENUS,
+  seedNavigationMenus,
+  type NavigationSeedReport,
+} from './navigation.js';

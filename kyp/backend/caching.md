@@ -150,10 +150,10 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Manual game order changed | `games`, `home` |
 | Category created, edited, reordered, merged, deleted | `categories`, `category:{slug}`, `home`, `navigation`, `games`; when a category is renamed, moved, hidden, merged or deleted, also `game:{slug}` of each public game in it (the game page shows its categories); when a public address moved (a new slug; a visible category merged or deleted into another), also `seo` (the redirect, P4-BE-03) |
 | Tag created, edited, merged, deleted | `tags`, `tag:{slug}`; when a tag is renamed, hidden, merged or deleted, also `game:{slug}` of each public game with it; when a public address moved (a new slug; a visible tag merged), also `seo` |
-| Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home`; a published collection's new slug also `seo` |
+| Collection changed (only if it is published before or after the change) | `collections`, `collection:{slug}` (old and new slug), `home`, `navigation` (a menu may link to it, P4-BE-11); a published collection's new slug also `seo` |
 | Homepage section changed | `home` |
 | Trending or popularity recomputed | `games`, `home` |
-| Navigation changed | `navigation` |
+| Navigation menu or its items changed (P4-BE-11) | `navigation` |
 | CMS page created, published, unpublished, edited, restored, deleted (P4-BE-06, `pages.cache-tags.ts`) | While the public sees the page before or after: `page:{slug}` (old and new slug), `pages`, `navigation`; also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public page changes slug or index switch. A draft changes nothing |
 | Blog post created, published, unpublished, edited, restored, deleted (P4-BE-08, `blogs.cache-tags.ts`) | While the public sees the post before or after: `blog`, `blog-post:{slug}` (old and new slug), `blog-category:{slug}` (old and new category); also `seo` (redirect and sitemap) when it is published, unpublished or deleted, or when a public post changes slug, index switch or category. A draft changes nothing |
 | Blog category created, edited, deleted | `blog`, `blog-category:{slug}` (old and new slug); a new slug or a delete also `seo` |

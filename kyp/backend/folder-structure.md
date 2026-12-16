@@ -66,7 +66,7 @@ apps/api/
 │       ├── pages/
 │       ├── blogs/                 Posts (blogs.*), categories, tags and authors (blog-taxonomy.*), the draft preview (preview.*) (P4-BE-08)
 │       ├── faqs/                  FAQ groups and questions, `GET /v1/faqs`, the game and category pages' groups, category merge and delete hooks (P4-BE-10)
-│       ├── navigation/
+│       ├── navigation/            Menus and ordered items (admin), `GET /v1/navigation` with each link resolved to its current path (`navigation.links.ts`) (P4-BE-11)
 │       ├── advertisements/
 │       ├── developers/
 │       ├── submissions/
@@ -218,8 +218,8 @@ packages/database/
 │   ├── errors.ts                  isUniqueConstraintError(), isRecordNotFoundError()
 │   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
 │   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin(),
-│   │                              seedSettings(), seedHomepageSections(), seedPolicyPages() (the permission list
-│   │                              itself is in @zappyo/validation)
+│   │                              seedSettings(), seedHomepageSections(), seedPolicyPages(), seedNavigationMenus()
+│   │                              (the permission list itself is in @zappyo/validation)
 │   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases
 │   └── generated/prisma/          Written by `prisma generate` (Turborepo `generate` task). Never committed.
 ├── test/global-setup.ts           Builds this package's template test database
