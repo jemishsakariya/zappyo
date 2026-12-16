@@ -60,6 +60,8 @@ export type ApiRequestOptions<Schema extends z.ZodType> = {
    * any page and is not a server component.
    */
   baseUrl?: string;
+  /** `text` reads a plain-text answer (`/v1/ads/ads-txt`), checked as a string by the schema. JSON by default. */
+  responseType?: 'json' | 'text';
 };
 
 /** The `fetch` options for one call: Next.js cache settings on the server, headers by method. */
@@ -96,7 +98,9 @@ export function buildRequest(
   serverHeaders: Readonly<Record<string, string>> = {},
 ): BuiltRequest {
   const method = options.method ?? 'GET';
-  const headers = new Headers({ accept: 'application/json' });
+  const headers = new Headers({
+    accept: options.responseType === 'text' ? 'text/plain' : 'application/json',
+  });
   if (onServer) {
     for (const [name, value] of Object.entries(serverHeaders)) {
       headers.set(name, value);
@@ -170,10 +174,10 @@ async function requestOnce<Schema extends z.ZodType>(
     throw new ApiNetworkError(path, { cause: error });
   }
 
-  const body = await readJson(response);
   if (!response.ok) {
-    throw apiErrorFromResponse(response.status, response.headers, body);
+    throw apiErrorFromResponse(response.status, response.headers, await readJson(response));
   }
+  const body = options.responseType === 'text' ? await response.text() : await readJson(response);
 
   const parsed = options.schema.safeParse(body);
   if (!parsed.success) {

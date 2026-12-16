@@ -18,7 +18,6 @@ describe('GalleryPage', () => {
       apiWebsiteSecret: null,
       allowIndexing: true,
       galleryEnabled: false,
-      adPlaceholders: false,
       trustedDomainsMaxAgeMs: 300_000,
       mediaOrigin: 'https://media.zappyo.games',
       gameDomain: 'play.zappyo.games',

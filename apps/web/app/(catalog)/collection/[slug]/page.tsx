@@ -21,6 +21,7 @@ import {
   siteTitle,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { getCollectionPage } from '@/services/collections.service';
 
@@ -65,9 +66,10 @@ export default async function CollectionPage({
 }: CollectionPageProps): Promise<JSX.Element> {
   const { slug } = await params;
   const currentPage = parsePage((await searchParams).page);
-  const [answer, { origin, nonce }] = await Promise.all([
+  const [answer, { origin, nonce }, adsConfig] = await Promise.all([
     getCollectionPage(slug, currentPage),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   if (answer === null) {
     return redirectOrNotFound(routes.collection(slug));
@@ -90,7 +92,7 @@ export default async function CollectionPage({
         nonce={nonce}
       />
       <ListPage
-        adSlot={<AdSlot placement="category_infeed" />}
+        adSlot={<AdSlot config={adsConfig} placement="category_infeed" pageType="collection" />}
         markerFor={favoriteMarkerFor}
         breadcrumb={breadcrumb}
         title={collection.title}

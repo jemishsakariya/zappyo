@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { PublicBlogCategory, PublicBlogPostListItem } from '@zappyo/validation';
 import { Breadcrumb, Button, Chip, EmptyState, Pagination, type BreadcrumbItem } from '@zappyo/ui';
@@ -20,11 +20,13 @@ export type BlogListPageProps = {
   currentCategory: string | null;
   posts: readonly PublicBlogPostListItem[];
   pagination: { currentPage: number; totalPages: number; hrefForPage: (page: number) => string };
+  /** The `blog_list_infeed` slot, drawn under the post cards when there are posts. */
+  adSlot?: ReactNode;
 };
 
 /**
  * `/blog` and `/blog/category/{slug}` (P4-FE-09): the breadcrumb, the banner, the category links, the post
- * cards (newest first) or the empty state, and the page links. A page past the last is a 404.
+ * cards (newest first) or the empty state, the ad slot under the cards, and the page links. A page past the last is a 404.
  */
 export function BlogListPage({
   breadcrumb,
@@ -34,6 +36,7 @@ export function BlogListPage({
   currentCategory,
   posts,
   pagination,
+  adSlot = null,
 }: BlogListPageProps): JSX.Element {
   if (isBeyondLastPage(pagination.currentPage, pagination.totalPages)) {
     notFound();
@@ -76,6 +79,7 @@ export function BlogListPage({
       ) : (
         <PostGrid posts={posts} priorityFirst />
       )}
+      {posts.length === 0 ? null : adSlot}
       <Pagination
         currentPage={pagination.currentPage}
         totalPages={pagination.totalPages}

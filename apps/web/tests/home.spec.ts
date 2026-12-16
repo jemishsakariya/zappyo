@@ -167,24 +167,13 @@ test.describe('the homepage', () => {
     await expect(page.getByText('Continue playing')).toHaveCount(0);
   });
 
-  test('draws the ad slot where admins put it, between "Trending now" and "New this week" (P3-FE-14)', async ({
+  test('draws nothing for the ad section while its placement is off: no label, no space (P5-FE-04)', async ({
     page,
   }) => {
+    // The base seed keeps every placement off; tests/site-wide/ads.spec.ts turns them on.
     await openHome(page);
-    const slot = page.locator('[data-ad-placement="home_leaderboard"]');
-    await expect(slot).toBeVisible();
-    await expect(slot.getByText('Advertisement')).toBeVisible();
-    const order = await page
-      .locator('main h2, main [data-ad-placement]')
-      .evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute('data-ad-placement') ?? element.textContent),
-      );
-    const at = order.indexOf('home_leaderboard');
-    expect(order.slice(at - 1, at + 2)).toEqual([
-      'Trending now',
-      'home_leaderboard',
-      'New this week',
-    ]);
+    await expect(page.locator('[data-ad-placement]')).toHaveCount(0);
+    await expect(page.getByText('Advertisement', { exact: true })).toHaveCount(0);
   });
 
   test('"Continue playing" shows the games this device played, newest first (P3-FE-11)', async ({

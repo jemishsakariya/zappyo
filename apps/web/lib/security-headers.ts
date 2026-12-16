@@ -2,6 +2,14 @@
  * The website's security headers (kyp/frontend/security.md section 3). Kept free of server-only imports so
  * `next.config.ts` and `proxy.ts` can both use it. The policy is built here and only here.
  */
+import type { ProviderCspSources } from '@zappyo/ad-providers';
+
+const NO_AD_SOURCES: ProviderCspSources = {
+  scriptSources: [],
+  frameSources: [],
+  imageSources: [],
+  connectSources: [],
+};
 
 /**
  * Report-only until the site is ready to enforce it (kyp/frontend/security.md: it must enforce before
@@ -29,6 +37,11 @@ export type ContentSecurityPolicyOptions = {
   readonly imageSources: readonly string[];
   /** Origins that may be framed: the game domain and allowed external game hosts. Empty means none. */
   readonly frameSources: readonly string[];
+  /**
+   * The hosts of the enabled ad providers and consent tool (`adCspSources`, P5-FE-13): added to the
+   * scripts, frames, images and connections they need. None while no such provider is on.
+   */
+  readonly adSources?: ProviderCspSources;
   /** A report-only policy leaves out `upgrade-insecure-requests`, which browsers ignore there. */
   readonly reportOnly: boolean;
 };
@@ -38,30 +51,32 @@ export type ContentSecurityPolicyOptions = {
  *
  * - Scripts: our own files and inline scripts carrying the nonce. Never `'unsafe-inline'`; `'unsafe-eval'`
  *   only in development. No `'strict-dynamic'`, so a script can never load from a host this list does not
- *   name (provider hosts are added by their adapters in Phase 5).
+ *   name: the hosts of an ad provider are added only while the admins have it switched on (`adSources`).
  * - Styles: `<style>` and `<link>` need our origin or the nonce. `style` *attributes* are allowed because
  *   React renders component props such as a category hue as `style="…"`, and an attribute cannot carry a
  *   nonce; a style attribute cannot run code.
  */
 export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions): string {
   const nonce = `'nonce-${options.nonce}'`;
-  const scriptSources = ["'self'", nonce];
+  const ads = options.adSources ?? NO_AD_SOURCES;
+  const scriptSources = ["'self'", nonce, ...ads.scriptSources];
   // A nonce in the list makes browsers ignore 'unsafe-inline', so development drops it for styles.
   let styleSources = ["'self'", nonce];
   if (options.development) {
     scriptSources.push("'unsafe-eval'");
     styleSources = ["'self'", "'unsafe-inline'"];
   }
-  const frameSources = options.frameSources.length > 0 ? options.frameSources : ["'none'"];
+  const framed = [...options.frameSources, ...ads.frameSources];
+  const frameSources = framed.length > 0 ? framed : ["'none'"];
 
   const directives: readonly (readonly string[])[] = [
     ['default-src', "'self'"],
     ['script-src', ...scriptSources],
     ['style-src', ...styleSources],
     ['style-src-attr', "'unsafe-inline'"],
-    ['img-src', "'self'", 'data:', ...options.imageSources],
+    ['img-src', "'self'", 'data:', ...options.imageSources, ...ads.imageSources],
     ['font-src', "'self'"],
-    ['connect-src', "'self'"],
+    ['connect-src', "'self'", ...ads.connectSources],
     ['frame-src', ...frameSources],
     ['frame-ancestors', "'none'"],
     ['base-uri', "'self'"],

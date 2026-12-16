@@ -14,6 +14,8 @@ type SiteShellProps = {
   readonly brand: SiteBrand;
   readonly navigation: SiteNavigation;
   readonly registrationEnabled: boolean;
+  /** Drawn at the end of the footer ("Cookie settings" while a consent tool is chosen). */
+  readonly footerAction?: ReactNode;
   readonly children: ReactNode;
 };
 
@@ -25,6 +27,7 @@ export function SiteShell({
   brand,
   navigation,
   registrationEnabled,
+  footerAction = null,
   children,
 }: SiteShellProps): JSX.Element {
   return (
@@ -52,7 +55,12 @@ export function SiteShell({
               >
                 {children}
               </main>
-              <SiteFooter brand={brand} sections={navigation.footer} social={navigation.social} />
+              <SiteFooter
+                brand={brand}
+                sections={navigation.footer}
+                social={navigation.social}
+                action={footerAction}
+              />
             </div>
           </div>
         </div>

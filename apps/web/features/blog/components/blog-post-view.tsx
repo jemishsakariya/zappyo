@@ -24,6 +24,8 @@ export type BlogPostViewProps = {
   breadcrumb: readonly BreadcrumbItem[];
   /** Drawn above the breadcrumb: the preview banner. */
   notice?: ReactNode;
+  /** The `blog_post_bottom` slot, drawn under the post's text; the admin's preview has none. */
+  adSlot?: ReactNode;
 };
 
 /**
@@ -31,7 +33,12 @@ export type BlogPostViewProps = {
  * "On this page" beside the text on wide screens (above it on narrow ones), the text, its tags, the author
  * box and up to three related posts. The public route and the admin's preview draw the same view.
  */
-export function BlogPostView({ post, breadcrumb, notice }: BlogPostViewProps): JSX.Element {
+export function BlogPostView({
+  post,
+  breadcrumb,
+  notice,
+  adSlot = null,
+}: BlogPostViewProps): JSX.Element {
   return (
     <article className="flex flex-col gap-6 pb-6">
       {notice}
@@ -77,6 +84,7 @@ export function BlogPostView({ post, breadcrumb, notice }: BlogPostViewProps): J
               ))}
             </ul>
           )}
+          {adSlot}
           <AuthorBox author={post.author} />
         </div>
       </div>

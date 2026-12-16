@@ -122,8 +122,8 @@ export default defineConfig({
     {
       command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
       url: `http://localhost:${PORT}/internal/health`,
-      // The component gallery and the ad placeholders show only when these are on (never in production).
-      env: { WEB_ENABLE_GALLERY: 'true', WEB_SHOW_AD_PLACEHOLDERS: 'true', WEB_ORIGIN },
+      // The component gallery shows only when this is on (never in production).
+      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

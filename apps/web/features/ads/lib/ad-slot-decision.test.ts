@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PublicAdCampaign, PublicAdPlacement, PublicAdsConfig } from '@zappyo/validation';
 
-import { decideAdSlot, type AdSlotDecisionInput } from './ad-slot-decision';
+import { decideAdSlot, needsConsent, type AdSlotDecisionInput } from './ad-slot-decision';
 
 const NOW = new Date('2026-12-16T12:00:00.000Z');
 
@@ -155,6 +155,39 @@ describe('decideAdSlot', () => {
     it('an AdSense placement without a unit renders nothing', () => {
       const noUnit = { ...BELOW_PLAYER, unitId: null };
       expect(decide({}, { placements: [noUnit] })).toEqual({ render: false, reason: 'no-unit' });
+    });
+  });
+
+  describe('consent', () => {
+    const NO_TOOL: Partial<PublicAdsConfig> = {
+      consent: {
+        requireConsent: true,
+        tool: 'NONE',
+        toolId: null,
+        withoutConsent: 'NON_PERSONALISED',
+      },
+    };
+
+    it('draws no AdSense slot while consent is required and no consent tool is chosen', () => {
+      expect(decide({}, NO_TOOL)).toEqual({ render: false, reason: 'no-consent-tool' });
+    });
+
+    it('draws the AdSense slot when consent is not required, even without a tool', () => {
+      const notRequired = {
+        consent: { ...CONFIG.consent, requireConsent: false, tool: 'NONE' as const },
+      };
+      expect(decide({}, notRequired)).toMatchObject({ render: true });
+    });
+
+    it('draws house promotions and test ads without a tool: they track nothing', () => {
+      const home = { pageType: 'home' as const, game: null, placementKey: 'home_leaderboard' };
+      expect(decide(home, NO_TOOL)).toMatchObject({ render: true, provider: 'internal_promo' });
+      expect(decide({}, { ...NO_TOOL, testMode: true })).toMatchObject({
+        render: true,
+        provider: 'test',
+      });
+      expect(needsConsent('adsense_display')).toBe(true);
+      expect(needsConsent('test')).toBe(false);
     });
   });
 

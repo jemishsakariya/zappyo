@@ -1,21 +1,37 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { GamePlayerHandle, PlayableGame } from '@zappyo/game-adapters';
+import type { GamePlayerHandle, InGameAdRequest, PlayableGame } from '@zappyo/game-adapters';
+
+import { AdServicesProvider } from '@/features/ads';
+import { testModeAdsConfig } from '@/test/fixtures/ads-config';
 
 import { PlayerFrame } from './player-frame';
 
 const player = vi.hoisted(() => {
   const receivedOptions: unknown[] = [];
-  return { restart: vi.fn(), toggle: vi.fn(), receivedOptions };
+  const hosts: unknown[] = [];
+  const state: { adBreak: InGameAdRequest | null } = { adBreak: null };
+  return { restart: vi.fn(), toggle: vi.fn(), receivedOptions, hosts, state };
 });
 
+/** The handle the mocked player gives: only what `PlayerFrame` reads. */
+type MockHandle = Partial<Omit<GamePlayerHandle, 'view'>> & {
+  view: Pick<GamePlayerHandle['view'], 'adBreak'>;
+};
+
 vi.mock('@zappyo/game-adapters', () => ({
-  useGamePlayer: (options: unknown): Partial<GamePlayerHandle> => {
+  createAdBreakHost: (options: unknown) => {
+    player.hosts.push(options);
+    return { decide: vi.fn(), run: vi.fn() };
+  },
+  useGamePlayer: (options: unknown): MockHandle => {
     player.receivedOptions.push(options);
     return {
+      view: { adBreak: player.state.adBreak },
       canRestart: true,
       canFullscreen: true,
       restart: player.restart,
@@ -28,10 +44,15 @@ vi.mock('@zappyo/game-adapters', () => ({
       },
     };
   },
-  GamePlayerStage: () => <div data-testid="stage" />,
+  GamePlayerStage: ({ overlay }: { overlay?: ReactNode }) => (
+    <div data-testid="stage">{overlay}</div>
+  ),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  player.state.adBreak = null;
+});
 
 const GAME: PlayableGame = {
   title: 'Car Racing',
@@ -79,5 +100,40 @@ describe('PlayerFrame', () => {
     const onReady = vi.fn();
     render(<PlayerFrame game={GAME} hosting={HOSTING} onReady={onReady} />);
     expect(player.receivedOptions.at(-1)).toEqual({ game: GAME, hosting: HOSTING, onReady });
+  });
+
+  it('gives the player an ad break host for the game page’s ads, and none without', () => {
+    const ads = {
+      config: testModeAdsConfig([]),
+      game: {
+        slug: 'car-racing',
+        capabilities: [],
+        isAdsEnabled: true,
+        ageClassification: 'ALL_AGES' as const,
+      },
+    };
+    render(<PlayerFrame game={GAME} hosting={HOSTING} ads={ads} />);
+    expect(player.receivedOptions.at(-1)).toEqual({ game: GAME, hosting: HOSTING });
+    cleanup();
+
+    render(
+      <AdServicesProvider providers={[]} testMode>
+        <PlayerFrame game={GAME} hosting={HOSTING} ads={ads} />
+      </AdServicesProvider>,
+    );
+    expect(player.receivedOptions.at(-1)).toHaveProperty('adBreaks');
+    expect(player.hosts.at(-1)).toMatchObject({ config: ads.config, game: ads.game });
+  });
+
+  it('draws the labelled ad break overlay on the stage only while a break runs', () => {
+    render(<PlayerFrame game={GAME} hosting={HOSTING} />);
+    expect(screen.queryByRole('region', { name: 'Advertisement' })).toBeNull();
+    cleanup();
+
+    player.state.adBreak = { format: 'INTERSTITIAL', moment: 'pre-game' };
+    render(<PlayerFrame game={GAME} hosting={HOSTING} />);
+    const overlay = screen.getByRole('region', { name: 'Advertisement' });
+    expect(screen.getByTestId('stage').contains(overlay)).toBe(true);
+    expect(overlay.contains(screen.getByTestId('ad-break-box'))).toBe(true);
   });
 });

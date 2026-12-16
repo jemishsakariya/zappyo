@@ -19,6 +19,7 @@ import {
   staticRouteSeo,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 
@@ -69,10 +70,11 @@ export async function FixedListPage({
 }: FixedListPageProps): Promise<JSX.Element> {
   const definition = FIXED_LISTS[list];
   const query = parseListQuery(searchParams);
-  const [games, seo, { origin, nonce }] = await Promise.all([
+  const [games, seo, { origin, nonce }, adsConfig] = await Promise.all([
     listGames({ sort: definition.sort ?? query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
     staticRouteSeo(SEO_ROUTE_KEY[list]),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   const hasSortSwitch = definition.sort === null;
   const breadcrumb = [{ label: 'Home', href: routes.home() }, { label: definition.title }];
@@ -92,7 +94,7 @@ export async function FixedListPage({
         nonce={nonce}
       />
       <ListPage
-        adSlot={<AdSlot placement="category_infeed" />}
+        adSlot={<AdSlot config={adsConfig} placement="category_infeed" pageType="games_list" />}
         breadcrumb={breadcrumb}
         title={definition.title}
         description={definition.description}

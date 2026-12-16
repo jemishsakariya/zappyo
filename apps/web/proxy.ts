@@ -7,11 +7,13 @@
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { adCspSources } from '@zappyo/ad-providers';
+
 import { getConfig } from '@/lib/config';
 import {
-  createTrustedDomainsSource,
+  createCspSettingsSource,
   externalFrameSources,
-  type TrustedDomainsSource,
+  type CspSettingsSource,
 } from '@/lib/external-frame-sources';
 import {
   createMaintenanceSource,
@@ -28,20 +30,20 @@ import {
 } from '@/lib/security-headers';
 import type { SettingsSource } from '@/lib/settings-source';
 import { fetchMaintenance } from '@/services/maintenance.service';
-import { fetchTrustedDomains } from '@/services/trusted-domains.service';
+import { fetchCspSettings } from '@/services/trusted-domains.service';
 
 /**
- * The trusted external domains, cached for the whole process (one read of the API per period). Made on
- * the first request, so the configuration is read at run time, not while the app is built.
+ * The trusted external domains and the ad sources, cached for the whole process (one read of the API per
+ * period). Made on the first request, so the configuration is read at run time, not while the app is built.
  */
-let trustedDomains: TrustedDomainsSource | undefined;
+let cspSettings: CspSettingsSource | undefined;
 
-function trustedDomainsSource(): TrustedDomainsSource {
-  trustedDomains ??= createTrustedDomainsSource({
-    load: () => fetchTrustedDomains(getConfig().apiInternalUrl),
+function cspSettingsSource(): CspSettingsSource {
+  cspSettings ??= createCspSettingsSource({
+    load: () => fetchCspSettings(getConfig().apiInternalUrl),
     maxAgeMs: getConfig().trustedDomainsMaxAgeMs,
   });
-  return trustedDomains;
+  return cspSettings;
 }
 
 /** The maintenance switch, cached for the whole process for at most 30 seconds (decision 0025 point 5). */
@@ -57,11 +59,11 @@ function maintenanceSource(): SettingsSource<MaintenanceState> {
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const webConfig = getConfig();
   const nonce = createNonce();
-  const [trustedDomainList, maintenanceState] = await Promise.all([
-    trustedDomainsSource().current(),
+  const [{ trustedDomains, adSources }, maintenanceState] = await Promise.all([
+    cspSettingsSource().current(),
     maintenanceSource().current(),
   ]);
-  const externalSources = externalFrameSources(trustedDomainList);
+  const externalSources = externalFrameSources(trustedDomains);
   const policy = buildContentSecurityPolicy({
     nonce,
     development: webConfig.environment === 'development',
@@ -69,6 +71,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     // Game frames only: their own hosts under the game domain (kyp/frontend/game-player.md section 1) and
     // the trusted external sites (section 4, external-iframe).
     frameSources: [webConfig.gameFrameSource, ...externalSources],
+    // The hosts of the ad providers and consent tool the admins switched on, and no other (P5-FE-13).
+    adSources: adCspSources(adSources),
     reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
   });
 

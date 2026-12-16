@@ -31,6 +31,7 @@ import {
   siteTitle,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { getCategory } from '@/services/categories.service';
 import { listGames } from '@/services/games.service';
@@ -81,10 +82,11 @@ export default async function CategoryPage({
     return redirectOrNotFound(routes.category(slug));
   }
   const query = parseListQuery(await searchParams);
-  const [games, tags, { origin, nonce }] = await Promise.all([
+  const [games, tags, { origin, nonce }, adsConfig] = await Promise.all([
     listGames({ category: slug, sort: query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
     listTags({ category: slug, pageSize: CATEGORY_TAG_PILLS }),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   const breadcrumb = categoryBreadcrumb(category);
   const pageUrl = canonicalUrl(
@@ -106,7 +108,7 @@ export default async function CategoryPage({
         nonce={nonce}
       />
       <ListPage
-        adSlot={<AdSlot placement="category_infeed" />}
+        adSlot={<AdSlot config={adsConfig} placement="category_infeed" pageType="category" />}
         markerFor={favoriteMarkerFor}
         breadcrumb={breadcrumb}
         title={categoryTitle(category.name)}

@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { HomepageSections } from '@/features/home';
 import { staticRouteMetadata } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { getHomepage } from '@/services/homepage.service';
 import { getPublicSettings } from '@/services/settings.service';
@@ -21,14 +22,18 @@ export function generateMetadata(): Promise<Metadata> {
  * tagline, for screen readers and search engines; the prototype shows no visible title above the hero.
  */
 export default async function HomePage(): Promise<JSX.Element> {
-  const [settings, sections] = await Promise.all([getPublicSettings(), getHomepage()]);
+  const [settings, sections, adsConfig] = await Promise.all([
+    getPublicSettings(),
+    getHomepage(),
+    loadAdsConfig(),
+  ]);
 
   return (
     <>
       <h1 className="sr-only">
         {settings.siteName}: {settings.tagline}
       </h1>
-      <HomepageSections sections={sections} />
+      <HomepageSections sections={sections} adsConfig={adsConfig} />
     </>
   );
 }

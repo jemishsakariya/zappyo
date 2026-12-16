@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MaintenanceState } from '@/lib/maintenance';
 import { fetchMaintenance } from '@/services/maintenance.service';
-import { fetchTrustedDomains } from '@/services/trusted-domains.service';
+import { NO_CSP_SETTINGS } from '@/lib/external-frame-sources';
+import { fetchCspSettings } from '@/services/trusted-domains.service';
 
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({
@@ -16,7 +17,7 @@ vi.mock('@/lib/config', () => ({
   }),
 }));
 vi.mock('@/services/maintenance.service', () => ({ fetchMaintenance: vi.fn() }));
-vi.mock('@/services/trusted-domains.service', () => ({ fetchTrustedDomains: vi.fn() }));
+vi.mock('@/services/trusted-domains.service', () => ({ fetchCspSettings: vi.fn() }));
 
 const OFF: MaintenanceState = {
   isEnabled: false,
@@ -33,7 +34,7 @@ async function runProxy(path: string): Promise<Response> {
 }
 
 beforeEach(() => {
-  vi.mocked(fetchTrustedDomains).mockResolvedValue([]);
+  vi.mocked(fetchCspSettings).mockResolvedValue(NO_CSP_SETTINGS);
   vi.mocked(fetchMaintenance).mockResolvedValue(OFF);
 });
 
@@ -79,5 +80,27 @@ describe('the proxy in maintenance mode', () => {
   it('keeps the site open when the switch cannot be read', async () => {
     vi.mocked(fetchMaintenance).mockRejectedValue(new Error('API down'));
     expect((await runProxy('/')).status).toBe(200);
+  });
+});
+
+describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
+  function policyOf(response: Response): string {
+    return response.headers.get('content-security-policy-report-only') ?? '';
+  }
+
+  it('allows no ad host while no outside provider is switched on', async () => {
+    const policy = policyOf(await runProxy('/'));
+    expect(policy).not.toContain('googlesyndication');
+    expect(policy).toContain('frame-src https://*.play.zappyo.test;');
+  });
+
+  it('allows the AdSense hosts once the settings list AdSense', async () => {
+    vi.mocked(fetchCspSettings).mockResolvedValue({
+      trustedDomains: [],
+      adSources: { providers: ['adsense_display'], consentTool: 'STUB' },
+    });
+    const policy = policyOf(await runProxy('/'));
+    expect(policy).toMatch(/script-src [^;]*https:\/\/pagead2\.googlesyndication\.com/);
+    expect(policy).toMatch(/frame-src [^;]*https:\/\/googleads\.g\.doubleclick\.net/);
   });
 });

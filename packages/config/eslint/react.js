@@ -11,7 +11,7 @@ import { zappyoPlugin } from './design-tokens-rule.js';
 /**
  * The only files that may render HTML from a string (kyp/frontend/security.md section 4,
  * kyp/adminpanel/security.md section 7): the website's and the admin panel's rich-text viewers, which clean
- * it first, JSON-LD, and the fixed before-paint scripts.
+ * it first, JSON-LD, and the fixed scripts of `<head>` (before paint, and Consent Mode's defaults).
  */
 export const INNER_HTML_FILES = [
   '**/rich-text.tsx',
@@ -19,6 +19,7 @@ export const INNER_HTML_FILES = [
   '**/json-ld.tsx',
   '**/theme-script.tsx',
   '**/sidebar-script.tsx',
+  '**/consent-mode-script.tsx',
 ];
 
 /** `no-restricted-syntax` entries for React code. */
@@ -26,7 +27,7 @@ export const REACT_RESTRICTED_SYNTAX = [
   {
     selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
     message:
-      'Only RichText, JSON-LD and the theme and sidebar scripts may render HTML from a string (frontend/security.md section 4).',
+      'Only RichText, JSON-LD and the theme, sidebar and Consent Mode scripts may render HTML from a string (frontend/security.md section 4).',
   },
 ];
 

@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { SiteBrand } from '../lib/load-brand';
 import type { NavigationLink, NavigationSection } from '../lib/navigation';
@@ -10,6 +10,8 @@ type SiteFooterProps = {
   readonly sections: readonly NavigationSection[];
   /** The social profiles, under the tagline; none draws nothing. */
   readonly social: readonly NavigationLink[];
+  /** A fixed control after the admin's menus, such as "Cookie settings"; none draws nothing. */
+  readonly action?: ReactNode;
 };
 
 /** On touch screens each footer link is a 44px row (P3-FE-17). */
@@ -20,7 +22,12 @@ const FOOTER_LINK_CLASS =
  * The footer: the logo, the tagline and the social links, then one column per footer menu
  * (ui-ux-design-system.md 7.1). The menus come from the admin panel, in its order.
  */
-export function SiteFooter({ brand, sections, social }: SiteFooterProps): JSX.Element {
+export function SiteFooter({
+  brand,
+  sections,
+  social,
+  action = null,
+}: SiteFooterProps): JSX.Element {
   return (
     <footer className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-7 border-t border-line pt-9 pb-10">
       <div className="flex flex-col items-start gap-2.5">
@@ -54,6 +61,7 @@ export function SiteFooter({ brand, sections, social }: SiteFooterProps): JSX.El
           </ul>
         </section>
       ))}
+      {action === null ? null : <div className="flex flex-col items-start gap-2">{action}</div>}
     </footer>
   );
 }

@@ -1,4 +1,4 @@
-import type { PublicHomepageSection } from '@zappyo/validation';
+import type { PublicAdsConfig, PublicHomepageSection } from '@zappyo/validation';
 import { Button, Chip } from '@zappyo/ui';
 import Link from 'next/link';
 import type { JSX } from 'react';
@@ -203,7 +203,12 @@ function DeveloperBlock({ developer }: { developer: Section<'DEVELOPER_CTA'> }):
 }
 
 /** One section, drawn by the component of its type. */
-function HomepageSection({ section }: { section: PublicHomepageSection }): JSX.Element | null {
+type SectionProps = {
+  section: PublicHomepageSection;
+  adsConfig: PublicAdsConfig;
+};
+
+function HomepageSection({ section, adsConfig }: SectionProps): JSX.Element | null {
   switch (section.type) {
     case 'FEATURED':
       return <FeaturedSection section={section} />;
@@ -255,11 +260,17 @@ function HomepageSection({ section }: { section: PublicHomepageSection }): JSX.E
         />
       );
     case 'AD_SLOT':
-      return <AdSlot placement={section.placementKey} />;
+      return <AdSlot config={adsConfig} placement={section.placementKey} pageType="home" />;
   }
 }
 
-function Block({ block }: { block: HomepageBlock }): JSX.Element | null {
+function Block({
+  block,
+  adsConfig,
+}: {
+  block: HomepageBlock;
+  adsConfig: PublicAdsConfig;
+}): JSX.Element | null {
   if (block.kind === 'intro') {
     return (
       <ContentPanel>
@@ -268,22 +279,28 @@ function Block({ block }: { block: HomepageBlock }): JSX.Element | null {
       </ContentPanel>
     );
   }
-  return <HomepageSection section={block.section} />;
+  return <HomepageSection section={block.section} adsConfig={adsConfig} />;
 }
 
 export type HomepageSectionsProps = {
   sections: readonly PublicHomepageSection[];
+  /** The site's ad configuration: an `AD_SLOT` section is drawn only when its placement is on. */
+  adsConfig: PublicAdsConfig;
 };
 
 /**
  * The homepage's sections in the order, with the titles, the admins set (P3-FE-04). The API leaves out
  * hidden sections and those with nothing to show; this draws each one with the component of its type.
  */
-export function HomepageSections({ sections }: HomepageSectionsProps): JSX.Element {
+export function HomepageSections({ sections, adsConfig }: HomepageSectionsProps): JSX.Element {
   return (
     <div className="flex flex-col gap-10">
       {toHomepageBlocks(sections).map((block) => (
-        <Block key={block.kind === 'intro' ? block.intro.key : block.section.key} block={block} />
+        <Block
+          key={block.kind === 'intro' ? block.intro.key : block.section.key}
+          block={block}
+          adsConfig={adsConfig}
+        />
       ))}
     </div>
   );

@@ -38,7 +38,7 @@ export async function readSiteName(): Promise<string> {
 }
 
 /** Drops the API's own cached copy of the public settings, as an admin save does. */
-async function dropCachedPublicSettings(): Promise<void> {
+export async function dropCachedPublicSettings(): Promise<void> {
   const redis = new Redis(requiredEnv('REDIS_URL'), { lazyConnect: true, maxRetriesPerRequest: 1 });
   await redis.connect();
   try {

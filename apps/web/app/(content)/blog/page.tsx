@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
+import { AdSlot } from '@/features/ads';
 import { BlogListPage } from '@/features/blog';
 import { parsePage, type SearchParams } from '@/features/catalog';
 import {
@@ -11,6 +12,7 @@ import {
   staticRouteSeo,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { listBlogCategories, listBlogPosts } from '@/services/blog.service';
 
@@ -36,11 +38,12 @@ export async function generateMetadata({ searchParams }: BlogPageProps): Promise
 /** `/blog` (P4-FE-09): published posts, newest first, twelve to a page, with the category links. */
 export default async function BlogPage({ searchParams }: BlogPageProps): Promise<JSX.Element> {
   const page = parsePage((await searchParams).page);
-  const [posts, categories, seo, { origin, nonce }] = await Promise.all([
+  const [posts, categories, seo, { origin, nonce }, adsConfig] = await Promise.all([
     listBlogPosts({ page }),
     listBlogCategories(),
     staticRouteSeo('blog'),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   const breadcrumb = [{ label: 'Home', href: routes.home() }, { label: BLOG_TITLE }];
   return (
@@ -63,6 +66,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps): Promise
           totalPages: posts.meta.totalPages,
           hrefForPage: (target) => routes.blog({ page: target }),
         }}
+        adSlot={<AdSlot config={adsConfig} placement="blog_list_infeed" pageType="blog_list" />}
       />
     </>
   );

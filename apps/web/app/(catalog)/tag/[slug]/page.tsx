@@ -20,6 +20,7 @@ import {
   siteTitle,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { listGames } from '@/services/games.service';
 import { getTag } from '@/services/tags.service';
@@ -65,9 +66,10 @@ export default async function TagPage({
     return redirectOrNotFound(routes.tag(slug));
   }
   const query = parseListQuery(await searchParams);
-  const [games, { origin, nonce }] = await Promise.all([
+  const [games, { origin, nonce }, adsConfig] = await Promise.all([
     listGames({ tag: slug, sort: query.sort, page: query.page, pageSize: LIST_PAGE_SIZE }),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   const home = { label: 'Home', href: routes.home() };
 
@@ -87,7 +89,7 @@ export default async function TagPage({
         nonce={nonce}
       />
       <ListPage
-        adSlot={<AdSlot placement="category_infeed" />}
+        adSlot={<AdSlot config={adsConfig} placement="category_infeed" pageType="tag" />}
         markerFor={favoriteMarkerFor}
         breadcrumb={[home, { label: `# ${tag.name}` }]}
         title={tagTitle(tag.name)}

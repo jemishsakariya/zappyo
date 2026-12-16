@@ -26,6 +26,7 @@ import {
   structuredDataContext,
   videoGameJsonLd,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { getConfig } from '@/lib/config';
 import { logServerWarning } from '@/lib/server-log';
 import { routes } from '@/lib/routes';
@@ -74,12 +75,13 @@ export async function generateMetadata({ params }: GamePageProps): Promise<Metad
 /**
  * The game page (P3-FE-12, prototype-reference.md section 4): the breadcrumb; the player and everything
  * about the game on the left; "More like this" on the right; "Popular right now" below both. The two
- * columns wrap to one when there is no room. The ad slots come with P3-FE-14. Drafts, hidden games and
+ * columns wrap to one when there is no room. The two ad slots and the player's ad breaks follow the game's
+ * own ads switch and age rule (P5-FE-04, P5-FE-06). Drafts, hidden games and
  * unknown slugs answer 404.
  */
 export default async function GamePage({ params }: GamePageProps): Promise<JSX.Element> {
   const { slug } = await params;
-  const [game, related, popular, { origin, nonce }] = await Promise.all([
+  const [game, related, popular, { origin, nonce }, adsConfig] = await Promise.all([
     getGame(slug),
     orNone(listRelatedGames(slug, RELATED_GAMES), [], 'related games'),
     orNone(
@@ -88,11 +90,13 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
       'popular games',
     ),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   if (game === null) {
     return redirectOrNotFound(routes.game(slug));
   }
   const config = getConfig();
+  const adGame = { isAdsEnabled: game.isAdsEnabled, ageClassification: game.ageClassification };
   const breadcrumb: BreadcrumbItem[] = [
     { label: 'Home', href: routes.home() },
     ...(game.primaryCategory === null
@@ -128,12 +132,16 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
             }}
             developer={game.developerName}
             actions={<GameActions slug={game.slug} title={game.title} />}
+            ads={{
+              config: adsConfig,
+              game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
+            }}
           />
-          <AdSlot placement="game_below_player" />
+          <AdSlot config={adsConfig} placement="game_below_player" pageType="game" game={adGame} />
           <GameInfoPanel game={game} now={new Date()} />
         </div>
         <aside aria-label="More games" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          <AdSlot placement="game_sidebar" />
+          <AdSlot config={adsConfig} placement="game_sidebar" pageType="game" game={adGame} />
           <RelatedPanel games={related} />
         </aside>
       </div>

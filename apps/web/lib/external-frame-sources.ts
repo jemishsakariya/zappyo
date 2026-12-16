@@ -1,13 +1,15 @@
 /**
- * The trusted external domains (kyp/backend/game-pipeline.md section 12) as CSP `frame-src` sources, so
- * the website can frame external games and nothing else from outside the game domain
- * (kyp/frontend/security.md section 3).
+ * The parts of the API's public settings the Content Security Policy is built from
+ * (kyp/frontend/security.md section 3): the trusted external domains (kyp/backend/game-pipeline.md
+ * section 12) as `frame-src` sources, so the website can frame external games and nothing else from outside
+ * the game domain, and the enabled ad providers and consent tool (`adSources`, P5-FE-13), whose hosts come
+ * from `adCspSources` in `@zappyo/ad-providers`.
  *
- * `proxy.ts` runs for every page, so it never calls the API on its own: it reads the list through a cache
- * (`settings-source.ts`) that asks the API's public settings (`fetchTrustedDomains`) at most once per
+ * `proxy.ts` runs for every page, so it never calls the API on its own: it reads them through a cache
+ * (`settings-source.ts`) that asks the API's public settings (`fetchCspSettings`) at most once per
  * `maxAgeMs`. Kept free of server-only imports, like `security-headers.ts`.
  */
-import { TrustedDomainSchema } from '@zappyo/validation';
+import { TrustedDomainSchema, type PublicSettings } from '@zappyo/validation';
 
 import { createSettingsSource, type SettingsSource } from './settings-source';
 
@@ -27,26 +29,37 @@ export function externalFrameSources(domains: readonly string[]): string[] {
     .flatMap((domain) => [`https://${domain}`, `https://*.${domain}`]);
 }
 
-/** The trusted domains, from memory while they are fresh. */
-export type TrustedDomainsSource = SettingsSource<readonly string[]>;
+/** What the policy reads from the public settings. */
+export type CspSettings = {
+  readonly trustedDomains: readonly string[];
+  readonly adSources: PublicSettings['adSources'];
+};
 
-export interface TrustedDomainsSourceOptions {
-  readonly load: () => Promise<readonly string[]>;
+/** Before the API has answered: no external site and no ad provider host. */
+export const NO_CSP_SETTINGS: CspSettings = {
+  trustedDomains: [],
+  adSources: { providers: [], consentTool: 'NONE' },
+};
+
+/** The policy's settings, from memory while they are fresh. */
+export type CspSettingsSource = SettingsSource<CspSettings>;
+
+export interface CspSettingsSourceOptions {
+  readonly load: () => Promise<CspSettings>;
   readonly maxAgeMs?: number;
   readonly now?: () => number;
 }
 
 /**
- * Caches the list for `maxAgeMs` (`createSettingsSource`). While the API has never answered, the list is
- * empty: no external site is framed, and the browser reports a blocked external frame as a CSP violation.
+ * Caches the settings for `maxAgeMs` (`createSettingsSource`). While the API has never answered, they are
+ * empty: no external site is framed and no ad provider host is allowed, and the browser reports either as
+ * a CSP violation.
  */
-export function createTrustedDomainsSource(
-  options: TrustedDomainsSourceOptions,
-): TrustedDomainsSource {
-  return createSettingsSource<readonly string[]>({
+export function createCspSettingsSource(options: CspSettingsSourceOptions): CspSettingsSource {
+  return createSettingsSource<CspSettings>({
     load: options.load,
     maxAgeMs: options.maxAgeMs ?? TRUSTED_DOMAINS_MAX_AGE_MS,
-    initial: [],
+    initial: NO_CSP_SETTINGS,
     ...(options.now === undefined ? {} : { now: options.now }),
   });
 }

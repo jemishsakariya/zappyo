@@ -2,6 +2,8 @@ import type { PublicHomepageSection } from '@zappyo/validation';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { AdServicesProvider } from '@/features/ads';
+import { ADS_OFF_CONFIG, testModeAdsConfig, testPlacement } from '@/test/fixtures/ads-config';
 import { gameSummary } from '@/test/fixtures/game-summary';
 
 import { HomepageSections } from './homepage-sections';
@@ -9,7 +11,6 @@ import { HomepageSections } from './homepage-sections';
 const config = vi.hoisted(() => ({
   webOrigin: 'https://zappyo.test',
   mediaOrigin: 'https://assets.zappyo.test',
-  adPlaceholders: false,
 }));
 
 vi.mock('@/lib/config', () => ({ getConfig: () => config }));
@@ -17,7 +18,7 @@ vi.mock('@/lib/config', () => ({ getConfig: () => config }));
 const GAMES = [gameSummary({ slug: 'a', title: 'A' }), gameSummary({ slug: 'b', title: 'B' })];
 
 function renderOne(section: PublicHomepageSection) {
-  return render(<HomepageSections sections={[section]} />);
+  return render(<HomepageSections sections={[section]} adsConfig={ADS_OFF_CONFIG} />);
 }
 
 describe('HomepageSections', () => {
@@ -73,6 +74,7 @@ describe('HomepageSections', () => {
           },
           { key: 'rec', title: 'Recommended', type: 'RECOMMENDED', games: GAMES },
         ]}
+        adsConfig={ADS_OFF_CONFIG}
       />,
     );
     expect(screen.getByRole('link', { name: /Puzzle/ }).getAttribute('href')).toBe(
@@ -97,7 +99,7 @@ describe('HomepageSections', () => {
     expect(screen.getByRole('heading', { name: 'Winter games' })).toBeDefined();
   });
 
-  it('draws nothing for a visitor without favorites or plays, nor for an ad slot without placeholders', () => {
+  it('draws nothing for a visitor without favorites or plays, nor for an ad slot while ads are off', () => {
     const { container } = render(
       <HomepageSections
         sections={[
@@ -105,17 +107,24 @@ describe('HomepageSections', () => {
           { key: 'f', title: 'Your favorites', type: 'FAVORITES', limit: 10 },
           { key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' },
         ]}
+        adsConfig={ADS_OFF_CONFIG}
       />,
     );
     expect(container.textContent).toBe('');
   });
 
-  it('draws the ad slot of the section’s placement when placeholders are on', () => {
-    config.adPlaceholders = true;
-    renderOne({ key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' });
+  it('draws the ad slot of the section’s placement on the home page when it is on', () => {
+    const { container } = render(
+      <AdServicesProvider providers={[]} testMode>
+        <HomepageSections
+          sections={[{ key: 'ad', title: 'Ad', type: 'AD_SLOT', placementKey: 'home_leaderboard' }]}
+          adsConfig={testModeAdsConfig([testPlacement('home_leaderboard')])}
+        />
+      </AdServicesProvider>,
+    );
     expect(screen.getByText('Advertisement')).toBeDefined();
-    expect(screen.getByText('home_leaderboard · 728×90')).toBeDefined();
-    config.adPlaceholders = false;
+    const slot = container.querySelector('[data-ad-placement="home_leaderboard"]');
+    expect(slot?.getAttribute('data-ad-provider')).toBe('test');
   });
 
   it('cleans the intro text before drawing it', () => {

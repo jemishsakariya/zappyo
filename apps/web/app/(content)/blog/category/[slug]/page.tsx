@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
+import { AdSlot } from '@/features/ads';
 import { blogCategoryBreadcrumb, BlogListPage } from '@/features/blog';
 import { parsePage, type SearchParams } from '@/features/catalog';
 import {
@@ -12,6 +13,7 @@ import {
   siteTitle,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { getBlogCategory, listBlogCategories, listBlogPosts } from '@/services/blog.service';
 
@@ -67,10 +69,11 @@ export default async function BlogCategoryPage({
     return redirectOrNotFound(routes.blogCategory(slug));
   }
   const page = parsePage((await searchParams).page);
-  const [posts, categories, { origin, nonce }] = await Promise.all([
+  const [posts, categories, { origin, nonce }, adsConfig] = await Promise.all([
     listBlogPosts({ category: category.slug, page }),
     listBlogCategories(),
     structuredDataContext(),
+    loadAdsConfig(),
   ]);
   const breadcrumb = blogCategoryBreadcrumb(category);
   const pageUrl = canonicalUrl(origin, routes.blogCategory(category.slug), null, page);
@@ -90,6 +93,7 @@ export default async function BlogCategoryPage({
           totalPages: posts.meta.totalPages,
           hrefForPage: (target) => routes.blogCategory(category.slug, { page: target }),
         }}
+        adSlot={<AdSlot config={adsConfig} placement="blog_list_infeed" pageType="blog_list" />}
       />
     </>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
+import { AdSlot } from '@/features/ads';
 import { BlogPostView, postBreadcrumb } from '@/features/blog';
 import {
   blogPostingJsonLd,
@@ -13,6 +14,7 @@ import {
   siteTitle,
   structuredDataContext,
 } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { getBlogPost } from '@/services/blog.service';
 
@@ -45,7 +47,11 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
  */
 export default async function BlogPostPage({ params }: BlogPostPageProps): Promise<JSX.Element> {
   const { slug } = await params;
-  const [post, { origin, nonce }] = await Promise.all([getBlogPost(slug), structuredDataContext()]);
+  const [post, { origin, nonce }, adsConfig] = await Promise.all([
+    getBlogPost(slug),
+    structuredDataContext(),
+    loadAdsConfig(),
+  ]);
   if (post === null) {
     return redirectOrNotFound(routes.blogPost(slug));
   }
@@ -63,7 +69,11 @@ export default async function BlogPostPage({ params }: BlogPostPageProps): Promi
         ]}
         nonce={nonce}
       />
-      <BlogPostView post={post} breadcrumb={breadcrumb} />
+      <BlogPostView
+        post={post}
+        breadcrumb={breadcrumb}
+        adSlot={<AdSlot config={adsConfig} placement="blog_post_bottom" pageType="blog_post" />}
+      />
     </>
   );
 }

@@ -22,7 +22,6 @@ describe('parseWebConfig', () => {
       apiWebsiteSecret: null,
       allowIndexing: false,
       galleryEnabled: false,
-      adPlaceholders: false,
       trustedDomainsMaxAgeMs: 300_000,
       mediaOrigin: 'https://media.zappyo.games',
       gameDomain: 'play.zappyo.games',
@@ -31,9 +30,6 @@ describe('parseWebConfig', () => {
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
     expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
-    expect(parseWebConfig({ ...VALID, WEB_SHOW_AD_PLACEHOLDERS: 'true' }).adPlaceholders).toBe(
-      true,
-    );
     expect(
       parseWebConfig({ ...VALID, WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '2' }).trustedDomainsMaxAgeMs,
     ).toBe(2_000);

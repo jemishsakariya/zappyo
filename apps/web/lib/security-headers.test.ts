@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { adCspSources } from '@zappyo/ad-providers';
+
 import {
   buildContentSecurityPolicy,
   type ContentSecurityPolicyOptions,
@@ -79,6 +81,27 @@ describe('buildContentSecurityPolicy', () => {
       'https://games.example.com',
     ]);
     expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
+  });
+
+  it('adds the hosts of the switched-on ad providers, and only those (P5-FE-13)', () => {
+    const none = buildContentSecurityPolicy({
+      ...OPTIONS,
+      adSources: adCspSources({ providers: ['internal_promo'], consentTool: 'STUB' }),
+    });
+    expect(none).toBe(buildContentSecurityPolicy(OPTIONS));
+
+    const adsense = directives(
+      buildContentSecurityPolicy({
+        ...OPTIONS,
+        adSources: adCspSources({ providers: ['adsense_display'], consentTool: 'NONE' }),
+      }),
+    );
+    expect(adsense.get('script-src')).toContain('https://pagead2.googlesyndication.com');
+    expect(adsense.get('script-src')).not.toContain("'strict-dynamic'");
+    expect(adsense.get('frame-src')).toContain('https://googleads.g.doubleclick.net');
+    expect(adsense.get('frame-src')).not.toContain("'none'");
+    expect(adsense.get('connect-src')?.[0]).toBe("'self'");
+    expect(adsense.get('img-src')).toContain('https://media.zappyo.games');
   });
 });
 

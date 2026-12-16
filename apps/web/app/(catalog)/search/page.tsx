@@ -8,6 +8,7 @@ import { SearchBox } from '@/features/navigation';
 import { searchResultsCount, SEARCH_HUE } from '@/features/search';
 import { favoriteMarkerFor } from '@/features/favorites';
 import { unindexedPageMetadata } from '@/features/seo';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { routes } from '@/lib/routes';
 import { cleanSearchText, searchGames } from '@/services/search.service';
 
@@ -38,11 +39,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps): Pro
     redirect(routes.home());
   }
   const currentPage = parsePage(params.page);
-  const results = await searchGames(text, currentPage);
+  const [results, adsConfig] = await Promise.all([searchGames(text, currentPage), loadAdsConfig()]);
 
   return (
     <ListPage
-      adSlot={<AdSlot placement="category_infeed" />}
+      adSlot={<AdSlot config={adsConfig} placement="category_infeed" pageType="search" />}
       markerFor={favoriteMarkerFor}
       breadcrumb={[{ label: 'Home', href: routes.home() }, { label: 'Search' }]}
       title={`Results for “${text}”`}

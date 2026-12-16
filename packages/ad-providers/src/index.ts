@@ -1,6 +1,7 @@
 export * from './adsbygoogle.js';
 export * from './campaigns.js';
 export * from './consent.js';
+export * from './csp-sources.js';
 export * from './providers/adsense-display.provider.js';
 export * from './providers/h5-games-ads.provider.js';
 export * from './providers/internal-promo.provider.js';

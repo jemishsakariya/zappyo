@@ -4,6 +4,8 @@ import type { JSX, ReactNode } from 'react';
 
 import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
+import { AdServicesProvider } from '@/features/ads';
+import { ConsentModeScript, ConsentProvider, CookieSettingsButton } from '@/features/consent';
 import { loadBrand, loadSiteNavigation, SidebarScript, SiteShell } from '@/features/navigation';
 import {
   buildSiteMetadata,
@@ -14,6 +16,7 @@ import {
 } from '@/features/seo';
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { accountsOpen } from '@/lib/accounts';
+import { loadAdsConfig } from '@/lib/ads-config';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { requestNonce } from '@/lib/request-nonce';
 
@@ -38,7 +41,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   // Pages render per request and read their API data from the tagged data cache (FE-0012). This also
   // keeps `next build` from calling the API.
   await connection();
-  const [defaultTheme, brand, navigation, registrationEnabled, { siteFacts }, nonce] =
+  const [defaultTheme, brand, navigation, registrationEnabled, { siteFacts }, nonce, adsConfig] =
     await Promise.all([
       loadDefaultTheme(),
       loadBrand(),
@@ -46,6 +49,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       accountsOpen(),
       loadSiteSeo(),
       requestNonce(),
+      loadAdsConfig(),
     ]);
 
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
@@ -58,6 +62,8 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       suppressHydrationWarning
     >
       <head>
+        {/* Consent Mode's defaults (everything denied) come before any other script. */}
+        <ConsentModeScript nonce={nonce} />
         <ThemeScript nonce={nonce} />
         <SidebarScript nonce={nonce} />
       </head>
@@ -65,15 +71,21 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
         <StyleNonce nonce={nonce} />
         <JsonLd nodes={[organizationJsonLd(siteFacts), webSiteJsonLd(siteFacts)]} nonce={nonce} />
         <ToastProvider>
-          {/* The menus come from the admin panel, the sidebar's categories from the catalogue. "Log in"
-              shows only while player accounts are open. */}
-          <SiteShell
-            brand={brand}
-            navigation={navigation}
-            registrationEnabled={registrationEnabled}
-          >
-            {children}
-          </SiteShell>
+          {/* Every ad slot and ad break reads the visitor's consent and uses one provider registry. */}
+          <ConsentProvider settings={adsConfig.consent}>
+            <AdServicesProvider providers={adsConfig.providers} testMode={adsConfig.testMode}>
+              {/* The menus come from the admin panel, the sidebar's categories from the catalogue. "Log
+                  in" shows only while player accounts are open; "Cookie settings" only with a tool. */}
+              <SiteShell
+                brand={brand}
+                navigation={navigation}
+                registrationEnabled={registrationEnabled}
+                footerAction={adsConfig.consent.tool === 'NONE' ? null : <CookieSettingsButton />}
+              >
+                {children}
+              </SiteShell>
+            </AdServicesProvider>
+          </ConsentProvider>
         </ToastProvider>
       </body>
     </html>

@@ -9,6 +9,8 @@
  * - When the state changes after a visitor's action, focus moves to the new screen: into the game when it
  *   plays, to the screen's button, or to the stage. Focus elsewhere on the page is left alone.
  * - In fullscreen, the stage covers the screen and the game keeps its shape, letterboxed.
+ * - The host's `overlay` (the website's ad break, P5-FE-08) is drawn inside the game's box, over the game
+ *   and the state screens, so it shows in fullscreen too.
  */
 import { Button, cn } from '@zappyo/ui';
 import { Minimize2, Play } from 'lucide-react';
@@ -36,6 +38,8 @@ export interface GamePlayerStageProps {
   /** Shown as "Report a problem" on the timeout and error screens when given. */
   readonly onReportProblem?: (() => void) | undefined;
   readonly className?: string | undefined;
+  /** Drawn over the game and the state screens, inside the stage (an ad break); nothing when not given. */
+  readonly overlay?: ReactNode;
 }
 
 const RATIO_PATTERN = /^([1-9][0-9]?):([1-9][0-9]?)$/;
@@ -256,6 +260,7 @@ export function GamePlayerStage({
   player,
   onReportProblem,
   className,
+  overlay = null,
 }: GamePlayerStageProps): JSX.Element {
   const { game, view, fullscreen, bindContainer, bindFrame } = player;
   const { state } = view.snapshot;
@@ -318,6 +323,7 @@ export function GamePlayerStage({
           />
         ) : null}
         <StateScreen player={player} onReportProblem={onReportProblem} />
+        {overlay}
         {fullscreen.needsRotation ? (
           <StageColumn game={game} copy={rotateCopyFor(game)} role="status" />
         ) : null}

@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  createTrustedDomainsSource,
+  createCspSettingsSource,
   externalFrameSources,
+  NO_CSP_SETTINGS,
   TRUSTED_DOMAINS_MAX_AGE_MS,
+  type CspSettings,
 } from './external-frame-sources';
+
+/** The policy's settings with these trusted domains and no ad provider. */
+function withDomains(...trustedDomains: string[]): CspSettings {
+  return { ...NO_CSP_SETTINGS, trustedDomains };
+}
 
 describe('externalFrameSources', () => {
   it('allows each trusted domain and its subdomains, over https only', () => {
@@ -33,12 +40,12 @@ describe('externalFrameSources', () => {
   });
 });
 
-describe('createTrustedDomainsSource', () => {
+describe('createCspSettingsSource', () => {
   it('asks once per period and answers from the cache in between', async () => {
     let time = 0;
-    const load = vi.fn(() => Promise.resolve(['gamezop.com']));
-    const source = createTrustedDomainsSource({ load, now: () => time });
-    await expect(source.current()).resolves.toEqual(['gamezop.com']);
+    const load = vi.fn(() => Promise.resolve(withDomains('gamezop.com')));
+    const source = createCspSettingsSource({ load, now: () => time });
+    await expect(source.current()).resolves.toEqual(withDomains('gamezop.com'));
     time = TRUSTED_DOMAINS_MAX_AGE_MS - 1;
     await source.current();
     expect(load).toHaveBeenCalledTimes(1);
@@ -49,8 +56,8 @@ describe('createTrustedDomainsSource', () => {
 
   it('asks again after five minutes', async () => {
     let time = 0;
-    const load = vi.fn(() => Promise.resolve(['gamezop.com']));
-    const source = createTrustedDomainsSource({ load, now: () => time });
+    const load = vi.fn(() => Promise.resolve(withDomains('gamezop.com')));
+    const source = createCspSettingsSource({ load, now: () => time });
     await source.current();
     time = 299_999;
     await source.current();
@@ -61,51 +68,54 @@ describe('createTrustedDomainsSource', () => {
   });
 
   it('keeps an empty list too, so a site with no trusted domains does not ask on every page', async () => {
-    const load = vi.fn(() => Promise.resolve([]));
-    const source = createTrustedDomainsSource({ load, now: () => 0 });
+    const load = vi.fn(() => Promise.resolve(withDomains()));
+    const source = createCspSettingsSource({ load, now: () => 0 });
     await source.current();
     await source.current();
     expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('shares one request between pages that ask at the same time', async () => {
-    let finish: (domains: readonly string[]) => void = () => undefined;
+    let finish: (settings: CspSettings) => void = () => undefined;
     const load = vi.fn(
       () =>
-        new Promise<readonly string[]>((resolve) => {
+        new Promise<CspSettings>((resolve) => {
           finish = resolve;
         }),
     );
-    const source = createTrustedDomainsSource({ load, now: () => 0 });
+    const source = createCspSettingsSource({ load, now: () => 0 });
     const first = source.current();
     const second = source.current();
-    finish(['gamezop.com']);
-    await expect(Promise.all([first, second])).resolves.toEqual([['gamezop.com'], ['gamezop.com']]);
+    finish(withDomains('gamezop.com'));
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      withDomains('gamezop.com'),
+      withDomains('gamezop.com'),
+    ]);
     expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the last list when the API cannot be read, until the next period', async () => {
     let time = 0;
     const load = vi
-      .fn<() => Promise<readonly string[]>>()
-      .mockResolvedValueOnce(['gamezop.com'])
+      .fn<() => Promise<CspSettings>>()
+      .mockResolvedValueOnce(withDomains('gamezop.com'))
       .mockRejectedValueOnce(new Error('API down'))
-      .mockResolvedValueOnce(['example.org']);
-    const source = createTrustedDomainsSource({ load, maxAgeMs: 100, now: () => time });
-    await expect(source.current()).resolves.toEqual(['gamezop.com']);
+      .mockResolvedValueOnce(withDomains('example.org'));
+    const source = createCspSettingsSource({ load, maxAgeMs: 100, now: () => time });
+    await expect(source.current()).resolves.toEqual(withDomains('gamezop.com'));
     time = 100;
-    await expect(source.current()).resolves.toEqual(['gamezop.com']);
+    await expect(source.current()).resolves.toEqual(withDomains('gamezop.com'));
     time = 150;
-    await expect(source.current()).resolves.toEqual(['gamezop.com']);
+    await expect(source.current()).resolves.toEqual(withDomains('gamezop.com'));
     expect(load).toHaveBeenCalledTimes(2);
     time = 200;
-    await expect(source.current()).resolves.toEqual(['example.org']);
+    await expect(source.current()).resolves.toEqual(withDomains('example.org'));
   });
 
   it('frames no external site while the API has never answered', async () => {
-    const source = createTrustedDomainsSource({
+    const source = createCspSettingsSource({
       load: () => Promise.reject(new Error('API down')),
     });
-    await expect(source.current()).resolves.toEqual([]);
+    await expect(source.current()).resolves.toEqual(NO_CSP_SETTINGS);
   });
 });

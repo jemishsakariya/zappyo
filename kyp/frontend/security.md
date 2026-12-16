@@ -156,10 +156,11 @@ Rules:
 - After cleaning, `lib/rich-text-layout.ts` (P4-FE-07) adds markup of the website's own, never the admin's:
   heading `id`s from `headingAnchor` (only `[a-z0-9-]`), a `div` with `tabindex="0"` around each table, and
   `loading="lazy" decoding="async"` on images. The allow-list itself is unchanged (decision 0025 point 6).
-- `dangerouslySetInnerHTML` is allowed in exactly four files: `rich-text.tsx` (after sanitising),
-  `json-ld.tsx` (see below), and `theme-script.tsx` and `sidebar-script.tsx` (fixed scripts that run before
-  first paint; a `<script>`'s text cannot be passed as React children without breaking it). ESLint forbids
-  it everywhere else.
+- `dangerouslySetInnerHTML` is allowed in exactly five files: `rich-text.tsx` (after sanitising),
+  `json-ld.tsx` (see below), `theme-script.tsx` and `sidebar-script.tsx` (fixed scripts that run before
+  first paint; a `<script>`'s text cannot be passed as React children without breaking it), and
+  `consent-mode-script.tsx` (Google Consent Mode's defaults, built only from constants, P5-FE-06). ESLint
+  forbids it everywhere else.
 - Everything else is rendered as text by React, which escapes it.
 - JSON-LD is built from objects with a serializer that escapes `<`, `>` and `&`, so a game title cannot
   break out of the script tag.

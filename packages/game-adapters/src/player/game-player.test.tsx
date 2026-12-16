@@ -253,6 +253,28 @@ describe('GamePlayer', () => {
         'load-start',
       ]);
     });
+
+    it('draws the host’s overlay inside the game’s box, over the advert screen', () => {
+      function WithOverlay(): JSX.Element {
+        const player = useGamePlayer({
+          game: SAMPLE_GAME,
+          hosting: PRODUCTION,
+          detectEnvironment: () => DESKTOP,
+        });
+        return (
+          <GamePlayerStage
+            player={player}
+            overlay={<div role="region" aria-label="Advertisement" />}
+          />
+        );
+      }
+      render(<WithOverlay />);
+      const overlay = screen.getByRole('region', { name: 'Advertisement' });
+      const box = overlay.parentElement;
+      expect(box?.getAttribute('tabindex')).toBe('-1');
+      // After the state screen, so it is drawn on top of it.
+      expect(box?.lastElementChild).toBe(overlay);
+    });
   });
 
   describe('timeout and error', () => {

@@ -1,9 +1,18 @@
 /**
  * Consent (P5-FE-06; kyp/frontend/ads-and-consent.md section 6): the tool's answer turned into one
- * `ConsentState`, the admin's consent rules, the `STUB` tool for development and tests, and the Google
- * Consent Mode defaults. The banner, the "Cookie settings" control and the default snippet in the page
- * come with the website wiring.
+ * `ConsentState`, the admin's consent rules, the `STUB` tool for development and tests with its banner,
+ * the footer's "Cookie settings" control, and the Google Consent Mode defaults, rendered first in `<head>`.
  */
+export { ConsentModeScript } from './components/consent-mode-script';
+export {
+  ConsentProvider,
+  statusOf,
+  useConsent,
+  type ConsentContextValue,
+  type ConsentStatus,
+} from './components/consent-provider';
+export { CookieSettingsButton } from './components/cookie-settings-button';
+export { StubConsentBanner } from './components/stub-consent-banner';
 export { FULL_CONSENT, NO_CONSENT, type ConsentState } from '@zappyo/ad-providers';
 export type { ConsentToolAdapter } from './lib/consent-adapter';
 export {

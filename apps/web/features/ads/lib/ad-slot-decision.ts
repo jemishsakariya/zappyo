@@ -4,7 +4,8 @@
  *
  * The switches are checked in the documented order and the first "off" wins: the emergency switch, the
  * provider, the placement, its page and device rules, the game's own ads switch, the campaign dates (and,
- * for AdSense, a unit to show), then test mode, which puts the `test` provider in place of the real one.
+ * for AdSense, a unit to show), then test mode, which puts the `test` provider in place of the real one,
+ * and last, for a provider that needs consent, a consent tool when consent is required.
  * Devices are not decided here: the slot is drawn for every device and CSS hides it where the placement
  * does not show (decision 0027 point 6), so the page is the same HTML on every device.
  */
@@ -47,6 +48,7 @@ export const AD_SLOT_OFF_REASONS = [
   'game-ads-off',
   'no-campaign',
   'no-unit',
+  'no-consent-tool',
 ] as const;
 export type AdSlotOffReason = (typeof AD_SLOT_OFF_REASONS)[number];
 
@@ -99,6 +101,17 @@ function realFill(
   return placement.unitId === null ? { reason: 'no-unit' } : { campaign: null };
 }
 
+/**
+ * Providers that load nothing from outside and track nothing: our house promotions and the test provider.
+ * They show without consent (ads-and-consent.md section 6); every other provider needs it.
+ */
+const PROVIDERS_WITHOUT_TRACKING: readonly AdProviderName[] = ['internal_promo', 'test'];
+
+/** True when the provider's ads wait for the visitor's consent where consent is required. */
+export function needsConsent(provider: AdProviderName): boolean {
+  return !PROVIDERS_WITHOUT_TRACKING.includes(provider);
+}
+
 /** Decides one slot. Pure: the same input always gives the same answer. */
 export function decideAdSlot(input: AdSlotDecisionInput): AdSlotDecision {
   const { config, pageType, game, placementKey, now } = input;
@@ -126,10 +139,16 @@ export function decideAdSlot(input: AdSlotDecisionInput): AdSlotDecision {
   if ('reason' in fill) {
     return off(fill.reason);
   }
+  const provider = config.testMode || placement.filledBy === null ? 'test' : placement.filledBy;
+  // Consent is required and no tool can ask for it: the provider's ad could never show, so no space is kept.
+  const { consent } = config;
+  if (needsConsent(provider) && consent.requireConsent && consent.tool === 'NONE') {
+    return off('no-consent-tool');
+  }
   return {
     render: true,
     placementKey,
-    provider: config.testMode || placement.filledBy === null ? 'test' : placement.filledBy,
+    provider,
     unitId: config.testMode ? null : placement.unitId,
     campaign: fill.campaign,
     sizes: placement.sizes,
