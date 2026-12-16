@@ -56,6 +56,7 @@ import {
   type LockoutPolicy,
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
+import { advertisementsModule } from './modules/advertisements/index.js';
 import { analyticsModule } from './modules/analytics/index.js';
 import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
@@ -413,6 +414,16 @@ export async function buildApp({
     cacheInvalidator,
     clock,
     logger,
+  });
+  advertisementsModule(app, {
+    database,
+    settings,
+    secretBox,
+    audit,
+    cache,
+    cacheInvalidator,
+    publicUrls: fileStorage.publicUrls,
+    clock,
   });
 
   return app;

@@ -24,6 +24,7 @@ export { createSettingsRepository } from './settings.repository.js';
 export {
   createSettingsService,
   PUBLIC_SETTINGS_CACHE,
+  type SettingsAuditEntry,
   type SettingsService,
 } from './settings.service.js';
 

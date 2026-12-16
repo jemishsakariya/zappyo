@@ -129,7 +129,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `flush-event-buffer` | `{}` | repeatable | 3 / fixed 10 s | Moves buffered events from Redis into `analytics_events` in bulk. |
 | `rollup-daily-statistics` | `{ date }` | `rollup:{date}` | 5 / exponential from 1 min | Rebuilds the daily summary rows for one date from raw events. Safe to rerun: it replaces that date's rows. Adds the day's plays to `games.plays_count` exactly once. |
 | `compute-trending` | `{}` | repeatable | 3 / exponential from 1 min | Recalculates `trending_score` and `popularity_score` for published games. |
-| `fetch-ad-reports` | `{ providerId, date }` | `ad-report:{providerId}:{date}` | 5 / exponential from 5 min | Pulls provider-reported numbers into `ad_reporting_snapshots`. **Blocked** until providers approve the site. |
+| `fetch-ad-reports` | `{ providerId, date }` | `ad-report:{providerId}:{date}` | 5 / exponential from 5 min | Pulls provider-reported numbers into `ad_reporting_snapshots`. **Blocked** (P5-BE-11) until AdSense and H5 Games Ads approve the live site and give access to their reporting APIs; not built. The table and the admin report that reads it exist (P5-BE-01, P5-BE-10): until this job stores a row the report answers `WAITING_FOR_PROVIDER_APPROVAL`. Nothing fills the table by hand or with made-up numbers. |
 
 ### Queue `maintenance`
 

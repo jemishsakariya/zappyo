@@ -43,6 +43,14 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 > pages); P4-BE-05 the SEO reports (missing metadata and broken links, built by a daily job); P4-BE-11 navigation menus (`GET /v1/navigation`, admin menus and items, the default menus seeded);
 > P4-BE-12 the draft policy pages in the seed; P4-BE-13 the cache tags (the public menus cached in Redis, group
 > `navigation`). Every Phase 4 backend step is done.
+> Phase 5 ([plan](./plans/phase-5-advertising.md)) is in progress: P5-BE-01 added the advertising tables, the
+> seed and the shared contracts; P5-BE-02 to P5-BE-10 and P5-BE-12 built the `advertisements` module
+> (`apps/api/src/modules/advertisements/`): providers with write-only encrypted secrets and the
+> `test-connection` check, placements, ad units, campaigns, the `ads` and `consent` settings with the
+> emergency switch, the public ad configuration and `ads.txt` (cached in Redis, group `ads`), a game's ads
+> switch, the report over stored provider numbers, and the cache tags and audit entries for every ad change.
+> P5-BE-11 (fetching provider reports) is blocked until the providers approve the site; real publisher and
+> unit ids and the consent tool wait for the owner.
 
 ## What the backend is
 
@@ -127,7 +135,7 @@ Each module is one folder in `apps/api/src/modules/`. A module owns its routes, 
 | `blogs` | Blog posts, authors, blog categories and tags | 4 |
 | `faqs` | FAQ groups and questions (global, game, category, developer) | 4 |
 | `navigation` | Header, sidebar and footer menus | 4 |
-| `advertisements` | Ad providers, placements, units, campaigns, public ad config, `ads.txt` | 5 |
+| `advertisements` | Ad providers, placements, units, campaigns, the `ads` and `consent` settings and emergency switch, public ad config, `ads.txt`, a game's ads switch, ad reports (built, P5-BE-02 to P5-BE-10, P5-BE-12) | 5 |
 | `developers` | Developer records | 6 |
 | `submissions` | Developer submissions and the review workflow | 6 |
 | `contact` | Contact form messages | 6 |

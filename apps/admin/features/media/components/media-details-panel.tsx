@@ -40,6 +40,7 @@ const USAGE_TYPES: Record<MediaUsage['type'], string> = {
   GAME: 'Game',
   CATEGORY: 'Category',
   COLLECTION: 'Collection',
+  AD_CAMPAIGN: 'Ad campaign',
 };
 
 /** "Game “Rocket Run”, icon". */

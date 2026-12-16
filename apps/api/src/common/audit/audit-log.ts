@@ -129,6 +129,23 @@ export const AUDIT_ACTIONS = [
   'navigation.menu_updated',
   'navigation.menu_deleted',
   'navigation.items_replaced',
+  'ads.switched_off',
+  'ads.switched_on',
+  'ads.settings_updated',
+  'ads.consent_updated',
+  'ads.txt_updated',
+  'ads.provider_updated',
+  'ads.provider_checked',
+  'ads.placement_created',
+  'ads.placement_updated',
+  'ads.placement_deleted',
+  'ads.unit_created',
+  'ads.unit_updated',
+  'ads.unit_deleted',
+  'ads.campaign_created',
+  'ads.campaign_updated',
+  'ads.campaign_deleted',
+  'games.ads_updated',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

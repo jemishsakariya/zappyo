@@ -26,7 +26,7 @@ export interface MediaAssetRow {
 }
 
 export interface MediaUsageRow {
-  type: 'GAME' | 'CATEGORY' | 'COLLECTION';
+  type: 'GAME' | 'CATEGORY' | 'COLLECTION' | 'AD_CAMPAIGN';
   id: string;
   title: string;
   role: string;
@@ -45,7 +45,7 @@ export interface MediaRepository {
     window: PageWindow,
   ): Promise<{ items: MediaAssetRow[]; total: number }>;
   findById(database: Database, mediaAssetId: string): Promise<MediaAssetRow | null>;
-  /** Every game and category that uses the asset, games in the bin included. */
+  /** Every game, category, collection and ad campaign that uses the asset, games in the bin included. */
   usageOf(database: Database, mediaAssetId: string): Promise<MediaUsageRow[]>;
   /** The public pages that show the asset's alt text: public games' screenshots, published posts' images. */
   publicPlacesOf(database: Database, mediaAssetId: string): Promise<MediaPublicPlaces>;
@@ -115,7 +115,7 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
     },
 
     async usageOf(client, mediaAssetId) {
-      const [games, icons, banners, covers] = await Promise.all([
+      const [games, icons, banners, covers, campaigns] = await Promise.all([
         client.gameMedia.findMany({
           where: { mediaAssetId },
           select: { role: true, game: { select: { id: true, title: true } } },
@@ -132,6 +132,11 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
         client.collection.findMany({
           where: { coverMediaId: mediaAssetId, deletedAt: null },
           select: { id: true, title: true },
+        }),
+        client.adCampaign.findMany({
+          where: { imageMediaId: mediaAssetId },
+          select: { id: true, name: true },
+          orderBy: { createdAt: 'asc' },
         }),
       ]);
       return [
@@ -158,6 +163,12 @@ export function createMediaRepository(database: DatabaseClient): MediaRepository
           id,
           title,
           role: 'COVER',
+        })),
+        ...campaigns.map(({ id, name }) => ({
+          type: 'AD_CAMPAIGN' as const,
+          id,
+          title: name,
+          role: 'IMAGE',
         })),
       ];
     },

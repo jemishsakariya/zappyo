@@ -7,7 +7,7 @@ changed.
 > `cache.ts` (`getOrLoad(name, { ttlSeconds, schema, group }, load)`, `invalidate(names)` and, since P3-BE-08,
 > `invalidateGroups(groups)`). P3-BE-07 built the website refresh (sections 6 and 7); P3-BE-08 caches the
 > homepage, the category tree, the first page of each game list and the search suggestions
-> ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-12 adds the `player` settings group (10 minutes). Section 4 lists what later phases add.
+> ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-12 adds the `player` settings group (10 minutes); P5-BE-07, P5-BE-08 and P5-BE-12 add the `ads` group (the public ad configuration and `ads.txt`). Section 4 lists what later phases add.
 
 ## 1. Three layers of cache
 
@@ -71,7 +71,8 @@ The client never queues commands while Redis is down: each command fails at once
 | Homepage sections with games | `cache:homepage:v{n}` (group `homepage`) | 5 minutes | Built (P3-BE-08): every change tagged `home` (a section, a game shown there published, unpublished or listed differently, a category or collection change; trending recomputed, Phase 7) |
 | Category tree with counts | `cache:categories:v{n}` (group `categories`) | 10 minutes | Built (P3-BE-08): every change tagged `categories` (a category changes; a game is published, unpublished or re-categorised) |
 | Game lists: the first page of each unfiltered order | `cache:games:list:{sort}:{pageSize}:v{n}` (group `games:list`) | 5 minutes | Built (P3-BE-08): every change tagged `games` (a game listed differently, published or unpublished; the manual order; a category change; `compute-trending`, Phase 7). Later pages and filtered lists are not cached |
-| Public ad config | `cache:ads:config:{pageType}:{device}` | 5 minutes | Any ad provider, placement, unit, campaign or ad setting changes |
+| Public ad config (`GET /v1/ads/config`, the whole site: decision 0027 point 5) | `cache:ads:config:v{n}` (group `ads`) | 5 minutes | Built (P5-BE-07, P5-BE-12): every change tagged `ads`: a provider, placement, unit or campaign saved, the emergency switch, the `ads` or `consent` settings group, `ads.txt`. A provider's `test-connection` changes no public value and refreshes nothing. Campaigns that have not ended come with their dates, so a campaign starting or ending needs no refresh: the website compares the dates |
+| `ads.txt` (`GET /v1/ads/ads-txt`) | `cache:ads:txt:v{n}` (group `ads`) | 10 minutes | Built (P5-BE-08): every change tagged `ads` |
 | SEO settings (the `seo` group's values) | `cache:settings:seo:v{n}` (group `seo`) | 10 minutes | Built (P4-BE-02): every change tagged `settings` or `seo`. Read for every `seo` block and before each signed-in admin write (the trusted link hosts the sanitiser reads) |
 | Public SEO settings (`GET /v1/seo/settings`, with the fixed pages' values) | `cache:seo:public:v{n}` (group `seo`) | 10 minutes | Built (P4-BE-02): every change tagged `settings` or `seo` (SEO settings saved, a fixed page's override saved) |
 | Robots rules | No key of their own (P4-BE-04): built from the cached SEO settings and a fixed list | — | — |
@@ -96,7 +97,7 @@ looks any more; deleting a single key could not promise that.
 
 The groups and their time limits are in `apps/api/src/common/cache/cached-reads.ts` (`CACHED_READS`). The
 cache invalidator (section 7) makes them stale with the website's tags, through `cachedReadGroupsFor(tags)`:
-`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups), `navigation` → the `navigation` group (the public menus). So a read is
+`home` → the homepage, `categories` → the tree, `games` → the game lists and the suggestions, `settings` → the `player` and `seo` settings groups, `seo` → the `seo` group (the SEO settings, the public SEO settings and the redirect lookups), `navigation` → the `navigation` group (the public menus), `ads` → the `ads` group (the public ad configuration and `ads.txt`, P5-BE-12). So a read is
 thrown away by the same rule that refreshes the website page showing it. A change made straight in the
 database (a test, a manual fix) is seen when the values expire; tests call `forgetCachedReads`
 (`apps/api/test/helpers/cached-reads.ts`).
@@ -131,7 +132,7 @@ the backend must use exactly these names.
 | `blog-post:{slug}` | One blog post |
 | `blog-category:{slug}` | One blog category page |
 | `faqs` | Global FAQ |
-| `ads` | Ad providers and placements |
+| `ads` | The public ad configuration and `ads.txt`: providers, placements, units, campaigns, the `ads` and `consent` settings |
 | `seo` | SEO defaults, robots rules, redirects, verification codes |
 
 If a tag is added, renamed or removed, change it here and in the frontend doc in the same commit.
@@ -159,7 +160,10 @@ If a tag is added, renamed or removed, change it here and in the frontend doc in
 | Blog category created, edited, deleted | `blog`, `blog-category:{slug}` (old and new slug); a new slug or a delete also `seo` |
 | Blog tag or author edited or deleted | `blog` (cards and post pages show them; the website tags every post page with `blog` too) |
 | FAQ group or question changed (P4-BE-10, `faqs.cache-tags.ts`) | A global or developer group: `faqs`. A game group: `game:{slug}` while the game is public (`loadGameCacheFacts`), else nothing. A category group: `category:{slug}` while the category is visible, else nothing |
-| Ad configuration changed | `ads` |
+| Ad configuration changed (P5-BE-12, `ads.changes.ts` `tagsForAdsChange`): a placement, unit or campaign | `ads` |
+| A provider saved (on/off, public ids, secrets) | `ads`, `settings` (`/v1/settings` reports `adSources`; the public settings read is thrown away by name) |
+| The `ads` or `consent` settings group saved, through `/v1/admin/ads/…` or `/v1/admin/settings/…`: the emergency switch, test mode, frequency limits, breaks, consent, `ads.txt` (`settings.cache-tags.ts`) | `settings`, `ads` |
+| A game's ads switch (`PUT /v1/admin/games/{gameId}/ads`, through `runGameChange`) | `game:{slug}` while the public sees the game (the public game answer carries `isAdsEnabled`) |
 | SEO settings (`settings.cache-tags.ts`) or a redirect (`tagsForRedirectChange` in `seo.cache-tags.ts`) changed | `seo` (the settings save also refreshes `settings`) |
 | Per-page SEO override changed (P4-BE-02, `seo.cache-tags.ts`) | The tag of that page while the public sees it (a game's through `runGameChange`); when its index switch changed, also its list (`categories`, `tags`, `collections`) and `seo` (the sitemap); a fixed page's override: `seo` |
 | Public settings changed | `settings`; the `general` group also `seo` (P4-FE-14: its site name and tagline fill every page's `seo` title and last-resort description, which the website caches under `seo`); the `player` group also `games` and `home` (the website's game page carries `settings` for its rating) |
@@ -225,7 +229,7 @@ sequenceDiagram
 | Public settings, categories | `public, max-age=300` |
 | Navigation (`GET /v1/navigation`) | `public, max-age=60` (P4-BE-11: a menu links to pages and categories that may be unpublished at any time) |
 | `/v1/games/{slug}/play` | `public, max-age=30` |
-| `/v1/ads/config` | `public, max-age=60` |
+| `/v1/ads/config`, `/v1/ads/ads-txt` | `public, max-age=60` (the website caches both under `ads`) |
 | Analytics ingestion | `no-store` |
 | Errors | `no-store` |
 
@@ -248,6 +252,11 @@ sequenceDiagram
   its time limit and never holds the search text; publishing, unpublishing, a category rename and a homepage
   section change show at once; a description edit keeps the cached reads; with Redis down every read still
   answers from the database. `cached-reads.test.ts` covers the tag-to-group rule.
+- The advertising tests (`modules/advertisements/ads-settings.integration.test.ts`,
+  `ads-inventory.integration.test.ts`, P5-BE-12) check that each ad write path queues `ads` (and `settings`
+  for a provider, switch, settings, consent or `ads.txt` change), that `test-connection` queues nothing, that
+  the public configuration is served from Redis and follows a change at once; `cache-tag-rules.test.ts` covers
+  the `ads` and `consent` settings groups and `ads.rules.test.ts` covers `tagsForAdsChange`.
 - End to end (P3-PL-02), `tests/e2e/public-site/cache-refresh.spec.ts` changes a game and a category in the
   admin panel and sees the cached website pages follow on their own; scenarios 7 and 11 and the other
   `public-site/` tests cover publish, unpublish, homepage sections, collections and settings.

@@ -128,7 +128,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 | Secret | Where it lives |
 |---|---|
 | Database, Redis, storage and SMTP credentials; session, token and revalidate secrets; `ENCRYPTION_KEY`; bot-check secret | Environment variables, injected at deploy. Never in Git, never in the database, never in logs. |
-| Ad provider credentials and API tokens | `ad_providers.secret_config_encrypted` |
+| Ad provider credentials and API tokens (P5-BE-02): only the names in `AD_PROVIDER_SECRET_FIELDS` (`packages/validation/src/ads/ad-providers.schemas.ts`), today `adsense_display.reportingRefreshToken`. Publisher ids, AdSense slot and channel ids, H5 Games Ads channel ids and `ads.txt` lines are public by design (the browser sees them) | `ad_providers.secret_config_encrypted` (one encrypted JSON object per provider) |
 | Secret settings (for example SMTP password, if managed in the admin panel) | `site_settings.secret_value_encrypted` |
 | TOTP secrets | `admin_users.totp_secret_encrypted` |
 
@@ -146,6 +146,13 @@ Encryption rules:
 - The public settings endpoint is built from an allowlist of public keys, not by removing secret ones
   (built: `settings.service.ts`, `buildPublicSettings`). A group's secret fields are stored together as one
   encrypted JSON object.
+- The public ad configuration is built the same way (P5-BE-07, `public-config.builder.ts`): it copies named
+  public fields (`PublicAdsConfigSchema`), never a provider row. The admin provider answer shows each secret
+  as `{ isSet }`; a secret name outside `AD_PROVIDER_SECRET_FIELDS` is refused with `400`, and an unknown
+  public field too (strict schemas). `ads-secrets.integration.test.ts` stores a marked value in every
+  provider secret and checks it appears in no public answer (`/v1/ads/config`, `/v1/ads/ads-txt`,
+  `/v1/settings`), no admin ads or settings read, no `ads.*` audit entry, and not in plain text in the
+  provider row.
 
 ## 6. Response headers the API sets
 
@@ -217,7 +224,7 @@ external URL recheck writes `games.external_check_changed` with no admin when a 
 | Game lifecycle | Create, edit, publish, schedule, unpublish, archive, disable, delete, restore, manual order (bulk actions log each game) |
 | Build lifecycle | Upload completed, activate (with from → to build), delete, override of detection, preview token issued |
 | Catalogue and content | Category and tag create, edit, merge, delete; page and post publish, unpublish, delete, revision restore |
-| Money and risk | Any ad provider, placement, unit, campaign or ad setting change; `ads.txt` change; emergency ad disable |
+| Money and risk | Built (P5-BE-12): `ads.switched_off` and `ads.switched_on` (with the reason), `ads.settings_updated`, `ads.consent_updated`, `ads.txt_updated`, `ads.provider_updated` (public values before and after; secrets only as names under `encryptedFields.set` and `.cleared`), `ads.provider_checked`, `ads.placement_*`, `ads.unit_*`, `ads.campaign_*` (`created`, `updated`, `deleted`), `games.ads_updated` |
 | Submissions | Every review decision and conversion |
 | Settings | Every settings group save, `settings.updated` (values before and after; secret fields only as the names that changed, `encryptedFieldsChanged`, never their content) |
 | Sensitive reads | Signed download of a quarantined file |

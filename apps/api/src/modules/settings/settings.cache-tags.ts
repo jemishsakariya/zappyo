@@ -7,6 +7,8 @@ import { cacheTags, type CacheTag } from '@zappyo/validation';
  * the game lists and the homepage too (the game page carries `settings` itself, P4-FE-14). The `seo` group
  * shapes every page's head values, which the website caches under `seo` (P4-BE-02); so does the `general`
  * group, whose site name and tagline fill the title templates and the last-resort description (P4-FE-14).
+ * The `ads` and `consent` groups shape the public ad configuration (`ads`) and the `adSources` of the public
+ * settings, which the website's content security policy reads (P5-BE-12).
  */
 export function tagsForSettingsChange(group: string): CacheTag[] {
   switch (group) {
@@ -15,6 +17,9 @@ export function tagsForSettingsChange(group: string): CacheTag[] {
     case 'general':
     case 'seo':
       return [cacheTags.settings(), cacheTags.seo()];
+    case 'ads':
+    case 'consent':
+      return [cacheTags.settings(), cacheTags.ads()];
     default:
       return [cacheTags.settings()];
   }
