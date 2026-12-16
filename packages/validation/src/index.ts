@@ -36,6 +36,7 @@ export * from './rich-text/rich-text-rules.js';
 export * from './content/content-enums.js';
 export * from './routes/public-paths.js';
 export * from './seo/redirects.schemas.js';
+export * from './seo/seo-reports.schemas.js';
 export * from './seo/seo-templates.js';
 export * from './seo/seo.schemas.js';
 export * from './seo/sitemap.schemas.js';

@@ -1,4 +1,5 @@
 import {
+  BUILD_SEO_REPORTS,
   CHECK_EXTERNAL_URL,
   CHECK_EXTERNAL_URLS,
   APPLY_BUILD_HEADERS,
@@ -37,6 +38,11 @@ describe('job registry', () => {
     const fanOut = SCHEDULES.find((schedule) => schedule.spec === CHECK_EXTERNAL_URLS);
     expect(fanOut?.pattern).toBe('0 5 * * *');
     expect(JOBS.map((job) => job.spec)).toContain(CHECK_EXTERNAL_URL);
+  });
+
+  it('builds the SEO reports daily at 05:30', () => {
+    const build = SCHEDULES.find((schedule) => schedule.spec === BUILD_SEO_REPORTS);
+    expect(build?.pattern).toBe('30 5 * * *');
   });
 
   it('runs the purge an emergency disable queues', () => {

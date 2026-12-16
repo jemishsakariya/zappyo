@@ -18,6 +18,7 @@ import * as navigation from './navigation/navigation.schemas.js';
 import * as pages from './pages/pages.schemas.js';
 import * as publicPage from './pages/public-page.schemas.js';
 import * as redirects from './seo/redirects.schemas.js';
+import * as seoReports from './seo/seo-reports.schemas.js';
 import * as seo from './seo/seo.schemas.js';
 import * as sitemap from './seo/sitemap.schemas.js';
 
@@ -35,6 +36,7 @@ const MODULES = {
   publicPage,
   redirects,
   seo,
+  seoReports,
   sitemap,
 };
 

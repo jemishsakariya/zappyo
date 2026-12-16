@@ -6,6 +6,7 @@
  */
 import {
   ExternalRecheckResultSchema,
+  INTERNAL_BUILD_SEO_REPORTS_PATH,
   INTERNAL_PUBLISH_SCHEDULED_PAGES_PATH,
   INTERNAL_PUBLISH_SCHEDULED_PATH,
   INTERNAL_PUBLISH_SCHEDULED_POSTS_PATH,
@@ -18,12 +19,14 @@ import {
   RequeuedBuildsSchema,
   ScheduledContentPublishResultSchema,
   ScheduledPublishResultSchema,
+  SeoReportsBuildResultSchema,
   type ExternalRecheckResult,
   type PurgedBuilds,
   type QueuedExternalChecks,
   type RequeuedBuilds,
   type ScheduledContentPublishResult,
   type ScheduledPublishResult,
+  type SeoReportsBuildResult,
 } from '@zappyo/validation';
 import type { z } from 'zod';
 
@@ -42,6 +45,8 @@ export interface InternalApi {
   purgeInactiveBuilds(signal: AbortSignal): Promise<PurgedBuilds>;
   /** Asks the API to queue `process-build` again for builds left `QUEUED` without a job. */
   requeueStuckBuilds(signal: AbortSignal): Promise<RequeuedBuilds>;
+  /** Asks the API to build the SEO reports again (P4-BE-05). */
+  buildSeoReports(signal: AbortSignal): Promise<SeoReportsBuildResult>;
 }
 
 export interface InternalApiOptions {
@@ -107,5 +112,7 @@ export function createInternalApi({
       post(INTERNAL_PURGE_INACTIVE_BUILDS_PATH, PurgedBuildsSchema, signal),
     requeueStuckBuilds: (signal) =>
       post(INTERNAL_REQUEUE_STUCK_BUILDS_PATH, RequeuedBuildsSchema, signal),
+    buildSeoReports: (signal) =>
+      post(INTERNAL_BUILD_SEO_REPORTS_PATH, SeoReportsBuildResultSchema, signal),
   };
 }

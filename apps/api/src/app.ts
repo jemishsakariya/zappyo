@@ -265,6 +265,10 @@ export async function buildApp({
     settings,
     audit,
     cacheInvalidator,
+    jobs: jobProducer,
+    clock,
+    webOrigin: config.sites.webOrigin,
+    internalSecret: config.internal.secret,
   });
   adminAuth.registerRoutes(app);
   playerAuth.registerRoutes(app);

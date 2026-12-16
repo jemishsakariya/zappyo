@@ -118,6 +118,7 @@ allows the new content permissions (decision 0025, consequences).
   - **Done when:** fixing an item removes it from the report.
   - **Tests:** component — four states, including the pleasant empty state "Nothing is missing".
   - **Plan change (P4-PL-01, 2026-12-16):** the tag editor is a dialog on `/tags` with no address of its own: add `?edit={tagId}` to open it, so a report row can link to it. Game rows link to the SEO tab (P4-AD-02).
+  - **Note (P4-BE-05 built, 2026-12-16):** `GET /v1/admin/seo/reports/missing-metadata` gives rows with `entityType`, `entityId`, `name`, `field` (`title`, `description`, `socialImage`) and `problem` (`MISSING`, `TOO_LONG`), filters `entityType` and `problem`; `…/status` gives `lastCheckedAt`. Only public, indexable items are checked.
 
 - [ ] **P4-AD-07 — Broken internal links report**
   - **Do:** Build `/seo/broken-links`: source item, broken target, reason (not found, unpublished), last
@@ -126,6 +127,7 @@ allows the new content permissions (decision 0025, consequences).
   - **Depends on:** backend link-check job and endpoint.
   - **Done when:** a link to a hidden game appears in the report and disappears after it is fixed.
   - **Tests:** component — four states; "Check again" shows progress and refreshes.
+  - **Note (P4-BE-05 built, 2026-12-16):** `GET /v1/admin/seo/reports/broken-links` rows carry `linkPath`, `problem` (`NOT_FOUND`, `UNPUBLISHED`) as the reason, `field` (the HTML field, or `faq:{faqId}` for an FAQ answer, whose row names the game, the category, or `STATIC_ROUTE` with the FAQ group's id) and `checkedAt`. "Check again" is `POST /v1/admin/seo/reports/check` (`202`); show progress until `…/status` gives a newer `lastCheckedAt`.
 
 ### CMS pages
 

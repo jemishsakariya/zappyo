@@ -124,6 +124,20 @@ describe('internal API client', () => {
     });
   });
 
+  it('asks the API to build the SEO reports', async () => {
+    const build = await fakeApi(200, { data: { missingMetadata: 2, brokenLinks: 1 } });
+    expect(
+      await createInternalApi({ baseUrl: build.baseUrl, secret: SECRET }).buildSeoReports(
+        new AbortController().signal,
+      ),
+    ).toEqual({ missingMetadata: 2, brokenLinks: 1 });
+    expect(build.seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/internal/seo/reports/build',
+      headers: { 'x-internal-secret': SECRET },
+    });
+  });
+
   it('asks the API to requeue stuck builds', async () => {
     const requeue = await fakeApi(200, { data: { requeued: [] } });
     expect(

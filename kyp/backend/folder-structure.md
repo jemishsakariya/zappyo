@@ -62,7 +62,7 @@ apps/api/
 │       ├── search/
 │       ├── player-auth/           Player sessions, register, email confirmation, login, passwords (P3-BE-09); account (P3-BE-14)
 │       ├── player-library/        Favorites, recently played, ratings, saved progress (P3-BE-10 to P3-BE-13)
-│       ├── seo/
+│       ├── seo/                   SEO settings and overrides (`seo.*`), redirects (`redirects.*`), sitemap and robots (`sitemap.*`), the SEO reports (`reports.*`, P4-BE-05)
 │       ├── pages/
 │       ├── blogs/                 Posts (blogs.*), categories, tags and authors (blog-taxonomy.*), the draft preview (preview.*) (P4-BE-08)
 │       ├── faqs/                  FAQ groups and questions, `GET /v1/faqs`, the game and category pages' groups, category merge and delete hooks (P4-BE-10)

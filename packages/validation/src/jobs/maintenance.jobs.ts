@@ -40,6 +40,19 @@ export const PURGE_INACTIVE_BUILDS = maintenanceJob('purge-inactive-builds', 15)
 export const CHECK_EXTERNAL_URLS = maintenanceJob('check-external-urls', 5);
 /** Queues `process-build` again for builds left `QUEUED` because their job could not be added. */
 export const REQUEUE_STUCK_BUILDS = maintenanceJob('requeue-stuck-builds', 5);
+/**
+ * Rebuilds the SEO reports (missing metadata, broken internal links) through the API's internal route
+ * (P4-BE-05). Daily, and when an admin asks; one at a time (a fixed job id).
+ */
+export const BUILD_SEO_REPORTS = defineJobSpec({
+  name: 'build-seo-reports',
+  queue: 'maintenance',
+  payload: z.strictObject({}),
+  attempts: 3,
+  backoff: { type: 'exponential', delayMs: MINUTE_MS },
+  timeoutMs: 15 * MINUTE_MS,
+  jobId: () => 'build-seo-reports',
+});
 /** Removes worker temp folders left behind by crashes. */
 export const CLEANUP_TEMP_FILES = maintenanceJob('cleanup-temp-files', 15);
 

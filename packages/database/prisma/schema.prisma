@@ -1042,10 +1042,22 @@ model SeoReportItem {
   field      String
   /// For `BROKEN_LINK`: the path the link points at.
   linkPath   String?       @map("link_path")
+  /// `MISSING` or `TOO_LONG` for metadata; `NOT_FOUND` or `UNPUBLISHED` for a link (checked in the database).
+  problem    String
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([reportType, entityType])
   @@map("seo_report_items")
+}
+
+/// One build of the SEO reports (P4-BE-05): when it ran and what it found. Only the latest is kept.
+model SeoReportRun {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  checkedAt            DateTime @default(now()) @map("checked_at") @db.Timestamptz(3)
+  missingMetadataCount Int      @map("missing_metadata_count")
+  brokenLinkCount      Int      @map("broken_link_count")
+
+  @@map("seo_report_runs")
 }
 
 model UrlRedirect {

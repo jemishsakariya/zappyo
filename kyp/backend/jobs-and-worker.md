@@ -10,7 +10,8 @@ that takes jobs from BullMQ queues stored in Redis.
 > (P2-BE-23): `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`,
 > `cleanup-upload-sessions` and `cleanup-temp-files`; `publish-scheduled-content` and `disable-game-origin`
 > (P2-BE-21); `check-external-urls` and `check-external-url` (P2-BE-22); and `delete-game-files` (P2-BE-29).
-> Phase 2 registers 16 jobs and 7 schedules (`apps/worker/src/jobs.ts`).
+> Phase 2 registers 16 jobs and 7 schedules (`apps/worker/src/jobs.ts`); Phase 3 adds `revalidate-web-cache` and
+> Phase 4 `build-seo-reports` (P4-BE-05) with its daily schedule: 18 jobs and 8 schedules.
 
 ## 0. How it is built
 
@@ -144,6 +145,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
 | `check-external-urls` | `{}` | repeatable | 3 | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. |
 | `measure-storage-usage` | `{}` | repeatable | 3 | Sums bucket sizes for the dashboard. |
+| `build-seo-reports` | `{}` | `build-seo-reports` (repeatable, and one at a time when an admin asks) | 3 / exponential from 1 min | **Built** (P4-BE-05). Asks the API (`POST /internal/seo/reports/build`) to build the missing-metadata and broken-links reports and store them; logs the counts. The call has the internal API's 60-second limit. |
 | `cleanup-temp-files` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Removes the work folders `{WORKER_TEMP_DIR}/builds/*` untouched for 6 hours, unless their build is `QUEUED`, `SCANNING` or `PROCESSING`; folders of unknown builds, or not named by a build id, go too. Cleans the temp folder of the worker that runs it. |
 
 ## 5. Scheduled (repeatable) jobs
@@ -165,6 +167,7 @@ Registered once at worker start by `common/scheduler.ts`. Times are UTC and conf
 | `purge-soft-deleted` | Daily at 04:00 |
 | `purge-old-analytics-events` | Daily at 04:30 |
 | `check-external-urls` | Daily at 05:00 |
+| `build-seo-reports` | Daily at 05:30 |
 | `measure-storage-usage` | Every 6 hours |
 | `fetch-ad-reports` (blocked) | Daily, once enabled |
 

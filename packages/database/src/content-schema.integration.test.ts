@@ -224,6 +224,36 @@ describe('SEO rows', () => {
     });
     expect(String(await failureOf(fullUrl))).toContain('seo_metadata_canonical_path_check');
   });
+  it('store report rows whose problem fits their report (P4-BE-05)', async () => {
+    const problemCheck = 'seo_report_items_problem_check';
+    const base = { entityType: 'GAME' as const, entityId: randomUUID(), field: 'title' };
+    await database.seoReportItem.create({
+      data: { ...base, reportType: 'MISSING_METADATA', problem: 'MISSING' },
+    });
+    await database.seoReportItem.create({
+      data: {
+        ...base,
+        field: 'longDescriptionHtml',
+        reportType: 'BROKEN_LINK',
+        problem: 'UNPUBLISHED',
+        linkPath: '/games/x',
+      },
+    });
+    for (const data of [
+      { ...base, reportType: 'MISSING_METADATA' as const, problem: 'NOT_FOUND' },
+      { ...base, reportType: 'MISSING_METADATA' as const, problem: 'MISSING', linkPath: '/a' },
+      { ...base, reportType: 'BROKEN_LINK' as const, problem: 'NOT_FOUND' },
+      { ...base, reportType: 'BROKEN_LINK' as const, problem: 'MISSING', linkPath: '/a' },
+    ]) {
+      expect(String(await failureOf(database.seoReportItem.create({ data })))).toContain(
+        problemCheck,
+      );
+    }
+    const negative = database.seoReportRun.create({
+      data: { missingMetadataCount: -1, brokenLinkCount: 0 },
+    });
+    expect(String(await failureOf(negative))).toContain('seo_report_runs_counts_check');
+  });
 });
 
 describe('rows without a foreign key', () => {
@@ -237,7 +267,8 @@ describe('rows without a foreign key', () => {
         reportType: 'MISSING_METADATA',
         entityType: 'GAME',
         entityId: game.id,
-        field: 'metaTitle',
+        field: 'title',
+        problem: 'TOO_LONG',
       },
     });
     const group = await database.faqGroup.create({

@@ -14,9 +14,13 @@ import type { AuditLog } from '../../common/audit/index.js';
 import type { Cache } from '../../common/cache/cache.js';
 import type { CacheInvalidator } from '../../common/cache/cache-invalidator.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
+import type { JobProducer } from '../../common/queues/job-producer.js';
+import type { Clock } from '../../common/time/clock.js';
 import type { SettingsService } from '../settings/index.js';
 import { registerPublicRedirectRoutes, registerRedirectAdminRoutes } from './redirects.routes.js';
 import { createRedirectsService } from './redirects.service.js';
+import { registerSeoReportRoutes } from './reports.routes.js';
+import { createSeoReportsService } from './reports.service.js';
 import { registerSeoAdminRoutes } from './seo.admin-routes.js';
 import { createSeoRepository, type SeoRepository } from './seo.repository.js';
 import { createSeoResolver, type SeoResolver } from './seo.resolver.js';
@@ -70,11 +74,28 @@ export interface SeoModuleDependencies extends SeoDependencies {
   seo: Seo;
   audit: AuditLog;
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate'>;
+  jobs: Pick<JobProducer, 'enqueue'>;
+  clock: Clock;
+  /** The website's origin: full links to it in content are checked by the broken-links report. */
+  webOrigin: string;
+  internalSecret: string;
 }
 
 export function seoModule(
   app: ZappyoApp,
-  { seo, database, cache, settings, audit, cacheInvalidator, publicUrls }: SeoModuleDependencies,
+  {
+    seo,
+    database,
+    cache,
+    settings,
+    audit,
+    cacheInvalidator,
+    publicUrls,
+    jobs,
+    clock,
+    webOrigin,
+    internalSecret,
+  }: SeoModuleDependencies,
 ): void {
   registerSeoAdminRoutes(app, {
     service: createSeoService({
@@ -97,5 +118,15 @@ export function seoModule(
       publicUrls,
       seoSettings: async () => seo.resolver.settings(),
     }),
+  });
+  registerSeoReportRoutes(app, {
+    service: createSeoReportsService({
+      database,
+      resolver: seo.resolver,
+      jobs,
+      clock,
+      webOrigin,
+    }),
+    internalSecret,
   });
 }

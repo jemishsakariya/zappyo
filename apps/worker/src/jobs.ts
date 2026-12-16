@@ -1,5 +1,6 @@
 /** Every job the worker runs and every repeatable schedule. Add a new job here and to jobs-and-worker.md. */
 import {
+  BUILD_SEO_REPORTS,
   CHECK_EXTERNAL_URLS,
   CLEANUP_EXPIRED_SESSIONS,
   CLEANUP_TEMP_FILES,
@@ -18,6 +19,7 @@ import { deleteBuildFilesJob } from './game-processing/delete-build-files.job.js
 import { deleteGameFilesJob } from './game-processing/delete-game-files.job.js';
 import { disableGameOriginJob } from './game-processing/disable-game-origin.job.js';
 import { processBuildJob } from './game-processing/process-build.job.js';
+import { buildSeoReportsJob } from './maintenance/build-seo-reports.job.js';
 import { checkExternalUrlsJob } from './maintenance/check-external-urls.job.js';
 import { cleanupExpiredSessionsJob } from './maintenance/cleanup-expired-sessions.job.js';
 import { cleanupTempFilesJob } from './maintenance/cleanup-temp-files.job.js';
@@ -47,6 +49,7 @@ export const JOBS: readonly JobDefinition[] = [
   cleanupUploadSessionsJob,
   cleanupTempFilesJob,
   revalidateWebCacheJob,
+  buildSeoReportsJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [
@@ -57,4 +60,5 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: REQUEUE_STUCK_BUILDS, pattern: '*/5 * * * *' },
   { spec: CLEANUP_UPLOAD_SESSIONS, pattern: '15 * * * *' },
   { spec: CLEANUP_TEMP_FILES, pattern: '45 * * * *' },
+  { spec: BUILD_SEO_REPORTS, pattern: '30 5 * * *' },
 ];
