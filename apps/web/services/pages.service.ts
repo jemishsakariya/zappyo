@@ -1,6 +1,5 @@
 import {
   dataOf,
-  IdSchema,
   PreviewPageSchema,
   PublicPageSchema,
   type PreviewPage,
@@ -9,9 +8,8 @@ import {
 
 import { CACHE_LIFETIME_SECONDS, cacheTags } from '@/lib/cache-tags';
 
-import { apiRequest } from './api-client';
-import { ApiForbiddenError, ApiNotFoundError, ApiValidationError } from './api-errors';
 import { cachedRead, readItemBySlug } from './catalog-request';
+import { readContentPreview, type ContentPreview } from './content-preview';
 
 const PublicPageResponseSchema = dataOf(PublicPageSchema);
 const PreviewPageResponseSchema = dataOf(PreviewPageSchema);
@@ -33,34 +31,18 @@ export function getPage(slug: string): Promise<PublicPage | null> {
   });
 }
 
-/** What a preview link opens: the page, a link that no longer works, or nothing. */
-export type PagePreview =
-  { kind: 'page'; page: PreviewPage } | { kind: 'expired' } | { kind: 'not-found' };
-
 /**
  * `GET /v1/preview/pages/{pageId}?token=`: the page in any status, for the admin panel's Preview. Never
- * cached. A refused or malformed token is an expired link; a page that no longer exists is not found.
+ * cached (`readContentPreview`).
  */
-export async function getPagePreview(pageId: string, token: string): Promise<PagePreview> {
-  if (!IdSchema.safeParse(pageId).success) {
-    return { kind: 'not-found' };
-  }
-  if (token === '') {
-    return { kind: 'expired' };
-  }
-  try {
-    const response = await apiRequest(`/v1/preview/pages/${encodeURIComponent(pageId)}`, {
-      schema: PreviewPageResponseSchema,
-      query: { token },
-    });
-    return { kind: 'page', page: response.data };
-  } catch (error) {
-    if (error instanceof ApiForbiddenError || error instanceof ApiValidationError) {
-      return { kind: 'expired' };
-    }
-    if (error instanceof ApiNotFoundError) {
-      return { kind: 'not-found' };
-    }
-    throw error;
-  }
+export function getPagePreview(
+  pageId: string,
+  token: string,
+): Promise<ContentPreview<PreviewPage>> {
+  return readContentPreview(
+    (id) => `/v1/preview/pages/${id}`,
+    PreviewPageResponseSchema,
+    pageId,
+    token,
+  );
 }

@@ -40,7 +40,7 @@ export default async function PagePreviewRoute({
   if (preview.kind === 'expired') {
     return <ExpiredPreview />;
   }
-  const { page } = preview;
+  const page = preview.item;
   return (
     <CmsPage
       title={page.title}

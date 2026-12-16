@@ -105,8 +105,8 @@ apps/web/
 │   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14).
 │   │                             Phase 5 adds the provider fill and consent gate (packages/ad-providers)
 │   ├── consent/                  Consent tool integration
-│   ├── cms/                      CMS page and rich text rendering
-│   ├── blog/                     Blog list, post, table of contents
+│   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
+│   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
 │   ├── faq/                      FAQ list and item
 │   ├── submissions/              /submit-game form and upload
 │   ├── contact/                  Contact form

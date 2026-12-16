@@ -15,8 +15,8 @@ const STATUS_WORDS: Readonly<Record<ContentStatus, string>> = {
 };
 
 /** The preview banner's sentence: what the admin is looking at and who else can see it. */
-export function previewNotice(status: ContentStatus): string {
+export function previewNotice(status: ContentStatus, item: 'page' | 'post' = 'page'): string {
   return status === 'PUBLISHED'
-    ? 'Preview: this page is published. This is how it looks now.'
-    : `Preview: this page is ${STATUS_WORDS[status]}. Visitors cannot see it.`;
+    ? `Preview: this ${item} is published. This is how it looks now.`
+    : `Preview: this ${item} is ${STATUS_WORDS[status]}. Visitors cannot see it.`;
 }

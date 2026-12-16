@@ -32,8 +32,8 @@ function props(token?: string) {
 describe('the page preview route', () => {
   it('draws the page under a Preview banner that names its status', async () => {
     vi.mocked(getPagePreview).mockResolvedValue({
-      kind: 'page',
-      page: {
+      kind: 'item',
+      item: {
         slug: 'terms',
         title: 'Terms of use',
         contentHtml: '<p>Draft terms.</p>',

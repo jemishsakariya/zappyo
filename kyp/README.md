@@ -217,7 +217,7 @@ to build next. Code and `kyp` must always tell the same story.
 > game and category JSON-LD in place (P4-FE-03 built; its check in Google's online validators waits for the owner);
 > the sitemaps and `robots.txt` (P4-FE-04, P4-FE-05); one-hop redirects for moved content and upper-case
 > addresses (P4-FE-06); rich text with heading anchors and scrolling tables (P4-FE-07); CMS pages at `/{slug}`
-> and their preview (P4-FE-08). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
+> and their preview (P4-FE-08); the blog list, category and post pages and the post preview (P4-FE-09). Admin panel so far: the SEO screens and cards, the CMS pages, revisions, the blog, FAQs
 > and navigation menus (P4-AD-01 to P4-AD-16).
 
 ---

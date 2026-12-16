@@ -69,8 +69,8 @@ describe('a page preview', () => {
   it('reads the page with the token, never from the cache', async () => {
     const fetchMock = answer({ data: { ...PAGE, status: 'DRAFT', publishedAt: null } });
     expect(await getPagePreview(PAGE_ID, 'tok')).toMatchObject({
-      kind: 'page',
-      page: { status: 'DRAFT' },
+      kind: 'item',
+      item: { status: 'DRAFT' },
     });
     const [url, init] = fetchMock.mock.calls.at(-1) ?? ['', {}];
     expect(url).toBe(`http://api.internal:4000/v1/preview/pages/${PAGE_ID}?token=tok`);
