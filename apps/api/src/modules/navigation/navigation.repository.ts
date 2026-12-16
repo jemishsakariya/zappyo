@@ -106,6 +106,11 @@ export interface NavigationRepository {
     menuId: string,
     items: readonly NewNavigationItem[],
   ): Promise<void>;
+  /** Every category, page and collection that is not deleted, by name, at most `limit` of each. */
+  listTargets(
+    client: Database,
+    limit: number,
+  ): Promise<{ categoryIds: string[]; pageIds: string[]; collectionIds: string[] }>;
   /** The categories, pages and collections with these ids that are not deleted. */
   findTargets(
     client: Database,
@@ -171,6 +176,34 @@ export function createNavigationRepository(): NavigationRepository {
       await transaction.navigationItem.createMany({
         data: items.map((item, sortOrder) => ({ ...item, menuId, sortOrder })),
       });
+    },
+
+    async listTargets(client, limit) {
+      const [categories, pages, collections] = await Promise.all([
+        client.category.findMany({
+          where: { deletedAt: null },
+          select: { id: true },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          take: limit,
+        }),
+        client.contentPage.findMany({
+          where: { deletedAt: null },
+          select: { id: true },
+          orderBy: [{ title: 'asc' }, { id: 'asc' }],
+          take: limit,
+        }),
+        client.collection.findMany({
+          where: { deletedAt: null },
+          select: { id: true },
+          orderBy: [{ title: 'asc' }, { id: 'asc' }],
+          take: limit,
+        }),
+      ]);
+      return {
+        categoryIds: categories.map((row) => row.id),
+        pageIds: pages.map((row) => row.id),
+        collectionIds: collections.map((row) => row.id),
+      };
     },
 
     async findTargets(client, { categoryIds, pageIds, collectionIds }) {

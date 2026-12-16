@@ -75,7 +75,10 @@ apps/admin/
 │   │                               homepage.queries.ts, lib/section-types.ts (type names, the summary
 │   │                               line, starting settings, the form schema), the screen, the row,
 │   │                               HomepageSectionDialog and the per-type settings fields
-│   ├── navigation/
+│   ├── navigation/                 The website's menus (P4-AD-16): navigation api and queries, the
+│   │                               screen with the place tabs, MenuCard, MenuItemDialog, MenuDialog,
+│   │                               lib/menu-items.ts (places, fixed site pages, item form) and
+│   │                               lib/menu-form.ts
 │   ├── pages/                      CMS pages (P4-AD-08 to 10): pages.api.ts and pages.queries.ts, the
 │   │                               table, the editor (PageForm, PageStatusCard, lib/page-form.ts), the
 │   │                               revisions screen

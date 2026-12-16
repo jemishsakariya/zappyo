@@ -54,6 +54,7 @@ describe('routes', () => {
     expect(routes.blogTags()).toBe('/blog/tags');
     expect(routes.blogAuthors()).toBe('/blog/authors');
     expect(routes.faqs()).toBe('/faqs');
+    expect(routes.navigation()).toBe('/navigation');
     expect(routes.collections()).toBe('/collections');
     expect(routes.newCollection()).toBe('/collections/new');
     expect(routes.collection('a/b')).toBe('/collections/a%2Fb');

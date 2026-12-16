@@ -10,6 +10,7 @@ import {
   AdminNavigationMenuSchema,
   AdminPageSchema,
   dataOf,
+  NavigationLinkTargetsSchema,
   ErrorBodySchema,
   PublicNavigationSchema,
   SettingsGroupSchema,
@@ -34,6 +35,7 @@ const MenusBody = z.object({ data: z.array(AdminNavigationMenuSchema) });
 const PublicBody = dataOf(PublicNavigationSchema);
 const PageBody = dataOf(AdminPageSchema);
 const SettingsBody = dataOf(SettingsGroupSchema);
+const TargetsBody = dataOf(NavigationLinkTargetsSchema);
 
 let testApp: TestApp;
 let admin: SignedInAdmin;
@@ -379,6 +381,55 @@ describe('the public navigation', () => {
   });
 });
 
+describe('the link targets of the picker', () => {
+  it('lists categories, pages and collections by name, with where each leads or null when not public', async () => {
+    const id = unique();
+    // Through the API, so the cached public category tree is refreshed and knows it.
+    const shown = z.object({ data: z.object({ id: z.string() }) }).parse(
+      ok(
+        await send('POST', '/v1/admin/categories', {
+          name: `Pick shown ${id}`,
+          slug: `pick-shown-${id}`,
+        }),
+        201,
+      ).json(),
+    ).data;
+    const hidden = await database.client.category.create({
+      data: { slug: `pick-hidden-${id}`, name: `Pick hidden ${id}`, isVisible: false },
+    });
+    const deleted = await database.client.category.create({
+      data: { slug: `pick-gone-${id}`, name: `Pick gone ${id}`, deletedAt: new Date() },
+    });
+    const draft = await createPage();
+    const live = await publishPage(await createPage());
+    const collection = await database.client.collection.create({
+      data: { slug: `pick-draft-${id}`, title: `Pick draft ${id}` },
+    });
+    const manager = await loginAsAdmin(database.client, { permissions: ['navigation.manage'] });
+
+    const response = ok(await send('GET', '/v1/admin/navigation/link-targets', undefined, manager));
+    const targets = TargetsBody.parse(response.json()).data;
+    expect(targets.categories).toContainEqual({
+      id: shown.id,
+      name: `Pick shown ${id}`,
+      href: `/category/pick-shown-${id}`,
+    });
+    expect(targets.categories).toContainEqual({
+      id: hidden.id,
+      name: `Pick hidden ${id}`,
+      href: null,
+    });
+    expect(targets.categories.map((target) => target.id)).not.toContain(deleted.id);
+    expect(targets.pages).toContainEqual({ id: draft.id, name: draft.title, href: null });
+    expect(targets.pages).toContainEqual({ id: live.id, name: live.title, href: `/${live.slug}` });
+    expect(targets.collections).toContainEqual({
+      id: collection.id,
+      name: `Pick draft ${id}`,
+      href: null,
+    });
+  });
+});
+
 describe('permissions', () => {
   it('needs navigation.manage for every admin route', async () => {
     const other = await loginAsAdmin(database.client, { permissions: ['pages.manage'] });
@@ -408,6 +459,9 @@ describe('permissions', () => {
     ).toBe(403);
     expect(
       (await send('DELETE', `/v1/admin/navigation/menus/${menu.id}`, undefined, other)).statusCode,
+    ).toBe(403);
+    expect(
+      (await send('GET', '/v1/admin/navigation/link-targets', undefined, other)).statusCode,
     ).toBe(403);
     const manager = await loginAsAdmin(database.client, { permissions: ['navigation.manage'] });
     ok(await send('GET', '/v1/admin/navigation/menus', undefined, manager));

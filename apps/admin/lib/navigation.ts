@@ -10,6 +10,7 @@ import {
   Image,
   LayoutList,
   Library,
+  Menu,
   ListX,
   MessageCircleQuestion,
   Newspaper,
@@ -112,6 +113,14 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: LayoutList,
         permission: 'homepage.manage',
         description: 'Choose, order and show or hide the sections of the homepage.',
+      },
+      {
+        label: 'Navigation',
+        href: routes.navigation(),
+        icon: Menu,
+        permission: 'navigation.manage',
+        description:
+          'The links of the header, the sidebar, the footer sections and the social links.',
       },
       {
         label: 'Pages',

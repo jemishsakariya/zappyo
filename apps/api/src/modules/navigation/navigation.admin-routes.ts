@@ -6,6 +6,7 @@ import {
   AdminNavigationMenuSchema,
   CreateNavigationMenuBodySchema,
   dataOf,
+  NavigationLinkTargetsSchema,
   NavigationMenuParamsSchema,
   ReplaceNavigationItemsBodySchema,
   UpdateNavigationMenuBodySchema,
@@ -32,6 +33,16 @@ export function registerNavigationAdminRoutes(
       response: { 200: z.object({ data: z.array(AdminNavigationMenuSchema) }) },
     },
     handler: async () => ({ data: await service.list() }),
+  });
+
+  app.get('/v1/admin/navigation/link-targets', {
+    config: PERMISSION,
+    schema: {
+      summary: 'The categories, pages and collections a menu item may point at, by name',
+      tags: TAGS,
+      response: { 200: dataOf(NavigationLinkTargetsSchema) },
+    },
+    handler: async () => ({ data: await service.linkTargets() }),
   });
 
   app.post('/v1/admin/navigation/menus', {

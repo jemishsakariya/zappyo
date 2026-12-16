@@ -148,6 +148,26 @@ export const ReplaceNavigationItemsBodySchema = z.strictObject({
 
 export const NavigationMenuParamsSchema = z.object({ menuId: IdSchema });
 
+/**
+ * A category, CMS page or collection a menu item may point at, for the admin panel's link picker
+ * (`GET /v1/admin/navigation/link-targets`, P4-AD-16): its id (the item's `target`), its name, and where it
+ * leads now (`null` while the public cannot see it, as on a menu item).
+ */
+export const NavigationLinkTargetSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  href: z.string().nullable(),
+});
+
+/** The most targets of each kind the picker's route answers, by name. */
+export const NAVIGATION_LINK_TARGETS_MAX = 1_000;
+
+export const NavigationLinkTargetsSchema = z.object({
+  categories: z.array(NavigationLinkTargetSchema),
+  pages: z.array(NavigationLinkTargetSchema),
+  collections: z.array(NavigationLinkTargetSchema),
+});
+
 /** One link as the website draws it. */
 export const PublicNavigationLinkSchema = z.object({
   label: z.string(),
@@ -180,5 +200,7 @@ export type AdminNavigationMenu = z.infer<typeof AdminNavigationMenuSchema>;
 export type CreateNavigationMenuBody = z.infer<typeof CreateNavigationMenuBodySchema>;
 export type UpdateNavigationMenuBody = z.infer<typeof UpdateNavigationMenuBodySchema>;
 export type ReplaceNavigationItemsBody = z.infer<typeof ReplaceNavigationItemsBodySchema>;
+export type NavigationLinkTarget = z.infer<typeof NavigationLinkTargetSchema>;
+export type NavigationLinkTargets = z.infer<typeof NavigationLinkTargetsSchema>;
 export type PublicNavigationLink = z.infer<typeof PublicNavigationLinkSchema>;
 export type PublicNavigation = z.infer<typeof PublicNavigationSchema>;

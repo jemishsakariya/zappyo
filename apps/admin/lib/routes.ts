@@ -88,6 +88,8 @@ export const routes = {
   blogAuthors: (): string => '/blog/authors',
   /** The FAQ groups (P4-AD-14). */
   faqs: (): string => '/faqs',
+  /** The website's menus (P4-AD-16). */
+  navigation: (): string => '/navigation',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

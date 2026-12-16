@@ -13,8 +13,12 @@
  */
 import { runInTransaction, type DatabaseClient, type Transaction } from '@zappyo/database';
 import {
+  NAVIGATION_LINK_TARGETS_MAX,
   PublicNavigationSchema,
   type AdminNavigationMenu,
+  type NavigationLinkTarget,
+  type NavigationLinkTargets,
+  type NavigationLinkType,
   type CreateNavigationMenuBody,
   type NavigationItemInput,
   type PublicNavigation,
@@ -64,6 +68,8 @@ export interface NavigationService {
     body: ReplaceNavigationItemsBody,
     context: RequestContext,
   ): Promise<AdminNavigationMenu>;
+  /** Every category, page and collection a menu item may point at, by name, with where each leads now. */
+  linkTargets(): Promise<NavigationLinkTargets>;
   /** Every visible menu as the website draws it. */
   publicNavigation(): Promise<PublicNavigation>;
 }
@@ -230,6 +236,29 @@ export function createNavigationService({
         });
         return present(transaction, after);
       });
+    },
+
+    async linkTargets() {
+      const ids = await repository.listTargets(database, NAVIGATION_LINK_TARGETS_MAX);
+      const asItems = (linkType: NavigationLinkType, targets: readonly string[]) =>
+        targets.map((target) => ({ linkType, target }));
+      const items = [
+        ...asItems('CATEGORY', ids.categoryIds),
+        ...asItems('PAGE', ids.pageIds),
+        ...asItems('COLLECTION', ids.collectionIds),
+      ];
+      const linkOf = await links.load(database, items);
+      const targetsOf = (linkType: NavigationLinkType, targets: readonly string[]) =>
+        targets.flatMap((id): NavigationLinkTarget[] => {
+          const { href, targetName } = linkOf({ linkType, target: id });
+          // Deleted between the two reads: left out.
+          return targetName === null ? [] : [{ id, name: targetName, href }];
+        });
+      return {
+        categories: targetsOf('CATEGORY', ids.categoryIds),
+        pages: targetsOf('PAGE', ids.pageIds),
+        collections: targetsOf('COLLECTION', ids.collectionIds),
+      };
     },
 
     async publicNavigation() {
