@@ -148,7 +148,7 @@ test.describe('with games.edit', () => {
     await openBasic(page, game.id);
 
     const warning = page.getByText(
-      'This is live on the website. Saving a new slug moves it to a new address, and links to the old address stop working.',
+      'This is live on the website. Saving a new slug moves it to a new address, and the old address redirects to it.',
     );
     await expect(warning).toHaveCount(0);
     await form(page).getByLabel('Slug (required)').fill(`live-basic-${id}-new`);

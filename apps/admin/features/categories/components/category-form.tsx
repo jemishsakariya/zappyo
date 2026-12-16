@@ -212,6 +212,7 @@ export function CategoryForm(props: CategoryFormProps): JSX.Element {
           sourceName="name"
           prefix="/category/"
           hint="The end of the category's address on the website."
+          isPublished={loaded?.isVisible === true}
         />
         <ParentField editedId={loaded?.id ?? null} />
         <RichTextField<CategoryValues>

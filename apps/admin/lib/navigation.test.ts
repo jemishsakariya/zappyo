@@ -73,6 +73,7 @@ describe('visibleNavigation', () => {
     ]);
     expect(labels(['dashboard.view', 'settings.manage'])).toEqual(['Dashboard', 'Settings']);
     expect(labels(['dashboard.view', 'seo.manage'])).toEqual(['Dashboard', 'SEO settings']);
+    expect(labels(['dashboard.view', 'redirects.manage'])).toEqual(['Dashboard', 'Redirects']);
     expect(labels(['dashboard.view', 'admin-users.manage', 'settings.manage'])).toEqual([
       'Dashboard',
       'Admin users',

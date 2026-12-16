@@ -62,6 +62,8 @@ export const routes = {
   homepage: (): string => '/homepage',
   /** The site-wide SEO values (kyp/adminpanel/screens.md, `/seo/settings`). */
   seoSettings: (): string => '/seo/settings',
+  /** Old paths sent to new ones (kyp/adminpanel/screens.md, `/seo/redirects`). */
+  redirects: (): string => '/seo/redirects',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

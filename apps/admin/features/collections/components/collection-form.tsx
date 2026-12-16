@@ -172,6 +172,7 @@ export function CollectionForm(props: CollectionFormProps): JSX.Element {
           sourceName="title"
           prefix="/collection/"
           hint="The end of the collection's address on the website."
+          isPublished={props.mode === 'edit' && props.collection.status === 'PUBLISHED'}
         />
         <RichTextField<CollectionValues>
           name="descriptionHtml"

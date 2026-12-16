@@ -143,9 +143,8 @@ Rules:
    show the stale-update dialog: "Someone else saved this while you were editing." The user can
    **reload** (lose their changes) or **copy their changes** and reload. Never overwrite silently.
 6. Slugs are generated from the title until the user edits the slug by hand. After the item is published,
-   changing a slug shows a warning that a redirect will be created.
-   **As built (P2-AD-12):** redirects come in Phase 4, so until then `SlugField`'s `isPublished` warning
-   says the old address stops working; P4-AD-04 changes the text.
+   changing a slug shows a warning that a redirect will be created (`SlugField`'s `isPublished`: "This is
+   live on the website. Saving a new slug moves it to a new address, and the old address redirects to it.").
 7. Create and edit use the **same form component** with a `mode` prop. Do not build two forms.
 8. Long forms are split into sections, or into tabs for the game editor. Each tab saves on its own.
    **As built (P2-AD-11):** a game editor tab is a page under `app/(panel)/games/[gameId]/<tab>/`, inside

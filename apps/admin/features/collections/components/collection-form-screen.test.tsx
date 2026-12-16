@@ -203,6 +203,19 @@ describe('editing a collection', () => {
     expect(screen.queryByRole('link', { name: /View on site/ })).toBeNull();
   });
 
+  it('warns that the old address will redirect when a published collection’s slug changes (P4-AD-04)', async () => {
+    const user = renderEdit();
+    const slug = await screen.findByLabelText('Slug (required)');
+    await user.type(slug, '-2');
+    expect(screen.getByText(/the old address redirects to it/)).toBeDefined();
+    cleanup();
+
+    api.getCollection.mockResolvedValue(sampleCollection({ status: 'DRAFT' }));
+    const second = renderEdit();
+    await second.type(await screen.findByLabelText('Slug (required)'), '-2');
+    expect(screen.queryByText(/the old address redirects to it/)).toBeNull();
+  });
+
   it('says when the collection does not exist', async () => {
     api.getCollection.mockRejectedValue(apiError(404, 'NOT_FOUND', 'Not found.'));
     renderEdit();

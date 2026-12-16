@@ -145,6 +145,7 @@ export function TagDialog({
             sourceName="name"
             prefix="/tag/"
             hint="The end of the tag's address on the website."
+            isPublished={tag?.isVisible === true}
           />
           <TextareaField<TagValues>
             name="description"

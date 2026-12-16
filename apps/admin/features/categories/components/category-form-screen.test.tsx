@@ -250,6 +250,21 @@ describe('editing a category', () => {
     expect(screen.queryByRole('link', { name: /View on site/ })).toBeNull();
   });
 
+  it('warns that the old address will redirect when a visible category’s slug changes (P4-AD-04)', async () => {
+    api.getCategory.mockResolvedValue(tree()[1] ?? sampleCategory());
+    const user = renderEdit(ID.shooter);
+    const slug = await screen.findByLabelText('Slug (required)');
+    expect(screen.queryByText(/the old address redirects to it/)).toBeNull();
+    await user.type(slug, '-games');
+    expect(screen.getByText(/the old address redirects to it/)).toBeDefined();
+    cleanup();
+
+    api.getCategory.mockResolvedValue({ ...(tree()[1] ?? sampleCategory()), isVisible: false });
+    const second = renderEdit(ID.shooter);
+    await second.type(await screen.findByLabelText('Slug (required)'), '-games');
+    expect(screen.queryByText(/the old address redirects to it/)).toBeNull();
+  });
+
   it('shows the category’s SEO fields under its form (P4-AD-02)', async () => {
     api.getCategory.mockResolvedValue(tree()[1] ?? sampleCategory());
     renderEdit(ID.shooter);

@@ -275,6 +275,24 @@ describe('creating and editing a tag', () => {
     });
   });
 
+  it('warns that the old address will redirect when a visible tag’s slug changes (P4-AD-04)', async () => {
+    const user = renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Logic' }));
+    const visible = await screen.findByRole('dialog', { name: 'Edit "Logic"' });
+    await user.type(within(visible).getByLabelText('Slug (required)'), '-games');
+    expect(within(visible).getByText(/the old address redirects to it/)).toBeDefined();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await user.click(within(visible).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Pixel art' }));
+    const hidden = await screen.findByRole('dialog', { name: 'Edit "Pixel art"' });
+    await user.type(within(hidden).getByLabelText('Slug (required)'), '-games');
+    expect(within(hidden).queryByText(/the old address redirects to it/)).toBeNull();
+  });
+
   it('saves against the version it opened, even when a newer one arrives in the background', async () => {
     api.updateTag.mockResolvedValue(sampleTag());
     const client = createQueryClient();
