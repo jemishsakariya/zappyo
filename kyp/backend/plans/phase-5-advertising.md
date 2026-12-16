@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 4 done; platform step P5-PL-01 in [../../plans/phase-5-advertising.md](../../plans/phase-5-advertising.md) (plan review). Real ad units also depend on P5-PL-02 (outside approvals). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -36,7 +36,7 @@ backend. Revenue reporting is designed but waits for provider approval.
 - Interstitial, pre-roll, mid-roll and rewarded formats are separate unit formats that only providers
   supporting them may use. They are never built from display units.
 - Provider approval is an outside dependency. Until it arrives, everything is built and tested with the
-  `internal` provider and provider test modes.
+  `internal_promo` provider and test mode (the code-only `test` provider), [decision 0027](../../decisions/0027-phase-5-advertising-rules.md).
 - We never invent impressions, clicks or revenue.
 
 ## Steps
@@ -51,6 +51,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Done when:** a fresh install has providers and placements, all off.
   - **Tests:** integration — seed idempotent; placement and provider keys unique; snapshot uniqueness key.
   - **Plan change (P4-PL-05 review, 2026-12-16):** the website already uses `home_leaderboard`, `category_infeed` (every list page), `game_below_player` and `game_sidebar` (`apps/web/features/ads/lib/placements.ts`), and the homepage seed holds an `AD_SLOT` section (`packages/database/src/seed/homepage.ts`). Seed exactly those keys, plus the new `blog_*` keys; `database-design.md` section 9 lists only three and needs `category_infeed`.
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md)):** seed the providers `internal_promo`, `adsense_display` and `h5_games_ads` (all off) and the six system placements `home_leaderboard`, `category_infeed`, `game_below_player`, `game_sidebar`, `blog_list_infeed`, `blog_post_bottom` (off, with their page types and a desktop and a phone size). A placement stores what fills it (a provider key); a campaign may run in several placements (`ad_campaign_placements`).
 
 - [ ] **P5-BE-02 — Provider configuration**
   - **Do:** One Zod schema per provider for its public config (publisher id and other non-secret values)
@@ -88,6 +89,7 @@ backend. Revenue reporting is designed but waits for provider approval.
     priority, placement. Campaigns are served by the `internal` and `direct` providers.
   - **Where:** `apps/api/src/modules/advertisements/campaigns.*`.
   - **Depends on:** P5-BE-03, P2-BE-07.
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md)):** both kinds (`PROMO`, `SPONSOR`) are served by `internal_promo`; the target is an `https://` URL or a path on our site.
   - **Done when:** an admin can run a house banner in any placement for a date range.
   - **Tests:** integration — outside its dates a campaign is absent; end before start refused; priority
     decides between two active campaigns; non-`https` target refused.
@@ -118,6 +120,7 @@ backend. Revenue reporting is designed but waits for provider approval.
     never contains a secret (checked against every stored secret value); cache cleared on any ad change;
     unknown `pageType` refused.
   - **Plan change (P4-PL-05 review, 2026-12-16):** a `device=` query clashes with FE-0024: the server cannot know the device and pages are cached by address, so the HTML must be the same for every device. Return every device's rules for a page type and let the website apply them with breakpoint classes. Take `pageType` values from a shared list in `@zappyo/validation` (as decision 0025 does for paths), and tag a per-game answer with `ads` and `game:{slug}`.
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) point 5):** `GET /v1/ads/config` takes no query and answers for the whole site; per-game rules come from the public game (`isAdsEnabled`, `ageClassification`), and campaigns that have not ended come with their dates for the website to apply.
 
 - [ ] **P5-BE-08 — `ads.txt`**
   - **Do:** Store lines in settings; validate each line's format (domain, account id, relationship,
@@ -139,6 +142,7 @@ backend. Revenue reporting is designed but waits for provider approval.
   - **Tests:** integration — capability absent when no provider supports it; turning ads off for a game
     removes it from that game's config.
   - **Plan change (P4-PL-05 review, 2026-12-16):** mostly built: `games.is_ads_enabled` exists and is copied with a duplicated game, `ADS_INTERSTITIAL` and `ADS_REWARDED` are runtime capabilities (`runtime-config.schemas.ts`), `/v1/games/:slug/play` returns them, and child-directed content is `ageClassification: CHILD_DIRECTED`. What is left: `isAdsEnabled` in the public answer, a per-game ads route open to `ads.manage` or `games.edit` (decision 0025 point 3), and the choice of where enabled providers filter the capabilities (filtering `/play` would refresh every `game:` tag on a provider change).
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md)):** `/play` is not filtered; the public ad configuration lists the in-game formats on offer and the player host checks it with the game's capability.
 
 - [ ] **P5-BE-10 — Reporting model and endpoint shell**
   - **Do:** Build `GET /v1/admin/ads/reports` over `ad_reporting_snapshots` with date, placement, game,
@@ -207,3 +211,4 @@ backend. Revenue reporting is designed but waits for provider approval.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-BE-01, 02, 03, 06, 07, 08, 09 and 12: placement keys in use, the secret settings to reuse, the ads settings route, no device query, and what of the game fields and cache tag exists. |
+| 2026-12-16 | Reviewed at phase start (P5-PL-01): decisions from decision 0027 on P5-BE-01, 05, 07 and 09 (provider keys, system placements, campaign kinds and targets, one public configuration, in-game formats). |

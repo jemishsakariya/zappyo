@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; amended by [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) (Phase 5: sizes from the ad configuration as CSS variables, the placeholder setting removed) |
 | **Date** | 2026-12-15 |
 | **Decided by** | The team, at P3-FE-14 |
 | **Affects** | `apps/web/features/ads/` (`AdSlot`, `AdSlotBox`, `lib/placements.ts`), `lib/config.ts` (`WEB_SHOW_AD_PLACEHOLDERS`), the home, list and game pages; [../ads-and-consent.md](../ads-and-consent.md) section 3 |

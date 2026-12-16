@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 4 done. Backend Phase 5 (ad providers, placements, units, campaigns, ads.txt, consent settings, ad rules). Frontend Phase 5 (placement slots on the public site). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -59,6 +59,7 @@ are prepared but stay blocked until the providers approve the site.
   - **Tests:** component — malformed publisher id rejected; secret field shows "Saved" and Replace only;
     enabling a provider with missing required fields is refused with the list.
   - **Plan change (P4-PL-05 review, 2026-12-16):** `SecretField` exists (`components/form/text-fields.tsx`): reuse it. Leave the Ad Manager card out until its adapter exists (P5-PL-01's key list).
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md)):** three cards: AdSense display, H5 Games Ads, and Internal promotions (house promotions and direct sponsors).
 
 - [ ] **P5-AD-03 — Placements**
   - **Do:** Build `/ads/placements`: table (name, page type, position, device, reserved size, enabled, filled
@@ -91,6 +92,7 @@ are prepared but stay blocked until the providers approve the site.
 
 ### Rules and per-game control
   - **Plan change (P4-PL-05 review, 2026-12-16):** this plan allows "https or an internal page" as a target, P5-BE-05 allows `https` only: pick one. Pick the image by media id with `MediaFormField` (decision 0026).
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) point 10):** an `https://` URL or a path on our own site.
 
 - [ ] **P5-AD-06 — Global ad rules**
   - **Do:** Build `/ads/settings`: interstitial frequency limits (minimum time between, maximum per
@@ -114,6 +116,7 @@ are prepared but stay blocked until the providers approve the site.
 
 ### Compliance
   - **Plan change (P4-PL-05 review, 2026-12-16):** the game editor allows `games.edit`, plus `seo.manage` on the SEO tab (`features/games/lib/editor-tabs.ts`), and the Advertising Manager has no `games.edit`: add an `advertising` tab to `GameEditorTab` with an edit rule of `games.edit` or `ads.manage`. Drop the child-directed flag (it is `ageClassification`, on the Basic tab), add the frequency override to P5-BE-09 or remove it, and link to the ad capability switches already on the Game configuration tab.
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) point 11):** no child-directed flag and no frequency override.
 
 - [ ] **P5-AD-08 — ads.txt**
   - **Do:** Build `/ads/ads-txt`: plain-text editor, line-by-line validation, suggested lines from enabled
@@ -202,3 +205,4 @@ are prepared but stay blocked until the providers approve the site.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-AD-01, 02, 05, 06, 07, 09, 10 and 11: the top bar's real place, `SecretField`, the ads settings route, the game Advertising tab's permission, no own report counts before Phase 7, and where the checks go. |
+| 2026-12-16 | Reviewed at phase start (P5-PL-01): decisions from decision 0027 on P5-AD-02, 05 and 07 (three provider cards, campaign targets, no per-game child-directed flag or frequency override). |

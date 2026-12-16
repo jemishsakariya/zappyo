@@ -10,6 +10,8 @@ Advertising is a core business feature, so it is built as a system, not as scrip
 > production draws no slot yet), with sizes per device set by CSS
 > ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md)).
 >
+> Phase 5's open choices are settled in [decision 0027](../decisions/0027-phase-5-advertising-rules.md) (P5-PL-01).
+>
 > **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
 > a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
 > mark real ad delivery as done before approval.
@@ -41,8 +43,13 @@ Configuration and reporting are backend and admin work: see
 A **placement** is a named spot on a page. Pages render placements by name; they know nothing about
 providers.
 
-Placements are rows in the database managed by admins. The four below come from the prototype and are the
-seed data. Names are snake_case.
+Placements are rows in the database managed by admins. The six below are the system placements, seeded
+off and never deleted (only disabled); the first four come from the prototype. Names are snake_case.
+Admins may add more placements for the homepage, drawn through its `AD_SLOT` sections. Each placement
+lists the page types it shows on (`AD_PAGE_TYPES` in `@zappyo/validation`: `home`, `category`, `tag`,
+`collection`, `games_list`, `search`, `game`, `blog_list`, `blog_post`), its devices (`DESKTOP`, `PHONE`)
+and what fills it (`adsense_display` through its linked unit, or `internal_promo` through the running
+campaign of highest priority).
 
 | Placement | Page | Position | Desktop size | Phone size |
 |---|---|---|---|---|
@@ -50,21 +57,23 @@ seed data. Names are snake_case.
 | `category_infeed` | List pages | Under the game grid, only when more than six games are listed | 970×90 | 300×250 |
 | `game_below_player` | Game page | Under the player frame | 728×90 | 320×100 |
 | `game_sidebar` | Game page | Top of the right column | 300×250 | Moves below the game info; 300×250 |
+| `blog_list_infeed` | Blog list | Under the post list | 728×90 | 320×100 |
+| `blog_post_bottom` | Blog post | Under the post's text | 728×90 | 320×100 |
 
-Other placements the spec expects, added in Phase 5 with the same component: blog list and blog post slots,
-a slot between homepage sections, a sidebar slot, in-feed slots inside game grids.
-
-What the API returns for each placement (public, cached with the `ads` tag):
+`GET /v1/ads/config` answers once for the whole site (no page, device or game query; [decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 5).
+Per-game rules come from the public game (`isAdsEnabled`, `ageClassification`). What it returns for each
+placement (public, cached with the `ads` tag):
 
 | Field | Meaning |
 |---|---|
 | `name` | The placement name |
 | `enabled` | On or off |
-| `provider` | Which adapter fills it (`adsense_display`, `internal_promo`, `test`, …) |
-| `unit` | The public provider unit id, or the promo campaign data |
-| `sizes` | Reserved size per device class |
+| `filledBy` | Which provider fills it (`adsense_display` or `internal_promo`); test mode uses `test` instead |
+| `unit` | The public AdSense unit id, or `null` |
+| `campaigns` | For `internal_promo`: the campaigns that have not ended, with image, link, dates and priority. The website applies the dates when it draws the page. |
+| `sizes` | Reserved size for `DESKTOP` and `PHONE` |
 | `devices` | Which device classes show it |
-| `pageRules` | Pages where it is shown or hidden |
+| `pageTypes` | The page types it shows on |
 
 Secrets and reporting credentials never reach the browser.
 
@@ -80,7 +89,7 @@ Every display ad on the site goes through one component.
 
 | Behaviour | Rule |
 |---|---|
-| **Reserved size** | The slot renders a box with the placement's size for the current device class before any script runs. The size is in the server's HTML as CSS for each breakpoint ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md)), so CLS stays at zero. |
+| **Reserved size** | The slot renders a box with the placement's size for the current device class before any script runs. The sizes come from the configuration as CSS variables in the slot's `style` attribute, and a device the placement does not target hides it with breakpoint classes ([FE-0024](./decisions/FE-0024-ad-slot-placeholders-and-reserved-sizes.md), amended by [decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 6), so the HTML is the same on every device and CLS stays at zero. |
 | **Label** | "ADVERTISEMENT" above the box, in the `label-mono-xs` style from [ui-ux-design-system.md](./ui-ux-design-system.md). |
 | **Lazy** | The provider is asked for an ad only when the slot is near the viewport. |
 | **Consent** | Nothing loads until the consent state allows it (section 6). |
@@ -147,8 +156,8 @@ Rules for every adapter:
 |---|---|---|
 | `adsense_display` | display | Google AdSense display units. Needs site approval. |
 | `h5_games_ads` | interstitial, rewarded | Google H5 Games Ads (Ad Placement API). Needs separate approval. |
-| `internal_promo` | display | Our own promotional banners and direct sponsorships: an image, a link and campaign dates from the API. Needs no outside approval, so it works from day one. |
-| `test` | display, interstitial, rewarded | Deterministic fake ads for test mode, development and automated tests. Can be told to return any outcome. |
+| `internal_promo` | display | Our own promotional banners and direct sponsorships (campaign kinds `PROMO` and `SPONSOR`): an image, a link (`https://` or a path on our site) and campaign dates from the API. Needs no outside approval, so it works from day one. |
+| `test` | display, interstitial, rewarded | Deterministic fake ads for test mode, development and automated tests. Can be told to return any outcome. Code only: it is not a provider row; test mode uses it in place of every provider. |
 | `google_ad_manager` and other networks | — | Not built at launch. The interface is designed so they can be added. |
 
 ## 5. Display ads and in-game ads
@@ -182,9 +191,14 @@ Rules:
 - The overlay belongs to the host page, not to the game iframe. It has no game controls under it that
   could be clicked by mistake when it closes: the game stays paused until the visitor is back.
 - Games that do not use the SDK get no in-game ads.
-- Whether Google's in-game ad API may be driven from the host page in this way is confirmed with the
-  provider's policy and support during Phase 5. If it must run inside the game document, the integration
-  moves into the SDK and this section is updated with a decision record.
+- **Where Google's in-game API runs** ([decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 8): Google's guidance is that when a game is
+  in an iframe, the H5 Games Ads tag and every Ad Placement API call (`adConfig`, `adBreak`) are made
+  inside that iframe. So the host keeps every decision, the pause and the answer above, but the
+  `h5_games_ads` adapter runs inside the game document: after the host allows a break, the SDK in the game
+  runs it there. That wiring, and adding Google's hosts to the game document's stored CSP, is done after
+  H5 Games Ads approval, when it can be tested against the live API; until then the adapter's callback
+  mapping (`adBreakDone` is always called; `beforeAd`/`afterAd` only when an ad shows; the reward only from
+  `adViewed`) is tested against a mocked `adBreak`. The `test` provider's overlay is drawn by the host.
 
 ## 6. Consent
 
@@ -201,7 +215,9 @@ Which tool we use is an open question for the owner; the code treats it as one m
 4. `features/consent` turns that into one small `ConsentState` object: `adsAllowed`,
    `personalisedAdsAllowed`, `analyticsAllowed`.
 5. `AdSlot`, the ad adapters and the analytics client read `ConsentState`. They load only what it allows.
-6. The footer link "Cookie settings" reopens the tool at any time.
+6. The footer control "Cookie settings" reopens the tool at any time. It is fixed in code after the admin's
+   footer links (menu items are links, not actions) and drawn only when a consent tool is configured
+   ([decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 7).
 
 ### Rules
 
@@ -214,7 +230,9 @@ Which tool we use is an open question for the owner; the code treats it as one m
 | The consent tool fails to load | Treated as "not given". The site and games work. |
 | Consent changes during a visit | New state applies to the next ad request. |
 
-- Consent requirements are configurable by admins ("configure consent requirements").
+- Consent requirements are configurable by admins ("configure consent requirements"): the `consent`
+  settings group holds whether consent is required, the tool (`NONE` until the owner chooses one) and its
+  public id, and what happens without consent (`NON_PERSONALISED` or `NO_PROVIDER_ADS`).
 - First-party platform analytics that use no cookies and no personal identifiers are described in
   [../backend/analytics.md](../backend/analytics.md); optional Google Analytics loads only with
   `analyticsAllowed`.

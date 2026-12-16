@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 2 and 3 done (player, SDK, ad slot placeholders). Backend Phase 5: public ad configuration, per-game ad switch, frequency rules. Outside: Google approval and the consent tool choice (see Blocked items). |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -71,6 +71,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests:** unit — one test per switch; the order (first "off" wins); test mode forces the test
     provider.
   - **Plan change (P4-PL-05 review, 2026-12-16):** admin-set sizes (P5-BE-03, P5-AD-03) cannot follow the compile-time Tailwind classes of `AdSlotBox` (`boxClassName`). Draw them through CSS variables in the `style` attribute (the CSP allows `style-src-attr`) with breakpoint classes, and decide the device in CSS, not on the server. This amends FE-0024: write a decision record first.
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) points 5 and 6):** the decision function takes the site configuration, the page type, the game (`isAdsEnabled`, `ageClassification`) and the time; sizes are CSS variables, devices are breakpoint classes.
 
 - [ ] **P5-FE-04 — The real `AdSlot`**
   - **Do:** Replace the Phase 3 placeholder. Server part: decision, label and the reserved box per device
@@ -116,6 +117,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
 
 ### Google providers
   - **Plan change (P4-PL-05 review, 2026-12-16):** the footer comes only from the admin menus (P4-FE-11), whose link types (`INTERNAL_PATH`, `CATEGORY`, `PAGE`, `COLLECTION`, `EXTERNAL`) cannot be an action, so "Cookie settings" needs either a fixed footer control in code or a new menu item type: decide first. The Consent Mode default script carries the request's nonce (`x-nonce`).
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) points 7 and 9):** a fixed "Cookie settings" control after the footer links, drawn only when a consent tool is configured; the stub adapter now, the real tool when the owner chooses.
 
 - [ ] **P5-FE-07 — AdSense display adapter**
   - **Do:** Write the `adsense_display` adapter: loads the script once with the publisher id from
@@ -157,6 +159,7 @@ internal promos. Real Google ads switch on by configuration once the outside app
   - **Tests:** unit — callback mapping for shown, skipped, no fill and error; reward only on the reward
     callback; never throws.
   - **Plan change (P4-PL-05 review, 2026-12-16):** the game document's CSP allows scripts only from `'self'` (`apps/api/src/modules/game-builds/game-document-headers.ts`), its headers are stored with each build, and some games are cross-origin isolated. Decide in a record whether H5 Games Ads run in the host page or inside the game document before coding; inside means rewriting the stored headers.
+  - **Decided (P5-PL-01, [decision 0027](../../decisions/0027-phase-5-advertising-rules.md) point 8):** Google wants the tag and the Ad Placement API calls inside the game's iframe. The adapter is written for the game document and tested against a mocked `adBreak`; wiring it into the SDK and the stored game CSP waits for H5 Games Ads approval, so this step stays `Blocked` after the adapter is built.
 
 - [ ] **P5-FE-10 — Pre-game ad**
   - **Do:** Optional pre-game ad after the visitor presses Play and before the game loads, only when an
@@ -255,3 +258,4 @@ ticked only after live verification; until then they stay `Blocked` and the phas
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-FE-03 to 06, 09, 10, 12, 13 and 14: sizes through CSS variables (amends FE-0024), what of the slots exists, the Cookie settings control, the game document CSP, and where the emergency test runs. |
+| 2026-12-16 | Reviewed at phase start (P5-PL-01): decisions from decision 0027 on P5-FE-03, 06 and 09 (the decision function's inputs, Cookie settings, H5 Games Ads inside the game frame). |

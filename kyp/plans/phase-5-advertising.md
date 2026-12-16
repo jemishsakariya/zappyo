@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 4 done. Real ads also depend on Google's approval, which is outside our control |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-16 |
 
 ## Goal
 
@@ -51,7 +51,7 @@ be switched on by configuration once Google approves the site.
 
 ## Steps
 
-- [ ] **P5-PL-01 — Review this phase's plans**
+- [x] **P5-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 5 plans against the code from Phases 1–4 and correct them. Confirm the
     `Proposed` decisions this phase depends on. Re-read Google's current AdSense and H5 Games Ads policies
     and integration docs, and correct [../frontend/ads-and-consent.md](../frontend/ads-and-consent.md) where
@@ -61,6 +61,15 @@ be switched on by configuration once Google approves the site.
   - **Done when:** each plan's change log has a "reviewed at phase start" line.
   - **Tests:** none (documentation step).
   - **Plan change (P4-PL-05 review, 2026-12-16):** the provider keys disagree: `kyp/backend/database-design.md` section 9 lists `adsense`, `h5-games-ads`, `ad-manager`, `direct`, `internal`; the website plan and `kyp/frontend/ads-and-consent.md` use `adsense_display`, `h5_games_ads`, `internal_promo`, `test`; P5-AD-02 shows an Ad Manager card the website plan leaves out of scope. Settle one list in `@zappyo/validation` (for example `AD_PROVIDER_KEYS`) with a decision record and correct the four plans before P5-BE-01.
+  - **Built (2026-12-16):** [decision 0027](../decisions/0027-phase-5-advertising-rules.md) settles the open choices: the provider keys
+    (`internal_promo`, `adsense_display`, `h5_games_ads`; `test` in code only), the formats, the six system
+    placements and the shared page types, one public configuration without device or game query, sizes as
+    CSS variables (amends FE-0024), a fixed "Cookie settings" footer control, in-game ads decided by the
+    host with H5 Games Ads inside the game frame (Google's iframe guidance), the consent settings, campaign
+    targets, and the CI layout-shift gate. Google's current H5 guidance was read through search results
+    (this environment cannot open developers.google.com): the tag and every Ad Placement API call go inside
+    the game's iframe, `adBreakDone` is always called, and `onReady` sequences loading. The four plans and
+    [../frontend/ads-and-consent.md](../frontend/ads-and-consent.md) are corrected to match.
 
 - [ ] **P5-PL-02 — Start the outside approvals**
   - **Do:** With the owner: apply for AdSense and H5 Games Ads with the live or staging site, choose a
@@ -70,6 +79,9 @@ be switched on by configuration once Google approves the site.
   - **Depends on:** the owner; a reachable site (staging is enough to prepare, a live domain is needed to apply).
   - **Done when:** each application is submitted or the reason it cannot be is written down.
   - **Tests:** none (outside dependency).
+  - **Blocked (2026-12-16):** no application can be sent yet: AdSense and H5 Games Ads review a live site
+    on its own domain, which does not exist until deployment (Phase 8), and the accounts, the publisher id
+    and the consent tool are the owner's. Rows below and open question 6 in [../README.md](../README.md).
 
 - [ ] **P5-PL-03 — Ad policy review**
   - **Do:** Check every placement on every page type against the rules: ads are labelled; no ad sits next to
@@ -82,6 +94,7 @@ be switched on by configuration once Google approves the site.
   - **Tests:** an end-to-end test measures the distance between the Play button and the nearest ad slot,
     and asserts layout shift stays at or under 0.1 when ads load late or not at all.
   - **Plan change (P4-PL-05 review, 2026-12-16):** the Lighthouse layout-shift gate measures the empty slots that `WEB_SHOW_AD_PLACEHOLDERS=true` draws in CI (`.github/workflows/ci.yml`, decision 0024). Once Phase 5 replaces the placeholders, say whether CI seeds enabled placements filled by the test or internal provider, or keeps the flag as a fallback.
+  - **Decided (P5-PL-01):** the demo seed turns test mode on and enables the six system placements; the flag goes ([decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 12).
 
 - [ ] **P5-PL-04 — End-to-end scenarios for advertising**
   - **Do:** Write Playwright scenario 19 (an admin creates a placement, assigns an internal campaign,
@@ -137,6 +150,7 @@ be switched on by configuration once Google approves the site.
 | Real in-game interstitial and rewarded ads | Google H5 Games Ads approval | 2026-12-04 |
 | Consent tool integration with real settings | Owner's choice of a Google-certified consent tool | 2026-12-04 |
 | Ad revenue reports (Phase 7 screens) | Provider approval and reporting API access | 2026-12-04 |
+| P5-PL-02 (sending the applications) | A live site on its own domain, and the owner's Google accounts | 2026-12-16 |
 
 ## Change log
 
@@ -144,3 +158,4 @@ be switched on by configuration once Google approves the site.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | Notes from the Phase 4 review (P4-PL-05) on P5-PL-01, 03 and 04: one provider key list, the CI layout-shift gate's placeholders, and where scenarios 19 and 23 run. |
+| 2026-12-16 | Reviewed at phase start (P5-PL-01): decision 0027 written; the four plans and ads-and-consent.md corrected; P5-PL-01 ticked. |
