@@ -38,6 +38,18 @@ async function getJson(path: string): Promise<unknown> {
   return response.json();
 }
 
+/** The emails to `address` the mail catcher holds now whose subject contains `subject` (when given), oldest first. */
+export async function caughtEmails(address: string, subject?: string): Promise<CaughtEmail[]> {
+  const query = encodeURIComponent(`to:"${address}"`);
+  const { messages } = SearchSchema.parse(await getJson(`/api/v1/search?query=${query}`));
+  const emails = await Promise.all(
+    messages.map(async ({ ID }) => MessageSchema.parse(await getJson(`/api/v1/message/${ID}`))),
+  );
+  return emails
+    .filter((email) => subject === undefined || email.Subject.includes(subject))
+    .reverse();
+}
+
 /**
  * Waits until the mail catcher holds at least `count` emails to `address` whose subject contains `subject`
  * (when given), and returns them, oldest first.
@@ -46,16 +58,9 @@ export async function waitForEmails(
   address: string,
   { count = 1, subject }: { count?: number; subject?: string } = {},
 ): Promise<CaughtEmail[]> {
-  const query = encodeURIComponent(`to:"${address}"`);
   const deadline = Date.now() + EMAIL_TIMEOUT_MS;
   for (;;) {
-    const { messages } = SearchSchema.parse(await getJson(`/api/v1/search?query=${query}`));
-    const emails = await Promise.all(
-      messages.map(async ({ ID }) => MessageSchema.parse(await getJson(`/api/v1/message/${ID}`))),
-    );
-    const matching = emails
-      .filter((email) => subject === undefined || email.Subject.includes(subject))
-      .reverse();
+    const matching = await caughtEmails(address, subject);
     if (matching.length >= count) {
       return matching;
     }

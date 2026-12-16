@@ -127,7 +127,7 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
     CSP violation, nothing sent to Cloudflare); the API side's tests listed above and
     `submissions.routes.integration.test.ts`.
 
-- [ ] **P6-PL-04 — End-to-end scenarios for submissions**
+- [x] **P6-PL-04 — End-to-end scenarios for submissions**
   - **Do:** Write Playwright scenario 16 (a developer fills in the form, uploads a real build, receives the
     verification email, clicks the link, and the submission enters scanning then pending review) and
     scenario 17 (owned here; P6-AD-09 only refers to it) (a reviewer opens it, reads the scan result, previews it in isolation, adds a note, requests
@@ -139,6 +139,35 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
   - **Depends on:** all backend, frontend and admin steps of this phase.
   - **Done when:** the scenarios pass in CI, reading emails from the mail catcher.
   - **Tests:** the scenarios themselves.
+  - **Built (2026-12-16):** `tests/e2e/scenarios/16-a-developer-submits-a-game.spec.ts` (a developer fills in
+    `/submit-game` on the e2e website, uploads the plain Canvas example from `@zappyo/test-fixtures` with an
+    icon and a screenshot, confirms from the email in Mailpit, and the submission goes through scanning to
+    pending review, with the status page and the two emails; an unconfirmed submission stays out of the
+    reviewer's queue and gets no "We received" email; the fixtures package's EICAR archive is refused by the
+    scan, the developer is told "Not accepted" without an email, nothing is in the games bucket and no preview
+    address is given or served by the real game proxy), `17-admin-reviews-the-submission-and-converts-it.spec.ts`
+    (the Submission Reviewer finds it in the queue, reads the clean scan, plays the private preview through the
+    real proxy on its own `preview-…` host with no panel cookie and no access to the panel, adds an internal
+    note, requests changes; the developer reads the message on the status page and uploads a new build there;
+    the reviewer approves with a note and makes a draft game that the public API and website answer 404 for;
+    each email arrives with the reviewer's words quoted and never the internal note; a second test rejects
+    with a common reason, emailed and shown on the status page) and
+    `public-site/public-forms-reach-the-inboxes.spec.ts` (a contact message and a game report sent on the
+    website appear in the admin inboxes, as text). `tests/e2e/fixtures/submissions.ts` holds the shared steps:
+    `takeTurn` (a PostgreSQL advisory lock that lets one test at a time use a per-address rate limit, after
+    forgetting its counters) and `withSubmissionsOpen` (submissions open, with published developer terms, only
+    while a test fills in the form, then put back as they were), so the scenarios run in every browser
+    project rather than the one-at-a-time project; `fixtures/mail-catcher.ts` gains `caughtEmails`. The upload
+    CORS rule now admits the e2e website (`STORAGE_UPLOAD_TEST_ORIGINS` gains `http://localhost:3102`,
+    `.env.example` and `scripts/src/garage/upload-cors.test.ts`); CI copies `.env.example` and runs
+    `pnpm run setup`, so it applies there too.
+  - **Tests (passed, 2026-12-16):** locally, the three files on Desktop Chromium, Desktop Firefox, Desktop
+    WebKit, Phone Chromium and Phone WebKit with five workers and `--repeat-each=2`: 70 passed. Every
+    scenario and public-site test on Desktop Chromium: 43 passed, 2 skipped (scenario 15 without
+    `E2E_EXTERNAL_GAMES`, a phone-only test). "Site-wide Chromium" with `--no-deps`: 21 passed; the homepage
+    Featured test failed, twice, only because the local database holds the demo catalogue
+    (`pnpm db:seed:demo`: 40 published games ahead of a new one in the Popular order), which CI's e2e job
+    does not add. `scripts/src/garage/upload-cors.test.ts` passed. CI is still to confirm.
 
 - [ ] **P6-PL-05 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". Review the Phase 7 plans.
@@ -199,3 +228,4 @@ The Phase 5 phase review checked this plan against the code. P6-PL-01 settles ea
 | 2026-12-16 | Admin P6-AD-02 to P6-AD-05 and P6-AD-09 done: the submissions queue, the review screen with the private preview on its own route, the review actions with email previews, convert to draft game with the editor's banner (the admin game gains `sourceSubmissionId`), and the Phase 6 browser suite with the Submission Reviewer in the role matrix. Every admin step of Phase 6 is ticked. |
 | 2026-12-16 | The notes thread hides its pending copy once the saved note arrives, so a note never shows twice (the contact inbox browser test caught it); the database design notes the converted build's link to the submission upload session. |
 | 2026-12-16 | Website P6-FE-01, 02, 03, 04, 05, 06 and 09 done: `/submit-game` with the form, resumable uploads and the closed notice, `/submit-game/verify` and `/submit-game/status`; P6-PL-03 done, every protected form now has the bot check. |
+| 2026-12-16 | P6-PL-04 done (CI still to confirm): scenarios 16 and 17 and the public forms test, run in every browser project with turns for the rate-limited forms and submissions opened only while a form is filled in; the upload CORS rule admits the e2e website. |

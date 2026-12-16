@@ -56,7 +56,7 @@ describe('originsFromList', () => {
 });
 
 describe('.env.example', () => {
-  it('lets the admin panel’s and the website’s browser tests upload', () => {
+  it('lets the admin panel’s, the website’s and the end-to-end scenarios’ browser tests upload', () => {
     const example = readFileSync(
       path.resolve(import.meta.dirname, '../../../.env.example'),
       'utf8',
@@ -67,6 +67,7 @@ describe('.env.example', () => {
     expect(originsFromList(line?.slice('STORAGE_UPLOAD_TEST_ORIGINS='.length))).toEqual([
       'http://localhost:3101',
       'http://localhost:3100',
+      'http://localhost:3102',
     ]);
   });
 });
