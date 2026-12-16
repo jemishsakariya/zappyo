@@ -104,9 +104,14 @@ apps/web/
 │   │                             brand from settings, sidebar-categories.ts (the top-level categories)
 │   ├── theme/                    Theme script (applies the saved choice before paint), toggle, storage
 │   ├── ads/                      AdSlot (server: placeholder or nothing, FE-0024) and AdSlotBox; lib:
-│   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14).
-│   │                             Phase 5 adds the provider fill and consent gate (packages/ad-providers)
-│   ├── consent/                  Consent tool integration
+│   │                             placements.ts (the four prototype placements and their sizes, P3-FE-14),
+│   │                             ad-slot-decision.ts (decideAdSlot: the switches in order, P5-FE-03),
+│   │                             display-slot-request.ts (the provider request with the child-directed
+│   │                             flag, P5-FE-11). P5-FE-04 wires AdSlot to them and packages/ad-providers
+│   ├── consent/                  lib: consent-signals.ts (Consent Mode signals → ConsentState),
+│   │                             consent-rules.ts (effectiveConsent: requireConsent, withoutConsent),
+│   │                             consent-adapter.ts (ConsentToolAdapter), stub-consent.ts (the STUB tool's
+│   │                             cookie), consent-mode.ts (the denied-by-default snippet) (P5-FE-06)
 │   ├── cms/                      CmsPage (the /{slug} page and its preview), PreviewBanner, ExpiredPreview
 │   ├── blog/                     BlogListPage, PostCard/PostGrid, BlogPostView, TableOfContents, PostImage
 │   ├── faq/                      FaqGroups: the FAQ groups of /faq and the game and category FAQ blocks

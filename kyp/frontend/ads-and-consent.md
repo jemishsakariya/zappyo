@@ -13,7 +13,8 @@ Advertising is a core business feature, so it is built as a system, not as scrip
 > Phase 5's open choices are settled in [decision 0027](../decisions/0027-phase-5-advertising-rules.md) (P5-PL-01).
 >
 > **Built so far (2026-12-16):** `packages/ad-providers` with the interface, the registry and the four
-> adapters (section 4), unit-tested; the website does not use them yet (P5-FE-04 wires `AdSlot`).
+> adapters (section 4); the website's decision function `decideAdSlot` (section 7) and the consent logic
+> (section 6). All unit-tested; the website does not draw real slots yet (P5-FE-04 wires `AdSlot`).
 >
 > **Outside dependency:** real ads need Google's approval of the site for AdSense and for H5 Games Ads, and
 > a Google-certified consent tool. Until then, everything is built and tested with the test provider. Never
@@ -270,6 +271,19 @@ Which tool we use is an open question for the owner; the code treats it as one m
    footer links (menu items are links, not actions) and drawn only when a consent tool is configured
    ([decision 0027](../decisions/0027-phase-5-advertising-rules.md) point 7).
 
+### As built (logic, P5-FE-06)
+
+`apps/web/features/consent`: `readConsentSignals` reads a tool's Consent Mode signals (`ad_storage`,
+`ad_user_data`, `ad_personalization`, `analytics_storage`; a missing or unknown value is `denied`, an answer
+that is not an object is a failed tool). `consentStateFromSignals`: ads need `ad_storage`, personalised ads
+also `ad_user_data` and `ad_personalization`, analytics `analytics_storage`. `effectiveConsent(settings,
+reading)` applies the admin's settings as the table below says: not required gives everything; not yet
+answered, a failed tool or tool `NONE` gives nothing; a refusal gives non-personalised ads with
+`NON_PERSONALISED` and none with `NO_PROVIDER_ADS`. The `STUB` tool (`createStubConsentAdapter`) keeps the
+choice `all`, `non_personalised` or `refused` in the first-party cookie `zappyo_consent_stub`; it is for
+development and tests and is not Google-certified. `buildConsentModeDefaultScript()` is the inline snippet
+that sets every storage type `denied` (`wait_for_update` 500 ms) before any other script.
+
 ### Rules
 
 | Case | Behaviour |
@@ -301,6 +315,13 @@ Checked in this order. The first "off" wins.
 | Per-game ads | One game | Admin | No slots on that game's page and no in-game ads. |
 | Campaign dates | Internal promos | Admin | Shown only between start and end date. |
 | Test mode | The whole site | Admin | Uses the test provider or the provider's test flag. Never real ads. |
+
+As built (P5-FE-03): `decideAdSlot` in `apps/web/features/ads/lib/ad-slot-decision.ts` checks these in this
+order for one placement and answers the first "off" with its reason, or the provider (`test` in test mode),
+the unit or the campaign running at `now`, the sizes, the devices and whether the page is child-directed. The
+configuration lists only enabled placements, so a missing one is "placement off"; an AdSense placement
+without a unit is off too. Test mode skips the provider and filler checks (every enabled placement is drawn
+by the `test` provider) but obeys the emergency switch, the page and device rules and the per-game switch.
 
 ## 8. Child-directed content
 
