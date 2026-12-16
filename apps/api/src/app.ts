@@ -35,6 +35,7 @@ import { CACHED_READS, cachedReadGroupsFor } from './common/cache/cached-reads.j
 import { createCacheInvalidator } from './common/cache/cache-invalidator.js';
 import { createRedisKeys, type RedisClient, type RedisKeys } from './common/cache/redis.js';
 import { createAuditLog } from './common/audit/index.js';
+import { createBotChecker, registerBotCheck } from './common/bot-check/index.js';
 import { createIpHasher, createVoterHasher, secretBoxFromConfig } from './common/crypto/index.js';
 import { createQueueEmailOutbox, type EmailOutbox } from './common/email/index.js';
 import { registerErrorHandling } from './common/errors/index.js';
@@ -231,6 +232,8 @@ export async function buildApp({
   registerPlayerGuard(app, { authenticator: playerAuth.sessions, cookie: playerCookie });
   // After both guards: it checks the CSRF token of the session they put on the request.
   registerCsrfProtection(app, config.sites);
+  // Public forms (`config: { botCheck: true }`), after their body passed its schema (decision 0029).
+  registerBotCheck(app, createBotChecker({ config: config.botCheck, logger }));
   // Before a signed-in admin's write (the only requests that save rich text), so the sanitiser has the
   // current list; the guard above has refused everyone else already.
   app.addHook('preHandler', async (request) => {

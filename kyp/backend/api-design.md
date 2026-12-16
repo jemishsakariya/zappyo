@@ -277,7 +277,7 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/auth/register` | public (rate limited, `register`; also per email) | Create a player account and email a 24-hour confirmation link. `202` with the same message whether the email is new or used; a used email gets a "you already have an account" email instead ([BE-0020](./decisions/BE-0020-player-account-rules.md)). Does not log in. `403 REGISTRATION_CLOSED` when the `registration` setting is off. | 3 |
+| POST | `/v1/auth/register` | public (rate limited, `register`; also per email; bot check from P6-PL-03: `botCheckToken`, `403 BOT_CHECK_FAILED`) | Create a player account and email a 24-hour confirmation link. `202` with the same message whether the email is new or used; a used email gets a "you already have an account" email instead ([BE-0020](./decisions/BE-0020-player-account-rules.md)). Does not log in. `403 REGISTRATION_CLOSED` when the `registration` setting is off. | 3 |
 | POST | `/v1/auth/verify-email` | public | Confirm the email with the token from the link (single use; `400 INVALID_TOKEN` when used or expired). `204`. | 3 |
 | POST | `/v1/auth/verify-email/resend` | player (rate limited, `email-resend`) | Email a new confirmation link; older links stop working. Nothing is sent when the email is confirmed. `204`. | 3 |
 | POST | `/v1/auth/login` | public (rate limited, `player-login`; also per email) | Log in: sets `__Host-zappyo_session` and answers the player and the CSRF token. One `401 INVALID_CREDENTIALS` for every failure. Unconfirmed accounts may log in. Ends the session the browser already had. | 3 |

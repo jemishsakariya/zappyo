@@ -10,6 +10,8 @@ import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { z } from 'zod';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+/** `turnstile` asks Cloudflare; `test` never does and accepts only the dummy token (decision 0029). */
+const BOT_CHECK_MODES = ['turnstile', 'test'] as const;
 
 /** "a, b ,c" → ["a", "b", "c"]; an empty value gives an empty list. */
 const commaSeparatedList = z
@@ -92,9 +94,22 @@ const EnvironmentSchema = z.object({
   ENCRYPTION_KEY: encryptionKeyHex,
   ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
   ENCRYPTION_KEYS_PREVIOUS: previousEncryptionKeys,
+  BOT_CHECK_MODE: z.enum(BOT_CHECK_MODES).default('turnstile'),
+  BOT_CHECK_SECRET_KEY: z
+    .string()
+    .min(1)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 });
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
+
+/**
+ * How public forms are checked for bots (decision 0029): Cloudflare Turnstile with the secret key, or the
+ * test mode, which never calls Cloudflare and is refused in production.
+ */
+export type BotCheckConfig =
+  { readonly mode: 'turnstile'; readonly secretKey: string } | { readonly mode: 'test' };
 
 export interface Config {
   readonly environment: 'development' | 'test' | 'production';
@@ -132,6 +147,8 @@ export interface Config {
   };
   /** Where files live and how their public URLs are made (kyp/backend/storage.md), from `STORAGE_*`. */
   readonly storage: StorageConfig;
+  /** The bot check of public forms (`BOT_CHECK_*`, decision 0029). */
+  readonly botCheck: BotCheckConfig;
 }
 
 /** Thrown when variables are missing or wrong. The message names every one of them. */
@@ -181,11 +198,27 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
         ...(env.API_WEBSITE_SECRET === undefined
           ? [{ variable: 'API_WEBSITE_SECRET', message: 'is required in production' }]
           : []),
+        ...(env.BOT_CHECK_MODE === 'test'
+          ? [{ variable: 'BOT_CHECK_MODE', message: 'cannot be test in production' }]
+          : []),
       ]
     : [];
-  if (productionProblems.length > 0) {
-    throw new ConfigError(productionProblems);
+  const botCheckProblems =
+    env.BOT_CHECK_MODE === 'turnstile' && env.BOT_CHECK_SECRET_KEY === undefined
+      ? [
+          {
+            variable: 'BOT_CHECK_SECRET_KEY',
+            message: 'is required when BOT_CHECK_MODE is turnstile',
+          },
+        ]
+      : [];
+  if (productionProblems.length > 0 || botCheckProblems.length > 0) {
+    throw new ConfigError([...productionProblems, ...botCheckProblems]);
   }
+  const botCheck: BotCheckConfig =
+    env.BOT_CHECK_MODE === 'turnstile' && env.BOT_CHECK_SECRET_KEY !== undefined
+      ? { mode: 'turnstile', secretKey: env.BOT_CHECK_SECRET_KEY }
+      : { mode: 'test' };
 
   return deepFreeze({
     environment: env.NODE_ENV,
@@ -207,6 +240,7 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       previous: env.ENCRYPTION_KEYS_PREVIOUS,
     },
     storage: storage.config,
+    botCheck,
   });
 }
 

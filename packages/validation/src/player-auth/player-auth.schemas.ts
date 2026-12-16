@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import { BotCheckTokenSchema } from '../common/bot-check.js';
 import { EmailSchema } from '../common/email.js';
 import { IdSchema } from '../common/ids.js';
 import { PASSWORD_MAX_LENGTH_LIMIT, PlayerNewPasswordSchema } from '../common/passwords.js';
@@ -32,6 +33,8 @@ export const PlayerRegisterBodySchema = z.strictObject({
   email: EmailSchema,
   password: PlayerNewPasswordSchema,
   displayName: PlayerDisplayNameSchema,
+  /** The Turnstile token (decision 0029); the API refuses the request without a valid one. */
+  botCheckToken: BotCheckTokenSchema,
 });
 
 /**

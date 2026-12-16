@@ -24,6 +24,9 @@ apps/api/
 │   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
 │   │   │                          (player-session.ts, `config.player`), the CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
+│   │   ├── bot-check/             The bot check of public forms (decision 0029): turnstile.ts (Cloudflare's
+│   │   │                          siteverify answer), bot-check.ts (fails closed, test mode, the
+│   │   │                          `config: { botCheck: true }` route switch)
 │   │   ├── cache/                 Redis client, cache helper (groups with version counters),
 │   │   │                          cached-reads.ts (what is cached, for how long, cleared by which tags),
 │   │   │                          cache-invalidator.ts (invalidate and combine: the Redis reads and the

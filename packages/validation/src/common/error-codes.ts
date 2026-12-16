@@ -18,6 +18,8 @@ export const ERROR_CODES = [
   'REGISTRATION_CLOSED',
   /** The feature needs a confirmed email (cloud favorites, saved progress). */
   'EMAIL_NOT_VERIFIED',
+  /** A public form's bot-check token is missing or was refused (decision 0029). */
+  'BOT_CHECK_FAILED',
   // 404
   'NOT_FOUND',
   'ROUTE_NOT_FOUND',
@@ -92,6 +94,8 @@ export const ERROR_CODES = [
   'INTERNAL_ERROR',
   // 503
   'SERVICE_UNAVAILABLE',
+  /** The bot-check provider did not answer in time or refused our key (decision 0029). */
+  'BOT_CHECK_UNAVAILABLE',
   'STORAGE_UNAVAILABLE',
   'MAINTENANCE_MODE',
 ] as const;

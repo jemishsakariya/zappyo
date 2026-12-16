@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { BOT_CHECK_TEST_TOKEN } from '#src/common/bot-check/index.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from '#src/common/rate-limit/buckets.js';
 import { createManualClock } from '#src/common/time/clock.js';
 import { ADMIN_COOKIE } from '#test/helpers/admin-requests.js';
@@ -66,7 +67,7 @@ function errorOf(response: { json(): unknown }) {
 
 function register(
   testApp: TestApp,
-  body: { email: string; password?: string; displayName?: string },
+  body: { email: string; password?: string; displayName?: string; botCheckToken?: string },
   remoteAddress = '203.0.113.20',
 ) {
   return testApp.app.inject({
@@ -74,7 +75,12 @@ function register(
     url: '/v1/auth/register',
     headers: WEB_ORIGIN_HEADER,
     remoteAddress,
-    payload: { password: TEST_PLAYER_PASSWORD, displayName: 'New Player', ...body },
+    payload: {
+      password: TEST_PLAYER_PASSWORD,
+      displayName: 'New Player',
+      botCheckToken: BOT_CHECK_TEST_TOKEN,
+      ...body,
+    },
   });
 }
 
@@ -249,6 +255,26 @@ describe('POST /v1/auth/register', () => {
     }
   });
 
+  it('refuses a missing or wrong bot-check token with 403, and creates nothing', async () => {
+    await setRegistration(true);
+    const testApp = await appWith();
+    const email = uniqueEmail('bot');
+    const missing = await testApp.app.inject({
+      method: 'POST',
+      url: '/v1/auth/register',
+      headers: WEB_ORIGIN_HEADER,
+      payload: { email, password: TEST_PLAYER_PASSWORD, displayName: 'Bot' },
+    });
+    const wrong = await register(testApp, { email, botCheckToken: 'XXXX.WRONG.TOKEN.XXXX' });
+
+    for (const response of [missing, wrong]) {
+      expect(response.statusCode).toBe(403);
+      expect(errorOf(response).code).toBe('BOT_CHECK_FAILED');
+    }
+    expect(await database.client.playerUser.count({ where: { email } })).toBe(0);
+    expect(testApp.emails).toEqual([]);
+  });
+
   it('refuses a request from another site (CSRF origin check)', async () => {
     await setRegistration(true);
     const testApp = await appWith();
@@ -256,7 +282,12 @@ describe('POST /v1/auth/register', () => {
       method: 'POST',
       url: '/v1/auth/register',
       headers: { origin: 'https://evil.example' },
-      payload: { email: uniqueEmail('csrf'), password: TEST_PLAYER_PASSWORD, displayName: 'X' },
+      payload: {
+        email: uniqueEmail('csrf'),
+        password: TEST_PLAYER_PASSWORD,
+        displayName: 'X',
+        botCheckToken: BOT_CHECK_TEST_TOKEN,
+      },
     });
     expect(response.statusCode).toBe(403);
     expect(errorOf(response).code).toBe('CSRF_FAILED');

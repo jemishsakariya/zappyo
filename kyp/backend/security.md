@@ -85,8 +85,24 @@ website server's own requests (its page renders), which carry the right `X-Websi
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
 
 Public forms (contact, game report, submission, registration) also require a **bot check token** that the API
-verifies server-side. Cloudflare Turnstile is the working choice (see [../security.md](../security.md)); the
-verifier is one small module so the provider can be swapped. The secret key is an environment variable.
+verifies server-side: Cloudflare Turnstile ([decision 0029](../decisions/0029-cloudflare-turnstile-for-public-forms.md)),
+built in P6-PL-03 (`apps/api/src/common/bot-check/`). A route turns it on with one line,
+`config: { botCheck: true }`; the browser sends the widget's token in the body as `botCheckToken`.
+
+- One `siteverify` call per token (secret, token, the caller's address and an idempotency key), at most
+  3 seconds. It **fails closed**: no token or a refused token is `403 BOT_CHECK_FAILED`; a timeout, an HTTP
+  error, an unreadable answer, or Cloudflare refusing our secret (`missing-input-secret`,
+  `invalid-input-secret`, `internal-error`) is `503 BOT_CHECK_UNAVAILABLE` with `Retry-After: 60`, logged at
+  `error`. A refused token is logged at `info` with Cloudflare's error codes only.
+- The check runs in a `preHandler` hook: after the body passed its schema (a form with a mistake keeps its
+  single-use token) and after the idempotency replay (P6-BE-02), so a retried request whose first answer is
+  kept is not checked again.
+- `BOT_CHECK_MODE` is `turnstile` (default; `BOT_CHECK_SECRET_KEY` is then required) or `test`, which never
+  calls Cloudflare and accepts only `XXXX.DUMMY.TOKEN.XXXX`. The API refuses to start with `test` in
+  production. Local development, CI and every test use `test`; no test reaches Cloudflare.
+- Routes with the check: `POST /v1/auth/register` (P6-PL-03); the submission, contact and game report forms as
+  they are built (P6-BE-03, P6-BE-13, P6-BE-14).
+- The secret key is an environment variable read only by the API config.
 
 ## 3. Authentication and sessions
 
