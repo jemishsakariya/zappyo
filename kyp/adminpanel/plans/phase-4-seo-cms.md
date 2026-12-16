@@ -181,13 +181,15 @@ allows the new content permissions (decision 0025, consequences).
 
 ### Blog
 
-- [ ] **P4-AD-11 — Blog posts list**
+- [x] **P4-AD-11 — Blog posts list**
   - **Do:** Build `/blog/posts` table: title, author, category, status, published date. Filters: status,
     category, author.
   - **Where:** `features/blog/`, `app/(panel)/blog/posts/`
   - **Depends on:** Phase 1 `DataTable`; backend blog endpoints.
   - **Done when:** list works with server paging and filters.
   - **Tests:** component — four states, gated by `blog.manage`.
+  - **Built (2026-12-16):** `/blog/posts` (`app/(panel)/blog/posts/page.tsx`, `blog.manage`; `features/blog/components/blog-posts-screen.tsx` and `blog-posts.columns.tsx`): a `DataTable` of the posts with the title linking to the editor and the address `/blog/{slug}` under it, the author, the category, the status (with the scheduled time and the "Not in search" marker for a post kept out of search), the published date and the updated date. Searched by title or slug; filtered by **status**, **category** and **author**, the category and author choices read from `GET /blog/categories` and `GET /blog/authors` (one page of 100; until they load the filters offer no choices and the table still works); sorted by title, published or updated date; paged on the server; **New post** in the header and the empty state; **Delete…** asked first. `features/blog/api/`: `blog-posts.api.ts` and `blog-posts.queries.ts` (list, delete; `blogPostKeys`), `blog-taxonomy.api.ts` and `blog-taxonomy.queries.ts` (the category, tag and author lists for choices; `blogTaxonomyKeys`). The sidebar's Website group has **Blog posts** for `blog.manage`. Test samples in `test/blog-samples.ts`. No API or validation change.
+  - **Tests (passed):** `blog-posts-screen.test.tsx` (7: **loading, then the rows** with address, author, category, the four statuses, scheduled time, "Not in search", dates and the editor link; **the error state** with the request id; **the empty state** linking to the editor; **no match for the filters**; the status filter sent to the server and kept in the address; the category and author filters built from the listed choices and sent to the server; delete asked first, with the toast), `app/(panel)/blog/posts/page.test.tsx` (2: **gated by `blog.manage`** before anything is drawn; draws the table), `lib/navigation.test.ts` (Blog posts for `blog.manage`). 14 passed. Typecheck and lint clean for the admin.
 
 - [ ] **P4-AD-12 — Blog post editor**
   - **Do:** Form: title, slug, excerpt, rich text, featured image, author, categories, tags, related
@@ -303,3 +305,4 @@ allows the new content permissions (decision 0025, consequences).
 | 2026-12-16 | P4-AD-08 built: the pages table with status, menus, legal-review and search marks, filter, search and delete. |
 | 2026-12-16 | P4-AD-09 built: the page editor with Save draft, Preview, Publish, Schedule and Unpublish, the legal-review warning, and the SEO card; `ScheduleDialog` moved to `components/feedback/`; `publicPaths.previewPage` and `previewBlogPost`; `GET /v1/admin/pages/{pageId}` also for `seo.manage`. |
 | 2026-12-16 | P4-AD-10 built: the reusable revision history (compare word by word, read, restore with the stale-update dialog) and the page revisions screen. |
+| 2026-12-16 | P4-AD-11 built: the blog posts table with status, category and author filters. |

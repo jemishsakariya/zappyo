@@ -79,7 +79,8 @@ apps/admin/
 │   ├── pages/                      CMS pages (P4-AD-08 to 10): pages.api.ts and pages.queries.ts, the
 │   │                               table, the editor (PageForm, PageStatusCard, lib/page-form.ts), the
 │   │                               revisions screen
-│   ├── blog/
+│   ├── blog/                       The blog (P4-AD-11 on): blog-posts and blog-taxonomy api and queries
+│   │                               (posts; categories, tags and authors), the posts table
 │   ├── faqs/
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)

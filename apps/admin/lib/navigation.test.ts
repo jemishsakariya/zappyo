@@ -92,6 +92,7 @@ describe('visibleNavigation', () => {
     expect(labels(['dashboard.view', 'games.view'])).toEqual(['Dashboard', 'Games']);
     expect(labels(['dashboard.view', 'homepage.manage'])).toEqual(['Dashboard', 'Homepage']);
     expect(labels(['dashboard.view', 'pages.manage'])).toEqual(['Dashboard', 'Pages']);
+    expect(labels(['dashboard.view', 'blog.manage'])).toEqual(['Dashboard', 'Blog posts']);
     expect(labels(['dashboard.view', 'collections.manage'])).toEqual(['Dashboard', 'Collections']);
     expect(
       labels(['dashboard.view', 'categories.manage', 'tags.manage', 'media.manage', 'games.view']),
