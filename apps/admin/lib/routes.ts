@@ -12,7 +12,14 @@ function withNext(path: string, next: string | null | undefined): string {
 
 /** The game editor's tabs, each its own route (kyp/adminpanel/screens.md, `/games/[gameId]/…`). */
 export type GameEditorTab =
-  'basic' | 'media' | 'configuration' | 'content' | 'seo' | 'publication' | 'builds';
+  | 'basic'
+  | 'media'
+  | 'configuration'
+  | 'content'
+  | 'seo'
+  | 'publication'
+  | 'builds'
+  | 'advertising';
 
 /** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
 export type SettingsGroup = 'games' | 'players';
@@ -90,6 +97,17 @@ export const routes = {
   faqs: (): string => '/faqs',
   /** The website's menus (P4-AD-16). */
   navigation: (): string => '/navigation',
+  /** The advertising screens (P5-AD-01 to P5-AD-10, kyp/adminpanel/screens.md, Advertising). */
+  ads: (): string => '/ads',
+  adProviders: (): string => '/ads/providers',
+  adProvider: (providerId: string): string => `/ads/providers/${encodeURIComponent(providerId)}`,
+  adPlacements: (): string => '/ads/placements',
+  adUnits: (): string => '/ads/units',
+  adCampaigns: (): string => '/ads/campaigns',
+  adRules: (): string => '/ads/settings',
+  adsTxt: (): string => '/ads/ads-txt',
+  adConsent: (): string => '/ads/consent',
+  adReports: (): string => '/ads/reports',
   adminUsers: (): string => '/system/admin-users',
   newAdminUser: (): string => '/system/admin-users/new',
   adminUser: (adminUserId: string): string =>

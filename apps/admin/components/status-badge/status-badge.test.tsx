@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import {
+  AD_CAMPAIGN_STATUSES,
+  AD_CONNECTION_STATUSES,
   AdminUserStatusSchema,
   BUILD_STATUSES,
   CONTENT_STATUSES,
@@ -20,6 +22,8 @@ const ALL_VALUES: Array<[StatusKind, readonly string[]]> = [
   ['content', CONTENT_STATUSES],
   ['adminUser', AdminUserStatusSchema.options],
   ['media', MEDIA_STATUSES],
+  ['campaign', AD_CAMPAIGN_STATUSES],
+  ['adConnection', AD_CONNECTION_STATUSES],
 ];
 
 describe('the status mapping', () => {

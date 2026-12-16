@@ -1,5 +1,6 @@
 import {
   AdminCategorySchema,
+  AdminGameAdsSchema,
   AdminGameListItemSchema,
   AdminGameSchema,
   BulkGameResultSchema,
@@ -8,6 +9,7 @@ import {
   RuntimeConfigSchema,
   type AdminCategory,
   type AdminGame,
+  type AdminGameAds,
   type AdminGameListItem,
   type BulkGameResult,
   type BulkGamesBody,
@@ -19,6 +21,7 @@ import {
   type PutGameMediaBody,
   type PutRuntimeConfigBody,
   type RuntimeConfig,
+  type SaveGameAdsBody,
   type UpdateGameBody,
 } from '@zappyo/validation';
 import { z } from 'zod';
@@ -136,6 +139,24 @@ export function putRuntimeConfig(
   body: PutRuntimeConfigBody,
 ): Promise<RuntimeConfig> {
   return apiClient.send('PUT', `${gamePath(gameId)}/runtime-config`, RuntimeConfigSchema, { body });
+}
+
+/**
+ * `GET /games/{id}/ads` (`games.view` or `ads.view`, P5-AD-07): whether the game shows ads, with what it
+ * asks for through the SDK.
+ */
+export function getGameAds(gameId: string, signal?: AbortSignal): Promise<AdminGameAds> {
+  return apiClient.get(`${gamePath(gameId)}/ads`, AdminGameAdsSchema, {
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+/**
+ * `PUT /games/{id}/ads` (`games.edit` or `ads.manage`): turns the game's ads on or off. A game edit: it
+ * sends the game's `updatedAt`.
+ */
+export function putGameAds(gameId: string, body: SaveGameAdsBody): Promise<AdminGameAds> {
+  return apiClient.send('PUT', `${gamePath(gameId)}/ads`, AdminGameAdsSchema, { body });
 }
 
 /**

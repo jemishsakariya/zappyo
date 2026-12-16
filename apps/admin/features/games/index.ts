@@ -5,8 +5,9 @@
  * build upload (P2-AD-16), with the newest build's status panel and the build detail page (P2-AD-17), the
  * version history (P2-AD-18), a build's private preview (P2-AD-19), and the Publication tab with the publish
  * checklist and the status actions (P2-AD-21); duplicate, the bin and restore (P2-AD-22); the SEO tab
- * (P4-AD-02).
+ * (P4-AD-02); the Advertising tab (P5-AD-07).
  */
+export { GameAdvertisingTab } from './components/game-ads-form';
 export { GameBasicTab } from './components/game-basic-form';
 export { GameMediaTab } from './components/game-media-form';
 export { NewGameScreen } from './components/create-game-form';

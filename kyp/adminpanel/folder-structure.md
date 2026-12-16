@@ -43,7 +43,8 @@ apps/admin/
 │       ├── blog/
 │       ├── faqs/
 │       ├── seo/
-│       ├── ads/
+│       ├── ads/                    overview, providers (and [providerId]), placements, units, campaigns,
+│       │                           settings (ad rules), ads-txt, consent, reports (Phase 5)
 │       ├── analytics/
 │       ├── inbox/                  contact messages and game reports
 │       ├── system/                 admin users, roles, audit log, settings, feature flags, jobs, storage
@@ -92,10 +93,13 @@ apps/admin/
 │   │                               group card (FaqGroupCard) and dialog, the shared group dialogs
 │   │                               (use-faq-group-dialogs.tsx), the FAQs card of the game and category
 │   │                               editors (OwnerFaqsSection, P4-AD-15), lib/faq-scopes.ts and
-│   │                               lib/group-form.ts
+│   │                               lib/group-form.ts; the Advertising tab (game-ads-form, P5-AD-07)
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)
-│   ├── ads/
+│   ├── ads/                        Advertising (P5-AD-01 to 10): ads api and queries, the screens, the
+│   │                               emergency switch and top-bar chips, the placement, unit and campaign
+│   │                               dialogs, the write-only secret field; lib/ has a form file per screen,
+│   │                               labels, report formatting and whole-list paging
 │   ├── analytics/
 │   ├── contact/
 │   ├── game-reports/

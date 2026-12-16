@@ -102,6 +102,7 @@ describe('the game editor shell', () => {
       'SEO',
       'Publication',
       'Builds',
+      'Advertising',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       `/games/${GAME.id}/basic`,
@@ -111,6 +112,7 @@ describe('the game editor shell', () => {
       `/games/${GAME.id}/seo`,
       `/games/${GAME.id}/publication`,
       `/games/${GAME.id}/builds`,
+      `/games/${GAME.id}/advertising`,
     ]);
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
       null,
@@ -120,6 +122,7 @@ describe('the game editor shell', () => {
       null,
       null,
       'page',
+      null,
     ]);
 
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
@@ -278,6 +281,26 @@ describe('the game editor shell', () => {
     expect(
       await screen.findByText(
         'You can look at this game’s SEO fields but not change them: that needs the Edit games or the SEO permission.',
+      ),
+    ).toBeDefined();
+  });
+
+  it('lets an Advertising Manager change the Advertising tab only (P5-AD-07)', async () => {
+    memoryRouter.reset(`/games/${GAME.id}/advertising`);
+    renderShell(['games.view', 'ads.manage']);
+    expect(await screen.findByText('Can edit')).toBeDefined();
+    cleanup();
+
+    memoryRouter.reset(`/games/${GAME.id}/basic`);
+    renderShell(['games.view', 'ads.manage']);
+    expect(await screen.findByText('Read only')).toBeDefined();
+    cleanup();
+
+    memoryRouter.reset(`/games/${GAME.id}/advertising`);
+    renderShell(['games.view', 'ads.view']);
+    expect(
+      await screen.findByText(
+        'You can look at this game’s ads but not change them: that needs the Edit games or the advertising permission.',
       ),
     ).toBeDefined();
   });
