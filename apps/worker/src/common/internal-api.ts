@@ -13,20 +13,26 @@ import {
   INTERNAL_PURGE_INACTIVE_BUILDS_PATH,
   INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH,
   INTERNAL_REQUEUE_STUCK_BUILDS_PATH,
+  INTERNAL_REQUEUE_STUCK_SUBMISSION_SCANS_PATH,
   internalExternalCheckPath,
+  internalSubmissionScanFinishedPath,
   PurgedBuildsSchema,
   QueuedExternalChecksSchema,
   RequeuedBuildsSchema,
+  RequeuedSubmissionScansSchema,
   ScheduledContentPublishResultSchema,
   ScheduledPublishResultSchema,
   SeoReportsBuildResultSchema,
+  SubmissionScanFinishedSchema,
   type ExternalRecheckResult,
   type PurgedBuilds,
   type QueuedExternalChecks,
   type RequeuedBuilds,
+  type RequeuedSubmissionScans,
   type ScheduledContentPublishResult,
   type ScheduledPublishResult,
   type SeoReportsBuildResult,
+  type SubmissionScanFinished,
 } from '@zappyo/validation';
 import type { z } from 'zod';
 
@@ -47,6 +53,16 @@ export interface InternalApi {
   requeueStuckBuilds(signal: AbortSignal): Promise<RequeuedBuilds>;
   /** Asks the API to build the SEO reports again (P4-BE-05). */
   buildSeoReports(signal: AbortSignal): Promise<SeoReportsBuildResult>;
+  /**
+   * After a submission file's scan: asks the API to move the submission on when every file is scanned,
+   * and to email staff (P6-BE-06).
+   */
+  submissionScanFinished(
+    submissionId: string,
+    signal: AbortSignal,
+  ): Promise<SubmissionScanFinished>;
+  /** Asks the API to queue lost submission scans again and finish the ones already done (P6-BE-06). */
+  requeueStuckSubmissionScans(signal: AbortSignal): Promise<RequeuedSubmissionScans>;
 }
 
 export interface InternalApiOptions {
@@ -114,5 +130,9 @@ export function createInternalApi({
       post(INTERNAL_REQUEUE_STUCK_BUILDS_PATH, RequeuedBuildsSchema, signal),
     buildSeoReports: (signal) =>
       post(INTERNAL_BUILD_SEO_REPORTS_PATH, SeoReportsBuildResultSchema, signal),
+    submissionScanFinished: (submissionId, signal) =>
+      post(internalSubmissionScanFinishedPath(submissionId), SubmissionScanFinishedSchema, signal),
+    requeueStuckSubmissionScans: (signal) =>
+      post(INTERNAL_REQUEUE_STUCK_SUBMISSION_SCANS_PATH, RequeuedSubmissionScansSchema, signal),
   };
 }

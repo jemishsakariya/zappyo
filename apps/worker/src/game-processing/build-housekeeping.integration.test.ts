@@ -710,6 +710,26 @@ describe('cleanup-upload-sessions', () => {
       ).toBe(true);
     }
   });
+
+  it('keeps a submission’s completed upload until the submission’s own jobs delete it', () => {
+    const now = new Date('2026-12-16T12:00:00Z');
+    const past = new Date('2026-12-16T11:00:00Z');
+    const submissionId = '0193f0a0-0000-7000-8000-000000000001';
+    expect(
+      canDeleteUpload({ status: 'COMPLETED', expiresAt: past, build: null, submissionId }, now),
+    ).toBe(false);
+    // An open submission upload that ran out of time is still cleaned up.
+    expect(
+      canDeleteUpload({ status: 'EXPIRED', expiresAt: past, build: null, submissionId }, now),
+    ).toBe(true);
+    // Once a conversion made a build from it, the build's rules apply.
+    expect(
+      canDeleteUpload(
+        { status: 'COMPLETED', expiresAt: past, build: { status: 'READY' }, submissionId },
+        now,
+      ),
+    ).toBe(true);
+  });
 });
 
 describe('cleanup-temp-files', () => {

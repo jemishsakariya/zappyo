@@ -385,8 +385,7 @@ export async function processBuild(
           storage,
           folder: work.files,
           files: state.files,
-          gameKey: game.gameKey,
-          buildId,
+          keyOf: (path) => storageKeys.buildFile(game.gameKey, buildId, path),
           crossOriginIsolated,
           afterBatch: async (done) => {
             await checkStop();

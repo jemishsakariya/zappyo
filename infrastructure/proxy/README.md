@@ -6,7 +6,7 @@ will serve (P8-PL-04 writes the production configuration from this one):
 | Host | Path | Served from |
 |---|---|---|
 | `{gameKey}.games.localhost:8080` | `/{buildId}/<path>` | `zappyo-games` → `games/{gameKey}/builds/{buildId}/<path>` |
-| `preview-{gameKey}.games.localhost:8080` | `/{token}/{buildId}/<path>` | The same object, after the API accepts the token |
+| `preview-{key}.games.localhost:8080` | `/{token}/{buildId}/<path>` | The folder the preview check names in `X-Zappyo-Preview-Prefix`: `games/{key}/builds/{buildId}/<path>` for a game build, `submissions/{submissionId}/builds/{buildId}/<path>` for a developer submission's private preview (P6-BE-09) |
 | `localhost:8080` | `/media/<key>` | `zappyo-media` → `media/<key>` (never an `original.*` file) |
 
 Read first: [BE-0007](../../kyp/backend/decisions/BE-0007-proxy-served-game-files-and-preview-token.md)
@@ -47,7 +47,13 @@ Settings, all set in `docker-compose.yml`:
   says yes; the answer is cached for 5 seconds per game and build. They get `Referrer-Policy: no-referrer`
   and the headers the check returns.
 - **Preview hosts**: every request needs the preview check to accept its token. Responses are
-  `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+  `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. The file is read from the folder in the
+  check's `X-Zappyo-Preview-Prefix` answer (`auth_request_set`), accepted by a `map` only when it is exactly
+  `games/{the host's key}/builds/{the URL's build id}` or `submissions/{a uuid}/builds/{the URL's build id}`.
+  Anything else (no header, another game or build, a path that climbs) reads a folder that does not exist,
+  so the answer is `404`.
+- Game hosts and the media host can never reach `submissions/…` or `uploads/…`: their keys are built as
+  `games/{gameKey}/…` and `media/…`.
 
 ## The API checks (contract for P2-BE-19)
 
@@ -64,11 +70,13 @@ The API answers:
 
 | Answer | Meaning | What the browser gets |
 |---|---|---|
-| `204` (or `200`) | Serve it | The file, plus these response headers from the check when present: `X-Zappyo-Content-Security-Policy` → `Content-Security-Policy`, `X-Zappyo-Permissions-Policy` → `Permissions-Policy`, `X-Zappyo-Cross-Origin-Isolation: on` → `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` |
+| `204` (or `200`) | Serve it | The file, plus these response headers from the check when present: `X-Zappyo-Content-Security-Policy` → `Content-Security-Policy`, `X-Zappyo-Permissions-Policy` → `Permissions-Policy`, `X-Zappyo-Cross-Origin-Isolation: on` → `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The preview check must also send `X-Zappyo-Preview-Prefix` (the storage folder, no leading or trailing `/`); it is never sent to the browser |
 | `401` or `403` | Do not serve it (bad token or secret, disabled game, build not live) | Game host: `404`. Preview host: `403` |
 | Anything else, or no answer within 5 seconds | The check failed | `503` (fails closed) |
 
-The API answers both checks (P2-BE-19, `apps/api/src/modules/game-builds/origin-check.*`). Locally the
+The API answers both checks (P2-BE-19, `apps/api/src/modules/game-builds/origin-check.*`; the prefix since
+P6-BE-09). **Deploy the API and this template together**: a proxy with this template and an API that does
+not send the prefix serves every preview as `404` (public play is unaffected). Locally the
 proxy asks the API on `API_PORT` (4000), so game pages and previews work while `pnpm dev` runs and answer
 `503` when it does not.
 
@@ -78,8 +86,10 @@ proxy asks the API on `API_PORT` (4000), so game pages and previews work while `
 on the Compose network and a free port, with a stub of the two checks (`test/support/check-service.ts`)
 instead of the API. It puts files in Garage, then checks host-to-key mapping, stored and security headers,
 pre-compressed files, ranges, missing files, path tricks, the page gate (allowed, refused, failing,
-cached, isolation), previews (no token, token in the wrong place, expired, another build, valid) and
-media. Needs `docker compose up -d --wait` and `pnpm storage:bootstrap`.
+cached, isolation), previews (no token, token in the wrong place, expired, another build, valid), submission
+previews (served from the named folder; no prefix, another game's or build's prefix, or a climbing prefix
+`404`), that submitted files are never public (game and media hosts cannot name `submissions/` or `uploads/`)
+and media. Needs `docker compose up -d --wait` and `pnpm storage:bootstrap`.
 
 The same container helper serves the end-to-end scenario
 `tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`. There the proxy asks the real test API (port

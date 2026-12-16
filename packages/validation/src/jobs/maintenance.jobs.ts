@@ -78,3 +78,20 @@ export const REVALIDATE_WEB_CACHE = defineJobSpec({
   backoff: { type: 'exponential', delayMs: 2_000 },
   timeoutMs: 2 * MINUTE_MS,
 });
+
+/**
+ * Moves submissions that waited too long to `EXPIRED` and deletes their files (P6-BE-04, decision 0028
+ * section 1): unverified or unfinished ones after `submissions.unverifiedExpiryHours`, and those with
+ * changes requested and no new files after `submissions.changesRequestedExpiryDays`. Hourly.
+ */
+export const EXPIRE_SUBMISSIONS = maintenanceJob('expire-submissions', 15);
+/**
+ * Deletes the files of rejected and expired submissions once `submissions.rejectedRetentionDays` have
+ * passed, keeping the submission's record (P6-BE-16). Daily.
+ */
+export const PURGE_SUBMISSION_FILES = maintenanceJob('purge-submission-files', 30);
+/**
+ * Asks the API to queue `scan-submission-file` again for submissions left `SCANNING`, and to finish the
+ * ones whose files are all scanned (P6-BE-06). Every 5 minutes.
+ */
+export const REQUEUE_STUCK_SUBMISSION_SCANS = maintenanceJob('requeue-stuck-submission-scans', 5);

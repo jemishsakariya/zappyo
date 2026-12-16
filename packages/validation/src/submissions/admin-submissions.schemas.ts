@@ -11,12 +11,14 @@ import { PaginationQuerySchema } from '../common/pagination.js';
 import { sortValues } from '../common/sort.js';
 import { SubmissionStatusSchema } from '../common/statuses.js';
 import { GameTypeSchema } from '../games/game-enums.js';
+import { RuntimeConfigSchema } from '../games/runtime-config.schemas.js';
 import {
   SubmissionFileRoleSchema,
   SubmissionPreviewStatusSchema,
   SubmissionReviewKindSchema,
   SubmissionScanStatusSchema,
 } from './submission-enums.js';
+import { SubmissionFileScanResultSchema } from './submission-scan.schemas.js';
 
 /** The worst scan result of a submission's files, for the queue's "scan" column. */
 export const SUBMISSION_SCAN_SUMMARIES = [
@@ -84,12 +86,19 @@ export const AdminSubmissionFileSchema = z.object({
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
   scanStatus: SubmissionScanStatusSchema,
-  /** The scan's findings and log (the shape of a build's `scanResult`). */
-  scanResult: z.record(z.string(), z.unknown()).nullable(),
+  /** The scan's problem, findings and log; `null` until the scan ends. */
+  scanResult: SubmissionFileScanResultSchema.nullable(),
+  /**
+   * Icons and screenshots that passed their scan: `GET …/files/{fileId}/image` serves the re-encoded
+   * WebP. Never a storage URL.
+   */
+  hasImagePreview: z.boolean(),
   /** Game ZIP only. */
   previewStatus: SubmissionPreviewStatusSchema,
   previewEntryPoint: z.string().nullable(),
   previewEngine: GameTypeSchema.nullable(),
+  /** Game ZIP only: what the preview plays with (ads off); `null` without a ready preview. */
+  previewRuntimeConfig: RuntimeConfigSchema.nullable(),
   /** Set once retention or conversion deleted the files. */
   filesDeletedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),

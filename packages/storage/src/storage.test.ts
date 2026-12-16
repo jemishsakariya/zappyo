@@ -33,3 +33,20 @@ describe('signed URLs', () => {
     storage.close();
   });
 });
+
+describe('signed downloads', () => {
+  it('can ask the storage to answer as a named attachment', async () => {
+    const storage = createStorage(config);
+    const key = 'uploads/0190a5e4-0000-7000-8000-000000000000/archive.zip';
+    const url = new URL(
+      await storage.signGetObject('quarantine', key, 300, {
+        contentDisposition: 'attachment; filename="game.zip"',
+      }),
+    );
+    expect(url.searchParams.get('response-content-disposition')).toBe(
+      'attachment; filename="game.zip"',
+    );
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
+    storage.close();
+  });
+});

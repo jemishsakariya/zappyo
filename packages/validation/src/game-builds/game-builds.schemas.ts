@@ -196,6 +196,12 @@ export const GAME_CHECK_RESPONSE_HEADERS = {
   contentSecurityPolicy: 'x-zappyo-content-security-policy',
   permissionsPolicy: 'x-zappyo-permissions-policy',
   crossOriginIsolation: 'x-zappyo-cross-origin-isolation',
+  /**
+   * Preview checks only: the storage folder the proxy serves the preview from, without a trailing slash:
+   * `games/{gameKey}/builds/{buildId}` or `submissions/{submissionId}/builds/{buildId}` (decision 0028
+   * section 5). The proxy checks its form and that it names the requested build.
+   */
+  previewPrefix: 'x-zappyo-preview-prefix',
 } as const;
 
 export type BuildProcessingStage = z.infer<typeof BuildProcessingStageSchema>;

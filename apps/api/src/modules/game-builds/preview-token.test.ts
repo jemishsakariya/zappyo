@@ -9,6 +9,7 @@ const KEY = 'ab'.repeat(32);
 const OTHER_KEY = 'cd'.repeat(32);
 const START = Date.parse('2026-12-06T10:00:00Z');
 const GRANT = {
+  kind: 'game' as const,
   gameKey: 'g7k2m9xq',
   buildId: '0190f0f0-0000-7000-8000-000000000001',
   adminUserId: '0190f0f0-0000-7000-8000-000000000002',
@@ -86,7 +87,7 @@ describe('preview tokens', () => {
     );
   });
 
-  it('refuse a validly signed token whose subject is not three parts', () => {
+  it('refuse a validly signed token whose subject is not three parts, or four for a submission', () => {
     const derived = createHmac('sha256', Buffer.from(KEY, 'hex'))
       .update('zappyo-build-preview-token')
       .digest('hex');
@@ -99,10 +100,29 @@ describe('preview tokens', () => {
 
     expect(tokens.read(signer.sign('g7k2m9xq:build', 900))).toBeNull();
     expect(tokens.read(signer.sign('g7k2m9xq:build:admin:extra', 900))).toBeNull();
+    expect(tokens.read(signer.sign('submission:key:build', 900))).toBeNull();
+    expect(tokens.read(signer.sign('submission:key:build:admin:extra', 900))).toBeNull();
+    expect(tokens.read(signer.sign('a::c', 900))).toBeNull();
     expect(tokens.read(signer.sign('a:b:c', 900))).toEqual({
+      kind: 'game',
       gameKey: 'a',
       buildId: 'b',
       adminUserId: 'c',
     });
+  });
+
+  it('keep a submission preview apart from a game build preview', () => {
+    const tokens = tokensAt({ now: START });
+    const submission = {
+      kind: 'submission' as const,
+      previewKey: 'g7k2m9xq',
+      buildId: GRANT.buildId,
+      adminUserId: GRANT.adminUserId,
+    };
+    const { token } = tokens.issue(submission);
+    expect(tokens.read(token)).toEqual(submission);
+    // The same key, build and admin as a game grant: the kind tells them apart.
+    expect(tokens.read(tokens.issue(GRANT).token)).toEqual(GRANT);
+    expect(tokens.read(token)).not.toEqual(GRANT);
   });
 });

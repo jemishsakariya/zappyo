@@ -20,9 +20,15 @@ import { createGameBuildsService, type BuildRetention } from './game-builds.serv
 import { registerOriginCheckRoutes } from './origin-check.internal-routes.js';
 import { createOriginCheckRepository } from './origin-check.repository.js';
 import { createOriginCheckService } from './origin-check.service.js';
-import { createPreviewTokens } from './preview-token.js';
+import { createPreviewTokens, type PreviewTokens } from './preview-token.js';
 
 export { gameOriginCacheName } from './origin-check.service.js';
+export { PREVIEW_TOKEN_LIFETIME_SECONDS, type PreviewTokens } from './preview-token.js';
+
+/** What other modules may use: the preview tokens, for a submission's preview (P6-BE-09). */
+export interface GameBuildsModule {
+  previewTokens: PreviewTokens;
+}
 
 export interface GameBuildsModuleDependencies {
   database: DatabaseClient;
@@ -43,7 +49,10 @@ export interface GameBuildsModuleDependencies {
   sites: { webOrigin: string; adminOrigin: string };
 }
 
-export function gameBuildsModule(app: ZappyoApp, dependencies: GameBuildsModuleDependencies): void {
+export function gameBuildsModule(
+  app: ZappyoApp,
+  dependencies: GameBuildsModuleDependencies,
+): GameBuildsModule {
   const { database, storage, cache, logger, clock } = dependencies;
   const previewTokens = createPreviewTokens({
     encryptionKeyHex: dependencies.encryptionKeyHex,
@@ -78,4 +87,5 @@ export function gameBuildsModule(app: ZappyoApp, dependencies: GameBuildsModuleD
       sites: dependencies.sites,
     }),
   });
+  return { previewTokens };
 }

@@ -440,6 +440,42 @@ cannot frame it (`tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`). P2-A
 screen to that scenario: no request to the game host carries a cookie, and a `POST` from the game to the
 admin API, with the admin cookie attached on purpose, is refused `403 CSRF_FAILED`.
 
+### Submission preview builds (Phase 6)
+
+A developer's game ZIP is checked by `scan-submission-file` (P6-BE-06,
+[BE-0029](./decisions/BE-0029-submission-flow-details.md)), which runs the same stages as `process-build`:
+`DOWNLOAD`, the archive checks, ClamAV, `EXTRACT`, the file checks, `DETECT` and `CONFIGURE`, then `STORE`.
+`STORE` takes a `keyOf(path)` function instead of a game key: `process-build` passes
+`games/{gameKey}/builds/{buildId}/<path>`, the scan passes
+`submissions/{submissionId}/builds/{previewBuildId}/<path>` in the games bucket. There is no `game_builds`
+row; the outcome is saved on the `submission_files` row:
+
+| What happened | `scan_status` | `preview_status` | Submission |
+|---|---|---|---|
+| Every check passed and the build was stored | `CLEAN` | `READY` | `PENDING_REVIEW`, previewable |
+| Safe, but it cannot run (for example no entry point: a failure at or after `DETECT`) | `CLEAN` | `FAILED` | `PENDING_REVIEW`, the problem shown, no preview |
+| Malware or an unsafe archive (the `evil-*` cases, a `REJECTED` stage result) | `UNSAFE` | `NONE` | `REJECTED` by the system, staff emailed |
+| Could not be checked (an earlier failure, or the last attempt failed) | `FAILED` | `NONE` | `PENDING_REVIEW` with the failure shown |
+
+`CONFIGURE` does not write a game's runtime config: the suggestion is kept in `scan_result` as
+`previewRuntimeConfig` (ads off), which the preview check uses for its headers and conversion copies.
+An icon or screenshot is decoded with sharp (PNG, JPEG or WebP, at most 40 megapixels), its real type and
+size saved, and a WebP copy (at most 1600 px wide) kept in quarantine at
+`submissions/{submissionId}/images/{fileId}.webp`; a file that does not decode is `UNSAFE`. Each file is
+scanned by ClamAV. Running the job again on a finished file only tells the API again.
+
+The preview uses the same preview host and token as a game build, with a token of kind `submission`
+(`submission:{previewKey}:{previewBuildId}:{adminId}`). The host is `preview-{previewKey}.<GAME_DOMAIN>`,
+where `previewKey` is game-key shaped and never equal to a game key. The preview check allows it only for a
+clean ZIP with a `READY` preview whose files still exist, of a submission that is not rejected, expired or
+converted, for an active admin, and answers `X-Zappyo-Preview-Prefix: submissions/{submissionId}/builds/{previewBuildId}`,
+which the proxy serves from. A game host can never name a `submissions/` key.
+
+**Conversion runs the pipeline again** (P6-BE-11): `POST /v1/admin/submissions/{id}/convert` creates a
+`QUEUED` `game_builds` row from the submission's quarantined ZIP upload and queues `process-build`, which
+checks everything again and stores under `games/{gameKey}/…`. The preview build is then deleted. The new
+game is a `DRAFT` and follows every publish rule above.
+
 ### Versions
 
 - Every completed upload for a game creates a new `game_builds` row with the next `version_number`.

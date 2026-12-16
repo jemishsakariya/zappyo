@@ -11,9 +11,15 @@ export interface CheckCall {
 }
 
 export interface PreviewGrant {
+  /** The preview host's key: a game key, or a submission's preview key. */
   gameKey: string;
   buildId: string;
   expired?: boolean;
+  /**
+   * The folder the check names in `X-Zappyo-Preview-Prefix`. Default: the game build's
+   * `games/{gameKey}/builds/{buildId}`; `null` sends no header (an API that predates the header).
+   */
+  prefix?: string | null;
 }
 
 export interface CheckServiceRules {
@@ -58,6 +64,7 @@ export async function startCheckService(rules: CheckServiceRules): Promise<Check
       response.writeHead(500).end();
       return;
     }
+    let previewPrefix: string | null = null;
     if (path === '/internal/preview-check') {
       const grant = rules.previewTokens.get(header(request.headers, 'x-zappyo-preview-token'));
       const allowed =
@@ -69,6 +76,8 @@ export async function startCheckService(rules: CheckServiceRules): Promise<Check
         response.writeHead(403).end();
         return;
       }
+      previewPrefix =
+        grant.prefix === undefined ? `games/${gameKey}/builds/${buildId}` : grant.prefix;
     } else if (path === '/internal/game-origin-check') {
       if (rules.disabledGames.has(gameKey)) {
         response.writeHead(403).end();
@@ -83,6 +92,7 @@ export async function startCheckService(rules: CheckServiceRules): Promise<Check
         'X-Zappyo-Content-Security-Policy': GAME_PAGE_CSP,
         'X-Zappyo-Permissions-Policy': GAME_PAGE_PERMISSIONS,
         ...(rules.isolatedGames.has(gameKey) ? { 'X-Zappyo-Cross-Origin-Isolation': 'on' } : {}),
+        ...(previewPrefix === null ? {} : { 'X-Zappyo-Preview-Prefix': previewPrefix }),
       })
       .end();
   });

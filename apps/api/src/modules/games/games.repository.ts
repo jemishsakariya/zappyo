@@ -247,7 +247,14 @@ export interface GamesRepository {
   /** `isIndexable` is set only by a duplicate; a new game is indexable (P4-BE-02). */
   create(
     transaction: Transaction,
-    game: GameFields & { gameKey: string; sortOrder: number; isIndexable?: boolean },
+    game: GameFields & {
+      gameKey: string;
+      sortOrder: number;
+      isIndexable?: boolean;
+      /** A game made from a developer submission (P6-BE-11). */
+      developerId?: string;
+      sourceSubmissionId?: string;
+    },
   ): Promise<{ id: string }>;
   /** Writes the change if the game still has the `updatedAt` the caller read. */
   update(
@@ -444,9 +451,15 @@ export function createGamesRepository(): GamesRepository {
     },
 
     async isGameKeyTaken(database, gameKey) {
-      return (
-        (await database.game.findUnique({ where: { gameKey }, select: { id: true } })) !== null
-      );
+      // A submission's preview key shares the preview hosts, so a game never takes one (decision 0028).
+      const [game, submission] = await Promise.all([
+        database.game.findUnique({ where: { gameKey }, select: { id: true } }),
+        database.gameSubmission.findUnique({
+          where: { previewKey: gameKey },
+          select: { id: true },
+        }),
+      ]);
+      return game !== null || submission !== null;
     },
 
     async lock(transaction, gameId) {

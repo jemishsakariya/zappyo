@@ -12,6 +12,9 @@ import { registerUploadsRoutes } from './uploads.admin-routes.js';
 import { createUploadsRepository } from './uploads.repository.js';
 import { createUploadsService } from './uploads.service.js';
 
+/** The part plan and session rules, shared with submission uploads (P6-BE-05). */
+export { effectiveStatus, isCompletePartList, partPlanFor } from './uploads.rules.js';
+
 export interface UploadsModuleDependencies {
   database: DatabaseClient;
   storage: Storage;

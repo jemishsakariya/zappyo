@@ -1,6 +1,7 @@
 /**
- * The `STORE` stage (kyp/backend/game-pipeline.md section 10): puts every file in the games bucket under
- * `games/{gameKey}/builds/{buildId}/<path>` with the headers it is served with and its SHA-256.
+ * The `STORE` stage (kyp/backend/game-pipeline.md section 10): puts every file in the games bucket with the
+ * headers it is served with and its SHA-256. A game's build goes under `games/{gameKey}/builds/{buildId}/`;
+ * a submission's private preview build under `submissions/{submissionId}/builds/{buildId}/` (P6-BE-06).
  *
  * Resumable: a file already stored with the same size, checksum and headers is skipped, so a rerun
  * uploads nothing twice. Files go up a few at a time; between batches the job checks for cancel and
@@ -10,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 
-import { storageKeys, type Storage } from '@zappyo/storage';
+import type { Storage } from '@zappyo/storage';
 
 import { hasHeaders } from '../build-headers.js';
 import { FIRST_BYTES_LENGTH, gameFileHeaders, needsFirstBytes } from '../content-headers/index.js';
@@ -26,8 +27,8 @@ export interface StoreInput {
   storage: Storage;
   folder: string;
   files: ExtractedState['files'];
-  gameKey: string;
-  buildId: string;
+  /** The games-bucket key of a file of the build, from its path inside the build. */
+  keyOf: (relativePath: string) => string;
   crossOriginIsolated: boolean;
   /** Called after each batch with how many files are done; throws to stop (cancel, shutdown). */
   afterBatch: (done: number) => Promise<void>;
@@ -70,7 +71,7 @@ async function storeFile(
     crossOriginIsolated: input.crossOriginIsolated,
     ...(needsFirstBytes(file.path) ? { firstBytes: await firstBytesOf(local) } : {}),
   });
-  const key = storageKeys.buildFile(input.gameKey, input.buildId, file.path);
+  const key = input.keyOf(file.path);
   const existing = await input.storage.headObject('games', key);
   const isStored =
     existing !== null &&

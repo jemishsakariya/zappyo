@@ -26,6 +26,10 @@ import { registerPublicGamesRoutes } from './games.routes.js';
 import { createPublicGamesService, type PublicGamesService } from './games.public-service.js';
 import { createGamesRepository } from './games.repository.js';
 import { createGamesService } from './games.service.js';
+import { createDraftGames, type DraftGames } from './games.drafts.js';
+
+export type { DraftGames, SubmissionDraft } from './games.drafts.js';
+export { generateGameKey } from './games.rules.js';
 
 export interface GamesModuleDependencies {
   database: DatabaseClient;
@@ -57,9 +61,13 @@ export interface GamesModuleDependencies {
   externalFetch?: ExternalCheckOptions['fetch'];
 }
 
-/** What other modules may use: the public game reads (search turns its ranked ids into tiles with it). */
+/**
+ * What other modules may use: the public game reads (search turns its ranked ids into tiles with it) and
+ * the draft games a converted submission becomes.
+ */
 export interface GamesModule {
   publicGames: PublicGamesService;
+  draftGames: DraftGames;
 }
 
 export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencies): GamesModule {
@@ -107,5 +115,10 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     faqs,
   });
   registerPublicGamesRoutes(app, { service: publicGames });
-  return { publicGames };
+  const draftGames = createDraftGames({
+    repository,
+    audit: dependencies.audit,
+    isKeyTaken: async (transaction, key) => repository.isGameKeyTaken(transaction, key),
+  });
+  return { publicGames, draftGames };
 }

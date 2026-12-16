@@ -107,6 +107,30 @@ export const storageKeys = {
     return `games/${checkGameKey(gameKey)}/`;
   },
 
+  /**
+   * `submissions/{submissionId}/`: everything of one developer submission, in the games bucket (its
+   * preview builds) and in quarantine (its image previews). Ending in `/`. The game hosts build their keys
+   * as `games/{gameKey}/…`, so they can never name it (decision 0028 section 5).
+   */
+  submissionPrefix(submissionId: string): string {
+    return `submissions/${checkUuid(submissionId, 'The submission id')}/`;
+  },
+
+  /** `submissions/{submissionId}/builds/{buildId}/` in games: a submission's private preview build. */
+  submissionBuildPrefix(submissionId: string, buildId: string): string {
+    return `${storageKeys.submissionPrefix(submissionId)}builds/${checkUuid(buildId, 'The build id')}/`;
+  },
+
+  /** `submissions/{submissionId}/builds/{buildId}/<relative path>` in games. */
+  submissionBuildFile(submissionId: string, buildId: string, relativePath: string): string {
+    return `${storageKeys.submissionBuildPrefix(submissionId, buildId)}${checkRelativePath(relativePath)}`;
+  },
+
+  /** `submissions/{submissionId}/images/{fileId}.webp` in quarantine: a checked image, re-encoded for review. */
+  submissionImagePreview(submissionId: string, fileId: string): string {
+    return `${storageKeys.submissionPrefix(submissionId)}images/${checkUuid(fileId, 'The file id')}.webp`;
+  },
+
   /** `manifests/{buildId}.json` in games. Never served. */
   buildManifest(buildId: string): string {
     return `manifests/${checkUuid(buildId, 'The build id')}.json`;

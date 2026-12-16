@@ -453,6 +453,9 @@ importers:
       '@zappyo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@zappyo/email-templates':
+        specifier: workspace:*
+        version: link:../../packages/email-templates
       '@zappyo/storage':
         specifier: workspace:*
         version: link:../../packages/storage

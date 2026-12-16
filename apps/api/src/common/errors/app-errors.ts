@@ -54,8 +54,9 @@ export class RateLimitedError extends AppError {
   constructor(
     retryAfterSeconds: number,
     message = 'Too many requests. Please wait and try again.',
+    code: ErrorCode = 'RATE_LIMITED',
   ) {
-    super('RATE_LIMITED', message);
+    super(code, message);
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }

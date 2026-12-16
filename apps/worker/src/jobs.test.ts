@@ -8,9 +8,13 @@ import {
   CLEANUP_UPLOAD_SESSIONS,
   DELETE_BUILD_FILES,
   DISABLE_GAME_ORIGIN,
+  EXPIRE_SUBMISSIONS,
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
+  PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
+  REQUEUE_STUCK_SUBMISSION_SCANS,
+  SCAN_SUBMISSION_FILE,
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
@@ -59,5 +63,14 @@ describe('job registry', () => {
     expect(JOBS.map((job) => job.spec)).toEqual(
       expect.arrayContaining([DELETE_BUILD_FILES, APPLY_BUILD_HEADERS]),
     );
+  });
+
+  it('runs the developer submission jobs on their schedules', () => {
+    const patternOf = (spec: unknown) =>
+      SCHEDULES.find((schedule) => schedule.spec === spec)?.pattern;
+    expect(patternOf(EXPIRE_SUBMISSIONS)).toBe('20 * * * *');
+    expect(patternOf(PURGE_SUBMISSION_FILES)).toBe('0 4 * * *');
+    expect(patternOf(REQUEUE_STUCK_SUBMISSION_SCANS)).toBe('*/5 * * * *');
+    expect(JOBS.map((job) => job.spec)).toContain(SCAN_SUBMISSION_FILE);
   });
 });

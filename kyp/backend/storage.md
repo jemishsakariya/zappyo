@@ -116,12 +116,19 @@ Production keys are created by hand with the rights in the table above (see [../
 
 ```text
 zappyo-quarantine/
-└── uploads/{uploadSessionId}/
-    ├── archive.zip                         ZIP uploads
-    └── files/<relative path>               Folder uploads and single files
+├── uploads/{uploadSessionId}/
+│   ├── archive.zip                         ZIP uploads (admin builds and submission game ZIPs)
+│   └── files/<relative path>               Folder uploads and single files (a submission image is
+│                                           files/original)
+└── submissions/{submissionId}/
+    └── images/{fileId}.webp                The checked WebP copy of a submitted icon or screenshot
+                                            (P6-BE-06), served only through the admin API
 
 zappyo-games/
 ├── games/{gameKey}/builds/{buildId}/<original relative path>
+├── submissions/{submissionId}/builds/{previewBuildId}/<original relative path>
+│                                           A submission's private preview build (P6-BE-06). Served
+│                                           only on a preview host after the preview check names it.
 └── manifests/{buildId}.json                File list with sizes and checksums. Never served.
 
 zappyo-media/
@@ -253,10 +260,17 @@ Browser ──► Cloudflare ──► reverse proxy ──► Garage
 |---|---|---|
 | `{gameKey}.<GAME_DOMAIN>` | `/{buildId}/<path>` | `zappyo-games` → `games/{gameKey}/builds/{buildId}/<path>` |
 | `preview-{gameKey}.<GAME_DOMAIN>` | `/{token}/{buildId}/<path>` | Same object, after the preview token check |
+| `preview-{previewKey}.<GAME_DOMAIN>` | `/{token}/{previewBuildId}/<path>` | `zappyo-games` → `submissions/{submissionId}/builds/{previewBuildId}/<path>`, after the preview check (a token of kind `submission`) |
 | Assets host | `/media/…` | `zappyo-media` → `media/…` |
 
-- The proxy takes `{gameKey}` from the host name and builds the key itself. A request can never name another
-  game's files or a path outside `games/…`.
+- On a game host the proxy takes `{gameKey}` from the host name and builds the key itself. A request can never
+  name another game's files or a path outside `games/…`, so a game host can never reach `submissions/…`.
+- On a preview host the folder comes from the preview check's `X-Zappyo-Preview-Prefix` (P6-BE-09). The proxy
+  accepts only `games/{the host's key}/builds/{the URL's build id}` or
+  `submissions/{uuid}/builds/{the URL's build id}`; anything else serves nothing (`404`).
+- `uploads/…` and every quarantine object are never reachable through the proxy; submission images reach the
+  admin panel only through `GET /v1/admin/submissions/{id}/files/{fileId}/image`, and downloads through a
+  five-minute signed URL (`…/download`).
 - Only `GET` and `HEAD` are allowed. Directory listing is off. A path that ends in `/` serves nothing.
 - The proxy does not compress responses on the game domain; the stored `Content-Encoding` is passed through.
 - HTML documents go through `game-origin-check` (gate plus per-game headers). Other files do not.
@@ -326,7 +340,10 @@ The runbook lives in [../deployment.md](../deployment.md).
 
 | Job | What it removes |
 |---|---|
-| `cleanup-upload-sessions` | Hourly. Expired open sessions: their multipart parts (aborted) and what arrived. Quarantine folders `uploads/{sessionId}/` nothing will read again: the session is gone, cancelled or expired, or completed past `expiresAt` with no build waiting or being processed. **Built** (P2-BE-23). |
+| `cleanup-upload-sessions` | Hourly. Expired open sessions: their multipart parts (aborted) and what arrived. Quarantine folders `uploads/{sessionId}/` nothing will read again: the session is gone, cancelled or expired, or completed past `expiresAt` with no build waiting or being processed. A completed submission upload without a build is left alone. **Built** (P2-BE-23; submission exemption P6-BE-05). |
+| `expire-submissions` | Hourly. A submission that expires (decision 0028 section 1): its uploads (open ones aborted), `uploads/{sessionId}/` of each session, and `submissions/{submissionId}/` in quarantine and in `zappyo-games`. **Built** (P6-BE-04). |
+| `purge-submission-files` | Daily. The same files of a `REJECTED` submission after `rejectedRetentionDays`, and anything an `EXPIRED` one still has; never a converted submission. **Built** (P6-BE-16). |
+| Conversion (`POST …/convert`) | After the commit, once the images are copied to `zappyo-media` as originals: `submissions/{submissionId}/` in both buckets and the images' uploads. The ZIP upload stays for the new game's `process-build`, which deletes it when it ends. **Built** (P6-BE-11). |
 | `delete-build-files` | A deleted build's prefix `games/{gameKey}/builds/{buildId}/`, its manifest and its quarantine upload; never the live build's. A failed or rejected build's stored files are deleted by `process-build` when it ends. **Built** (P2-BE-23). |
 | `delete-game-files` | A game deleted forever: its whole prefix `games/{gameKey}/` and each build's manifest, once the game row is gone; its uploads are then removed by `cleanup-upload-sessions`. **Built** (P2-BE-29, [BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). |
 | `purge-inactive-builds` | Daily. Starts `delete-build-files` for inactive builds beyond the retention settings (settings group `games`). **Built** (P2-BE-23). |

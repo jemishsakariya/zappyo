@@ -69,6 +69,12 @@ export interface UploadedPart {
   size: number;
 }
 
+/** How a signed download is answered. */
+export interface SignGetObjectOptions {
+  /** Sent back as `Content-Disposition`, for example `attachment; filename="game.zip"`. */
+  contentDisposition?: string;
+}
+
 export interface ListedObject {
   key: string;
   size: number;
@@ -114,7 +120,12 @@ export interface Storage {
     options: { contentType: string; contentLength?: number; expiresInSeconds?: number },
   ): Promise<string>;
   /** A signed URL that downloads one private file. */
-  signGetObject(bucket: BucketName, key: string, expiresInSeconds?: number): Promise<string>;
+  signGetObject(
+    bucket: BucketName,
+    key: string,
+    expiresInSeconds?: number,
+    options?: SignGetObjectOptions,
+  ): Promise<string>;
   /** Store a file with its headers. A stream is uploaded in parts, never read into memory whole. */
   putObject(
     bucket: BucketName,
@@ -354,8 +365,14 @@ export function createStorage(config: StorageConfig): Storage {
       );
     },
 
-    async signGetObject(bucket, key, expiresInSeconds = DEFAULT_SIGNED_URL_SECONDS) {
-      const command = new GetObjectCommand({ Bucket: bucketName(bucket), Key: checkKey(key) });
+    async signGetObject(bucket, key, expiresInSeconds = DEFAULT_SIGNED_URL_SECONDS, options = {}) {
+      const command = new GetObjectCommand({
+        Bucket: bucketName(bucket),
+        Key: checkKey(key),
+        ...(options.contentDisposition === undefined
+          ? {}
+          : { ResponseContentDisposition: options.contentDisposition }),
+      });
       return run('Sign download', () =>
         getSignedUrl(signingClient, command, { expiresIn: checkLifetime(expiresInSeconds) }),
       );

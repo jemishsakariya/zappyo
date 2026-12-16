@@ -39,6 +39,9 @@ export function registerOriginCheckRoutes(
     if (headers.isCrossOriginIsolated) {
       reply.header(GAME_CHECK_RESPONSE_HEADERS.crossOriginIsolation, 'on');
     }
+    if (result.previewPrefix !== undefined) {
+      reply.header(GAME_CHECK_RESPONSE_HEADERS.previewPrefix, result.previewPrefix);
+    }
     return reply.send();
   }
 
