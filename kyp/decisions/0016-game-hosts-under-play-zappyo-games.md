@@ -38,7 +38,10 @@ our cookies or pages, must not act as the visitor or the admin, and must not rea
       image, script or other resource.
    4. The website and the admin panel **never set `document.domain`**, and send `Origin-Agent-Cluster: ?1`.
    5. **No cookie is set on a game host** except the short-lived preview cookie, which is host-only on that
-      one preview host.
+      one preview host. *Update (P8-PL-09, 2026-12-17):* the preview cookie was never built; the preview
+      token travels in the path instead (P2-BE-19, [BE-0007](../backend/decisions/BE-0007-proxy-served-game-files-and-preview-token.md)),
+      so no game or preview host sets any cookie. `infrastructure/proxy/test/proxy.integration.test.ts`
+      proves it.
    6. **Before launch, apply to add `play.zappyo.games` to the [Public Suffix List](https://publicsuffix.org/)**
       (Phase 8, P8-PL-09). Browsers use that list to decide what a "site" is. Once browsers ship the entry,
       each game host counts as its own site again, which brings back the separation of 0005 for `SameSite`
@@ -56,7 +59,7 @@ our cookies or pages, must not act as the visitor or the admin, and must not rea
 - **A side benefit.** To the browser a game iframe is now first-party, so game saves in local storage and
   IndexedDB are not partitioned or blocked as third-party storage, and the preview cookie of
   [BE-0007](../backend/decisions/BE-0007-proxy-served-game-files-and-preview-token.md) is a first-party
-  cookie.
+  cookie (the preview later used a path token instead; see rule 5).
 - **The team's view, for the record:** a separately registered domain is the stronger option. The subdomain
   is workable with the protections above, and the Public Suffix List entry closes most of the gap.
 

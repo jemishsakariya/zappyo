@@ -250,6 +250,11 @@ their name, email, action and a time within the test; and the `ratings` flag swi
 flags screen removes Like and Dislike from the game page (favorites stay) while the API answers `403
 FEATURE_DISABLED`, then on again. Scenarios that read today's numbers are skipped in the last minutes of a
 UTC day. The numbers themselves are checked exactly by the worker's correctness test (P7-PL-02, BE-0035).
+Since P8-PL-09, `public-site/hostile-game.spec.ts` publishes a hostile game through the real worker and, in
+every browser project, plays it on the website and in the admin preview: its top navigation, popup, cookie
+and storage reads, forged and relayed messages, calls to our API, private and metadata addresses, a
+WebSocket and an image beacon all fail, no request leaves the browser, and the preview's event log shows
+each dropped message ([security.md](./security.md) section 9.2).
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

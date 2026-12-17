@@ -360,6 +360,8 @@ describe('login, session and logout', () => {
     expect(response.headers['cache-control']).toBe('no-store');
     const cookie = response.cookies.find((entry) => entry.name === PLAYER_COOKIE);
     expect(cookie).toMatchObject({ path: '/', httpOnly: true, secure: true, sameSite: 'Lax' });
+    // Host-only: a cookie with a Domain would reach every game host (decision 0016).
+    expect(cookie?.domain).toBeUndefined();
     expect(cookie?.value).toMatch(/^[\w-]{43}$/);
     // The time left until the session's absolute end: 90 days (minus the moment the request took).
     expect(cookie?.maxAge).toBeGreaterThan(90 * 24 * 60 * 60 - 5);
@@ -603,6 +605,26 @@ describe('admin and player sessions stay apart', () => {
       const response = await testApp.app.inject({ url: '/v1/admin/auth/session', cookies });
       expect(response.statusCode).toBe(401);
     }
+  });
+
+  it('reads only its own __Host- cookie: the same name without the prefix, or tossed cookies, change nothing', async () => {
+    const player = await createPlayerUser(database.client);
+    const testApp = await appWith();
+    const token = await loginToken(testApp, player.email);
+    // A game host may set cookies for the parent domain, but never a __Host- one (decision 0016).
+    const tossed = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`tossed_${String(index)}`, 'x'.repeat(100)]),
+    );
+    const unprefixed = await testApp.app.inject({
+      url: '/v1/auth/session',
+      cookies: { zappyo_session: token, ...tossed },
+    });
+    expect(SessionBody.parse(unprefixed.json()).data).toEqual({ player: null, csrfToken: null });
+    const flooded = await testApp.app.inject({
+      url: '/v1/auth/session',
+      cookies: { [PLAYER_COOKIE]: token, ...tossed },
+    });
+    expect(SessionBody.parse(flooded.json()).data.player?.id).toBe(player.id);
   });
 
   it('an admin cookie is ignored on a player route', async () => {

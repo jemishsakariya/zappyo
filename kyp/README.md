@@ -305,6 +305,10 @@ to build next. Code and `kyp` must always tell the same story.
 > Redis lost, a failed migration, a game or all ads switched off, a lost two-factor device, a malicious game,
 > a stolen admin account), checked against the code by three unit tests; following each on staging with a
 > second person and the timed recovery rehearsal wait for the server (P8-BE-13, P8-PL-12).
+> Security review (2026-12-17): every protection in [security.md](./security.md) is matched to its code and
+> test in its section 9, with the hand attacks automated (a hostile game on every browser, a player session
+> on every admin route) and each host's policy reviewed; no high-severity finding. P8-PL-09 waits for
+> staging, the owner's Public Suffix List request and a team decision on admin sign-in alerts.
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).

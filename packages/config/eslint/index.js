@@ -42,6 +42,36 @@ const BASE_RESTRICTED_SYNTAX = [
   },
 ];
 
+/** Configuration is read once, in the config module (kyp/conventions.md section 7). */
+const PROCESS_ENV_RESTRICTION = {
+  object: 'process',
+  property: 'env',
+  message: 'Read configuration through the config module only.',
+};
+
+/**
+ * Never touch `document.domain`: game hosts are the same site as our pages, and relaxing the origin would
+ * let a game script reach them (decision 0016, rule 5.4).
+ */
+const DOCUMENT_DOMAIN_RESTRICTION = {
+  object: 'document',
+  property: 'domain',
+  message: 'Never use document.domain: game hosts are the same site (decision 0016).',
+};
+
+/**
+ * String-built SQL (kyp/backend/security.md section 1, "SQL"). `$queryRaw` and `$executeRaw` with a tagged
+ * template or `sql` keep every value a parameter; the `…Unsafe` forms take a plain string. Tests may use
+ * them for fixed set-up statements.
+ */
+const UNSAFE_SQL_RESTRICTIONS = ['$queryRawUnsafe', '$executeRawUnsafe'].map((property) => ({
+  property,
+  message: `Never build SQL from strings: use $queryRaw or $executeRaw with a tagged template or sql (kyp/backend/security.md section 1).`,
+}));
+
+/** Test files: everything above but the unsafe SQL forms, which set up fixed statements there. */
+const TEST_FILES = ['**/*.{test,spec}.{ts,tsx,js}', '**/test/**/*.ts'];
+
 /**
  * Build the ESLint config for one workspace.
  * @param {{ kind: WorkspaceKind, tsconfigRootDir: string, ignores?: string[], react?: 'react' | 'next' }} options
@@ -93,20 +123,24 @@ export function zappyoEslintConfig({ kind, tsconfigRootDir, ignores = [], react 
         ],
         // Import boundaries (kyp/folder-structure.md).
         'no-restricted-imports': ['error', buildRestrictedImports(kind)],
-        // Configuration is read once, in the config module (kyp/conventions.md section 7).
+        // Configuration only in the config module; two security rules (kyp/security.md section 9).
         'no-restricted-properties': [
           'error',
-          {
-            object: 'process',
-            property: 'env',
-            message: 'Read configuration through the config module only.',
-          },
+          PROCESS_ENV_RESTRICTION,
+          DOCUMENT_DOMAIN_RESTRICTION,
+          ...UNSAFE_SQL_RESTRICTIONS,
         ],
       },
     },
     ...(react === undefined
       ? []
       : reactLayer({ next: react === 'next', restrictedSyntax: BASE_RESTRICTED_SYNTAX })),
+    {
+      files: TEST_FILES,
+      rules: {
+        'no-restricted-properties': ['error', PROCESS_ENV_RESTRICTION, DOCUMENT_DOMAIN_RESTRICTION],
+      },
+    },
     { files: CONFIG_FILES, rules: { 'no-restricted-properties': 'off' } },
     { files: DEFAULT_EXPORT_FILES, rules: { 'no-restricted-exports': 'off' } },
     {

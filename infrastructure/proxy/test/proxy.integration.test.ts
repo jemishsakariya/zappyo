@@ -416,6 +416,24 @@ describe('preview hosts', () => {
   });
 });
 
+describe('cookies on game hosts (decision 0016, rule 5.5)', () => {
+  it('sets none on a game or preview host, served or refused', async () => {
+    const answers = [
+      await get(gameHost(GAME), `/${BUILD}/index.html`),
+      await get(gameHost(GAME), `/${BUILD}/js/game.js`),
+      await get(gameHost(DISABLED_GAME), `/${BUILD}/index.html`),
+      await get(gameHost(GAME), `/${BUILD}/missing.js`),
+      await get(previewHost(GAME), `/${VALID_TOKEN}/${BUILD}/index.html`),
+      await get(previewHost(GAME), `/${VALID_TOKEN}/${BUILD}/js/game.js`),
+      await get(previewHost(GAME), `/made-up-token-0123456789/${BUILD}/index.html`),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 404, 404, 200, 200, 403]);
+    for (const answer of answers) {
+      expect(answer.headers['set-cookie']).toBeUndefined();
+    }
+  });
+});
+
 describe('submitted files are never public', () => {
   it('no game host can name a submission’s preview build', async () => {
     for (const host of [gameHost(GAME), gameHost(PREVIEW_KEY), gameHost(SUBMISSION.slice(0, 8))]) {

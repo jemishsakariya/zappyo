@@ -140,6 +140,7 @@ async function anonymousVote(slug: string, value: 1 | -1): Promise<string> {
   expect(response.statusCode).toBe(200);
   const cookie = response.cookies.find((candidate) => candidate.name === VOTER_COOKIE);
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
+  expect(cookie?.domain).toBeUndefined();
   return cookie?.value ?? '';
 }
 
