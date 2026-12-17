@@ -3,11 +3,20 @@
 How a game goes from an admin's computer to a player's browser: upload → quarantine → scan → validate and
 extract → detect → store → preview → publish → roll back. This is the most important part of the backend.
 
-> **Status:** built in Phase 2. Verified end to end with real HTML5 Canvas and Phaser builds (2026-12-12),
-> open-source Godot, PlayCanvas and Three.js samples and an external iframe game (2026-12-14), and an
-> open-source Unity WebGL build with Brotli files and its Gzip and uncompressed variants re-packed from it
-> (2026-12-15, section 15). Unity's decompression-fallback mode and Construct wait for the owner's builds;
-> nothing about them is verified until they run.
+> **Status (checked at the final docs pass, P8-BE-14, 2026-12-17):** built in Phase 2, hardened in Phase 8
+> (P8-BE-02's hostile fixtures, run locally; the run on staging is **blocked**). Engine support, in short
+> (details in section 15):
+>
+> | Engine or case | Detection and headers | Verified with a real build |
+> |---|---|---|
+> | HTML5 Canvas, Phaser | Implemented, unit and pipeline tests | **Yes** (our own builds, 2026-12-12) |
+> | Godot, PlayCanvas, Three.js | Implemented, tested | **Yes** (open-source samples, 2026-12-14) |
+> | Unity WebGL with Brotli, Gzip or no compression | Implemented, tested | **Yes** (an open-source Unity 6 build and variants re-packed from it, 2026-12-15) |
+> | Unity WebGL with the decompression fallback (`.unityweb`) | Implemented and unit-tested (`unity.ts`, `content-headers/`) | **Blocked**: no build; waits for the owner's export |
+> | Construct | Implemented and unit-tested (`detectors/construct.ts`) | **Blocked**: no build; waits for the owner's export |
+> | External iframe URL | Implemented, tested | **Yes** in CI (a MarketJS game, 2026-12-14) |
+>
+> Nothing about the two blocked cases is verified until a real build runs.
 
 Related docs: [storage.md](./storage.md), [jobs-and-worker.md](./jobs-and-worker.md),
 [security.md](./security.md), [../frontend/game-player.md](../frontend/game-player.md) (how the browser loads
@@ -408,7 +417,11 @@ Non-HTML files do not need this call. They are served straight from storage and 
   scripts. The website handles that page mode; see
   [../frontend/game-player.md](../frontend/game-player.md). The admin panel must warn that turning it on
   disables ads around that game.
-- It must be tested with a real threaded build before it is offered. Until then it is marked unverified.
+- It must be tested with a real threaded build before it is relied on. **Not verified yet** (checked at the
+  final docs pass, 2026-12-17): the stored metadata, the proxy's headers and `apply-build-headers` are
+  tested (`infrastructure/proxy/test/proxy.integration.test.ts`, the worker's pipeline tests), but no
+  multithreaded build has run in a browser, because none of the test builds needs shared memory. The admin
+  panel offers the option without an "unverified" mark.
 
 ## 11. Preview, publish, versions, rollback
 
@@ -724,7 +737,8 @@ Error codes used by builds: `INVALID_ARCHIVE`, `ARCHIVE_TOO_LARGE`, `TOO_MANY_FI
 
 ## 15. What must be proven with real builds
 
-Fill this in during Phase 2. Do not tick a row without running a real build end to end through the proxy.
+Filled in during Phase 2; two rows stay **blocked** until the owner sends a build. Do not tick a row without
+running a real build end to end through the proxy.
 
 | Engine / case | Uploaded | Processed | Previewed | Played on the game domain | Date | Notes |
 |---|---|---|---|---|---|---|

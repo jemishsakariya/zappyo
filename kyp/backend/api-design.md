@@ -4,25 +4,13 @@ Every endpoint, grouped by module. The rules all endpoints follow are in
 [../api-design.md](../api-design.md). Once the API exists, the generated OpenAPI docs are the exact reference;
 this file is the map and must list every route.
 
-> **Status:** Phases 1 and 2 are built: every row marked phase 1 or 2 below exists (checked against the
-> routes on 2026-12-14, P2-PL-07). Built: `GET /health/live`, `GET /health/ready` (database, Redis and storage checks);
-> admin `auth/login`, `auth/session`, `auth/logout`, `GET auth/sessions`, `DELETE auth/sessions/{sessionId}`, `auth/sessions/end-others`, `PATCH auth/profile`,
-> `GET auth/totp`, `auth/totp/enrol`, `auth/totp/confirm`, `auth/totp/disable`, `auth/totp/verify` (answers `200` with the new cookie and `{ method, recoveryCodesLeft }`),
-> `auth/recovery-codes/regenerate`; every `admin-users` row (accounts, roles, permissions); the four Phase 1
-> `settings` rows; in Phase 2, every admin `categories` row (P2-BE-03), every admin `tags` row (P2-BE-04), every
-> `uploads` row for game ZIP and media uploads (P2-BE-05, P2-BE-07; folders in P2-BE-06; the limits in P2-BE-28) and every `media` row
-> (P2-BE-07), and these admin `games` rows (P2-BE-09): the table, create, read, `PATCH`, delete, restore,
-> delete forever (P2-BE-29), duplicate, `PUT …/media` and both runtime-config rows; the build, publication, bulk,
-> order and dashboard rows (P2-BE-18 to P2-BE-25), `GET /v1/games/{slug}` (P2-BE-27) and the internal rows; in
-> Phase 3, the four public `games` rows (P3-BE-02), the public `categories` and `tags` rows (P3-BE-03) and the
-> two `search` rows (P3-BE-04), every `collections` row (P3-BE-05), every `homepage` row (P3-BE-06), every
-> player `auth` row (P3-BE-09, P3-BE-14), the `me` favorites, recently played and progress rows (P3-BE-10,
-> P3-BE-11, P3-BE-13), the `rating` rows (P3-BE-12), `POST /v1/games/lookup` (P3-BE-15) and the admin games
-> `featured` filter (P3-BE-17): every Phase 3 row is built (checked against the routes on 2026-12-16, P3-PL-05).
-> Every row of a later phase is planned. The Phase 7 rows' request and response schemas exist in
-> `@zappyo/validation` (2026-12-17, the contracts of P7-BE-02 and P7-BE-07 to P7-BE-11); their routes are not
-> built yet, except the public settings fields, which `GET /v1/settings` already fills. When you
-> add, change or remove a route, update its row here in the same commit.
+> **Status (checked at the final docs pass, P8-BE-14, 2026-12-17):** every row below is built. The API
+> registers 318 routes (230 under `/v1/admin`, 14 under `/internal`, the rest public, player and health
+> routes), and this file has a row for each of them and for nothing else: `apps/api/src/route-catalogue.test.ts`
+> compares the two both ways on every pull request (P8-BE-01). One route answers without real data on
+> purpose: `GET /v1/admin/ads/reports` reads stored provider numbers, and nothing stores them yet, because
+> fetching them (`fetch-ad-reports`, P5-BE-11) is **blocked** on the providers' approval. When you add,
+> change or remove a route, update its row here in the same commit.
 
 How to read the tables:
 
@@ -725,6 +713,7 @@ These are not API endpoints, but they belong to the contract between apps.
 | `POST /internal/requeue-stuck-builds` | Worker → API | Queue `process-build` again for builds left `QUEUED`, or left `SCANNING` / `PROCESSING` for 90 minutes, every 5 minutes. | 2 |
 | `POST /internal/pages/publish-scheduled` and `/internal/blog/posts/publish-scheduled` | Worker → API | Publish the scheduled CMS pages and blog posts whose time has come, every minute (P4-BE-09). | 4 |
 | `POST /internal/seo/reports/build` | Worker → API | Build the SEO reports, daily and when an admin asks (P4-BE-05). | 4 |
+| `POST /internal/submissions/{submissionId}/scan-finished` and `/internal/submissions/requeue-stuck-scans` | Worker → API | After a submission file is scanned, and every 5 minutes for stuck scans: the API moves the submission and sends the emails (P6-BE-06, [BE-0029](./decisions/BE-0029-submission-flow-details.md)). | 6 |
 
 The two proxy checks are built (P2-BE-19). They follow the contract in
 [infrastructure/proxy/README.md](../../infrastructure/proxy/README.md):
@@ -740,4 +729,4 @@ The two proxy checks are built (P2-BE-19). They follow the contract in
 `POST /internal/purge-inactive-builds` and `/internal/requeue-stuck-builds` (P2-BE-23) follow the same
 rules: the secret first (`403` without it), outside `/v1/`, hidden from the API document,
 `Cache-Control: no-store`. The worker's `publish-scheduled-content`, `check-external-urls`,
-`check-external-url`, `purge-inactive-builds` and `requeue-stuck-builds` jobs call them, and Phase 4's page, post and SEO report routes and Phase 7's `/internal/purge-binned-games` follow them too ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
+`check-external-url`, `purge-inactive-builds` and `requeue-stuck-builds` jobs call them, and Phase 4's page, post and SEO report routes, Phase 6's two submission routes and Phase 7's `/internal/purge-binned-games` and `/internal/analytics/refresh-rankings` follow them too ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).

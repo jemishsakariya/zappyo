@@ -3,19 +3,14 @@
 The PostgreSQL schema of Zappyo: every table, its key columns, constraints and indexes. The Prisma schema in
 `packages/database/prisma/schema.prisma` is the exact definition once it exists; this file explains it.
 
-> **Status:** being built (checked at the end of Phase 3, 2026-12-16). Tables that exist: the account and
-> access tables of section 3, `site_settings` and `audit_logs` (section 11), the ten Phase 2 tables of
-> sections 4 and 5 (P2-BE-01, migration `20261206034057_add_games_and_catalogue`), and the eleven Phase 3
-> tables — `collections`, `collection_games`, `homepage_sections`, `homepage_section_games`, `player_users`,
-> `player_sessions`, `player_auth_tokens`, `game_favorites`, `game_play_history`, `game_ratings`,
-> `game_progress` — with the search columns of section 12 (P3-BE-01, migration
-> `20261215100450_add_collections_homepage_and_players`), and the fifteen Phase 4 content and SEO tables of
-> section 8 with `games.is_indexable` (P4-BE-01, migration `20261216033331_add_content_and_seo`), the
-> Phase 5 advertising tables of section 9, and the twelve Phase 6 tables of sections 6 and 7 with
-> `games.developer_id`, `games.source_submission_id`, `games.external_check_failures` and
-> `upload_sessions.submission_id` (P6-BE-01, migration `20261216180000_add_developers_and_submissions`,
-> [BE-0026](./decisions/BE-0026-phase-6-table-details.md)). Everything else is planned. When a migration adds or
-> changes a table, update this file in the same commit.
+> **Status (checked against `schema.prisma` and the migrations at the final docs pass, P8-BE-14,
+> 2026-12-17):** built. Every table in this file exists: the 69 Prisma models (sections 3 to 11)
+> and `analytics.analytics_events`, which lives outside Prisma (section 10). They come from the 19
+> migrations in `packages/database/prisma/migrations/`, from `20261205000000_baseline` to
+> `20261217140000_add_performance_indexes` (the three indexes of P8-BE-06,
+> [BE-0042](./decisions/BE-0042-query-tuning-on-the-large-catalogue.md)). One table holds no rows yet on
+> purpose: `ad_reporting_snapshots` is filled only by `fetch-ad-reports`, which is **blocked** (P5-BE-11).
+> When a migration adds or changes a table, update this file in the same commit.
 
 ## 1. Rules for every table
 
@@ -449,7 +444,7 @@ Most periods are settings, with these defaults; the few kept in code are named (
 | Default settings | All | One row per settings group with safe defaults |
 | Ad providers and default placements | All (Phase 5) | Provider rows (disabled) and the placement keys used by the website |
 | Default homepage sections | All (Phase 3, built in P3-BE-06) | `seedHomepageSections`: the prototype's nine blocks in order (featured, continue playing, trending, the leaderboard ad, new this week, popular categories, most played, the intro text, the developer block), created only when the homepage has no sections, so admin changes are never undone. Not in the test template. |
-| Default navigation | All (Phase 4) | Built (P4-BE-11, `seed/navigation.ts`): the website's default menus (`header` and `social` empty; `sidebar` with Home, Recently played, New games, Popular, Favorites and their icons; `footer-games`, `footer-company`, `footer-legal`), with About us and the legal links as page links to the seeded policy pages. Contact us and Submit a game wait for Phase 6. Runs only when no menu exists |
+| Default navigation | All (Phase 4) | Built (P4-BE-11, `seed/navigation.ts`): the website's default menus (`header` and `social` empty; `sidebar` with Home, Recently played, New games, Popular, Favorites and their icons; `footer-games`, `footer-company`, `footer-legal`), with About us and the legal links as page links to the seeded policy pages. Contact us and Submit a game are **not** in the default menus: the seed left them for Phase 6, which built the pages but did not add the links, so an admin adds them in Navigation. Runs only when no menu exists |
 | Policy page templates | All (Phase 4, built in P4-BE-12) | `seedPolicyPages`: eleven draft CMS pages with starter text (About us, Privacy policy, Terms and conditions, Cookie policy, Disclaimer, Developer terms, Game submission guidelines, Copyright and takedown policy, Advertising policy, Community guidelines, Content reporting policy; slugs in `POLICY_PAGES`), each with its first revision. The six with legal weight in [security.md](../security.md) are marked `needs_legal_review`. A page is created only when no page, deleted or not, has its slug. None is public. Not in the test template. |
 | Demo categories and games | Development only (`pnpm db:seed:demo`, refuses production; built in P3-PL-03, decision 0024) | Sample content so the site is not empty locally: 8 categories and 40 published games with drawn pictures, also measured by Lighthouse in CI. While no `ads` settings were ever saved it also stores `{"testMode": true}` and enables the six system ad placements, so every page draws real ad slots (decision 0027 point 12). It also adds one published blog post, `five-games-for-a-coffee-break`, unless a post has that slug, so Lighthouse can measure a blog post (P8-FE-01) |
 | Large catalogue | Development only, into a **scratch database** (`pnpm db:seed:large`, default `zappyo_perf`; refuses production, the development database and the test databases; P8-BE-06) | 5,000 generated games (by default) with categories, tags, builds, pictures, collections and a year of daily summaries, made by PostgreSQL in about 25 seconds, for query plans, load tests and the admin panel's large-catalogue check ([performance.md](./performance.md) section 2) |

@@ -3,54 +3,16 @@
 This folder explains the Zappyo backend: the API, the background worker, the database and file storage.
 Read [../README.md](../README.md) first. It holds the working rule: **read → plan → code → test → update kyp.**
 
-> **Current state (update when it changes):** Phase 1 is done (2026-12-05,
-> [plan](./plans/phase-1-foundation.md)): the API (`apps/api`) with config, logging, errors, health checks,
-> the database package, Redis, cache, rate limits, admin sign-in with optional two-factor, permissions, the
-> audit log, admin users and roles, settings and maintenance mode; the worker (`apps/worker`) with email and
-> the session cleanup; and the `@zappyo/storage` package. Real email waits for the owner's Gmail details.
-> Phase 2 ([plan](./plans/phase-2-game-management.md)) has built every step but one: categories, tags,
-> uploads, media, the sanitiser, games, archive safety, engine detection, the build pipeline and its jobs,
-> previews, activation, publication, external URLs, bulk actions, the dashboard counts and the public game
-> resource. P2-BE-26 (every engine played for real) waits only for the owner's Construct build and a Unity
-> WebGL build with the decompression fallback (Unity with Brotli files is verified with an open-source
-> build, Gzip and uncompressed with variants re-packed from it, 2026-12-15).
-> Phase 3 is done (2026-12-16): P3-BE-01 added its tables (collections, homepage sections, players, favorites,
-> play history, votes, saved progress) and the search columns, whose keywords database triggers keep
-> current; P3-BE-02 the public game list, page, related games and `…/play`
-> ([BE-0013](./decisions/BE-0013-public-game-orders-badge-and-new-game-position.md)); P3-BE-03 the public
-> categories and tags, whose counts leave out disabled games
-> ([BE-0014](./decisions/BE-0014-public-catalogue-counts-and-category-tree.md)); P3-BE-04 search and
-> suggestions ([BE-0015](./decisions/BE-0015-search-query-rules.md)); P3-BE-05 collections
-> ([BE-0016](./decisions/BE-0016-collection-rules.md)); P3-BE-06 homepage sections
-> ([BE-0017](./decisions/BE-0017-homepage-section-rules.md)); P3-BE-07 the website cache refresh after every
-> public change ([BE-0018](./decisions/BE-0018-cache-refresh-rules.md)); P3-BE-08 the Redis cache of the hot
-> public reads ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-09 player accounts
-> ([BE-0020](./decisions/BE-0020-player-account-rules.md)); P3-BE-10 and P3-BE-11 favorites and recently played
-> ([BE-0021](./decisions/BE-0021-player-library-rules.md)); P3-BE-12 ratings and the anonymous voter
-> ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)); P3-BE-13 saved progress
-> ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)); P3-BE-14 account settings and deletion
-> ([BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)); P3-BE-15 game tiles for a list of
-> slugs (`POST /v1/games/lookup`); P3-BE-16 the website server's requests outside the per-IP rate limits
-> ([BE-0025](./decisions/BE-0025-website-server-requests-are-not-rate-limited-per-ip.md)) (2026-12-15); P3-BE-17 the
-> `featured` filter on the admin games list. Every Phase 3
-> backend step is built and its tests pass in CI; the docs were checked in the phase review (P3-PL-05).
-> Phase 4 ([plan](./plans/phase-4-seo-cms.md)) is done: P4-BE-01 added the content and SEO tables;
-> P4-BE-02 the `seo` settings, per-page SEO overrides and the public `seo` blocks; P4-BE-03 redirects (automatic
-> on slug changes and merges, admin CRUD, the public lookup); P4-BE-04 the sitemap and robots data; P4-BE-06 CMS
-> pages with revisions and the public page; P4-BE-07 content preview tokens; P4-BE-08 the blog (posts with
-> revisions and preview, categories, tags, authors, related posts, the public blog); P4-BE-09 scheduled
-> publishing of pages and posts; P4-BE-10 FAQs (groups and questions for every scope, on the game and category
-> pages); P4-BE-05 the SEO reports (missing metadata and broken links, built by a daily job); P4-BE-11 navigation menus (`GET /v1/navigation`, admin menus and items, the default menus seeded);
-> P4-BE-12 the draft policy pages in the seed; P4-BE-13 the cache tags (the public menus cached in Redis, group
-> `navigation`). Every Phase 4 backend step is done.
-> Phase 5 ([plan](./plans/phase-5-advertising.md)) is built; only P5-BE-11 is Blocked (provider reports): P5-BE-01 added the advertising tables, the
-> seed and the shared contracts; P5-BE-02 to P5-BE-10 and P5-BE-12 built the `advertisements` module
-> (`apps/api/src/modules/advertisements/`): providers with write-only encrypted secrets and the
-> `test-connection` check, placements, ad units, campaigns, the `ads` and `consent` settings with the
-> emergency switch, the public ad configuration and `ads.txt` (cached in Redis, group `ads`), a game's ads
-> switch, the report over stored provider numbers, and the cache tags and audit entries for every ad change.
-> P5-BE-11 (fetching provider reports) is blocked until the providers approve the site; real publisher and
-> unit ids and the consent tool wait for the owner.
+> **Current state (update when it changes):** checked against the code at the final docs pass (P8-BE-14,
+> 2026-12-17). **Phases 1, 3 and 4 are done.** **Phases 2, 5, 6 and 7 are built and tested**; each waits
+> only for something outside the code: the owner's Construct build and a Unity build with the decompression
+> fallback (Phase 2), the ad providers' approval before ad reports can be fetched (Phase 5, P5-BE-11, not
+> built), the owner's Gmail details for real email (Phase 6), and ad revenue numbers and the legal review's
+> consent rule (Phase 7). **Phase 8 is in progress:** P8-BE-01, 05, 06, 07, 09 and 12 are done; P8-BE-02,
+> 03, 04, 08, 10, 11 and 13 are built and run locally and wait for a staging server (P8-BE-08 also for the
+> target traffic, P8-BE-13 for a second person); P8-BE-14, this docs pass, waits for a second person's
+> review. The plan status of each phase is in [plans/README.md](./plans/README.md); the status of each
+> feature is in [What is built](#what-is-built) below.
 
 ## What the backend is
 
@@ -64,6 +26,46 @@ Read [../README.md](../README.md) first. It holds the working rule: **read → p
 
 The backend is a **modular monolith**: one API application, split into modules with clear borders
 ([decision 0002](../decisions/0002-modular-monolith-in-a-monorepo.md)).
+
+## What is built
+
+Status of every backend feature, checked against the code and the plans on 2026-12-17 (P8-BE-14).
+**Implemented** means the code exists; **tested** means its tests exist and the phase plan records them
+passing (with the command and date on each step); **blocked** means a part waits for something only someone
+outside the code can give (the last section of this file).
+
+| Feature | Status | Where it is described |
+|---|---|---|
+| Config, logging, errors, health checks, request limits and timeouts | Implemented, tested | [folder-structure.md](./folder-structure.md), [security.md](./security.md) section 15 |
+| Admin sign-in, sessions, optional two-factor, lockout, invites, password reset | Implemented, tested | [auth-and-permissions.md](./auth-and-permissions.md) |
+| Admin users, roles, permissions, the admin route guard | Implemented, tested (every admin route checked by one test) | [auth-and-permissions.md](./auth-and-permissions.md) |
+| Audit log (recording, append-only, the viewer) | Implemented, tested | [database-design.md](./database-design.md) section 11, [api-design.md](./api-design.md) |
+| Settings, maintenance mode, feature flags | Implemented, tested | [api-design.md](./api-design.md) |
+| Email (templates, the `send-email` job, SMTP) | Implemented, tested through Mailpit; **real delivery blocked** (the owner's Gmail details) | [jobs-and-worker.md](./jobs-and-worker.md) section 4 |
+| Categories, tags, media and image variants | Implemented, tested | [api-design.md](./api-design.md), [storage.md](./storage.md) |
+| Games, uploads (ZIP and folder), the build pipeline, archive safety, malware scan | Implemented, tested (hostile fixtures locally; the staging run **blocked**, P8-BE-02) | [game-pipeline.md](./game-pipeline.md) |
+| Engine support | Detection and headers implemented and tested for every engine; verified with real builds for HTML5 Canvas, Phaser, Godot, PlayCanvas, Three.js, Unity (Brotli, Gzip, uncompressed) and an external iframe; **Unity's decompression fallback and Construct blocked** (no build) | [game-pipeline.md](./game-pipeline.md) status and section 15 |
+| Preview, activation, rollback, publication, scheduled publishing, bulk actions, delete forever | Implemented, tested | [game-pipeline.md](./game-pipeline.md), [api-design.md](./api-design.md) |
+| Public catalogue, search, collections, homepage, website cache refresh, Redis cache | Implemented, tested | [api-design.md](./api-design.md), [caching.md](./caching.md) |
+| Player accounts, favorites, recently played, ratings, saved progress | Implemented, tested | [auth-and-permissions.md](./auth-and-permissions.md) section 11 |
+| SEO settings, redirects, sitemap and robots data, SEO reports | Implemented, tested (the canonical domain value waits for the final domains) | [api-design.md](./api-design.md) |
+| CMS pages, blog, FAQs, navigation | Implemented, tested (the policy pages are seeded as drafts; publishing them waits for the legal review) | [api-design.md](./api-design.md), [database-design.md](./database-design.md) section 15 |
+| Ad providers, placements, units, campaigns, public ad config, `ads.txt`, consent settings, emergency switch | Implemented, tested with placeholder ids in test mode (real ids and the consent tool wait for the owner) | [api-design.md](./api-design.md) |
+| Ad reporting | The report over stored provider numbers is implemented and tested and answers `WAITING_FOR_PROVIDER_APPROVAL`; **fetching the numbers (`fetch-ad-reports`, P5-BE-11) is not built and blocked** on the providers' approval | [jobs-and-worker.md](./jobs-and-worker.md) section 4 |
+| Developer submissions, email verification, review workflow, developers, conversion to a game | Implemented, tested (the bot check's production keys and the terms text wait for the owner) | [api-design.md](./api-design.md) |
+| Contact form, game reports, the inbox | Implemented, tested | [api-design.md](./api-design.md) |
+| Analytics ingestion, rollups, popularity and trending, reports, dashboard | Implemented, tested (the analytics correctness check, BE-0035); ad revenue on the dashboard waits for P5-BE-11; the per-region consent rule waits for the legal review | [analytics.md](./analytics.md) |
+| System views (queues, jobs, failed builds, storage usage), retention jobs, `run-job` | Implemented, tested | [jobs-and-worker.md](./jobs-and-worker.md) |
+| Error tracking (Sentry), the operations health check, CSP reports | Implemented, tested locally; **seeing the events in Sentry blocked** (the owner's Sentry project, P8-BE-12) | [jobs-and-worker.md](./jobs-and-worker.md) section 8 |
+| Query tuning on the large catalogue | Implemented, tested (P8-BE-06) | [performance.md](./performance.md) |
+| Load tests | Scripts and a local baseline; **targets and the staging run blocked** (P8-BE-08) | [performance.md](./performance.md) section 6 |
+| Failure drills | Automated locally (PostgreSQL, Redis, Garage, ClamAV); **staging drills blocked** (P8-BE-10) | [performance.md](./performance.md) section 7 |
+| Migration safety check, backups and restore | Implemented, rehearsed locally (`pnpm backup:check`); **staging-data migration and a restore onto a clean server blocked** (P8-BE-11) | [database-design.md](./database-design.md) section 13, [storage.md](./storage.md) section 9 |
+| Secret rotation and the log scan | Implemented, drilled locally; **the staging drill blocked** (P8-BE-04) | [security.md](./security.md) sections 5 and 14 |
+| Runbooks | Written and checked against the code by unit tests; **the walk-through by a second person on staging blocked** (P8-BE-13) | [../runbooks.md](../runbooks.md) |
+
+Not built, and not planned as a step: separate database users with fewer rights, and automated dependency
+update pull requests ([security.md](./security.md) sections 11 and 12).
 
 ## What to read, in order
 
@@ -137,12 +139,14 @@ Each module is one folder in `apps/api/src/modules/`. A module owns its routes, 
 | `blogs` | Blog posts, authors, blog categories and tags | 4 |
 | `faqs` | FAQ groups and questions (global, game, category, developer) | 4 |
 | `navigation` | Header, sidebar and footer menus | 4 |
-| `advertisements` | Ad providers, placements, units, campaigns, the `ads` and `consent` settings and emergency switch, public ad config, `ads.txt`, a game's ads switch, ad reports (built, P5-BE-02 to P5-BE-10, P5-BE-12) | 5 |
+| `advertisements` | Ad providers, placements, units, campaigns, the `ads` and `consent` settings and emergency switch, public ad config, `ads.txt`, a game's ads switch, the ad report over stored numbers (built, P5-BE-02 to P5-BE-10, P5-BE-12; fetching the numbers, P5-BE-11, is blocked) | 5 |
 | `developers` | Developer records | 6 |
 | `submissions` | Developer submissions and the review workflow | 6 |
 | `contact` | Contact form messages | 6 |
 | `game-reports` | Problem reports about games | 6 |
-| `analytics` | Event ingestion, reports, dashboard numbers | 7 |
+| `analytics` | Event ingestion, reports, dashboard numbers, the internal rankings refresh | 7 |
+| `inbox` | `GET /v1/admin/inbox-counts`: the inbox counts the caller may see | 6 |
+| `security` | `POST /v1/security/csp-reports`: the website's CSP reports ([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)) | 8 |
 | `settings` | Global platform settings and feature flags | 1 (base), 7 (full) |
 | `system` | Operational views for admins: queues, jobs, failed builds, storage usage | 7 |
 
@@ -156,18 +160,24 @@ Each area is one folder in `apps/worker/src/`. Details: [jobs-and-worker.md](./j
 
 | Folder | Queue | Jobs |
 |---|---|---|
-| `game-processing/` | `game-processing` | Process a build, re-apply headers, delete build files, check external game URLs |
+| `game-processing/` | `game-processing` | Process a build, re-apply headers, delete build and game files, check one external game URL, purge a disabled game's host from the CDN, scan a submission file |
 | `media-processing/` | `media-processing` | Create image variants (WebP, AVIF), delete media files |
 | `email/` | `email` | Send one email through SMTP |
-| `analytics/` | `analytics` | Flush the event buffer, build daily summaries, compute trending |
-| `maintenance/` | `maintenance` | Scheduled publishing, cleanup, website cache refresh, retention |
+| `analytics/` | `analytics` | Flush the event buffer, build daily summaries and the final run, compute trending, drop old raw events |
+| `maintenance/` | `maintenance` | Scheduled publishing, cleanup, website cache refresh, SEO reports, submission expiry and retention, the stuck-build and stuck-scan sweeps, storage measure, retention |
+| `operations/` | `maintenance` | The operations health check every 5 minutes (P8-BE-12) |
+| `security-scanning/` | — | The ClamAV client and the script checks, used by the build and submission jobs |
+
+31 jobs and 20 schedules in all (`apps/worker/src/jobs.ts`).
 
 ## Things only someone outside the code can unblock
 
 | Item | Needed for | Phase |
 |---|---|---|
-| Real game builds (Unity WebGL, Phaser, HTML5 Canvas, Godot, Construct) | Proving the pipeline works with real engines | 2 |
-| An authorised external game URL | Testing the external iframe method | 2 |
-| SMTP server details | Sending email | 1 (password reset), 6 |
-| AdSense and H5 Games Ads approval | Real ad units and revenue reports | 5 |
-| Final domain names | Cookie, proxy and game-domain configuration | 1 (config), 8 (go-live) |
+| A Construct build and a Unity WebGL build with the decompression fallback (every other engine is verified) | Proving the last two engine cases | 2 |
+| The owner's Gmail address and app password (SMTP) | Sending real email | 1, 3, 6 |
+| AdSense and H5 Games Ads approval, real publisher and unit ids, the consent tool | Real ad units, ad reports (P5-BE-11) and ad revenue on the dashboard | 5, 7 |
+| Bot-check production keys, the developer terms text, the legal review | Public forms in production, submissions, the policy pages and the consent rule | 4, 6, 7 |
+| Final domain names, the hosting choice and a staging server | Cookie, proxy, canonical and game-domain configuration; every staging run of Phase 8 | 1, 4, 8 |
+| The owner's Sentry project and DSN | Seeing errors and operations events in Sentry | 8 |
+| A second person | The runbook walk-throughs and the review of this docs pass | 8 |

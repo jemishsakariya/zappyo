@@ -4,9 +4,9 @@ How the backend is tested. It adds detail to [../testing.md](../testing.md). Too
 integration tests, **Playwright** for end-to-end tests (those live in `tests/e2e` and are described in the
 root doc).
 
-> **Status:** built in Phase 1 and verified on 2026-12-05: the commands below are real, CI runs them
-> (`.github/workflows/ci.yml`), and the coverage floors of section 5 are enforced. Update this file if a
-> script name changes.
+> **Status:** built in Phase 1 and verified on 2026-12-05, checked again at the final docs pass (P8-BE-14,
+> 2026-12-17): the commands below are real, CI runs them (`.github/workflows/ci.yml`), and the coverage floors
+> of section 5 are enforced. Update this file if a script name changes.
 
 ## 1. Two kinds of backend test
 
@@ -25,10 +25,10 @@ What we **do** replace:
 
 | Dependency | Replaced by |
 |---|---|
-| SMTP | A capture transport that records sent emails: `captureEmails()` in the worker; in the API, `buildTestApp()` keeps every queued email in `testApp.emails` |
+| SMTP | A capture transport that records sent emails: `captureEmails()` in the worker; in the API, `buildTestApp()` keeps every queued email in `testApp.emails`. The real SMTP path is tested against Mailpit, the local mail catcher (`apps/worker/src/email/mailpit.integration.test.ts`, P6-PL-02) |
 | ClamAV | The real daemon in CI for the pipeline tests (using the standard EICAR test file); a fake client in unit tests |
 | Website revalidate endpoint | A tiny local HTTP server that records calls |
-| Bot-check verifier | A fake that accepts a known test token |
+| Bot-check verifier | Test mode (`BOT_CHECK_MODE=test`): never calls Cloudflare and accepts only `XXXX.DUMMY.TOKEN.XXXX` ([security.md](./security.md) section 2) |
 | Clock | Vitest fake timers, for expiry, lockout and scheduling |
 | External game URLs | A local HTTPS site that returns chosen headers (`test/helpers/local-https-site.ts`): its certificate is made with `openssl` at test time in a temporary folder, and `buildTestApp({ externalFetch })` resolves `games.test` to it while every other private address stays refused |
 
@@ -263,7 +263,8 @@ Script names are fixed in Phase 1 and recorded in [../getting-started.md](../get
 | `pnpm test:integration` | Every integration test, through Turborepo (needs `docker compose up -d`) |
 | `pnpm --filter @zappyo/api test` | API unit tests. Tests that build the app and call it with `app.inject()` but need no database, Redis or storage are unit tests |
 | `pnpm --filter @zappyo/api test:integration` | API integration tests (`*.integration.test.ts`) |
-| `pnpm --filter @zappyo/worker test` | Worker tests |
+| `pnpm --filter @zappyo/worker test` | Worker unit tests |
+| `pnpm --filter @zappyo/worker test:integration` | Worker integration tests (real PostgreSQL, Redis, Garage, ClamAV and Mailpit; some start the real API) |
 | `pnpm --filter @zappyo/storage test` | Storage unit tests (config, keys, public URLs, errors, the file-column guard) |
 | `pnpm --filter @zappyo/storage test:integration` | Storage package tests against Garage |
 | `pnpm --filter @zappyo/api test -- games` | Tests whose path matches `games` |

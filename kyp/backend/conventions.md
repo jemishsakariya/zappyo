@@ -3,7 +3,9 @@
 Backend-specific rules. They add detail to [../conventions.md](../conventions.md). Read that file first; it
 covers naming, TypeScript, Git and the definition of done.
 
-> The code examples below show the **target style**. They are examples, not existing code.
+> The code examples below show the style the code follows. They are shortened examples, not copies of
+> existing files (checked at the final docs pass, P8-BE-14, 2026-12-17: the names they use, such as
+> `config.permission`, `runInTransaction`, the error classes and `defineJob(spec, handler)`, are the real ones).
 
 ## 1. Three layers: route → service → repository
 
@@ -40,7 +42,7 @@ export function registerGameAdminRoutes(app: FastifyInstance, gameService: GameS
 export async function publishGame(gameId: string, adminId: string): Promise<GameRecord> {
   return runInTransaction(async (tx) => {
     const game = await gameRepository.findByIdForUpdate(tx, gameId);
-    if (!game) throw new NotFoundError('GAME_NOT_FOUND', 'Game not found.');
+    if (!game) throw new NotFoundError('NOT_FOUND', 'Game not found.');
 
     const missing = findMissingPublishRequirements(game);
     if (missing.length > 0) {
@@ -48,7 +50,7 @@ export async function publishGame(gameId: string, adminId: string): Promise<Game
     }
 
     const published = await gameRepository.markPublished(tx, gameId);
-    await audit.record({ adminUserId: adminId, action: 'games.publish', entityType: 'game', entityId: gameId, summary: 'Published', context }, tx);
+    await audit.record({ adminUserId: adminId, action: 'games.published', entityType: 'game', entityId: gameId, summary: 'Published', context }, tx);
     return published;
   }).then(async (published) => {
     // Cache refresh happens after the transaction commits, never inside it.
@@ -91,7 +93,7 @@ inside a route.
 | `ValidationError` | 400 | `VALIDATION_ERROR` |
 | `UnauthenticatedError` | 401 | `UNAUTHENTICATED`, `TOTP_REQUIRED`, `INVALID_CREDENTIALS` |
 | `ForbiddenError` | 403 | `FORBIDDEN`, `CSRF_FAILED`, `REGISTRATION_CLOSED`, `EMAIL_NOT_VERIFIED`, `FEATURE_DISABLED` |
-| `NotFoundError` | 404 | `GAME_NOT_FOUND`, `CATEGORY_NOT_FOUND` |
+| `NotFoundError` | 404 | `NOT_FOUND` (every missing record, whatever its kind), `ROUTE_NOT_FOUND` |
 | `ConflictError` | 409 | `SLUG_TAKEN`, `STALE_UPDATE`, `INVALID_STATE_TRANSITION`, `ALREADY_EXISTS`, `ROLE_IN_USE`, `REDIRECT_FROM_LIVE_PAGE`, `LEGAL_REVIEW_PENDING`, `PLACEMENT_HAS_UNIT` |
 | `PayloadTooLargeError` | 413 | `UPLOAD_TOO_LARGE` |
 | `BusinessRuleError` | 422 | `GAME_NOT_READY`, `CATEGORY_HAS_GAMES`, `CATEGORY_HAS_CHILDREN`, `CATEGORY_TOO_DEEP`, `CATEGORY_CYCLE`, `UPLOAD_SIZE_MISMATCH`, `MEDIA_IN_USE`, `EXTERNAL_URL_INVALID`, `LAST_SUPER_ADMIN`, `SYSTEM_ROLE`, `FAVORITES_LIMIT`, `PROGRESS_NOT_SUPPORTED`, `REDIRECT_LOOP`, `BLOG_CATEGORY_HAS_POSTS`, `BLOG_AUTHOR_HAS_POSTS`, `FAQ_GROUP_FULL`, `AD_PROVIDER_INCOMPLETE`, `SYSTEM_PLACEMENT`, `BUSINESS_RULE_FAILED` |
@@ -115,7 +117,8 @@ Error codes are listed in one file in `packages/validation/src/common/` so web a
 - A state change (publish, activate a build, approve a submission) first reads the row **with a lock**
   (`SELECT … FOR UPDATE`) or uses a conditional update (`WHERE id = … AND status = …`) and checks that one
   row changed. Two admins clicking at once must not both succeed.
-- Allowed status moves are written as one table per entity (for example `GAME_STATUS_TRANSITIONS`). A move
+- Allowed status moves are written as one table per entity (for example `TRANSITIONS` in
+  `apps/api/src/modules/games/games.publish-rules.ts`). A move
   that is not in the table throws `ConflictError('INVALID_STATE_TRANSITION')`.
 - Inside a transaction: database work only. No HTTP calls, no storage calls, no queue calls. Do those after
   the commit. If a job must run only when the transaction commits, add it right after the commit and make
@@ -126,8 +129,8 @@ Error codes are listed in one file in `packages/validation/src/common/` so web a
 ## 5. Prisma rules
 
 - Only repositories call Prisma.
-- **Select only the fields you need.** Each repository defines named `select` objects
-  (`GAME_CARD_SELECT`, `GAME_RECORD_SELECT`) and reuses them.
+- **Select only the fields you need.** Each repository defines named `select` objects (for example
+  `SUMMARY_SELECT` and `CATEGORY_REF_SELECT` in `games.public-repository.ts`) and reuses them.
 - **No query in a loop.** Load related data with one query (`include`, `in: [...]`, or a join).
 - **Every list is paginated** with the shared `paginate()` helper. It takes `page`, `pageSize`, a validated
   sort and returns `{ items, meta }` in the API shape.
@@ -143,10 +146,14 @@ Error codes are listed in one file in `packages/validation/src/common/` so web a
   frozen `config` object.
 - No other file reads `process.env`.
 - A missing or wrong variable stops the process at startup with a message that names the variable.
-- Variables are grouped by prefix: `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `SESSION_*`, `SMTP_*`, `GAME_*`,
-  `WEB_*`, `ADMIN_*`, `CLAMAV_*`, `ENCRYPTION_*`.
-- Limits an admin may change (upload size, retention days, rate limits) live in site settings in the
-  database, not in environment variables. Environment variables are for things that differ per deployment.
+- Variables are grouped by prefix, for example `DATABASE_*`, `REDIS_*`, `STORAGE_*`, `API_*`, `SMTP_*`,
+  `GAME_*`, `WEB_*`, `ADMIN_*`, `CLAMAV_*`, `ENCRYPTION_*`, `BOT_CHECK_*`, `SENTRY_*`, `WORKER_*`,
+  `OPERATIONS_*`. There are no `SESSION_*` variables: sessions are random tokens stored as hashes, and the
+  keys of signed tokens and keyed hashes are derived from `ENCRYPTION_KEY` and `HASH_KEY`.
+- Limits an admin may change (upload sizes, most retention days, submission limits) live in site settings in
+  the database, not in environment variables. Environment variables are for things that differ per
+  deployment. Rate limits and a few retention periods are fixed in code (`DEFAULT_RATE_LIMITS`,
+  [BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)).
 
 ## 7. Logging and request ids
 
@@ -163,18 +170,13 @@ Every job uses the `defineJob()` helper so all jobs behave the same way
 ([jobs-and-worker.md](./jobs-and-worker.md)).
 
 ```ts
-export const processImageJob = defineJob({
-  queue: 'media-processing',
-  name: 'process-image',
-  payloadSchema: ProcessImagePayloadSchema,          // from @zappyo/validation
-  attempts: 4,
-  backoff: { type: 'exponential', delayMs: 5_000 },
-  handler: async ({ payload, logger }) => {
-    const asset = await mediaRepository.findById(payload.mediaAssetId);
-    if (!asset || asset.status === 'READY') return;   // Safe to run twice.
+// The spec (queue, name, payload schema, attempts, backoff, timeout, job id) lives in @zappyo/validation,
+// shared with the API's producer: PROCESS_IMAGE in packages/validation/src/jobs/media-processing.jobs.ts.
+export const processImageJob = defineJob(PROCESS_IMAGE, async (payload, { database, logger }) => {
+  const asset = await findAsset(database, payload.mediaAssetId);
+  if (asset === null || asset.status !== 'PROCESSING') return; // Safe to run twice.
 
-    await createImageVariants(asset, logger);
-  },
+  await createImageVariants(asset, logger);
 });
 ```
 
@@ -212,8 +214,8 @@ Rules for every job:
 | Job files | `<verb>-<noun>.job.ts` | `process-build.job.ts` |
 | Job names | kebab-case verb phrase | `process-build` |
 | Cache tags | The fixed list in [caching.md](./caching.md): `noun` or `noun:{slug}` | `games`, `game:car-racing` |
-| Redis keys | `zappyo:{env}:{area}:{id}` | `zappyo:prod:rl:login:ip:1.2.3.4` |
-| Audit actions | Same string as the permission, or `resource.verb` | `games.publish`, `admin-auth.login` |
+| Redis keys | `zappyo:{env}:{area}:{id}` | `zappyo:prod:rl:admin-login:{keyed hash of the subject}` |
+| Audit actions | `resource.what_happened`, in the past tense, from the one list `AUDIT_ACTIONS` (`packages/validation/src/audit/`) | `games.published`, `auth.login.succeeded` |
 
 ## 11. Checklist before you open a pull request
 
