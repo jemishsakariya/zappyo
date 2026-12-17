@@ -10,6 +10,10 @@
  *
  * Runs after the admin and player guards, which put the sessions on the request. Failures are
  * `403 CSRF_FAILED`.
+ *
+ * One kind of route is left out, by `config: { browserReport: true }`: reports a browser sends by itself
+ * (CSP violation reports, P8-FE-07). Browsers send them without our page's code, often without an
+ * `Origin`, and they change nothing but a log line, so there is nothing for a forged request to gain.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
@@ -19,6 +23,16 @@ import { hashCsrfToken } from './csrf-token.js';
 import { isAdminRoute } from './permission-guard.js';
 
 const STATE_CHANGING_METHODS: ReadonlySet<string> = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /**
+     * A report the browser sends by itself (CSP violations): no origin or token check. Only for routes
+     * that read no session and change nothing but a log line.
+     */
+    browserReport?: true;
+  }
+}
 
 export interface CsrfOptions {
   webOrigin: string;
@@ -50,7 +64,8 @@ export function registerCsrfProtection(
     if (
       !STATE_CHANGING_METHODS.has(request.method) ||
       path === undefined ||
-      !path.startsWith('/v1/')
+      !path.startsWith('/v1/') ||
+      request.routeOptions.config.browserReport === true
     ) {
       return;
     }

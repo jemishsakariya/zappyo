@@ -286,6 +286,9 @@ to build next. Code and `kyp` must always tell the same story.
 > uptime checker later), the team choices and what launches are in
 > [decision 0031](./decisions/0031-phase-8-production-rules.md). Everything that can be built and tested
 > without the real server is built first; the server, Cloudflare and the owner's accounts come after.
+> Monitoring (2026-12-17): error tracking through `@zappyo/monitoring` (Sentry, errors only, one scrubber)
+> in all four apps, the `check-operations-health` alert job and the website's CSP reports to our own API are
+> built and tested locally (P8-BE-12 done; P8-PL-08 and P8-FE-08 wait for the owner's Sentry project).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > every step is built and tested locally; the status stays In progress until the whole phase passes CI.

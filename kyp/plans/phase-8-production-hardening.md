@@ -342,6 +342,27 @@ Write each one into its step, or in a decision record where it is a real choice.
     [decision 0031](../decisions/0031-phase-8-production-rules.md)); alerts come from a worker job,
     `check-operations-health`, that reports each breach to Sentry; the outside uptime checker is chosen before
     launch.
+  - **Code side built (2026-12-17), step not ticked:** the error tracking and the alert job exist and are
+    tested locally; the tracker run, the alert delivery, the uptime checks and the staging trigger wait for
+    the owner's Sentry project and DSN and for staging (Blocked items). Built: `@zappyo/monitoring` (Sentry
+    JavaScript SDK 11.27.0, one scrubber for all four apps,
+    [BE-0040](../backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)); reports from the
+    API's `5xx` (request id), the worker's final job failures (job id, queue), both Next.js servers, the error
+    boundaries and the website's API contract errors; the website's browser SDK after consent
+    ([FE-0032](../frontend/decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md)); the
+    `check-operations-health` job (P8-BE-12,
+    [BE-0041](../backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)) for failed jobs,
+    queue length, failed builds, disk space, certificate expiry, backup age and ClamAV signature age;
+    `SENTRY_RELEASE` as a Docker build argument; [../deployment.md](../deployment.md) section 10. Not built:
+    an error-rate alert (a Sentry alert rule on the error events, made in the owner's project), the uptime
+    checks (the checker is chosen before launch), source-map upload from CI.
+  - **Tests (passed, 2026-12-17):** the scrubbing unit tests (`packages/monitoring/src/scrub.test.ts`, with
+    `node.test.ts`, `browser.test.ts`, `config.test.ts`, `dsn.test.ts`: 62 tests); the API's forced-error
+    integration test (`apps/api/src/common/errors/error-reporting.integration.test.ts`: one event with the
+    request id and release, no cookie, `authorization`, query, body, email or IP in the raw envelope; no
+    DSN, nothing sent); the worker's final-failure test (`test/integration/runtime.integration.test.ts`) and
+    the operations check tests (P8-BE-12). Not run: a test error reaching a real Sentry project, a test
+    alert reaching the owner, each alert on staging.
 
 - [ ] **P8-PL-09 — Security review**
   - **Do:** Go through [../security.md](../security.md) row by row and confirm each protection exists and
@@ -476,6 +497,9 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided; whether they are registered and who holds their DNS is asked in P8-PL-02), and the Turnstile production keys | 2026-12-04 |
 | Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
+| P8-PL-08: the test error in the tracker, the alert rules and their delivery, each alert on staging | The owner's Sentry project and DSN (`SENTRY_DSN` for each environment), and where alerts go; staging (P8-PL-04) | 2026-12-17 |
+| P8-PL-08: source-map upload from CI | The Sentry project and its upload token (a CI secret) | 2026-12-17 |
+| P8-PL-08: uptime checks | The outside uptime checker, chosen before launch (decision 0031) | 2026-12-17 |
 
 ## Change log
 
@@ -489,3 +513,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-06 | P8-PL-04's header test is the one built in P2-PL-04; how to point it at staging is in its test step. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" (what exists), "Open questions for the owner (P8-PL-01)" and "Choices for the team at P8-PL-01", and a check line on every step. Corrected: P8-PL-02 also asks whether the domain is registered and for the Turnstile keys and a Cloudflare purge token; P8-PL-04 adds Redis's password and persistence, refusing `/api/internal/…` and `/api/health/…`, the visitor's real address behind Cloudflare and a way to run migrations; P8-PL-05 adds the edge purge of `disable-game-origin`; P8-PL-11 runs the full scenarios on the release images with test settings (production refuses the test switches) and a smoke set on staging, and adds a blog page and JavaScript budgets to Lighthouse (decision 0024). No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start. Owner answers taken (hosting later, staging on the same server, hosted Sentry, uptime later); team choices and the launch list settled in decision 0031. Status In progress. |
+| 2026-12-17 | P8-PL-08 code side built and tested locally (not ticked): `@zappyo/monitoring` with Sentry 11.27.0 and one scrubber (BE-0040), reports from all four apps, the website's browser SDK after consent and its CSP reports to our API (FE-0032), the `check-operations-health` job (BE-0041). Blocked rows added for the Sentry project and DSN, source-map upload and the uptime checker. |

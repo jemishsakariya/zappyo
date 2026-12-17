@@ -1,2 +1,2 @@
 export * from './app-errors.js';
-export { registerErrorHandling, toErrorResponse } from './error-handler.js';
+export { isReportedError, registerErrorHandling, toErrorResponse } from './error-handler.js';

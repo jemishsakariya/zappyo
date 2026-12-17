@@ -1,8 +1,10 @@
 /**
  * The one central error handler (kyp/backend/conventions.md section 3). Every error, from anywhere,
- * leaves the API as the documented error body; unknown errors never show their real message.
+ * leaves the API as the documented error body; unknown errors never show their real message. Server
+ * errors (5xx) are also reported to the error tracker with the request id (P8-BE-12, BE-0040).
  */
 import { isRecordNotFoundError, isUniqueConstraintError } from '@zappyo/database';
+import { DISABLED_MONITOR, type ErrorMonitor } from '@zappyo/monitoring';
 import type { ErrorBody, ErrorCode, ValidationIssue } from '@zappyo/validation';
 import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
@@ -128,11 +130,47 @@ function logError(request: FastifyRequest, error: unknown, response: ErrorRespon
   }
 }
 
-/** Install the error handler and the "no such route" handler on the app. */
-export function registerErrorHandling(app: FastifyInstance): void {
+/**
+ * Whether the error tracker hears of this response: every server error, except maintenance mode, which an
+ * admin turned on and which answers every visitor request with `503` while it lasts.
+ */
+export function isReportedError(response: ErrorResponse): boolean {
+  return response.statusCode >= 500 && response.body.error.code !== 'MAINTENANCE_MODE';
+}
+
+function reportError(
+  monitor: ErrorMonitor,
+  request: FastifyRequest,
+  error: unknown,
+  response: ErrorResponse,
+): void {
+  if (!isReportedError(response)) {
+    return;
+  }
+  // The route's pattern (`/v1/games/:id`), never the address with its values and query string.
+  monitor.captureError(error, {
+    tags: {
+      requestId: request.id,
+      method: request.method,
+      route: request.routeOptions.url ?? 'unknown',
+      statusCode: response.statusCode,
+      code: response.body.error.code,
+    },
+  });
+}
+
+/**
+ * Install the error handler and the "no such route" handler on the app. `monitor` hears of every server
+ * error; the disabled one when left out (tests of one module).
+ */
+export function registerErrorHandling(
+  app: FastifyInstance,
+  monitor: ErrorMonitor = DISABLED_MONITOR,
+): void {
   app.setErrorHandler((error, request, reply) => {
     const response = toErrorResponse(error, request.id);
     logError(request, error, response);
+    reportError(monitor, request, error, response);
     return reply
       .code(response.statusCode)
       .headers({ ...response.headers, 'cache-control': 'no-store' })

@@ -41,9 +41,21 @@ export class ScanLimitError extends Error {
   }
 }
 
+/** What clamd's `VERSION` command tells: its engine and the signature database it loaded (P8-BE-05). */
+export interface ClamavVersion {
+  /** `1.4.1` */
+  engine: string;
+  /** The daily database's number, `null` when clamd loaded none. */
+  signaturesVersion: number | null;
+  /** When that database was built (read as UTC, the containers' time zone); `null` when none is loaded. */
+  signaturesBuiltAt: Date | null;
+}
+
 export interface ClamavClient {
   /** Resolves when clamd answers `PONG`; for the readiness check. */
   ping(): Promise<void>;
+  /** The engine and signature database clamd runs with; for the operations health check (P8-BE-12). */
+  version(): Promise<ClamavVersion>;
   scanStream(source: AsyncIterable<Buffer>): Promise<ScanVerdict>;
   scanFile(path: string): Promise<ScanVerdict>;
 }
@@ -67,6 +79,13 @@ export function createClamavClient(config: ClamavConfig): ClamavClient {
     }
   }
 
+  async function version(): Promise<ClamavVersion> {
+    const answer = await command(config, timeoutMs, async (socket) => {
+      await write(socket, Buffer.from('zVERSION\0'));
+    });
+    return versionOf(answer);
+  }
+
   async function scanStream(source: AsyncIterable<Buffer>): Promise<ScanVerdict> {
     const answer = await command(config, timeoutMs, async (socket) => {
       await write(socket, Buffer.from('zINSTREAM\0'));
@@ -85,6 +104,7 @@ export function createClamavClient(config: ClamavConfig): ClamavClient {
 
   return {
     ping,
+    version,
     scanStream,
     scanFile: (path) => scanStream(createReadStream(path)),
   };
@@ -109,6 +129,48 @@ export function verdictOf(answer: string): ScanVerdict {
   throw new ScannerUnavailableError(
     `ClamAV gave an answer we do not understand: ${JSON.stringify(answer.slice(0, 200))}.`,
   );
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** `Tue Dec 16 08:23:02 2026` (C's `ctime` format) as a UTC time; `null` when it is not one. */
+function ctimeOf(text: string): Date | null {
+  const parts = /^\w{3} (\w{3}) +(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/u.exec(text.trim());
+  if (parts === null) {
+    return null;
+  }
+  const [, month = '', day, hours, minutes, seconds, year] = parts;
+  const monthIndex = MONTHS.indexOf(month);
+  if (monthIndex === -1) {
+    return null;
+  }
+  return new Date(
+    Date.UTC(
+      Number(year),
+      monthIndex,
+      Number(day),
+      Number(hours),
+      Number(minutes),
+      Number(seconds),
+    ),
+  );
+}
+
+/**
+ * Reads clamd's answer to `VERSION`: `ClamAV 1.4.1/27482/Tue Dec 16 08:23:02 2026`, or `ClamAV 1.4.1`
+ * when no signature database is loaded. Exported for tests.
+ */
+export function versionOf(answer: string): ClamavVersion {
+  const parts = /^ClamAV ([^/\s]+)(?:\/(\d+)\/(.+))?$/u.exec(answer);
+  const engine = parts?.[1];
+  if (parts === null || engine === undefined) {
+    throw new ScannerUnavailableError(
+      `ClamAV gave a version we do not understand: ${JSON.stringify(answer.slice(0, 200))}.`,
+    );
+  }
+  const signaturesVersion = parts[2] === undefined ? null : Number(parts[2]);
+  const signaturesBuiltAt = parts[3] === undefined ? null : ctimeOf(parts[3]);
+  return { engine, signaturesVersion, signaturesBuiltAt };
 }
 
 /**

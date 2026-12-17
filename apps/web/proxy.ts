@@ -8,6 +8,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { adCspSources } from '@zappyo/ad-providers';
+import { ingestOriginOf } from '@zappyo/monitoring';
 
 import { getConfig } from '@/lib/config';
 import { googleAnalyticsCspSources } from '@/lib/google-analytics-csp';
@@ -28,7 +29,10 @@ import {
   CONTENT_SECURITY_POLICY_HEADER,
   CONTENT_SECURITY_POLICY_REPORT_ONLY,
   createNonce,
+  cspReportEndpointOf,
   NONCE_HEADER,
+  REPORTING_ENDPOINTS_HEADER,
+  reportingEndpointsHeaderOf,
 } from '@/lib/security-headers';
 import type { SettingsSource } from '@/lib/settings-source';
 import { fetchMaintenance } from '@/services/maintenance.service';
@@ -64,6 +68,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const [{ trustedDomains, adSources, googleAnalyticsMeasurementId }, maintenanceState] =
     await Promise.all([cspSettingsSource().current(), maintenanceSource().current()]);
   const externalSources = externalFrameSources(trustedDomains);
+  const reportEndpoint = cspReportEndpointOf(webConfig.webOrigin);
+  const ingestOrigin =
+    webConfig.monitoring.dsn === null ? null : ingestOriginOf(webConfig.monitoring.dsn);
   const policy = buildContentSecurityPolicy({
     nonce,
     development: webConfig.environment === 'development',
@@ -79,14 +86,23 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     pageSources: pageCspSources(request.nextUrl.pathname, {
       storageUploadOrigin: webConfig.storageUploadOrigin,
     }),
+    // The error tracker, only while a DSN is set (FE-0032).
+    monitoringSources: ingestOrigin === null ? [] : [ingestOrigin],
+    // Violations are reported to our own API (P8-FE-07).
+    reportEndpoint,
     reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
   });
+  const reportingEndpoints = reportingEndpointsHeaderOf(reportEndpoint);
 
   if (maintenanceState.isEnabled && !staysOpenDuringMaintenance(request.nextUrl.pathname)) {
     const answer = maintenanceAnswer(maintenanceState, nonce);
     return new NextResponse(answer.body, {
       status: answer.status,
-      headers: { ...answer.headers, [CONTENT_SECURITY_POLICY_HEADER]: policy },
+      headers: {
+        ...answer.headers,
+        [CONTENT_SECURITY_POLICY_HEADER]: policy,
+        [REPORTING_ENDPOINTS_HEADER]: reportingEndpoints,
+      },
     });
   }
 
@@ -96,6 +112,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CONTENT_SECURITY_POLICY_HEADER, policy);
+  response.headers.set(REPORTING_ENDPOINTS_HEADER, reportingEndpoints);
   return response;
 }
 

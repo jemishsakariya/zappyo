@@ -77,6 +77,21 @@ describe('import-boundary rules', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('refuses Sentry outside the monitoring package, and allows it inside', async () => {
+    const outside = await boundaryErrors('node-app', "export { init } from '@sentry/node';\n");
+    const inside = await boundaryErrors(
+      'monitoring-package',
+      "export { init } from '@sentry/node';\n",
+    );
+    expect(outside).toHaveLength(1);
+    expect(inside).toHaveLength(0);
+  });
+
+  it('refuses the monitoring package importing another Zappyo package', async () => {
+    const errors = await boundaryErrors('monitoring-package', "export { x } from '@zappyo/ui';\n");
+    expect(errors).toHaveLength(1);
+  });
+
   it('allows a bottom package (validation, utilities, game-sdk) to use the shared tooling config', async () => {
     const errors = await boundaryErrors(
       'bottom-package',

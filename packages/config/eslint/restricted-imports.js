@@ -36,6 +36,11 @@ function commonRules() {
         group: ['@prisma/*', 'prisma', 'prisma/*'],
         message: 'Only packages/database imports Prisma (folder-structure rule 5).',
       },
+      {
+        group: ['@sentry/*'],
+        message:
+          'Only packages/monitoring talks to Sentry, so every report is scrubbed (folder-structure rule 5, BE-0040).',
+      },
     ],
   };
 }
@@ -49,6 +54,9 @@ export function buildRestrictedImports(kind) {
 
   if (kind === 'storage-package') {
     rules.patterns = rules.patterns.filter((pattern) => !pattern.group.includes('@aws-sdk/*'));
+  }
+  if (kind === 'monitoring-package') {
+    rules.patterns = rules.patterns.filter((pattern) => !pattern.group.includes('@sentry/*'));
   }
   if (kind === 'database-package') {
     rules.patterns = rules.patterns.filter((pattern) => !pattern.group.includes('@prisma/*'));
@@ -70,12 +78,12 @@ export function buildRestrictedImports(kind) {
       ),
     );
   }
-  if (kind === 'bottom-package') {
+  if (kind === 'bottom-package' || kind === 'monitoring-package') {
     rules.patterns.push({
       // Tooling config (@zappyo/config) is allowed: the rule is about code that ships.
       group: ['@zappyo/*', '!@zappyo/config', '!@zappyo/config/*'],
       message:
-        'validation, utilities and game-sdk import nothing from our other packages (folder-structure rule 4).',
+        'validation, utilities, upload-client, game-sdk and monitoring import nothing from our other packages (folder-structure rule 4).',
     });
   }
   return rules;

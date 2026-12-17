@@ -33,6 +33,10 @@ RUN --mount=type=secret,id=extra_ca,required=false \
  && rm -rf /out/src /out/test /out/tsconfig*.json /out/vitest*.ts /out/eslint.config.js
 
 FROM ${NODE_IMAGE} AS runtime
+# The image's commit (`--build-arg SENTRY_RELEASE=<commit>`): every error report names its release
+# (decision 0031 section 5). Empty when not given, which the app reads as "not set".
+ARG SENTRY_RELEASE=""
+ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./

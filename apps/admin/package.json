@@ -29,6 +29,7 @@
     "@tiptap/react": "catalog:",
     "@tiptap/starter-kit": "catalog:",
     "@zappyo/game-adapters": "workspace:*",
+    "@zappyo/monitoring": "workspace:*",
     "@zappyo/ui": "workspace:*",
     "@zappyo/upload-client": "workspace:*",
     "@zappyo/utilities": "workspace:*",

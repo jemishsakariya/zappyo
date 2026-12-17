@@ -19,7 +19,8 @@ apps/api/
 │   │   └── config.test.ts
 │   │
 │   ├── common/                    Code shared by all modules. No business rules here.
-│   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
+│   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler, which sends
+│   │   │                          every 5xx to the error monitor (@zappyo/monitoring, BE-0040)
 │   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms)
 │   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
 │   │   │                          (player-session.ts, `config.player`), the CSRF check
@@ -86,6 +87,7 @@ apps/api/
 │       │                          enrichment, bot rules, visitor hash, Redis buffer), the reports (`reports.*`) and
 │       │                          the internal rankings refresh (`rankings.internal-routes.ts`) (Phase 7)
 │       ├── system/                Queues, jobs, failed builds and storage usage for admins (P7-BE-08)
+│       ├── security/              `POST /v1/security/csp-reports`: the website's CSP reports (BE-0041)
 │       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
 │                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15);
 │                                  features.ts, the feature flags and their `403 FEATURE_DISABLED` hook (P7-BE-11)
@@ -149,7 +151,7 @@ apps/worker/
 │   ├── common/
 │   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)
 │   │   ├── services.ts            Builds and closes what every job is given (main.ts and run-job.ts)
-│   │   ├── runtime.ts             One BullMQ worker per queue; graceful close
+│   │   ├── runtime.ts             One BullMQ worker per queue; graceful close; reports jobs that fail for good
 │   │   ├── logger/
 │   │   ├── settings.ts            readSettings(group) and isFeatureEnabled(flag): stored values over the defaults (P7-BE-10)
 │   │   ├── internal-api.ts        Calls to the API's /internal/* routes, with the shared secret (BE-0010)
@@ -172,7 +174,7 @@ apps/worker/
 │   │   └── check-external-url.job.ts       Asks the API to check one external game URL again (BE-0010)
 │   │
 │   ├── security-scanning/
-│   │   ├── clamav-client.ts                Talks to the ClamAV daemon
+│   │   ├── clamav-client.ts                Talks to the ClamAV daemon (scan, `PING`, `VERSION`)
 │   │   └── script-heuristics.ts            Suspicious-script checks
 │   │
 │   ├── media-processing/
@@ -194,6 +196,11 @@ apps/worker/
 │   │   ├── scores.ts                       Trending and popularity formulas, top-N for the badges
 │   │   ├── compute-trending.job.ts         Every 30 minutes: scores and HOT/TOP badges, then the API refresh
 │   │   └── purge-old-analytics-events.job.ts  Daily: partitions ahead, old final days dropped
+│   │
+│   ├── operations/                         The operations health check (P8-BE-12, BE-0041)
+│   │   ├── operations-checks.ts            The checks, their thresholds and event names (decides)
+│   │   ├── operations-probes.ts            Reads queues, failed builds, disk, files, the certificate, ClamAV
+│   │   └── check-operations-health.job.ts  Every 5 minutes: runs the checks, sends each problem to Sentry
 │   │
 │   └── maintenance/
 │       ├── publish-scheduled-content.job.ts   Asks the API to publish what is due (BE-0010)

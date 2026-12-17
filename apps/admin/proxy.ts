@@ -11,6 +11,8 @@
  */
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { ingestOriginOf } from '@zappyo/monitoring';
+
 import { getEnv } from '@/lib/env';
 import { isPublicPath } from '@/lib/public-paths';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/request-path';
@@ -25,6 +27,12 @@ import {
   strictTransportSecurityFor,
 } from '@/lib/security-headers';
 import { adminSessionCookieName } from '@/lib/session-cookie';
+
+/** The error tracker's ingest origin for `connect-src`, only while a DSN is set. */
+function monitoringSourcesOf(dsn: string | null): string[] {
+  const origin = dsn === null ? null : ingestOriginOf(dsn);
+  return origin === null ? [] : [origin];
+}
 
 export function proxy(request: NextRequest): NextResponse {
   const env = getEnv();
@@ -45,6 +53,7 @@ export function proxy(request: NextRequest): NextResponse {
     storageUploadOrigin: env.storageUploadOrigin,
     mediaOrigin: env.mediaOrigin,
     frameSources: isPreviewPath(request.nextUrl.pathname) ? [env.gameFrameSource] : [],
+    monitoringSources: monitoringSourcesOf(env.monitoring.dsn),
   });
 
   const requestHeaders = new Headers(request.headers);

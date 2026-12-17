@@ -52,6 +52,8 @@ describe('parseConfig', () => {
       GAME_DOMAIN_PROTOCOL: 'https',
       BOT_CHECK_MODE: 'turnstile',
       BOT_CHECK_SECRET_KEY: 'production-turnstile-secret',
+      SENTRY_DSN: 'https://public@o1.ingest.sentry.io/123',
+      SENTRY_RELEASE: '4cfc7bb',
     });
 
     expect(config).toEqual({
@@ -92,6 +94,11 @@ describe('parseConfig', () => {
       },
       botCheck: { mode: 'turnstile', secretKey: 'production-turnstile-secret' },
       analytics: { countsAutomatedBrowsers: false },
+      monitoring: {
+        dsn: 'https://public@o1.ingest.sentry.io/123',
+        environment: 'production',
+        release: '4cfc7bb',
+      },
     });
   });
 
@@ -102,6 +109,8 @@ describe('parseConfig', () => {
     expect(config.server.port).toBe(4000);
     expect(config.server.trustedProxies).toEqual([]);
     expect(config.docs.enabled).toBe(true);
+    // No DSN: nothing is ever sent to the error tracker.
+    expect(config.monitoring).toEqual({ dsn: null, environment: 'development', release: null });
     expect(config.encryption).toEqual({
       current: { version: 1, keyHex: REQUIRED.ENCRYPTION_KEY },
       previous: [],
@@ -221,6 +230,14 @@ describe('parseConfig', () => {
     expect(run).toThrow(ConfigError);
     expect(run).toThrow(/API_PORT[\s\S]*STORAGE_ENDPOINT[\s\S]*STORAGE_REGION: is required/);
     expect(run).not.toThrow(/not a url secret/);
+  });
+
+  it('names a bad error tracker setting without its value', () => {
+    const run = (): unknown =>
+      parseConfig({ ...REQUIRED, SENTRY_DSN: 'https://public:private-key@sentry.example/1' });
+
+    expect(run).toThrow(/SENTRY_DSN/);
+    expect(run).not.toThrow(/private-key/);
   });
 
   it('names a variable with the wrong type', () => {

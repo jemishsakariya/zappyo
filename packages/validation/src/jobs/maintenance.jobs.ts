@@ -116,3 +116,17 @@ export const PURGE_SOFT_DELETED = maintenanceJob('purge-soft-deleted', 15);
  * more than `INBOX_RETENTION_DAYS` ago, with their history; open items are kept (P7-BE-12). Daily.
  */
 export const PURGE_OLD_INBOX_ITEMS = maintenanceJob('purge-old-inbox-items', 15);
+/**
+ * Checks the health of the running system (P8-BE-12, decision BE-0041): queue lengths and the oldest
+ * waiting job, recently failed jobs and builds, free disk space, the newest backup's age, the TLS
+ * certificate's expiry and the age of ClamAV's signatures. Each problem is logged and reported to the error
+ * tracker under a fixed name. Every 5 minutes; not retried, because the next run is never far away.
+ */
+export const CHECK_OPERATIONS_HEALTH = defineJobSpec({
+  name: 'check-operations-health',
+  queue: 'maintenance',
+  payload: z.strictObject({}),
+  attempts: 1,
+  backoff: { type: 'fixed', delayMs: MINUTE_MS },
+  timeoutMs: 2 * MINUTE_MS,
+});

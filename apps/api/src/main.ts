@@ -3,6 +3,7 @@
  * On SIGTERM or SIGINT it stops accepting connections, lets running requests finish, then exits.
  */
 import { createDatabaseClient } from '@zappyo/database';
+import { createNodeMonitor } from '@zappyo/monitoring/node';
 
 import { buildApp } from './app.js';
 import { createRedisClient } from './common/cache/redis.js';
@@ -11,6 +12,8 @@ import { ConfigError, loadConfig, type Config } from './config/config.js';
 
 /** After this long, a shutdown that is still waiting gives up and exits anyway. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+/** How long the shutdown waits for the last error reports to reach the error tracker. */
+const MONITOR_FLUSH_TIMEOUT_MS = 2_000;
 
 function readConfigOrExit(): Config {
   try {
@@ -31,7 +34,9 @@ const database = createDatabaseClient({
   poolMax: config.database.poolMax,
 });
 const redis = createRedisClient({ url: config.redis.url, logger });
-const app = await buildApp({ config, logger, database, redis });
+// Without SENTRY_DSN this is the disabled monitor: nothing is sent (decision 0031 section 5).
+const monitor = createNodeMonitor({ ...config.monitoring, service: 'api' });
+const app = await buildApp({ config, logger, database, redis, monitor });
 
 let isShuttingDown = false;
 async function shutDown(signal: NodeJS.Signals): Promise<void> {
@@ -49,6 +54,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   await app.close();
   await database.$disconnect();
   redis.disconnect();
+  await monitor.close(MONITOR_FLUSH_TIMEOUT_MS);
   logger.info('stopped');
   process.exit(0);
 }
@@ -60,5 +66,7 @@ try {
   await app.listen({ host: config.server.host, port: config.server.port });
 } catch (error) {
   logger.fatal({ err: error }, 'could not start the API');
+  monitor.captureError(error, { tags: { phase: 'start' } });
+  await monitor.flush(MONITOR_FLUSH_TIMEOUT_MS);
   process.exit(1);
 }

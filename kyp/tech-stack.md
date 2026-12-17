@@ -52,7 +52,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Elasticsearch or Meilisearch | PostgreSQL full-text search | Once the catalogue reaches thousands of games |
 | Own analytics pipeline (ClickHouse) | Postgres with daily summary tables | When event volume slows Postgres down |
 | Ad revenue reports | Wait for provider approval | After AdSense and H5 Games Ads approve the site |
-| Monitoring (Sentry, OpenTelemetry, Grafana) | Fastify's built-in Pino logs | Before public launch, or once real traffic arrives |
+| Metrics and tracing (OpenTelemetry, Grafana) | Pino logs; hosted Sentry for errors only, and the worker's `check-operations-health` job for alerts ([decision 0031](./decisions/0031-phase-8-production-rules.md), [BE-0041](./backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)) | Once real traffic arrives |
 
 ## Where the sheet differs from the original spec
 
@@ -61,7 +61,7 @@ Do not add, remove or swap a tool without writing a decision record and updating
 | Backend framework | NestJS | Fastify 5 with Zod and Swagger |
 | Test runners | Vitest, Jest, Playwright | Vitest and Playwright only |
 | Object storage | "S3-compatible object storage" | Garage, self-hosted, behind one storage module |
-| Monitoring | Structured logging, error tracking and metrics | Structured Pino logs first; error tracking and metrics before public launch |
+| Monitoring | Structured logging, error tracking and metrics | Structured Pino logs; error tracking with hosted Sentry (errors only, scrubbed) and alerts from a worker job since Phase 8 ([decision 0031](./decisions/0031-phase-8-production-rules.md)); no metrics server at launch |
 | Ad revenue reporting | Build reporting where provider APIs allow | Build after the providers approve the site |
 | Reverse proxy | Nginx | Nginx — the sheet allowed Nginx or Caddy; the owner chose Nginx ([decision 0014](./decisions/0014-nginx-as-the-reverse-proxy.md)) |
 
@@ -156,6 +156,7 @@ will install.
 | argon2 / otpauth / qrcode | 0.45.2 / 9.6.0 / 1.5.4 | Installed | argon2 and otpauth are used only in `apps/api/src/common/crypto/`; qrcode (with `@types/qrcode` 1.5.6) draws the enrolment QR code in the admin panel, as an SVG |
 | Nodemailer | 10.6.3 | Installed | Worker only (`apps/worker/src/email/transport.ts`); ships its own types |
 | Pino | 10.4.0 | Installed | |
+| Sentry JavaScript SDK (`@sentry/node`, `@sentry/browser`, `@sentry/core`) | 11.27.0 | Installed (P8-PL-08) | Hosted Sentry, errors only ([decision 0031](./decisions/0031-phase-8-production-rules.md) section 5). Used only through `packages/monitoring` (`@zappyo/monitoring`), which scrubs every event; `@sentry/nextjs` is not used ([BE-0040](./backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)). v11 replaced `sendDefaultPii` with `dataCollection`, set to collect nothing personal. `@sentry/node` brings `@opentelemetry/api`, which pnpm now also gives Next.js and Vitest as their optional peer (unused: no tracing is set up) |
 | TanStack Query / TanStack Table | 5.108.4 / 9.3.1 | Installed | `apps/admin` only. Table v9 is used through `useTable` with `rowSelectionFeature` only: paging, sorting and filtering are done by the API (`components/data-table/`). Both, React Hook Form, `@hookform/resolvers` and qrcode are pinned in the pnpm catalog under "Admin panel" |
 | React Hook Form / `@hookform/resolvers` | 7.92.0 / 7.0.12 | Installed | `apps/admin` only; the resolver accepts Zod 4 |
 | lucide-react | 1.87.0 | Installed | `packages/ui` and `apps/web` |

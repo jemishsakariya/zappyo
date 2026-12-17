@@ -86,13 +86,14 @@ Next.js request proxy, called "middleware" before Next.js 16).
 | `style-src-attr` | `'unsafe-inline'`: React renders props such as a category hue as `style="…"`, an attribute cannot carry a nonce, and a style attribute cannot run code. `<style>` elements stay under `style-src`. |
 | `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
-| `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts, plus the storage upload origin on the developer pages that upload (per-page sources, below). |
+| `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts, plus the storage upload origin on the developer pages that upload (per-page sources, below), plus Sentry's ingest origin only while `SENTRY_DSN` is set (FE-0032). |
 | `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)), and the enabled providers' hosts (P5-FE-13, below), and the bot check's frame on the pages with a protected form. |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |
 | `object-src` | `'none'` |
 | `upgrade-insecure-requests` | On once the policy enforces. Browsers ignore it in a report-only policy, so it is left out until then. |
+| `report-uri`, `report-to` | `report-uri {WEB_ORIGIN}/api/v1/security/csp-reports` and `report-to csp`, with the header `Reporting-Endpoints: csp="{WEB_ORIGIN}/api/v1/security/csp-reports"` on the same answers (pages and the maintenance page). The API keeps only the directive, the blocked host and the page path ([FE-0032](./decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md), [BE-0041](../backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)). Built (P8-FE-07, collecting). |
 
 Other headers, the same on every response, set from `next.config.ts` (`STATIC_SECURITY_HEADERS`):
 
@@ -131,7 +132,8 @@ Rules:
 - The CSP is **report-only** in Phase 1 (`CONTENT_SECURITY_POLICY_REPORT_ONLY` in `security-headers.ts`;
   flipping it switches the header and adds `upgrade-insecure-requests`). It must be enforcing before launch.
 - Browser tests fail on any CSP violation or policy warning in the console, so report-only still catches
-  every problem.
+  every problem. In production the reports reach the API (above) and are counted in Sentry as
+  `csp-violation`, grouped by directive and blocked host; they are reviewed before the policy enforces.
 - Inline scripts we need (the theme script, JSON-LD) carry the nonce.
 - Adding a host to the CSP is a reviewed change inside a provider adapter, never an admin text field.
 - The list of allowed external game hosts comes from the API and is part of the `frame-src` builder: the
@@ -247,7 +249,14 @@ Rules:
   server-only module. Importing it from a client component fails the build.
 - Ad publisher ids and unit ids are public by nature and come from the API. Provider API credentials for
   reporting never leave the backend.
-- Source maps are not served publicly in production.
+- Source maps are not served publicly in production (`productionBrowserSourceMaps: false`, written out in
+  `next.config.ts`); CI uploads them to Sentry once the owner's project exists (Blocked).
+- **Error tracking** ([FE-0032](./decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md)):
+  the server reports render errors (`instrumentation.ts`, `onRequestError`), the error boundaries and API
+  contract errors; the browser loads Sentry's SDK (`features/monitoring`) only when `SENTRY_DSN` is set and
+  the visitor allowed analytics, and stops it if the consent is withdrawn. Every event goes through the
+  scrubber of `@zappyo/monitoring`. The DSN reaches the browser from the root layout; its key is public by
+  design (browsers send it with each report) and it carries no secret part.
 - Error pages show a friendly message and, at most, a request id. Never a stack trace.
 
 ## 8. Internal endpoints

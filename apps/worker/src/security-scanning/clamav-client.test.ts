@@ -12,6 +12,7 @@ import {
   ScanLimitError,
   ScannerUnavailableError,
   verdictOf,
+  versionOf,
   type ClamavClient,
 } from './clamav-client.js';
 
@@ -75,7 +76,43 @@ describe('verdictOf', () => {
   });
 });
 
+describe('versionOf', () => {
+  it('reads the engine, the signature number and when the signatures were built (UTC)', () => {
+    expect(versionOf('ClamAV 1.4.1/27482/Tue Dec 16 08:23:02 2026')).toEqual({
+      engine: '1.4.1',
+      signaturesVersion: 27482,
+      signaturesBuiltAt: new Date('2026-12-16T08:23:02Z'),
+    });
+    expect(versionOf('ClamAV 1.4.1/27482/Sat Nov  7 21:00:00 2026').signaturesBuiltAt).toEqual(
+      new Date('2026-11-07T21:00:00Z'),
+    );
+  });
+
+  it('reads a daemon without signatures', () => {
+    expect(versionOf('ClamAV 1.4.1')).toEqual({
+      engine: '1.4.1',
+      signaturesVersion: null,
+      signaturesBuiltAt: null,
+    });
+  });
+
+  it('treats anything else as "unavailable"', () => {
+    expect(() => versionOf('UNKNOWN COMMAND')).toThrow(ScannerUnavailableError);
+  });
+});
+
 describe('the ClamAV client with a fake daemon', () => {
+  it('sends zVERSION and reads the answer', async () => {
+    const received: Buffer[] = [];
+    const client = await fakeDaemon((socket) => {
+      socket.on('data', (chunk: Buffer) => received.push(chunk));
+      socket.on('end', () => socket.end('ClamAV 1.4.1/27482/Tue Dec 16 08:23:02 2026\0'));
+    });
+
+    expect((await client.version()).signaturesVersion).toBe(27482);
+    expect(Buffer.concat(received).toString()).toBe('zVERSION\0');
+  });
+
   it('sends the INSTREAM framing: command, length-prefixed chunks, zero length', async () => {
     const received: Buffer[] = [];
     const client = await fakeDaemon((socket) => {

@@ -67,7 +67,7 @@ The policy that shipped in Phase 1:
 | `style-src-attr` | `'unsafe-inline'` | React and Radix set sizes and positions as `style="…"`; an attribute cannot carry a nonce and cannot run code |
 | `img-src` | `'self'`, `data:`, `blob:`, the media host | Upload previews. The media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`) since P2-AD-02 |
 | `font-src` | `'self'` | Self-hosted fonts |
-| `connect-src` | `'self'`, the storage upload host | API calls, and the direct multipart uploads: the origin of `STORAGE_PUBLIC_ENDPOINT`, or of `STORAGE_ENDPOINT` when that is empty, since P2-AD-02 |
+| `connect-src` | `'self'`, the storage upload host, Sentry's ingest origin while `SENTRY_DSN` is set | API calls, and the direct multipart uploads: the origin of `STORAGE_PUBLIC_ENDPOINT`, or of `STORAGE_ENDPOINT` when that is empty, since P2-AD-02; the error reports (P8-PL-08, [BE-0040](../backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)) |
 | `frame-src` | `'none'` | On the two preview routes only, the build preview (`/games/{id}/builds/{id}/preview`, P2-AD-19) and a submission's preview (`/submissions/{id}/preview`, P6-AD-03), the game hosts: `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}`. CSP has no `preview-*` pattern, so the source is every game host; the game's own `frame-ancestors` already limits framing to the admin origin. `proxy.ts` picks the list by path (`isPreviewPath` in `lib/routes.ts`: `isBuildPreviewPath` or `isSubmissionPreviewPath`) |
 | `frame-ancestors` | `'none'` | The panel can never be framed |
 | `base-uri` | `'none'` | No base tag tricks |
@@ -249,7 +249,12 @@ Actions that must always appear in the audit log:
 - **Dependencies:** the admin app follows the project dependency rules and the vulnerability scan in CI.
 - **Error messages** never show stack traces, SQL, storage keys or internal host names. They show a plain
   message and the request id.
-- **Source maps** are not served publicly in production.
+- **Source maps** are not served publicly in production (`productionBrowserSourceMaps: false`).
+- **Error tracking** (P8-PL-08, [BE-0040](../backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)):
+  with `SENTRY_DSN` set, the server reports request errors (`instrumentation.ts`) and the browser loads
+  Sentry's SDK for staff (no consent banner: the panel has no visitors) and reports unhandled errors and what
+  `global-error.tsx` catches; every event goes through the scrubber of `@zappyo/monitoring`. The panel reads
+  no Sentry secret: the DSN's key is public by design.
 - **Development helpers** (the `/api` rewrite in `next.config.ts`, any debug panel) are switched off in
   production builds.
 - **Data exports** are not planned. If one is added later, it must be an explicit action that needs the view

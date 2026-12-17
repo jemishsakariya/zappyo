@@ -5,6 +5,7 @@
  */
 import fastifyCookie from '@fastify/cookie';
 import type { DatabaseClient } from '@zappyo/database';
+import { DISABLED_MONITOR, type ErrorMonitor } from '@zappyo/monitoring';
 import { createStorage, type Storage } from '@zappyo/storage';
 import {
   ContactSettingsSchema,
@@ -91,6 +92,7 @@ import { pagesModule } from './modules/pages/index.js';
 import { createPlayerAuthModule } from './modules/player-auth/index.js';
 import { playerLibraryModule } from './modules/player-library/index.js';
 import { searchModule } from './modules/search/index.js';
+import { securityModule } from './modules/security/index.js';
 import { createSeo, seoModule } from './modules/seo/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { submissionsModule } from './modules/submissions/index.js';
@@ -131,6 +133,11 @@ export interface AppDependencies {
    * Production always uses the real DNS and refuses every address that is not public.
    */
   externalFetch?: ExternalCheckOptions['fetch'];
+  /**
+   * The error tracker (P8-BE-12): server errors and CSP violation counts are reported to it. main.ts makes
+   * it from `config.monitoring`; the disabled monitor, which sends nothing, when left out.
+   */
+  monitor?: ErrorMonitor;
 }
 
 export async function buildApp({
@@ -147,6 +154,7 @@ export async function buildApp({
   emailOutbox,
   storage,
   externalFetch,
+  monitor = DISABLED_MONITOR,
 }: AppDependencies): Promise<ZappyoApp> {
   const isTrustedProxy = createProxyTrust(config.server.trustedProxies);
   // Typed as Fastify's logger interface, so plugins and routes see one logger type.
@@ -163,7 +171,7 @@ export async function buildApp({
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  registerErrorHandling(app);
+  registerErrorHandling(app, monitor);
   registerResponseHeaders(app);
   await app.register(fastifyCookie);
   const adminCookie = adminSessionCookie(config.cookies.adminSecure);
@@ -545,6 +553,7 @@ export async function buildApp({
     countOpenContact: contact.countOpen,
     countOpenGameReports: gameReports.countOpen,
   });
+  securityModule(app, { webOrigin: config.sites.webOrigin, monitor });
   const auditLogs = auditLogsModule(app, { database });
   const system = systemModule(app, { database, queues: queueInspector, clock });
   dashboardModule(app, {

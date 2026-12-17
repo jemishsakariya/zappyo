@@ -59,6 +59,20 @@ describe('buildContentSecurityPolicy', () => {
     ]);
   });
 
+  it('allows the error tracker’s ingest host in connect-src only when given (P8-PL-08)', () => {
+    const policy = directives(
+      buildContentSecurityPolicy({
+        ...PRODUCTION,
+        monitoringSources: ['https://o1.ingest.sentry.io'],
+      }),
+    );
+    expect(policy.get('connect-src')).toEqual([
+      "'self'",
+      'https://upload.zappyo.games',
+      'https://o1.ingest.sentry.io',
+    ]);
+  });
+
   it("relaxes scripts with 'unsafe-eval' and styles with 'unsafe-inline' in development only", () => {
     const policy = directives(buildContentSecurityPolicy({ ...PRODUCTION, development: true }));
     expect(policy.get('script-src')).toEqual(["'self'", "'nonce-abc123=='", "'unsafe-eval'"]);

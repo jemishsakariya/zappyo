@@ -20,6 +20,14 @@ describe('ClamAV client against the real daemon', () => {
     await expect(clamav.ping()).resolves.toBeUndefined();
   });
 
+  it('tells its version and when its signatures were built (P8-BE-05)', async () => {
+    const version = await clamav.version();
+
+    expect(version.engine).toMatch(/^\d+\.\d+/);
+    expect(version.signaturesVersion).toBeGreaterThan(0);
+    expect(version.signaturesBuiltAt?.getTime()).toBeLessThan(Date.now() + 86_400_000);
+  });
+
   it('finds the EICAR test file', async () => {
     const verdict = await clamav.scanStream(bytes(eicarTestFile()));
     expect(verdict).toMatchObject({ status: 'INFECTED' });

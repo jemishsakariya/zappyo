@@ -1,7 +1,8 @@
 'use client';
 
-import type { JSX } from 'react';
+import { useEffect, type JSX } from 'react';
 
+import { captureError } from '@zappyo/monitoring';
 import { ErrorState } from '@zappyo/ui';
 
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
@@ -9,6 +10,7 @@ import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import '@/styles/globals.css';
 
 type GlobalErrorProps = {
+  /** Never shown; reported to the error tracker, scrubbed (P8-PL-08). */
   error: unknown;
   retry: () => void;
 };
@@ -18,7 +20,11 @@ type GlobalErrorProps = {
  * it brings its own `<html>`, styles and fonts, uses the dark theme and shows no error details
  * (kyp/adminpanel/security.md section 13).
  */
-export default function GlobalError({ retry }: GlobalErrorProps): JSX.Element {
+export default function GlobalError({ error, retry }: GlobalErrorProps): JSX.Element {
+  useEffect(() => {
+    captureError(error, { tags: { source: 'global-boundary' } });
+  }, [error]);
+
   return (
     <html lang="en" data-theme="dark" className={`${bricolage.variable} ${jetbrainsMono.variable}`}>
       <body>

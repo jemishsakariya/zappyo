@@ -29,6 +29,7 @@ describe('parseAdminEnv', () => {
       gameDomain: 'play.zappyo.games',
       gameDomainProtocol: 'https',
       gameFrameSource: 'https://*.play.zappyo.games',
+      monitoring: { dsn: null, environment: 'production', release: null },
     });
     expect(
       parseAdminEnv({ ...VALID, STORAGE_MEDIA_PUBLIC_BASE_URL: 'https://cdn.zappyo.games/assets/' })
@@ -44,6 +45,20 @@ describe('parseAdminEnv', () => {
         'http://garage:3900',
       );
     }
+  });
+
+  it('reads the error tracker settings and names a bad DSN without its value (P8-PL-08)', () => {
+    expect(
+      parseAdminEnv({ ...VALID, SENTRY_DSN: 'https://public@o1.ingest.sentry.io/5' }).monitoring,
+    ).toEqual({
+      dsn: 'https://public@o1.ingest.sentry.io/5',
+      environment: 'production',
+      release: null,
+    });
+    const parse = () =>
+      parseAdminEnv({ ...VALID, SENTRY_DSN: 'https://public:hidden-part@x.example/1' });
+    expect(parse).toThrow(/SENTRY_DSN/);
+    expect(parse).not.toThrow(/hidden-part/);
   });
 
   it('frames games from every host of a local game domain with its port', () => {

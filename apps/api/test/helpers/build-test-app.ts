@@ -74,6 +74,8 @@ export interface TestAppOptions {
   queues?: AppDependencies['queues'];
   /** How the external game URL check connects: a local resolver, certificate and address rule. */
   externalFetch?: AppDependencies['externalFetch'];
+  /** Where errors are reported; tests pass one over a recording transport. Off by default. */
+  monitor?: AppDependencies['monitor'];
 }
 
 /** A job the app added, as the capturing producer saw it. */
@@ -114,6 +116,7 @@ export async function buildTestApp({
   jobs,
   queues,
   externalFetch,
+  monitor,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
     NODE_ENV: 'test',
@@ -177,6 +180,7 @@ export async function buildTestApp({
     jobs: jobs ?? capturingJobs,
     ...(queues === undefined ? {} : { queues }),
     ...(externalFetch === undefined ? {} : { externalFetch }),
+    ...(monitor === undefined ? {} : { monitor }),
   });
   return {
     app,

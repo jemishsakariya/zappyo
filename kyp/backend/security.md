@@ -94,6 +94,7 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
 | `email-resend` | `POST /v1/auth/verify-email/resend`; `POST /v1/submissions/resend-verification` (P6-BE-04) | 3 / hour | IP |
 | `submission-status` | `POST /v1/submissions/status`, `…/status/upload-token` (P6-BE-07) and `POST /v1/submissions/verify-email` (P6-BE-04) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
+| `csp-report` | `POST /v1/security/csp-reports` (P8-FE-07) | 30 / minute | IP; lets the request through when Redis is down (it only adds a log line) |
 
 Cloudflare adds a first layer of limits and bot protection in front; our limits must work without it.
 
@@ -146,6 +147,10 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] Admin two-factor optional and off by default (decision 0019); a session waiting for the code can reach
   only the code check, the session read and logout.
 - [x] CSRF: `Origin` check and `X-CSRF-Token` on every state-changing request with a session.
+- [x] The one exception to the `Origin` check is a route marked `config: { browserReport: true }`, today
+  only `POST /v1/security/csp-reports`: browsers send those reports without one; the route reads no session
+  and changes nothing but a log line and a Sentry count
+  ([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)).
 - [x] Same response and timing for unknown email, wrong password and locked account.
 - [x] Every admin route declares a permission; startup fails if one does not.
 - [x] An admin cannot grant, remove or manage permissions they do not hold; the last Super Admin is protected.
@@ -301,7 +306,11 @@ a delete stays possible for retention). Admins read the log with `audit-logs.vie
 - Public error bodies contain only `code`, a safe `message`, optional validation `details` and `requestId`.
 - Never in a response: stack traces, SQL, file system paths, storage keys of private files, internal host
   names, library versions.
-- Unknown errors always become a generic `500`. The real error is logged with the request id.
+- Unknown errors always become a generic `500`. The real error is logged with the request id and, when
+  `SENTRY_DSN` is set, sent to Sentry through the scrubber with the request id, route pattern, method, status
+  and code (every `5xx` but maintenance mode;
+  [BE-0040](./decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)). Expected `4xx` answers are
+  never sent.
 - "Not found" and "not allowed to see" look identical on public routes (`404`), so a draft game's existence is
   never revealed.
 - Login, reset and registration responses do not reveal whether an email exists.

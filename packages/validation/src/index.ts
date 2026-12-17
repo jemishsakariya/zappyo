@@ -39,6 +39,7 @@ export * from './analytics/dashboard.schemas.js';
 export * from './analytics/pipeline.schemas.js';
 export * from './audit/audit.schemas.js';
 export * from './system/system.schemas.js';
+export * from './security/csp-reports.schemas.js';
 export * from './rich-text/rich-text-rules.js';
 export * from './content/content-enums.js';
 export * from './routes/public-paths.js';

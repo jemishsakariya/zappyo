@@ -30,6 +30,66 @@ describe('worker config', () => {
     expect(config.status).toEqual({ port: 4002, host: '127.0.0.1' });
   });
 
+  it('sends nothing to the error tracker without SENTRY_DSN, and names a bad one', () => {
+    expect(parseConfig(REQUIRED).monitoring).toEqual({
+      dsn: null,
+      environment: 'development',
+      release: null,
+    });
+    expect(
+      parseConfig({
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        SMTP_HOST: 'smtp.example.com',
+        EMAIL_FROM: 'Zappyo <no-reply@example.com>',
+        WEB_INTERNAL_URL: 'http://web:3000',
+        REVALIDATE_SECRET: 'worker-config-revalidate-secret-0123456789',
+        SENTRY_DSN: 'https://public@o1.ingest.sentry.io/7',
+        SENTRY_RELEASE: '4cfc7bb',
+      }).monitoring,
+    ).toEqual({
+      dsn: 'https://public@o1.ingest.sentry.io/7',
+      environment: 'production',
+      release: '4cfc7bb',
+    });
+    expect(() => parseConfig({ ...REQUIRED, SENTRY_DSN: 'not a dsn' })).toThrow(/SENTRY_DSN/);
+  });
+
+  it('reads the operations health check settings, with defaults and optional paths', () => {
+    expect(parseConfig(REQUIRED).operations).toEqual({
+      dataVolumePath: null,
+      backupMarkerPath: null,
+      tlsCertificatePath: null,
+      thresholds: {
+        queueWaitingMax: 500,
+        oldestWaitingMinutes: 15,
+        failedJobsPerHour: 5,
+        failedBuildsPerHour: 3,
+        diskFreePercentMin: 10,
+        backupMaxAgeHours: 26,
+        certificateMinDays: 14,
+        clamavSignaturesMaxAgeHours: 48,
+      },
+    });
+    const configured = parseConfig({
+      ...REQUIRED,
+      OPERATIONS_DATA_VOLUME_PATH: '/srv/zappyo',
+      OPERATIONS_BACKUP_MARKER_PATH: '/srv/zappyo/backups/last-success',
+      OPERATIONS_TLS_CERTIFICATE_PATH: '',
+      OPERATIONS_DISK_FREE_PERCENT_MIN: '20',
+    }).operations;
+    expect(configured.dataVolumePath).toBe('/srv/zappyo');
+    expect(configured.backupMarkerPath).toBe('/srv/zappyo/backups/last-success');
+    expect(configured.tlsCertificatePath).toBeNull();
+    expect(configured.thresholds.diskFreePercentMin).toBe(20);
+    expect(() =>
+      parseConfig({ ...REQUIRED, OPERATIONS_DATA_VOLUME_PATH: 'relative/path' }),
+    ).toThrow(/OPERATIONS_DATA_VOLUME_PATH: must be an absolute path/);
+    expect(() => parseConfig({ ...REQUIRED, OPERATIONS_DISK_FREE_PERCENT_MIN: '0' })).toThrow(
+      /OPERATIONS_DISK_FREE_PERCENT_MIN/,
+    );
+  });
+
   it('needs the ClamAV host; the port defaults to 3310', () => {
     expect(parseConfig(REQUIRED).clamav).toEqual({ host: 'localhost', port: 3310 });
     expect(parseConfig({ ...REQUIRED, CLAMAV_HOST: 'clamav', CLAMAV_PORT: '3311' }).clamav).toEqual(

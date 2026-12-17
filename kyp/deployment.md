@@ -194,11 +194,47 @@ The web and admin containers answer `GET /internal/health` (the process is up).
 
 ## 10. Logging and monitoring
 
-- **Now:** structured JSON logs from Pino, written to container output and kept with rotation. Every line
+- **Logs:** structured JSON logs from Pino, written to container output and kept with rotation. Every line
   carries the request id or job id.
-- **Before public launch** (Phase 8), per the tech stack sheet: error tracking (Sentry), uptime checks,
-  alerts on failed jobs, disk space, queue length and error rate; metrics and dashboards as needed
-  ([decision 0011](./decisions/0011-monitoring-and-ad-reports-come-later.md)).
+- **Errors: hosted Sentry, errors only** ([decision 0031](./decisions/0031-phase-8-production-rules.md)
+  section 5, [BE-0040](./backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)). All four
+  apps report through `@zappyo/monitoring`, whose scrubber removes cookies, `authorization` and every header
+  not on a short list, query strings, request bodies, email and IP addresses and every key the logger
+  redacts. No tracing, no replay. What reports: the API's `5xx` answers (with the request id), the worker's
+  jobs that fail for good (job id, job name, queue), the two Next.js servers' request errors, the error
+  boundaries, the website's API contract errors, and the browsers (the website's only after analytics
+  consent, [FE-0032](./frontend/decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md)).
+- **Settings**, in every app's environment: `SENTRY_DSN` (none: nothing is sent, the default for local runs
+  and tests), `SENTRY_ENVIRONMENT` (`production` or `staging`; default the app's `NODE_ENV`) and
+  `SENTRY_RELEASE`, the image's commit, baked in at build time with
+  `docker build --build-arg SENTRY_RELEASE=<commit>`; leave it out of the server's environment file, where
+  even an empty value would replace the image's.
+  Browser source maps are never served (`productionBrowserSourceMaps: false`); uploading them to Sentry from
+  CI waits for the Sentry project (Blocked).
+- **Alerts:** the worker's `check-operations-health` job runs every 5 minutes on the `maintenance` queue
+  ([BE-0041](./backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)) and sends one Sentry
+  event with a fixed name for each problem it finds; Sentry's alert rules on those names send the message.
+
+  | Event | Problem (default threshold, variable) |
+  |---|---|
+  | `operations.queue-backlog` | over 500 waiting jobs in a queue (`OPERATIONS_QUEUE_WAITING_MAX`) |
+  | `operations.queue-stalled` | a job waiting over 15 minutes (`OPERATIONS_OLDEST_WAITING_MINUTES`) |
+  | `operations.failed-jobs` | 5 jobs failed for good in a queue in the last hour (`OPERATIONS_FAILED_JOBS_PER_HOUR`) |
+  | `operations.failed-builds` | 3 builds failed in the last hour (`OPERATIONS_FAILED_BUILDS_PER_HOUR`) |
+  | `operations.disk-space-low` | under 10 % free in the worker's temp folder or on `OPERATIONS_DATA_VOLUME_PATH` (`OPERATIONS_DISK_FREE_PERCENT_MIN`) |
+  | `operations.backup-stale` | `OPERATIONS_BACKUP_MARKER_PATH` missing or older than 26 hours (`OPERATIONS_BACKUP_MAX_AGE_HOURS`) |
+  | `operations.certificate-expiring` | the certificate at `OPERATIONS_TLS_CERTIFICATE_PATH` expires within 14 days (`OPERATIONS_CERTIFICATE_MIN_DAYS`) |
+  | `operations.clamav-signatures-stale` | ClamAV's signatures older than 48 hours (`OPERATIONS_CLAMAV_SIGNATURES_MAX_AGE_HOURS`) |
+  | `operations.check-failed` | a check could not run (its reason, scrubbed) |
+
+  A path that is not set skips its check with a log line. The production stack has to mount the data volume,
+  the backup marker (touched by the backup job after each good backup) and the certificate read-only into
+  the worker (P8-PL-04, P8-PL-06). Run it by hand: `pnpm --filter @zappyo/worker run-job check-operations-health`.
+- **CSP reports:** the website's policy reports to `/api/v1/security/csp-reports`; the API keeps the
+  directive, the blocked host and the page path, logs them and counts them in Sentry as `csp-violation`.
+- **Uptime:** an outside uptime checker (decision 0031 section 1) covers the case where the whole server is
+  down and Sentry hears nothing. Metrics and dashboards are not built for launch
+  ([decision 0011](./decisions/0011-monitoring-and-ad-reports-come-later.md), decision 0031).
 
 ## 11. Backups
 

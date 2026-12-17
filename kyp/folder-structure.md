@@ -35,6 +35,7 @@ zappyo/
 │   ├── upload-client/       Browser uploads straight to storage in parts (slicing, parallel parts,
 │   │                        progress, pause, resume, retry, cancel); each app passes its own API calls
 │   ├── utilities/           Small pure helpers used by several apps (slugs, dates, formatting)
+│   ├── monitoring/          Error tracking (Sentry) behind one scrubber, for all four apps (BE-0040)
 │   └── config/              Shared TypeScript, ESLint, Prettier and Tailwind configuration
 │
 ├── infrastructure/          Everything needed to run the system
@@ -84,7 +85,7 @@ zappyo/
 | `kyp/frontend` | `apps/web`, `packages/ui`, `packages/game-sdk`, `packages/game-adapters`, `packages/ad-providers` |
 | `kyp/backend` | `apps/api`, `apps/worker`, `packages/database`, `packages/validation`, `packages/storage`, `packages/email-templates` |
 | `kyp/adminpanel` | `apps/admin` |
-| `kyp` (root) | `infrastructure/`, `tests/e2e`, `tests/fixtures`, `scripts/`, `packages/config`, `packages/utilities`, `packages/upload-client` (used by the admin panel and the website), CI, and every rule shared by all areas |
+| `kyp` (root) | `infrastructure/`, `tests/e2e`, `tests/fixtures`, `scripts/`, `packages/config`, `packages/utilities`, `packages/upload-client` (used by the admin panel and the website), `packages/monitoring` (used by all four apps; its decision is [BE-0040](./backend/decisions/BE-0040-error-tracking-through-one-scrubbing-package.md)), CI, and every rule shared by all areas |
 
 The detailed inside of each app is described in the area docs:
 
@@ -98,7 +99,7 @@ Every workspace package is named `@zappyo/<folder-name>`:
 
 `@zappyo/web`, `@zappyo/admin`, `@zappyo/api`, `@zappyo/worker`, `@zappyo/database`, `@zappyo/validation`,
 `@zappyo/storage`, `@zappyo/email-templates`, `@zappyo/ui`, `@zappyo/game-sdk`, `@zappyo/game-adapters`,
-`@zappyo/ad-providers`, `@zappyo/utilities`, `@zappyo/upload-client`, `@zappyo/config`.
+`@zappyo/ad-providers`, `@zappyo/utilities`, `@zappyo/upload-client`, `@zappyo/monitoring`, `@zappyo/config`.
 
 ## Who may import what
 
@@ -121,6 +122,8 @@ apps/worker ──┼──► packages/storage
               ├──► packages/email-templates ──► packages/validation (the email shapes)
               ├──► packages/validation
               └──► packages/utilities
+
+every app ───────► packages/monitoring (imports none of our packages; only it imports @sentry/*)
 ```
 
 Rules:
@@ -128,9 +131,10 @@ Rules:
 1. **Apps never import from other apps.** If two apps need the same code, move it to a package.
 2. **Packages never import from apps.**
 3. **Browser apps (`web`, `admin`) never import `database` or `storage`.** They get data only through the API.
-4. **`validation`, `utilities`, `upload-client` and `game-sdk` import nothing from our other packages.** They sit at the bottom
+4. **`validation`, `utilities`, `upload-client`, `monitoring` and `game-sdk` import nothing from our other packages.** They sit at the bottom
    (`game-sdk` because it is published to game developers, [FE-0015](./frontend/decisions/FE-0015-sdk-messages-on-zod-mini.md)).
-5. **Only `packages/storage` imports `@aws-sdk/client-s3`.** Only `packages/database` imports Prisma.
+5. **Only `packages/storage` imports `@aws-sdk/client-s3`.** Only `packages/database` imports Prisma. Only
+   `packages/monitoring` imports `@sentry/*`.
 6. A package exposes its public surface through its `src/index.ts`. Other code imports from the package
    name, never from a deep path inside it.
 7. A package is compiled with `tsc` into `dist/`; tests, the type checker and scripts read its `src/`
@@ -141,7 +145,8 @@ Rules:
    it only from test files.
 
 Rules 1–6 are enforced by ESLint: the shared config in `packages/config/eslint` gives each workspace a kind
-(`node-app`, `browser-app`, `package`, `bottom-package`, `storage-package`, `database-package`, `tooling`),
+(`node-app`, `browser-app`, `package`, `bottom-package`, `storage-package`, `database-package`,
+`monitoring-package`, `tooling`),
 and `packages/config/eslint/boundaries.test.js` proves the rules work.
 
 ## Why there is no `shared-types` package

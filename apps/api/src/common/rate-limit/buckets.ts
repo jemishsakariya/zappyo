@@ -35,6 +35,8 @@ export const DEFAULT_RATE_LIMITS = {
   'email-resend': { limit: 3, windowSeconds: HOUR, failClosed: true },
   /** The developer's status page and its new upload token (decision 0028 section 4). */
   'submission-status': { limit: 60, windowSeconds: HOUR, failClosed: false },
+  /** CSP violation reports from visitors' browsers (P8-FE-07): a page with a problem sends a few at once. */
+  'csp-report': { limit: 30, windowSeconds: MINUTE, failClosed: false },
 } as const satisfies Record<string, RateLimitRule>;
 
 export type RateLimitBucket = keyof typeof DEFAULT_RATE_LIMITS;

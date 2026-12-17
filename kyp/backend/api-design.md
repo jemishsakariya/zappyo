@@ -585,6 +585,12 @@ How the report numbers read (P7-BE-07, built: `packages/validation/src/analytics
   `trafficSource` a `TRAFFIC_SOURCES` value, `gameType` a game type; `categoryId` and `gameType` filter
   through the game.
 
+## security
+
+| Method | Path | Access | Purpose | Ph |
+|---|---|---|---|---|
+| POST | `/v1/security/csp-reports` | public (`csp-report` bucket 30 a minute; no `Origin` needed) | The website's Content Security Policy reports (`CSP_REPORTS_PATH`; browsers send to `/api/v1/security/csp-reports`). Takes `application/csp-report` (`CspReportUriBodySchema`, the `report-uri` body) and `application/reports+json` (`ReportingApiReportSchema`, a Reporting API delivery of up to 20 reports); other content types `415`, over 16 KB `413`, an unknown shape `400`. Keeps, for each violation on a page of `WEB_ORIGIN`, only the directive, the blocked host and the page path (`CspViolationSchema`), logs it and counts it in Sentry as `csp-violation`; reports about other sites are dropped. Answers `204` with `no-store`. Exempt from the CSRF origin check (`config.browserReport`), since browsers send reports without one ([BE-0041](./decisions/BE-0041-operations-health-check-and-csp-reports.md)). Built (P8-FE-07, collecting). | 8 |
+
 ## settings
 
 | Method | Path | Access | Purpose | Ph |
