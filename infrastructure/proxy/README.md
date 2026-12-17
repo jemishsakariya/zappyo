@@ -38,7 +38,9 @@ Settings, all set in `docker-compose.yml`:
 
 - Only `GET` and `HEAD` (anything else is `405`). `/internal/*` is `404` on every host.
 - The object key is built from the host and the path. A path with a `.` or `..` segment, an encoded `/`
-  or `\`, a raw `\`, or that ends in `/` is refused, so a request cannot leave its build folder.
+  or `\`, a raw `\`, or that ends in `/` is refused, so a request cannot leave its build folder. Only the
+  path is looked at, not the query string, where a signed upload's address carries an encoded `/`
+  (`X-Amz-Credential`).
 - Stored headers pass through untouched (`Content-Type`, `Content-Encoding`, `Cache-Control`); nothing is
   compressed again. `x-amz-*` headers from storage never reach the browser.
 - Every game file gets `X-Content-Type-Options: nosniff` and `X-Robots-Tag: noindex`. A file stored with

@@ -7,7 +7,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { Redis } from 'ioredis';
 
 import { revalidateSecret } from './backend-state';
-import { requiredEnv } from './database';
+import { optionalEnv, requiredEnv } from './database';
 
 /** The website tags these helpers refresh, and the API's cached-read groups behind each. */
 const GROUPS_OF_TAG = {
@@ -43,13 +43,17 @@ export async function refreshCaches(
 
 /**
  * Refreshes website cache tags only, for content the API does not keep in Redis (a CMS page by its
- * `page:{slug}` tag, a blog post).
+ * `page:{slug}` tag, a blog post). The route is the website's own: behind the production proxy, which
+ * refuses `/internal/`, the release stack's tests reach it on the website's port (`E2E_WEB_INTERNAL_URL`,
+ * decision 0034); otherwise on the page's own origin.
  */
 export async function revalidateWebsiteTags(
   request: APIRequestContext,
   tags: readonly string[],
 ): Promise<void> {
-  const response = await request.post('/internal/revalidate', {
+  const internalUrl = optionalEnv('E2E_WEB_INTERNAL_URL');
+  const path = '/internal/revalidate';
+  const response = await request.post(internalUrl === undefined ? path : `${internalUrl}${path}`, {
     data: { tags },
     headers: { [REVALIDATE_SECRET_HEADER]: revalidateSecret() },
   });

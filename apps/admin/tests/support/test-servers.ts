@@ -19,3 +19,10 @@ export const ADMIN_TEST_ORIGIN =
 /** The API itself, not through a proxy: the tests' sign-in helper and the internal routes call it. */
 export const API_TEST_URL =
   optionalEnv('E2E_API_URL') ?? `http://localhost:${String(API_TEST_PORT)}`;
+
+/**
+ * The admin session cookie's name at the test admin origin: `__Host-zappyo_admin`, with `Secure`, over
+ * https (the release stack), `zappyo_admin` over plain http (kyp/backend/auth-and-permissions.md section 4).
+ */
+export const ADMIN_COOKIE_IS_SECURE = ADMIN_TEST_ORIGIN.startsWith('https:');
+export const ADMIN_SESSION_COOKIE = ADMIN_COOKIE_IS_SECURE ? '__Host-zappyo_admin' : 'zappyo_admin';

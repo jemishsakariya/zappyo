@@ -53,6 +53,44 @@ describe('quarantine', () => {
     expect(answer.status).toBe(403);
   });
 
+  // A signed upload's address carries `%2F` in its query string (`X-Amz-Credential`). The proxy refuses
+  // an encoded "/" in a path, and once refused it in the query string too, which stopped every upload.
+  const signedQuery = [
+    'X-Amz-Algorithm=AWS4-HMAC-SHA256',
+    'X-Amz-Credential=GKOUTSIDECHECK%2F20261217%2Fgarage%2Fs3%2Faws4_request',
+    'X-Amz-Date=20261217T000000Z',
+    'X-Amz-Expires=900',
+    'X-Amz-SignedHeaders=host',
+    'X-Amz-Signature=0000000000000000000000000000000000000000000000000000000000000000',
+  ].join('&');
+  const signedPath = `/${quarantineBucket}/uploads/outside-check.bin?${signedQuery}`;
+
+  it('answers the admin panel’s upload preflight from storage', async () => {
+    const adminOrigin = `https://${hosts.admin}`;
+    const answer = await send(target, hosts.uploads, signedPath, {
+      method: 'OPTIONS',
+      headers: {
+        origin: adminOrigin,
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'content-type',
+      },
+    });
+
+    expect(answer.status).toBe(200);
+    expect(answer.headers['access-control-allow-origin']).toBe(adminOrigin);
+  });
+
+  it('passes a signed upload to storage, which checks its signature', async () => {
+    const answer = await send(target, hosts.uploads, signedPath, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: 'not really signed',
+    });
+
+    // Garage refuses the made-up signature; the proxy's own refusal would be a 404.
+    expect(answer.status).toBe(403);
+  });
+
   it('cannot be reached through the assets or game hosts', async () => {
     const attempts: ReadonlyArray<readonly [string, string]> = [
       [hosts.assets, `/media/../${key}`],

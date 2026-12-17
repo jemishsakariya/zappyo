@@ -14,6 +14,7 @@ import {
 } from './support/admin-accounts';
 
 import { AxeBuilder } from './support/axe';
+import { ADMIN_SESSION_COOKIE } from './support/test-servers';
 
 async function signInWithForm(page: Page, admin: TestAdmin): Promise<void> {
   await page.getByLabel('Email').fill(admin.email);
@@ -49,7 +50,7 @@ test('a session cookie the API does not know is sent to sign-in', async ({
   baseURL,
 }) => {
   await context.addCookies([
-    { name: 'zappyo_admin', value: 'x'.repeat(43), url: baseURL ?? '', httpOnly: true },
+    { name: ADMIN_SESSION_COOKIE, value: 'x'.repeat(43), url: baseURL ?? '', httpOnly: true },
   ]);
   await page.goto('/');
   await expect(page).toHaveURL('/login');
@@ -93,7 +94,9 @@ test('sign-out ends the session and Back does not show panel data again', async 
   await page.getByRole('button', { name: /^Account menu for / }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/login');
-  expect((await context.cookies()).filter((cookie) => cookie.name === 'zappyo_admin')).toEqual([]);
+  expect(
+    (await context.cookies()).filter((cookie) => cookie.name === ADMIN_SESSION_COOKIE),
+  ).toEqual([]);
 
   await page.goBack();
   await expect(page).toHaveURL('/login');

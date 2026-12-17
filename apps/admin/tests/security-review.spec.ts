@@ -23,7 +23,11 @@ import {
 } from './support/inbox';
 import { PANEL_ROUTES, withUnknownIds } from './support/panel-routes';
 import { optionalEnv, requiredEnv } from './support/test-env';
-import { ADMIN_TEST_ORIGIN } from './support/test-servers';
+import {
+  ADMIN_COOKIE_IS_SECURE,
+  ADMIN_SESSION_COOKIE,
+  ADMIN_TEST_ORIGIN,
+} from './support/test-servers';
 
 test.afterEach(deleteTestGames);
 
@@ -62,17 +66,26 @@ test('the session cookie is HTTP-only, SameSite=Lax, host-only and ends with the
   expect(response.status()).toBe(200);
   const setCookie = response.headers()['set-cookie'] ?? '';
   // Over plain http the name drops `__Host-` and `Secure` (one config value, auth-and-permissions.md
-  // section 4); the API's own test checks `__Host-zappyo_admin` with `Secure` for https.
+  // section 4); on the release stack, over https, both are there.
+  const secure = ADMIN_COOKIE_IS_SECURE ? ' Secure;' : '';
   expect(setCookie).toMatch(
-    /^zappyo_admin=[\w-]{43}; Max-Age=\d+; Path=\/; HttpOnly; SameSite=Lax$/,
+    new RegExp(
+      `^${ADMIN_SESSION_COOKIE}=[\\w-]{43}; Max-Age=\\d+; Path=/; HttpOnly;${secure} SameSite=Lax$`,
+    ),
   );
   expect(setCookie.toLowerCase()).not.toContain('domain=');
   const maxAge = Number(/Max-Age=(\d+)/.exec(setCookie)?.[1]);
   expect(maxAge).toBeGreaterThan(11 * 3600);
   expect(maxAge).toBeLessThanOrEqual(12 * 3600);
 
-  const [cookie] = (await context.cookies()).filter((item) => item.name === 'zappyo_admin');
-  expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/', domain: 'localhost' });
+  const [cookie] = (await context.cookies()).filter((item) => item.name === ADMIN_SESSION_COOKIE);
+  expect(cookie).toMatchObject({
+    httpOnly: true,
+    secure: ADMIN_COOKIE_IS_SECURE,
+    sameSite: 'Lax',
+    path: '/',
+    domain: new URL(ADMIN_TEST_ORIGIN).hostname,
+  });
   await page.goto('/');
   expect(await page.evaluate(() => document.cookie)).toBe('');
 });

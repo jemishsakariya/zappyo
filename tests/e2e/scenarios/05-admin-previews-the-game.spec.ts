@@ -168,7 +168,8 @@ async function requestPreviewUrl(admin: TestAdmin, build: SeededBuild): Promise<
   const cookie =
     login.headers
       .getSetCookie()
-      .find((value) => value.startsWith('zappyo_admin='))
+      // `__Host-zappyo_admin` over HTTPS (the release stack), `zappyo_admin` on plain HTTP.
+      .find((value) => /^(__Host-)?zappyo_admin=/.test(value))
       ?.split(';')[0] ?? '';
   const session: unknown = await (
     await fetch(`${API_TEST_URL}/v1/admin/auth/session`, { headers: { ...headers, cookie } })
@@ -336,8 +337,8 @@ test.describe("with the game's own security policy switched off", () => {
   }) => {
     const build = await seedDraftBuild(storage);
     await signInThroughApi(context, admin);
-    const adminCookie = (await context.cookies(ADMIN_TEST_ORIGIN)).find(
-      (cookie) => cookie.name === 'zappyo_admin',
+    const adminCookie = (await context.cookies(ADMIN_TEST_ORIGIN)).find((cookie) =>
+      cookie.name.endsWith('zappyo_admin'),
     );
     expect(adminCookie).toBeDefined();
     await routeGameHostsToProxy(page, proxy);

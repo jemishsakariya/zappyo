@@ -11,6 +11,13 @@ export function requiredEnv(name: string): string {
   return value;
 }
 
+/** A setting that may be left out: `undefined` then. */
+export function optionalEnv(name: string): string | undefined {
+  // eslint-disable-next-line no-restricted-properties -- test support reads the .env the config loaded
+  const value = process.env[name];
+  return value === undefined || value === '' ? undefined : value;
+}
+
 /** Where browsers send upload parts: the website's own rule (lib/config.ts). */
 export function storageUploadOrigin(): string {
   // eslint-disable-next-line no-restricted-properties -- test support reads the .env the config loaded

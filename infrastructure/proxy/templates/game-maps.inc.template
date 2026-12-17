@@ -30,10 +30,11 @@ map $request_uri $preview_file_path {
 }
 
 # A path with a "." or ".." segment (plain or percent-encoded), an encoded "/" or "\", or a raw "\" is
-# refused on every host.
+# refused on every host. Only the path is looked at, never the query string: a signed upload's address
+# carries `X-Amz-Credential=KEY%2F…%2Faws4_request` there, and refusing it refused every upload.
 map $request_uri $unsafe_path {
-  "~*(^|/)(\.|%2e){1,2}(/|\?|$)" 1;
-  "~*(%2f|%5c|\\\\)" 1;
+  "~*^[^?]*/(\.|%2e){1,2}(/|\?|$)" 1;
+  "~*^[^?]*(%2f|%5c|\\\\)" 1;
   default 0;
 }
 
