@@ -230,6 +230,26 @@ routes until it ends. No other test outside "Site-wide Chromium" reads the devel
 site-wide tests run after the browser projects, so none sees submissions open. The worker sends through
 SMTP to Mailpit (`SMTP_HOST` and `MAILPIT_URL` from `.env`), and the quarantine bucket's CORS rule allows
 uploads from the e2e website's origin (`STORAGE_UPLOAD_TEST_ORIGINS` gained `http://localhost:3102`).
+Since P7-PL-03, `tests/e2e/analytics-and-settings/` takes analytics and the settings screens end to end. In
+every browser project: a visitor plays a real build (the Canvas SDK example) on the website and leaves the
+page, the website really sends the events (its test server counts automated browsers and the test API keeps
+them, decision 0030 section 6), the worker's jobs run as an operator runs them
+(`tests/e2e/fixtures/analytics.ts`: `pnpm run-job` with the test API as `API_INTERNAL_URL`, BE-0034, one
+test at a time through an advisory lock), and the game's Analytics tab shows exactly one player load, launch,
+successful load and session for today while the dashboard's launches for today went up by at least one
+(other tests play at the same time); scripted visits for the second game of a new category (one more than
+the trending minimum, posted to the ingest route) put it first in the category's Trending order after
+flush, rollup and `compute-trending`; and an admin whose role (made through the API) holds only
+`analytics.view` opens every report while every other screen sends them to `/no-access` and the API refuses
+the rest. In "Site-wide Chromium" (`site-settings-reach-the-website.spec.ts`), each holding its settings
+group's lock and putting it back: a site name saved on the General settings screen is the website's header
+and `og:site_name`; maintenance mode turned on from its screen with the typed confirmation makes the website
+answer `503` with the maintenance page while the panel's screens and API keep working, and turned off opens
+it again; a publish, a role change and a settings change are in the audit log, filtered to the admin, with
+their name, email, action and a time within the test; and the `ratings` flag switched off on the Feature
+flags screen removes Like and Dislike from the game page (favorites stay) while the API answers `403
+FEATURE_DISABLED`, then on again. Scenarios that read today's numbers are skipped in the last minutes of a
+UTC day. The numbers themselves are checked exactly by the worker's correctness test (P7-PL-02, BE-0035).
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
 
 ## 7. Other kinds of checks

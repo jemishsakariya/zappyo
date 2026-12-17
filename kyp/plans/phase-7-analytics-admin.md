@@ -181,7 +181,7 @@ vitals.
     for the whole worker suite (17 files, 194 tests); once with `ANALYTICS_TEST_TRAFFIC=allow` it failed as it
     should (the headless browser then counts). Worker typecheck and eslint clean.
 
-- [ ] **P7-PL-03 — End-to-end scenarios for analytics and settings**
+- [x] **P7-PL-03 — End-to-end scenarios for analytics and settings**
   - **Do:** Write Playwright scenarios: a visitor plays a game and, after the rollup, the dashboard and the
     game's report show it; trending order changes after scripted activity; a user with only
     `analytics.view` can open reports but nothing else; changing the site name in settings changes the
@@ -203,6 +203,41 @@ vitals.
     `tests/e2e/public-site/homepage-and-settings.spec.ts`, which already opens registration from the
     Players screen. The feature flag scenario uses a flag chosen at P7-PL-01. Admin-only checks (the role
     matrix) stay in `apps/admin/tests/`; P7-AD-11 refers to these scenarios rather than repeating them.
+  - **Built (2026-12-17):** `tests/e2e/analytics-and-settings/` (added to the config's `testMatch`) with
+    `tests/e2e/fixtures/analytics.ts`, which runs the worker's analytics jobs with `pnpm run-job` (BE-0034,
+    the test API as `API_INTERNAL_URL`, one test at a time through an advisory lock), posts scripted visits to
+    the ingest route and reads the game report and the dashboard. In every browser project:
+    `a-visitor-play-reaches-the-reports.spec.ts` (a real build of the Canvas SDK example played on the
+    website until ready, the page left; after flush and rollup the game's Analytics tab for today shows 1
+    launch attempt, 1 successful load (100.0%), 0 failed and 1 session, the API's report 1 player load and 1
+    SDK-confirmed load, and the dashboard's launches for today, on its per-day table, at least one more than
+    before the play); `trending-follows-activity.spec.ts` (two games in a new category; one more visitor
+    than the trending minimum for the one listed second, each launching, loading and adding it to
+    favourites; after flush, rollup and `compute-trending` it leads the category's Trending order on the
+    website); `analytics-viewer-sees-only-reports.spec.ts` (a role made through the API with only
+    `analytics.view`: all seven reports open, seven other screens go to `/no-access`, the API answers the
+    overview and refuses games, the dashboard, the audit log and a settings save; the role is deleted
+    after). In "Site-wide Chromium" (`SITE_WIDE_TESTS`), `site-settings-reach-the-website.spec.ts`: the site
+    name saved on the General settings screen becomes the website's header link and `og:site_name`, and
+    back; maintenance mode turned on on its screen (typed `MAINTENANCE`) makes the website answer `503` with
+    the maintenance page and the test's message while the panel's Games screen and admin API work, and
+    turned off on the same screen opens it again; a publish, a role change (`PATCH` of a role made for the
+    test) and a General settings save on its screen are in the audit log filtered to the admin, each with
+    the admin's name and email, its action and a time within the test; the `ratings` flag switched off on
+    the Feature flags screen removes Like and Dislike from a game page (Add to favorites stays) and the API
+    answers a like with `403 FEATURE_DISABLED`, then on again (the buttons back, the rating read `200`).
+    Each site-wide test holds its group's lock (`@admin-tests/settings`) and puts the group back; the
+    scenarios that read today's numbers are skipped in the last minutes of a UTC day.
+  - **Tests (passed, 2026-12-17):** in `tests/e2e`, each under the shared test lock with
+    `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` and `--trace off`: the three browser-project files
+    on Desktop Chromium (3 passed); the whole suite through `--project="Site-wide Chromium"` (which runs the
+    browser projects first: the new files passed on all five, 15 of 15; two older tests failed once, the
+    Canvas SDK fullscreen test on Desktop Chromium with "aborted" and scenario 17 on Desktop Firefox at its
+    status page, and both passed when run again alone); the site-wide file with `--no-deps` (4 passed); then
+    the three files on all five browser projects with `--repeat-each 2` (30 passed) and the site-wide file
+    with `--repeat-each 2` (8 passed). No flaky result in the new files. The stored `general`,
+    `maintenance` and `features` groups were checked afterwards: as before. e2e typecheck, eslint and
+    prettier clean.
 
 - [ ] **P7-PL-04 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". Confirm that every setting in spec section 21 is
@@ -261,3 +296,4 @@ vitals.
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; added "Checked against the code" (what exists), "Open questions for the owner (P7-PL-01)" and "Choices for the team at P7-PL-01", and a check line on every step. The maintenance page left the frontend's list (built in P4-FE-13); the admin settings work is now "the remaining settings screens". P7-PL-01 stays open. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start. Owner answers taken (core events, no web vitals, raw events 90 days, per-tab in-memory visitor id, no public contact information); team choices settled in decision 0030; retention written down. Status In progress. |
 | 2026-12-17 | P7-PL-02 done: the correctness check is a worker integration test driving the real API process (BE-0035); every report and the dashboard equal the known traffic, bots and out-of-range events are left out, a second rollup and final run change nothing. Decision 0030 section 6 now names the browser scenario as the user of both test switches. |
+| 2026-12-17 | P7-PL-03 done: `tests/e2e/analytics-and-settings/`: a real play reaching the game's Analytics tab and the dashboard after `run-job` flush and rollup; the trending order following scripted visits; an `analytics.view`-only admin limited to the reports; and, in "Site-wide Chromium", the site name, maintenance mode and the `ratings` flag changed on their screens reaching the website, and a publish, a role change and a settings change in the audit log with who and when. |
