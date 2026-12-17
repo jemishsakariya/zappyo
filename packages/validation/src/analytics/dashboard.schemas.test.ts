@@ -20,6 +20,7 @@ const PHASE_7_HIDDEN = {
   storage: null,
   recentActivity: null,
   ads: null,
+  unavailable: [],
 };
 const build = {
   id: ID,
@@ -137,6 +138,7 @@ describe('the Phase 7 dashboard parts', () => {
         rpmMicros: null,
       },
     },
+    unavailable: [],
   };
 
   it('carry activity for a range, the queues, storage and the honest ad state', () => {
@@ -147,6 +149,17 @@ describe('the Phase 7 dashboard parts', () => {
     expect(AdminDashboardSchema.safeParse({ ...body, ...PHASE_7_HIDDEN }).success).toBe(true);
     const { recentActivity: _hidden, ...withoutActivity } = body;
     expect(AdminDashboardSchema.safeParse(withoutActivity).success).toBe(false);
+  });
+
+  it('name the parts that could not be read, and only real parts', () => {
+    expect(
+      AdminDashboardSchema.safeParse({ ...body, queues: null, unavailable: ['queues'] }).success,
+    ).toBe(true);
+    expect(
+      AdminDashboardSchema.safeParse({ ...body, unavailable: ['gamesByStatus'] }).success,
+    ).toBe(false);
+    const { unavailable: _unavailable, ...withoutList } = body;
+    expect(AdminDashboardSchema.safeParse(withoutList).success).toBe(false);
   });
 
   it('lists at most the newest audit entries', () => {

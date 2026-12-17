@@ -1,7 +1,8 @@
 /**
- * The analytics module (kyp/backend/analytics.md): the admin dashboard numbers (P2-BE-25), event collection
- * (`POST /v1/analytics/events`, P7-BE-02 and P7-BE-03), the events the API records on its own routes, the
- * reports (P7-BE-07) and the internal route the worker calls after new rankings (P7-BE-06).
+ * The analytics module (kyp/backend/analytics.md): event collection (`POST /v1/analytics/events`, P7-BE-02
+ * and P7-BE-03), the events the API records on its own routes, the reports (P7-BE-07) and the internal
+ * route the worker calls after new rankings (P7-BE-06). The admin dashboard (P2-BE-25, P7-BE-08) is
+ * registered on its own by `dashboardModule`, last, because it reads parts of other modules.
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { Logger } from 'pino';
@@ -13,7 +14,7 @@ import type { RateLimiter } from '../../common/rate-limit/rate-limiter.js';
 import type { Clock } from '../../common/time/clock.js';
 import { registerDashboardRoutes } from './dashboard.admin-routes.js';
 import { createDashboardRepository } from './dashboard.repository.js';
-import { createDashboardService } from './dashboard.service.js';
+import { createDashboardService, type DashboardSources } from './dashboard.service.js';
 import { createEventBuffer } from './event-buffer.js';
 import { registerAnalyticsEventRoutes } from './events.routes.js';
 import { createAnalyticsEventsService, type AnalyticsEventsService } from './events.service.js';
@@ -54,9 +55,6 @@ export function analyticsModule(
   dependencies: AnalyticsModuleDependencies,
 ): AnalyticsModule {
   const { database, redis, redisKeys, logger } = dependencies;
-  registerDashboardRoutes(app, {
-    service: createDashboardService({ repository: createDashboardRepository(database) }),
-  });
   const events = createAnalyticsEventsService({
     ...dependencies,
     visitorHasher: createVisitorHasher({ redis, keys: redisKeys }),
@@ -70,4 +68,32 @@ export function analyticsModule(
   });
   registerRankingsInternalRoutes(app, dependencies);
   return { recordEvent: (event, context) => events.recordApiEvent(event, context) };
+}
+
+export interface DashboardModuleDependencies {
+  database: DatabaseClient;
+  clock: Clock;
+  logger: Logger;
+  /** The other modules' readers; the analytics reports are this module's own. */
+  sources: Omit<DashboardSources, 'reports'>;
+}
+
+/** `GET /v1/admin/dashboard`: called after the modules whose parts it shows. */
+export function dashboardModule(
+  app: ZappyoApp,
+  { database, clock, logger, sources }: DashboardModuleDependencies,
+): void {
+  registerDashboardRoutes(app, {
+    service: createDashboardService({
+      repository: createDashboardRepository(database),
+      sources: {
+        ...sources,
+        reports: createAnalyticsReportsService({
+          repository: createAnalyticsReportsRepository(database),
+        }),
+      },
+      clock,
+      logger,
+    }),
+  });
 }

@@ -18,7 +18,7 @@ export function gameCounts(
   });
 }
 
-/** The Phase 7 parts as the API answers them until P7-BE-08 fills them. */
+/** The Phase 7 parts as an admin without any of their permissions sees them. */
 export const PHASE_7_DASHBOARD_PARTS = {
   activity: null,
   pendingSubmissions: null,
@@ -26,6 +26,7 @@ export const PHASE_7_DASHBOARD_PARTS = {
   storage: null,
   recentActivity: null,
   ads: null,
+  unavailable: [],
 } satisfies Partial<AdminDashboard>;
 
 /** `GET /v1/admin/dashboard` as an admin with `games.view` sees it: four games, three builds, one listed. */

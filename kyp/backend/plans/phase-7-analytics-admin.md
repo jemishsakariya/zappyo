@@ -326,7 +326,7 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     terms; every device and traffic source; failure rate and average load time). "A year of seeded
     summaries answers quickly" was not measured: that is the Phase 8 load check.
 
-- [ ] **P7-BE-08 — Full dashboard and storage usage**
+- [x] **P7-BE-08 — Full dashboard and storage usage**
   - **Do:** Extend `GET /v1/admin/dashboard` with pending submissions, launches, active visitors, popular
     games, processing jobs, failed uploads, recent activity and storage usage. `measure-storage-usage` job.
     Advertising numbers come from snapshots and are labelled as waiting for provider approval when empty.
@@ -386,6 +386,28 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `job-error-text.test.ts`; worker `measure-storage-usage.integration.test.ts` (real Garage sizes, exact
     biggest games, builds to clean and temporary folder, one row however often it runs, old rows removed),
     `storage-usage.test.ts` (`BUCKETS` equals `STORAGE_BUCKETS`) and `jobs.test.ts` (the schedule).
+  - **Built (2026-12-17): the dashboard parts; the step is done.** `GET /v1/admin/dashboard` takes
+    `?from&to` (`AdminDashboardQuerySchema`; default the last 7 days up to today, UTC) and fills the six
+    parts, each read by the same code as its detail screen: `activity` from the reports service (overview
+    totals and days, the games report by `-launchAttempts`, games without a launch left out),
+    `pendingSubmissions` from `countSubmissionsPendingReview` (inbox), `queues` from the queue inspector,
+    `storage` from the newest snapshot (`storageSummary`, system), `recentActivity` from the audit log's first
+    page and `ads` from the ad report (status, providers, currency, totals). Each is `null` without its
+    permission; a part that fails is `null` and named in the new `unavailable` field and the rest answers
+    `200`. The dashboard is registered last (`dashboardModule` in `analytics/index.ts`, wired in `app.ts`);
+    `inboxModule`, `systemModule`, `auditLogsModule` and `advertisementsModule` now return their readers.
+    [BE-0033](../decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md).
+  - **Tests (passed, 2026-12-17):** integration `dashboard.routes.integration.test.ts` (14: the Phase 2
+    numbers; activity for the default range against seeded summaries, days with zeros, popular games in order
+    without a game that only had views, the same totals as `/analytics/overview`, a chosen range; `400` for
+    one date or over 366 days; pending submissions equal to `inbox-counts`; queue counts for jobs added to a
+    real BullMQ queue equal to `/system/queues`; `NEVER_MEASURED`, then the newest snapshot's summary; the ten
+    newest audit entries equal to the audit log's first page; ads `WAITING_FOR_PROVIDER_APPROVAL` with zero
+    totals, then the stored provider numbers for the range equal to `/ads/reports`; each part `null` without
+    its permission (no `audit-logs.view`, no `analytics.view`, `dashboard.view` only); queues down: `200`,
+    `queues: null`, `unavailable: ['queues']`, a warning logged, and nothing listed for an admin who may not
+    see the queues); the `system`, `inbox`, `audit-logs`, `advertisements` and `analytics` integration suites
+    and the API unit suite (705); validation `dashboard.schemas.test.ts` (`unavailable`).
 
 ### Administration
 
@@ -619,3 +641,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-17 | Phase 7 contracts written in `@zappyo/validation` (events and batch, reports, dashboard parts, audit, system, the `analytics` and `features` groups, `games.playerDefaults`, the public settings fields, `FEATURE_DISABLED`, badge order) with [BE-0030](../decisions/BE-0030-phase-7-contract-details.md); "Built (2026-12-17): contracts" notes on P7-BE-02 and P7-BE-07 to P7-BE-11, none ticked. |
 | 2026-12-17 | Administration built: P7-BE-09 (audit-log reads, append-only trigger), P7-BE-10 (player defaults read everywhere, one worker settings reader, the `games` save refreshes `games`) and P7-BE-11 (feature flags on the rating, favorite and report routes) ticked; P7-BE-08 system routes and `measure-storage-usage`, and P7-BE-12 `purge-soft-deleted`, built with notes, not ticked. [BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md). |
 | 2026-12-17 | Analytics pipeline built: P7-BE-01 (raw events partitioned by day in the `analytics` schema; "by month" corrected), P7-BE-02, P7-BE-03 (`ANALYTICS_TEST_TRAFFIC`), P7-BE-04, P7-BE-05 (hourly rollup and the nightly final run), P7-BE-06 (stored scores, `HOT`/`TOP`, the internal refresh route) and P7-BE-07 ticked; P7-BE-12 `purge-old-analytics-events` built, the step still open. [BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md). |
+| 2026-12-17 | P7-BE-08 ticked: the dashboard's six Phase 7 parts are filled from the readers of their detail screens, with a date range, and a part that cannot be read is `null` and named in `unavailable` ([BE-0033](../decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)). |

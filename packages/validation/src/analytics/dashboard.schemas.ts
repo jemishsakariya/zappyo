@@ -4,7 +4,9 @@
  * range, popular games, pending submissions, queues, storage, recent activity and the ad status.
  *
  * Each Phase 7 part is `null` for an admin without the permission of its detail screen, so a card is never
- * shown with numbers its reader may not open.
+ * shown with numbers its reader may not open. A part that could not be read (the job queues unreachable, for
+ * example) is `null` too and is named in `unavailable`, so one broken source never fails the whole dashboard
+ * and the panel can say "could not be read" instead of hiding the card (BE-0033).
  */
 import { z } from 'zod';
 
@@ -104,6 +106,17 @@ export const DashboardAdsSchema = z.object({
   totals: AdReportMetricsSchema,
 });
 
+/** The Phase 7 parts, each `null` without its permission or when it could not be read. */
+export const DASHBOARD_PARTS = [
+  'activity',
+  'pendingSubmissions',
+  'queues',
+  'storage',
+  'recentActivity',
+  'ads',
+] as const;
+export const DashboardPartSchema = z.enum(DASHBOARD_PARTS);
+
 /**
  * Counts leave out games in the bin and their builds, and builds whose files were deleted, so they match
  * what the games list and the version history show.
@@ -133,6 +146,11 @@ export const AdminDashboardSchema = z.object({
   recentActivity: z.array(AuditLogListItemSchema).max(DASHBOARD_RECENT_ACTIVITY).nullable(),
   /** Ad performance for the range; `null` without `ads.view`. */
   ads: DashboardAdsSchema.nullable(),
+  /**
+   * The parts the admin may see that could not be read this time; each of them is `null` above. Empty when
+   * everything answered. A part the admin may not see is never listed.
+   */
+  unavailable: z.array(DashboardPartSchema),
 });
 
 export type AdminDashboardQuery = z.infer<typeof AdminDashboardQuerySchema>;
@@ -140,4 +158,5 @@ export type DashboardRecentBuild = z.infer<typeof DashboardRecentBuildSchema>;
 export type DashboardPopularGame = z.infer<typeof DashboardPopularGameSchema>;
 export type DashboardActivity = z.infer<typeof DashboardActivitySchema>;
 export type DashboardAds = z.infer<typeof DashboardAdsSchema>;
+export type DashboardPart = z.infer<typeof DashboardPartSchema>;
 export type AdminDashboard = z.infer<typeof AdminDashboardSchema>;
