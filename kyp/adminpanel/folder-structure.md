@@ -3,8 +3,8 @@
 The inside of `apps/admin`. The top-level repository layout is in
 [../folder-structure.md](../folder-structure.md).
 
-> **Status:** target structure; Phases 1 and 2 are built (`apps/admin` exists since P1-AD-01; checked against
-> the code on 2026-12-14). Folders are created in the phase that first needs them.
+> **Status:** as built, Phases 1 to 8 (checked against `apps/admin` on 2026-12-17: every folder of `app/`,
+> `features/`, `components/`, `hooks/`, `services/` and `lib/` below exists).
 > Update this file when a folder or a standard file changes.
 
 ## The app
@@ -68,7 +68,8 @@ apps/admin/
 │   │                               the schedule dialog moved to components/feedback/ in P4-AD-09);
 │   │                               duplicate and the bin (P2-AD-22: games-bin-screen,
 │   │                               copy-and-bin-actions, hooks/use-move-to-bin.ts, lib/game-bin.ts); bulk
-│   │                               Set category (P2-AD-25: set-category-dialog)
+│   │                               Set category (P2-AD-25: set-category-dialog); the Advertising tab
+│   │                               (P5-AD-07: game-ads-form); the SEO tab (P4-AD-02: game-seo-tab)
 │   ├── game-builds/                A build's status panel, log, detail page (P2-AD-17), version history (P2-AD-18)
 │   │                               and private preview (P2-AD-19: BuildPreview, GamePreviewFrame);
 │   │                               activate, roll back, delete (P2-AD-20: lib/build-actions.ts)
@@ -107,7 +108,7 @@ apps/admin/
 │   │                               group card (FaqGroupCard) and dialog, the shared group dialogs
 │   │                               (use-faq-group-dialogs.tsx), the FAQs card of the game and category
 │   │                               editors (OwnerFaqsSection, P4-AD-15), lib/faq-scopes.ts and
-│   │                               lib/group-form.ts; the Advertising tab (game-ads-form, P5-AD-07)
+│   │                               lib/group-form.ts
 │   ├── seo/                        SEO fields card, settings, redirects, robots and sitemap, the reports
 │   │                               (P4-AD-01 to 07: seo, redirects and reports api and queries, lib/)
 │   ├── ads/                        Advertising (P5-AD-01 to 10): ads api and queries, the screens, the
@@ -191,7 +192,6 @@ apps/admin/
 │   │                               the grip and the row; screens never import dnd-kit directly
 │   ├── charts/                     ChartCard (four states, hidden summary and table, View as table),
 │   │                               ChartView (Recharts, loaded lazily), StatCard, chart-data.ts (P7-AD-01)
-│   ├── revisions/                  Revision list, compare and restore (pages, blog posts)
 │   ├── faq-editor/                 FaqEditor (P4-AD-14): the ordered questions of one FAQ group with
 │   │                               show/hide, reorder and the question dialog (faq-item-dialog.tsx,
 │   │                               faq-form.ts: an empty question or answer is refused)
@@ -233,7 +233,7 @@ apps/admin/
 │   ├── fonts.ts                    The self-hosted fonts (next/font/local)
 │   ├── security-headers.ts         The CSP builder, the nonce, and the headers that never change
 │   ├── session-cookie.ts           The session cookie's name (`__Host-` over https, like the API)
-│   ├── public-paths.ts             The pages that open without a session (sign-in screens, robots.txt)
+│   ├── public-paths.ts             The pages that open without a session (sign-in screens, robots.txt, the health check)
 │   ├── request-path.ts             The asked-for page, passed from proxy.ts to the guards as x-admin-path
 │   ├── browser-navigation.ts       A full page load (sign-out)
 │   ├── routes.ts                   Every admin route as a typed function: routes.game(id), routes.gameTab(id, tab);
@@ -272,11 +272,11 @@ apps/admin/
 │                                   (P8-AD-03); large-catalogue.perf.ts times the lists on the large
 │                                   catalogue (P8-AD-07, by hand with its own config below)
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
-│                                   stand-in for next/navigation), empty-module.ts, and sample data
-│                                   for feature tests (admin-users-samples.tsx, media-samples.ts,
-│                                   build-samples.ts, category-samples.ts, dashboard-samples.ts,
-│                                   game-samples.ts, tag-samples.ts), and dom-text.ts (an element's text or attribute
-│                                   for assertions: the tests use no DOM matcher library)
+│                                   stand-in for next/navigation), empty-module.ts, sample data for the
+│                                   feature tests (one <feature>-samples.ts or .tsx per feature: games,
+│                                   builds, media, submissions, ads, analytics and the rest), and
+│                                   dom-text.ts (an element's text or attribute for assertions: the tests
+│                                   use no DOM matcher library)
 ├── playwright.config.ts            Production build on port 3101 + the real API (4101) and the worker (4102)
 ├── playwright.large-catalogue.config.ts  The same build and API on the scratch database of
 │                                   `pnpm db:seed:large` (`test:large-catalogue`, P8-AD-07)
@@ -289,11 +289,14 @@ Notes:
 
 - **Admin components that the public site also needs** do not go here. They go in `packages/ui`.
 - **Request and response shapes** are never defined here. They come from `@zappyo/validation`.
-- The exact name of the request proxy file is checked against the installed Next.js version in Phase 1.
+- The request proxy file is `proxy.ts`, the Next.js 16 name (it was `middleware.ts` before), checked in
+  Phase 1.
 
 ## The standard file set of one feature
 
 Every feature folder has the same shape. If a feature is small it may have fewer files, never different ones.
+The tree below is the pattern; the real `features/categories/` has a tree (`category-row.tsx`) instead of a
+table and columns, and a `lib/` with `category-choices.ts`.
 
 ```text
 features/categories/

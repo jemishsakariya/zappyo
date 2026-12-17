@@ -4,7 +4,11 @@ How we test `apps/admin`. Project-wide testing rules and tools are in [../testin
 file adds what is specific to the admin panel.
 
 > **Status:** in use since Phase 1: unit, component and browser tests (section 2), run in CI. Every plan
-> step in [plans/](./plans/README.md) lists the tests it must add.
+> step in [plans/](./plans/README.md) lists the tests it must add. Phase 8 added the hardening checks
+> (section 8): the full role matrix, axe and keyboard passes, the tablet and phone projects, the security
+> review, the JavaScript and large-catalogue budgets, the outage and screenshot tests. Checked against
+> `apps/admin/tests/`, `playwright.config.ts` and the CI workflows on 2026-12-17. Manual items still open:
+> the screen-reader pass, the real phone and tablet, and the guide walkthrough (Blocked in the Phase 8 plan).
 
 ## 1. Tools
 
@@ -31,7 +35,7 @@ Small and fast. They cover logic that has no UI.
 | URL table state | Reads page, page size, sort, filters and search from the URL; resets page to 1 when a filter changes; ignores unknown parameters |
 | Permission helpers | `can()` is true only with the permission; an action needing two permissions needs both |
 | Navigation filtering | Items without the permission are removed; empty groups are removed |
-| Route helpers | `routes.games.edit(id)` builds the right path |
+| Route helpers | `routes.gameTab(id, 'basic')` builds the right path (`lib/routes.test.ts`) |
 | Publish checklist | Each missing requirement produces the right line and the right tab link |
 | Status mapping | Every status value in the glossary has a label and a tone; an unknown value falls back safely |
 | Formatting | File sizes, durations, dates |
@@ -75,7 +79,8 @@ They prove whole journeys with real services.
   `apps/admin/tests/*.spec.ts`, the same way the website keeps its own in `apps/web/tests/`. They run with
   `pnpm --filter @zappyo/admin test:e2e` against a production build of the admin panel on port 3101 and the
   real API (`apps/admin/playwright.config.ts`). Pull requests run Desktop Chromium; Firefox and WebKit run
-  on the main branch, one CI job each ("Browser tests (admin, Firefox)" and "Browser tests (admin, WebKit)").
+  on the main branch, one CI job each ("Browser tests (admin, Firefox)" and "Browser tests (admin, WebKit)"),
+  and again every night with the tablet and phone projects (section 8, the final browser list).
 - **Test admins** come from `apps/admin/tests/support/admin-accounts.ts`: `createTestAdmin({ roles,
   twoFactor })` writes the admin row and an invite to PostgreSQL the way the seed does, then sets the
   password through the real API. Like a real new admin, it has two-factor off; with `twoFactor: true` it
@@ -179,7 +184,7 @@ the same test, on the public site.
 | 15 | Admin integrates an authorised **external iframe** game | URL check passes; preview loads the external game; a non-embeddable URL is refused with the right message | 2 |
 | 17 | Admin reviews a submission and converts it to a draft | Queue shows the submission; preview works; approve then convert creates a `DRAFT` game; it is **not** published automatically | 6 |
 | 18 | Admin publishes a blog post | Draft → preview → schedule → publish; the post is on the public blog, its category page and the sitemap (`tests/e2e/scenarios/18-admin-publishes-a-blog-post.spec.ts`, P4-AD-17) | 4 |
-| 19 | Admin configures advertising placements | A placement is created and enabled in test mode; the public page reserves and renders it; disabling removes it | 5 |
+| 19 | Admin runs an ad campaign | Our own promotions turned on, a placement set to show them, a campaign with a banner run there; the website shows it only where the placement says; a game's Advertising tab and the emergency switch remove ads (`19-admin-runs-an-ad-campaign.spec.ts`) | 5 |
 | 20 | Sitemap and metadata update | After publish, unpublish and slug change from the admin panel, the sitemap and page metadata follow; the old slug redirects (`tests/e2e/scenarios/20-sitemap-and-metadata-update.spec.ts`, P4-AD-17) | 4 |
 | 21 | Unauthorised access to draft assets is prevented | A preview address without a valid token is refused; a signed-out browser cannot open any panel URL or API route | 2 |
 | 22 | Malicious archive extraction is prevented | Uploading the test archives (path traversal, ZIP bomb, symlink) ends in `REJECTED` with the reason shown | 2 |
@@ -188,9 +193,16 @@ the same test, on the public site.
 Scenarios 8 (user plays) and 16 (developer submits) start on the public site and are owned by the frontend
 plans; the admin tests reuse their setup.
 
+Each scenario is one file, `tests/e2e/scenarios/NN-….spec.ts` at the repository root, except scenario 3 and
+the Unity variants of 4 and 5, which upload the open-source engine samples in
+`tests/e2e/real-builds/engine-samples-preview.spec.ts`. CI runs them on every browser and phone project in
+the job "Browser tests (scenarios, all browsers)", and every night against the release images
+(`.github/workflows/nightly.yml`).
+
 **A game engine is only marked "verified" after its row above has passed with a real build of that engine.**
-Real builds are kept in `tests/fixtures/`. Until the owner supplies them, those tests are `Blocked`, not
-skipped quietly.
+Real builds are kept in `tests/fixtures/`. Unity is verified with an open-source Unity 6 build downloaded at
+test time (decision 0023); only the decompression fallback still waits for the owner's own build
+([../testing.md](../testing.md)). A test that waits for something is `Blocked`, never skipped quietly.
 
 ## 4. Permission tests per role
 
@@ -259,17 +271,21 @@ Extra cases:
 |---|---|---|
 | Accessibility | Automated axe scan (WCAG 2.1 AA) inside Playwright on every screen of the route table in both themes with data loaded (`apps/admin/tests/accessibility.spec.ts`); the ten most used flows by keyboard only (`keyboard.spec.ts`); a screen-reader pass by a person (section 8) | Each phase for its new screens; full pass in Phase 8 (P8-AD-03) |
 | Responsive | Playwright runs the main flows at desktop, tablet and phone widths: the projects **Tablet Chromium**, **Phone Chromium**, **Tablet WebKit** and **Phone WebKit** (section 8) | By hand from P8-AD-04; nightly since P8-PL-11 (`nightly.yml`). Not in the pull-request jobs |
-| Browsers | Chromium on every run; Firefox and WebKit on the main branch and before release | From Phase 1 |
+| Browsers | Desktop Chromium on every pull request; Desktop Firefox and Desktop WebKit on every push to `main` and every night; the tablet and phone projects every night (the final list is in section 8) | From Phase 1; nightly since P8-PL-11 |
 | Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on every panel route, and that the only `'unsafe-…'` source is `style-src-attr 'unsafe-inline'` (`security-headers.spec.ts`) | Phase 1; every route since P8-AD-05 |
 | Untrusted rendering | Text containing a script tag, an `<img onerror>` and markup shows as text on the review, contact and report screens (`submissions.spec.ts`, `inboxes.spec.ts`, `security-review.spec.ts`) | Phase 6; P8-AD-05 |
 | Visual consistency | Screenshot comparison of the gallery's building blocks (empty states, error state, badges, table, form, drag and drop, skeletons, an open confirm dialog) in both themes (`gallery-screenshots.spec.ts`, section 8) | From P8-AD-08 |
 | API outage | With every API call answering `503`, each route shows its heading and the error state with the request id (`api-outage.spec.ts`) | From P8-AD-08 |
 | JavaScript size | A budget per route, and TipTap and Recharts only where used (`bundle-budget.spec.ts`, section 8) | From P8-AD-07 |
+| Speed on a large catalogue | The time to a usable dashboard, games list and editor, and the list's and pickers' answers, on 5,000 games, within the budgets of section 8 (`large-catalogue.perf.ts`, its own config) | By hand before a release, from P8-AD-07 |
 
 ## 6. Test data
 
-- Each end-to-end run starts from a clean database with a seed: one Super Admin, one admin per built-in role
-  (two-factor on with a known test secret where a test needs it), a few categories.
+- In CI each run starts from a fresh database, migrated and seeded by `pnpm run setup` (the `services`
+  action): the permissions, the eight built-in roles, the first Super Admin and the default settings,
+  homepage, menus, policy pages and ad placements. Locally the development database is reused run after run.
+- Each test makes the admins it needs with `createTestAdmin({ roles, twoFactor })` (section 2): two-factor
+  is off unless asked, and then on with a secret the test keeps to make codes.
 - Tests create what they need through the UI or the API. They do not depend on each other's leftovers.
 - Tests delete what a limit counts. Locally the browser tests reuse one database run after run, so data
   with a cap (categories: 500) is removed after each test (`tests/support/categories.ts`).
@@ -393,6 +409,28 @@ Run them with `pnpm --filter @zappyo/admin exec playwright test --project "Table
 Chromium" --project "Tablet WebKit" --project "Phone WebKit"`. They are not in the pull-request jobs; since
 P8-PL-11 they run every night with Desktop Firefox and Desktop WebKit (`.github/workflows/nightly.yml`, jobs
 "Browser tests (admin, …)"). A check on one real phone and one real tablet stays a manual item (P8-AD-04).
+
+### The final browser list
+
+The projects of `apps/admin/playwright.config.ts` and where each runs (checked against `.github/workflows/ci.yml`
+and `nightly.yml`, 2026-12-17):
+
+| Project | Browser and size | What it runs | Pull request | Push to `main` | Nightly |
+|---|---|---|---|---|---|
+| Desktop Chromium | Chrome, 1440 × 900 | Every `*.spec.ts` | Yes | Yes | — |
+| Desktop Firefox | Firefox, 1440 × 900 | Every `*.spec.ts` | — | Yes | Yes |
+| Desktop WebKit | Safari (WebKit), 1440 × 900 | Every `*.spec.ts` | — | Yes | Yes |
+| Tablet Chromium | Galaxy Tab S4 at 768 × 1024 | The main flows and `games.spec.ts` | — | — | Yes |
+| Phone Chromium | Pixel 7 | The main flows | — | — | Yes |
+| Tablet WebKit | iPad Mini | The main flows and `games.spec.ts` | — | — | Yes |
+| Phone WebKit | iPhone 15 | The main flows | — | — | Yes |
+| Admin guide | Chrome | Draws the guide's pictures (`*.guide.ts`); never a test run | — | — | — |
+| Large catalogue | Chrome, its own config | `large-catalogue.perf.ts` | — | — | — (by hand) |
+
+Firefox has no phone emulation, so it runs at desktop width only. The admin-driven scenarios of section 3 run
+in `tests/e2e/` on its own projects (Desktop Chromium, Firefox and WebKit, Phone Chromium and WebKit, and
+Site-wide Chromium for the tests that change the whole site) on every pull request, and every night against
+the release images. No real device is used by any of these.
 
 ### JavaScript budgets (P8-AD-07)
 

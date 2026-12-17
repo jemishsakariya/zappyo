@@ -292,8 +292,8 @@ team choices for the phase are in
     section about 5% above the size measured (sign-in 372 KiB, most screens 443 to 473, games 545, submissions
     560); the budgets are in [../testing.md](../testing.md) section 8. A second test walks every screen and
     reads the scripts it fetched: ProseMirror (TipTap) only on screens with a rich-text editor, Recharts only
-    on the analytics screens. **Open:** the time to a usable screen and the lists with thousands of games
-    wait for the large seed (P8-BE-06); the shared JavaScript (about 445 KiB) is recorded, not reduced.
+    on the analytics screens. The time to a usable screen and the lists with thousands of games, open at
+    first, are built below (large catalogue); the shared JavaScript (about 445 KiB) is recorded, not reduced.
   - **Tests (passed, 2026-12-17):** `bundle-budget.spec.ts` (2 tests) in Desktop Chromium, and in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
   - **Built (2026-12-17), large catalogue:** `apps/admin/tests/large-catalogue.perf.ts` with its own config,
     `playwright.large-catalogue.config.ts` (`pnpm --filter @zappyo/admin test:large-catalogue`): the API and
@@ -390,7 +390,7 @@ team choices for the phase are in
 - [ ] All tests listed above pass in CI and on staging.
 - [ ] Lint and type-check pass.
 - [ ] Every admin feature in kyp is labelled implemented, tested or blocked — nothing is called done without tests.
-- [ ] kyp docs updated: [../security.md](../security.md), [../testing.md](../testing.md),
+- [x] kyp docs updated: [../security.md](../security.md), [../testing.md](../testing.md),
       [../roles-and-permissions.md](../roles-and-permissions.md), [../screens.md](../screens.md), [../README.md](../README.md).
 
 ## Docs to update when this plan is finished
@@ -421,3 +421,4 @@ team choices for the phase are in
 | 2026-12-17 | After the first CI run of the merged work (run 50037061028): the four status-badge and confirm-dialog screenshots replaced with CI's drawing; the TipTap and Recharts check makes its own game and day of numbers (CI's database is empty); the role matrix waits out a `429` (Firefox passed the 600-a-minute session limit). [../testing.md](../testing.md) sections 4 and 8. |
 | 2026-12-17 | CI runs 50043766484 and 50048047788: the two data-table gallery screenshots replaced with CI's drawing, and the building-blocks test now checks every section softly so one run shows them all. A contact or report sent by a test clears the hourly limit again and resends on a `429`, which a parallel test caused in `security-review.spec.ts`. |
 | 2026-12-17 | P8-AD-07 ticked: the large-catalogue check (`large-catalogue.perf.ts`, its own config) with budgets for the time to a usable screen, the games list's changes and the pickers, recorded in [../testing.md](../testing.md) section 8; its Blocked row removed. P8-AD-03 built, not ticked: axe on every route of the route table in both themes with data, the ten flows by keyboard only (`keyboard.spec.ts`), and the fixes it found (focus lost after a navigation and after a button that removes itself, focus rings of the editor and the date fields, the category select that added on change, the build's end not announced, the `/` search shortcut); the screen-reader checklist in testing.md section 8; a Blocked row for the screen-reader pass. [../ui-ux.md](../ui-ux.md) section 13 and [../folder-structure.md](../folder-structure.md) updated. |
+| 2026-12-17 | Docs pass against the code (no code changed). [../security.md](../security.md): the target design replaced by the verified state, a headers table with the final values and their tests, and a new section 15 (rule, proof, state); storage, saved secrets and reasons as built. [../testing.md](../testing.md): the final browser list (projects by pull request, push to main and nightly), the large-catalogue row, test data as seeded, scenario 19's name and file locations; budgets checked against `bundle-budget.spec.ts` and `large-catalogue.perf.ts`. [../roles-and-permissions.md](../roles-and-permissions.md): built and tested; the SEO Manager does not reach the blog post editor (a gap against decision 0025), "Check the sitemap again", the real 403 message. [../screens.md](../screens.md): real component names, settings groups, the developer gallery, blocked ad screens. [../README.md](../README.md): current state per phase, known gaps and the admin guide link. Also corrected [../conventions.md](../conventions.md), [../folder-structure.md](../folder-structure.md), [../ui-ux.md](../ui-ux.md), [../game-management-flow.md](../game-management-flow.md) and [../decisions/README.md](../decisions/README.md) (every record Accepted); P8-AD-07's stale "Open" line. Only the "kyp docs updated" line of the Definition of done ticked. |

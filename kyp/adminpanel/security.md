@@ -8,8 +8,12 @@ The admin panel is the most powerful part of Zappyo. Someone who controls an adm
 site. At the same time, admins look at **untrusted content every day**: uploaded games and text submitted by
 strangers. This file is about keeping those two facts apart.
 
-> **Status:** target design. Each rule is built in the phase named in the plans and checked again in
-> [Phase 8](./plans/phase-8-production-hardening.md).
+> **Status:** built and verified against the code (2026-12-17). Every rule below is in `apps/admin` or the
+> API, and the security review of [Phase 8](./plans/phase-8-production-hardening.md) (P8-AD-05) tests them
+> against the production build of the panel. [Section 15](#15-verified-state) lists each rule with the test
+> that proves it, and says plainly what is not tested or not built. Still open: the same run on the
+> production stack with real domains and Cloudflare (P8-AD-10) and the admin host's extra protection
+> (P8-AD-06), both blocked on the owner.
 
 ## 1. What we protect against
 
@@ -37,14 +41,18 @@ strangers. This file is about keeping those two facts apart.
   API access to configure or get wrong.
 - A player session can never open an admin route, and an admin session means nothing on the public site.
 - In production the admin subdomain can additionally be limited at the firewall (for example Cloudflare
-  access rules or an IP allowlist). That is decided in [../deployment.md](../deployment.md).
+  Access or an IP allowlist). **Not chosen and not built:** it is an owner question
+  ([decision 0031](../decisions/0031-phase-8-production-rules.md) section 1; P8-AD-06 is blocked).
 
 ## 3. Never indexed
 
 - Every response carries `X-Robots-Tag: noindex, nofollow, noarchive`.
-- The root layout also sets the robots meta tag.
-- The admin site serves a `robots.txt` that disallows everything.
-- No page of the public site links to the admin panel.
+- The root layout also sets the robots meta tag (`<meta name="robots" content="noindex, nofollow, noarchive">`).
+- The admin site serves a `robots.txt` that disallows everything (`app/robots.ts`).
+- No page of the public site links to the admin panel. Not covered by an automated test yet: the staging
+  check that no sitemap holds an admin URL is part of P8-AD-06, which is blocked.
+
+The first three are tested in `security-headers.spec.ts`.
 - The login page shows nothing about the system: no version numbers, no hints about which accounts exist.
 
 ## 4. Strict Content Security Policy
@@ -55,9 +63,10 @@ from a CDN. Fonts are self-hosted. This makes a strict policy possible.
 The policy is **enforced** (not report-only) from Phase 1. It is built in one place,
 `apps/admin/lib/security-headers.ts`; `proxy.ts` creates a fresh nonce for every page request and sends the
 policy, and the root layout gives the nonce to the theme script and to `StyleNonce` (Radix's scroll-lock
-`<style>`). Tested in Phase 1 (`apps/admin/tests/security-headers.spec.ts`) and again in Phase 8.
+`<style>`). Tested since Phase 1 (`apps/admin/tests/security-headers.spec.ts`), on every route of the role
+matrix since P8-AD-05, and the builder on its own in `lib/security-headers.test.ts`.
 
-The policy that shipped in Phase 1:
+The final policy (production values, `buildContentSecurityPolicy`):
 
 | Directive | Value | Why |
 |---|---|---|
@@ -78,15 +87,19 @@ The policy that shipped in Phase 1:
 In development only, `script-src` adds `'unsafe-eval'` (React rebuilds server error stacks with it) and
 `style-src` becomes `'self' 'unsafe-inline'` (the Next.js dev tools inject `<style>` without a nonce).
 
-Other headers on every response (`next.config.ts`): `X-Robots-Tag: noindex, nofollow, noarchive`,
-`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
-that turns off display-capture, geolocation, hid, idle-detection, midi, payment, serial and
-usb (features a previewed game may be granted are left alone, as on the website), `X-Frame-Options: DENY`,
-`Origin-Agent-Cluster: ?1`. `Strict-Transport-Security` is set by `proxy.ts` on every response when
-`ADMIN_ORIGIN` is `https://`: `next.config.ts` headers are fixed at build time, and the Docker image must be
-the same in every environment (P1-PL-07). Every panel
-page renders per request (the root layout reads the nonce), so Next.js sends `Cache-Control: private,
-no-cache, no-store, max-age=0, must-revalidate` on all of them.
+The other headers, with their final values:
+
+| Header | Value | Set by | Tested |
+|---|---|---|---|
+| `X-Robots-Tag` | `noindex, nofollow, noarchive` | `next.config.ts` (`staticSecurityHeaders`), every response | `security-headers.spec.ts`, every route and `robots.txt` |
+| `X-Content-Type-Options` | `nosniff` | `next.config.ts`, every response | `security-headers.spec.ts` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | `next.config.ts`, every response | `security-headers.spec.ts` |
+| `Permissions-Policy` | `display-capture=(), geolocation=(), hid=(), idle-detection=(), midi=(), payment=(), serial=(), usb=()`; features a previewed game may be granted are left alone, as on the website | `next.config.ts`, every response | `security-headers.spec.ts` (`geolocation=()`), `lib/security-headers.test.ts` |
+| `X-Frame-Options` | `DENY` (for browsers without `frame-ancestors`) | `next.config.ts`, every response | `security-headers.spec.ts` |
+| `Origin-Agent-Cluster` | `?1` | `next.config.ts`, every response | `lib/security-headers.test.ts` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | `proxy.ts` on every page when `ADMIN_ORIGIN` is `https://` (`next.config.ts` headers are fixed at build time, and the Docker image must be the same in every environment, P1-PL-07); in production the reverse proxy replaces it with the same value on every response of the admin host (`infrastructure/proxy/production/snippets/hsts.conf`) | The value: `lib/security-headers.test.ts`. The proxy's header on the admin host: no automated test (the browser tests run on plain HTTP) |
+| `Cache-Control` | `private, no-cache, no-store, max-age=0, must-revalidate`: every panel page renders per request (the root layout reads the nonce), so Next.js sends it | Next.js | `security-headers.spec.ts` (`no-store` on every route) |
+| `X-Powered-By` | not sent (`poweredByHeader: false`) | `next.config.ts` | — |
 
 **Ad code never runs in the admin panel.** Ad settings screens show identifiers and switches. To see how a
 placement looks, the admin opens the public site.
@@ -98,11 +111,15 @@ placement looks, the admin opens the public site.
   a **Sign in again** dialog on `401` without losing unsaved input. See
   [roles-and-permissions.md](./roles-and-permissions.md).
 - Nothing sensitive is kept in `localStorage` or `sessionStorage`: no tokens, no personal data, no drafts of
-  submitted content. Only UI preferences (theme, sidebar state, page size).
+  submitted content. Only two UI preferences in `localStorage`: the theme (`zappyo:admin-theme:v1`) and the
+  sidebar state (`zappyo:admin-sidebar:v1`); a list's page size lives in the URL. Nothing in
+  `sessionStorage` or IndexedDB, and the session cookie cannot be read from the page
+  (`security-review.spec.ts`).
 - Signing out ends the session on the server, clears the in-memory query cache and the CSRF token, and
   loads `/login` as a new page. A panel page restored from the browser's back-forward cache reloads itself,
   so Back after sign-out meets the guards and shows sign-in, never panel data.
-- Changing a password, turning two-factor on, or a manager resetting it signs out the account's other sessions.
+- Changing a password or turning two-factor on signs out the account's other sessions; a manager resetting
+  an admin's two-factor signs that admin out everywhere.
 - Admins can see and end their own sessions on `/account`.
 
 ## 6. CSRF
@@ -124,7 +141,7 @@ names.
 | Content | How the admin panel shows it |
 |---|---|
 | Submission text, contact messages, report text | As plain text. React escapes it. Line breaks are kept with CSS, not HTML. |
-| Links submitted by outsiders (developer website, demo URL) | Shown as text with a separate "Open" button. Opens in a new tab with `rel="noopener noreferrer nofollow"`. Only `http` and `https` are made clickable. |
+| Links submitted by outsiders (developer website, demo URL) | Shown as text with a separate "Open" button. Opens in a new tab with `rel="noopener noreferrer nofollow"`. Only `http` and `https` are made clickable. Built on the submission review screen; the developer screen does not follow it yet (section 15). |
 | Images submitted by outsiders | Shown only after the server has re-encoded them. Never loaded from an outside URL. A submission's icon and screenshots are the API's WebP copies, `GET /v1/admin/submissions/{id}/files/{fileId}/image`, on the panel's own origin (`img-src 'self'`); the upload itself is never shown (P6-AD-03). |
 | File names and paths from a ZIP | Plain text in a monospace list. Never used to build a link or a path on the client. |
 | Processing and scan logs | Plain text in a `<pre>` block. |
@@ -205,8 +222,14 @@ Uploaded games are executable content from strangers. Malware scanning helps but
 
 ## 10. Secrets in the UI
 
-- Secret settings (SMTP password, provider API credentials) are **write-only** in the UI. The API never
-  returns them. The field shows "Saved" and a **Replace** button.
+- Secret settings are **write-only** in the UI. The API never returns them. The only one an admin types
+  in the panel is the AdSense reporting refresh token, on `/ads/providers/[providerId]`: its field
+  (`SavedSecretField`) shows "Saved" and a **Replace** button, and an empty box keeps it (P5-AD-02). The
+  SMTP password, storage keys and every other credential are environment variables of the server and never
+  appear in the panel.
+- Tested (`security-review.spec.ts`): a saved token never comes back in the provider, overview or dashboard
+  answers (so never in the query cache, which holds only answers), nor in the audit entry or its drawer; the
+  API's logger redacts it (`apps/api/src/common/logger/logger.test.ts`).
 - Secrets are never logged by the client, never put in URLs, and never stored in the query cache.
 - The public settings endpoint is a different endpoint with a different schema, so a secret cannot leak to
   the public site by mistake.
@@ -216,11 +239,15 @@ Uploaded games are executable content from strangers. Malware scanning helps but
 The API records sensitive actions; the admin panel shows them on `/system/audit-log` to users with
 `audit-logs.view`. The UI's duties:
 
-- Send a **reason** when the API asks for one (reject submission, delete forever, emergency ads off, reset
-  another admin's two-factor).
+- Send a **reason** when the API asks for one. As built, the API asks for a reason on: rejecting a
+  submission (and a message for Request changes), the emergency **Disable** and **Enable** of a game,
+  **Hide game** from a game report (the same disable), and **Turn all ads off** and back on. Delete forever
+  asks for the game's title to be typed and resetting another admin's two-factor asks for a confirm; neither
+  sends a reason, and the audit log records who did it and when.
 - Never offer a way to edit or delete audit entries.
 
-Actions that must always appear in the audit log:
+Actions that must always appear in the audit log (each has its action key in `AUDIT_ACTIONS`,
+`@zappyo/validation`, checked 2026-12-17):
 
 | Area | Actions |
 |---|---|
@@ -271,3 +298,28 @@ Actions that must always appear in the audit log:
 - [ ] Destructive actions confirm, and send a reason when required.
 - [ ] Nothing sensitive is written to browser storage.
 - [ ] If it embeds a game, it uses the shared preview frame component and nothing else.
+
+## 15. Verified state
+
+What the security review (P8-AD-05, 2026-12-17) checked against the production build of the panel, and how.
+The browser tests start their own API and panel (`apps/admin/playwright.config.ts`) on plain HTTP; none of
+this has run yet on the production stack with real domains and Cloudflare (P8-AD-10, blocked).
+
+| Rule (section) | Proof | State |
+|---|---|---|
+| Headers and the policy on every route; only `style-src-attr 'unsafe-inline'` relaxed; game hosts framed only on the two preview routes; a new nonce per response; no policy violation; the panel cannot be framed; `robots.txt` (3, 4, 8) | `security-headers.spec.ts` (5 tests), `lib/security-headers.test.ts` | Tested |
+| HSTS from the production reverse proxy on the admin host (4) | `infrastructure/proxy/production/snippets/hsts.conf` | Configured, no automated test |
+| Cookie `HttpOnly`, `SameSite=Lax`, host-only, `Path=/`, at most twelve hours, unreadable from the page (2) | `security-review.spec.ts`; the `__Host-` name and `Secure` over HTTPS in the API's `admin-auth.routes.integration.test.ts` | Tested |
+| CSRF: no token, a wrong token, a foreign, preview or `null` Origin, and no Origin each get `403 CSRF_FAILED` (6) | `security-review.spec.ts`, the API's `csrf.integration.test.ts`; the client's single token refresh in `services/api-client.test.ts` | Tested |
+| No third-party request from any screen; no ad script or ad host (4) | `security-review.spec.ts` (every route), `advertising.spec.ts` | Tested |
+| `dangerouslySetInnerHTML` only in the three allowed files (7) | The lint rule and `packages/config/eslint/react.test.js` | Tested |
+| Outside text shown as text (7) | `security-review.spec.ts` (contact message, game report), `submissions.spec.ts`, `inboxes.spec.ts` | Tested |
+| Outside links: text with an **Open** button, `rel="noopener noreferrer nofollow"`, `http`/`https` only (7) | The submission review screen (`OutsideLink`) | Built there. The developer screen (`/developers/[developerId]`) still shows the website as a plain link with `rel="noopener noreferrer"` and no scheme check; the API accepts only `https` addresses from the submission form, so this is a small gap, not an open hole |
+| Preview: no admin cookie to the game host, token required, the game's call to the admin API refused, other origins' messages ignored (8) | `game-build-preview.spec.ts`, `submissions.spec.ts`, end-to-end scenario 5, `game-preview-frame.test.tsx` | Tested |
+| Secrets never in an answer, the query cache, the audit entry or the logs (10) | `security-review.spec.ts`, `apps/api/src/common/logger/logger.test.ts` | Tested |
+| Signed upload URL: at most 15 minutes, its own key only, cannot read, refused once expired (12) | `security-review.spec.ts`, `packages/storage/src/storage.integration.test.ts` | Tested |
+| Browser storage: only the theme and sidebar keys (5) | `security-review.spec.ts` | Tested |
+| Session: idle two hours, lifetime twelve hours, lockout, rate-limit message, password asked again (5) | `session-hardening.spec.ts`, `account.spec.ts`, `account-two-factor.spec.ts`, `two-factor.spec.ts` | Tested |
+| No source maps; the gallery and the `/api` rewrite only when switched on (13) | `security-review.spec.ts`, `lib/env.test.ts` | Tested |
+| Dependency scan (13) | CI job "Dependency audit and secret scan" (`pnpm audit --audit-level=high`) | In CI |
+| Admin host behind Cloudflare Access or firewall rules; no admin URL in any sitemap (2, 3) | — | Blocked (P8-AD-06, owner question) |

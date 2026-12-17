@@ -4,7 +4,13 @@ How the admin panel **uses** permissions. The permission list itself, the role b
 are owned by the backend: [../backend/auth-and-permissions.md](../backend/auth-and-permissions.md). If this
 file and the backend file ever disagree, the backend file wins and this file must be fixed.
 
-> **Status:** target design. Built in [Phase 1](./plans/phase-1-foundation.md) and extended by each phase.
+> **Status:** built and tested (checked against the code 2026-12-17). The 31 permission keys and eight
+> built-in roles are the ones in `packages/validation/src/permissions/permissions.ts` (`PERMISSIONS`,
+> `SYSTEM_ROLES`), which the seed writes to the database. Every route, sidebar item, read, write and gated
+> control below is checked for every built-in role and a custom single-permission role by
+> `apps/admin/tests/role-matrix.spec.ts` (P8-AD-01), from the table in `apps/admin/tests/support/panel-routes.ts`.
+> One known gap against [decision 0025](../decisions/0025-phase-4-seo-and-content-rules.md) point 3 is named
+> under `seo.manage` in section 3.
 
 ## 1. The one rule
 
@@ -45,11 +51,11 @@ permission again on the server.
 | `submissions.view` | Submissions, Developers | `/submissions`, `/submissions/[submissionId]` (P6-AD-02, P6-AD-03), `/developers…` (P6-AD-11) | Read submissions, scan results, notes, history and emails sent; read developers and their internal notes |
 | `submissions.review` | — | `/submissions/[submissionId]/preview` (P6-AD-03) | Add notes, Request changes, Approve, Reject (P6-AD-04); download a clean file; open the private preview; Convert to draft game with `games.create` (P6-AD-05); edit a developer's internal notes (P6-AD-11) |
 | `pages.manage` | Pages | `/pages…` | Create, edit, publish, schedule, restore a revision, delete |
-| `blog.manage` | Blog | `/blog/…` | Posts, blog categories, blog tags, authors |
+| `blog.manage` | Blog posts, Blog categories, Blog tags, Blog authors | `/blog/…` | Posts, blog categories, blog tags, authors |
 | `faqs.manage` | FAQs | `/faqs` | FAQ groups and questions; game and category FAQ editors |
 | `navigation.manage` | Navigation | `/navigation` | Header, sidebar and footer menus |
 | `homepage.manage` | Homepage | `/homepage` | Sections: order, visibility, content |
-| `seo.manage` | SEO settings, Robots and sitemap, Metadata report, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links`; the editors of collections (built, P4-AD-02), pages and posts open read only except their SEO card (decision 0025 point 3) | SEO fields on games (the SEO tab), categories, tags, collections, pages and posts, with the index switch; Rebuild sitemap |
+| `seo.manage` | SEO settings, Robots and sitemap, Missing metadata, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links`; the editors of collections (P4-AD-02) and pages (P4-AD-09) open read only except their SEO card (decision 0025 point 3). **Not the blog post editor:** `/blog/posts/[postId]` and its API read need `blog.manage` only, so an SEO Manager cannot open a post, and a post in the Missing metadata report links to a page they get `/no-access` on (decision 0025 point 3 says posts open too; a gap in the code, not fixed) | SEO fields on games (the SEO tab), categories, tags, collections and pages, with the index switch; **Check the sitemap again** (there is no rebuild: the sitemap is built from live data, P4-AD-05) |
 | `redirects.manage` | Redirects | `/seo/redirects` | Add, edit, delete redirects |
 | `ads.view` | Advertising: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports | `/ads`, `/ads/providers`, `/ads/placements`, `/ads/units`, `/ads/campaigns`, `/ads/reports` | Read-only (built, P5-AD-01 to 05 and 10) |
 | `ads.manage` | Advertising: Ad rules, ads.txt, Consent | `/ads/providers/[providerId]`, `/ads/settings`, `/ads/ads-txt`, `/ads/consent` | Edit providers, placements, units, campaigns, ad rules and test mode, `ads.txt`, consent; **turn all ads off** and back on; save a game's Advertising tab (also allowed by `games.edit`) |
@@ -109,7 +115,8 @@ Notes:
 The built-in roles and their default bundles are defined in the backend doc. This table only shows which
 sidebar groups a role normally ends up seeing, to help when testing screens. Every built-in role has
 `games.view`, so every role sees **Catalogue** with at least Games; Media is an item of Catalogue, not a
-group of its own (`apps/admin/lib/navigation.ts`). Groups of later phases appear when their screens are built.
+group of its own (`apps/admin/lib/navigation.ts`). Every group is built; the table was checked against
+`SYSTEM_ROLES` and `NAVIGATION` on 2026-12-17, and the role matrix asserts each role's sidebar.
 
 | Role | Sidebar groups normally visible |
 |---|---|
@@ -150,7 +157,7 @@ And always behind them: **the API** returns `401` or `403` for every call, whate
 | Not signed in, opens any panel URL | Sent to `/login`. After signing in, sent back to the page they wanted. |
 | Signed in, opens a URL they have no permission for | The `/no-access` screen: "You do not have access to this page. Ask a Super Admin if you need it." With a link to the dashboard. The sidebar stays, so they are not lost. |
 | Signed in, lacks a permission for one action on a screen they can open | The button is not shown. Fields they cannot edit are read-only. |
-| The API answers `403` anyway (permissions changed since page load) | Toast: "You are no longer allowed to do this." The session is reloaded so the UI catches up. |
+| The API answers `403` anyway (permissions changed since page load) | The API's own message, "You do not have permission to do this.", shows where the action reports its errors (the form's error banner, the dialog, or an error toast with the request id); a screen that cannot load shows its error state. The panel does not reload the session by itself: the new permissions apply on the next page load (section 2). Planned earlier as a "You are no longer allowed to do this." toast with a session reload; not built. |
 | An item exists but is not visible to them | The normal "not found" screen. The UI does not reveal that it exists. |
 
 ## 7. Session expiry and re-login
@@ -172,10 +179,10 @@ And always behind them: **the API** returns `401` or `403` for every call, whate
 - Three actions ask for the admin's own password again, even inside a valid session: changing their own
   password (the **Current password** field), turning their own two-factor off and replacing their recovery
   codes (a password field in the confirm dialog). A wrong password changes nothing and counts toward the
-  lockout. Other sensitive actions ask for a reason or a typed word instead, not the password: resetting
-  another admin's two-factor (`admin-users.manage`), the game's **Disable** and **Turn all ads off** (P8-AD-01
-  checked this list against the API, 2026-12-17; tested in `session-hardening.spec.ts`,
-  `account-two-factor.spec.ts`).
+  lockout. Other sensitive actions do not ask for the password: the game's **Disable** asks for a reason,
+  **Turn all ads off** for the typed word `ADS OFF` and a reason, and resetting another admin's two-factor
+  (`admin-users.manage`) for a confirm only (P8-AD-01 checked this list against the API, 2026-12-17; tested
+  in `session-hardening.spec.ts`, `account-two-factor.spec.ts`).
 
 ## 8. Two-factor flows
 

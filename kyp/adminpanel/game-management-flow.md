@@ -7,8 +7,12 @@ What happens on the server during processing is described in
 [../backend/game-pipeline.md](../backend/game-pipeline.md). This file describes only what the admin sees and
 does. Status values come from [../glossary.md](../glossary.md).
 
-> **Status:** built in [Phase 2](./plans/phase-2-game-management.md) (P2-AD-10 to P2-AD-26). The tables are
-> the design; each **Built** note says where the code differs from them.
+> **Status:** built and tested in [Phase 2](./plans/phase-2-game-management.md) (P2-AD-10 to P2-AD-26;
+> checked against the code 2026-12-17). The tables are the design; each **Built** note says where the code
+> differs from them. Tested by the panel's own specs (`create-game.spec.ts`, `game-build-upload.spec.ts`,
+> `game-build-status.spec.ts`, `game-build-history.spec.ts`, `game-build-preview.spec.ts`,
+> `game-publication.spec.ts`, `game-bin.spec.ts`) and the admin-driven scenarios 2 to 7, 9 to 15, 21 and 22
+> ([testing.md](./testing.md) section 3).
 
 ## The journey at a glance
 
@@ -77,7 +81,8 @@ Failure cases:
   file. Choose a .zip file, or choose the game's folder."), an empty file, a ZIP over `maxArchiveBytes`
   (with the limit), two files dropped at once, and for a folder: empty, too many files, a file over 64 MB
   (with "upload the game as a ZIP file instead"), a file over `maxSingleFileBytes`, or a total over
-  `maxExtractedBytes`. The limit's setting is not linked yet: the `uploads` settings screen does not exist.
+  `maxExtractedBytes`. The limits are changed on **Settings → Game uploads** (`/system/settings/uploads`,
+  P7-AD-07), but this message does not link there yet (not built).
 - While sending: the name, a progress bar, "40% · 4 MB of 10 MB · 2 MB/s · about 3 seconds left" (the
   speed over the last five seconds), **Pause** and **Cancel**. No `UPLOADING` badge: the build exists only
   once the upload completes.
@@ -289,7 +294,7 @@ chooses them with the media picker.
 | Screenshots | Landscape or portrait as the game plays, 1,280 × 720 either way; up to 20, in order | The game page, in this order |
 | Preview | An animated GIF, 4:3, 400 × 300 (video once it is designed) | Plays when a visitor points at the game's card |
 
-The social sharing image is the seventh role. The SEO tab (Phase 4) sets it; the Media tab keeps it as it
+The social sharing image is the seventh role. The SEO tab (built, P4-AD-02) sets it; the Media tab keeps it as it
 is. One save sends every image at once (`PUT …/media`), with the game's `updatedAt`: images are part of the
 game's version, so a save made from an older version opens the stale-update dialog, as on the Basic tab.
 
@@ -337,7 +342,8 @@ and description.
 missing line says "Missing" and links "Fix on the Media tab" (the tab of `requirementTab`), a met one says
 "Done". For an external game the build line reads "A game address that passed the check" and links to Game
 configuration. The recommended hints are how to play, controls and a screenshot, each with an "Add on the …
-tab" link; the meta title and description join them with the SEO tab (Phase 4). Publish and Schedule are
+tab" link; the meta title and description join them with the SEO tab (P4-AD-02), for an admin who may read
+the game's SEO fields. Publish and Schedule are
 disabled with the reason under them ("Complete every required line of the checklist first.") while the
 check is loading, failed or not ready.
 
