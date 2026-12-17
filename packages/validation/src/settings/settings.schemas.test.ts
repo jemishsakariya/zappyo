@@ -4,6 +4,7 @@ import { DEFAULT_RUNTIME_CONFIG } from '../games/runtime-config.schemas.js';
 import {
   AnalyticsSettingsSchema,
   BrandingSettingsSchema,
+  defaultRuntimeConfigOf,
   FEATURE_FLAGS,
   FeaturesSettingsSchema,
   PLAYER_DEFAULTS,
@@ -337,6 +338,31 @@ describe('Phase 7 settings groups (decision 0030 sections 4 and 7)', () => {
   it('games: a save from a screen that does not know the player defaults stores the defaults', () => {
     const { playerDefaults: _unknown, ...phase2Values } = SETTINGS_DEFAULTS.games;
     expect(GamesSettingsSchema.parse(phase2Values).playerDefaults).toEqual(PLAYER_DEFAULTS);
+  });
+
+  it('games: a game without its own runtime configuration takes the player defaults (P7-BE-10)', () => {
+    expect(defaultRuntimeConfigOf(PLAYER_DEFAULTS)).toEqual({
+      ...DEFAULT_RUNTIME_CONFIG,
+      updatedAt: null,
+    });
+    const changed = defaultRuntimeConfigOf({
+      aspectRatio: '4:3',
+      orientation: 'LANDSCAPE',
+      isFullscreenAllowed: false,
+      loadingTimeoutSeconds: 120,
+    });
+    expect(changed).toMatchObject({
+      aspectRatio: '4:3',
+      orientation: 'LANDSCAPE',
+      isFullscreenAllowed: false,
+      loadingTimeoutSeconds: 120,
+      // Never site-wide: these stay the column defaults.
+      iframePermissions: [],
+      sandboxFlags: [],
+      networkAllowlist: [],
+      isCrossOriginIsolated: false,
+      updatedAt: null,
+    });
   });
 
   it('public settings: the analytics switch, the Google Analytics id and the three flags', () => {

@@ -15,6 +15,7 @@ import {
   type PaginationMeta,
   type PublicGame,
   type PublicGameSummary,
+  type RuntimeConfig,
 } from '@zappyo/validation';
 import { z } from 'zod';
 
@@ -46,6 +47,8 @@ export interface PublicGamesDependencies {
   cache: Pick<Cache, 'getOrLoad'>;
   /** The fewest votes a shown rating needs (settings group `player`, decision BE-0022). */
   readRatingMinimum: () => Promise<number>;
+  /** How a game without its own runtime configuration plays (settings group `games`, P7-BE-10). */
+  readRuntimeDefaults: () => Promise<RuntimeConfig>;
   /** Gives the game page its `seo` block (P4-BE-02). */
   seo: Pick<SeoResolver, 'forItem'>;
   /** Gives the game page its FAQ groups (P4-BE-10). */
@@ -86,6 +89,7 @@ export function createPublicGamesService({
   repository,
   cache,
   readRatingMinimum,
+  readRuntimeDefaults,
   seo,
   faqs,
 }: PublicGamesDependencies): PublicGamesService {
@@ -101,7 +105,15 @@ export function createPublicGamesService({
   async function requireGame(slug: string): Promise<{ row: PublicGameRow; game: PublicGame }> {
     const row = await repository.findPublishedBySlug(database, slug);
     const game =
-      row === null ? null : toPublicGame(row, publicUrls, clock.now(), await readRatingMinimum());
+      row === null
+        ? null
+        : toPublicGame(
+            row,
+            publicUrls,
+            clock.now(),
+            await readRatingMinimum(),
+            await readRuntimeDefaults(),
+          );
     if (row === null || game === null) {
       throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
     }
@@ -154,7 +166,7 @@ export function createPublicGamesService({
 
     async getPlay(slug) {
       const row = await repository.findPublishedBySlug(database, slug);
-      const play = row === null ? null : toGamePlay(row);
+      const play = row === null ? null : toGamePlay(row, await readRuntimeDefaults());
       if (play === null) {
         throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
       }

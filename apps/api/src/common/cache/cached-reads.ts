@@ -24,6 +24,8 @@ export const CACHED_READS = {
   publicSettings: { name: 'settings:public', group: 'settings:public', ttlSeconds: 10 * 60 },
   /** The `player` settings group, read on every game list for the rating minimum (decision BE-0022). */
   playerSettings: { name: 'settings:player', group: 'settings', ttlSeconds: 10 * 60 },
+  /** The `games` settings group, read on every game page for the player defaults (P7-BE-10). */
+  gamesSettings: { name: 'settings:games', group: 'settings', ttlSeconds: 10 * 60 },
   /** The `seo` settings group, read for every page's SEO values (P4-BE-02). */
   seoSettings: { name: 'settings:seo', group: 'seo', ttlSeconds: 10 * 60 },
   /** `GET /v1/seo/settings`: verification codes and the fixed pages' SEO values. */

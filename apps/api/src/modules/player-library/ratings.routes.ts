@@ -48,7 +48,7 @@ export function registerRatingsRoutes(
   }
 
   app.get('/v1/games/:slug/rating', {
-    config: { player: 'optional' },
+    config: { player: 'optional', feature: 'ratings' },
     schema: {
       summary: "The game's rating and this voter's own vote",
       tags: ['games'],
@@ -61,7 +61,7 @@ export function registerRatingsRoutes(
   });
 
   app.put('/v1/games/:slug/rating', {
-    config: { player: 'optional', rateLimit: 'rating' },
+    config: { player: 'optional', rateLimit: 'rating', feature: 'ratings' },
     schema: {
       summary: 'Like (1) or dislike (-1) the game, or change the vote',
       tags: ['games'],
@@ -85,7 +85,7 @@ export function registerRatingsRoutes(
   });
 
   app.delete('/v1/games/:slug/rating', {
-    config: { player: 'optional', rateLimit: 'rating' },
+    config: { player: 'optional', rateLimit: 'rating', feature: 'ratings' },
     schema: {
       summary: 'Take back the vote (taking back none changes nothing)',
       tags: ['games'],

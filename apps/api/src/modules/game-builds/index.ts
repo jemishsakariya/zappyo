@@ -5,6 +5,7 @@
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { Storage } from '@zappyo/storage';
+import type { RuntimeConfig } from '@zappyo/validation';
 import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
@@ -45,6 +46,8 @@ export interface GameBuildsModuleDependencies {
   internalSecret: string;
   /** The build retention settings (settings group `games`). */
   readRetention: () => Promise<BuildRetention>;
+  /** The runtime configuration of a game without its own: the player defaults (settings group `games`). */
+  readRuntimeDefaults: () => Promise<RuntimeConfig>;
   gameDomain: string;
   sites: { webOrigin: string; adminOrigin: string };
 }
@@ -85,6 +88,7 @@ export function gameBuildsModule(
       logger,
       gameDomain: dependencies.gameDomain,
       sites: dependencies.sites,
+      readRuntimeDefaults: dependencies.readRuntimeDefaults,
     }),
   });
   return { previewTokens };

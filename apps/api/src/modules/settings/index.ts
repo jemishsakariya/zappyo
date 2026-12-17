@@ -13,6 +13,7 @@ import type { SecretBox } from '../../common/crypto/index.js';
 import type { EmailOutbox } from '../../common/email/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
+import { createFeatureFlags, registerFeatureFlags, type FeatureFlags } from './features.js';
 import { registerMaintenanceMode } from './settings.maintenance-mode.js';
 import { registerSettingsAdminRoutes } from './settings.admin-routes.js';
 import { settingsGroupDefinitions } from './settings.groups.js';
@@ -21,6 +22,7 @@ import { registerPublicSettingsRoutes } from './settings.routes.js';
 import { createSettingsService, type SettingsService } from './settings.service.js';
 import { createTestEmailSender } from './settings.test-email.js';
 
+export { featureFlagOf, type FeatureFlags } from './features.js';
 export { settingsGroupDefinitions, type SettingsGroupDefinitions } from './settings.groups.js';
 export { createSettingsRepository } from './settings.repository.js';
 export {
@@ -42,10 +44,15 @@ export interface SettingsModuleDependencies {
   adminOrigin: string;
 }
 
+/** The settings engine, and the feature flags read from it. */
+export interface SettingsModule extends SettingsService {
+  flags: FeatureFlags;
+}
+
 export function settingsModule(
   app: ZappyoApp,
   dependencies: SettingsModuleDependencies,
-): SettingsService {
+): SettingsModule {
   const { emailOutbox, adminOrigin, ...serviceDependencies } = dependencies;
   const service = createSettingsService({
     ...serviceDependencies,
@@ -53,10 +60,12 @@ export function settingsModule(
     groups: settingsGroupDefinitions(),
   });
   registerMaintenanceMode(app, { readSettings: () => service.publicSettings() });
+  const flags = createFeatureFlags({ readSettings: () => service.publicSettings() });
+  registerFeatureFlags(app, { flags });
   registerPublicSettingsRoutes(app, { service });
   registerSettingsAdminRoutes(app, {
     service,
     testEmail: createTestEmailSender({ settings: service, outbox: emailOutbox, adminOrigin }),
   });
-  return service;
+  return { ...service, flags };
 }
