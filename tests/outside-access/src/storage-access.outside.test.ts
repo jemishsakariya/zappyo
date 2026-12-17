@@ -87,8 +87,11 @@ describe('quarantine', () => {
       body: 'not really signed',
     });
 
-    // Garage refuses the made-up signature; the proxy's own refusal would be a 404.
-    expect(answer.status).toBe(403);
+    // Garage refuses the made-up signature with its own S3 error (400 or 403 by what it finds wrong
+    // first); the proxy's own refusal would be an HTML 404 page.
+    expect([400, 403]).toContain(answer.status);
+    expect(answer.body).toContain('<Error>');
+    expect(answer.body).toContain('<Code>');
   });
 
   it('cannot be reached through the assets or game hosts', async () => {

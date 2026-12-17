@@ -39,11 +39,11 @@ const isCi = process.env.CI === 'true';
 /** Servers started elsewhere (the release stack): no `webServer` here. */
 const externalServers = process.env.E2E_EXTERNAL_SERVERS === 'true';
 /**
- * In CI the whole run stops after 25 minutes by default (the pull-request job allows 40), so a stuck test
+ * In CI the whole run stops after 32 minutes by default (the pull-request job allows 50), so a stuck test
  * still ends in a report that names it, instead of the job being cancelled with no output. The nightly
  * release-stack job, which runs longer, sets its own limit.
  */
-const globalTimeoutMinutes = Number(process.env.E2E_GLOBAL_TIMEOUT_MINUTES ?? '25');
+const globalTimeoutMinutes = Number(process.env.E2E_GLOBAL_TIMEOUT_MINUTES ?? '32');
 /** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 const chromiumLaunch =

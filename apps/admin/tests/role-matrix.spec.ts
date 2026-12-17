@@ -410,6 +410,9 @@ test('every permission that changes something has a state-changing call in the m
 test('a signed-out browser is sent to sign-in from every panel route, and the API answers 401', async ({
   page,
 }) => {
+  // Every panel route, API read and write in one test: about 300 requests, past the default 30 seconds
+  // on a busy CI runner.
+  test.slow();
   const someId = UNKNOWN_ID;
   for (const row of PANEL_ROUTES) {
     const route = withSeeded(row.route.replace(':me', someId).replace(':role', someId));

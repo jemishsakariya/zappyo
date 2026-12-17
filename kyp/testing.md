@@ -332,7 +332,7 @@ The checks job also scans the website's built client bundle (`pnpm web:bundle-sc
 checks every link in kyp (`pnpm kyp:check-links`, decision 0031): a relative link must lead to a file or
 folder, and a `#section` to a heading of the Markdown file it names.
 The browser jobs stream Playwright's progress into the log, and in CI the end-to-end scenarios stop after
-25 minutes (`globalTimeout`, below the job's 40), so a stuck test still ends in a report that names it.
+32 minutes (`globalTimeout`, below the job's 50; the run takes 20 to 25), so a stuck test still ends in a report that names it.
 Blocking a merge on a red check needs a branch rule on `main`, which only the owner can turn on
 ([plans/phase-1-foundation.md](./plans/phase-1-foundation.md), Blocked items).
 

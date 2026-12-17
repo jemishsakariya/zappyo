@@ -85,8 +85,9 @@ jobs:
   e2e:
     name: Browser tests (${{ matrix.name }})
     runs-on: ubuntu-latest
-    # Above the scenarios' own 25-minute limit (tests/e2e/playwright.config.ts), so their report is kept.
-    timeout-minutes: 40
+    # Above the scenarios' own 32-minute limit (tests/e2e/playwright.config.ts), so their report is kept.
+    # The run takes 20 to 25 minutes (December 2026); a slow retry must not cut it short.
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
