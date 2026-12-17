@@ -143,6 +143,8 @@ engine works.**
 | `evil-php-inside.zip`, `evil-exe-renamed.zip` | `REJECTED` — `UNSAFE_FILE_TYPE` |
 | `evil-eicar.zip` (the harmless standard antivirus test file) | `REJECTED` — `MALWARE_DETECTED` |
 | `evil-nested-zip-only.zip` | `REJECTED` — `UNSAFE_FILE_TYPE` |
+| `evil-deep-nesting.zip` (a file 400 folders deep), `evil-huge-file-name.zip` (a 60,000-byte name) | `REJECTED` — `UNSAFE_PATH` (P8-BE-02) |
+| `polyglot-image-zip.zip`, `polyglot-html-zip.zip` (a PNG image or a web page with a readable ZIP behind it) | `FAILED` — `INVALID_ARCHIVE`: data in front of the archive (P8-BE-02) |
 | `broken-truncated.zip`, `not-a-zip.zip`, `encrypted.zip` | `FAILED` — `INVALID_ARCHIVE` |
 | `raw-unity-project.zip` (Assets/, ProjectSettings/) | `FAILED` — `UNSUPPORTED_BUILD` with a helpful message |
 

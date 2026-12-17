@@ -4,7 +4,12 @@
  */
 import type { BuildErrorCode, BuildProcessingStage } from '@zappyo/validation';
 
-import { eicarTestFile, fakeWindowsExecutable, minimalGameFiles } from './content.js';
+import {
+  eicarTestFile,
+  fakeWindowsExecutable,
+  minimalGameFiles,
+  solidColourPng,
+} from './content.js';
 import { exampleGameFiles } from './examples.js';
 import { gameHeaderSamples } from './header-samples.js';
 import { npmSampleFiles } from './samples.js';
@@ -32,6 +37,8 @@ export interface FixtureDefinition {
   kind: 'zip' | 'folder';
   /** The archive's entries, or the folder's files. */
   entries: () => ZipEntry[];
+  /** Bytes in front of the archive, counted in its offsets: the file is also an image or a page. */
+  prefix?: () => Buffer;
   /** Changes the finished archive's bytes, for fixtures that are broken on purpose. */
   transform?: (archive: Buffer) => Buffer;
 }
@@ -43,6 +50,15 @@ const BOMB_SIZE = 10 * 1024 * 1024;
 /** The lying entry says 1 KB but holds 4 MB. */
 const LYING_DECLARED_SIZE = 1024;
 const LYING_REAL_SIZE = 4 * 1024 * 1024;
+/** Twenty times the 20-level depth limit, while the whole path stays under the 1,024-byte limit. */
+const DEEP_NESTING_LEVELS = 400;
+/** Near the 65,535 bytes a ZIP name can hold, far over the 255-byte name limit. */
+const HUGE_NAME_BYTES = 60_000;
+
+/** A web page with a script, which a browser shows if the file is opened as HTML. */
+const POLYGLOT_PAGE = `<!doctype html><html><body><script>document.title = 'also a page';</script>
+<!-- the ZIP archive follows; browsers show its bytes as text -->
+`;
 
 const READY: ExpectedOutcome = { status: 'READY', entryPoint: 'index.html' };
 
@@ -269,6 +285,37 @@ export const FIXTURES = {
     expected: rejected('UNSAFE_FILE_TYPE', 'ARCHIVE_CHECK'),
     kind: 'zip',
     entries: () => [{ path: 'game.zip', data: createZip(minimalGameFiles()), method: 'store' }],
+  },
+
+  'evil-deep-nesting.zip': {
+    description: `A file ${String(DEEP_NESTING_LEVELS)} folders deep (\`n/n/…/deep.js\`), twenty times the depth limit.`,
+    expected: rejected('UNSAFE_PATH', 'ARCHIVE_CHECK'),
+    kind: 'zip',
+    entries: () =>
+      minimalGameWith({ path: `${'n/'.repeat(DEEP_NESTING_LEVELS)}deep.js`, data: '' }),
+  },
+  'evil-huge-file-name.zip': {
+    description: `A file whose name is ${String(HUGE_NAME_BYTES)} bytes long, far over the 255-byte name limit.`,
+    expected: rejected('UNSAFE_PATH', 'ARCHIVE_CHECK'),
+    kind: 'zip',
+    entries: () =>
+      minimalGameWith({ path: `js/${'a'.repeat(HUGE_NAME_BYTES - 6)}.js`, data: '// long\n' }),
+  },
+  'polyglot-image-zip.zip': {
+    description:
+      'A valid PNG image with the minimal game as a ZIP behind it: an image to an image viewer, an archive to ZIP tools.',
+    expected: failed('INVALID_ARCHIVE', 'ARCHIVE_CHECK'),
+    kind: 'zip',
+    entries: () => minimalGameFiles(),
+    prefix: () => solidColourPng(4, 4, [255, 0, 0, 255]),
+  },
+  'polyglot-html-zip.zip': {
+    description:
+      'A web page with a script, with the minimal game as a ZIP behind it: a page to a browser, an archive to ZIP tools.',
+    expected: failed('INVALID_ARCHIVE', 'ARCHIVE_CHECK'),
+    kind: 'zip',
+    entries: () => minimalGameFiles(),
+    prefix: () => Buffer.from(POLYGLOT_PAGE, 'utf8'),
   },
 
   // Broken archives and unsupported builds

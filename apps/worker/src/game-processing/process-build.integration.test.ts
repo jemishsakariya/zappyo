@@ -4,7 +4,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -77,6 +77,8 @@ afterAll(async () => {
 
 interface RunOptions {
   attempt?: number;
+  /** The worker's temp folder for this run; the file's shared one when left out. */
+  tempDir?: string;
   signal?: AbortSignal;
   clamav?: ClamavClient;
   storage?: Storage;
@@ -94,7 +96,7 @@ function contextOf(options: RunOptions): JobContext {
     email: captureEmails().transport,
     storage: options.storage ?? storage,
     clamav: options.clamav ?? clamav,
-    tempDir,
+    tempDir: options.tempDir ?? tempDir,
     internalApi: unusedInternalApi(),
     website: null,
     now: () => new Date(),
@@ -1102,3 +1104,115 @@ function stagesInLog(log: unknown): string[] {
       : [],
   );
 }
+
+/** Every path under `folder`, relative to it, sorted. */
+async function treeOf(folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { recursive: true });
+  return entries.sort();
+}
+
+/** The bytes of every file under `folder`; a folder that does not exist (yet, or any more) holds 0. */
+async function bytesUnder(folder: string): Promise<number> {
+  let total = 0;
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isFile()) {
+      total += await lstat(join(entry.parentPath, entry.name)).then(
+        (info) => info.size,
+        () => 0,
+      );
+    }
+  }
+  return total;
+}
+
+describe('hostile fixtures against the pipeline (P8-BE-02)', { timeout: 120_000 }, () => {
+  const hostileFixtures = FIXTURE_NAMES.filter(
+    (name) => FIXTURES[name].kind === 'zip' && FIXTURES[name].expected.status !== 'READY',
+  );
+
+  it.each(hostileFixtures)(
+    '%s never reaches READY and writes nothing outside its temp folder',
+    async (name) => {
+      // The worker's temp folder sits two levels down, so a path that climbs out of it would still land
+      // inside the sandbox, where the test can see it.
+      const sandbox = await mkdtemp(join(tmpdir(), 'zappyo-hostile-'));
+      const workerTemp = join(sandbox, 'outer', 'worker-temp');
+      await mkdir(workerTemp, { recursive: true });
+      const build = await zipBuild(name);
+
+      await run(build.buildId, { tempDir: workerTemp });
+
+      const row = await buildRow(build.buildId);
+      expect(row.status).not.toBe('READY');
+      expect(row.status).toBe(FIXTURES[name].expected.status);
+      // The job's own folder is gone, and nothing else appeared: not beside it, not above it.
+      expect(await treeOf(sandbox)).toEqual([
+        'outer',
+        join('outer', 'worker-temp'),
+        join('outer', 'worker-temp', 'builds'),
+      ]);
+      expect(existsSync('/tmp/zappyo-evil.txt')).toBe(false);
+      expect(await keysUnder('games', build.storagePrefix)).toEqual([]);
+      await rm(sandbox, { recursive: true, force: true });
+    },
+  );
+
+  /** What one run used at most: memory above the start, and bytes in the worker's temp folder. */
+  async function measure(name: FixtureName): Promise<{
+    buildId: string;
+    peakMemoryGrowth: number;
+    peakTempBytes: number;
+    archiveBytes: number;
+  }> {
+    const workerTemp = await mkdtemp(join(tmpdir(), 'zappyo-measured-'));
+    const build = await zipBuild(name);
+    const startMemory = process.memoryUsage().rss;
+    let peakMemoryGrowth = 0;
+    let peakTempBytes = 0;
+    let sampling = true;
+    const sampler = (async () => {
+      while (sampling) {
+        peakMemoryGrowth = Math.max(peakMemoryGrowth, process.memoryUsage().rss - startMemory);
+        peakTempBytes = Math.max(peakTempBytes, await bytesUnder(workerTemp));
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      }
+    })();
+
+    await run(build.buildId, { tempDir: workerTemp });
+
+    sampling = false;
+    await sampler;
+    await rm(workerTemp, { recursive: true, force: true });
+    return {
+      buildId: build.buildId,
+      peakMemoryGrowth,
+      peakTempBytes,
+      archiveBytes: fixtureBytes(name).length,
+    };
+  }
+
+  it.for<[FixtureName, number]>([
+    // Refused from its directory: never inflated at all.
+    ['evil-zip-bomb.zip', 10 * 1024 * 1024],
+    // Its directory looks safe, so extraction starts and stops at the declared 1 KB.
+    ['evil-lying-sizes.zip', 4 * 1024 * 1024],
+  ])(
+    '%s stays within a small memory and temp-disk budget while it is refused',
+    async ([name, inflatedBytes], { annotate }) => {
+      const used = await measure(name);
+      await annotate(
+        `peak memory growth ${String(Math.round(used.peakMemoryGrowth / 1024))} KiB, peak temp ${String(used.peakTempBytes)} bytes, archive ${String(used.archiveBytes)} bytes`,
+      );
+
+      const row = await buildRow(used.buildId);
+      expect(row.errorCode).toBe('ZIP_BOMB_SUSPECTED');
+      // The temp folder held the downloaded archive and at most a few small files: never the inflated data.
+      expect(used.peakTempBytes).toBeLessThan(used.archiveBytes + 64 * 1024);
+      expect(used.peakTempBytes).toBeLessThan(inflatedBytes / 16);
+      // Extraction streams, so memory stays flat as well (the numbers measured are in the test's annotation
+      // and kyp/backend/game-pipeline.md section 6).
+      expect(used.peakMemoryGrowth).toBeLessThan(64 * 1024 * 1024);
+    },
+  );
+});

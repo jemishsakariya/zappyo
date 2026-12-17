@@ -106,6 +106,22 @@ questions and team choices for the phase are in
     real pipeline, and the worker's tests use them (`process-build.integration.test.ts`, the stage tests in
     `apps/worker/src/game-processing/`). Deep nesting, huge file names and polyglot files do not exist yet.
     **Do** no longer lists mixed-case duplicates as new.
+  - **Built so far (2026-12-17), locally:** four new fixtures in `tests/fixtures/src/catalogue.ts`:
+    `evil-deep-nesting.zip` (a file 400 folders deep), `evil-huge-file-name.zip` (a 60,000-byte name),
+    `polyglot-image-zip.zip` and `polyglot-html-zip.zip` (a valid PNG or a web page with a readable ZIP of
+    the minimal game behind it; `createZip` takes a `prefix`). The two polyglots were read by yauzl and would
+    have been processed, so `checkArchive` now refuses a file that does not start with its first entry
+    (`INVALID_ARCHIVE`, kyp/backend/game-pipeline.md section 6). `process-build.integration.test.ts` runs
+    every hostile ZIP fixture with the worker's temp folder inside a sandbox folder: none ends `READY`,
+    nothing appears outside the job's folder, which is gone afterwards; during `evil-zip-bomb.zip` and
+    `evil-lying-sizes.zip` it samples memory and temp-folder size (measured: 11,268 and 6,224 bytes on disk
+    at most, the archive itself plus at most 1 KB; memory +0 and +768 KiB; asserted: archive + 64 KiB, and
+    under 64 MiB).
+  - **Tests so far (passed, 2026-12-17):** `tests/fixtures` `vitest run` (73, the new self-checks
+    included); worker `zip-safety` and `stages` unit tests (127, the new fixtures' reasons and the
+    200-character message cut); worker integration `src/game-processing` and `src/email` (176, among them
+    every ZIP fixture as the catalogue expects, the 21 hostile containment tests and the two budget tests).
+    Not ticked: **Do** asks for the run on the staging stack (Blocked items).
 
 - [ ] **P8-BE-03 — Access tests from the outside**
   - **Do:** From outside the private network, try to reach: a draft build, a quarantined file, `/internal/*`,
@@ -361,6 +377,7 @@ questions and team choices for the phase are in
 |---|---|---|
 | P8-BE-03, P8-BE-08, P8-BE-10, P8-BE-11 | A staging environment (P8-PL-03 and P8-PL-04), which needs the owner's hosting choice and domains | 2026-12-04 |
 | P8-BE-12 | The monitoring tools chosen and set up in P8-PL-08 | 2026-12-04 |
+| P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
 
 ## Change log
 
@@ -370,3 +387,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-BE-01's generic permission and public-field tests are written here (today the checks are per module); P8-BE-02 no longer lists mixed-case duplicates as new (the fixture exists); P8-BE-03 also tries `/api/internal/…` and `/api/health/…`; P8-BE-04 writes the missing re-encryption script and rotates the shared secrets, as there are no separate session or preview secrets (keys derived from `ENCRYPTION_KEY`); P8-BE-05 also trims the Prisma CLI out of the images. No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
 | 2026-12-17 | P8-BE-01 done: the route list, the route-to-document comparison and the generic schema checks; `upload-sign` applied to admin part signing; admin-auth rows name their buckets; five error codes documented. |
+| 2026-12-17 | P8-BE-02 built locally, not ticked: deep nesting, huge name and two polyglot fixtures; archives with data in front of the first entry refused; containment and memory and disk budget tests on every hostile fixture. Waits for staging (Blocked items). |
