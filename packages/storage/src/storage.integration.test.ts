@@ -194,6 +194,22 @@ describe('multipart uploads', () => {
     await storage.abortMultipartUpload('quarantine', key, uploadId);
   });
 
+  it('a signed part URL is refused once it has expired', async () => {
+    const key = keyOf('expired.zip');
+    const uploadId = await storage.startMultipartUpload('quarantine', key, {
+      contentType: 'application/zip',
+    });
+    const url = await storage.signUploadPart('quarantine', key, uploadId, 1, 1);
+    // The signature's time is in whole seconds, so two full seconds are surely past its one second.
+    await new Promise((resolve) => setTimeout(resolve, 2_100));
+    // Garage answers 400 "Date is too old", S3 itself 403 "Request has expired": refused either way.
+    const refused = await fetch(url, { method: 'PUT', body: Buffer.from('x') });
+    expect([400, 403]).toContain(refused.status);
+    expect(await refused.text()).toMatch(/too old|expired/i);
+    expect(await storage.listUploadedParts('quarantine', key, uploadId)).toEqual([]);
+    await storage.abortMultipartUpload('quarantine', key, uploadId);
+  });
+
   it('refuses a part number outside 1 to 10,000', async () => {
     await expect(storage.signUploadPart('quarantine', keyOf('x.zip'), 'id', 0)).rejects.toThrow(
       RangeError,

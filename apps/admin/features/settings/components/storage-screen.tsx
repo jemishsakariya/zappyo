@@ -86,7 +86,7 @@ function BiggestGames({ usage }: { usage: Measured }): JSX.Element {
     return <p className="text-body-sm text-mute">No game has stored builds yet.</p>;
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
+    <div className="relative overflow-x-auto rounded-lg border border-line">
       <table className="w-full text-body-sm">
         <caption className="sr-only">The games whose builds take the most space</caption>
         <thead className="bg-surf2 text-start text-meta text-mute">
@@ -137,7 +137,7 @@ function InactiveBuilds({ usage }: { usage: Measured }): JSX.Element {
         <strong>{formatFileSize(bytes)}</strong>.
         {builds.length < total ? ` The first ${String(builds.length)} are listed.` : ''}
       </p>
-      <div className="overflow-x-auto rounded-lg border border-line">
+      <div className="relative overflow-x-auto rounded-lg border border-line">
         <table className="w-full text-body-sm">
           <caption className="sr-only">Inactive builds the retention rule will clean</caption>
           <thead className="bg-surf2 text-meta text-mute">

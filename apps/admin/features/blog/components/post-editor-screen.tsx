@@ -150,6 +150,7 @@ export function EditBlogPostScreen({ postId }: { postId: string }): JSX.Element 
         subject="this post"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }

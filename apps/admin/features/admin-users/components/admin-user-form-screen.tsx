@@ -54,6 +54,7 @@ export function EditAdminUserScreen({ adminUserId }: { adminUserId: string }): J
         subject="this admin"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }

@@ -185,7 +185,7 @@ function TermsTable({
     return <p className="rounded-md bg-surf2 p-4 text-body-sm text-mute">{emptyText}</p>;
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
+    <div className="relative overflow-x-auto rounded-lg border border-line">
       <table className="w-full text-body-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

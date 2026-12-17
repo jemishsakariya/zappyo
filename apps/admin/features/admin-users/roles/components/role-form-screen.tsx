@@ -49,6 +49,7 @@ export function EditRoleScreen({ roleId }: { roleId: string }): JSX.Element {
         subject="this role"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }

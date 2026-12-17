@@ -133,9 +133,11 @@ names.
 
 Hard rules:
 
-- `dangerouslySetInnerHTML` is allowed only in the sanitised rich-text viewer (`rich-text-viewer.tsx`) and
-  the before-paint theme script (`theme-script.tsx`, a fixed string with no outside input). An ESLint rule
-  forbids it everywhere else.
+- `dangerouslySetInnerHTML` is allowed in three files of the admin panel only: the sanitised rich-text
+  viewer (`components/rich-text/rich-text-viewer.tsx`) and the two before-paint scripts,
+  `features/theme/components/theme-script.tsx` and `components/layout/sidebar-script.tsx` (fixed strings
+  with no outside input, carrying the request's nonce). An ESLint rule forbids it everywhere else
+  (`packages/config/eslint/react.js`, tested in `react.test.js`).
 - Rich text is sanitised on the server before it is stored **and** in the viewer before it is shown.
 - Never build HTML strings in feature code.
 

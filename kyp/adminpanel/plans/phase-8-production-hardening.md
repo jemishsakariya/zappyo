@@ -42,7 +42,7 @@ team choices for the phase are in
 
 ### Permissions
 
-- [ ] **P8-AD-01 — Permission audit per role**
+- [x] **P8-AD-01 — Permission audit per role**
   - **Do:** Complete the role matrix test so it covers **every** route in [../screens.md](../screens.md) and
     every gated button, for each built-in role and one custom single-permission role. For each forbidden
     route, also call its API endpoints directly with that role's session and expect `403`. Compare
@@ -60,8 +60,21 @@ team choices for the phase are in
     route exists in the app but not in the matrix (`apps/admin/lib/routes.ts` holds the panel's routes and
     can feed it). The API refuses to start if an admin route has no permission (`permission-guard.ts`),
     which helps the comparison. **Where** was `tests/e2e/admin/role-matrix/` and is corrected.
+  - **Built (2026-12-17):** the table moved to `apps/admin/tests/support/panel-routes.ts` (`PANEL_ROUTES`,
+    `API_READS`, `API_WRITES`), shared with the security and outage tests. It now covers every route of the app
+    (added `/no-access`, the gallery, `/system/settings` and `/games/:game`, which forward), one or more
+    state-changing calls per permission (an id that finds nothing or a body the API refuses, so nothing
+    changes), the gated controls of the games list, the Publication and Builds tabs, a submission and the
+    advertising screens, and a custom role with only `tags.manage` made through the API for the file and
+    deleted after it. `appRoutePatterns()` reads the `page.tsx` folders of `apps/admin/app`; a test fails when
+    a folder has no row or a row no folder, and another when a permission that changes something has no
+    call. [../roles-and-permissions.md](../roles-and-permissions.md) matched the backend's 31 keys and eight
+    roles; section 7 named two actions that do not ask for the password again (resetting another admin's
+    two-factor, the emergency switches) and is corrected.
+  - **Tests (passed, 2026-12-17):** `apps/admin/tests/role-matrix.spec.ts` (9 roles, the two table checks,
+    the signed-out pass: 12 tests) in Desktop Chromium, and in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
 
-- [ ] **P8-AD-02 — Session and two-factor hardening check**
+- [x] **P8-AD-02 — Session and two-factor hardening check**
   - **Do:** Verify in the production-like stack: idle timeout and maximum lifetime, sign-out everywhere after
     password change, two-factor optional per admin and enforced at sign-in once on (decision 0019), recovery codes single-use, rate-limit messages,
     re-authentication for sensitive actions (today: changing the password and turning two-factor off ask
@@ -81,6 +94,20 @@ team choices for the phase are in
     changing the password and turning two-factor off ask for the password again
     ([../../backend/auth-and-permissions.md](../../backend/auth-and-permissions.md)); **Do** now says so.
     **Where** was `tests/e2e/admin/auth/`.
+  - **Built (2026-12-17):** `apps/admin/tests/session-hardening.spec.ts`. The API has no switch to shorten
+    its times, so the test moves the session's own `last_seen_at` or `expires_at` back in PostgreSQL and drops
+    its 60-second Redis copy, as time passing would: just under two idle hours still works, over two hours
+    and past twelve hours end the session (sign-in with `next`, `401`). The panel's idle warning and Sign in
+    again run with Playwright's clock. A wrong current password changes nothing; five wrong passwords lock
+    the account with the same message as a wrong password. The rate-limit message is shown from the API's
+    exact `429`: filling the shared per-address counter would refuse the sign-ins of the tests beside it, and
+    the refusal itself is `rate-limiter.integration.test.ts` (testing.md section 8). The other behaviours had
+    tests: password change signs out the other sessions (`account.spec.ts`), two-factor asked at sign-in once
+    on (`account-two-factor.spec.ts`, `guards.spec.ts`), a recovery code works once (`two-factor.spec.ts`),
+    turning two-factor off asks for the password (`account-two-factor.spec.ts`). Not run on the production
+    stack: that is P8-AD-10 (P8-PL-11).
+  - **Tests (passed, 2026-12-17):** `session-hardening.spec.ts` (7 tests, three times in a row with
+    `--repeat-each 3`) and the files named above, in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
 
 ### Accessibility and devices
 
@@ -101,7 +128,7 @@ team choices for the phase are in
     Phase 2 and 5 screens this way). The manual passes have not been done. **Where** was
     `tests/e2e/admin/accessibility/`.
 
-- [ ] **P8-AD-04 — Browser and device check**
+- [ ] **P8-AD-04 — Browser and device check** (automated part built; real devices open)
   - **Do:** Run the main flows in Chromium, Firefox and WebKit at desktop, tablet and phone widths. Check on
     one real phone and one real tablet: login with two-factor, hide a game, review a submission, read the
     dashboard. Fix layout breaks.
@@ -113,10 +140,24 @@ team choices for the phase are in
     projects (Chromium, Firefox, WebKit); CI runs Chromium on every pull request and Firefox and WebKit on
     `main` only. There is no tablet or phone width, so this step adds those projects
     ([../testing.md](../testing.md) plans responsive runs for Phase 8). No real device has been used.
+  - **Built (2026-12-17), automated part:** four projects in `apps/admin/playwright.config.ts` run the main
+    flows: **Tablet Chromium** (Galaxy Tab S4 at 768 × 1024, the panel's tablet breakpoint), **Phone
+    Chromium** (Pixel 7), **Tablet WebKit** (iPad Mini) and **Phone WebKit** (iPhone 15): sign-in and
+    two-factor, the dashboard, a game's status changes (Hide and Disable among them), a submission review,
+    and the new `responsive.spec.ts` (no screen scrolls sideways); the tablet also runs `games.spec.ts`, which
+    is written for the table. `submissions.spec.ts` now finds the row or, on a phone, the card. Fixed: on a
+    phone, the analytics Devices and Traffic sources reports scrolled the whole page sideways, because the
+    cells' screen-reader text (absolutely placed) escaped the table's scroll box; every table scroll box is
+    now `relative`. The projects are not in the pull-request jobs; the nightly run is P8-PL-11. Firefox has no
+    phone emulation, so it runs at desktop width only. **Open:** the check on one real phone and one real
+    tablet (manual; Blocked items).
+  - **Tests (passed, 2026-12-17):** `--project "Tablet Chromium" --project "Phone Chromium"`: 56 passed;
+    `--project "Tablet WebKit" --project "Phone WebKit"`: 56 passed; `responsive.spec.ts` in Desktop
+    Chromium.
 
 ### Security
 
-- [ ] **P8-AD-05 — Security review of the admin panel**
+- [x] **P8-AD-05 — Security review of the admin panel** (automated checks; the production-stack run is P8-AD-10)
   - **Do:** Go through [../security.md](../security.md) line by line against the built app in the
     production-like stack:
     - headers on every response (final CSP with no unsafe allowance beyond the documented
@@ -152,6 +193,38 @@ team choices for the phase are in
     (`rich-text-viewer.tsx`, `theme-script.tsx`, `sidebar-script.tsx`), as the lint rule allows.
     [../security.md](../security.md) section 7 names only two of them: fix it in this step. **Where** was
     `tests/e2e/admin/security/`.
+  - **Built (2026-12-17):** one test per bullet that can be automated, run against the production build:
+    - headers: `security-headers.spec.ts` now checks every route of the role matrix, and that the only
+      `'unsafe-…'` source is `style-src-attr 'unsafe-inline'` (a preview route may frame only the game hosts);
+    - cookie: `security-review.spec.ts`, `HttpOnly`, `SameSite=Lax`, host-only, `Path=/`, a lifetime of at most
+      twelve hours, unreadable from the page (the `__Host-` name and `Secure` over HTTPS are the API's
+      integration test; the browser tests run on plain HTTP);
+    - CSRF: no token, a wrong token, a foreign, preview or `null` Origin and no Origin each get
+      `403 CSRF_FAILED`; the same call with both is accepted;
+    - no third-party request on any route (only the panel, the media host and the storage host);
+    - `dangerouslySetInnerHTML`: the lint rule and its test (`packages/config/eslint/react.test.js`) allow the
+      three files; [../security.md](../security.md) section 7 now names all three;
+    - untrusted text: an `<img onerror>` and markup in a contact message and a game report show as text and
+      run nothing (with `submissions.spec.ts` and `inboxes.spec.ts`);
+    - preview: no admin cookie to the game host (`game-build-preview.spec.ts`, `submissions.spec.ts`), the
+      token and the game's request to the admin API refused even with the admin cookie (scenario 5,
+      `tests/e2e/scenarios/05-admin-previews-the-game.spec.ts`), messages from other origins ignored
+      (`game-preview-frame.test.tsx`);
+    - secrets: the AdSense reporting token never in the provider, overview or dashboard answers (so never in
+      the query cache, which holds only answers), the audit entry or its drawer; the API's logs redact them
+      (`apps/api/src/common/logger/logger.test.ts`);
+    - upload: a signed part URL lives at most 15 minutes (the check line's "300 seconds" was a download
+      link's unit test), cannot write another key and cannot read; once expired storage refuses it
+      (`packages/storage/src/storage.integration.test.ts`, a one-second URL);
+    - browser storage: only the theme and sidebar keys, nothing in session storage or IndexedDB, no email or
+      CSRF token stored;
+    - source maps: no `sourceMappingURL` and every `.map` answers `404`; development helpers off:
+      `lib/env.test.ts` (the gallery and the `/api` rewrite only when switched on);
+    - dependency scan: the CI job "Dependency audit and secret scan" (`pnpm audit --audit-level=high`) fails
+      on a high or critical finding.
+    Not run on the production-like stack: P8-AD-10.
+  - **Tests (passed, 2026-12-17):** `security-review.spec.ts` (8 tests), `security-headers.spec.ts` (5),
+    `pnpm --filter @zappyo/storage test:integration` (14), in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
 
 - [ ] **P8-AD-06 — Admin host protection in production**
   - **Do:** With the platform step, apply the extra protection the owner chooses at P8-PL-01 for the admin
@@ -172,7 +245,7 @@ team choices for the phase are in
 
 ### Quality
 
-- [ ] **P8-AD-07 — Performance pass**
+- [ ] **P8-AD-07 — Performance pass** (budget built; large catalogue waits for P8-BE-06)
   - **Do:** Measure bundle size per route and the time to a usable screen for the games list, game editor and
     dashboard. Confirm TipTap and Recharts load only where used (uploads use our own small client, AD-0009). Test tables and pickers with a large
     seeded catalogue (thousands of games, hundreds of categories and tags). Fix slow queries with the backend.
@@ -188,8 +261,16 @@ team choices for the phase are in
     `components/charts/chart-card.tsx`, so the check has something to confirm. No bundle budget exists in
     CI, and no large seed: the demo catalogue is 40 games and 8 categories
     (`scripts/src/demo/demo-catalog.ts`); share the large seed with P8-BE-06.
+  - **Built (2026-12-17):** `apps/admin/tests/bundle-budget.spec.ts`, in the pull-request job: the gzipped
+    size of every `<script src>` each screen's HTML loads (the website's method), against a budget per
+    section about 5% above the size measured (sign-in 372 KiB, most screens 443 to 473, games 545, submissions
+    560); the budgets are in [../testing.md](../testing.md) section 8. A second test walks every screen and
+    reads the scripts it fetched: ProseMirror (TipTap) only on screens with a rich-text editor, Recharts only
+    on the analytics screens. **Open:** the time to a usable screen and the lists with thousands of games
+    wait for the large seed (P8-BE-06); the shared JavaScript (about 445 KiB) is recorded, not reduced.
+  - **Tests (passed, 2026-12-17):** `bundle-budget.spec.ts` (2 tests) in Desktop Chromium, and in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
 
-- [ ] **P8-AD-08 — Consistency sweep**
+- [ ] **P8-AD-08 — Consistency sweep** (outage and screenshot tests built; the screen-by-screen checklist open)
   - **Do:** Check every screen in [../screens.md](../screens.md) against [../ui-ux.md](../ui-ux.md) and
     [../conventions.md](../conventions.md): the four states exist; one primary action; confirm dialogs name
     the action; status badges use the shared component; messages are plain and free of internal words;
@@ -204,8 +285,20 @@ team choices for the phase are in
     (`apps/admin/components/feedback/load-error-state.tsx`, tested in `gallery.spec.ts`). No screenshot
     comparison exists in the admin panel's tests (only the website has baselines), so "screenshot comparison
     of the building blocks" is new work here.
+  - **Built (2026-12-17):** `apps/admin/tests/api-outage.spec.ts`: every API call answers `503`
+    (`page.route`) and each route shows its heading and the error state with the request id, or (seven forms
+    and notices that load nothing) its form; a proxy's HTML `502` still shows the `x-request-id`. Found and
+    fixed: eight item screens (an admin, a role, a collection, a page and its revisions, a post and its
+    revisions, a category) showed the error with no page heading; they now pass `titleLevel={1}`, as the game,
+    developer and submission screens did. `apps/admin/tests/gallery-screenshots.spec.ts` compares the
+    gallery's empty states, error state, badges, table, form, drag and drop, skeletons and an open confirm
+    dialog in both themes (16 images, drawn here for Desktop Chromium; how CI gets them is in
+    [../testing.md](../testing.md) section 8). **Open:** the screen-by-screen checklist against ui-ux.md and
+    conventions.md.
+  - **Tests (passed, 2026-12-17):** `api-outage.spec.ts` (21 tests), `gallery-screenshots.spec.ts` (4, twice
+    in a row), in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
 
-- [ ] **P8-AD-09 — Admin guide**
+- [ ] **P8-AD-09 — Admin guide** (written; the outside reader's walkthrough open)
   - **Do:** Write a short guide for non-technical admins in plain language with screenshots: signing in and
     two-factor, adding a game from a ZIP, previewing, publishing, updating and rolling back, hiding a game in
     an emergency, turning all ads off, reviewing a submission, editing a page, who to ask for access.
@@ -216,6 +309,14 @@ team choices for the phase are in
   - **Checked against the code (P7-PL-04, 2026-12-17):** `kyp/adminpanel/admin-guide.md` does not exist yet.
     The actions it describes are all built (emergency disable, all ads off, submission review, page editing,
     versions and rollback).
+  - **Built (2026-12-17):** [../admin-guide.md](../admin-guide.md), linked from [../README.md](../README.md):
+    signing in and two-factor, adding a game from a ZIP, previewing, publishing, updating and rolling back,
+    hiding a game in an emergency, turning all ads off, reviewing a submission, editing a page, who to ask.
+    Thirteen pictures (light theme, 1200 × 760, 860 KiB in all) in `kyp/adminpanel/guide-images/`, drawn
+    from the real panel by `apps/admin/tests/admin-guide.guide.ts` (`pnpm --filter @zappyo/admin
+    guide:images`, the "Admin guide" project, never part of a test run). **Open:** a person outside the team
+    follows it end to end (manual; Blocked items).
+  - **Tests (passed, 2026-12-17):** the picture script ran (1 passed); the manual walkthrough is not done.
 
 ### Final run
 
@@ -267,6 +368,9 @@ team choices for the phase are in
 | Step | Waiting for | Since |
 |---|---|---|
 | P8-AD-06, P8-AD-10 (real-domain parts) | Final domain names and hosting choice from the owner | 2026-12-04 |
+| P8-AD-04 (real devices) | A person with one real phone and one real tablet to run the four flows | 2026-12-17 |
+| P8-AD-07 (large catalogue) | The large seed script (P8-BE-06) | 2026-12-17 |
+| P8-AD-09 (walkthrough) | A person outside the team to follow the guide | 2026-12-17 |
 
 ## Change log
 
@@ -276,3 +380,4 @@ team choices for the phase are in
 | 2026-12-05 | Recorded decision 0016: the preview review also checks that a previewed game's request to the admin API is refused. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: every **Where** names the real test files in `apps/admin/tests/` (there are no `tests/e2e/admin/…` folders); P8-AD-02 says which actions ask for the password again; P8-AD-04 adds the missing tablet and phone projects; P8-AD-05 allows the documented `style-src-attr 'unsafe-inline'` and the three files the lint rule lets use `dangerouslySetInnerHTML`; P8-AD-06 leaves the admin host's protection to the owner (nothing was chosen in deployment.md). No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
+| 2026-12-17 | P8-AD-01, 02, 05 ticked; 04, 07, 08 and 09 partly built (see each step). Role matrix on every route, write and gated control with a custom role; session hardening; security review tests; tablet and phone projects with the table scroll-box fix; per-route JavaScript budgets; API-outage and screenshot tests with the error-heading fix on eight item screens; the admin guide. roles-and-permissions.md section 7 and security.md section 7 corrected; testing.md section 8 added. Three Blocked rows added. |

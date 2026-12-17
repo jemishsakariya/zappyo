@@ -7,32 +7,35 @@ import { expect, test } from '@playwright/test';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { watchForViolations } from './support/csp-watch';
+import { PANEL_ROUTES, SIGN_IN_ROUTES, withUnknownIds } from './support/panel-routes';
 
 /**
- * Screens checked, signed in: every Phase 1 panel page (the editors of one item share their list's layout), the
- * sign-in screens and an unknown URL (the 404 screen).
+ * Screens checked, signed in as a Super Admin: every panel route of the role matrix (P8-AD-05; an id in the
+ * route is one that finds nothing, which is enough for the headers and the policy), the sign-in screens and
+ * an unknown URL (the 404 screen).
  */
 const SCREENS = [
-  '/',
-  '/account',
-  '/account/two-factor',
-  '/no-access',
-  '/system/admin-users',
-  '/system/admin-users/new',
-  '/system/roles',
-  '/system/roles/new',
-  '/login',
-  '/login/two-factor',
-  '/forgot-password',
-  '/reset-password',
+  ...PANEL_ROUTES.map((row) => withUnknownIds(row.route)),
+  ...SIGN_IN_ROUTES,
   '/a-page-that-does-not-exist',
 ];
+
+/** Every `'unsafe-…'` source in a policy, with the directive it is in. */
+function unsafeSources(policy: string): string[] {
+  return policy.split(';').flatMap((directive) => {
+    const [name = '', ...sources] = directive.trim().split(/\s+/);
+    return sources
+      .filter((source) => source.startsWith("'unsafe-"))
+      .map((source) => `${name} ${source}`);
+  });
+}
 
 test.beforeEach(async ({ context }) => {
   await signInThroughApi(context, await createTestAdmin());
 });
 
 test('every screen carries the security headers, noindex and no-store', async ({ page }) => {
+  test.setTimeout(120_000);
   for (const path of SCREENS) {
     const response = await page.request.get(path, { maxRedirects: 0 });
     const headers = response.headers();
@@ -42,11 +45,19 @@ test('every screen carries the security headers, noindex and no-store', async ({
     expect(policy, path).toContain("default-src 'self'");
     expect(policy, path).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/]{22}=='(;|$)/);
     expect(policy, path).toContain("frame-ancestors 'none'");
-    expect(policy, path).toContain("frame-src 'none'");
+    // Only a preview screen may frame a game, and only from the game hosts (security.md section 8).
+    if (path.endsWith('/preview')) {
+      expect(policy, path).toMatch(/frame-src (https?:\/\/\*\.[^ ;']+ ?)+(;|$)/);
+    } else {
+      expect(policy, path).toContain("frame-src 'none'");
+    }
     expect(policy, path).toContain("object-src 'none'");
     expect(policy, path).toContain("base-uri 'none'");
     expect(policy, path).toContain("form-action 'self'");
     expect(policy, path).not.toContain('unsafe-eval');
+    // The only relaxation: inline style attributes (Radix positions its popovers with them). Scripts and
+    // style elements never run inline without the nonce.
+    expect(unsafeSources(policy), path).toEqual(["style-src-attr 'unsafe-inline'"]);
 
     expect(headers['x-robots-tag'], path).toBe('noindex, nofollow, noarchive');
     expect(headers['x-content-type-options'], path).toBe('nosniff');
@@ -82,6 +93,7 @@ test('every response gets a new nonce, and the inline scripts carry it', async (
 });
 
 test('the screens run with no policy violation, including the theme script', async ({ page }) => {
+  test.setTimeout(240_000);
   const violations = await watchForViolations(page);
   // A saved theme makes the theme script do real work under the policy.
   await page.addInitScript(() => {

@@ -1,7 +1,7 @@
 /**
  * Browser tests for the admin panel (kyp/adminpanel/testing.md). They run against a production build of the
  * admin panel, the real API and the worker. Every pull request runs Desktop Chromium; Firefox and WebKit run on the main
- * branch and before a release.
+ * branch and before a release; the tablet and phone projects run the main flows by hand and, from P8-PL-11, nightly.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -35,6 +35,29 @@ const chromiumLaunch =
   chromiumPath === undefined ? {} : { launchOptions: { executablePath: chromiumPath } };
 const desktop = { viewport: { width: 1440, height: 900 } };
 
+/**
+ * The main flows, also run at tablet and phone widths (P8-AD-04): sign-in with two-factor, the dashboard,
+ * a game's status changes (hiding it among them), a submission review, and every main screen without
+ * sideways scrolling. The games list's own tests (filters, bulk actions) are written for the table, so they
+ * run on the tablet, where the table stays, and not on the phone, where it turns into cards. The tablet and
+ * phone projects are not part of the pull-request jobs; they run by hand and, from P8-PL-11, every night.
+ */
+const PHONE_FLOWS = [
+  'scenario-1-admin-logs-in.spec.ts',
+  'sign-in.spec.ts',
+  'two-factor.spec.ts',
+  'dashboard.spec.ts',
+  'game-publication.spec.ts',
+  'submissions.spec.ts',
+  'responsive.spec.ts',
+];
+const TABLET_FLOWS = [...PHONE_FLOWS, 'games.spec.ts'];
+/**
+ * The panel's tablet layout starts at 768px (kyp/adminpanel/ui-ux.md section 14). The Galaxy Tab S4's
+ * own 712px is below it, so the Chromium tablet takes the iPad Mini's size, 768 by 1024.
+ */
+const tablet = { viewport: { width: 768, height: 1024 } };
+
 export default defineConfig({
   testDir: 'tests',
   testMatch: '**/*.spec.ts',
@@ -62,6 +85,32 @@ export default defineConfig({
     {
       name: 'Desktop WebKit',
       use: { ...devices['Desktop Safari'], ...desktop },
+    },
+    {
+      // Draws the pictures of kyp/adminpanel/admin-guide.md (`pnpm guide:images`); never a test run.
+      name: 'Admin guide',
+      testMatch: '**/*.guide.ts',
+      use: { ...devices['Desktop Chrome'], ...chromiumLaunch },
+    },
+    {
+      name: 'Tablet Chromium',
+      testMatch: TABLET_FLOWS,
+      use: { ...devices['Galaxy Tab S4'], ...tablet, ...chromiumLaunch },
+    },
+    {
+      name: 'Phone Chromium',
+      testMatch: PHONE_FLOWS,
+      use: { ...devices['Pixel 7'], ...chromiumLaunch },
+    },
+    {
+      name: 'Tablet WebKit',
+      testMatch: TABLET_FLOWS,
+      use: { ...devices['iPad Mini'] },
+    },
+    {
+      name: 'Phone WebKit',
+      testMatch: PHONE_FLOWS,
+      use: { ...devices['iPhone 15'] },
     },
   ],
   webServer: [
