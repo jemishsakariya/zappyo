@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | In progress (every step built and tested locally; waiting for the CI run) |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 2, 3 and 5 done (player events, pages, consent state). Backend Phase 7: analytics ingestion endpoint, popularity and trending calculations. |
 | **Last updated** | 2026-12-17 |
@@ -318,11 +318,11 @@ settles them.
 
 ## Definition of done
 
-- [ ] All steps ticked.
+- [x] All steps ticked (P7-FE-05 dropped).
 - [ ] All tests listed above pass in CI.
 - [ ] Lint and type-check pass.
-- [ ] No event contains personal data, a full referrer URL, a cookie value or a login id.
-- [ ] kyp docs updated (see below).
+- [x] No event contains personal data, a full referrer URL, a cookie value or a login id.
+- [x] kyp docs updated (see below).
 
 ## Docs to update when this plan is finished
 
@@ -350,3 +350,4 @@ settles them.
 | 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-FE-01 about the batch body and `entry`. The badge enum is in precedence order (`HOT`, `NEW`, `TOP`). |
 | 2026-12-17 | P7-FE-01 to P7-FE-04 and P7-FE-06 built and ticked ([FE-0031](../decisions/FE-0031-analytics-client-page-markers-and-public-ids.md)); the public game and category resources gained `id`; the player's `ready` carries its signal; `403 FEATURE_DISABLED` handled on votes and reports. P7-FE-07 checked (nothing to change) with a ranking-rules unit test; its seeded-order Playwright check waits for P7-BE-06. Plan change on P7-FE-03: timeout and unsupported unit-tested, leaving tested with the page's own `pagehide`. |
 | 2026-12-17 | P7-FE-07 ticked: the seeded-statistics browser test (`site-wide/rankings.spec.ts`) runs the worker's `compute-trending` through `run-job` (BE-0034) and checks the list pages, the homepage sections and the badges; it found the homepage category section's old order, fixed in the API. Every step of this plan is ticked; the plan stays In progress until CI runs the new test. |
+| 2026-12-17 | P7-PL-04: every step ticked (P7-FE-05 dropped); events carry no personal data. Status In progress until the phase passes CI. |

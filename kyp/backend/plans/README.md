@@ -18,7 +18,7 @@ plan template are in [../../plans/README.md](../../plans/README.md). Read that f
 | 4 | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | SEO settings, redirects, sitemap data, CMS pages, blog, FAQs, navigation, revisions, scheduled publishing | Done (2026-12-16) |
 | 5 | [phase-5-advertising.md](./phase-5-advertising.md) | Ad providers, placements, units, campaigns, public ad config, `ads.txt`, consent settings; reporting is blocked on provider approval | Blocked (P5-BE-11 waits for provider approval and reporting access; every other step is done) |
 | 6 | [phase-6-developer-submissions.md](./phase-6-developer-submissions.md) | Submissions, email verification, review workflow, developers, email jobs, contact form, game reports | Blocked (every step built and tested, CI green 2026-12-16; real email delivery waits for the owner's Gmail details) |
-| 7 | [phase-7-analytics-admin.md](./phase-7-analytics-admin.md) | Analytics ingestion and rollups, popularity and trending, reports, dashboard, audit-log views, full settings, feature flags | In progress |
+| 7 | [phase-7-analytics-admin.md](./phase-7-analytics-admin.md) | Analytics ingestion and rollups, popularity and trending, reports, dashboard, audit-log views, full settings, feature flags | In progress (built and tested locally; waiting for CI) |
 | 8 | [phase-8-production-hardening.md](./phase-8-production-hardening.md) | Security review, load test, query tuning, backups, monitoring hooks, runbooks | Not started |
 
 Update the status column here and in the plan file whenever a plan changes state.

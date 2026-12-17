@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | In progress (every step built and tested locally; waiting for the CI run) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 3 done (pages and player exist to measure). Best done after Phases 4–6 |
 | **Last updated** | 2026-12-17 |
@@ -239,7 +239,7 @@ vitals.
     `maintenance` and `features` groups were checked afterwards: as before. e2e typecheck, eslint and
     prettier clean.
 
-- [ ] **P7-PL-04 — Phase review and kyp update**
+- [x] **P7-PL-04 — Phase review and kyp update**
   - **Do:** Update the roadmap and "Current state". Confirm that every setting in spec section 21 is
     present in the settings screens, and that no public settings endpoint returns a secret. Review the
     Phase 8 plans.
@@ -256,6 +256,21 @@ vitals.
     availability, maintenance mode, email, SEO, advertising and consent are stored; homepage and social
     links have their own screens; storage retention is partly stored; analytics settings, default player
     behaviour, feature flags and public contact information are not (P7-BE-10).
+  - **Built (2026-12-17):** the roadmap, "Current state" in `kyp/README.md` and the area plan READMEs say
+    what was built. Spec section 21 against the settings screens: website name (General), logo and favicon
+    (Branding), social media accounts (Navigation), default theme (General), homepage (Homepage), default
+    SEO (SEO settings), email (Email), advertising (Ads settings), upload limits (Uploads), allowed game types,
+    submission availability and the rejected-submission retention (Submissions), registration (Players),
+    maintenance mode (Maintenance), storage retention (build retention on Games, raw analytics events on
+    Analytics; inbox items and expired tokens keep fixed periods, BE-0034), analytics (Analytics), consent
+    (Ads consent), default player behaviour (Player defaults) and feature flags (Feature flags). Contact
+    information is the contact form only: the owner chose no public contact details (decision 0030).
+    Every group is validated by its schema in `@zappyo/validation` and stored in `site_settings`. The
+    Phase 8 plans were checked against the code: each has a "Checked against the code (P7-PL-04)" section.
+  - **Tests (passed, 2026-12-17):** `apps/api/src/modules/settings/settings.public-secrets.integration.test.ts`
+    (3 passed): it lists every key of the raw `GET /v1/settings` answer at every depth and fails on a field
+    marked secret (`SETTINGS_SECRET_FIELDS`, `AD_PROVIDER_SECRET_FIELDS`), a secret-looking name or a storage
+    key; the top-level fields are listed in full. Checked that it fails when a pattern matches a real field.
 
 ## Testing summary
 
@@ -268,12 +283,12 @@ vitals.
 
 ## Exit criteria — Phase 7 is done when
 
-- [ ] All steps that are not blocked are ticked in this plan and the three area plans.
+- [x] All steps that are not blocked are ticked in this plan and the three area plans.
 - [x] The correctness check passes: reported numbers equal known input.
-- [ ] No analytics write happens synchronously inside a page request.
-- [ ] Popular and trending lists come from real, filtered activity with configurable windows.
-- [ ] Every setting in spec section 21 is editable, validated and stored; secrets never leave the server.
-- [ ] Revenue figures are shown only if they come from a provider; otherwise the screen says they are not available.
+- [x] No analytics write happens synchronously inside a page request.
+- [x] Popular and trending lists come from real, filtered activity with configurable windows.
+- [x] Every setting in spec section 21 is editable, validated and stored; secrets never leave the server.
+- [x] Revenue figures are shown only if they come from a provider; otherwise the screen says they are not available.
 
 ## Docs to update when this plan is finished
 
@@ -297,3 +312,4 @@ vitals.
 | 2026-12-17 | P7-PL-01: reviewed at phase start. Owner answers taken (core events, no web vitals, raw events 90 days, per-tab in-memory visitor id, no public contact information); team choices settled in decision 0030; retention written down. Status In progress. |
 | 2026-12-17 | P7-PL-02 done: the correctness check is a worker integration test driving the real API process (BE-0035); every report and the dashboard equal the known traffic, bots and out-of-range events are left out, a second rollup and final run change nothing. Decision 0030 section 6 now names the browser scenario as the user of both test switches. |
 | 2026-12-17 | P7-PL-03 done: `tests/e2e/analytics-and-settings/`: a real play reaching the game's Analytics tab and the dashboard after `run-job` flush and rollup; the trending order following scripted visits; an `analytics.view`-only admin limited to the reports; and, in "Site-wide Chromium", the site name, maintenance mode and the `ratings` flag changed on their screens reaching the website, and a publish, a role change and a settings change in the audit log with who and when. |
+| 2026-12-17 | P7-PL-04 done: spec section 21 checked against the settings screens, the public settings secret test added, the Phase 8 plans checked against the code, roadmap and current state updated. Every step is ticked; the status stays In progress until the whole phase passes CI (pushing waits for GitHub write access). |

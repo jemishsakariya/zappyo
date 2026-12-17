@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | In progress (every step built and tested locally; waiting for the CI run) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 6 done; platform step P7-PL-01 in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md) (plan review) |
 | **Last updated** | 2026-12-17 |
@@ -644,12 +644,12 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 
 ## Definition of done
 
-- [ ] All steps ticked.
+- [x] All steps ticked.
 - [ ] All tests listed above pass in CI.
 - [ ] Lint and type-check pass.
-- [ ] No analytics table or log contains a raw IP address.
-- [ ] Popular and Trending use stored scores; the Phase 3 temporary rule is removed.
-- [ ] kyp docs updated (list below).
+- [x] No analytics table or log contains a raw IP address.
+- [x] Popular and Trending use stored scores; the Phase 3 temporary rule is removed.
+- [x] kyp docs updated (list below).
 
 ## Docs to update when this plan is finished
 
@@ -680,3 +680,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-17 | P7-BE-06 fix: the homepage `CATEGORY` section follows the popularity score (it still used the Phase 3 manual order), found by the website's rankings browser test (P7-FE-07). |
 | 2026-12-17 | Merge note: two agents both took BE-0033; the dashboard record keeps BE-0033 and the retention record became [BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md). |
 | 2026-12-17 | P7-BE-10 gap closed: `GET` and `PUT /v1/admin/branding/settings` built (media ids, decision 0026's pattern) with `settings.branding.integration.test.ts`; api-design.md no longer says "contract only". |
+| 2026-12-17 | P7-PL-04: every step ticked; no analytics table holds a raw IP and the lists use stored scores. Status In progress until the phase passes CI. |

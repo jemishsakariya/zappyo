@@ -281,14 +281,29 @@ to build next. Code and `kyp` must always tell the same story.
 > **Blocked:** real email delivery (P6-BE-15, the real-mailbox checks of P6-FE-05 and the admin's
 > developer emails) waits for the owner's Gmail address and app password, given as environment variables.
 >
-> **Now: Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)), in
-> progress. P7-PL-01 is done: the owner's answers and the team choices are in
-> [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md). The Phase 7 contracts are
-> written in `@zappyo/validation` (events, reports, dashboard, audit, system, the new settings;
-> [BE-0030](./backend/decisions/BE-0030-phase-7-contract-details.md)). Every backend (P7-BE-01 to P7-BE-12),
-> website (P7-FE-01 to P7-FE-07; P7-FE-05 dropped) and admin panel (P7-AD-01 to P7-AD-11) step is ticked;
-> still open are the correctness check (P7-PL-02), the cross-app scenarios (P7-PL-03) and the phase review
-> (P7-PL-04).
+> **Now: Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
+> every step is built and tested locally; the status stays In progress until the whole phase passes CI.
+> Owner answers and team choices: [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md)
+> (core events, raw events kept 90 days, a per-tab visitor id, no web vitals, no public contact details).
+> Backend (P7-BE-01 to P7-BE-12): event ingest into a Redis buffer, bot filtering and a daily-salted visitor
+> hash (no raw IP), batch writes into a day-partitioned `analytics.analytics_events` table
+> ([BE-0032](./backend/decisions/BE-0032-analytics-raw-events-and-day-partitions.md)), daily rollups and
+> exactly-once play counts, popularity and trending scores with HOT and TOP badges, the report and dashboard
+> endpoints (a part that fails is listed, the rest still loads), the append-only audit log and its search,
+> the queue inspector, storage usage, the remaining settings groups (analytics, features, player defaults,
+> branding by media id), feature flags that switch routes off, and the retention jobs
+> ([BE-0034](./backend/decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)).
+> Website (P7-FE-01 to P7-FE-07; P7-FE-05 dropped): the analytics event client, page views and player
+> events, Google Analytics only with an id and consent, switched-off features hidden, and Popular, Trending
+> and the badges following the stored scores. Admin (P7-AD-01 to P7-AD-11): charts with a table view, the
+> real dashboard, the analytics reports and the game Analytics tab, the audit log viewer, every remaining
+> settings screen, feature flags, jobs, failed uploads and storage. Platform: the correctness check drives
+> known traffic through the real API and matches every report exactly (P7-PL-02,
+> [BE-0035](./backend/decisions/BE-0035-the-correctness-check-runs-the-real-api.md)); the cross-app scenarios in `tests/e2e/analytics-and-settings/`
+> (P7-PL-03); the public settings secret test and the Phase 8 plan review (P7-PL-04).
+> **Blocked:** the advertising revenue numbers wait for the ad providers' approval (Phase 5); the final
+> per-region consent rule waits for the legal review; the live Google Analytics check waits for an id, if the
+> owner wants one.
 
 ---
 
