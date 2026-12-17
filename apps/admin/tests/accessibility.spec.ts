@@ -1,7 +1,7 @@
 /**
  * P1-AD-21: axe on every Phase 1 screen, the Phase 3 screens (P3-AD-09), the Phase 4 content and SEO
  * screens (P4-AD-17) and the Phase 6 inboxes, developers, submissions queue and settings (P6-AD-02,
- * P6-AD-06 to P6-AD-11) and the Phase 7 settings and System screens (P7-AD-06 to P7-AD-10), in both themes (kyp/adminpanel/testing.md section 5), with its data loaded. The
+ * P6-AD-06 to P6-AD-11) and the Phase 7 analytics reports, settings and System screens (P7-AD-03 to P7-AD-10), in both themes (kyp/adminpanel/testing.md section 5), with its data loaded. The
  * feature specs also scan their own screens and dialogs; this file makes sure no screen is missed. A new
  * screen adds a row.
  */
@@ -81,8 +81,15 @@ const PANEL_SCREENS = [
   '/system/settings/submissions',
   '/system/settings/email',
   '/system/settings/contact',
-  // Phase 7 (P7-AD-06 to P7-AD-10): the screens whose API routes are built. Branding and the analytics
-  // reports wait for theirs (P7-AD-11).
+  // Phase 7 (P7-AD-03 to P7-AD-10). Branding waits for its API route (P7-AD-11); the game Analytics tab
+  // is scanned by analytics-reports.spec.ts with the numbers it seeds.
+  '/analytics',
+  '/analytics/games',
+  '/analytics/errors',
+  '/analytics/categories',
+  '/analytics/search',
+  '/analytics/devices',
+  '/analytics/traffic-sources',
   '/system/settings/general',
   '/system/settings/maintenance',
   '/system/settings/uploads',

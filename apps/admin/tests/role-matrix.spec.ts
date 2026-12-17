@@ -249,7 +249,7 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/ads/consent', allowed: ADS_MANAGERS },
   { route: '/ads/reports', allowed: ADS_VIEWERS },
   // Phase 7 (P7-AD-03 to P7-AD-10): the analytics reports, the new settings screens and the System
-  // screens. The reports draw their heading even while their API routes are not built.
+  // screens.
   { route: '/analytics', allowed: ANALYTICS_VIEWERS },
   { route: '/analytics/games', allowed: ANALYTICS_VIEWERS },
   { route: '/analytics/errors', allowed: ANALYTICS_VIEWERS },
@@ -348,8 +348,7 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/settings/submissions', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/email', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/contact', allowed: SETTINGS_MANAGERS },
-  // Phase 7: the new settings groups, the System reads and the audit log. The analytics report routes
-  // join with P7-AD-11.
+  // Phase 7: the new settings groups, the System reads, the audit log and the analytics reports.
   { route: '/api/v1/admin/settings/general', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/maintenance', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/uploads', allowed: SETTINGS_MANAGERS },
@@ -360,6 +359,34 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/system/failed-builds', allowed: GAME_VIEWERS },
   { route: '/api/v1/admin/system/storage-usage', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/audit-logs', allowed: AUDIT_VIEWERS },
+  {
+    route: '/api/v1/admin/analytics/overview?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
+  {
+    route: '/api/v1/admin/analytics/games?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
+  {
+    route: '/api/v1/admin/analytics/games/:game?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
+  {
+    route: '/api/v1/admin/analytics/categories?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
+  {
+    route: '/api/v1/admin/analytics/search-queries?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
+  {
+    route: '/api/v1/admin/analytics/devices?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
+  {
+    route: '/api/v1/admin/analytics/traffic-sources?from=2026-12-01&to=2026-12-16',
+    allowed: ANALYTICS_VIEWERS,
+  },
 ];
 
 /** A sidebar item that can carry a count badge: its name, then "3 (3 waiting)" when work waits. */
