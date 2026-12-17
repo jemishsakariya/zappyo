@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 3 done (pages and player exist to measure). Best done after Phases 4–6 |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -90,6 +90,13 @@ not build it again:
 6. **Public contact information.** Spec section 21 lists it; only the contact form's inquiry types are
    stored. Is an address or email to show on the site wanted?
 
+**Answered by the owner (2026-12-17), recorded in
+[decision 0030](../decisions/0030-phase-7-analytics-and-administration-rules.md):** 1 the core event list,
+no web vitals (P7-FE-05 dropped); 2 raw events 90 days; 3 left to the team (7 days, half-life 2, Popular
+30 days, 5 visitors minimum, all settings); 4 nothing stored on the device, a per-tab id in memory, no
+consent needed for counting; 5 flags for ratings, favorites and game reports; 6 no public contact
+information (the form only).
+
 ## Choices for the team at P7-PL-01
 
 Write each one into its step, or in a decision record where it is a real choice.
@@ -109,9 +116,18 @@ Write each one into its step, or in a decision record where it is a real choice.
   `forbid_update()` trigger, and whether **Clean inactive builds now** gets an admin route or is dropped.
 - `web-vitals` (not in the tech stack) or Next.js's `useReportWebVitals`.
 
+**Settled (P7-PL-01, 2026-12-17)** in decision 0030: `ANALYTICS_COUNT_AUTOMATED_BROWSERS` (website) and
+`ANALYTICS_TEST_TRAFFIC=allow` (API, refused in production); `search_performed` from the browser; a
+day-partitioned `analytics_events` made by raw SQL in a migration (details in a BE decision record);
+cache refresh through an API `/internal/*` route; `HOT` = top 12 by trending, `TOP` = top 12 by
+popularity, one badge per card (`HOT`, `NEW`, `TOP`); player defaults as `games` fields, no `storage`
+group, storage usage in a daily snapshot table; branding speaks media ids; recent activity needs
+`audit-logs.view`; `audit_logs` gets `forbid_update()`; "Clean inactive builds now" dropped; no web
+vitals.
+
 ## Steps
 
-- [ ] **P7-PL-01 — Review this phase's plans**
+- [x] **P7-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 7 plans against the code from Phases 1–6 and correct them. Confirm the
     `Proposed` decisions this phase depends on. Agree with the owner: which events are collected, how long
     raw events are kept, and the default trending window.
@@ -123,6 +139,10 @@ Write each one into its step, or in a decision record where it is a real choice.
     (the "Checked against the code" lines); this step still does the full review at phase start. No
     `Proposed` decision record is left to confirm. It answers the owner questions and settles the team
     choices listed above.
+  - **Built (2026-12-17):** owner answers taken; decision 0030 written; analytics.md sections 2, 4, 5, 6
+    and 8 corrected; the four Phase 7 plans corrected (P7-FE-05 dropped, P7-AD-09's "Clean inactive builds
+    now" dropped, retention written down).
+  - **Tests:** none (documentation step).
 
 - [ ] **P7-PL-02 — Analytics correctness check**
   - **Do:** Build a scripted "known traffic" run: a fixed number of page views, launch attempts, successful
@@ -219,3 +239,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; added "Checked against the code" (what exists), "Open questions for the owner (P7-PL-01)" and "Choices for the team at P7-PL-01", and a check line on every step. The maintenance page left the frontend's list (built in P4-FE-13); the admin settings work is now "the remaining settings screens". P7-PL-01 stays open. |
+| 2026-12-17 | P7-PL-01: reviewed at phase start. Owner answers taken (core events, no web vitals, raw events 90 days, per-tab in-memory visitor id, no public contact information); team choices settled in decision 0030; retention written down. Status In progress. |

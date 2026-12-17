@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 6 done. Backend Phase 7 (analytics aggregation and report endpoints, audit log endpoint, settings and feature flags, job and storage status endpoints). |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -85,6 +85,8 @@ P7-PL-01 settles them.
     ("Revenue reports appear here after the ad provider approves the site and reporting is connected.",
     `reports-screen.tsx`). Whether "recent activity" also needs `audit-logs.view` is a team choice for
     P7-PL-01.
+  - **Decided (P7-PL-01, 2026-12-17):** "Recent activity" shows only for admins with `audit-logs.view`. No web
+    vitals anywhere ([decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md)).
 
 ### Analytics
 
@@ -103,6 +105,7 @@ P7-PL-01 settles them.
     (`apps/admin/lib/navigation.ts`); add it with Analytics (`analytics.view`), which the Analytics Viewer
     role expects (roles-and-permissions.md section 4). The game picker and category picker exist
     (`components/pickers/game-picker.tsx`, `category-picker.tsx`).
+  - **Decided (P7-PL-01, 2026-12-17):** visitor numbers are labelled "estimated" (per-tab visitors per day).
 
 - [ ] **P7-AD-04 — Analytics sub-reports**
   - **Do:** Build `/analytics/games` (per-game table with launches, load success rate, load time, sessions,
@@ -141,6 +144,8 @@ P7-PL-01 settles them.
     is `AUDIT_ACTIONS` (139 actions, now in `apps/api/src/common/audit/audit-log.ts`; P7-BE-09 moves it to
     `@zappyo/validation`). `components/data-table/` exists. The sidebar's System group has no Audit log
     item yet.
+  - **Decided (P7-PL-01, 2026-12-17):** `audit_logs` is append-only (`forbid_update()`); the action filter reads
+    `AUDIT_ACTIONS` from `@zappyo/validation`.
 
 - [ ] **P7-AD-07 — Global settings**
   - **Do:** Build the remaining settings screens, one page per group beside the built ones, each in the
@@ -179,6 +184,9 @@ P7-PL-01 settles them.
     `maintenance.isEnabled` from the public `GET /v1/settings`, because only `settings.manage` may read the
     group itself. The upload widget reads `GET /v1/admin/upload-limits`, so the upload-limit test works as
     written; the site-name test changes the whole site, so it runs one at a time (P7-PL-03).
+  - **Decided (P7-PL-01, 2026-12-17):** new screens for the `analytics` group (fields in [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 4) and the
+    default player behaviour (fields of `games`); Branding speaks media ids, as the SEO settings do
+    (decision 0026). No public contact information setting.
 
 - [ ] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,
@@ -191,6 +199,7 @@ P7-PL-01 settles them.
     is open (P7-BE-11). Registration and submissions already have their switches on the Players and
     Submissions screens, so they are not flags here. A settings group keeps one `updatedAt` for all its
     values, so "who changed it last" per flag must come from the audit log's `settings.updated` entries.
+  - **Decided (P7-PL-01, 2026-12-17):** three flags, `ratings`, `favorites`, `gameReports`, on by default.
 
 - [ ] **P7-AD-09 — Jobs and failed uploads**
   - **Do:** Build `/system/jobs`: a card per queue (waiting, active, failed, completed counts), a jobs table
@@ -210,16 +219,18 @@ P7-PL-01 settles them.
 - [ ] **P7-AD-10 — Storage usage**
   - **Do:** Build `/system/storage`: total used, by bucket (quarantine, games, media), largest games,
     inactive builds that the retention rule will clean with the space they would free, temporary files.
-    Action **Clean inactive builds now** with typed confirmation.
+    (The **Clean inactive builds now** action was dropped at P7-PL-01: the nightly job does it.)
   - **Where:** `features/settings/` (storage), `app/(panel)/system/storage/`
   - **Depends on:** P7-AD-01; backend storage usage endpoints.
-  - **Done when:** numbers match the build history sizes; cleanup removes only inactive builds.
-  - **Tests:** component — active builds are never listed for cleanup; typed confirmation enforced.
+  - **Done when:** numbers match the build history sizes.
+  - **Tests:** component — active builds are never listed for cleanup.
   - **Checked against the code (P6-PL-05, 2026-12-16):** the retention rule is the Games settings
     (`keptInactiveBuilds`, `inactiveBuildMinAgeDays`) and the daily `purge-inactive-builds`; there is no
     admin route for **Clean inactive builds now** yet (P7-BE-08 adds one or the button goes, P7-PL-01).
     Build sizes are `game_builds.total_size_bytes`. Temporary files are each worker's own folder, so the
     figure covers the worker that measured it.
+  - **Decided (P7-PL-01, 2026-12-17):** no **Clean inactive builds now** button; numbers come from the latest daily
+    `measure-storage-usage` snapshot.
 
 ### End-to-end
 
@@ -278,3 +289,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-04 | Plan created. |
 | 2026-12-12 | P7-AD-07: the settings screen starts in Phase 2 with the Games group (admin P2-AD-26). |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on each step. P7-AD-07 now lists only the groups still to build (General, Branding, Maintenance, Game uploads, Analytics, and what P7-PL-01 settles) and drops the SMTP secrets (decision 0028 section 6); its "Send test email" Blocked row is gone (built in P6-AD-10). P7-AD-02 extends the built dashboard page; P7-AD-06 shows no IP (only a hash is stored); P7-AD-09 retries failed builds only; P7-AD-11 moves to `apps/admin/tests/` and leaves cross-app checks to P7-PL-03. |
+| 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. "Clean inactive builds now" dropped from P7-AD-10. Status In progress. |

@@ -20,7 +20,7 @@ The detailed frontend steps for each of the 8 phases.
 | 4 | SEO and CMS | [phase-4-seo-cms.md](./phase-4-seo-cms.md) | Metadata, sitemaps, structured data, CMS pages, blog, FAQ, dynamic navigation | Blocked (P4-FE-03's validator check, the owner's) |
 | 5 | Advertising and Monetization | [phase-5-advertising.md](./phase-5-advertising.md) | Ad slots, provider adapters, consent, in-game ads | Blocked (live ads wait for Google's approval and the owner's consent tool; every other step is done) |
 | 6 | Developer Submission System | [phase-6-developer-submissions.md](./phase-6-developer-submissions.md) | `/submit-game`, contact form, report dialog | Blocked (every step built and tested, CI green 2026-12-16; real email delivery waits for the owner's Gmail details) |
-| 7 | Analytics and Administration | [phase-7-analytics-admin.md](./phase-7-analytics-admin.md) | Analytics client, optional Google Analytics, real trending data | Not started |
+| 7 | Analytics and Administration | [phase-7-analytics-admin.md](./phase-7-analytics-admin.md) | Analytics client, optional Google Analytics, real trending data | In progress |
 | 8 | Production Hardening | [phase-8-production-hardening.md](./phase-8-production-hardening.md) | Performance, accessibility, cross-browser, monitoring | Not started |
 
 ## What the frontend needs from other areas

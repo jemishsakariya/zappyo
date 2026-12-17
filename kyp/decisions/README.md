@@ -70,6 +70,7 @@ Numbers go up by one and are never reused.
 | [0027](./0027-phase-5-advertising-rules.md) | Phase 5 rules: one provider key list, system placements, one site-wide public ad configuration, sizes as CSS variables, Cookie settings in the footer, H5 Games Ads inside the game frame | Accepted |
 | [0028](./0028-phase-6-submission-rules.md) | Phase 6 rules: the submission transition table, append-only history, settings groups and limits, quarantined files and previews under a submission prefix, conversion re-runs the pipeline, a shared email renderer, a shared upload client | Accepted |
 | [0029](./0029-cloudflare-turnstile-for-public-forms.md) | Cloudflare Turnstile on public forms, verified once by the API, failing closed, with a test mode that never calls Cloudflare | Accepted |
+| [0030](./0030-phase-7-analytics-and-administration-rules.md) | Phase 7 rules: the core event list, 90-day raw events, a per-tab in-memory visitor id, the `analytics` and `features` settings groups, HOT and TOP badges, a day-partitioned event table, a test-only way for automated browsers | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

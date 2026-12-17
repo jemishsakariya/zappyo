@@ -20,7 +20,7 @@ Update the status column whenever a plan changes state.
 | 4 | [SEO and CMS](./phase-4-seo-cms.md) | SEO settings and tabs, redirects, robots, reports, CMS pages with revisions, blog, FAQs, navigation | Done (2026-12-16) |
 | 5 | [Advertising and Monetization](./phase-5-advertising.md) | Providers, placements, units, campaigns, ads.txt, consent, test mode, emergency off, reports (blocked on provider approval) | Blocked (P5-AD-09 and P5-AD-10 wait for the owner's consent tool and the providers; every other step is done) |
 | 6 | [Developer Submission System](./phase-6-developer-submissions.md) | Submissions queue and review, convert to draft, contact and game-report inboxes | Blocked (every step built and tested, CI green 2026-12-16; real email delivery waits for the owner's Gmail details) |
-| 7 | [Analytics and Administration](./phase-7-analytics-admin.md) | Real dashboard, analytics reports, audit log, global settings, feature flags, jobs and storage | Not started |
+| 7 | [Analytics and Administration](./phase-7-analytics-admin.md) | Real dashboard, analytics reports, audit log, global settings, feature flags, jobs and storage | In progress |
 | 8 | [Production Hardening](./phase-8-production-hardening.md) | Permission audit, accessibility, browsers, security review, performance, admin guide | Not started |
 
 ## Before starting any admin step

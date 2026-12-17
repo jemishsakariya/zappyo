@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 6 done; platform step P7-PL-01 in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md) (plan review) |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -59,6 +59,9 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `20261216200000_add_submission_upload_role`. Prisma cannot declare a partitioned table, so write down
     (decision record) how `analytics_events` lives beside the Prisma schema without drift, as check
     constraints already are (database-design.md section 13, rule 9).
+  - **Decided (P7-PL-01, 2026-12-17):** `analytics_events` is partitioned by day, made by raw SQL in a
+    migration and kept out of the Prisma models; write the mechanism (partitions made ahead, how
+    `prisma migrate` stays clean) in a BE decision record ([decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 5).
 
 - [ ] **P7-BE-02 — Event contracts and ingestion endpoint**
   - **Do:** Zod schemas for every event in [../analytics.md](../analytics.md) section 2. `POST
@@ -84,6 +87,9 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `packages/game-sdk/src/messages.ts`), there is no `game_completed`; the player has an `unsupported`
     event the list lacks; and the frontend plan sends events the list does not name (tag opened, share,
     related game clicked, in-game ad outcome, web vitals). The final list is an owner question for P7-PL-01.
+  - **Decided (P7-PL-01, 2026-12-17):** the event list is [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 2: no `game_completed`, no web vitals,
+    no unsupported/tag/share/related events. `search_performed` comes from the browser; `rating_set` and
+    `game_report_submitted` from the API. The batch carries the per-tab id (optional: absent under DNT/GPC).
 
 - [ ] **P7-BE-03 — Enrichment, visitor hash and bot filter**
   - **Do:** Device class from the user agent; country from the CDN header when present; traffic source from
@@ -107,6 +113,10 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     frontend plan (P7-FE-01) keeps only a per-tab id in memory: settle what the browser stores and when
     (owner question). A headless-browser rule flags Playwright too, so the Phase 7 tests need a test-only
     way through (team choice, P7-PL-01).
+  - **Decided (P7-PL-01, 2026-12-17):** the browser keeps only a per-tab id in memory; visitor hash =
+    hash(tab id + daily salt) on the server. Counting needs no consent; `analytics.isCollecting` turns it
+    off. `ANALYTICS_TEST_TRAFFIC=allow` (API config, refused when `NODE_ENV=production`) lifts only the
+    headless/automation rule. The `analytics` group fields and defaults are in [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 4.
 
 - [ ] **P7-BE-04 — Buffer flush job**
   - **Do:** `flush-event-buffer` repeatable job: take a bounded batch from the Redis list, bulk insert, put
@@ -165,6 +175,10 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `homepage` (`apps/api/src/common/cache/cached-reads.ts`), which only the API's cache invalidator clears.
     As with other maintenance work (BE-0010), the job should ask the API through an `/internal/*` route to
     refresh `games` and `home`, so the website and the API's reads change together.
+  - **Decided (P7-PL-01, 2026-12-17):** trending over 7 days, half-life 2 days, Popular over 30 days, 5 visitors
+    minimum, weights as named constants. `HOT` = top `hotBadgeTopCount` (12) by trending, `TOP` = top
+    `topBadgeTopCount` (12) by popularity; one badge per card in the order `HOT`, `NEW`, `TOP`. The job
+    refreshes the API's cached reads and the website through an API `/internal/*` route.
 
 ### Reports and dashboard
 
@@ -214,6 +228,9 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     them. P7-AD-10's **Clean inactive builds now** has no route in api-design.md: add one here that runs the
     purge behind `/internal/purge-inactive-builds`, or drop the button (team choice). Whether "recent
     activity" (who did what) also needs `audit-logs.view` is a team choice too.
+  - **Decided (P7-PL-01, 2026-12-17):** "Clean inactive builds now" is dropped (the nightly job does it). Recent
+    activity on the dashboard is shown only with `audit-logs.view`. `measure-storage-usage` stores a daily
+    snapshot in a small table.
 
 ### Administration
 
@@ -233,6 +250,8 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     an action's reason is in `details` where it has one. The Phase 6 history tables refuse updates with the
     `forbid_update()` trigger (migration `20261216180000_add_developers_and_submissions`); `audit_logs` has
     none. Whether to add it is a team choice for P7-PL-01.
+  - **Decided (P7-PL-01, 2026-12-17):** `audit_logs` gets the `forbid_update()` trigger in a new migration (deletes
+    stay allowed); `AUDIT_ACTIONS` moves to `packages/validation`.
 
 - [ ] **P7-BE-10 — Complete the settings module**
   - **Do:** Make sure every item in spec section 21 is stored in a settings group (or the screen that already
@@ -268,6 +287,9 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     (`apps/worker/src/common/submissions-settings.ts`, `uploads-settings.ts`): make one shared reader
     before adding `analytics`. api-design.md's group list (`storage`, `features`, social links in
     `GET /v1/settings`) is out of date; fix it with this step.
+  - **Decided (P7-PL-01, 2026-12-17):** no public contact information (the owner: form only). Default player
+    behaviour becomes fields of the `games` group; no `storage` group (retention stays with the groups
+    that own it). New `analytics` group (P7-BE-03) and `features` group (P7-BE-11).
 
 - [ ] **P7-BE-11 — Feature flags**
   - **Do:** The `features` group as named boolean flags with defaults in code. A small `isFeatureEnabled()`
@@ -284,6 +306,9 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `submissions.isOpen` (public `submissionsOpen`, P6-BE-15). Do not add flags that repeat these. Which
     features get a flag (for example ratings, favorites, the blog) is an open question for P7-PL-01; the
     tests use one of the flags chosen there.
+  - **Decided (P7-PL-01, 2026-12-17):** `features` = `ratings`, `favorites`, `gameReports`, all `true` by default; a
+    switched-off feature's routes answer `403 FEATURE_DISABLED`; the three flags are public in
+    `GET /v1/settings`. The scenarios use `ratings`.
 
 - [ ] **P7-BE-12 — Retention jobs**
   - **Do:** `purge-old-analytics-events` (drop partitions past retention, never before that date's rollup is
@@ -309,6 +334,7 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     (BE-0010); it refuses a game with a build in progress or an open upload (`409`), which the job skips
     until the next run. The 04:00 slot is already `purge-submission-files` (`apps/worker/src/jobs.ts`). The
     raw-event retention period is an owner question.
+  - **Decided (P7-PL-01, 2026-12-17):** raw events are kept 90 days (`analytics.rawEventRetentionDays`).
 
 ## Testing summary
 
@@ -348,3 +374,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the legal review is decided and covers the consent rule per region. |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names what exists. Fixed P7-BE-06 (`sort=`, not `list=`; homepage sections, search, badges and the API's cached reads), P7-BE-10 (the 13 real groups; no `social`, `theme` or `storage` group), P7-BE-11 (registration and submissions already have switches) and P7-BE-08 (pending submissions come from `inbox-counts`); the `analytics` group moves to P7-BE-03, its first reader. Open questions go to P7-PL-01. |
+| 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. Status In progress. |

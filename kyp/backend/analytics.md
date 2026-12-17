@@ -5,7 +5,8 @@ are calculated. We use PostgreSQL with daily summary tables, not a separate anal
 ([BE-0006](./decisions/BE-0006-analytics-buffer-and-daily-summaries.md)).
 
 > **Status:** planned. Built in Phase 7. A small part (counting successful game loads for popularity) is
-> needed earlier; Phase 3 uses simple placeholders described in section 8.
+> needed earlier; Phase 3 uses simple placeholders described in section 8. The owner's answers and the team
+> choices for Phase 7 are in [decision 0030](../decisions/0030-phase-7-analytics-and-administration-rules.md).
 
 ## 1. Principles
 
@@ -31,12 +32,12 @@ Event names are snake_case and fixed in `packages/validation`. Unknown names are
 | `game_load_success` | The game reports ready (SDK) or the frame finished loading (no SDK) | Website | `gameId`, `buildId`, `loadMs`, `signal` (`SDK_READY` or `FRAME_LOAD`) |
 | `game_load_failure` | Timeout or error while loading | Website | `gameId`, `buildId`, `reason` |
 | `game_session_end` | The visitor leaves the game or the page | Website | `gameId`, `durationSeconds` |
-| `game_started` / `game_over` / `game_completed` | The game reports it through the SDK | Website (relayed from the SDK) | `gameId` |
+| `game_started` / `game_over` | The game reports it through the SDK | Website (relayed from the SDK) | `gameId` |
 | `favorite_added` / `favorite_removed` | Favorite toggled | Website | `gameId` |
 | `rating_set` | Like or dislike set | API (on the rating endpoint) | `gameId`, `value` |
-| `search_performed` | A search is run | API (on the search endpoint) | `query`, `resultCount` |
+| `search_performed` | A search results page is shown | Website (from the browser: the search page is rendered on the website's server, so the API cannot tell a person from a render) | `query`, `resultCount` |
 | `category_view` | A category page is shown | Website | `categoryId` |
-| `ad_slot_rendered` | A placement tried to show an ad | Website | `placementKey`, `filled` |
+| `ad_slot_rendered` | A placement tried to show an ad | Website (from `reportAdOutcome`) | `placementKey`, `filled` |
 | `game_report_submitted` | A problem report is sent | API | `gameId`, `reason` |
 
 Notes:
@@ -45,7 +46,8 @@ Notes:
   show the two signals separately.
 - Session length without the SDK is measured by the website (time between launch and leaving) and is labelled
   as an estimate.
-- `game_completed` exists only for SDK games.
+- There is no `game_completed`: the Game SDK has no such message. No web vitals are collected (decision 0030).
+- The admin and submission previews send no events.
 - `ad_slot_rendered` is our own count of slots, **not** an ad impression. Real impressions come only from the
   provider.
 
@@ -83,14 +85,14 @@ fails, the batch goes back to the list.
 | Topic | Rule |
 |---|---|
 | IP address | Used in memory for rate limiting and bot checks. **Never stored.** Where a trace is needed (audit, abuse) we store a salted hash. |
-| Visitor hash | A hash of a random first-party id and a salt that changes every day. It lets us count unique visitors per day but cannot follow a person across days. |
+| Visitor hash | The browser keeps a random **per-tab id in memory only** (no cookie, no local or session storage) and sends it with each batch. The API hashes it with a salt that changes every day. It lets us estimate unique visitors per day but cannot follow a person across days; two tabs count as two visitors, so reports say "estimated". |
 | Player accounts | Analytics events are **not** linked to a player account id. |
 | Country | Country code only, from the CDN header. No city, no coordinates. |
 | Search queries | Stored lower-cased and trimmed, capped in length. Queries that look like an email address or a long number are not stored. |
-| Consent | The `consent` and `analytics` settings decide what runs before consent. The default is to run only the strictly necessary first-party counting without the visitor id until consent is given where the law requires it. The exact rule per region needs legal review before launch. |
-| Do Not Track / Global Privacy Control | Respected: no visitor id is set. |
-| Retention | Raw events 90 days (setting). Daily summaries are kept. |
-| Google Analytics | Optional, loaded by the website only after consent. The backend only stores its measurement id as a setting. |
+| Consent | Nothing is stored on the device, so first-party counting needs no consent (decision 0030). `analytics.isCollecting` turns it off entirely. Only Google Analytics waits for consent. |
+| Do Not Track / Global Privacy Control | Respected: the browser sends no tab id. Events are still counted, not as visitors. |
+| Retention | Raw events 90 days (`analytics.rawEventRetentionDays`; old day partitions are dropped whole). Daily summaries are kept. |
+| Google Analytics | Optional, loaded by the website only after consent and only when `analytics.googleAnalyticsMeasurementId` is set. The backend only stores the id as a setting. |
 
 ## 5. Bot and abuse filtering
 
@@ -98,9 +100,9 @@ Basic and honest, not perfect.
 
 | Filter | Action |
 |---|---|
-| Known bot and crawler user agents; headless browser markers | Event stored with `is_suspected_bot = true`, left out of every summary |
+| Known bot and crawler user agents; headless browser markers | Event stored with `is_suspected_bot = true`, left out of every summary. Test servers only: `ANALYTICS_TEST_TRAFFIC=allow` lifts the headless rule (refused in production) |
 | Bot signal from the CDN, where our plan provides one | Same |
-| No visitor id and no plausible browser headers | Dropped |
+| No plausible browser headers | Dropped |
 | More than a set number of launches of the same game by one visitor per hour | Extra events ignored for popularity |
 | More than a set number of events per visitor per minute | Rate limited (`429`) |
 | Events older than 24 hours or dated in the future | Dropped |
@@ -116,7 +118,7 @@ re-inserts that date's rows. It can be rerun safely.
 
 | Table | One row per | Measures |
 |---|---|---|
-| `game_daily_statistics` | date × game × device × country × traffic source | page views, player loads, launch attempts, successful loads, failed loads, load time sum and count, sessions, session seconds, completions, favorites added, likes, dislikes, unique visitors |
+| `game_daily_statistics` | date × game × device × country × traffic source | page views, player loads, launch attempts, successful loads, failed loads, load time sum and count, sessions, session seconds, SDK game starts, SDK game overs, favorites added, likes, dislikes, unique visitors |
 | `site_daily_statistics` | date × device × country × traffic source | page views, unique visitors, searches, game launches, new player accounts |
 | `search_query_daily_statistics` | date × normalised query | searches, searches with zero results |
 
@@ -172,8 +174,13 @@ For each of the last W days (W = 7 by default), d = 0 for today:
   trending_score = sum over days of  day_points × 0.5 ^ (d / HALF_LIFE_DAYS)     (default half-life 2 days)
 ```
 
-- All numbers in the formulas (`P`, `W`, weights, half-life, minimum plays to qualify) are settings in the
-  `analytics` group. Changing them needs no deploy.
+- `P`, `W`, the half-life and the minimum visitors are settings in the `analytics` group (decision 0030);
+  changing them needs no deploy. The three weights are named constants in the job for now.
+- The `HOT` badge goes to the top `hotBadgeTopCount` games by trending score and `TOP` to the top
+  `topBadgeTopCount` by popularity score (both 12 by default). A card shows one badge: `HOT`, then `NEW`,
+  then `TOP`.
+- After `compute-trending` the worker asks the API (an `/internal/*` route) to clear its cached lists and
+  refresh the website; the worker never clears the API's caches itself.
 - A game needs a minimum number of unique visitors in the window to appear in Trending, so one visitor cannot
   put a new game on the homepage.
 - Only `PUBLISHED`, not disabled games are scored.

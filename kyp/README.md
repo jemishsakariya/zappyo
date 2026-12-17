@@ -281,8 +281,9 @@ to build next. Code and `kyp` must always tell the same story.
 > **Blocked:** real email delivery (P6-BE-15, the real-mailbox checks of P6-FE-05 and the admin's
 > developer emails) waits for the owner's Gmail address and app password, given as environment variables.
 >
-> **Next: Phase 7 — Analytics and Administration**, starting with P7-PL-01 and the owner's open questions in
-> its [overview plan](./plans/phase-7-analytics-admin.md).
+> **Now: Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)), in
+> progress. P7-PL-01 is done: the owner's answers and the team choices are in
+> [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md).
 
 ---
 

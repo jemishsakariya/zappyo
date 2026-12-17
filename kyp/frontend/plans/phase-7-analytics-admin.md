@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 2, 3 and 5 done (player events, pages, consent state). Backend Phase 7: analytics ingestion endpoint, popularity and trending calculations. |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -26,8 +26,8 @@ Most of this phase is backend and admin panel work. The frontend part is small b
 
 ## In scope / Out of scope
 
-- **In:** the analytics event client, page view tracking, player event wiring, feature events, web vitals
-  reporting, ad outcome events, the optional Google Analytics adapter, switching lists and badges to real
+- **In:** the analytics event client, page view tracking, player event wiring, feature events, ad outcome
+  events, the optional Google Analytics adapter, switching lists and badges to real
   calculated data.
 - **Out:** storing, aggregating and bot-filtering events (backend); dashboards and reports (admin panel);
   revenue reporting (backend, after provider approval). The maintenance page is not part of this phase: it
@@ -68,6 +68,11 @@ settles them.
     memory and stores nothing; what the browser stores, and from when (consent), is an owner question that
     also waits for the legal review. (2) Playwright drives an automated browser, so "nothing for automated
     browsers" also silences P7-FE-02 to P7-FE-06, P7-PL-02 and P7-PL-03; they need a test-only way through.
+  - **Decided (P7-PL-01, 2026-12-17):** nothing is stored on the device: a random per-tab id in memory only, sent
+    with each batch; no id under DNT/GPC (events still sent). No consent needed for counting; nothing is
+    sent when public settings say `analyticsCollecting` is false. Automated browsers send nothing unless
+    the website config sets `ANALYTICS_COUNT_AUTOMATED_BROWSERS=true` (Playwright website servers only).
+    See [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) sections 3 and 6.
 
 - [ ] **P7-FE-02 — Page views**
   - **Do:** Send `page_view` on first load and on every client navigation, with the page type (home, game,
@@ -114,6 +119,8 @@ settles them.
     types are `LIFECYCLE_TYPES` in `packages/game-sdk/src/messages.ts` (`game_ready`, `game_started`,
     `game_paused`, `game_resumed`, `game_over`); the "recorded only with `LIFECYCLE`" rule is written in a
     comment there but has no helper yet.
+  - **Decided (P7-PL-01, 2026-12-17):** there is no `game_completed`; `game_started` and `game_over` are relayed from
+    the SDK. Events are sent only from the public game page's player, never from previews.
 
 - [ ] **P7-FE-04 — Feature events**
   - **Do:** Record: search (query length and result count, plus the query text only if the backend doc
@@ -135,8 +142,12 @@ settles them.
     `search_performed`. Votes (`/v1/games/{slug}/rating`) and reports come from the browser, so the API can
     record those. Tag opened, share, related game clicked and in-game ad outcomes are not in analytics.md
     section 2: part of the owner question on which events are collected.
+  - **Decided (P7-PL-01, 2026-12-17):** `search_performed` is sent from the browser when the search page is shown;
+    `ad_slot_rendered` from `reportAdOutcome`, in one place. Ratings and reports are counted by the API
+    (`rating_set`, `game_report_submitted`); the browser does not send them. No tag/share/related events.
+    Turning a feature flag off (`ratings`, `favorites`, `gameReports`) hides its control.
 
-- [ ] **P7-FE-05 — Web vitals reporting**
+- [x] **P7-FE-05 — Web vitals reporting** — **dropped at P7-PL-01** (the owner chose no web vitals, [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md)). Nothing is built; kept here for the record.
   - **Do:** Measure LCP, INP and CLS with the `web-vitals` library on real visits and send them through
     the event client with the page type and device class.
   - **Where:** `apps/web/features/analytics/`.
@@ -170,6 +181,8 @@ settles them.
     `apps/web/lib/security-headers.ts` and `proxy.ts` like the ad hosts, not through `page-csp-sources.ts`,
     which adds sources per page. **Where:** `apps/web/features/analytics/providers/`,
     `apps/web/lib/security-headers.ts`, `apps/web/proxy.ts`.
+  - **Decided (P7-PL-01, 2026-12-17):** loads only after consent and only when the public
+    `googleAnalyticsMeasurementId` is set.
 
 ### Real data on the site
 
@@ -193,6 +206,8 @@ settles them.
     `apps/web/features`. So the order changes in the backend (P7-BE-06) and this step is mainly its tests:
     the seeded most-played order and the CI code-search check. Change the website only if the API's fields
     change.
+  - **Decided (P7-PL-01, 2026-12-17):** `HOT` = top 12 by trending, `TOP` = top 12 by popularity (settings); one
+    badge per card in the order `HOT`, `NEW`, `TOP`; the API gives the badge.
 
 ## Testing summary
 
@@ -233,3 +248,4 @@ settles them.
 | 2026-12-04 | Plan created. |
 | 2026-12-06 | Note added to P7-FE-03 by P2-FE-10: a hidden tab pauses the game and ends no session, so this step sends the session of a closed tab. |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names the hooks that exist (player events in `packages/game-adapters`, `reportAdOutcome`, `useConsent`, the `/api` rewrite) and what P7-FE-07 no longer needs to change. Noted that the maintenance page was built in Phase 4, that the device class comes from the API, that `web-vitals` is not in the tech stack, and the open points for P7-PL-01 (visitor id storage, automated browsers in tests, one sender per event). |
+| 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. P7-FE-05 (web vitals) dropped by the owner's answer. Status In progress. |
