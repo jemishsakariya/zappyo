@@ -5,7 +5,7 @@
  * control on the game page. The settings are written as an admin save writes them, so these tests run in
  * "Site-wide Chromium", and the stored groups are always put back.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import {
   refreshAds,
@@ -23,6 +23,7 @@ import {
   storeSettings,
   type AnalyticsSettingsSnapshot,
 } from '../support/analytics-state';
+import { expect, test } from '../support/csp-test';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';
 
 const MEASUREMENT_ID = 'G-TEST1234';

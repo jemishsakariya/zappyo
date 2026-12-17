@@ -3,11 +3,12 @@
  * drawer; the sidebar reaching the bottom of a long page; the skip link; axe and screenshots in both themes.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { type APIRequestContext, type Page } from '@playwright/test';
 
 import { dataOf, PublicNavigationSchema, type PublicNavigation } from '@zappyo/validation';
 
 import { readSiteName } from './support/backend-state';
+import { expect, test } from './support/csp-test';
 import { hideNotFoundGames, hideSidebarCategories } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;

@@ -3,10 +3,10 @@
  * 404 page links to popular games.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
 import { z } from 'zod';
 
 import { readSiteName } from './support/backend-state';
+import { expect, test } from './support/csp-test';
 
 const PopularGamesSchema = z.object({ data: z.array(z.object({ slug: z.string() })) });
 

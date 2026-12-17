@@ -80,6 +80,18 @@ function radio(label: string): HTMLInputElement {
   return element;
 }
 
+/**
+ * Opens the dialog with the named button and waits for it: its code loads on the first opening
+ * (P8-FE-02).
+ */
+async function openFrom(
+  user: ReturnType<typeof userEvent.setup>,
+  buttonName: string,
+): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: buttonName }));
+  return screen.findByRole('dialog', { name: 'Report a problem' });
+}
+
 afterEach(() => {
   vi.resetAllMocks();
 });
@@ -89,9 +101,7 @@ describe('ReportGameDialog', () => {
     const user = userEvent.setup();
     renderPage();
     expect(botCheck.mounted).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Report a problem' }));
-
-    const dialog = screen.getByRole('dialog', { name: 'Report a problem' });
+    const dialog = await openFrom(user, 'Report a problem');
     expect(
       within(dialog)
         .getAllByRole('radio')
@@ -109,7 +119,7 @@ describe('ReportGameDialog', () => {
   it('needs a reason before it sends', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+    await openFrom(user, 'Report a problem');
     await user.click(screen.getByRole('button', { name: 'Send report' }));
 
     expect(await screen.findByText('Choose what is wrong.')).toBeTruthy();
@@ -119,7 +129,7 @@ describe('ReportGameDialog', () => {
   it('opens from the player with "Game not loading" chosen', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Report from the player' }));
+    await openFrom(user, 'Report from the player');
     expect(radio('Game not loading').checked).toBe(true);
   });
 
@@ -127,8 +137,7 @@ describe('ReportGameDialog', () => {
     const user = userEvent.setup();
     renderPage();
     const opener = screen.getByRole('button', { name: 'Report from the player' });
-    await user.click(opener);
-    const dialog = screen.getByRole('dialog', { name: 'Report a problem' });
+    const dialog = await openFrom(user, 'Report from the player');
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     for (let step = 0; step < 14; step += 1) {
@@ -147,7 +156,7 @@ describe('ReportGameDialog', () => {
     const user = userEvent.setup();
     vi.mocked(sendGameReport).mockResolvedValue();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+    await openFrom(user, 'Report a problem');
     await user.click(radio('Broken controls'));
     await user.type(screen.getByLabelText('Details (optional)'), 'Space does <b>nothing</b>.');
     await user.type(screen.getByLabelText('Your email (optional)'), 'ada@example.test');
@@ -174,7 +183,7 @@ describe('ReportGameDialog', () => {
     const user = userEvent.setup();
     vi.mocked(sendGameReport).mockRejectedValueOnce(rateLimited(600)).mockResolvedValueOnce();
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Report from the player' }));
+    await openFrom(user, 'Report from the player');
     await user.type(screen.getByLabelText('Details (optional)'), 'Black screen.');
     await user.click(screen.getByRole('button', { name: 'Send report' }));
 
@@ -203,7 +212,7 @@ describe('ReportGameDialog', () => {
       }),
     );
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Report from the player' }));
+    await openFrom(user, 'Report from the player');
     await user.click(screen.getByRole('button', { name: 'Send report' }));
     expect((await screen.findByRole('alert')).textContent).toBe(GAME_NOT_REPORTABLE_MESSAGE);
   });
@@ -221,7 +230,7 @@ describe('ReportGameDialog', () => {
       }),
     );
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Report from the player' }));
+    await openFrom(user, 'Report from the player');
     await user.click(screen.getByRole('button', { name: 'Send report' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Reporting problems is switched off right now.',

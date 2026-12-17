@@ -1,0 +1,53 @@
+# The browser tests pull requests skip because they would take too long there (P8-FE-05,
+# kyp/frontend/testing.md section 4): the website's own tests on Firefox, WebKit and the WebKit phone. Every
+# night on main, and by hand. Screenshots are compared in Chromium only (apps/web/playwright.config.ts), so
+# these projects need no approved images of their own. P8-PL-11 adds the other nightly suites here.
+name: Nightly
+
+on:
+  schedule:
+    # 02:17 UTC: outside the busy hours, and off the full hour most schedules use.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+  LEFTHOOK: 0
+
+jobs:
+  website-other-browsers:
+    name: Browser tests (website, ${{ matrix.browser.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        browser:
+          - { name: Firefox, install: firefox, project: Desktop Firefox }
+          - { name: WebKit, install: webkit, project: Desktop WebKit }
+          - { name: Phone WebKit, install: webkit, project: Phone WebKit }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/services
+      - name: Install the browser for Playwright
+        run: pnpm --filter @zappyo/web exec playwright install --with-deps ${{ matrix.browser.install }}
+      - run: pnpm turbo run test:e2e --log-order=stream --filter @zappyo/web -- --project="${{ matrix.browser.project }}"
+        env:
+          CI: 'true'
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-website-${{ matrix.browser.install }}-${{ strategy.job-index }}
+          path: apps/web/playwright-report
+          retention-days: 7

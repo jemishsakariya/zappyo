@@ -5,9 +5,10 @@
  * It closes every page, so it runs in "Site-wide Chromium" (playwright.config.ts), and it always puts the
  * stored setting back and waits for the site to open before it ends.
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
 import { readMaintenanceSettings, storeMaintenanceSettings } from '../support/backend-state';
+import { expect, test } from '../support/csp-test';
 
 /** The proxy reads the switch at most every 30 seconds; this leaves room for a slow page. */
 const SWITCH_TIMEOUT_MS = 45_000;

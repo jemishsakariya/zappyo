@@ -14,7 +14,7 @@ const env = readServicesEnv();
 const client = new pg.Client({ connectionString: env.DATABASE_URL });
 
 function emptyReport(): DemoSeedReport {
-  return { categoriesCreated: [], gamesCreated: [], adPlacementsEnabled: [] };
+  return { categoriesCreated: [], gamesCreated: [], adPlacementsEnabled: [], blogPostsCreated: [] };
 }
 
 async function enabledSystemPlacements(): Promise<string[]> {

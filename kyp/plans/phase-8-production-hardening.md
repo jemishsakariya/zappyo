@@ -456,6 +456,12 @@ Write each one into its step, or in a decision record where it is a real choice.
     website's own tests on Firefox, WebKit and Phone WebKit, which pull requests skip
     ([../testing.md](../testing.md) section 8; those browsers need their own screenshot baselines).
   - **Where:** `tests/e2e/`, `.github/workflows/`, `scripts/src/lighthouse/`.
+  - **Part done by the website plan (P8-FE-02, P8-FE-05, 2026-12-17):** the Lighthouse gates on LCP, layout
+    shift and accessibility, search and a blog post measured, and `pnpm js:budget` in the Lighthouse job
+    ([FE-0033](../frontend/decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)); a nightly workflow,
+    `.github/workflows/nightly.yml`, running the website's own tests on Desktop Firefox, Desktop WebKit and
+    Phone WebKit, which compare no screenshots (`ignoreSnapshots`) instead of keeping their own baselines.
+    The other nightly suites are still this step's.
   - **Depends on:** P8-PL-06 and the area hardening plans.
   - **Done when:** everything passes, or each failure is a known `Blocked` item with a written reason.
   - **Tests:** the full suite.
@@ -556,3 +562,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-01: reviewed at phase start. Owner answers taken (hosting later, staging on the same server, hosted Sentry, uptime later); team choices and the launch list settled in decision 0031. Status In progress. |
 | 2026-12-17 | P8-PL-08 code side built and tested locally (not ticked): `@zappyo/monitoring` with Sentry 11.27.0 and one scrubber (BE-0040), reports from all four apps, the website's browser SDK after consent and its CSP reports to our API (FE-0032), the `check-operations-health` job (BE-0041). Blocked rows added for the Sentry project and DSN, source-map upload and the uptime checker. |
 | 2026-12-17 | P8-PL-04 built up to the server: `docker-compose.prod.yml`, the `migrate` image (BE-0036), the production proxy, `pnpm prod:check` and the CI jobs "Production stack check" and "Image scan (Trivy)" (BE-0037). Not ticked: it waits for staging (Blocked row added). |
+| 2026-12-17 | P8-PL-11: part done by the website plan (P8-FE-02, P8-FE-05): the Lighthouse gates and JavaScript budget (FE-0033) and `.github/workflows/nightly.yml` with the website's tests on Firefox, WebKit and Phone WebKit. |

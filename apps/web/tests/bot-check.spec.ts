@@ -4,16 +4,17 @@
  * The page's policy allows the widget's origin, and nothing breaks it.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import {
   FAILING_BOT_CHECK_TOKEN,
   fakeBotCheck,
   PASSING_BOT_CHECK_TOKEN,
 } from './support/bot-check-fake';
+import { expect, test } from './support/csp-test';
 
 const DEMO_PATH = '/internal/gallery/bot-check';
-const CSP_HEADER = 'content-security-policy-report-only';
+const CSP_HEADER = 'content-security-policy';
 const BOT_CHECK_ORIGIN = 'https://challenges.cloudflare.com';
 
 /** Records every CSP violation the page reports. */

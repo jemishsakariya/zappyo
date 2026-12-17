@@ -7,9 +7,10 @@
 import { randomUUID } from 'node:crypto';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
 import { refreshCaches, revalidateWebsiteTags } from './support/cache-refresh';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 /** The one project these tests run in: they change shared data. */

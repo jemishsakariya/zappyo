@@ -7,6 +7,10 @@
 | **Decided by** | Team (P3-PL-03) |
 | **Affects** | `scripts/lighthouse.ts`, `scripts/src/lighthouse/`, `scripts/seed-demo.ts`, `scripts/src/demo/`, the `lighthouse` job of `.github/workflows/ci.yml`, `pnpm-workspace.yaml` (`@lhci/cli`); [frontend/performance.md](../frontend/performance.md) sections 9 and 11, [backend/database-design.md](../backend/database-design.md) section 15, [testing.md](../testing.md), [tech-stack.md](../tech-stack.md) |
 
+> **Changed by [FE-0033](../frontend/decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)
+> (P8-FE-02, 2026-12-17):** LCP over 2.5 s and an accessibility score under 0.95 fail the job too, the
+> pages include search and a blog post (the demo seed adds one post), and `pnpm js:budget` runs first.
+
 ## Context
 
 P3-PL-03 asks for Lighthouse on the homepage, a category page and a game page (before Play), on a phone and a

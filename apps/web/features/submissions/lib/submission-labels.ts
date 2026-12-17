@@ -23,6 +23,21 @@ export const GAME_TYPE_NAMES: Readonly<Record<GameType, string>> = {
   CUSTOM: 'Another engine with a custom set-up',
 };
 
+/**
+ * The technologies no real build of has been played on Zappyo yet (P8-FE-06, decision 0031 section 4;
+ * kyp/frontend/game-player.md section 14). `/submit-game` says so next to their names.
+ */
+export const NOT_YET_VERIFIED: Readonly<Partial<Record<GameType, string>>> = {
+  CONSTRUCT: 'not yet verified with a real build',
+  UNITY_WEBGL: 'Brotli, Gzip or uncompressed; the decompression fallback is not yet verified',
+};
+
+/** A technology as `/submit-game` lists it: its name, and what is not yet verified about it. */
+export function technologyText(type: GameType): string {
+  const note = NOT_YET_VERIFIED[type];
+  return note === undefined ? GAME_TYPE_NAMES[type] : `${GAME_TYPE_NAMES[type]} (${note})`;
+}
+
 export const DEVICE_NAMES: Readonly<Record<SupportedDevice, string>> = {
   DESKTOP: 'Desktop',
   TABLET: 'Tablet',

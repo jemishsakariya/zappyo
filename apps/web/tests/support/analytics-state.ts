@@ -17,6 +17,7 @@ import { dropCachedPublicSettings } from './backend-state';
 import { refreshCaches } from './cache-refresh';
 import { withClient } from './database';
 import { uuidV7 } from './game-state';
+import { waitForPolicyToFollowSettings } from './policy-state';
 
 /** The batches and events one page sent, in the order they arrived. */
 export type CapturedAnalytics = {
@@ -101,4 +102,5 @@ export async function restoreAnalyticsSettings(snapshot: AnalyticsSettingsSnapsh
 export async function refreshSettings(request: APIRequestContext): Promise<void> {
   await dropCachedPublicSettings();
   await refreshCaches(request, ['settings']);
+  await waitForPolicyToFollowSettings(request);
 }

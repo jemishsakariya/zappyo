@@ -14,7 +14,7 @@ import { FaqGroups } from '@/features/faq';
 import { routes } from '@/lib/routes';
 
 import { formatFileSize, imageTypesText } from '../lib/file-checks';
-import { GAME_TYPE_NAMES } from '../lib/submission-labels';
+import { technologyText } from '../lib/submission-labels';
 import { SubmissionsClosedNotice } from './submissions-closed-notice';
 import { SubmitGameFlow } from './submit-game-flow';
 
@@ -85,7 +85,7 @@ function ProgrammeInfo({ config }: { config: SubmissionsConfig }): JSX.Element {
       </InfoCard>
       <InfoCard id="submit-technologies" title="Supported game technologies">
         <p>We accept web games made with:</p>
-        <BulletList items={config.allowedGameTypes.map((type) => GAME_TYPE_NAMES[type])} />
+        <BulletList items={config.allowedGameTypes.map(technologyText)} />
       </InfoCard>
       <InfoCard id="submit-requirements" title="Submission requirements">
         <BulletList

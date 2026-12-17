@@ -7,7 +7,7 @@ play games. Read [../README.md](../README.md) first. It holds the working rule
 > **Current state (update when it changes):** Phase 1 is done (2026-12-05,
 > [plan](./plans/phase-1-foundation.md)): the `apps/web` skeleton and tooling, the design tokens, fonts and
 > base components in `packages/ui` with the gallery, the API client, settings service and cache tags, route
-> helpers, the theme switch, the security headers with a report-only CSP, the site shell and the 404, error
+> helpers, the theme switch, the security headers with a report-only CSP (enforced since P8-FE-07), the site shell and the 404, error
 > and placeholder home pages. Phase 2 ([plan](./plans/phase-2-game-management.md)) has built P2-FE-01 to
 > P2-FE-14: the `packages/game-adapters` player (state machine, adapters, checks, host messenger, frame
 > builder, React stage), the `packages/game-sdk` script and the minimal `/games/{slug}` page. Only P2-FE-15

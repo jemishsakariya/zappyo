@@ -64,7 +64,7 @@ Numbers go up by one and are never reused.
 | [0021](./0021-proxy-reads-files-through-the-garage-web-endpoint.md) | The proxy reads game and media files through Garage's web endpoint | Accepted |
 | [0022](./0022-third-party-game-test-runs-only-in-ci.md) | The end-to-end test that plays a third-party game runs only in CI | Accepted |
 | [0023](./0023-open-source-engine-samples-as-test-builds.md) | Open-source engine samples stand in for the engine builds the owner has not sent | Accepted |
-| [0024](./0024-lighthouse-report-and-demo-catalogue.md) | Lighthouse CI runs as a report (layout shift is the one gate) on a seeded demo catalogue | Accepted |
+| [0024](./0024-lighthouse-report-and-demo-catalogue.md) | Lighthouse CI runs as a report (layout shift is the one gate) on a seeded demo catalogue; the gates widened by [FE-0033](../frontend/decisions/FE-0033-javascript-budget-and-lighthouse-gates.md) | Accepted |
 | [0025](./0025-phase-4-seo-and-content-rules.md) | Phase 4 rules: one index switch per item, SEO fields saved by `seo.manage` or the item's editor, shared paths and reserved slugs, maintenance mode for the new routes | Accepted |
 | [0026](./0026-admin-seo-settings-speak-media-ids.md) | The admin SEO settings speak media ids; the API keeps the storage key | Accepted |
 | [0027](./0027-phase-5-advertising-rules.md) | Phase 5 rules: one provider key list, system placements, one site-wide public ad configuration, sizes as CSS variables, Cookie settings in the footer, H5 Games Ads inside the game frame | Accepted |

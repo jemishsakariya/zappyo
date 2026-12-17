@@ -1,7 +1,8 @@
 /**
  * Browser tests for the website (kyp/frontend/testing.md section 4). They run against a production build
- * of the website and the real API. Every pull request runs the two Chromium projects; the full matrix
- * runs before a release and nightly.
+ * of the website and the real API. Every pull request runs the Chromium projects; Firefox, WebKit and the
+ * WebKit phone run nightly (P8-FE-05, `.github/workflows/nightly.yml`). Screenshots are compared in
+ * Chromium only, where the approved images are drawn; the other browsers check behaviour.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -78,16 +79,19 @@ export default defineConfig({
     {
       name: 'Desktop Firefox',
       testIgnore: SERIAL_TESTS,
+      ignoreSnapshots: true,
       use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'Desktop WebKit',
       testIgnore: SERIAL_TESTS,
+      ignoreSnapshots: true,
       use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'Phone WebKit',
       testIgnore: SERIAL_TESTS,
+      ignoreSnapshots: true,
       use: { ...devices['iPhone 15'] },
     },
     {
@@ -128,7 +132,14 @@ export default defineConfig({
       url: `http://localhost:${PORT}/internal/health`,
       // The component gallery shows only when this is on (never in production). Analytics events are sent
       // from this automated browser too, so the tests can check them (decision 0030 section 6).
-      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN, ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true' },
+      // The policy's ad and trusted-frame hosts are read again every second, so a test that turns AdSense
+      // on sees the enforced policy allow its script at once (P8-FE-07).
+      env: {
+        WEB_ENABLE_GALLERY: 'true',
+        WEB_ORIGIN,
+        ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true',
+        WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1',
+      },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

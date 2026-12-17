@@ -198,7 +198,10 @@ bot check from Phase 6).
 - **CSP.** Report-only, as today. The proxy adds per-page sources: the storage upload origin to
   `connect-src` on `/submit-game` and `/submit-game/status`; Turnstile's origin to `script-src` and
   `frame-src` on `/submit-game`, `/contact-us`, `/register` and game pages (the report dialog). The website
-  config gains `STORAGE_UPLOAD_ORIGIN`.
+  config gains `STORAGE_UPLOAD_ORIGIN`. *Changed by
+  [FE-0034](../frontend/decisions/FE-0034-enforced-content-security-policy.md) (P8-FE-07): the policy is
+  enforced, and both origins are on every page, because a page reached by a link keeps the first page's
+  policy.*
 - **Upload client.** The admin's client (AD-0009) moves its transport-free core (slicing, parallel parts,
   progress, pause, resume, retry, cancel) into a new package, `@zappyo/upload-client`; the admin and the
   website each pass their own API calls. Uppy is not used, for the reason in AD-0009.

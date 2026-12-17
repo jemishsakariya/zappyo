@@ -1,8 +1,9 @@
 /**
- * `pnpm lighthouse`: measures the website with Lighthouse CI (P3-PL-03), on the phone and the desktop
- * profile (`src/lighthouse/lighthouse-config.ts`), and writes the reports to `lighthouse-report/` with a
- * Markdown summary (also added to the GitHub job summary in CI). Fails when a page's layout shift is above
- * 0.1; every other number is a report until Phase 8.
+ * `pnpm lighthouse`: measures the website with Lighthouse CI (P3-PL-03, P8-FE-01), on the phone and the
+ * desktop profile (`src/lighthouse/lighthouse-config.ts`), and writes the reports to `lighthouse-report/`
+ * with a Markdown summary (also added to the GitHub job summary in CI). Fails when a page's LCP is over
+ * 2.5 s, its layout shift over 0.1 or its accessibility score under 95 (decision FE-0033); blocking time
+ * and the performance score only warn.
  *
  * Needs the website running against the demo catalogue: `LIGHTHOUSE_BASE_URL` (default
  * http://localhost:3000). Chrome comes from `CHROME_PATH` when set, as Lighthouse CI reads it.
@@ -77,10 +78,12 @@ for (const profile of LIGHTHOUSE_PROFILES) {
 }
 
 const summary = [
-  '## Lighthouse (P3-PL-03)',
+  '## Lighthouse (P3-PL-03, P8-FE-02)',
   '',
   `Measured ${new Date().toISOString().slice(0, 10)} on ${baseUrl}, the middle of three runs. ` +
-    'Empty ad slots are drawn. A layout shift above 0.1 fails the run; the rest is a report until Phase 8.',
+    'The ad slots are filled by the test provider. The median of three runs over LCP 2.5 s or layout ' +
+    'shift 0.1, or under 95 for accessibility, fails the run; blocking time and performance only warn ' +
+    '(decision FE-0033).',
   '',
   summaryTable(results),
   '',

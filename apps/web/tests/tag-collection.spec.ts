@@ -2,9 +2,10 @@
  * P3-FE-08: tag and collection pages, on tags, collections and games the tests make (fixed names, random
  * slugs) and delete at the end.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 
 /** The one project these tests run in: they share the data they make. */
 const ONLY_PROJECT = 'Desktop Chromium';

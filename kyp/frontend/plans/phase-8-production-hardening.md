@@ -67,7 +67,27 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     with ads on exist (`apps/web/tests/site-wide/ads.spec.ts`, `game-page-content.spec.ts`). Measuring
     "behind the CDN" needs P8-PL-05.
 
-- [ ] **P8-FE-02 — Budgets in CI**
+  - **Measured and fixed locally (2026-12-17), not ticked:** `pnpm lighthouse` now measures the five key
+    pages (search and a blog post added; the demo seed adds one blog post), on a local production build with
+    the demo catalogue, medians of three runs. Phone profile: homepage LCP 1.1 s, CLS 0, TBT 237 ms
+    (runs 135, 237 and 320 ms); category 1.1 s, 0, 101 ms; game page 1.2 s, 0.001, 186 ms; search 1.1 s, 0,
+    167 ms; blog post 0.9 s, 0, 92 ms. Desktop: every page 100, LCP 0.3 s, TBT 23 ms or less. Every page
+    meets LCP and CLS. The LCP element (Lighthouse's LCP breakdown, one phone run each): on the homepage,
+    the category page and search the first tile's picture, the one with high priority (P8-FE-03); on the
+    game page the cover picture of the player's start screen (no high priority, and 1.2 s all the same);
+    on the blog post a paragraph of text. The fix that touched these numbers is the JavaScript
+    cut of P8-FE-02 (about 49 KiB less on every page). An earlier run while load tests shared the machine
+    measured the blog post at 3.4 s and 603 ms; the quiet run above is the same build. Table in
+    [../performance.md](../performance.md) section 12. Left: the measurement on the production build behind
+    the CDN (P8-PL-05, Blocked row), where the phone homepage's blocking time (over 200 ms in two of three
+    runs here) is checked again.
+  - **Tests (passed, 2026-12-17):** `scripts/src/lighthouse/lighthouse-config.test.ts` (14) and
+    `scripts/src/demo/demo-catalog.test.ts`; `scripts/src/demo/seed-demo-blog.integration.test.ts` (2: the
+    demo post is published once and never written over an admin's post); the Lighthouse run itself
+    (`pnpm lighthouse`, exit 0, only the homepage's blocking-time warning); the layout-shift tests with ads
+    on in `tests/site-wide/ads.spec.ts` (Site-wide Chromium).
+
+- [x] **P8-FE-02 — Budgets in CI**
   - **Do:** Add Lighthouse CI on the key pages and a bundle-size check with the budgets from
     [../performance.md](../performance.md). A regression fails the build.
   - **Where:** CI workflow, `apps/web` config.
@@ -88,8 +108,25 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Decided (P8-PL-01, 2026-12-17):** measure the shared JavaScript first; cut it to the budget or record a
     new budget in a website decision ([decision 0031](../../decisions/0031-phase-8-production-rules.md)
     section 3).
+  - **Built (2026-12-17):** measured first: every page loaded 276.7 KiB of shared JavaScript, because each
+    feature's `index.ts` pulled all its client components into every route. `"sideEffects"` in
+    `apps/web/package.json` (243.0 KiB), then the phone drawer and the report dialog on demand
+    (`sidebar-drawer-loader.tsx`, `report-game-provider.tsx`) brought it to 228.0 KiB. React and Next.js
+    alone are about 131 KiB, so the 110 kB figure is replaced by a decision
+    ([FE-0033](../decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)): 240 KiB shared, 30 KiB more
+    per page, 40 KiB more for the game page. `pnpm js:budget` (`scripts/javascript-budget.ts`) measures six
+    pages and fails over budget; CI runs it in the Lighthouse job. Lighthouse now also measures search and a
+    blog post (the demo seed adds one blog post), and LCP over 2.5 s and an accessibility score under 0.95
+    fail it beside layout shift; blocking time and the performance score warn (FE-0033 says why). Both checks
+    stay on every pull request; the nightly run (`.github/workflows/nightly.yml`, P8-FE-05) holds only the
+    other browsers.
+  - **Tests (passed, 2026-12-17):** `scripts/src/lighthouse/javascript-budget.test.ts` (8) and
+    `lighthouse-config.test.ts` (14); `apps/web/features/game-report/components/report-game-dialog.test.tsx`
+    (12, the dialog now loads on first opening); the shell specs in the full Chromium Playwright run. The
+    deliberate regression: `import { icons } from 'lucide-react'` used in the header's theme toggle made
+    `pnpm js:budget` report 414.8 KiB shared against 240 KiB and exit 1; reverted, the final run measured 228.0 KiB and exit 0.
 
-- [ ] **P8-FE-03 — Image, font and third-party audit**
+- [x] **P8-FE-03 — Image, font and third-party audit**
   - **Do:** Check every image use has `sizes` and dimensions and never requests an oversized file; confirm
     only the LCP image has priority; confirm fonts are self-hosted and preloaded correctly; list every
     third-party request the site can make and confirm each is behind consent and an adapter.
@@ -107,6 +144,18 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     ([FE-0030](../decisions/FE-0030-bot-check-adapter-and-per-page-csp-sources.md)). The widget does not
     wait for consent (`features/bot-check` reads no consent state): record that as a deliberate exception or
     change it.
+  - **Built (2026-12-17):** the audit list is in [../performance.md](../performance.md) section 12, with no
+    open item. Pictures go through `GameArt` and `PostImage` with `sizes` and the media variants; only the
+    first tile of a list page and a blog post's picture ask for high priority; both fonts are self-hosted
+    with `next/font/local` and preloaded. Every third party is behind an adapter, and all but one wait for
+    consent: the bot-check widget loads on the pages with a protected form (and on the game page only once
+    the report dialog opens), recorded as the one accepted exception in
+    [FE-0034](../decisions/FE-0034-enforced-content-security-policy.md).
+  - **Tests (passed, 2026-12-17):** `apps/web/tests/third-parties-and-images.spec.ts` (Playwright, Desktop
+    and Phone Chromium, Desktop Firefox, Desktop and Phone WebKit): on the homepage, the games list, a game
+    page, search, the blog, a category and a blog post, before consent and Play, no request leaves our
+    origin and the media host, none reaches the game domain, no picture is more than twice its drawn size
+    (or the 320-pixel variant), and at most one picture has high priority.
 
 ### Accessibility
 
@@ -125,6 +174,17 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     (`@axe-core/playwright`), several in both themes, so the automatic part exists per page; the full manual
     review has not been done. The player's screens are drawn by `packages/game-adapters`, which **Where**
     does not name: review it too.
+  - **Automatic part built (2026-12-17), not ticked:** `apps/web/tests/accessibility.spec.ts` runs axe on the
+    whole page of every page type in both themes and walks find, open, favorite and play with the keyboard
+    alone. It found one problem, fixed: on a page Next.js draws in the browser (a 404, and the account pages
+    while accounts are closed) the inline theme script does not run, so a visitor who chose light saw dark;
+    the theme toggle now applies the saved choice when it mounts (`restoreStoredTheme`). Left: the manual
+    review (screen readers on a computer and a phone, 200% zoom, a person's keyboard pass, the player's
+    screens in `packages/game-adapters`), which needs a person (Blocked row).
+  - **Tests (passed, 2026-12-17):** `apps/web/tests/accessibility.spec.ts` on Desktop and Phone Chromium,
+    Desktop Firefox, Desktop and Phone WebKit (the keyboard test on the computers);
+    `apps/web/features/theme/components/theme-toggle.test.tsx` (3, two new: the saved theme applied when the
+    inline script did not run, nothing done for an invalid saved value).
 
 ### Compatibility
 
@@ -145,6 +205,24 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     Phone Chromium (`apps/web/tests/__screenshots__/`). The HTML5, Phaser and Unity play tests are in
     `tests/e2e/real-builds/game-page.spec.ts`, not in `apps/web/tests`. No real device has been used yet
     (README: "Not checked: a test on a real phone").
+  - **Automated matrix built (2026-12-17), not ticked:** `.github/workflows/nightly.yml` runs every website
+    flow on Desktop Firefox, Desktop WebKit and Phone WebKit each night (and by hand); pull requests keep
+    the Chromium projects. The three set `ignoreSnapshots`: the approved images are Chromium's. The first
+    local run of the three found test problems only, fixed: the Share test asked for Chromium-only clipboard
+    permissions (Firefox and WebKit now record the page's own copy); the SDK examples counted Firefox's
+    warning that it skips the `autoplay` feature as an error; the framing test expected Chromium's error
+    page. Known limitations, skipped with the reason in the test: headless Firefox crashes while axe reads
+    the contact form and the report dialog with their field messages (both pass in Chromium and WebKit, and
+    the pages pass axe in Firefox in `accessibility.spec.ts`), and Playwright cannot look into the frame
+    Firefox refuses (the headers that refuse it are checked in every browser). Left: the real devices and
+    desktop browsers by hand (Blocked row).
+  - **Tests (passed, 2026-12-17):** the whole website suite on Desktop Firefox, Desktop WebKit and Phone
+    WebKit (292 passed; the 13 failures were the test problems above), then the fixed specs again on all five
+    browser projects (`game-actions`, `player/sdk-examples`, `security-headers`, `contact`, `game-report`),
+    and at the end, with the final code on all five: `security-headers`, `bot-check`, `contact` and
+    `game-report` (125 passed, 5 skipped with their reason; the new soft-navigation test failed on a game
+    another spec had removed and now picks a link that answers), then `security-headers`, `accessibility`
+    and `third-parties-and-images` (67 passed, 3 skipped with their reason).
 
 - [ ] **P8-FE-06 — Final engine verification**
   - **Do:** Run a real build of every engine the site claims to support through upload, publish and play:
@@ -166,6 +244,13 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Decided (P8-PL-01, 2026-12-17):** the site launches without a Construct build and without a Unity build
     with the decompression fallback; those are listed as "not yet verified" ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 4).
+  - **Wording done (2026-12-17), the step stays Blocked:** `/submit-game` lists Construct as "not yet verified
+    with a real build" and Unity WebGL with "the decompression fallback is not yet verified"
+    (`NOT_YET_VERIFIED`, `technologyText` in `apps/web/features/submissions/lib/submission-labels.ts`); the
+    table in [../game-player.md](../game-player.md) section 14 says the same. The real-build tests were not
+    run again: nothing they cover changed.
+  - **Tests (passed, 2026-12-17):** `apps/web/features/submissions/lib/submission-labels.test.ts` (2) and the
+    submissions feature's tests (69).
 
 ### Security
 
@@ -209,6 +294,38 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     header names the same address, and a report posted there through `/api` answers `204`);
     `apps/api/src/modules/security/csp-reports.routes.integration.test.ts` (both content types, a foreign
     page dropped, `400`, `413`, `415` elsewhere, its own rate limit) and the service's unit tests.
+  - **Enforced (built 2026-12-17), not ticked:** the policy is enforced
+    (`CONTENT_SECURITY_POLICY_REPORT_ONLY = false`; no report-only copy), with `upgrade-insecure-requests`
+    only when `WEB_ORIGIN` is HTTPS (`servedOverHttps`, so local and CI runs over HTTP still work). Every
+    Playwright test now fails on a policy violation: the specs import `test` and `expect` from
+    `apps/web/tests/support/csp-test.ts`, whose automatic fixture listens to `securitypolicyviolation`.
+    Enforcing found one real problem, fixed: the bot-check and upload origins were added per page, but a page
+    reached by one of our links keeps the first page's policy, so a game page opened from the homepage
+    could not load its report dialog's widget; both origins are now on every page (`formCspSources`,
+    FE-0034). Tests that turn AdSense or Google Analytics on wait until the policy names them
+    (`tests/support/policy-state.ts`; the proxy rereads the settings every second in the tests). No
+    test failed on a policy violation in the whole suite on the five browser projects, the account and
+    site-wide projects (ads in test mode, consent, a playing game): the last runs were Desktop and Phone Chromium whole (277
+    passed; failed: eight screenshots that differ only on this shared development database, its extra test
+    categories and games, then four homepage tests did not run after them in their serial group; and one
+    header test that still expected no bot-check host, updated and passing since), Accounts
+    and Site-wide Chromium (54 passed), and the policy, form and page-type specs on all five browser
+    projects. `pnpm web:bundle-scan` (`scripts/client-bundle-scan.ts`)
+    runs after the build in CI: no source map, no secret value, no secret-looking string, no server-only
+    module ([FE-0034](../decisions/FE-0034-enforced-content-security-policy.md)). Left: the same with zero
+    violations on the production-like environment, and a look at the real reports after launch (Blocked
+    row).
+  - **Tests (passed, 2026-12-17):** `apps/web/lib/security-headers.test.ts`, `google-analytics-csp.test.ts`,
+    `page-csp-sources.test.ts` and `apps/web/proxy.test.ts` (the enforced header, no report-only copy,
+    HTTPS-only `upgrade-insecure-requests`, the form sources on every page); `apps/web/tests/security-headers.spec.ts` (enforced on four page
+    kinds; the fixture fails a test whose page breaks the policy; the policy stops a script it does not
+    allow and reports it; framing refused; every page allows the forms' origins; a game page reached by a
+    link from the homepage loads the report dialog's widget); `scripts/src/client-bundle-scan/client-bundle-scan.test.ts` (6)
+    and `pnpm web:bundle-scan` on the built website ("48 files, no secret, server-only code or source map");
+    the section 8 tests of [../testing.md](../testing.md): `host-messenger.test.ts` and
+    `frame-builder.test.ts` in the `packages/game-adapters` suite (537), and
+    `sanitize-rich-text.test.ts`, `rich-text.test.tsx`, `site-json-ld.test.ts` and `safe-next-path.test.ts`
+    in the website suite (977).
 
 ### Monitoring
 
@@ -269,6 +386,16 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     proxy (`infrastructure/proxy/README.md`). The `apps/web/tests/seo` folder does not exist; **Where** now
     names the real files. Checking samples in Google's validators needs a person with a browser (P4-FE-03
     Blocked item). The domain names are decided; the Blocked row is corrected.
+  - **Checked locally (2026-12-17), the step stays Blocked:** the launch checklist is in
+    [../seo.md](../seo.md) section 14, with what passed here and what needs the production configuration.
+    The indexing switch defaults to off in every template (`.env.example`, `docker-compose.prod.yml`,
+    `infrastructure/production/production.env.example`); production must set `WEB_ALLOW_INDEXING=true` on
+    launch day, which the checklist names.
+  - **Tests (passed, 2026-12-17):** `apps/web/tests/seo-metadata.spec.ts`, `sitemaps.spec.ts`,
+    `structured-data.spec.ts` (Desktop Chromium) and `tests/site-wide/crawl.spec.ts` (Site-wide Chromium)
+    against the local production build. Not run: `tests/e2e/public-site/seo-checks.spec.ts` (the cross-app
+    suite needs the admin build and the game host; it runs in CI) and the structured-data validators
+    (a person with a browser).
 
 - [ ] **P8-FE-10 — Final documentation pass**
   - **Do:** Read every file in `kyp/frontend` against the code. Fix anything out of date. Remove "target
@@ -319,6 +446,10 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | P8-FE-06 | A Construct build and a Unity WebGL build with the decompression fallback from the owner (open question 3 in [../../README.md](../../README.md)); Godot, PlayCanvas and Three.js are verified with open-source samples since 2026-12-14 (decision 0023) | 2026-12-04 |
 | P8-FE-09 | A production-like environment on the final domains, which waits for the owner's hosting choice (open question 7); the names `zappyo.games` and `play.zappyo.games` are decided | 2026-12-04 |
 | P8-FE-08 | The owner's Sentry project and DSN (a forced error on staging seen in the tool) and its upload token (source maps from CI) | 2026-12-17 |
+| P8-FE-01 | The production build behind the CDN (P8-PL-05, waiting for the owner's hosting choice): the Lighthouse numbers on it, and the phone homepage's blocking time (just over 200 ms here) | 2026-12-17 |
+| P8-FE-04 | A person for the manual review: keyboard-only pass, a desktop and a phone screen reader, 200% zoom, the player's screens (checklist in [../testing.md](../testing.md) section 5) | 2026-12-17 |
+| P8-FE-05 | A person with the real devices and desktop browsers (table in [../testing.md](../testing.md) section 4) | 2026-12-17 |
+| P8-FE-07 | The production-like environment: the enforced policy with zero violations there, and the real reports read after launch | 2026-12-17 |
 
 ## Change log
 
@@ -329,3 +460,6 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-FE-06 has only Construct and the Unity decompression fallback left, and its tests are in `tests/e2e/real-builds/`; P8-FE-07 first collects CSP reports, because the policy has no reporting address yet; P8-FE-09 names the real SEO test files (there is no `apps/web/tests/seo`) and waits for the production environment, not for the domain names, which are decided; both Blocked rows follow. No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
 | 2026-12-17 | P8-FE-08 built and tested locally (not ticked: the staging check and source-map upload wait for the Sentry project, Blocked row added); P8-FE-07's first part done: the policy reports to our own API (FE-0032). |
+| 2026-12-17 | P8-FE-02 and P8-FE-03 done and ticked. P8-FE-02: shared JavaScript 276.7 → 228.0 KiB (`"sideEffects"`, the phone drawer and the report dialog on demand); new budgets 240 KiB shared, 30 KiB per page, 40 KiB for the game page ([FE-0033](../decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)); `pnpm js:budget` in the CI Lighthouse job; Lighthouse measures five pages and fails on LCP, layout shift and accessibility. P8-FE-03: audit list in [../performance.md](../performance.md) section 12 with no open item; `tests/third-parties-and-images.spec.ts`. |
+| 2026-12-17 | P8-FE-01 measured locally (not ticked, Blocked row: the CDN and production build): every key page meets LCP and CLS on both profiles; the phone homepage's blocking time warns. The demo seed adds a blog post (`five-games-for-a-coffee-break`). P8-FE-04 automatic part (not ticked, Blocked row: the manual review): `tests/accessibility.spec.ts`; it found the light theme lost on pages Next.js draws in the browser, fixed in the theme toggle (`restoreStoredTheme`). P8-FE-05 automatic part (not ticked, Blocked row: real devices): `.github/workflows/nightly.yml` runs Firefox, WebKit and Phone WebKit each night; the first run's 13 failures were test problems, fixed or skipped with a reason. P8-FE-06 wording: `/submit-game` and [../game-player.md](../game-player.md) say Construct and the Unity decompression fallback are not yet verified (stays Blocked on the owner's builds). |
+| 2026-12-17 | P8-FE-07 enforced (not ticked, Blocked row: the production-like environment and real reports): the policy is enforced with HTTPS-only `upgrade-insecure-requests`; every Playwright test fails on a violation (`tests/support/csp-test.ts`); `pnpm web:bundle-scan` in CI ([FE-0034](../decisions/FE-0034-enforced-content-security-policy.md)). Enforcing showed that a link keeps the first page's policy, so the bot-check and upload origins are now on every page (`formCspSources`; changes decision 0028 section 8 and FE-0030). P8-FE-09 checked locally (stays Blocked): launch checklist in [../seo.md](../seo.md) section 14. Overview P8-PL-11: the Lighthouse gates part is done here. |

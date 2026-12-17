@@ -9,12 +9,13 @@
  * Chromium"; one part runs again with a phone's screen.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { devices, expect, test, type Page, type Request, type Route } from '@playwright/test';
+import { devices, type Page, type Request, type Route } from '@playwright/test';
 import { createZip, minimalGameFiles, solidColourPng } from '@zappyo/test-fixtures';
 
 import { uniqueEmail } from '../support/account-state';
 import { fakeBotCheck, PASSING_BOT_CHECK_TOKEN } from '../support/bot-check-fake';
 import { revalidateWebsiteTags } from '../support/cache-refresh';
+import { expect, test } from '../support/csp-test';
 import { storageUploadOrigin, withClient } from '../support/database';
 import { forgetRateLimits } from '../support/inbox-state';
 import { issueToken, removeSubmissionsOf, submissionsFrom } from '../support/submission-records';

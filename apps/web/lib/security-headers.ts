@@ -13,8 +13,8 @@ const NO_AD_SOURCES: ProviderCspSources = {
 };
 
 /**
- * The sources one kind of page adds for itself (decision 0028 section 8): the bot-check widget on pages
- * with a protected form, the storage upload origin on the developer pages. Built by `pageCspSources`.
+ * The sources the site's forms add to every page (decision 0028 section 8, FE-0034): the bot-check widget
+ * and the storage upload origin. Built by `formCspSources` (`page-csp-sources.ts`).
  */
 export type PageCspSources = {
   readonly scriptSources: readonly string[];
@@ -30,11 +30,11 @@ export const NO_PAGE_SOURCES: PageCspSources = {
 };
 
 /**
- * Report-only until the site is ready to enforce it (kyp/frontend/security.md: it must enforce before
- * launch). Browsers report violations in the console without blocking anything. Flipping this one value
- * switches the header name and adds the directives a report-only policy cannot carry.
+ * The policy is enforced (P8-FE-07, decision FE-0034): browsers block what it does not allow and report it
+ * to our API. Setting this back to `true` is the one-line way back to report-only, should a release break
+ * on the policy: it switches the header name and drops the directive a report-only policy cannot carry.
  */
-export const CONTENT_SECURITY_POLICY_REPORT_ONLY = true;
+export const CONTENT_SECURITY_POLICY_REPORT_ONLY = false;
 
 export const CONTENT_SECURITY_POLICY_HEADER = CONTENT_SECURITY_POLICY_REPORT_ONLY
   ? 'Content-Security-Policy-Report-Only'
@@ -82,7 +82,7 @@ export type ContentSecurityPolicyOptions = {
    * measurement id. None when left out.
    */
   readonly analyticsSources?: ProviderCspSources | null;
-  /** What this page adds for itself (`pageCspSources`); nothing when left out. */
+  /** What the forms add (`formCspSources`); nothing when left out. */
   readonly pageSources?: PageCspSources;
   /**
    * The error tracker's ingest origin (`ingestOriginOf(SENTRY_DSN)`, FE-0032): added to `connect-src` only
@@ -96,6 +96,12 @@ export type ContentSecurityPolicyOptions = {
   readonly reportEndpoint?: string;
   /** A report-only policy leaves out `upgrade-insecure-requests`, which browsers ignore there. */
   readonly reportOnly: boolean;
+  /**
+   * Whether the site is served over HTTPS (its `WEB_ORIGIN`). Only then does the policy carry
+   * `upgrade-insecure-requests`: on plain-HTTP local runs and tests it would send the media, game and
+   * storage requests to HTTPS addresses that do not exist there.
+   */
+  readonly servedOverHttps: boolean;
 };
 
 /**
@@ -105,7 +111,7 @@ export type ContentSecurityPolicyOptions = {
  *   only in development. No `'strict-dynamic'`, so a script can never load from a host this list does not
  *   name: the hosts of an ad provider are added only while the admins have it switched on (`adSources`),
  *   Google Analytics' only while a measurement id is set (`analyticsSources`), and the bot-check widget's
- *   only on the pages with a protected form (`pageSources`).
+ *   for the forms (`pageSources`, on every page: FE-0034).
  * - Styles: `<style>` and `<link>` need our origin or the nonce. `style` *attributes* are allowed because
  *   React renders component props such as a category hue as `style="…"`, and an attribute cannot carry a
  *   nonce; a style attribute cannot run code.
@@ -159,9 +165,8 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
     ['form-action', "'self'"],
     ['object-src', "'none'"],
   ];
-  const enforcedOnly: readonly (readonly string[])[] = options.reportOnly
-    ? []
-    : [['upgrade-insecure-requests']];
+  const enforcedOnly: readonly (readonly string[])[] =
+    !options.reportOnly && options.servedOverHttps ? [['upgrade-insecure-requests']] : [];
   // `report-to` for browsers with the Reporting API, `report-uri` for the others (P8-FE-07).
   const reporting: readonly (readonly string[])[] =
     options.reportEndpoint === undefined
@@ -207,7 +212,8 @@ export const STATIC_SECURITY_HEADERS: readonly { key: string; value: string }[] 
     key: 'Permissions-Policy',
     value: DISABLED_FEATURES.map((feature) => `${feature}=()`).join(', '),
   },
-  // `frame-ancestors` has no effect in a report-only policy, so this is what refuses framing for now.
+  // The policy's `frame-ancestors 'none'` refuses framing; this header does the same for browsers that
+  // do not know `frame-ancestors`, and covers responses the policy is not sent with.
   { key: 'X-Frame-Options', value: 'DENY' },
   // Keeps our pages out of a process shared with the game hosts, which are the same site
   // (kyp/frontend/security.md section 2).

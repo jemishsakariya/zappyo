@@ -3,7 +3,7 @@
  * whole site, so these tests run in the "Accounts Chromium" project after the others (playwright.config.ts)
  * and one at a time: they open registration first and close it at the end.
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
 import {
   ACCOUNT_PASSWORD as PASSWORD,
@@ -17,6 +17,7 @@ import {
   uniqueEmail,
 } from '../support/account-state';
 import { fakeBotCheck } from '../support/bot-check-fake';
+import { expect, test } from '../support/csp-test';
 import { withClient } from '../support/database';
 import { refreshGame } from '../support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';

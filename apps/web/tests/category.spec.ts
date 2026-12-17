@@ -3,9 +3,10 @@
  * games, enough for two pages of 24, and delete them at the end.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog, type GameSpec } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 import { unstickHeader } from './support/screenshots';
 
 /** The one project these tests run in: they share the categories they make. */

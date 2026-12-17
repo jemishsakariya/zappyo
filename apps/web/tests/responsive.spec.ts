@@ -4,9 +4,10 @@
  * no other control covers (Phone Chromium, a touch screen). The screenshots at phone and desktop widths are
  * in the page tests (home, category, game, gallery).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 import { refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame } from './support/game-state';
 import { smallTargets } from './support/tap-targets';

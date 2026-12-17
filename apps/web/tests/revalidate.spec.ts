@@ -3,9 +3,10 @@
  * they change, until the endpoint refreshes the `settings` tag.
  */
 import { REVALIDATE_SECRET_HEADER } from '@zappyo/validation';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
 import { readSiteName, revalidateSecret, storeSiteName } from './support/backend-state';
+import { expect, test } from './support/csp-test';
 
 /** The home page's heading is "{site name}: {tagline}". */
 function startsWithName(name: string): RegExp {

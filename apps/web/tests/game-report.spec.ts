@@ -6,9 +6,10 @@
  * the game's build, the page address and the window size.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { fakeBotCheck, PASSING_BOT_CHECK_TOKEN } from './support/bot-check-fake';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 import { gameDomain, refreshGame } from './support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from './support/game-state';
@@ -181,7 +182,12 @@ test('the player’s timeout screen opens the dialog with “Game not loading”
 for (const theme of ['dark', 'light']) {
   test(`the open dialog has no accessibility violations in the ${theme} theme`, async ({
     page,
+    browserName,
   }) => {
+    test.skip(
+      browserName === 'firefox',
+      'Headless Firefox crashes while axe reads the form with its field messages; Chromium and WebKit check it (P8-FE-05).',
+    );
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openGamePage(page);
     await page.evaluate((name) => {

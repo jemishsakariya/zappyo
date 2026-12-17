@@ -6,10 +6,10 @@
  * page is `noindex` and sends no referrer. The bot check is faked (no request reaches Cloudflare).
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
 
 import { uniqueEmail } from './support/account-state';
 import { fakeBotCheck } from './support/bot-check-fake';
+import { expect, test } from './support/csp-test';
 import { forgetRateLimits } from './support/inbox-state';
 import { expectTokenGone } from './support/token-page';
 import {

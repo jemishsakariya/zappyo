@@ -663,6 +663,11 @@ automated browser test. Update this table when a test is added. Until then the h
 | PlayCanvas | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-playcanvas-orbs.zip`, our game on the PlayCanvas engine, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 | Three.js | `hosted-html5` | Yes (2026-12-14) | `tests/e2e/real-builds/` (open-source sample, decision 0023): `sample-threejs-cubes.zip`, our game on Three.js, previewed in the admin panel and played on the game page in Desktop Chromium and WebKit and Phone Chromium and WebKit; headless Desktop Firefox has no WebGL (sandbox and CI), where the test checks the player's message; passed in CI on 2026-12-14 |
 
+The site launches without the two "Not yet" rows (decision 0031 section 4). `/submit-game` says so where
+it lists the technologies: Construct "not yet verified with a real build", Unity WebGL with "the
+decompression fallback is not yet verified" (`NOT_YET_VERIFIED` in
+`apps/web/features/submissions/lib/submission-labels.ts`, P8-FE-06).
+
 ## 15. Testing the player
 
 See [testing.md](./testing.md). In short: the state machine, the checks, the frame builder and the message

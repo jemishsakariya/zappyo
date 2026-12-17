@@ -2,7 +2,7 @@
  * P1-FE-04: fonts and global styles. The fonts must come from our own server, and the base rules
  * (focus ring, reduced motion) must apply on every page.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/csp-test';
 
 test('every request of the page goes to our own origin (no third-party font host)', async ({
   page,

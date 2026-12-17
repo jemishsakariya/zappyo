@@ -4,9 +4,10 @@
  * Graph and the Twitter card; and the icons and web manifest. The tests run with indexing off, so every
  * page is `noindex` here; the indexable output is checked by the SEO crawl (P4-PL-03).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 
 /** The one project these tests run in: they share the data they make. */
 const ONLY_PROJECT = 'Desktop Chromium';

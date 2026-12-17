@@ -25,4 +25,21 @@ describe('ThemeToggle', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
+
+  it('applies the saved theme when the inline script did not run (a 404 drawn in the browser, P8-FE-04)', () => {
+    document.documentElement.dataset.theme = 'dark';
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    render(<ThemeToggle />);
+
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeDefined();
+  });
+
+  it('keeps the page’s theme when nothing valid is saved', () => {
+    document.documentElement.dataset.theme = 'dark';
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'purple');
+    render(<ThemeToggle />);
+
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
 });

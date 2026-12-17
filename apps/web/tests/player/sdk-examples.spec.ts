@@ -12,9 +12,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import type { FrameHosting, PlayableGame } from '@zappyo/game-adapters';
 import { build } from 'esbuild';
+
+import { expect, test } from '../support/csp-test';
 
 const SITE_ORIGIN = 'http://site.test';
 const HOSTING: FrameHosting = {
@@ -102,12 +104,22 @@ test.beforeAll(async () => {
   harnessScript = result.outputFiles[0]?.text ?? '';
 });
 
+/**
+ * Firefox does not know some features of the frame's `allow` list (`autoplay`) and warns that it skips
+ * them: the other browsers use them, and skipping one changes nothing (P8-FE-05).
+ */
+const SKIPPED_FEATURE_WARNING = /Skipping unsupported feature name/u;
+
 /** Opens the harness with one example on the game host; returns the errors the pages log. */
 async function openExample(page: Page, example: string): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' || /policy/i.test(message.text())) {
-      errors.push(message.text());
+    const text = message.text();
+    if (
+      (message.type() === 'error' || /policy/i.test(text)) &&
+      !SKIPPED_FEATURE_WARNING.test(text)
+    ) {
+      errors.push(text);
     }
   });
   page.on('pageerror', (error) => errors.push(error.message));

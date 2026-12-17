@@ -259,7 +259,7 @@ UTC day. The numbers themselves are checked exactly by the worker's correctness 
 | Type safety | `tsc --noEmit` | Every commit, CI |
 | Lint and format | ESLint, Prettier | Every commit, CI |
 | Accessibility | axe checks inside Playwright; manual keyboard pass | Each new page; full review in Phase 8 |
-| Performance | Lighthouse CI on key pages against the Core Web Vitals targets (`pnpm lighthouse`, CI job "Lighthouse (website)", decision 0024) | From Phase 3 as a report, with layout shift as the one gate; full gate in Phase 8 |
+| Performance | Lighthouse CI on key pages against the Core Web Vitals targets (`pnpm lighthouse`, CI job "Lighthouse (website)", decision 0024) and the website's JavaScript budget (`pnpm js:budget`) | From Phase 3 as a report, with layout shift as the one gate; since P8-FE-02 LCP, layout shift, accessibility and the JavaScript budget fail the job, blocking time and the performance score warn (FE-0033) |
 | Security | Dependency audit, secret scanning; a manual review against [security.md](./security.md) | CI; full review in Phase 8 |
 | Load | A scripted load test of key public pages and the API | Phase 8 |
 | Unity headers | An automated check that game hosts return correct MIME types and encodings | Phase 2 onward |
@@ -280,7 +280,9 @@ As built (P1-PL-08, `.github/workflows/ci.yml`): every pull request and push to 
 type-check, unit tests and build; integration tests and the coverage floors; the admin panel's and the
 website's browser tests on Chromium; the end-to-end scenarios on every browser and phone project; the Docker
 image smoke test; and the dependency audit and secret scan. On `main` the admin panel's tests also run on
-Firefox and WebKit. The nightly run, and the website's own tests on the other browsers, come with P8-PL-11.
+Firefox and WebKit. The website's own tests run on Desktop Firefox, Desktop WebKit and Phone WebKit
+nightly (`.github/workflows/nightly.yml`, P8-FE-05); the rest of the nightly run comes with P8-PL-11.
+The checks job also scans the website's built client bundle (`pnpm web:bundle-scan`, P8-FE-07).
 The browser jobs stream Playwright's progress into the log, and in CI the end-to-end scenarios stop after
 25 minutes (`globalTimeout`, below the job's 40), so a stuck test still ends in a report that names it.
 Blocking a merge on a red check needs a branch rule on `main`, which only the owner can turn on

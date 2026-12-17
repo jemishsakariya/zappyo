@@ -283,3 +283,19 @@ Reports the admin panel shows (missing metadata, broken internal links) are desc
 - [ ] JSON-LD only if truthful and visible.
 - [ ] Real `404` for missing content.
 - [ ] Row added to [routing-and-rendering.md](./routing-and-rendering.md).
+
+## 14. Launch check (P8-FE-09)
+
+Run on the production configuration on the final domains before the site opens. The "Here" column is what
+was checked on a local production build on 2026-12-17; the production column is filled on the day.
+
+| Check | How | Here (2026-12-17) | Production |
+|---|---|---|---|
+| Indexing **on** in production: no `noindex` on indexable pages, `robots.txt` allows them | `WEB_ALLOW_INDEXING=true` in `/etc/zappyo/production.env`; every template defaults to `false` on purpose | The switch works both ways: `tests/sitemaps.spec.ts` (off: disallow all), `tests/e2e/public-site/seo-checks.spec.ts` (on, in CI) | Not run |
+| Indexing **off** on staging and every other environment | `WEB_ALLOW_INDEXING=false` (deployment.md section 2) | `tests/sitemaps.spec.ts`, `seo-metadata.spec.ts` | Not run |
+| The canonical host is the final domain in canonical tags, the sitemaps, Open Graph and JSON-LD | All are built from `WEB_ORIGIN`; set it to `https://zappyo.games` | `tests/seo-metadata.spec.ts`, `structured-data.spec.ts`, `sitemaps.spec.ts` (Desktop Chromium) | Not run |
+| Sitemaps are valid and list only indexable pages | `tests/sitemaps.spec.ts`; Search Console reads them after launch | Passed | Not run |
+| Structured data passes Google's validators on a game, a category, a blog post and the homepage | The Rich Results Test, by a person | Not run (needs a person with a browser) | Not run |
+| The internal-link crawl is clean | `tests/site-wide/crawl.spec.ts` | Passed (Site-wide Chromium) | Not run |
+| 404 and redirects behave | `tests/redirects.spec.ts`, `tests/system-pages.spec.ts` (the 404) | Passed | Not run |
+| The game domain sends `X-Robots-Tag: noindex` for every build file | The proxy (`infrastructure/proxy/README.md`); `tests/e2e/public-site/seo-checks.spec.ts` | In CI only (not run here) | Not run |

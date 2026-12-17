@@ -3,14 +3,15 @@
  * `Organization` and `WebSite` everywhere, a game's `VideoGame` with its shown rating, and a `BreadcrumbList`
  * that equals the visible breadcrumb. Every script parses and carries the page's nonce.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 /** The one project these tests run in: they share the data they make. */
 const ONLY_PROJECT = 'Desktop Chromium';
-/** The policy is report-only outside production (security-headers.spec.ts); either one names the nonce. */
+/** The policy is enforced since P8-FE-07; the report-only name stays accepted for the way back. */
 const CSP_HEADERS = ['content-security-policy', 'content-security-policy-report-only'];
 
 let catalog: Catalog | undefined;

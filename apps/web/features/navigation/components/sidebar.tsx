@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 
 import type { SiteNavigation } from '../lib/navigation';
 import { SidebarCategories } from './sidebar-categories';
-import { SidebarDrawer } from './sidebar-drawer';
+import { SidebarDrawerLoader } from './sidebar-drawer-loader';
 import { SidebarNav } from './sidebar-nav';
 
 type SidebarProps = {
@@ -13,7 +13,8 @@ type SidebarProps = {
  * The sidebar (ui-ux-design-system.md 7.1). From 640px it is a column beside the page: its background and
  * border stretch with the page, so they reach the bottom of a long page, while the links stay in view in a
  * sticky inner box that scrolls on its own. The width comes from `<html data-sidebar>` (the saved choice)
- * or the screen width; below 640px the column is gone and the drawer takes over.
+ * or the screen width; below 640px the column is gone and the drawer takes over (its code loads on first
+ * open).
  */
 export function Sidebar({ navigation }: SidebarProps): JSX.Element {
   return (
@@ -27,7 +28,7 @@ export function Sidebar({ navigation }: SidebarProps): JSX.Element {
           <SidebarCategories categories={navigation.categories} />
         </div>
       </aside>
-      <SidebarDrawer
+      <SidebarDrawerLoader
         links={navigation.main}
         headerLinks={navigation.header}
         categories={navigation.categories}

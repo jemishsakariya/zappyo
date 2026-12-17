@@ -7,10 +7,11 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { fakeBotCheck } from '../support/bot-check-fake';
 import { refreshCaches } from '../support/cache-refresh';
+import { expect, test } from '../support/csp-test';
 import { withClient } from '../support/database';
 import {
   refreshHomepage,

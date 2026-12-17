@@ -3,7 +3,9 @@
  * paint, and without JavaScript the site default is used.
  */
 import { dataOf, PublicSettingsSchema } from '@zappyo/validation';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
+
+import { expect, test } from './support/csp-test';
 
 const STORAGE_KEY = 'zappyo:theme:v1';
 

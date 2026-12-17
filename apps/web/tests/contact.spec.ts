@@ -5,10 +5,11 @@
  * breadcrumb and no accessibility violation.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { uniqueEmail } from './support/account-state';
 import { fakeBotCheck, PASSING_BOT_CHECK_TOKEN } from './support/bot-check-fake';
+import { expect, test } from './support/csp-test';
 import {
   contactMessagesFrom,
   forgetRateLimits,
@@ -197,7 +198,12 @@ test('has its title, description, canonical address and breadcrumb', async ({ pa
 for (const theme of ['dark', 'light']) {
   test(`has no accessibility violations in the ${theme} theme, with the field messages shown`, async ({
     page,
+    browserName,
   }) => {
+    test.skip(
+      browserName === 'firefox',
+      'Headless Firefox crashes while axe reads the form with its field messages; Chromium and WebKit check it (P8-FE-05).',
+    );
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await fakeBotCheck(page, 'pass');
     await page.goto(PATH);

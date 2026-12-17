@@ -57,7 +57,7 @@ const EnvironmentSchema = z.object({
   GAME_DOMAIN_PROTOCOL: z.enum(['http', 'https']),
   /**
    * Where browsers send upload parts (decision 0028 section 8): its origin is allowed in `connect-src` on
-   * the developer pages. Empty or unset: `STORAGE_PUBLIC_ENDPOINT`, else `STORAGE_ENDPOINT`, the same rule
+   * every page (FE-0034). Empty or unset: `STORAGE_PUBLIC_ENDPOINT`, else `STORAGE_ENDPOINT`, the same rule
    * as the admin panel, so one value serves both.
    */
   STORAGE_UPLOAD_ORIGIN: OptionalHttpUrl,

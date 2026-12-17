@@ -7,7 +7,7 @@
  * The job scores every public game and the test replaces the homepage, so it runs in "Site-wide Chromium";
  * every game's scores and badges, the homepage and the `analytics` settings are put back afterwards.
  */
-import { devices, expect, test, type Locator, type Page } from '@playwright/test';
+import { devices, type Locator, type Page } from '@playwright/test';
 
 import {
   restoreAnalyticsSettings,
@@ -17,6 +17,7 @@ import {
 } from '../support/analytics-state';
 import { refreshCaches } from '../support/cache-refresh';
 import { createCatalog, removeCatalog, type Catalog } from '../support/catalog-state';
+import { expect, test } from '../support/csp-test';
 import { replaceHomepage, restoreHomepage, type SavedHomepage } from '../support/homepage-state';
 import {
   computeScores,

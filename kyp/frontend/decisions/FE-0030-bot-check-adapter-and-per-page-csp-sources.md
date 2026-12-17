@@ -7,6 +7,11 @@
 | **Decided by** | The team, while building the first part of P6-FE-03, P6-FE-04 and P6-FE-08 |
 | **Affects** | `apps/web/features/bot-check/`; `apps/web/lib/page-csp-sources.ts`, `lib/security-headers.ts`, `proxy.ts`; `apps/web/lib/config.ts`; `packages/game-adapters/src/player/game-player-stage.tsx`; [../security.md](../security.md) section 3; refines [0028](../../decisions/0028-phase-6-submission-rules.md) section 8 and [0029](../../decisions/0029-cloudflare-turnstile-for-public-forms.md) |
 
+> **Changed by [FE-0034](./FE-0034-enforced-content-security-policy.md) (2026-12-17):** the policy is
+> enforced, and the widget's origin and the upload origin are on every page, not per page: a page reached
+> by a link keeps the first page's policy. `pageCspSources` became `formCspSources`. The adapter is
+> unchanged.
+
 ## Context
 
 Decisions 0028 and 0029 chose Cloudflare Turnstile for the public forms, a small adapter loaded on demand,

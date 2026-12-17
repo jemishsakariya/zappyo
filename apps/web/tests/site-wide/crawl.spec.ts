@@ -8,10 +8,10 @@
  * sees the database as it is now. Run it alone with
  * `pnpm exec playwright test tests/site-wide/crawl.spec.ts --project "Site-wide Chromium" --no-deps`.
  */
-import { expect, test } from '@playwright/test';
 import { z } from 'zod';
 
 import { refreshCaches, revalidateWebsiteTags } from '../support/cache-refresh';
+import { expect, test } from '../support/csp-test';
 import {
   crawlSite,
   internalPathOf,

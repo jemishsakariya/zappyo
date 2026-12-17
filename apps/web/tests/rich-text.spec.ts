@@ -4,7 +4,8 @@
  * markup is gone; axe passes in both themes.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+
+import { expect, test } from './support/csp-test';
 
 const PATH = '/internal/gallery/content';
 

@@ -5,9 +5,10 @@
  * description smuggled in never runs. The screenshots are of the info panel and "More like this", whose
  * games are the test's own; "Popular right now" depends on every game in the database, so it is not drawn.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 import { unstickHeader } from './support/screenshots';
 
