@@ -42,26 +42,26 @@ test('hiding a published game takes it off the public routes at once', async ({
   await makeTestGameReady(page, game.id, imageId);
 
   await openPublication(page, game.id);
-  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   await expect(page.getByText('Game published')).toBeVisible();
   expect(await publicGameStatus(game.slug)).toBe(200);
   const site = await openWebsite(context);
   const lists = { categorySlug: category.slug, searchText: suffix };
   await expectGameOnLists(site, game, { ...lists, listed: true });
 
-  await confirmStatusAction(page, 'Hide', `Hide '${title}'?`, 'Hide');
+  await confirmStatusAction(page, 'Hide', `Hide '${title}'?`, 'Hide game');
   await expect(page.getByText('Game hidden')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View on site (opens in a new tab)' })).toBeHidden();
   expect(await publicGameStatus(game.slug)).toBe(404);
   await expectGameOnLists(site, game, { ...lists, listed: false });
 
-  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   // The first toast may still be on screen.
   await expect(page.getByText('Game published').last()).toBeVisible();
   expect(await publicGameStatus(game.slug)).toBe(200);
   await expectGameOnLists(site, game, { ...lists, listed: true });
 
-  await confirmStatusAction(page, 'Archive', `Archive '${title}'?`, 'Archive');
+  await confirmStatusAction(page, 'Archive', `Archive '${title}'?`, 'Archive game');
   await expect(page.getByText('Game archived')).toBeVisible();
   expect(await publicGameStatus(game.slug)).toBe(404);
 });

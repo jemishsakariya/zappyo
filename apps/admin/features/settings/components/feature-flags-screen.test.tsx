@@ -131,7 +131,7 @@ describe('the feature flags screen', () => {
     const reports = await flagItem('Game reports');
     await user.click(within(reports).getByRole('switch', { name: 'Game reports' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Turn Game reports off?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Turn Game reports off' }));
     await waitFor(() => {
       expect(api.saveFeaturesSettings).toHaveBeenCalledWith({
         values: { ratings: true, favorites: true, gameReports: false },
@@ -157,7 +157,7 @@ describe('the feature flags screen', () => {
     });
     await user.click(within(favourites).getByRole('switch', { name: 'Favourites' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Turn Favourites off?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Turn Favourites off' }));
     expect(await within(dialog).findByText(/Someone else changed the flags/)).toBeDefined();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {

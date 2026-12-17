@@ -85,7 +85,7 @@ export function ScheduleDialog({
           : `Change when '${itemTitle}' is published?`
       }
       description={description}
-      confirmLabel="Schedule"
+      confirmLabel="Schedule publishing"
       trigger={trigger}
       confirmDisabled={!touched || problem !== null || publishAt === null}
       onOpenChange={(open) => {

@@ -165,7 +165,7 @@ export function PageStatusCard({
                 key={action}
                 title={`Publish '${page.title}'?`}
                 description={`It goes live at /${page.slug} at once, and the menus that may list it show it.`}
-                confirmLabel={confirmLegal ? 'Publish anyway' : 'Publish'}
+                confirmLabel={confirmLegal ? 'Publish page anyway' : 'Publish page'}
                 trigger={trigger(action)}
                 onConfirm={() => run(action, { action, confirmLegalReviewPending: confirmLegal })}
               >
@@ -182,7 +182,7 @@ export function PageStatusCard({
                   ? 'Its scheduled publish is cancelled and it stays off the website. You can publish it again later.'
                   : `Visitors get “Page not found” at /${page.slug}, and the menus stop listing it. You can publish it again later.`
               }
-              confirmLabel="Unpublish"
+              confirmLabel="Unpublish page"
               tone="danger"
               trigger={trigger(action)}
               onConfirm={() => run(action, { action })}

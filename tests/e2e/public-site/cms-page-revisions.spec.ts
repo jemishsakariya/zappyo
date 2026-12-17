@@ -81,7 +81,7 @@ test('a CMS page is previewed, published, edited and restored to an older revisi
   // Published: the page is at its address, with its title and canonical.
   await statusActions(page).getByRole('button', { name: 'Publish', exact: true }).click();
   const publish = page.getByRole('alertdialog', { name: `Publish '${title}'?` });
-  await publish.getByRole('button', { name: 'Publish', exact: true }).click();
+  await publish.getByRole('button', { name: 'Publish page', exact: true }).click();
   await expect(
     page.getByText('Page published. The website updates within a few seconds.'),
   ).toBeVisible();
@@ -116,7 +116,7 @@ test('a CMS page is previewed, published, edited and restored to an older revisi
   await revisionOne.click();
   await page.getByRole('button', { name: 'Restore…' }).click();
   const restore = page.getByRole('alertdialog', { name: 'Restore revision 1?' });
-  await restore.getByRole('button', { name: 'Restore', exact: true }).click();
+  await restore.getByRole('button', { name: 'Restore revision', exact: true }).click();
   await expect(
     page.getByText('Revision 1 restored as revision 3. The website updates within a few seconds.'),
   ).toBeVisible();

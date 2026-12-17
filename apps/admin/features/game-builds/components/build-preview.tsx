@@ -8,6 +8,7 @@ import Link from 'next/link';
 import type { JSX, ReactNode } from 'react';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
+import { LoadingRegion, PreviewSkeleton } from '@/components/feedback/skeletons';
 import { useFullPageLoad } from '@/hooks/use-full-page-load';
 import { routes } from '@/lib/routes';
 
@@ -72,7 +73,11 @@ export function BuildPreview({ game, runtime, buildId, hosting }: BuildPreviewPr
       );
     }
     if (build === undefined) {
-      return <Notice>Loading the build…</Notice>;
+      return (
+        <LoadingRegion label="Loading the build">
+          <PreviewSkeleton />
+        </LoadingRegion>
+      );
     }
     if (previewGame === null) {
       return <Notice>{notPreviewableText(build)}</Notice>;

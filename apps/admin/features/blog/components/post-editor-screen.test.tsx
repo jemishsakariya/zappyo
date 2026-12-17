@@ -378,7 +378,7 @@ describe('publishing', () => {
     expect(screen.queryByText(/To publish, add/)).toBeNull();
     await user.click(actionButton('Publish'));
     const dialog = await screen.findByRole('alertdialog', { name: "Publish 'Ten winter games'?" });
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish post' }));
     await waitFor(() => {
       expect(screen.getByText('Live at /blog/ten-winter-games.')).toBeDefined();
     });
@@ -396,7 +396,7 @@ describe('publishing', () => {
     api.getBlogPost.mockResolvedValue(draft({ title: 'Winter picks', updatedAt: SAVED_AT }));
     await user.click(actionButton('Publish'));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish post' }));
     expect(
       await within(dialog).findByText(/Someone else changed this post meanwhile/),
     ).toBeDefined();

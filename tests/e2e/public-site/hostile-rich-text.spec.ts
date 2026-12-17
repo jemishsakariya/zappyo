@@ -170,7 +170,7 @@ test('the hostile set saved through a CMS page runs nothing on the public page',
   await actions.getByRole('button', { name: 'Publish', exact: true }).click();
   await page
     .getByRole('alertdialog', { name: `Publish '${title}'?` })
-    .getByRole('button', { name: 'Publish', exact: true })
+    .getByRole('button', { name: 'Publish page', exact: true })
     .click();
   await expect(
     page.getByText('Page published. The website updates within a few seconds.'),

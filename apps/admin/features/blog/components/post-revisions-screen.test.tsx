@@ -90,7 +90,7 @@ describe('the post revisions', () => {
     await user.click(await screen.findByRole('button', { name: 'Restore…' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Restore revision 1?' });
     expect(within(dialog).getByText(/replace the post’s current ones/)).toBeDefined();
-    await user.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Restore revision' }));
     await waitFor(() => {
       expect(api.restoreBlogPostRevision).toHaveBeenCalledWith(WINTER_POST_ID, 'rev-1', {
         updatedAt: UPDATED_AT,

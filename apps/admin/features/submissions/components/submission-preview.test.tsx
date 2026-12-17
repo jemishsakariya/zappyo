@@ -55,6 +55,14 @@ afterEach(() => {
 });
 
 describe('the submission preview', () => {
+  it('shows the frame as a loading shape until the submission arrives (P8-AD-08)', async () => {
+    api.getSubmission.mockReturnValue(new Promise(() => undefined));
+    renderPreview();
+    const region = (await screen.findByText('Loading the submission')).closest('[aria-busy]');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText(/…$/)).toBeNull();
+  });
+
   it('says it is untrusted, and plays the game from its private address', async () => {
     const user = renderPreview();
     expect(

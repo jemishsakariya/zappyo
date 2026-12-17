@@ -7,6 +7,7 @@ import { Skeleton } from '@zappyo/ui';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { LoadingRegion } from '@/components/feedback/skeletons';
+import { StatusBadge } from '@/components/status-badge';
 
 import { useQueues } from '../api/jobs.queries';
 import { QUEUE_TEXT } from '../lib/jobs';
@@ -35,11 +36,7 @@ function QueueCard({ queue }: { queue: SystemQueue }): JSX.Element {
         <h2 id={headingId} className="text-title-small">
           {text.label}
         </h2>
-        {queue.isPaused ? (
-          <span className="rounded-pill bg-surf2 px-2.5 text-meta font-semibold text-warning">
-            Paused
-          </span>
-        ) : null}
+        {queue.isPaused ? <StatusBadge kind="queue" status="PAUSED" /> : null}
       </div>
       <p className="text-body-sm text-mute">{text.description}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-body-sm">

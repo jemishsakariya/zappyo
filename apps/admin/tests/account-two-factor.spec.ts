@@ -138,11 +138,11 @@ test('turning two-factor off needs the password; then the password alone signs i
   await page.getByRole('button', { name: 'Turn off two-factor' }).click();
   const dialog = page.getByRole('dialog', { name: 'Turn off two-factor?' });
   await dialog.getByLabel('Your password').fill('not-the-password');
-  await dialog.getByRole('button', { name: 'Turn off' }).click();
+  await dialog.getByRole('button', { name: 'Turn off two-factor' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('That password is not correct.');
 
   await dialog.getByLabel('Your password').fill(admin.password);
-  await dialog.getByRole('button', { name: 'Turn off' }).click();
+  await dialog.getByRole('button', { name: 'Turn off two-factor' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Two-factor is off.')).toBeVisible();
   await expect(twoFactorSection(page).getByText('Off', { exact: true })).toBeVisible();

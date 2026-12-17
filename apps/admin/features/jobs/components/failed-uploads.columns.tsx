@@ -87,7 +87,7 @@ export function failedUploadActions(
         title: `Retry ${buildName(build)}?`,
         description:
           'The build is processed again from the uploaded file. It goes live only if the game is set to publish it.',
-        confirmLabel: 'Retry',
+        confirmLabel: 'Retry build',
       },
     });
   }

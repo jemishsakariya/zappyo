@@ -331,7 +331,7 @@ describe('the submission review screen', () => {
     await waitFor(() => {
       expect(textOf(approve)).toContain('Subject: About your game (APPROVE)');
     });
-    await user.click(within(approve).getByRole('button', { name: 'Approve' }));
+    await user.click(within(approve).getByRole('button', { name: 'Approve submission' }));
     await waitFor(() => {
       expect(api.decideSubmission).toHaveBeenCalledWith('submission-1', {
         decision: 'APPROVE',

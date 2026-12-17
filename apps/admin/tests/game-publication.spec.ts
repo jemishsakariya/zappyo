@@ -104,13 +104,16 @@ test('a ready game goes through every status change', async ({ page }) => {
   await actions(page).getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('alertdialog', { name: `Publish '${title}'?` })).toBeVisible();
   await expectNoAxeViolations(page);
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish', exact: true }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Publish game', exact: true })
+    .click();
   await expect(page.getByText('Game published')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View on site (opens in a new tab)' })).toBeVisible();
   await expect(statusSection(page)).toContainText('Published: visible to everyone.');
   expect(await status()).toBe('PUBLISHED');
 
-  await confirmAction(page, 'Hide', `Hide '${title}'?`, 'Hide');
+  await confirmAction(page, 'Hide', `Hide '${title}'?`, 'Hide game');
   await expect(page.getByText('Game hidden')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View on site (opens in a new tab)' })).toBeHidden();
   expect(await status()).toBe('HIDDEN');
@@ -122,7 +125,7 @@ test('a ready game goes through every status change', async ({ page }) => {
   const nextYear = new Date().getFullYear() + 1;
   await schedule.getByLabel('Publish on').fill(`${String(nextYear)}-06-15T09:30`);
   await expectNoAxeViolations(page);
-  await schedule.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await schedule.getByRole('button', { name: 'Schedule publishing', exact: true }).click();
   await expect(schedule).toBeHidden();
   // Browsers write the time with "at" or a comma.
   const when = `15 June ${String(nextYear)}(,| at) 09:30`;
@@ -162,7 +165,7 @@ test('a ready game goes through every status change', async ({ page }) => {
   await expect(enable).toBeHidden();
   await expect(actions(page).getByRole('button', { name: 'Publish', exact: true })).toBeEnabled();
 
-  await confirmAction(page, 'Archive', `Archive '${title}'?`, 'Archive');
+  await confirmAction(page, 'Archive', `Archive '${title}'?`, 'Archive game');
   await expect(page.getByText('Game archived')).toBeVisible();
   expect(await status()).toBe('ARCHIVED');
   // An archived game can be published again.
@@ -186,7 +189,7 @@ test('the server refuses a game that stopped being ready, and the tab marks the 
   });
   expect(changed.status()).toBe(200);
 
-  await confirmAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   await expect(checklist(page).getByRole('alert')).toHaveText(
     'Publishing was refused: the game is not ready. The lines marked below are missing.',
   );

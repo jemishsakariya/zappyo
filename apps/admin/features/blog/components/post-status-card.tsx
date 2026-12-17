@@ -161,7 +161,7 @@ export function PostStatusCard({
                 key={action}
                 title={`Publish '${post.title}'?`}
                 description={`It goes live at ${publicPaths.blogPost(post.slug)} at once and is listed on the blog.`}
-                confirmLabel="Publish"
+                confirmLabel="Publish post"
                 trigger={trigger(action)}
                 onConfirm={() => run(action, { action })}
               />
@@ -176,7 +176,7 @@ export function PostStatusCard({
                   ? 'Its scheduled publish is cancelled and it stays off the website. You can publish it again later.'
                   : `Visitors get “Page not found” at ${publicPaths.blogPost(post.slug)}, and the blog stops listing it. You can publish it again later.`
               }
-              confirmLabel="Unpublish"
+              confirmLabel="Unpublish post"
               tone="danger"
               trigger={trigger(action)}
               onConfirm={() => run(action, { action })}

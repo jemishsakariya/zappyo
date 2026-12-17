@@ -83,7 +83,7 @@ test('the sitemap, the title and the canonical follow publish, a meta title, a n
 
   // Published: in the sitemap, with the site's title pattern and its own canonical.
   await openPublication(page, game.id);
-  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   await expect(page.getByText('Game published')).toBeVisible();
   await expectInGameSitemap(gamePath(game), true);
   await expectOnWebsite(site, gamePath(game), async () => {
@@ -123,13 +123,13 @@ test('the sitemap, the title and the canonical follow publish, a meta title, a n
 
   // Hidden: out of the sitemap, and the page is gone.
   await openPublication(page, game.id);
-  await confirmStatusAction(page, 'Hide', `Hide '${title}'?`, 'Hide');
+  await confirmStatusAction(page, 'Hide', `Hide '${title}'?`, 'Hide game');
   await expect(page.getByText('Game hidden')).toBeVisible();
   await expectInGameSitemap(gamePath({ slug: newSlug }), false);
   await expectWebsiteStatus(gamePath({ slug: newSlug }), '404');
 
   // Published again, then moved to the bin: out of the sitemap again, and the page is gone.
-  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+  await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
   await expect(page.getByText('Game published').last()).toBeVisible();
   await expectInGameSitemap(gamePath({ slug: newSlug }), true);
   await page.getByRole('button', { name: 'Move to bin' }).click();

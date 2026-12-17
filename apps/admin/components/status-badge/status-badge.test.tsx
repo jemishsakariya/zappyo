@@ -78,6 +78,7 @@ describe('the status mapping', () => {
       label: 'Not verified',
       tone: 'warning',
     });
+    expect(statusLook('queue', 'PAUSED')).toEqual({ label: 'Paused', tone: 'warning' });
   });
 
   it('falls back to neutral with the raw value for an unknown status', () => {

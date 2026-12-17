@@ -51,7 +51,7 @@ export const DECISION_COPY: Readonly<Record<DecisionKind, DecisionCopy>> = {
       'The developer is emailed that their game is accepted. Approving publishes nothing: convert the submission to a draft game next.',
     fieldLabel: 'Message to the developer (optional)',
     fieldHint: 'Added to the email. Up to 5,000 characters.',
-    confirm: 'Approve',
+    confirm: 'Approve submission',
     done: 'Submission approved. The developer is emailed.',
     tone: 'default',
     limit: 5_000,

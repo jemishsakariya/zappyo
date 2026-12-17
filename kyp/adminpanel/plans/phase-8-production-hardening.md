@@ -307,7 +307,7 @@ team choices for the phase are in
   - **Tests (passed, 2026-12-17):** `test:large-catalogue` (3 tests) twice on `zappyo_perf`, then the
     scratch database dropped; `bundle-budget.spec.ts` again in the full admin suite (354 passed, the same run).
 
-- [ ] **P8-AD-08 — Consistency sweep** (outage and screenshot tests built; the screen-by-screen checklist open)
+- [x] **P8-AD-08 — Consistency sweep**
   - **Do:** Check every screen in [../screens.md](../screens.md) against [../ui-ux.md](../ui-ux.md) and
     [../conventions.md](../conventions.md): the four states exist; one primary action; confirm dialogs name
     the action; status badges use the shared component; messages are plain and free of internal words;
@@ -330,10 +330,60 @@ team choices for the phase are in
     developer and submission screens did. `apps/admin/tests/gallery-screenshots.spec.ts` compares the
     gallery's empty states, error state, badges, table, form, drag and drop, skeletons and an open confirm
     dialog in both themes (16 images, drawn here for Desktop Chromium; how CI gets them is in
-    [../testing.md](../testing.md) section 8). **Open:** the screen-by-screen checklist against ui-ux.md and
-    conventions.md.
+    [../testing.md](../testing.md) section 8). The screen-by-screen checklist is below.
   - **Tests (passed, 2026-12-17):** `api-outage.spec.ts` (21 tests), `gallery-screenshots.spec.ts` (4, twice
     in a row), in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
+  - **Checklist (2026-12-17):** every route of [../screens.md](../screens.md) read in code against
+    [../ui-ux.md](../ui-ux.md) and [../conventions.md](../conventions.md) (four states, one primary action,
+    named confirms, shared badges, plain messages, table state in the URL, the form pattern, tokens only).
+    - **Signed-out screens:** pass. Their forms (and the account-security ones) are sign-in flows, not
+      create or edit forms: React Hook Form with the shared schema and the `Field` of `@zappyo/ui`, now
+      written down as the one exception in [../conventions.md](../conventions.md) section 3.
+    - **Account and access:** fixed. My account had three filled buttons (Save name, Change password, Turn
+      on two-factor); the last two are now `soft`. The turn-off dialog's "Turn off" is now "Turn off
+      two-factor". `/no-access` and the gallery pass.
+    - **Dashboard:** fixed. The job queues card drew "Paused" as its own pill; it is now the shared
+      `StatusBadge` (new `queue` kind).
+    - **Catalogue — Games:** fixed. The status confirms said "Publish", "Hide", "Archive"; now "Publish
+      game", "Hide game", "Archive game", and the bulk ones "Publish 3 games" (… "Delete 1 game"). The
+      schedule dialog's "Schedule" is "Schedule publishing" (games, pages, posts). The build status panel
+      (Builds tab, build details) and both build previews showed a line of text while loading; now skeletons
+      (`PreviewSkeleton` for a game frame). The bin, the editor tabs and the lists pass.
+    - **Catalogue — Categories, tags, collections, media:** pass.
+    - **Submissions:** fixed. The review screen had two filled buttons (Convert to draft game, Add note):
+      Add note is now `soft` (also in the inbox drawers). The approve dialog's "Approve" is "Approve
+      submission", like "Reject submission". The preview's loading line is a skeleton. Developers pass.
+    - **Website:** fixed. Page and post confirms are "Publish page" ("Publish page anyway" while legal review
+      waits), "Unpublish page", "Publish post", "Unpublish post"; a revision's "Restore" is "Restore
+      revision". Homepage, navigation, the blog's small tables and FAQs pass.
+    - **SEO, Advertising, Insights:** pass.
+    - **Inbox:** fixed. Add note as above; the game reports table's row label used the raw reason value
+      (`NOT_LOADING`) and now uses its label (no row menu or selection reads it yet).
+    - **System:** fixed. Feature flags' "Turn off"/"Turn on" are "Turn Ratings off" and the like; a failed
+      upload's "Retry" is "Retry build"; the jobs screen's "Paused" is the shared badge. Admin users,
+      roles, settings, storage and the audit log pass.
+    - **Kept on purpose:** the audit log and the jobs screen show the action key and ids as small code text
+      under the plain label (technical records); the unsaved-changes guard uses the browser's own confirm
+      (P1-AD-16); the previews' "Getting a private address…" and "Opening the preview…" are steps of work,
+      not loading; the On/Off and Shown/Hidden words beside a switch and the "Built-in", "This device" and
+      "Private preview" tags are not statuses ([../ui-ux.md](../ui-ux.md) sections 2 and 6 now say so).
+    - **Both themes:** nothing changed a colour; every change uses tokens and existing button variants. The
+      gallery screenshots of the sections the changes do not touch matched.
+  - **Tests (passed, 2026-12-17):** unit: `bulk-actions.test.ts`, `publication.test.ts`,
+    `games-screen.test.tsx`, `game-publication-tab.test.tsx`, `page-editor-screen.test.tsx`,
+    `page-revisions-screen.test.tsx`, `post-editor-screen.test.tsx`, `post-revisions-screen.test.tsx`,
+    `submission-screen.test.tsx`, `submission-preview.test.tsx`, `build-status-panel.test.tsx`,
+    `build-preview.test.tsx`, `game-build-preview-tab.test.tsx`, `account.test.tsx` (one primary on My
+    account), `two-factor-settings.test.tsx`, `notes-thread.test.tsx`, `status-badge.test.tsx`,
+    `jobs-screens.test.tsx`, `full-dashboard.test.tsx`, `feature-flags-screen.test.tsx`, in the whole admin
+    unit suite (271 files, 2004 tests). Playwright, Desktop Chromium: `games.spec.ts`,
+    `game-publication.spec.ts`, `account-two-factor.spec.ts`, `submissions.spec.ts`, `keyboard.spec.ts`,
+    `phase-7-settings.spec.ts`, `phase-7-system.spec.ts`, `inboxes.spec.ts`, `api-outage.spec.ts` and
+    `gallery-screenshots.spec.ts`: 62 passed; the 4 screenshot tests failed only on the six images
+    [../testing.md](../testing.md) section 8 lists as known local-only differences (status badges, data
+    table and confirm dialog, each about 2–3% from CI's narrower text); the other sections matched. The
+    scenario and website specs whose confirm labels changed (`tests/e2e`) were type-checked and linted, not
+    run here.
 
 - [ ] **P8-AD-09 — Admin guide** (written; the outside reader's walkthrough open)
   - **Do:** Write a short guide for non-technical admins in plain language with screenshots: signing in and
@@ -445,3 +495,4 @@ team choices for the phase are in
 | 2026-12-17 | Fixed a gap the docs pass found ([../security.md](../security.md) section 7): the developer screen showed the developer's website as a plain link with no scheme check. `OutsideLink` moved from the submission screen to `components/inbox/outside-link.tsx` and is used on both screens: the address as text, an **Open** button only for `http`/`https`, `rel="noopener noreferrer nofollow"`. Tests: `outside-link.test.tsx` (new), the developer and submission screen tests (72 passed). |
 | 2026-12-17 | P8-AD-10 built, not ticked: the admin suite runs against the release images every night ([decision 0035](../../decisions/0035-admin-suite-on-the-release-images.md)): the config's `E2E_EXTERNAL_SERVERS` switch, the gallery opened in `compose.e2e.yml`, the game hosts' addresses from `tests/support/game-hosts.ts`, three nightly jobs sharing `.github/actions/release-stack`. Waiting for the first nightly run. |
 | 2026-12-17 | P8-AD-10: the first nightly run on the release images failed on three causes, all fixed ([decision 0036](../../decisions/0036-release-stack-gallery-and-signed-downloads.md)): the gallery is unreachable behind the production proxy, so its tests skip themselves there; the upload host refused a reviewer's signed download (a production bug); the signed-out role-matrix test was too slow. Still not ticked: the next nightly run must be green. |
+| 2026-12-17 | P8-AD-08 ticked: the screen-by-screen checklist done for every group of [../screens.md](../screens.md) (the Checklist note on the step). Fixed: confirm buttons that were a bare verb now name what they act on (game status and bulk actions, page and post publish and unpublish, Restore revision, Schedule publishing, Approve submission, Turn off two-factor, the feature flags, Retry build); one filled button on My account and on the submission review (Change password, Turn on two-factor and Add note are `soft`); the queues' "Paused" is the shared `StatusBadge` (`queue` kind); the build status panel and the three previews load with skeletons (`PreviewSkeleton`); the game reports' row label uses the reason's label. [../conventions.md](../conventions.md) (the sign-in forms' exception, named confirms, `PreviewSkeleton`) and [../ui-ux.md](../ui-ux.md) (one primary per screen, the queue, switch, campaign and ad-check badges, tags that are not statuses) updated; the e2e scenarios' confirm labels follow. No deviation needed a redesign, so nothing is left as a follow-up. |

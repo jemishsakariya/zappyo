@@ -4,6 +4,7 @@ import type {
   ChangePasswordBody,
   MyProfile,
   PaginationQuery,
+  TwoFactorStatus,
   UpdateMyProfileBody,
 } from '@zappyo/validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,7 @@ import {
   WRONG_CURRENT_PASSWORD_MESSAGE,
 } from './change-password-form';
 import { MySessionsList } from './my-sessions-list';
+import { TwoFactorSettings } from './two-factor-settings';
 
 const mocks = vi.hoisted(() => ({
   changeMyPassword: vi.fn<(body: ChangePasswordBody) => Promise<void>>(),
@@ -28,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   listMySessions: vi.fn<(params: PaginationQuery) => Promise<ListResult<AdminSessionSummary>>>(),
   endMySession: vi.fn<(sessionId: string) => Promise<void>>(),
   endMyOtherSessions: vi.fn<() => Promise<void>>(),
+  getTwoFactorStatus: vi.fn<() => Promise<TwoFactorStatus>>(),
   refresh: vi.fn<() => void>(),
 }));
 vi.mock('../api/auth.api', () => mocks);
@@ -154,6 +157,28 @@ describe('AccountNameForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save name' }));
     expect(await screen.findByText('Enter a name.')).toBeDefined();
     expect(mocks.updateMyProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('My account', () => {
+  it('has one primary action, the name form Save; the password and two-factor buttons are secondary (P8-AD-08)', async () => {
+    mocks.getTwoFactorStatus.mockResolvedValue({
+      isEnabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+    });
+    renderInPanel(
+      <>
+        <AccountNameForm />
+        <ChangePasswordForm />
+        <TwoFactorSettings />
+      </>,
+    );
+    expect(await screen.findByRole('link', { name: 'Turn on two-factor' })).toBeDefined();
+    const primary = [...document.querySelectorAll('button, a')].filter((element) =>
+      element.className.includes('bg-acc-fill'),
+    );
+    expect(primary.map((element) => element.textContent)).toEqual(['Save name']);
   });
 });
 

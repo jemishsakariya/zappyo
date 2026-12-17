@@ -10,6 +10,7 @@ import { formatDate } from '@zappyo/utilities';
 import Link from 'next/link';
 import type { JSX } from 'react';
 
+import { StatusBadge } from '@/components/status-badge';
 import { countText } from '@/features/ads';
 import { formatFileSize } from '@/lib/format';
 import { routes } from '@/lib/routes';
@@ -157,9 +158,7 @@ function QueuesTable({ queues }: { queues: SystemQueue[] }): JSX.Element {
             <th scope="row" className="py-1 text-start font-normal">
               <span className="flex flex-wrap items-center gap-1">
                 {QUEUE_LABELS[queue.queue]}
-                {queue.isPaused ? (
-                  <span className="rounded-pill bg-surf2 px-2 text-meta text-ink">Paused</span>
-                ) : null}
+                {queue.isPaused ? <StatusBadge kind="queue" status="PAUSED" /> : null}
               </span>
             </th>
             <td className="py-1 text-end tabular-nums">

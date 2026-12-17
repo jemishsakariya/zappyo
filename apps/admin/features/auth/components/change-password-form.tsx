@@ -166,7 +166,7 @@ export function ChangePasswordForm(): JSX.Element {
           registration={register('confirmPassword')}
         />
         <div>
-          <Button type="submit" variant="accent" disabled={isSubmitting}>
+          <Button type="submit" variant="soft" disabled={isSubmitting}>
             {isSubmitting ? 'Changing…' : 'Change password'}
           </Button>
         </div>

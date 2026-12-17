@@ -345,7 +345,7 @@ test('6. publish a ready game, and Escape closes a dialog back to its button', a
   await expect
     .poll(() => dialog.evaluate((node) => node.contains(document.activeElement)))
     .toBe(true);
-  await activate(page, dialog.getByRole('button', { name: 'Publish', exact: true }));
+  await activate(page, dialog.getByRole('button', { name: 'Publish game', exact: true }));
   await expect(dialog).toBeHidden();
   await expect(toasts(page)).toContainText('Game published');
 

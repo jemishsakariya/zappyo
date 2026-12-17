@@ -142,7 +142,7 @@ export async function publishRealBuild(
   if (publishWith === 'panel') {
     await openPublication(page, game.id);
     await expect(requiredLines(page).filter({ hasText: 'Missing' })).toHaveCount(0);
-    await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish');
+    await confirmStatusAction(page, 'Publish', `Publish '${title}'?`, 'Publish game');
     await expect(page.getByText('Game published')).toBeVisible();
   } else {
     // Straight in PostgreSQL the API never hears of it, so the test refreshes the website itself; the

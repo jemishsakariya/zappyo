@@ -92,10 +92,12 @@ afterEach(() => {
 });
 
 describe('the build status panel', () => {
-  it('says it is loading until the build arrives', async () => {
+  it('shows a loading shape until the build arrives (P8-AD-08)', async () => {
     api.getBuild.mockReturnValue(new Promise(() => undefined));
     renderPanel();
-    expect(await screen.findByText('Loading the build…')).toBeTruthy();
+    const region = (await screen.findByText('Loading the build')).closest('[aria-busy]');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText(/…$/)).toBeNull();
   });
 
   it('shows a queued build waiting, with the steps it has passed', async () => {

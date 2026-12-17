@@ -110,7 +110,7 @@ describe('Turn off two-factor', () => {
     const user = renderSettings();
     const dialog = await openDialog(user);
 
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off two-factor' }));
     expect(await within(dialog).findByText('Enter your password.')).toBeDefined();
     expect(disableTwoFactor).not.toHaveBeenCalled();
 
@@ -118,7 +118,7 @@ describe('Turn off two-factor', () => {
       new ApiError({ status: 401, code: 'INVALID_CREDENTIALS', message: 'x', requestId: 'r' }),
     );
     await user.type(within(dialog).getByLabelText('Your password'), 'wrong one');
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off two-factor' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe(
       'That password is not correct.',
     );
@@ -132,7 +132,7 @@ describe('Turn off two-factor', () => {
     const dialog = await openDialog(user);
 
     await user.type(within(dialog).getByLabelText('Your password'), 'correct horse');
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off two-factor' }));
 
     expect(disableTwoFactor.mock.calls[0]?.[0]).toEqual({ password: 'correct horse' });
     await waitFor(() => {

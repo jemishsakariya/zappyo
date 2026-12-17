@@ -192,7 +192,7 @@ describe('the status actions', () => {
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Publish 'Car Racing'?" });
     expect(within(dialog).getByText('It will be visible to everyone.')).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish game' }));
 
     expect(api.changeGameStatus).toHaveBeenCalledWith(GAME.id, 'publish');
     expect(await screen.findByText('Game published')).toBeTruthy();
@@ -201,8 +201,8 @@ describe('the status actions', () => {
   });
 
   it.each([
-    ['Hide', 'PUBLISHED', 'unpublish', "Hide 'Car Racing'?", 'Hide', 'Game hidden'],
-    ['Archive', 'DRAFT', 'archive', "Archive 'Car Racing'?", 'Archive', 'Game archived'],
+    ['Hide', 'PUBLISHED', 'unpublish', "Hide 'Car Racing'?", 'Hide game', 'Game hidden'],
+    ['Archive', 'DRAFT', 'archive', "Archive 'Car Racing'?", 'Archive game', 'Game archived'],
     [
       'Send for review',
       'DRAFT',
@@ -247,7 +247,7 @@ describe('the status actions', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish game' }));
 
     expect((await noticeOf()).textContent).toBe(
       'Publishing was refused: the game is not ready. The lines marked below are missing.',
@@ -294,7 +294,7 @@ describe('the status actions', () => {
     api.getGame.mockResolvedValue({ ...GAME, status: 'PUBLISHED' });
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publish' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publish game' }),
     );
 
     expect((await noticeOf()).textContent).toBe(
@@ -318,7 +318,7 @@ describe('the status actions', () => {
     api.getGame.mockResolvedValue({ ...GAME, isDisabled: true });
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
     await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publish' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publish game' }),
     );
 
     expect((await noticeOf()).textContent).toBe(
@@ -342,7 +342,7 @@ describe('the status actions', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Publish' }));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Publish game' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('Try again in a moment.');
   });
 });
@@ -367,7 +367,7 @@ describe('scheduling', () => {
     const user = await renderTab();
     await user.click(await screen.findByRole('button', { name: 'Schedule' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Schedule 'Car Racing'?" });
-    const confirm = within(dialog).getByRole('button', { name: 'Schedule' });
+    const confirm = within(dialog).getByRole('button', { name: 'Schedule publishing' });
     expect(confirm.hasAttribute('disabled')).toBe(true);
     const field = within(dialog).getByLabelText('Publish on');
     expect(within(dialog).getByText(/^Your time zone: /)).toBeTruthy();

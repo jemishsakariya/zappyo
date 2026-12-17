@@ -84,6 +84,15 @@ afterEach(() => {
 });
 
 describe('the build preview in the game editor', () => {
+  it('shows the frame as a loading shape until the player settings arrive (P8-AD-08)', async () => {
+    api.getRuntimeConfig.mockReturnValue(new Promise(() => undefined));
+    renderTab();
+    const region = (await screen.findByText('Loading the player settings')).closest('[aria-busy]');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText(/…$/)).toBeNull();
+    expect(builds.createPreviewToken).not.toHaveBeenCalled();
+  });
+
   it("plays this game's build with the game's player settings", async () => {
     const user = renderTab();
     await user.click(await screen.findByRole('button', { name: 'Play Car Racing' }));

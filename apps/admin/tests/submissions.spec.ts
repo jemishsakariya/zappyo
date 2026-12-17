@@ -224,7 +224,7 @@ test('a reviewer reads a submission, previews it, approves it and turns it into 
   await expect(emailPreview).toContainText(`Subject: “${submission.gameTitle}” was approved`);
   await expect(emailPreview).toContainText('Welcome aboard. <b>Thanks</b>');
   expect(await axeViolations(page)).toEqual([]);
-  await approve.getByRole('button', { name: 'Approve', exact: true }).click();
+  await approve.getByRole('button', { name: 'Approve submission', exact: true }).click();
   await expect(page.getByText('Submission approved. The developer is emailed.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Decision' })).toContainText(
     'Approved. Convert it to a draft game',
