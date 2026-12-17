@@ -1,7 +1,7 @@
 'use client';
 
 import type { CatalogueRef } from '@zappyo/validation';
-import { useId, type JSX } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 
 import { Button, Select, Skeleton } from '@zappyo/ui';
 
@@ -155,9 +155,16 @@ function addPrompt(isFull: boolean, choices: number, max: number): string {
   return choices === 0 ? 'No other category' : 'Choose a category…';
 }
 
-/** The select that adds a category, once the tree has loaded. */
+/**
+ * The select and button that add a category, once the tree has loaded. The select only chooses; Add
+ * category adds the chosen one. A select that added on every change would add each category a keyboard
+ * user's arrow or typed letter passes on the way to the one they want (WCAG 3.2.2, found by P8-AD-03).
+ */
 function AddCategory({ tree, options, isFull, max, onAdd }: AddCategoryProps): JSX.Element {
   const selectId = useId();
+  const [choice, setChoice] = useState('');
+  const select = useRef<HTMLSelectElement>(null);
+  const isOffered = options.some((option) => option.value === choice);
   if (tree.isPending) {
     return (
       <div className="flex flex-col gap-2">
@@ -178,28 +185,43 @@ function AddCategory({ tree, options, isFull, max, onAdd }: AddCategoryProps): J
       </div>
     );
   }
+  const isDisabled = isFull || options.length === 0;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={selectId} className="text-body-sm font-semibold text-ink">
         Add a category
       </label>
-      <Select
-        id={selectId}
-        value=""
-        disabled={isFull || options.length === 0}
-        onChange={(event) => {
-          if (event.target.value !== '') {
-            onAdd(event.target.value);
-          }
-        }}
-      >
-        <option value="">{addPrompt(isFull, options.length, max)}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </Select>
+      <div className="flex items-center gap-2">
+        <Select
+          ref={select}
+          id={selectId}
+          value={isOffered ? choice : ''}
+          disabled={isDisabled}
+          onChange={(event) => {
+            setChoice(event.target.value);
+          }}
+        >
+          <option value="">{addPrompt(isFull, options.length, max)}</option>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        <Button
+          type="button"
+          variant="soft"
+          disabled={isDisabled || !isOffered}
+          onClick={() => {
+            onAdd(choice);
+            setChoice('');
+            // The button is off until the next choice: focus goes back to the select.
+            select.current?.focus();
+          }}
+        >
+          Add category
+        </Button>
+      </div>
     </div>
   );
 }

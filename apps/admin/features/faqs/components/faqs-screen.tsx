@@ -6,7 +6,7 @@ import { useId, useRef, type JSX } from 'react';
 
 import { Button, EmptyState, Select, Skeleton } from '@zappyo/ui';
 
-import { DataTablePagination } from '@/components/data-table/data-table-pagination';
+import { DataTablePagination, type PageStep } from '@/components/data-table/data-table-pagination';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { LoadingRegion } from '@/components/feedback/skeletons';
 import { PageHeader } from '@/components/layout/page-header';
@@ -86,6 +86,7 @@ function ScopeFilter({
  */
 export function FaqsScreen(): JSX.Element {
   const table = useUrlTableState(ListFaqGroupsQuerySchema);
+  const pageStep = useRef<PageStep | null>(null);
   const groups = useFaqGroups(table.params);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = groups.data?.data ?? NO_GROUPS;
@@ -140,6 +141,7 @@ export function FaqsScreen(): JSX.Element {
           <DataTablePagination
             meta={groups.data.meta}
             shownRows={list.length}
+            handOverRef={pageStep}
             onPage={table.setPage}
             onPageSize={table.setPageSize}
           />

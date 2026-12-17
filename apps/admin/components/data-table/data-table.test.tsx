@@ -242,6 +242,13 @@ describe('the URL', () => {
       expect(await rowsShown()).toHaveLength(6);
     });
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
+    // Next is off on the last page, so it gives focus to Previous rather than to the page itself.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Previous' }));
+
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+    });
 
     await user.selectOptions(screen.getByLabelText('Rows per page'), '48');
     expect(memoryRouter.current()).toBe('/games?pageSize=48');
@@ -268,6 +275,22 @@ describe('the URL', () => {
     });
     expect(memoryRouter.replace).toHaveBeenCalledTimes(1);
     expect(memoryRouter.current()).toBe('/games?q=Game+1');
+  });
+
+  it('/ focuses the search, but is typed as a character inside a field', async () => {
+    const user = renderScreen('/games');
+    await rowsShown();
+    const search = screen.getByLabelText('Search games');
+    await user.keyboard('/');
+    expect(document.activeElement).toBe(search);
+    expect(search).toHaveProperty('value', '');
+
+    await user.type(search, 'a/b');
+    expect(search).toHaveProperty('value', 'a/b');
+    const status = screen.getByRole('combobox', { name: 'Status' });
+    status.focus();
+    await user.keyboard('/');
+    expect(document.activeElement).toBe(status);
   });
 
   it('shows the search and filters as chips; Clear all removes them', async () => {

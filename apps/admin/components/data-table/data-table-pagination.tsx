@@ -2,7 +2,7 @@
 
 import type { PaginationMeta } from '@zappyo/validation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useId, type JSX } from 'react';
+import { useEffect, useId, useRef, type JSX, type RefObject } from 'react';
 
 import { Button, Select } from '@zappyo/ui';
 
@@ -19,17 +19,30 @@ export function rangeText(meta: PaginationMeta, shownRows: number): string {
   return `${first.toLocaleString('en-GB')}–${last.toLocaleString('en-GB')} of ${meta.total.toLocaleString('en-GB')}`;
 }
 
+/** Previous or Next: the button that takes focus once the page has changed. */
+export type PageStep = 'previous' | 'next';
+
 type DataTablePaginationProps = {
   meta: PaginationMeta;
+  /**
+   * Which button takes focus once the page has changed. The screen holds it, so it lasts while the
+   * pagination is not shown (a table without the previous page's rows shows none while the next loads).
+   */
+  handOverRef: RefObject<PageStep | null>;
   shownRows: number;
   onPage: (page: number) => void;
   onPageSize: (pageSize: number) => void;
 };
 
-/** Under the table: the range, the page size, and Previous and Next. */
+/**
+ * Under the table: the range, the page size, and Previous and Next. Next is turned off on the last page
+ * and Previous on the first, so the button that took the admin there gives focus to the other one: focus
+ * never falls back to the page itself (P8-AD-03).
+ */
 export function DataTablePagination({
   meta,
   shownRows,
+  handOverRef,
   onPage,
   onPageSize,
 }: DataTablePaginationProps): JSX.Element {
@@ -39,6 +52,16 @@ export function DataTablePagination({
     ? PAGE_SIZE_OPTIONS
     : [...PAGE_SIZE_OPTIONS, meta.pageSize].sort((a, b) => a - b);
   const lastPage = Math.max(1, meta.totalPages);
+  const steps = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = steps.current?.querySelector<HTMLButtonElement>(
+      `[data-step="${handOverRef.current ?? ''}"]`,
+    );
+    if (target !== null && target !== undefined && !target.disabled) {
+      handOverRef.current = null;
+      target.focus();
+    }
+  }, [handOverRef, meta.page]);
 
   return (
     <nav
@@ -67,11 +90,13 @@ export function DataTablePagination({
         <span>
           Page {meta.page} of {lastPage}
         </span>
-        <div className="flex gap-2">
+        <div ref={steps} className="flex gap-2">
           <Button
+            data-step="previous"
             size="md"
             disabled={meta.page <= 1}
             onClick={() => {
+              handOverRef.current = meta.page - 1 <= 1 ? 'next' : null;
               onPage(meta.page - 1);
             }}
           >
@@ -79,9 +104,11 @@ export function DataTablePagination({
             Previous
           </Button>
           <Button
+            data-step="next"
             size="md"
             disabled={meta.page >= lastPage}
             onClick={() => {
+              handOverRef.current = meta.page + 1 >= lastPage ? 'previous' : null;
               onPage(meta.page + 1);
             }}
           >

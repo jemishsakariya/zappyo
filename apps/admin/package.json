@@ -12,7 +12,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "guide:images": "playwright test --project \"Admin guide\""
+    "guide:images": "playwright test --project \"Admin guide\"",
+    "test:large-catalogue": "playwright test -c playwright.large-catalogue.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "catalog:",

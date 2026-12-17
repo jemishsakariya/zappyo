@@ -23,7 +23,7 @@ import type { UrlTableState } from '@/hooks/use-url-table-state';
 import type { ListResult } from '@/services/api-client';
 
 import { BulkBar } from './bulk-bar';
-import { DataTablePagination } from './data-table-pagination';
+import { DataTablePagination, type PageStep } from './data-table-pagination';
 import { DataTableToolbar } from './data-table-toolbar';
 import { RowActionsMenu } from './row-actions-menu';
 import type { BulkAction, ConfirmSpec, DataTableColumn, DataTableFilter, RowAction } from './types';
@@ -137,6 +137,7 @@ export function DataTable<Row extends RowData>({
   // A stable empty list while loading, so the table does not rebuild its rows on every render.
   const [noRows] = useState<Row[]>([]);
   const rows = query.data?.data ?? noRows;
+  const pageStepFocus = useRef<PageStep | null>(null);
   const pageKey = JSON.stringify(state.params);
 
   // Selection belongs to one page of one view: it is dropped when the page, sort or filters change.
@@ -442,6 +443,7 @@ export function DataTable<Row extends RowData>({
         <DataTablePagination
           meta={meta}
           shownRows={rows.length}
+          handOverRef={pageStepFocus}
           onPage={state.setPage}
           onPageSize={state.setPageSize}
         />

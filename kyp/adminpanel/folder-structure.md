@@ -151,7 +151,8 @@ apps/admin/
 │   ├── permissions/                <Can permission="…">
 │   ├── layout/                     Shell, sidebar (state, saved choice, before-paint script), top bar,
 │   │                               breadcrumbs, page header, the sign-in card, View on site link
-│   │                               (view-on-site-link.tsx, P3-AD-08)
+│   │                               (view-on-site-link.tsx, P3-AD-08), focus after a screen change
+│   │                               (focus-after-navigation.tsx, P8-AD-03)
 │   ├── data-table/                 The one table: columns, toolbar, pagination, bulk bar, URL state
 │   ├── form/                       AppForm and useAppForm, the fields, sections, action bar, error banner
 │   ├── feedback/                   Toasts (toast store + Toaster), skeletons, load-error and no-access
@@ -213,7 +214,8 @@ apps/admin/
 │                                   lists inside dialogs such as the media picker; useFullPageLoad: a page
 │                                   with its own security policy loads itself in full, AD-0011;
 │                                   useOpenItem: the item a drawer shows, from ?open= in the URL, P6-AD-06;
-│                                   useUrlDateRange: the report dates in ?from&to, P7-AD-01)
+│                                   useUrlDateRange: the report dates in ?from&to, P7-AD-01;
+│                                   useFocusKeptIn: focus stays in a group whose buttons change, P8-AD-03)
 │
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)
@@ -264,7 +266,11 @@ apps/admin/
 │                                   support/test-servers.ts fixes the ports (admin 3101, API 4101, worker 4102),
 │                                   support/panel-routes.ts is the route and permission table (P8-AD-01);
 │                                   __screenshots__/ holds the approved images, admin-guide.guide.ts draws
-│                                   the admin guide's pictures (never a test run)
+│                                   the admin guide's pictures (never a test run); support/keyboard.ts
+│                                   drives a screen by Tab alone and checks each focus ring, and
+│                                   support/seeded-items.ts writes the items the route table names
+│                                   (P8-AD-03); large-catalogue.perf.ts times the lists on the large
+│                                   catalogue (P8-AD-07, by hand with its own config below)
 ├── test/                           Vitest support: setup.ts, sample-session.ts, memory-router.ts (a
 │                                   stand-in for next/navigation), empty-module.ts, and sample data
 │                                   for feature tests (admin-users-samples.tsx, media-samples.ts,
@@ -272,6 +278,8 @@ apps/admin/
 │                                   game-samples.ts, tag-samples.ts), and dom-text.ts (an element's text or attribute
 │                                   for assertions: the tests use no DOM matcher library)
 ├── playwright.config.ts            Production build on port 3101 + the real API (4101) and the worker (4102)
+├── playwright.large-catalogue.config.ts  The same build and API on the scratch database of
+│                                   `pnpm db:seed:large` (`test:large-catalogue`, P8-AD-07)
 ├── vitest.config.ts
 ├── tsconfig.json                   Extends packages/config; "@/…" points at apps/admin
 └── package.json

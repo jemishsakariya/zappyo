@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/react';
+import type userEvent from '@testing-library/user-event';
 import type { AdminCategory, CatalogueRef } from '@zappyo/validation';
 import { useState, type JSX } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/services/api-error';
 import { renderInPanel } from '@/test/admin-users-samples';
+import { attributeOf } from '@/test/dom-text';
 import { sampleCategory } from '@/test/category-samples';
 
 import type * as Catalogue from './catalogue';
@@ -114,6 +116,12 @@ async function addSelect(): Promise<HTMLSelectElement> {
   return asSelect(await screen.findByLabelText('Add a category'));
 }
 
+/** Chooses a category in the select, then presses Add category. */
+async function addCategory(user: ReturnType<typeof userEvent.setup>, id: string): Promise<void> {
+  await user.selectOptions(await addSelect(), id);
+  await user.click(screen.getByRole('button', { name: 'Add category' }));
+}
+
 beforeEach(() => {
   calls.readCategoryTree.mockReset().mockResolvedValue(tree());
 });
@@ -148,9 +156,11 @@ describe('CategoryPicker', () => {
         .map((option) => option.textContent),
     ).toEqual(['Choose a category…', 'Action', 'Action / Shooter', 'Puzzle']);
     expect(calls.readCategoryTree).toHaveBeenCalledWith(expect.any(AbortSignal));
-    await user.selectOptions(select, ID.shooter);
+    await addCategory(user, ID.shooter);
     expect(onChange).toHaveBeenLastCalledWith({ ids: [ID.shooter], primaryId: ID.shooter });
-    await user.selectOptions(await addSelect(), ID.puzzle);
+    // Focus is back on the select, ready for the next one.
+    expect(document.activeElement).toBe(await addSelect());
+    await addCategory(user, ID.puzzle);
     expect(chosen()).toEqual([
       { path: 'Action / Shooter', primary: true },
       { path: 'Puzzle', primary: false },
@@ -161,6 +171,21 @@ describe('CategoryPicker', () => {
         .map((option) => option.textContent),
     ).toEqual(['Choose a category…', 'Action']);
     expect((await addSelect()).value).toBe('');
+  });
+
+  it('only chooses on a change of the select: nothing is added until Add category', async () => {
+    const onChange = vi.fn<(value: CategoryChoice) => void>();
+    const user = renderInPanel(<Harness onChange={onChange} />);
+    const select = await addSelect();
+    const add = screen.getByRole('button', { name: 'Add category' });
+    expect(attributeOf(add, 'disabled')).not.toBeNull();
+    // A keyboard user passes Action on the way to Puzzle.
+    await user.selectOptions(select, ID.action);
+    await user.selectOptions(select, ID.puzzle);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(attributeOf(add, 'disabled')).toBeNull();
+    await user.click(add);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ids: [ID.puzzle], primaryId: ID.puzzle });
   });
 
   it('keeps exactly one primary category as the admin switches and removes them', async () => {

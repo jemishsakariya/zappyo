@@ -74,6 +74,7 @@ test.describe('with games.edit', () => {
     await form(page)
       .getByLabel('Add a category')
       .selectOption({ label: `Racing ${id} / Karts ${id}` });
+    await form(page).getByRole('button', { name: 'Add category' }).click();
     await primaryGroup(page)
       .getByRole('radio', { name: `Racing ${id} / Karts ${id}` })
       .check();

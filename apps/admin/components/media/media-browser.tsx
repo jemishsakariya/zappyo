@@ -1,7 +1,7 @@
 'use client';
 
 import { ImagePlus, SearchX } from 'lucide-react';
-import type { JSX, ReactNode } from 'react';
+import { useRef, type JSX, type ReactNode } from 'react';
 
 import { Button, EmptyState, Skeleton } from '@zappyo/ui';
 import type { AdminMediaAsset, ListMediaQuery } from '@zappyo/validation';
@@ -10,6 +10,7 @@ import {
   DataTablePagination,
   DataTableToolbar,
   type DataTableFilter,
+  type PageStep,
 } from '@/components/data-table';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { LoadingRegion } from '@/components/feedback/skeletons';
@@ -74,6 +75,7 @@ export function MediaBrowser({
 }: MediaBrowserProps): JSX.Element {
   const query = useMediaList(params);
   const items: readonly AdminMediaAsset[] = query.data?.data ?? [];
+  const pageStep = useRef<PageStep | null>(null);
 
   let body: ReactNode;
   if (query.isPending) {
@@ -123,6 +125,7 @@ export function MediaBrowser({
         <DataTablePagination
           meta={meta}
           shownRows={items.length}
+          handOverRef={pageStep}
           onPage={state.setPage}
           onPageSize={state.setPageSize}
         />

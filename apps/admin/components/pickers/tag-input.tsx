@@ -2,7 +2,7 @@
 
 import type { CatalogueRef } from '@zappyo/validation';
 import { Plus, X } from 'lucide-react';
-import { useEffect, useId, useState, type JSX } from 'react';
+import { useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
 
 import { Input } from '@zappyo/ui';
 
@@ -30,7 +30,9 @@ type TagInputProps = {
 
 /**
  * Chooses tags (kyp/adminpanel/screens.md, the game Basic tab): the chosen tags with Remove on each, then a
- * search whose matches are added with one click. Tags are made on the tags screen, not here.
+ * search whose matches are added with one click. Tags are made on the tags screen, not here. Adding or
+ * removing a tag removes the button that did it, so focus goes back to the search (or, with the most tags
+ * chosen, to the group), never to the page itself (P8-AD-03).
  */
 export function TagInput({
   id,
@@ -44,8 +46,23 @@ export function TagInput({
   readOnly = false,
 }: TagInputProps): JSX.Element {
   const isFull = value.length >= max;
+  const group = useRef<HTMLFieldSetElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    if (changes > 0) {
+      (search.current ?? group.current)?.focus();
+    }
+  }, [changes]);
+
+  function choose(tags: CatalogueRef[]): void {
+    onChange(tags);
+    setChanges((count) => count + 1);
+  }
+
   return (
     <fieldset
+      ref={group}
       id={id}
       tabIndex={-1}
       aria-describedby={messageIdOf(id, hint, error)}
@@ -72,7 +89,7 @@ export function TagInput({
                   className="inline-flex size-6 items-center justify-center rounded-pill text-mute hover:bg-surf hover:text-ink focus-visible:outline-2 focus-visible:outline-acc"
                   onBlur={onBlur}
                   onClick={() => {
-                    onChange(value.filter((item) => item.id !== tag.id));
+                    choose(value.filter((item) => item.id !== tag.id));
                   }}
                 >
                   <X aria-hidden="true" className="size-3.5" />
@@ -88,9 +105,10 @@ export function TagInput({
       {readOnly || isFull ? null : (
         <TagSearch
           chosen={value}
+          searchRef={search}
           onBlur={onBlur}
           onAdd={(tag) => {
-            onChange([...value, tag]);
+            choose([...value, tag]);
           }}
         />
       )}
@@ -101,12 +119,13 @@ export function TagInput({
 
 type TagSearchProps = {
   chosen: readonly CatalogueRef[];
+  searchRef: RefObject<HTMLInputElement | null>;
   onAdd: (tag: CatalogueRef) => void;
   onBlur?: (() => void) | undefined;
 };
 
 /** A search box, debounced, and the matching tags not chosen yet, each added with one click. */
-function TagSearch({ chosen, onAdd, onBlur }: TagSearchProps): JSX.Element {
+function TagSearch({ chosen, searchRef, onAdd, onBlur }: TagSearchProps): JSX.Element {
   const searchId = useId();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
@@ -130,6 +149,7 @@ function TagSearch({ chosen, onAdd, onBlur }: TagSearchProps): JSX.Element {
         Find a tag to add
       </label>
       <Input
+        ref={searchRef}
         id={searchId}
         type="search"
         value={text}

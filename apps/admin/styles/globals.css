@@ -58,6 +58,16 @@
     outline-offset: 2px;
   }
 
+  /*
+   * Date and time fields put focus on one of their parts (day, month, year, the calendar button) inside
+   * the browser's own control, where `:focus-visible` does not reach the field, and the calendar button
+   * not even `:focus`: they show the ring while focus is anywhere inside them (found by P8-AD-03).
+   */
+  input:is([type='date'], [type='datetime-local'], [type='time'], [type='month']):focus-within {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
   /* People who ask for less motion get none (ui-ux.md section 13). */
   @media (prefers-reduced-motion: reduce) {
     *,

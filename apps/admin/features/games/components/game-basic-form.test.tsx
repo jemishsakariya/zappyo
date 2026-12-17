@@ -291,6 +291,7 @@ describe('the Basic tab', () => {
     await fill(user, input('Short description'), 'Race the karts.');
     await fill(user, input('Long description'), '<p>Five tracks.</p>');
     await user.selectOptions(await screen.findByLabelText('Add a category'), ID.karts);
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
     await user.click(screen.getByRole('radio', { name: 'Racing / Karts' }));
     await user.click(screen.getByRole('button', { name: 'Remove Fast' }));
     await user.type(screen.getByLabelText('Find a tag to add'), 'car');
@@ -435,6 +436,7 @@ describe('the Basic tab', () => {
     const user = renderTab(undefined, client);
     await openForm();
     await user.selectOptions(await screen.findByLabelText('Add a category'), ID.karts);
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
     await user.type(screen.getByLabelText('Find a tag to add'), 'speed');
     await user.click(await screen.findByRole('button', { name: 'Add Speed' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));

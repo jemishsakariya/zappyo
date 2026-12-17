@@ -2,7 +2,7 @@
 
 import { formatDate } from '@zappyo/utilities';
 import { publicPaths, type AdminBlogPost } from '@zappyo/validation';
-import { useId, type JSX } from 'react';
+import { useId, useRef, type JSX } from 'react';
 
 import { Button } from '@zappyo/ui';
 
@@ -12,6 +12,7 @@ import { ScheduleDialog } from '@/components/feedback/schedule-dialog';
 import { toast } from '@/components/feedback/toast-store';
 import { FormSection } from '@/components/form';
 import { usePanelConfig } from '@/components/providers/panel-config';
+import { useFocusKeptIn } from '@/hooks/use-focus-kept-in';
 import {
   contentActionLabel,
   offeredContentActions,
@@ -90,6 +91,9 @@ export function PostStatusCard({
   const waitId = useId();
   const needsId = useId();
   const missing = missingForPublish(post);
+  // Publish turns into Unpublish: focus moves to the actions, not to the page.
+  const group = useRef<HTMLDivElement>(null);
+  useFocusKeptIn(group, offeredContentActions(post.status).join(' '));
 
   async function run(action: ContentAction, request: BlogPostStatusRequest): Promise<void> {
     try {
@@ -130,7 +134,7 @@ export function PostStatusCard({
 
   return (
     <FormSection title="Publishing" description={postStatusText(post)}>
-      <div role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
+      <div ref={group} role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
         <PreviewButton
           disabled={hasUnsavedChanges}
           previewUrl={async () => {
