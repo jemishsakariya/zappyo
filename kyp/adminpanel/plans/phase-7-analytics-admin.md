@@ -63,7 +63,7 @@ P7-PL-01 settles them.
 
 ### Dashboard
 
-- [ ] **P7-AD-02 — Full dashboard**
+- [x] **P7-AD-02 — Full dashboard**
   - **Do:** Replace the welcome page content with the real dashboard: games by status (total, published,
     draft, hidden, archived), pending submissions, total categories, total game launches, active users,
     popular games, recent activity (from the audit log), processing jobs, failed uploads, storage usage,
@@ -87,6 +87,38 @@ P7-PL-01 settles them.
     P7-PL-01.
   - **Decided (P7-PL-01, 2026-12-17):** "Recent activity" shows only for admins with `audit-logs.view`. No web
     vitals anywhere ([decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md)).
+  - **Built (2026-12-17):** `FullDashboard` (`features/dashboard/components/full-dashboard.tsx`) replaces
+    `DashboardNumbers` on `/` and reads `GET /v1/admin/dashboard` once for the chosen days (one loading shape,
+    one failure with Try again). **Games and builds** as before (now given the data); **Activity** with a
+    **Days shown** select (7, 28, 90 days, `?days=` in the address; `lib/dashboard-range.ts`), **Game
+    activity** (totals and one row per day with a CSS bar), **Popular games** and **Ad performance** (the ad
+    reports' waiting words while `WAITING_FOR_PROVIDER_APPROVAL`, never a number; provider numbers once they
+    report); **Operations** with **Pending submissions**, **Job queues**, **Storage** and **Recent
+    activity**. Each card links to its screen (`routes.analytics`, `adReports`, `submissions`, `jobs`,
+    `storage`, `auditLog`: the last four added to `lib/routes.ts` with the names the other Phase 7 screens
+    use). A `null` part hides its card (`lib/dashboard-parts.ts`, `partView`), and a section with no card is
+    hidden; a part in `unavailable` keeps its card with "We could not read … just now." and Try again
+    ([BE-0033](../../backend/decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)). P7-AD-01's charts and
+    `DateRangePicker` were not used (built at the same time elsewhere): the bars are plain HTML and the
+    range a select, both easy to swap. "Total categories" is not on the dashboard: the contract has no such
+    number.
+  - **Tests (passed, 2026-12-17):** component `full-dashboard.test.tsx` (14: loading; one failure with the
+    request id and Try again; only games and builds without any Phase 7 permission; the last 7 days asked
+    by default, a chosen range written to the address and asked for, a range read from the address; the
+    activity numbers, each day and the popular games with their links; empty activity; popular games without
+    links without `games.view`; ads waiting with no number; provider numbers once reported; pending,
+    queues, storage and recent activity with their links; each operations card's empty words; recent
+    activity hidden without `audit-logs.view`; an unavailable part's card and its Try again),
+    `dashboard-numbers.test.tsx` (now given the data), `dashboard-range.test.ts`, `dashboard-parts.test.ts`,
+    `dashboard.api.test.ts`, `app/(panel)/page.test.tsx`; the admin unit suite (253 files, 1844 tests).
+    Playwright `tests/dashboard.spec.ts` (7, Desktop Chromium, real API): a Super Admin sees every card, the
+    numbers shown equal the API's for the same range (launches, pending submissions, the newest audit entry,
+    the ads' waiting state and storage's state when so), each card's link, and the days kept in the address
+    and after a reload; a Content Manager sees only Games and builds and Job queues, an Analytics Viewer the
+    activity, ads and queues but no submissions, storage or audit log; axe on the full dashboard in both
+    themes and for the Analytics Viewer; `accessibility.spec.ts` and `role-matrix.spec.ts` still pass. "Numbers
+    match after creating known activity" is checked in the API's integration test with seeded summaries
+    (P7-BE-08); creating the activity through the public site is P7-AD-11's and P7-PL-03's scenario.
 
 ### Analytics
 
@@ -296,3 +328,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on each step. P7-AD-07 now lists only the groups still to build (General, Branding, Maintenance, Game uploads, Analytics, and what P7-PL-01 settles) and drops the SMTP secrets (decision 0028 section 6); its "Send test email" Blocked row is gone (built in P6-AD-10). P7-AD-02 extends the built dashboard page; P7-AD-06 shows no IP (only a hash is stored); P7-AD-09 retries failed builds only; P7-AD-11 moves to `apps/admin/tests/` and leaves cross-app checks to P7-PL-03. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. "Clean inactive builds now" dropped from P7-AD-10. Status In progress. |
 | 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-AD-07 about `games.playerDefaults`. The dashboard's Phase 7 parts (`AdminDashboardSchema`) are each `null` without their permission. |
+| 2026-12-17 | P7-AD-02 ticked: the full dashboard on `/` with the days in the address, a card per Phase 7 part shown only with its permission, an error card for a part the API could not read, and the ad card's waiting words ([BE-0033](../../backend/decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)). |

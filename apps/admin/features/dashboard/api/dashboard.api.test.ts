@@ -14,11 +14,17 @@ beforeEach(() => {
 });
 
 describe('the dashboard call', () => {
-  it('reads GET /dashboard with its schema, passing the abort signal on', async () => {
+  it('reads GET /dashboard for the range with its schema, passing the abort signal on', async () => {
+    const range = { from: '2026-12-11', to: '2026-12-17' };
     const signal = new AbortController().signal;
-    await getDashboard(signal);
-    expect(client.get).toHaveBeenCalledWith('/dashboard', AdminDashboardSchema, { signal });
-    await getDashboard();
-    expect(client.get).toHaveBeenLastCalledWith('/dashboard', AdminDashboardSchema, {});
+    await getDashboard(range, signal);
+    expect(client.get).toHaveBeenCalledWith('/dashboard', AdminDashboardSchema, {
+      query: range,
+      signal,
+    });
+    await getDashboard(range);
+    expect(client.get).toHaveBeenLastCalledWith('/dashboard', AdminDashboardSchema, {
+      query: range,
+    });
   });
 });
