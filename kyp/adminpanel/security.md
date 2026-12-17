@@ -141,7 +141,7 @@ names.
 | Content | How the admin panel shows it |
 |---|---|
 | Submission text, contact messages, report text | As plain text. React escapes it. Line breaks are kept with CSS, not HTML. |
-| Links submitted by outsiders (developer website, demo URL) | Shown as text with a separate "Open" button. Opens in a new tab with `rel="noopener noreferrer nofollow"`. Only `http` and `https` are made clickable. Built on the submission review screen; the developer screen does not follow it yet (section 15). |
+| Links submitted by outsiders (developer website, demo URL) | Shown as text with a separate "Open" button. Opens in a new tab with `rel="noopener noreferrer nofollow"`. Only `http` and `https` are made clickable. Built on the submission review screen and the developer screen (`OutsideLink` in `components/inbox`, fixed in P8). |
 | Images submitted by outsiders | Shown only after the server has re-encoded them. Never loaded from an outside URL. A submission's icon and screenshots are the API's WebP copies, `GET /v1/admin/submissions/{id}/files/{fileId}/image`, on the panel's own origin (`img-src 'self'`); the upload itself is never shown (P6-AD-03). |
 | File names and paths from a ZIP | Plain text in a monospace list. Never used to build a link or a path on the client. |
 | Processing and scan logs | Plain text in a `<pre>` block. |
@@ -314,7 +314,7 @@ this has run yet on the production stack with real domains and Cloudflare (P8-AD
 | No third-party request from any screen; no ad script or ad host (4) | `security-review.spec.ts` (every route), `advertising.spec.ts` | Tested |
 | `dangerouslySetInnerHTML` only in the three allowed files (7) | The lint rule and `packages/config/eslint/react.test.js` | Tested |
 | Outside text shown as text (7) | `security-review.spec.ts` (contact message, game report), `submissions.spec.ts`, `inboxes.spec.ts` | Tested |
-| Outside links: text with an **Open** button, `rel="noopener noreferrer nofollow"`, `http`/`https` only (7) | The submission review screen (`OutsideLink`) | Built there. The developer screen (`/developers/[developerId]`) still shows the website as a plain link with `rel="noopener noreferrer"` and no scheme check; the API accepts only `https` addresses from the submission form, so this is a small gap, not an open hole |
+| Outside links: text with an **Open** button, `rel="noopener noreferrer nofollow"`, `http`/`https` only (7) | The submission review screen and the developer screen (`OutsideLink` in `components/inbox`, `outside-link.test.tsx`) | Built. The developer screen used a plain link until P8; it now shares the submission screen's component |
 | Preview: no admin cookie to the game host, token required, the game's call to the admin API refused, other origins' messages ignored (8) | `game-build-preview.spec.ts`, `submissions.spec.ts`, end-to-end scenario 5, `game-preview-frame.test.tsx` | Tested |
 | Secrets never in an answer, the query cache, the audit entry or the logs (10) | `security-review.spec.ts`, `apps/api/src/common/logger/logger.test.ts` | Tested |
 | Signed upload URL: at most 15 minutes, its own key only, cannot read, refused once expired (12) | `security-review.spec.ts`, `packages/storage/src/storage.integration.test.ts` | Tested |

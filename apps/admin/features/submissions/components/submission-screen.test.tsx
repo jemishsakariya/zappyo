@@ -23,7 +23,7 @@ import {
 
 import type { SubmissionDecision } from '../api/submissions.api';
 
-import { SubmissionScreen, isWebAddress } from './submission-screen';
+import { SubmissionScreen } from './submission-screen';
 
 vi.mock('next/navigation', () => import('@/test/memory-router'));
 
@@ -138,9 +138,6 @@ describe('the submission review screen', () => {
     const game = sectionOf('Game');
     expect(textOf(game)).toContain('javascript:alert(1)');
     expect(within(game).queryByRole('link')).toBeNull();
-    expect(isWebAddress('http://pixelforge.test/game')).toBe(true);
-    expect(isWebAddress('data:text/html,hi')).toBe(false);
-    expect(isWebAddress('not an address')).toBe(false);
   });
 
   it('shows every submitted text as text, never as markup', async () => {

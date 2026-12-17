@@ -11,4 +11,5 @@ export {
   type InboxListStatus,
   type InboxTimelineEntry,
 } from './inbox-list';
+export { OutsideLink, isWebAddress } from './outside-link';
 export { INBOX_TEXT_LIMIT, InboxTriage, triageBody, type InboxItemState } from './inbox-triage';

@@ -2,7 +2,7 @@
 
 import { formatDate } from '@zappyo/utilities';
 import type { AdminSubmission, SupportedDevice } from '@zappyo/validation';
-import { ExternalLink, Eye, ShieldAlert } from 'lucide-react';
+import { Eye, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import type { JSX, ReactNode } from 'react';
 
@@ -10,7 +10,7 @@ import { Button } from '@zappyo/ui';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
-import { FactList, VisitorText } from '@/components/inbox';
+import { FactList, OutsideLink, VisitorText } from '@/components/inbox';
 import { PageHeader } from '@/components/layout/page-header';
 import { NotesThread } from '@/components/notes-thread';
 import { StatusBadge } from '@/components/status-badge';
@@ -91,41 +91,6 @@ function SubmittedText({ label, text }: { label: string; text: string }): JSX.El
       <h3 className="text-body-sm font-semibold text-ink">{label}</h3>
       <VisitorText text={text} emptyText="Not given." />
     </div>
-  );
-}
-
-/** Whether an address the developer gave may be opened: only `http` and `https` (security.md section 7). */
-export function isWebAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * An address the developer gave: shown as text, with an "Open" button that opens it in a new tab without
- * the panel as referrer. Any other kind of address stays text.
- */
-function OutsideLink({ url, name }: { url: string; name: string }): JSX.Element {
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      <span className="break-all">{url}</span>
-      {isWebAddress(url) ? (
-        <Button asChild variant="soft" size="sm">
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            aria-label={`Open ${name} in a new tab`}
-          >
-            <ExternalLink aria-hidden="true" className="size-4" />
-            Open
-          </a>
-        </Button>
-      ) : null}
-    </span>
   );
 }
 

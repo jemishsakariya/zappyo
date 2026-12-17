@@ -22,8 +22,7 @@ this file.
 > Known gaps, not built: no bin or Undo for
 > deleted pages and posts ([conventions.md](./conventions.md) section 4); the upload's size message does not
 > link to the upload settings; no "a desktop is recommended" note on phones ([ui-ux.md](./ui-ux.md) section 14);
-> no session reload after an unexpected `403` (roles-and-permissions.md section 6); the developer screen shows
-> a developer's website as a plain link ([security.md](./security.md) section 15).
+> no session reload after an unexpected `403` (roles-and-permissions.md section 6).
 
 ## What the admin panel is
 

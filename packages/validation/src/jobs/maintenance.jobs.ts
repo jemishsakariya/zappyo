@@ -41,7 +41,10 @@ export const CLEANUP_UPLOAD_SESSIONS = maintenanceJob('cleanup-upload-sessions',
 export const PURGE_INACTIVE_BUILDS = maintenanceJob('purge-inactive-builds', 15);
 /** Queues `check-external-url` for each published external game. */
 export const CHECK_EXTERNAL_URLS = maintenanceJob('check-external-urls', 5);
-/** Queues `process-build` again for builds left `QUEUED` because their job could not be added. */
+/**
+ * Queues `process-build` again for builds left `QUEUED` for 5 minutes (their job could not be added) and
+ * for builds left `SCANNING` or `PROCESSING` for 90 minutes (their job lost with Redis's data).
+ */
 export const REQUEUE_STUCK_BUILDS = maintenanceJob('requeue-stuck-builds', 5);
 /**
  * Rebuilds the SEO reports (missing metadata, broken internal links) through the API's internal route

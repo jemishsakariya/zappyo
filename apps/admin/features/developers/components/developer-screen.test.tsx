@@ -51,8 +51,12 @@ describe('the developer page', () => {
     expect(textOf(details)).toContain('Ana Pixel');
     expect(textOf(details)).toContain('ana@pixelforge.test');
     expect(textOf(details)).toContain('2 Nov 2026');
-    const website = within(details).getByRole('link', { name: 'https://pixelforge.test' });
-    expect(attributeOf(website, 'rel')).toBe('noopener noreferrer');
+    expect(textOf(details)).toContain('https://pixelforge.test');
+    const website = within(details).getByRole('link', {
+      name: 'Open the developer’s website in a new tab',
+    });
+    expect(attributeOf(website, 'href')).toBe('https://pixelforge.test');
+    expect(attributeOf(website, 'rel')).toBe('noopener noreferrer nofollow');
     expect(attributeOf(website, 'target')).toBe('_blank');
     expect(screen.getAllByText('Verified').length).toBeGreaterThan(0);
   });

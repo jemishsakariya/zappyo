@@ -7,7 +7,7 @@ import { useState, type JSX, type ReactNode } from 'react';
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion, PageHeaderSkeleton } from '@/components/feedback/skeletons';
 import { AppForm, TextareaField, useAppForm } from '@/components/form';
-import { FactList, VisitorText } from '@/components/inbox';
+import { FactList, OutsideLink, VisitorText } from '@/components/inbox';
 import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { useCan } from '@/hooks/use-can';
@@ -168,9 +168,7 @@ function DeveloperDetails({ developer }: { developer: AdminDeveloper }): JSX.Ele
                 developer.website === null ? (
                   'Not given'
                 ) : (
-                  <a href={developer.website} target="_blank" rel="noopener noreferrer">
-                    {developer.website}
-                  </a>
+                  <OutsideLink url={developer.website} name="the developer’s website" />
                 ),
               ],
               ['Email verified', dayText(developer.emailVerifiedAt, 'Not yet')],
