@@ -36,6 +36,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const RACING: PublicCategory = {
+  id: '0190f0f0-0000-7000-8000-0000000000bb',
   slug: 'racing',
   name: 'Racing',
   parentSlug: null,

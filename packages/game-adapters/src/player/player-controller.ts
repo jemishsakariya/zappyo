@@ -503,8 +503,8 @@ export function createPlayerController(options: PlayerControllerOptions): Player
           onProgress: (percent) => {
             update({ progress: percent });
           },
-          onReady: () => {
-            forMachine.send({ type: 'READY' });
+          onReady: (signal) => {
+            forMachine.send({ type: 'READY', signal });
           },
           onFatalError: () => {
             forMachine.send({ type: 'FAILED', reason: 'game-error' });

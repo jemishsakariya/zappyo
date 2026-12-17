@@ -140,11 +140,15 @@ Rules:
 | In CI (from Phase 3, a report) | `pnpm lighthouse` (Lighthouse CI) on the homepage, a category page and a game page before Play, phone and desktop profiles, three runs each, against a production build with the demo catalogue and empty ad slots (decision 0024) | Scores, LCP, CLS and TBT in the job summary and the `lighthouse-report` artifact. CLS over 0.1 fails the job; the other targets only warn |
 | In CI (from Phase 8) | Lighthouse CI on key pages (home, a category, a game, a blog post) against a production build | Budgets for LCP, CLS, total blocking time and JavaScript size. Regressions fail the build. |
 | In CI | Playwright layout-shift check | CLS on key pages with ads on |
-| In production | Real-user monitoring: the `web-vitals` library sends LCP, INP and CLS to our own analytics endpoint | The 75th percentile per page type and device class, shown in the admin panel |
+| In production | No real-user monitoring of web vitals: the owner chose none at P7-PL-01 (decision 0030; P7-FE-05 dropped) | — |
 | In production | Search Console's Core Web Vitals report | Google's field data |
-| Separately | The player reports "game load duration" and failures per game | Which games are slow or broken |
+| Separately | The player reports "game load duration" and failures per game (`game_load_success` with `loadMs`, `game_load_failure`, P7-FE-03) | Which games are slow or broken |
 
-Lab numbers guide development. Only field numbers at the 75th percentile decide whether a target is met.
+Lab numbers guide development. Search Console's field data is the field check of the targets.
+
+The analytics client itself costs the page little (P7-FE-01): it waits for the page's effects, sends at
+most one request a second (a batch of up to 20 events, `keepalive`), uses `sendBeacon` when the page is
+hidden or left, never retries and never throws.
 
 ## 10. Checklist per page
 

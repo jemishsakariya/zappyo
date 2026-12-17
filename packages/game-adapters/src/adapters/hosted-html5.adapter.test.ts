@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserEnvironment } from '../checks/environment.js';
 import { buildFrameSpec, type FrameSpec } from '../frame/frame-builder.js';
 import type { HostDropReason } from '../messaging/host-messenger.js';
+import type { ReadySignal } from '../player/player-machine.js';
 import type { AdapterCallbacks, AttachContext, PlayableGame } from '../types.js';
 import {
   fakePage,
@@ -35,10 +36,14 @@ const DESKTOP: BrowserEnvironment = {
 function setUp(context: Partial<AttachContext> = {}, game: PlayableGame = SAMPLE_GAME) {
   const page = fakePage();
   const reported: string[] = [];
+  const signals: ReadySignal[] = [];
   const dropped: HostDropReason[] = [];
   const callbacks: AdapterCallbacks = {
     onProgress: (percent) => reported.push(`progress ${percent}`),
-    onReady: () => reported.push('ready'),
+    onReady: (signal) => {
+      reported.push('ready');
+      signals.push(signal);
+    },
     onFatalError: (message) => reported.push(`fatal ${message}`),
     onMessage: (message) => reported.push(message.type),
     onDrop: (reason) => dropped.push(reason),
@@ -52,6 +57,7 @@ function setUp(context: Partial<AttachContext> = {}, game: PlayableGame = SAMPLE
     ...page,
     handle,
     reported,
+    signals,
     dropped,
     /** Sends a message from the game with the right origin and the current session. */
     send: (data: unknown) => page.post(data, ORIGIN),
@@ -140,6 +146,8 @@ describe('attachFrame', () => {
       page.load();
       vi.advanceTimersByTime(SDK_HELLO_GRACE_MS);
       expect(page.reported).toEqual(['ready']);
+      // Only the frame's load said so: analytics counts it apart from a game that said it was ready.
+      expect(page.signals).toEqual(['frame-load']);
     });
   });
 
@@ -152,6 +160,7 @@ describe('attachFrame', () => {
       page.ready();
       page.ready();
       expect(page.reported).toEqual(['sdk_hello', 'ready', 'game_ready', 'game_ready']);
+      expect(page.signals).toEqual(['sdk-ready']);
     });
 
     it('is ready on game_ready before the frame loads, and not again at load', () => {
@@ -181,6 +190,7 @@ describe('attachFrame', () => {
       page.hello();
       page.ready();
       expect(page.reported).toEqual(['ready', 'sdk_hello', 'game_ready']);
+      expect(page.signals).toEqual(['frame-load']);
     });
 
     it('answers the hello with host_init to the exact game origin', () => {

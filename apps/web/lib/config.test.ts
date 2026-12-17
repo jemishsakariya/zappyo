@@ -30,6 +30,7 @@ describe('parseWebConfig', () => {
       gameFrameSource: 'https://*.play.zappyo.games',
       storageUploadOrigin: 'https://upload.zappyo.games',
       botCheckSiteKey: '1x00000000000000000000AA',
+      analyticsCountsAutomatedBrowsers: false,
     });
     expect(parseWebConfig({ ...VALID, WEB_ALLOW_INDEXING: 'true' }).allowIndexing).toBe(true);
     expect(parseWebConfig({ ...VALID, WEB_ENABLE_GALLERY: 'true' }).galleryEnabled).toBe(true);
@@ -70,6 +71,20 @@ describe('parseWebConfig', () => {
     ).toBe('0x4AAAAAAAexample');
     expect(() => parseWebConfig({ ...VALID, BOT_CHECK_SITE_KEY: 'not a key' })).toThrow(
       /BOT_CHECK_SITE_KEY/,
+    );
+  });
+
+  it('counts automated browsers in analytics only when ANALYTICS_COUNT_AUTOMATED_BROWSERS is true', () => {
+    expect(
+      parseWebConfig({ ...VALID, ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true' })
+        .analyticsCountsAutomatedBrowsers,
+    ).toBe(true);
+    expect(
+      parseWebConfig({ ...VALID, ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'false' })
+        .analyticsCountsAutomatedBrowsers,
+    ).toBe(false);
+    expect(() => parseWebConfig({ ...VALID, ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'yes' })).toThrow(
+      /ANALYTICS_COUNT_AUTOMATED_BROWSERS/,
     );
   });
 

@@ -16,6 +16,7 @@ import {
   type FrameSpec,
 } from '../frame/frame-builder.js';
 import { createHostMessenger } from '../messaging/host-messenger.js';
+import type { ReadySignal } from '../player/player-machine.js';
 import { adapterNameFor } from './adapter-names.js';
 import type {
   AdapterCallbacks,
@@ -51,10 +52,10 @@ export function attachFrame(context: AttachContext, callbacks: AdapterCallbacks)
   let usesSdk = false;
   let isReady = false;
 
-  function becomeReady(): void {
+  function becomeReady(signal: ReadySignal): void {
     if (!isReady) {
       isReady = true;
-      callbacks.onReady();
+      callbacks.onReady(signal);
     }
   }
 
@@ -70,7 +71,7 @@ export function attachFrame(context: AttachContext, callbacks: AdapterCallbacks)
       } else if (message.type === 'loading_progress' && !isReady) {
         callbacks.onProgress(message.payload.percent);
       } else if (message.type === 'game_ready') {
-        becomeReady();
+        becomeReady('sdk-ready');
       } else if (message.type === 'fatal_error') {
         callbacks.onFatalError(message.payload.message);
       }
@@ -87,7 +88,7 @@ export function attachFrame(context: AttachContext, callbacks: AdapterCallbacks)
     }
     graceTimer = setTimeout(() => {
       if (!usesSdk) {
-        becomeReady();
+        becomeReady('frame-load');
       }
     }, SDK_HELLO_GRACE_MS);
   }

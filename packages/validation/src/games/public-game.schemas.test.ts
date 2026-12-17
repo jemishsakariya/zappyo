@@ -46,6 +46,7 @@ const RACING = { slug: 'racing', name: 'Racing', colorHue: 25 };
 describe('the public game contract', () => {
   it('accepts a hosted and an external game', () => {
     const game = {
+      id: '01936f5e-8c2a-7b3c-9d4e-5f6a7b8c9d0e',
       slug: 'car-racing',
       title: 'Car Racing',
       shortDescription: 'Race cars.',
@@ -98,6 +99,9 @@ describe('the public game contract', () => {
     // …and as allowing ads before the per-game switch was public (P5-BE-09).
     const { isAdsEnabled: _isAdsEnabled, ...withoutAdsSwitch } = game;
     expect(PublicGameSchema.parse(withoutAdsSwitch).isAdsEnabled).toBe(true);
+    // …and as having no id before analytics needed it (P7-FE-01): the page then sends no game events.
+    const { id: _id, ...withoutId } = game;
+    expect(PublicGameSchema.parse(withoutId).id).toBeNull();
   });
 
   it('needs the build for a hosted game and the URL for an external one', () => {

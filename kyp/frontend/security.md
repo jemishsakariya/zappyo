@@ -148,6 +148,15 @@ Rules:
   against the report-only reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
   nonce with `'strict-dynamic'` instead, which this policy does not use. The one setting source
   (`createCspSettingsSource`, `fetchCspSettings`) reads trusted domains and ad sources together.
+- **Google Analytics hosts** (P7-FE-06, [FE-0031](./decisions/FE-0031-analytics-client-page-markers-and-public-ids.md)):
+  the same settings read also gives `googleAnalyticsMeasurementId`. Only while it is a real id
+  (`G-` and 4 to 20 letters or digits, `googleAnalyticsIdOf` in `apps/web/lib/google-analytics-csp.ts`) does
+  the proxy add Google's documented Google-tag hosts, passed to the builder as `analyticsSources`:
+  `script-src https://*.googletagmanager.com`; `img-src https://*.google-analytics.com
+  https://*.googletagmanager.com`; `connect-src https://*.google-analytics.com https://*.analytics.google.com
+  https://*.googletagmanager.com`; no frames. Without an id nothing is added. The tag itself loads only after
+  consent; the policy only allows it. Our own events go to `/api/v1/analytics/events`, which
+  `connect-src 'self'` already covers.
 - **Per-page sources** (Phase 6, [decision 0028](../decisions/0028-phase-6-submission-rules.md) section 8):
   `pageCspSources(pathname, { storageUploadOrigin })` in `apps/web/lib/page-csp-sources.ts` gives the
   proxy what one kind of page adds, passed to the builder as `pageSources`. Turnstile

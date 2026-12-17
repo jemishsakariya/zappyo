@@ -234,7 +234,7 @@ Accepted, in addition to the table above:
 
 | Topic | Prototype | Real build | Why |
 |---|---|---|---|
-| HOT and TOP badges | NEW, HOT and TOP from made-up scores | NEW only, for 14 days after publishing | Only NEW has a real rule (BE-0013); HOT and TOP need the play statistics of Phase 7 |
+| HOT and TOP badges | NEW, HOT and TOP from made-up scores | The badge the API gives: `HOT` for the top games by trending, `TOP` for the top games by popularity (12 each by default, settings), `NEW` for 14 days after publishing; one per card in the order HOT, NEW, TOP | Real statistics only (decision 0030, P7-FE-07); the website draws the API's field and decides nothing (a unit test, `features/catalog/lib/ranking-rules.test.ts`, fails on a badge or popularity sort in website code) |
 | "Log in" in the header | Always there | Hidden while player registration is off (the default) | FE-0025 |
 | Footer links | Collections, Cookie settings | The admin's footer menus; seeded with Games (New, Popular, All games), Company (About us once published, Blog) and Legal (once its pages are published); no Cookie settings | Admins manage the menus (P4-FE-11); no collections index page exists yet; `/contact-us` exists since P6-FE-07 and `/submit-game` since P6-FE-01 (admins add the links), and links to `/submit-game` are left out while submissions are closed (P6-FE-06); cookie consent comes with ads in Phase 5 |
 | "More like this" | Six games | Games sharing the primary category or a tag, best first, as many as there are | A real relation only; the demo games have no tags, so a game there shows two or three |

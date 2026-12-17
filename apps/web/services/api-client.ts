@@ -67,6 +67,11 @@ export type ApiRequestOptions<Schema extends z.ZodType> = {
   baseUrl?: string;
   /** `text` reads a plain-text answer (`/v1/ads/ads-txt`), checked as a string by the schema. JSON by default. */
   responseType?: 'json' | 'text';
+  /**
+   * Browser only: the request outlives the page (`fetch` `keepalive`), for the analytics events sent while
+   * the visitor leaves (P7-FE-01). Ignored on the server.
+   */
+  keepalive?: boolean;
 };
 
 /** The `fetch` options for one call: Next.js cache settings on the server, headers by method. */
@@ -142,6 +147,9 @@ export function buildRequest(
     request.credentials = 'same-origin';
     if (options.signal !== undefined) {
       request.signal = options.signal;
+    }
+    if (options.keepalive === true) {
+      request.keepalive = true;
     }
   }
   return request;

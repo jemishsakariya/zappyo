@@ -57,6 +57,7 @@ describe('categories', () => {
 
     const one = {
       ...CATEGORY,
+      id: '0190f0f0-0000-7000-8000-0000000000bb',
       descriptionHtml: '<p>Fast.</p>',
       bannerUrl: null,
       ancestors: [],

@@ -174,7 +174,8 @@ describe('GET /v1/categories/{slug}', () => {
       ],
     });
     expect(body.bannerUrl).toMatch(/\/media\/c\.webp$/);
-    expect(Object.keys(body)).not.toContain('id');
+    // The page's own id is public since Phase 7 (`category_view` names it, decision 0030).
+    expect(body.id).toBe(leaf.id);
   });
 
   it.each([

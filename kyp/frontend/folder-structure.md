@@ -146,7 +146,17 @@ apps/web/
 │   ├── contact/                  /contact-us (P6-FE-07): ContactPage (the fixed text, decision 0028) and
 │   │                             ContactForm (topics from the settings, bot check, Idempotency-Key)
 │   ├── seo/                      Metadata builders, JSON-LD builders, sitemap builders
-│   └── analytics/                Event client
+│   └── analytics/                Our own analytics (Phase 7, FE-0031): lib/analytics-client.ts (typed
+│                                 `track`, batches of 20, beacon on leaving, never throws), analytics-page.ts
+│                                 (the page's one client: early events, the on/off decision), analytics.ts
+│                                 (wired to the browser: `trackEvent`, `startAnalytics`, `flushAnalytics`),
+│                                 tab-identity.ts (in-memory tab id, none under DNT/GPC), arrival-entry.ts,
+│                                 analytics-gate.ts, page-types.ts, page-details.ts, page-view.ts,
+│                                 player-analytics.ts (player events → events), ad-slot-event.ts;
+│                                 providers/google-analytics.ts (the optional Google tag, after consent);
+│                                 components: AnalyticsRoot (root layout), PageViewTracker,
+│                                 AnalyticsPageMarker (what a page says about itself), SearchPerformed,
+│                                 GoogleAnalytics; hooks: usePlayerAnalytics (the game page's player)
 │
 ├── components/                   Small pieces shared by several features of this app only
 │   ├── form-alert.tsx            FormAlert: the message at the top of a form (refused, or a confirmation)
@@ -170,6 +180,8 @@ apps/web/
 │   ├── search.service.ts         `searchGames(text, page)` (never cached), `searchSuggestions(text)`
 │   ├── game-lookup.service.ts    `lookupGames(slugs)`: tiles for the device's lists, from the browser
 │   ├── ratings.service.ts        `getRating`, `vote`, `removeVote`: the visitor's vote, from the browser
+│   ├── analytics.service.ts      `sendAnalyticsBatch` (keep-alive request), `beaconAnalyticsBatch`
+│   │                             (`sendBeacon`): `POST /v1/analytics/events` through `/api` (P7-FE-01)
 │   ├── trusted-domains.service.ts  `fetchCspSettings`: the trusted external domains and the enabled
 │   │                             ad providers and consent tool (`adSources`), for the proxy's CSP
 │   ├── ads.service.ts            `getAdsConfig()` (`GET /v1/ads/config`, `ads` tag), `getAdsTxt()`
@@ -186,6 +198,9 @@ apps/web/
 ├── lib/                          App-level helpers with no React: config, cache tags, routes, formatting
 │   ├── accounts.ts               `accountsOpen()` and `requireAccountsOpen()`: whether registration is on
 │   ├── ads-config.ts             Server only: `loadAdsConfig()`, the ad configuration once per request (off on failure)
+│   ├── analytics-settings.ts     Server only: `loadAnalyticsSettings()`, what the root layout gives AnalyticsRoot
+│   ├── feature-flags.ts          Server only: `loadFeatureFlags()`, the admins' feature switches (all on on failure)
+│   ├── google-analytics-csp.ts   The Google Analytics hosts for the CSP, only while a measurement id is set
 │   ├── config.ts                 Reads and validates environment variables once
 │   ├── field-props.ts            `fieldError`, `inputErrorProps`: a form field's error wiring (aria-invalid, describedby)
 │   ├── form-messages.ts          The words a refused form shows (offline, 429 wait, bot check, field problems)
@@ -234,6 +249,8 @@ apps/web/
 │   ├── submit-game-page.spec.ts  /submit-game without JavaScript, its metadata and JSON-LD, axe (P6-FE-01)
 │   ├── submit-game-verify.spec.ts  The verify link: confirmed, expired, used, resend, no referrer (P6-FE-05)
 │   ├── submit-game-status.spec.ts  The status link: details, history, invalid links, re-upload (P6-FE-09)
+│   ├── analytics.spec.ts         The events the browser sends: page views, category_view, the player
+│   │                             funnel, search, favorites, nothing from a preview (P7-FE-01 to 04)
 │   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
 │   │                             after the others, one file at a time: accounts.spec.ts (P3-FE-15) and
 │   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)
@@ -243,7 +260,9 @@ apps/web/
 │   │                             navigation, ads.spec.ts (the six placements in test mode, collapse,
 │   │                             the pre-game advert, the STUB banner, ads.txt, the emergency drill, P5)
 │   │                             submissions-closed.spec.ts (the developer blocks and footer links, P6-FE-06)
-│   │                             and submit-game.spec.ts (the form, uploads, limits, resume, P6-FE-01 to 04)
+│   │                             and submit-game.spec.ts (the form, uploads, limits, resume, P6-FE-01 to 04),
+│   │                             analytics-settings.spec.ts (collecting off, Google Analytics and consent,
+│   │                             feature switches, P7-FE-01, 04, 06)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
 │                                 database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
@@ -254,6 +273,8 @@ apps/web/
 │                                 opens and closes registration and makes email link tokens;
 │                                 tap-targets.ts finds controls without a whole 44px tap area;
 │                                 ads-state.ts sets the ad settings, placements and AdSense, and puts them back;
+│                                 analytics-state.ts answers the analytics route and keeps each batch,
+│                                 and sets and puts back the analytics and features settings;
 │                                 bot-check-fake.ts fakes Turnstile with page.route (pass, fail, unreachable)
 │                                 and stops anything else bound for Cloudflare; submissions-state.ts opens
 │                                 and closes developer submissions, sets their limits and puts them back;

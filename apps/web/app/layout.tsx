@@ -5,6 +5,7 @@ import type { JSX, ReactNode } from 'react';
 import { StyleNonce, ToastProvider } from '@zappyo/ui';
 
 import { AdServicesProvider } from '@/features/ads';
+import { AnalyticsRoot } from '@/features/analytics';
 import { ConsentModeScript, ConsentProvider, CookieSettingsButton } from '@/features/consent';
 import { loadBrand, loadSiteNavigation, SidebarScript, SiteShell } from '@/features/navigation';
 import {
@@ -17,6 +18,7 @@ import {
 import { loadDefaultTheme, ThemeScript } from '@/features/theme';
 import { accountsOpen } from '@/lib/accounts';
 import { loadAdsConfig } from '@/lib/ads-config';
+import { loadAnalyticsSettings } from '@/lib/analytics-settings';
 import { getConfig } from '@/lib/config';
 import { bricolage, jetbrainsMono } from '@/lib/fonts';
 import { requestNonce } from '@/lib/request-nonce';
@@ -52,6 +54,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
     { siteFacts },
     nonce,
     adsConfig,
+    analytics,
   ] = await Promise.all([
     loadDefaultTheme(),
     loadBrand(),
@@ -61,6 +64,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
     loadSiteSeo(),
     requestNonce(),
     loadAdsConfig(),
+    loadAnalyticsSettings(),
   ]);
 
   // The server sends the site default; the theme script swaps in a saved choice before first paint, which
@@ -102,6 +106,12 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
                 {children}
               </SiteShell>
             </AdServicesProvider>
+            {/* Our own analytics and the optional Google Analytics, which waits for consent. */}
+            <AnalyticsRoot
+              switches={analytics.switches}
+              googleAnalyticsId={analytics.googleAnalyticsId}
+              logsDroppedEvents={analytics.logsDroppedEvents}
+            />
           </ConsentProvider>
         </ToastProvider>
       </body>

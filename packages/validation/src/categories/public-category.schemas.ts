@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 
+import { IdSchema } from '../common/ids.js';
 import { SlugParamsSchema } from '../common/slug.js';
 import { PublicFaqGroupSchema } from '../faqs/faqs.schemas.js';
 import { PublicSeoSchema } from '../seo/seo.schemas.js';
@@ -35,6 +36,11 @@ export const PublicCategoryTreeSchema = z.object({ data: z.array(PublicCategoryL
 
 /** `GET /v1/categories/{slug}`: the category page's banner and text. */
 export const PublicCategorySchema = PublicCategoryListItemSchema.extend({
+  /**
+   * The category's id, which `category_view` names (decision 0030 section 2). An answer cached before this
+   * field existed reads as `null`: the page then sends no `category_view`.
+   */
+  id: IdSchema.nullable().default(null),
   /** Sanitised when saved; empty when the category has no description. */
   descriptionHtml: z.string(),
   /** The banner image, or `null`. */

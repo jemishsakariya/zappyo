@@ -25,5 +25,6 @@ export async function fetchCspSettings(apiInternalUrl: string): Promise<CspSetti
   return {
     trustedDomains: response.data.trustedExternalDomains,
     adSources: response.data.adSources,
+    googleAnalyticsMeasurementId: response.data.googleAnalyticsMeasurementId,
   };
 }

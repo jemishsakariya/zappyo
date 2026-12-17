@@ -597,20 +597,28 @@ Nothing is required from a game. Without the SDK:
 
 ## 12. Hooks into the rest of the site
 
-The website wrapper (`apps/web/features/player`) connects player events to features. **Target:** the Phase 2
-page wires none of them yet (`PlayerFrame` passes only the game and its hosting), so it shows no "Report a
-problem" and records nothing; recently played comes with P3-FE-11, votes and favorites with P3, the report
-dialog with Phase 6 and analytics with Phase 7.
+The website wrapper (`apps/web/features/player`) connects player events to features. Recently played came with
+P3-FE-11, votes and favorites with Phase 3, the report dialog with Phase 6 and analytics with Phase 7.
 
 | Player event | What the site does |
 |---|---|
-| `onPlayClick` | Analytics: play button click and launch attempt |
-| `onReady` | Adds the game to **recently played**; analytics: successful load and load time |
-| `onError`, `onTimeout` | Analytics: failed load with a reason code; offers "Report a problem" with the reason pre-selected ("Game not loading") |
-| `onSessionEnd` (navigation, restart, error) | Analytics: session length. A hidden page pauses the game (`host_pause`, `reason: 'visibility'`) and does not end the session; the analytics client sends a running session when the tab is closed (P7-FE-03) |
-| Favorite button | Toggles the game in **favorites** (device or account) |
-| Like / dislike | Sends the visitor's vote through the API |
-| Report | Opens the report dialog with the reasons from the spec: game not loading, broken controls, inappropriate content, copyright concern, misleading content, advertising concern, other |
+| `onPlayClick` | Analytics: `game_play_click` |
+| `onLoadStart` (Play, Retry, Restart) | Analytics: `game_launch_attempt` with the build and the adapter |
+| `onReady` | Adds the game to **recently played**; analytics: `game_load_success` with `loadMs` and the signal (`SDK_READY` when the SDK said `game_ready`, `FRAME_LOAD` when the frame's load event and grace period decided; the `ready` event carries `signal: 'sdk-ready' \| 'frame-load'` since Phase 7) |
+| `onError`, `onTimeout` | Analytics: `game_load_failure` (`TIMEOUT`, `FRAME_FAILED`, `GAME_ERROR`) — an error while playing is not a failed load; offers "Report a problem" with the reason pre-selected ("Game not loading") |
+| `onSessionEnd` (navigation, restart, error) | Analytics: `game_session_end` with whole seconds since the last `ready`. A hidden page pauses the game (`host_pause`, `reason: 'visibility'`) and does not end the session; a tab closed while the game plays sends its session on `pagehide` with the beacon (P7-FE-03) |
+| `onMessage` `game_started`, `game_over` | Analytics: relayed only for a game with the SDK's `LIFECYCLE` capability |
+| `unsupported` | Nothing: it is not a failure |
+| The player is drawn | Analytics: `game_player_load` |
+| Favorite button | Toggles the game in **favorites** (device or account); analytics: `favorite_added` / `favorite_removed` |
+| Like / dislike | Sends the visitor's vote through the API (the API counts `rating_set`) |
+| Report | Opens the report dialog with the reasons from the spec: game not loading, broken controls, inappropriate content, copyright concern, misleading content, advertising concern, other (the API counts `game_report_submitted`) |
+
+As built (Phase 7, [FE-0031](./decisions/FE-0031-analytics-client-page-markers-and-public-ids.md)): only the
+public game page's player sends analytics (`GamePagePlayer` with `usePlayerAnalytics`, mapping in
+`apps/web/features/analytics/lib/player-analytics.ts`); the admin and submission previews use the same player
+and send nothing. The analytics adapter names (`ANALYTICS_GAME_ADAPTERS`) repeat `AdapterName`; a unit test
+keeps the two lists equal. An answer cached before the API gave the game's `id` sends no game events.
 
 Analytics events and their names are defined in [../backend/analytics.md](../backend/analytics.md).
 
