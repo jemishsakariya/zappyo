@@ -28,7 +28,7 @@ Update the status column whenever a phase changes state.
 | 5 | Advertising and Monetization | [plan](./phase-5-advertising.md) | [plan](../backend/plans/phase-5-advertising.md) | [plan](../frontend/plans/phase-5-advertising.md) | [plan](../adminpanel/plans/phase-5-advertising.md) | Blocked (built and tested; live AdSense and H5 Games Ads wait for Google's approval of the live site, the real consent tool for the owner's choice) |
 | 6 | Developer Submission System | [plan](./phase-6-developer-submissions.md) | [plan](../backend/plans/phase-6-developer-submissions.md) | [plan](../frontend/plans/phase-6-developer-submissions.md) | [plan](../adminpanel/plans/phase-6-developer-submissions.md) | Blocked (built and tested, CI green 2026-12-16; real email delivery waits for the owner's Gmail address and app password) |
 | 7 | Analytics and Administration | [plan](./phase-7-analytics-admin.md) | [plan](../backend/plans/phase-7-analytics-admin.md) | [plan](../frontend/plans/phase-7-analytics-admin.md) | [plan](../adminpanel/plans/phase-7-analytics-admin.md) | In progress (every step built and tested locally; waiting for the CI run) |
-| 8 | Production Hardening | [plan](./phase-8-production-hardening.md) | [plan](../backend/plans/phase-8-production-hardening.md) | [plan](../frontend/plans/phase-8-production-hardening.md) | [plan](../adminpanel/plans/phase-8-production-hardening.md) | Not started |
+| 8 | Production Hardening | [plan](./phase-8-production-hardening.md) | [plan](../backend/plans/phase-8-production-hardening.md) | [plan](../frontend/plans/phase-8-production-hardening.md) | [plan](../adminpanel/plans/phase-8-production-hardening.md) | In progress |
 
 ## Status words
 

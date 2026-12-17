@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phases 1–7 done (blocked ad items excepted) |
 | **Last updated** | 2026-12-17 |
@@ -160,7 +160,7 @@ Write each one into its step, or in a decision record where it is a real choice.
 
 ## Steps
 
-- [ ] **P8-PL-01 — Review this phase's plans**
+- [x] **P8-PL-01 — Review this phase's plans**
   - **Do:** Read all four Phase 8 plans against the finished code and correct them. Walk through every
     `Blocked` item in every earlier plan and decide: unblock now, or launch without it and say so.
   - **Where:** `kyp/plans/`, area `plans/` folders.
@@ -172,6 +172,12 @@ Write each one into its step, or in a decision record where it is a real choice.
     (the section above and the line on each step). This step still does the full review at phase start. It
     answers the owner questions, settles the team choices and sorts the earlier `Blocked` items listed
     above. Every decision record is `Accepted`; none is `Proposed`.
+  - **Done (2026-12-17):** the four plans were read against the code (their P7-PL-04 check lines stand). The
+    owner answered four questions (hosting not decided: everything targets a plain Ubuntu server; staging as
+    a second Compose project on the same server; hosted Sentry; uptime checker chosen later). The team
+    choices and the list of what launches are in
+    [decision 0031](../decisions/0031-phase-8-production-rules.md) sections 3 and 4. Each plan has a
+    "Decided (P8-PL-01, 2026-12-17)" line on the steps the decision changes.
 
 - [ ] **P8-PL-02 — Collect the owner's inputs**
   - **Do:** Confirm the domains (`zappyo.games`; games under `play.zappyo.games`) are registered and that
@@ -206,6 +212,9 @@ Write each one into its step, or in a decision record where it is a real choice.
     local tools (`setup.ts`, `storage-bootstrap.ts`, `docker-smoke.ts`, `lighthouse.ts`, `seed-demo.ts`).
     The worker needs temp disk for extraction (`WORKER_TEMP_DIR`, [../deployment.md](../deployment.md)
     section 3): size it with the block storage. No correction.
+  - **Decided (P8-PL-01, 2026-12-17):** the script targets a plain Ubuntu server, because the provider is not
+    chosen yet ([decision 0031](../decisions/0031-phase-8-production-rules.md) section 1); only creating the
+    server depends on the provider.
 
 - [ ] **P8-PL-04 — Production Compose stack and proxy**
   - **Do:** Write `docker-compose.prod.yml` with resource limits, restart policies, health checks,
@@ -242,6 +251,10 @@ Write each one into its step, or in a decision record where it is a real choice.
     publishes only `dist`, so the images hold no migrations. Upload parts are 5 to 64 MiB and folder files
     at most 64 MiB (`packages/validation/src/uploads/uploads.schemas.ts`), under Cloudflare's request size
     limit.
+  - **Decided (P8-PL-01, 2026-12-17):** migrations run from a fifth image, `migrate`, as a one-off Compose
+    service before the API and worker; the upload host is `uploads.zappyo.games`; Redis gets `REDIS_PASSWORD`,
+    `appendonly yes` and `noeviction`; staging is a second Compose project on the same server ([decision
+    0031](../decisions/0031-phase-8-production-rules.md) sections 1 and 3).
 
 - [ ] **P8-PL-05 — Cloudflare configuration**
   - **Do:** Configure DNS (including the game wildcard), TLS in full strict mode with an origin
@@ -282,6 +295,9 @@ Write each one into its step, or in a decision record where it is a real choice.
     P8-PL-01, because the app images hold no `prisma/migrations`. The registry is not in
     [../tech-stack.md](../tech-stack.md) (decision record). Without the branch rule on `main` (Phase 1
     Blocked item), a merge with a red check could still reach staging.
+  - **Decided (P8-PL-01, 2026-12-17):** images go to GitHub Container Registry (`ghcr.io`), tagged with the
+    commit ([decision 0031](../decisions/0031-phase-8-production-rules.md) section 3). The deploy jobs are
+    written now and run once the server and its secrets exist.
 
 - [ ] **P8-PL-07 — Backups and restore**
   - **Do:** Schedule daily encrypted PostgreSQL dumps and Garage bucket syncs to off-server storage with the
@@ -300,6 +316,10 @@ Write each one into its step, or in a decision record where it is a real choice.
     (`forbid_update()`), which a restore into an empty database does not touch. The storage usage snapshot
     (`GET /v1/admin/system/storage-usage`) gives the size of the bucket copies. The off-server location and
     the backup tools wait for the owner and a decision record.
+  - **Decided (P8-PL-01, 2026-12-17):** `pg_dump` encrypted with age, and rclone for the Garage buckets with
+    deleted files kept 30 days in a dated folder, from one backup container ([decision
+    0031](../decisions/0031-phase-8-production-rules.md) section 3). Built and restore-tested locally against
+    a stand-in off-server bucket; the real location waits for the owner.
 
 - [ ] **P8-PL-08 — Monitoring, error tracking and alerts**
   - **Do:** Add error tracking (Sentry) to web, admin, API and worker; uptime checks for each host type;
@@ -318,6 +338,10 @@ Write each one into its step, or in a decision record where it is a real choice.
     `disable-game-origin`. The error boundaries (`apps/web/app/error.tsx` and `global-error.tsx`,
     `apps/admin/app/global-error.tsx`) report nothing yet. The service and where alerts go are owner
     questions above.
+  - **Decided (P8-PL-01, 2026-12-17):** hosted Sentry, errors only, scrubbed before sending (section 5 of
+    [decision 0031](../decisions/0031-phase-8-production-rules.md)); alerts come from a worker job,
+    `check-operations-health`, that reports each breach to Sentry; the outside uptime checker is chosen before
+    launch.
 
 - [ ] **P8-PL-09 — Security review**
   - **Do:** Go through [../security.md](../security.md) row by row and confirm each protection exists and
@@ -359,6 +383,8 @@ Write each one into its step, or in a decision record where it is a real choice.
     tabs, or it measures the limit. "The agreed traffic level" is an owner question above. Phase 7 left
     "summaries answer quickly" to this check
     ([../backend/plans/phase-7-analytics-admin.md](../backend/plans/phase-7-analytics-admin.md)).
+  - **Decided (P8-PL-01, 2026-12-17):** the tool is k6, scripts in `tests/load/` ([decision
+    0031](../decisions/0031-phase-8-production-rules.md) section 3).
 
 - [ ] **P8-PL-11 — Full end-to-end run and quality gates on staging**
   - **Do:** Run all 23 scenarios on every browser and mobile viewport against the release images on the
@@ -382,6 +408,9 @@ Write each one into its step, or in a decision record where it is a real choice.
     `scripts/src/lighthouse/lighthouse-config.ts`) with layout shift as the only gate; no blog post page and
     no JavaScript size yet. There is no `schedule:` in `ci.yml`. The website's screenshot baselines exist
     only for Desktop and Phone Chromium (`apps/web/tests/__screenshots__/`).
+  - **Decided (P8-PL-01, 2026-12-17):** all 23 scenarios run in CI against the release images in the production
+    Compose stack with test settings; staging gets a read-only smoke set ([decision
+    0031](../decisions/0031-phase-8-production-rules.md) section 3).
 
 - [ ] **P8-PL-12 — Disaster-recovery rehearsal and runbooks**
   - **Do:** Rehearse the recovery outline in [../deployment.md](../deployment.md#12-disaster-recovery) from
@@ -399,6 +428,8 @@ Write each one into its step, or in a decision record where it is a real choice.
     theft, and `run-job` to run a repeatable job by hand (BE-0034). P8-BE-13 lists more runbooks of the same
     kind: keep one set in one place (team choice above). Step 1 of the recovery outline needs the setup
     script of P8-PL-03; none exists yet.
+  - **Decided (P8-PL-01, 2026-12-17):** the runbooks live in one file, `kyp/runbooks.md` ([decision
+    0031](../decisions/0031-phase-8-production-rules.md) section 3).
 
 - [ ] **P8-PL-13 — Launch**
   - **Do:** Complete the launch checklist in [../deployment.md](../deployment.md#14-launch-checklist).
@@ -457,3 +488,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-06 | P8-PL-04 also sets up the upload host for browser uploads (found in the Phase 2 review, P2-PL-01). |
 | 2026-12-06 | P8-PL-04's header test is the one built in P2-PL-04; how to point it at staging is in its test step. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" (what exists), "Open questions for the owner (P8-PL-01)" and "Choices for the team at P8-PL-01", and a check line on every step. Corrected: P8-PL-02 also asks whether the domain is registered and for the Turnstile keys and a Cloudflare purge token; P8-PL-04 adds Redis's password and persistence, refusing `/api/internal/…` and `/api/health/…`, the visitor's real address behind Cloudflare and a way to run migrations; P8-PL-05 adds the edge purge of `disable-game-origin`; P8-PL-11 runs the full scenarios on the release images with test settings (production refuses the test switches) and a smoke set on staging, and adds a blog page and JavaScript budgets to Lighthouse (decision 0024). No step ticked; the status stays Not started. |
+| 2026-12-17 | P8-PL-01: reviewed at phase start. Owner answers taken (hosting later, staging on the same server, hosted Sentry, uptime later); team choices and the launch list settled in decision 0031. Status In progress. |

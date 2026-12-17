@@ -71,6 +71,7 @@ Numbers go up by one and are never reused.
 | [0028](./0028-phase-6-submission-rules.md) | Phase 6 rules: the submission transition table, append-only history, settings groups and limits, quarantined files and previews under a submission prefix, conversion re-runs the pipeline, a shared email renderer, a shared upload client | Accepted |
 | [0029](./0029-cloudflare-turnstile-for-public-forms.md) | Cloudflare Turnstile on public forms, verified once by the API, failing closed, with a test mode that never calls Cloudflare | Accepted |
 | [0030](./0030-phase-7-analytics-and-administration-rules.md) | Phase 7 rules: the core event list, 90-day raw events, a per-tab in-memory visitor id, the `analytics` and `features` settings groups, HOT and TOP badges, a day-partitioned event table, a test-only way for automated browsers | Accepted |
+| [0031](./0031-phase-8-production-rules.md) | Phase 8 rules: built for a plain Ubuntu server (provider later), staging as a second Compose project on the same server, hosted Sentry with scrubbing, a `migrate` image, GHCR, Trivy, k6, age and rclone backups, alerts through Sentry, CSP reports to our own API, `HASH_KEY`, one runbook file, what launches | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

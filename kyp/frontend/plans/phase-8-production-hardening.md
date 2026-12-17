@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Frontend |
 | **Depends on** | Frontend Phases 1 to 7 done. A production-like environment from the Phase 8 overview plan (real domains or staging domains, CDN in front). |
 | **Last updated** | 2026-12-17 |
@@ -85,6 +85,9 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     together. The 279 KiB was measured at the end of Phase 3 and not since; Phases 4 to 7 added the consent
     state, the ad slots and providers, the bot check and the analytics client, so measure again first.
     `instrumentation-client.ts` already runs Zod without `eval` in the browser (`jitless` in `z.config`).
+  - **Decided (P8-PL-01, 2026-12-17):** measure the shared JavaScript first; cut it to the budget or record a
+    new budget in a website decision ([decision 0031](../../decisions/0031-phase-8-production-rules.md)
+    section 3).
 
 - [ ] **P8-FE-03 — Image, font and third-party audit**
   - **Do:** Check every image use has `sizes` and dimensions and never requests an oversized file; confirm
@@ -160,6 +163,9 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     Left: Construct and a Unity build with the decompression fallback, which wait for the owner; the owner
     also offered a Unity build made with our Unity bridge ([../../README.md](../../README.md) open question
     3). The tests are in `tests/e2e/real-builds/`; **Do**, **Where** and the Blocked row are corrected.
+  - **Decided (P8-PL-01, 2026-12-17):** the site launches without a Construct build and without a Unity build
+    with the decompression fallback; those are listed as "not yet verified" ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 4).
 
 ### Security
 
@@ -185,6 +191,9 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     added only while enabled (ads, Google Analytics, the Turnstile widget per page). No client bundle scan
     exists; five files import `server-only`, which stops them from reaching the client bundle. Source maps:
     `productionBrowserSourceMaps` is not set, so Next.js's default (off) applies.
+  - **Decided (P8-PL-01, 2026-12-17):** reports go to our own `POST /v1/security/csp-reports` (directive,
+    blocked host, page path; no query string, no IP), never to a third party ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 ### Monitoring
 
@@ -203,6 +212,8 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
     (`apps/web/app/error.tsx`, `global-error.tsx`). The consent state is in `apps/web/features/consent/`, so
     a tool that sets identifiers can wait for it as Google Analytics does. Which tool is an owner question
     in the overview plan.
+  - **Decided (P8-PL-01, 2026-12-17):** hosted Sentry; the browser SDK loads only after consent, and nothing is
+    sent without `SENTRY_DSN` ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 5).
 
 ### Launch checks
 
@@ -236,6 +247,8 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
   - **Tests:** the kyp link check passes; a second person reviews the docs against the code.
   - **Checked against the code (P7-PL-04, 2026-12-17):** no kyp link check exists in the repository yet
     (none in `scripts/`, `lefthook.yml` or CI): write one for all of `kyp/` once, with P8-BE-14.
+  - **Decided (P8-PL-01, 2026-12-17):** one link check for all of `kyp/`, `pnpm kyp:check-links`, run in CI
+    ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 ## Testing summary
 
@@ -281,3 +294,4 @@ error monitoring and an enforcing CSP. The owner questions and team choices for 
 | 2026-12-04 | Plan created. |
 | 2026-12-16 | P8-FE-02: plan note from the Phase 3 review — the shared JavaScript is 279 KiB against the 110 kB budget. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-FE-06 has only Construct and the Unity decompression fallback left, and its tests are in `tests/e2e/real-builds/`; P8-FE-07 first collects CSP reports, because the policy has no reporting address yet; P8-FE-09 names the real SEO test files (there is no `apps/web/tests/seo`) and waits for the production environment, not for the domain names, which are decided; both Blocked rows follow. No step ticked; the status stays Not started. |
+| 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |

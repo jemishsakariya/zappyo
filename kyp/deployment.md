@@ -222,7 +222,8 @@ and then every three months; the date of the last test is written in the runbook
 | Maximum data we accept losing | 24 hours |
 | Maximum time to be back online | 4 hours |
 
-Recovery outline (the full runbook is written in Phase 8):
+Recovery outline (the full runbook is written in Phase 8, in [runbooks.md](./runbooks.md), the one place for
+every runbook):
 
 1. Create a new server from the documented setup script.
 2. Restore the PostgreSQL dump.

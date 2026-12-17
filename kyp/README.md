@@ -281,7 +281,13 @@ to build next. Code and `kyp` must always tell the same story.
 > **Blocked:** real email delivery (P6-BE-15, the real-mailbox checks of P6-FE-05 and the admin's
 > developer emails) waits for the owner's Gmail address and app password, given as environment variables.
 >
-> **Now: Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
+> **Now: Phase 8 — Production Hardening** ([overview plan](./plans/phase-8-production-hardening.md)), in
+> progress. P8-PL-01 is done: the owner's answers (hosting later, staging on the same server, hosted Sentry,
+> uptime checker later), the team choices and what launches are in
+> [decision 0031](./decisions/0031-phase-8-production-rules.md). Everything that can be built and tested
+> without the real server is built first; the server, Cloudflare and the owner's accounts come after.
+>
+> **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > every step is built and tested locally; the status stays In progress until the whole phase passes CI.
 > Owner answers and team choices: [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md)
 > (core events, raw events kept 90 days, a per-tab visitor id, no web vitals, no public contact details).
@@ -443,7 +449,7 @@ The numbers stay fixed so that plans can refer to them; gaps are questions alrea
 | 3 | **Game builds for testing:** Unity WebGL with the decompression fallback, one made with our Unity bridge, and Construct. The owner will send them later. Unity WebGL with Brotli files is covered by an open-source Unity 6 build, and Gzip and uncompressed by variants re-packed from it (verified 2026-12-15, decision 0023); Unity exports in those two modes are still welcome. Phaser and HTML5 Canvas are covered by our own example builds (verified 2026-12-12); Godot, PlayCanvas and Three.js by open-source samples (verified 2026-12-14, [decision 0023](./decisions/0023-open-source-engine-samples-as-test-builds.md)); the external game by a MarketJS demo game in CI (decision 0022). Construct has no open-source export. | Phase 2 |
 | 5 | **Gmail credentials.** Gmail is the chosen SMTP server. The owner will supply the Gmail address to send from and an app password later, as environment variables — never typed into chat or committed. | Phase 6 for real sending. Development uses a local mail catcher |
 | 6 | **Ad accounts.** No AdSense or H5 Games Ads account yet; the owner will arrange them later, together with the choice of a Google-certified consent tool. | Phase 5 for real ads. The ad system is built and tested without them |
-| 7 | **Hosting.** Not decided. The owner will choose after the platform is built. | Phase 8 |
+| 7 | **Hosting.** Not decided yet (asked again 2026-12-17). Everything is written for a plain Ubuntu server; staging runs as a second Compose project on the same server ([decision 0031](./decisions/0031-phase-8-production-rules.md)). | Phase 8 |
 | 9 | **Optional: vector (SVG) logo files**, the icon with a transparent background, and the logo font's name. The WebP files received work; SVG stays sharp at every size. Not blocking. | Phase 3, nice to have |
 
 ## 8. Answers the owner has given

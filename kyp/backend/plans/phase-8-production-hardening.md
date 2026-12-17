@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 7 done; platform step P8-PL-01 in [../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md) (plan review). Several steps run together with platform steps P8-PL-04 to P8-PL-12. |
 | **Last updated** | 2026-12-17 |
@@ -122,6 +122,9 @@ questions and team choices for the phase are in
     (`derived-key.ts`, `ip-hash.ts`, `voter-hash.ts`), so rotating it ends open previews, makes old IP
     hashes stop matching and lets anonymous voters vote again. Decide that first (team choice in the
     overview plan).
+  - **Decided (P8-PL-01, 2026-12-17):** the IP hashes and the anonymous voters' hashes move to their own key,
+    `HASH_KEY`, which is never rotated; preview tokens stay derived from `ENCRYPTION_KEY`, so a rotation ends
+    open previews ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 - [ ] **P8-BE-05 — Dependency and image scanning**
   - **Do:** Make sure CI fails on high and critical findings for packages and Docker images; containers run
@@ -141,6 +144,9 @@ questions and team choices for the phase are in
     signature age (the worker only sends `PING`, `apps/worker/src/security-scanning/clamav-client.ts`).
     Added to **Do**: trimming the Prisma CLI out of the images, a Phase 8 follow-up in deployment.md that no
     step held.
+  - **Decided (P8-PL-01, 2026-12-17):** the scanner is Trivy; the Prisma CLI leaves the API and worker images
+    because migrations run from the `migrate` image ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 ### Performance and reliability
 
@@ -194,6 +200,8 @@ questions and team choices for the phase are in
     (`apps/api/src/common/rate-limit/buckets.ts`). The proxy caches the game-origin answer for 5 seconds per
     game and build, so the origin check sees less traffic than the game pages. Phase 7 left "a year of
     summaries answers quickly" to this step.
+  - **Decided (P8-PL-01, 2026-12-17):** the tool is k6 ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 - [ ] **P8-BE-09 — Cache review**
   - **Do:** For every Redis cache entry and website tag, confirm the TTL, the invalidation path and the
@@ -260,6 +268,9 @@ questions and team choices for the phase are in
     unless `WORKER_STATUS_HOST` says otherwise (the image sets `0.0.0.0`): a metrics endpoint there must
     stay off the internet. Whether metrics are a new endpoint or checks on the System routes is a team
     choice in the overview plan.
+  - **Decided (P8-PL-01, 2026-12-17):** no metrics server at launch: the worker job `check-operations-health`
+    checks queues, failed jobs, disk, backup age and certificate expiry and reports breaches to hosted Sentry,
+    scrubbed ([decision 0031](../../decisions/0031-phase-8-production-rules.md) sections 3 and 5).
 
 - [ ] **P8-BE-13 — Runbooks**
   - **Do:** Write short, step-by-step runbooks: a build is stuck or failed; the queue is backing up; storage
@@ -275,6 +286,8 @@ questions and team choices for the phase are in
     and the admin's own recovery codes), ending sessions, retrying and cancelling builds (P2-BE-18), and
     running a repeatable job by hand (`pnpm --filter @zappyo/worker run-job <name>`, BE-0034). P8-PL-12
     lists the same kind of runbooks; write one set, in one place (overview team choice).
+  - **Decided (P8-PL-01, 2026-12-17):** the runbooks live in one file, `kyp/runbooks.md` ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 - [ ] **P8-BE-14 — Final documentation and status check**
   - **Do:** Compare every backend kyp doc with the code. Move decisions to `Accepted` or supersede them. For
@@ -287,6 +300,8 @@ questions and team choices for the phase are in
   - **Checked against the code (P7-PL-04, 2026-12-17):** every decision record in `kyp/backend/decisions/`
     is `Accepted`; none is `Proposed`. No kyp link check exists in the repository yet (`scripts/`,
     `lefthook.yml` and CI have none): write it here, or with P8-FE-10, once for all of `kyp/`.
+  - **Decided (P8-PL-01, 2026-12-17):** one link check for all of `kyp/`, `pnpm kyp:check-links`, run in CI
+    ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 ## Testing summary
 
@@ -329,3 +344,4 @@ questions and team choices for the phase are in
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-BE-01's generic permission and public-field tests are written here (today the checks are per module); P8-BE-02 no longer lists mixed-case duplicates as new (the fixture exists); P8-BE-03 also tries `/api/internal/…` and `/api/health/…`; P8-BE-04 writes the missing re-encryption script and rotates the shared secrets, as there are no separate session or preview secrets (keys derived from `ENCRYPTION_KEY`); P8-BE-05 also trims the Prisma CLI out of the images. No step ticked; the status stays Not started. |
+| 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Not started |
+| **Status** | In progress |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
 | **Last updated** | 2026-12-17 |
@@ -166,6 +166,9 @@ team choices for the phase are in
     [../../deployment.md](../../deployment.md) section 5 says only "optionally behind Cloudflare Access", so
     **Do** now leaves the choice to the owner (overview open question 3). The admin panel already answers
     `X-Robots-Tag: noindex` and a `robots.txt` that disallows everything (`security-headers.spec.ts`).
+  - **Decided (P8-PL-01, 2026-12-17):** still an owner question (P8-PL-02): the Cloudflare plan and whether the
+    admin host goes behind Cloudflare Access ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 1).
 
 ### Quality
 
@@ -230,6 +233,9 @@ team choices for the phase are in
     API refuses in production, and the fixtures read the database. So "against the production-like stack"
     means the release images with test settings, as the overview's P8-PL-11 now says, not production-mode
     staging. It depends on that team choice.
+  - **Decided (P8-PL-01, 2026-12-17):** the run uses the release images in the production Compose stack with
+    test settings, as the overview's P8-PL-11 ([decision
+    0031](../../decisions/0031-phase-8-production-rules.md) section 3).
 
 ## Testing summary
 
@@ -269,3 +275,4 @@ team choices for the phase are in
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded decision 0016: the preview review also checks that a previewed game's request to the admin API is refused. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: every **Where** names the real test files in `apps/admin/tests/` (there are no `tests/e2e/admin/…` folders); P8-AD-02 says which actions ask for the password again; P8-AD-04 adds the missing tablet and phone projects; P8-AD-05 allows the documented `style-src-attr 'unsafe-inline'` and the three files the lint rule lets use `dangerouslySetInnerHTML`; P8-AD-06 leaves the admin host's protection to the owner (nothing was chosen in deployment.md). No step ticked; the status stays Not started. |
+| 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
