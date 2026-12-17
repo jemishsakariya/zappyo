@@ -31,7 +31,8 @@ apps/api/
 │   │   │                          cached-reads.ts (what is cached, for how long, cleared by which tags),
 │   │   │                          cache-invalidator.ts (invalidate and combine: the Redis reads and the
 │   │   │                          website refresh after a commit, caching.md sections 4 and 7)
-│   │   ├── queues/                BullMQ queue producers (typed "add job" functions)
+│   │   ├── queues/                BullMQ queue producers (typed "add job" functions); queue-inspector.ts reads the
+│   │   │                          queues for the system views, never a payload (P7-BE-08)
 │   │   ├── email/                 EmailOutbox: queues `send-email` jobs (the API never talks to SMTP);
 │   │   │                          email-notifier.ts: emails after a commit, never throwing, one job per staff
 │   │   │                          address, sender name and reply-to from the `email` settings (P6-BE-15)
@@ -57,7 +58,7 @@ apps/api/
 │       ├── health/
 │       ├── admin-auth/
 │       ├── admin-users/
-│       ├── audit-logs/
+│       ├── audit-logs/            The read-only audit log viewer (P7-BE-09)
 │       ├── uploads/
 │       ├── games/
 │       ├── game-builds/
@@ -81,8 +82,10 @@ apps/api/
 │       ├── game-reports/          `POST /v1/games/{slug}/reports` and the game reports inbox (P6-BE-14)
 │       ├── inbox/                 `GET /v1/admin/inbox-counts`: the counts the caller may see
 │       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); events and reports in Phase 7
+│       ├── system/                Queues, jobs, failed builds and storage usage for admins (P7-BE-08)
 │       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
-│                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15)
+│                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15);
+│                                  features.ts, the feature flags and their `403 FEATURE_DISABLED` hook (P7-BE-11)
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
@@ -142,7 +145,7 @@ apps/worker/
 │   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)
 │   │   ├── runtime.ts             One BullMQ worker per queue; graceful close
 │   │   ├── logger/
-│   │   ├── uploads-settings.ts    The `uploads` settings group, stored values over the defaults
+│   │   ├── settings.ts            readSettings(group) and isFeatureEnabled(flag): stored values over the defaults (P7-BE-10)
 │   │   ├── internal-api.ts        Calls to the API's /internal/* routes, with the shared secret (BE-0010)
 │   │   ├── website.ts             Calls to the website's /internal/revalidate, with the shared secret (P3-BE-07)
 │   │   └── scheduler.ts           Registers repeatable jobs
@@ -190,6 +193,8 @@ apps/worker/
 │       ├── cleanup-temp-files.job.ts          Removes work folders a crash left behind
 │       ├── purge-inactive-builds.job.ts       Daily: asks the API to delete builds beyond the retention (BE-0010)
 │       ├── requeue-stuck-builds.job.ts        Every 5 minutes: asks the API to queue builds left QUEUED (BE-0010)
+│       ├── purge-soft-deleted.job.ts          Daily: asks the API to delete forever the games binned 30+ days (P7-BE-12)
+│       ├── measure-storage-usage.job.ts       Daily: the storage snapshot (storage-usage.ts measures, P7-BE-08)
 │       └── purge-old-analytics-events.job.ts
 │
 ├── test/

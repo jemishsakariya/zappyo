@@ -1,4 +1,10 @@
-import { PublicGameSchema, PublicGameSummarySchema } from '@zappyo/validation';
+import {
+  DEFAULT_RUNTIME_CONFIG,
+  PublicGameSchema,
+  PublicGameSummarySchema,
+  RuntimeConfigSchema,
+  type RuntimeConfig,
+} from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,6 +18,7 @@ import {
 import type { PublicGameRow, PublicGameSummaryRow } from './games.public-repository.js';
 
 const BUILD_ID = '0190f0f0-0000-7000-8000-000000000001';
+const DEFAULTS = RuntimeConfigSchema.parse({ ...DEFAULT_RUNTIME_CONFIG, updatedAt: null });
 const publicUrls = { media: (key: string) => `https://assets.example.com/${key}` };
 const PUBLISHED_AT = new Date('2026-12-01T10:00:00.000Z');
 /** Twenty days after publication: past the NEW badge. */
@@ -165,7 +172,7 @@ const INTERNAL_FIELDS = [
 
 describe('the public game mapper', () => {
   it('gives a hosted game with its images, category and everything the player needs', () => {
-    const game = toPublicGame(row(), publicUrls, NOW, 10);
+    const game = toPublicGame(row(), publicUrls, NOW, 10, DEFAULTS);
     expect(game).toEqual({
       id: row().id,
       slug: 'car-racing',
@@ -233,7 +240,7 @@ describe('the public game mapper', () => {
 
   it('never gives an internal field', () => {
     // The game's own id is public since Phase 7 (the analytics events name it, decision 0030); no other.
-    const { id: ownId, ...page } = toPublicGame(row(), publicUrls, NOW, 10) ?? {};
+    const { id: ownId, ...page } = toPublicGame(row(), publicUrls, NOW, 10, DEFAULTS) ?? {};
     expect(ownId).toBe(row().id);
     const keys = new Set([
       ...keysOf(page),
@@ -244,7 +251,9 @@ describe('the public game mapper', () => {
 
   it('gives the controls when every line is valid, and none otherwise', () => {
     const controls = [{ key: 'Space', action: 'Jump' }];
-    expect(toPublicGame(row({ controls }), publicUrls, NOW, 10)?.controls).toEqual(controls);
+    expect(toPublicGame(row({ controls }), publicUrls, NOW, 10, DEFAULTS)?.controls).toEqual(
+      controls,
+    );
   });
 
   it('gives an external game its address and no build', () => {
@@ -255,6 +264,7 @@ describe('the public game mapper', () => {
         externalUrl: 'https://games.example.com/play',
         activeBuild: null,
       }),
+      DEFAULTS,
     );
     expect(play).toMatchObject({
       integrationMethod: 'EXTERNAL_URL',
@@ -270,7 +280,7 @@ describe('the public game mapper', () => {
     if (runtimeConfig !== null) {
       runtimeConfig.isDesktopOnly = true;
     }
-    expect(toGamePlay({ ...base, runtimeConfig })).toMatchObject({
+    expect(toGamePlay({ ...base, runtimeConfig }, DEFAULTS)).toMatchObject({
       requiresKeyboard: true,
       supportedDevices: ['DESKTOP'],
     });
@@ -286,15 +296,15 @@ describe('the public game mapper', () => {
     ['CONSTRUCT', false],
     ['CUSTOM', false],
   ] as const)('%s needs WebGL: %s', (gameType, needsWebGL) => {
-    expect(toGamePlay(row({ gameType }))?.requiresWebGL).toBe(needsWebGL);
+    expect(toGamePlay(row({ gameType }), DEFAULTS)?.requiresWebGL).toBe(needsWebGL);
   });
 
   it('plays a game whose type was never detected as its method usually is', () => {
-    expect(toGamePlay(row({ gameType: null }))?.engine).toBe('HTML5');
+    expect(toGamePlay(row({ gameType: null }), DEFAULTS)?.engine).toBe('HTML5');
   });
 
   it('uses the default configuration for a game that never saved one', () => {
-    expect(toGamePlay(row({ runtimeConfig: null }))).toMatchObject({
+    expect(toGamePlay(row({ runtimeConfig: null }), DEFAULTS)).toMatchObject({
       aspectRatio: '16:9',
       orientation: 'ANY',
       loadingTimeoutSeconds: 60,
@@ -303,11 +313,21 @@ describe('the public game mapper', () => {
     });
   });
 
+  it('uses the site’s player defaults for a game that never saved a configuration (P7-BE-10)', () => {
+    const defaults: RuntimeConfig = { ...DEFAULTS, aspectRatio: '4:3', loadingTimeoutSeconds: 90 };
+    expect(toGamePlay(row({ runtimeConfig: null }), defaults)).toMatchObject({
+      aspectRatio: '4:3',
+      loadingTimeoutSeconds: 90,
+    });
+  });
+
   it('gives no runtime parameters when the stored value is not valid', () => {
     const base = row();
     const runtimeConfig =
       base.runtimeConfig === null ? null : { ...base.runtimeConfig, runtimeParameters: ['x'] };
-    expect(toGamePlay({ ...base, runtimeConfig })).toMatchObject({ runtimeParameters: {} });
+    expect(toGamePlay({ ...base, runtimeConfig }, DEFAULTS)).toMatchObject({
+      runtimeParameters: {},
+    });
   });
 
   it.each([
@@ -343,7 +363,7 @@ describe('the public game mapper', () => {
       { integrationMethod: 'EXTERNAL_URL', externalUrl: null },
     ],
   ] as const)('has nothing to play with %s', (_name, change) => {
-    expect(toPublicGame(row(change), publicUrls, NOW, 10)).toBeNull();
+    expect(toPublicGame(row(change), publicUrls, NOW, 10, DEFAULTS)).toBeNull();
   });
 
   it('leaves out a hidden or deleted category and missing images', () => {
@@ -352,6 +372,7 @@ describe('the public game mapper', () => {
       publicUrls,
       NOW,
       10,
+      DEFAULTS,
     );
     expect(game).toMatchObject({
       primaryCategory: null,
@@ -365,10 +386,11 @@ describe('the public game mapper', () => {
       publicUrls,
       NOW,
       10,
+      DEFAULTS,
     );
     expect(deleted?.primaryCategory).toBeNull();
     expect(
-      toPublicGame(row({ primaryCategory: null }), publicUrls, NOW, 10)?.primaryCategory,
+      toPublicGame(row({ primaryCategory: null }), publicUrls, NOW, 10, DEFAULTS)?.primaryCategory,
     ).toBeNull();
   });
 });
@@ -429,7 +451,7 @@ describe('the badge rule', () => {
 
   it('puts the badge on the page and the tile alike', () => {
     const soon = new Date(PUBLISHED_AT.getTime() + day);
-    expect(toPublicGame(row(), publicUrls, soon, 10)?.badge).toBe('NEW');
+    expect(toPublicGame(row(), publicUrls, soon, 10, DEFAULTS)?.badge).toBe('NEW');
     expect(toPublicGameSummary(summaryRow(), publicUrls, soon, 10)?.badge).toBe('NEW');
   });
 });

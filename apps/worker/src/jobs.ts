@@ -6,8 +6,10 @@ import {
   CLEANUP_TEMP_FILES,
   CLEANUP_UPLOAD_SESSIONS,
   EXPIRE_SUBMISSIONS,
+  MEASURE_STORAGE_USAGE,
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
+  PURGE_SOFT_DELETED,
   PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
   REQUEUE_STUCK_SUBMISSION_SCANS,
@@ -29,8 +31,10 @@ import { cleanupExpiredSessionsJob } from './maintenance/cleanup-expired-session
 import { cleanupTempFilesJob } from './maintenance/cleanup-temp-files.job.js';
 import { cleanupUploadSessionsJob } from './maintenance/cleanup-upload-sessions.job.js';
 import { expireSubmissionsJob } from './maintenance/expire-submissions.job.js';
+import { measureStorageUsageJob } from './maintenance/measure-storage-usage.job.js';
 import { publishScheduledContentJob } from './maintenance/publish-scheduled-content.job.js';
 import { purgeInactiveBuildsJob } from './maintenance/purge-inactive-builds.job.js';
+import { purgeSoftDeletedJob } from './maintenance/purge-soft-deleted.job.js';
 import { purgeSubmissionFilesJob } from './maintenance/purge-submission-files.job.js';
 import { requeueStuckBuildsJob } from './maintenance/requeue-stuck-builds.job.js';
 import { requeueStuckSubmissionScansJob } from './maintenance/requeue-stuck-submission-scans.job.js';
@@ -61,6 +65,8 @@ export const JOBS: readonly JobDefinition[] = [
   expireSubmissionsJob,
   purgeSubmissionFilesJob,
   requeueStuckSubmissionScansJob,
+  measureStorageUsageJob,
+  purgeSoftDeletedJob,
 ];
 
 export const SCHEDULES: readonly Schedule[] = [
@@ -75,4 +81,6 @@ export const SCHEDULES: readonly Schedule[] = [
   { spec: EXPIRE_SUBMISSIONS, pattern: '20 * * * *' },
   { spec: PURGE_SUBMISSION_FILES, pattern: '0 4 * * *' },
   { spec: REQUEUE_STUCK_SUBMISSION_SCANS, pattern: '*/5 * * * *' },
+  { spec: PURGE_SOFT_DELETED, pattern: '45 3 * * *' },
+  { spec: MEASURE_STORAGE_USAGE, pattern: '15 4 * * *' },
 ];

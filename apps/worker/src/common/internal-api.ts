@@ -10,12 +10,14 @@ import {
   INTERNAL_PUBLISH_SCHEDULED_PAGES_PATH,
   INTERNAL_PUBLISH_SCHEDULED_PATH,
   INTERNAL_PUBLISH_SCHEDULED_POSTS_PATH,
+  INTERNAL_PURGE_BINNED_GAMES_PATH,
   INTERNAL_PURGE_INACTIVE_BUILDS_PATH,
   INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH,
   INTERNAL_REQUEUE_STUCK_BUILDS_PATH,
   INTERNAL_REQUEUE_STUCK_SUBMISSION_SCANS_PATH,
   internalExternalCheckPath,
   internalSubmissionScanFinishedPath,
+  PurgedBinnedGamesSchema,
   PurgedBuildsSchema,
   QueuedExternalChecksSchema,
   RequeuedBuildsSchema,
@@ -25,6 +27,7 @@ import {
   SeoReportsBuildResultSchema,
   SubmissionScanFinishedSchema,
   type ExternalRecheckResult,
+  type PurgedBinnedGames,
   type PurgedBuilds,
   type QueuedExternalChecks,
   type RequeuedBuilds,
@@ -49,6 +52,8 @@ export interface InternalApi {
   checkExternalUrl(gameId: string, signal: AbortSignal): Promise<ExternalRecheckResult>;
   /** Asks the API to delete the files of the inactive builds beyond the retention settings. */
   purgeInactiveBuilds(signal: AbortSignal): Promise<PurgedBuilds>;
+  /** Asks the API to delete forever the games in the bin past their retention (P7-BE-12). */
+  purgeBinnedGames(signal: AbortSignal): Promise<PurgedBinnedGames>;
   /** Asks the API to queue `process-build` again for builds left `QUEUED` without a job. */
   requeueStuckBuilds(signal: AbortSignal): Promise<RequeuedBuilds>;
   /** Asks the API to build the SEO reports again (P4-BE-05). */
@@ -126,6 +131,8 @@ export function createInternalApi({
       post(internalExternalCheckPath(gameId), ExternalRecheckResultSchema, signal),
     purgeInactiveBuilds: (signal) =>
       post(INTERNAL_PURGE_INACTIVE_BUILDS_PATH, PurgedBuildsSchema, signal),
+    purgeBinnedGames: (signal) =>
+      post(INTERNAL_PURGE_BINNED_GAMES_PATH, PurgedBinnedGamesSchema, signal),
     requeueStuckBuilds: (signal) =>
       post(INTERNAL_REQUEUE_STUCK_BUILDS_PATH, RequeuedBuildsSchema, signal),
     buildSeoReports: (signal) =>

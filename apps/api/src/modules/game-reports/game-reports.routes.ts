@@ -19,7 +19,7 @@ export function registerPublicGameReportsRoutes(
   { service }: { service: GameReportsService },
 ): void {
   app.post('/v1/games/:slug/reports', {
-    config: { rateLimit: 'game-report', botCheck: true, idempotency: true },
+    config: { rateLimit: 'game-report', botCheck: true, idempotency: true, feature: 'gameReports' },
     schema: {
       summary:
         'Report a problem with a game (needs an Idempotency-Key header and a bot-check token)',

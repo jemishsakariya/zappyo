@@ -6,6 +6,8 @@
  * - `POST /internal/external-url-checks`, daily (`check-external-urls`): queues one recheck per published
  *   external game.
  * - `POST /internal/external-url-checks/{gameId}` (`check-external-url`): rechecks one game.
+ * - `POST /internal/purge-binned-games`, daily (`purge-soft-deleted`): deletes forever the games in the bin
+ *   for longer than `GAME_BIN_RETENTION_DAYS` (P7-BE-12).
  *
  * Not public API: outside `/v1/`, hidden from the OpenAPI document, and answered only for a caller that
  * sends `API_INTERNAL_SECRET`.
@@ -13,6 +15,7 @@
 import {
   GameParamsSchema,
   INTERNAL_PUBLISH_SCHEDULED_PATH,
+  INTERNAL_PURGE_BINNED_GAMES_PATH,
   INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH,
 } from '@zappyo/validation';
 import type { FastifyRequest } from 'fastify';
@@ -25,7 +28,7 @@ import type { ExternalSourceService } from './external-source.service.js';
 import type { GamesService } from './games.service.js';
 
 export interface GamesInternalRouteDependencies {
-  service: Pick<GamesService, 'publishScheduled'>;
+  service: Pick<GamesService, 'publishScheduled' | 'purgeBinned'>;
   externalSource: Pick<ExternalSourceService, 'recheck' | 'queueRechecks'>;
   internalSecret: string;
 }
@@ -45,6 +48,15 @@ export function registerGamesInternalRoutes(
     handler: async (request, reply) => {
       requireInternalCaller(request);
       const result = await service.publishScheduled(requestContextOf(request));
+      return reply.header('cache-control', 'no-store').send({ data: result });
+    },
+  });
+
+  app.post(INTERNAL_PURGE_BINNED_GAMES_PATH, {
+    schema: { hide: true },
+    handler: async (request, reply) => {
+      requireInternalCaller(request);
+      const result = await service.purgeBinned(requestContextOf(request));
       return reply.header('cache-control', 'no-store').send({ data: result });
     },
   });

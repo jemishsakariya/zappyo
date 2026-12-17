@@ -95,3 +95,16 @@ export const PURGE_SUBMISSION_FILES = maintenanceJob('purge-submission-files', 3
  * ones whose files are all scanned (P6-BE-06). Every 5 minutes.
  */
 export const REQUEUE_STUCK_SUBMISSION_SCANS = maintenanceJob('requeue-stuck-submission-scans', 5);
+
+/**
+ * Measures the storage space (P7-BE-08, decision 0030 section 5): each bucket's size and object count, the
+ * games whose builds take the most space, the inactive builds the retention rule will clean, and the
+ * measuring worker's own temporary folder. Saves one snapshot per UTC day (a second run replaces it). Daily.
+ */
+export const MEASURE_STORAGE_USAGE = maintenanceJob('measure-storage-usage', 30);
+/**
+ * Deletes forever the games that stayed in the bin longer than the bin retention, through the API's own
+ * delete-forever rules (P7-BE-12, decision BE-0012): the rows go and `delete-game-files` removes the files.
+ * Daily.
+ */
+export const PURGE_SOFT_DELETED = maintenanceJob('purge-soft-deleted', 15);

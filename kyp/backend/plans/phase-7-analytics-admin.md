@@ -262,10 +262,25 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     and `system.schemas.test.ts` and the dashboard integration test pass. For the backend: `STORAGE_BUCKETS`
     repeats `BUCKETS` of `@zappyo/storage` (validation imports no package); `failedReason` of a `send-email`
     job may hold an address, so trim it to the error's kind there.
+  - **Built (2026-12-17): system routes and storage usage; the step is not done** (the dashboard parts are
+    still `null`). `apps/api/src/modules/system/` (`GET /v1/admin/system/queues`, `/jobs`, `/failed-builds`
+    with `games.view`, `/storage-usage` with `settings.manage`), reading BullMQ through
+    `apps/api/src/common/queues/queue-inspector.ts`; a job row never carries the payload, shows ids only when
+    they are ids and never for `send-email`, and its error text loses addresses and links
+    (`job-error-text.ts`). `measure-storage-usage` (`apps/worker/src/maintenance/measure-storage-usage.job.ts`
+    and `storage-usage.ts`, daily 04:15 UTC) writes one row a day in the new `storage_usage_snapshots` table
+    (migration `20261217120100_add_storage_usage_snapshots`) and keeps 366 days.
+    [BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md). Tests (passed, 2026-12-17):
+    `apps/api/src/modules/system/system.integration.test.ts` (queue counts and the job list against real
+    BullMQ queues: filters, paging, never a payload field or value, a failed `send-email` with its address and
+    link removed; failed builds; `NEVER_MEASURED`, then the newest snapshot; each route's permission),
+    `job-error-text.test.ts`; worker `measure-storage-usage.integration.test.ts` (real Garage sizes, exact
+    biggest games, builds to clean and temporary folder, one row however often it runs, old rows removed),
+    `storage-usage.test.ts` (`BUCKETS` equals `STORAGE_BUCKETS`) and `jobs.test.ts` (the schedule).
 
 ### Administration
 
-- [ ] **P7-BE-09 — Audit-log read endpoints**
+- [x] **P7-BE-09 — Audit-log read endpoints**
   - **Do:** List with filters (admin, action, entity, date range) and detail with before/after. Read-only.
   - **Where:** `apps/api/src/modules/audit-logs/`.
   - **Depends on:** P1-BE-17.
@@ -289,8 +304,18 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `from`, `to`, paged), `AuditLogParamsSchema`, `AuditLogListItemSchema` and `AuditLogEntrySchema`
     (`before`, `after`, other `details`, `userAgent`, `requestId`; never the IP hash). Unit tests in
     `audit.schemas.test.ts` pass. Still to build: the routes, the trigger migration and their tests.
+  - **Built (2026-12-17):** `apps/api/src/modules/audit-logs/` (`GET /v1/admin/audit-logs`, filters by
+    admin, action, entity type and id and UTC dates, newest first, paged; `GET …/{auditLogId}` with `before`,
+    `after`, the other `details`, never the IP hash; both `audit-logs.view`). Migration
+    `20261217120000_make_audit_logs_append_only`: the `forbid_update()` trigger on `audit_logs` and an
+    `(action, created_at DESC)` index. No code updates an audit row (checked). Secrets in details are removed
+    when written (`remove-secrets.ts`, its existing tests).
+  - **Tests (passed, 2026-12-17):** `apps/api/src/modules/audit-logs/audit-logs.integration.test.ts` — each
+    filter, both dates included, paging, an unknown action and a backwards range refused, list rows without
+    details, the detail's before/after and other facts, no IP hash, `404`, `audit-logs.view` required (`403`,
+    `401`), and in the database an `UPDATE` refused by the trigger (Prisma and raw SQL) while a `DELETE` works.
 
-- [ ] **P7-BE-10 — Complete the settings module**
+- [x] **P7-BE-10 — Complete the settings module**
   - **Do:** Make sure every item in spec section 21 is stored in a settings group (or the screen that already
     owns it) with a schema, defaults and tests. Thirteen groups exist (see the check below); this phase adds
     `analytics` (P7-BE-03), `features` (P7-BE-11) and what P7-PL-01 settles for storage retention and
@@ -339,8 +364,28 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `scan-submission-file.job.ts`); switching them to `games.playerDefaults` needs a settings read there, and
     a `games` save should then also refresh the `games` cache tag. The hardcoded 30-day session cleanup,
     6-hour work-folder age and `NEW_BADGE_DAYS` have no setting yet.
+  - **Built (2026-12-17):** every group, `analytics`, `features` and `games.playerDefaults` included, reads and
+    saves through the existing routes with an audit entry. A game without its own runtime configuration now
+    plays with `defaultRuntimeConfigOf(games.playerDefaults)` (`packages/validation/src/settings/`) in
+    `games.mapper.ts`, `games.public-mapper.ts`, `games.drafts.ts`, `origin-check.service.ts` and the
+    worker's `scan-submission-file.job.ts`; the API caches the group in `settings:games`, and a `games` save
+    refreshes the `settings` and `games` tags (`settings.cache-tags.ts`). One worker reader,
+    `apps/worker/src/common/settings.ts` (`readSettings`, `isFeatureEnabled`), replaces
+    `submissions-settings.ts` and `uploads-settings.ts`. The 30-day session cleanup, 6-hour work-folder age,
+    `NEW_BADGE_DAYS` and the 30-day bin stay in code, with the reasons in
+    [BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md) and api-design.md (settings).
+    api-design.md's settings section describes the groups as built.
+  - **Tests (passed, 2026-12-17):** `apps/api/src/modules/settings/settings.administration.integration.test.ts`
+    (each of the 15 groups reads its defaults, refuses an unknown field with `400 VALIDATION_ERROR`, saves and
+    writes `settings.updated`; a `games` save refreshes `settings` and `games`; a game without its own
+    configuration plays, and reads in the admin, with the saved player defaults), with the existing
+    `settings.routes.integration.test.ts` (only allowlisted public keys; the public read cleared on a save)
+    and `settings.phase-7.integration.test.ts`; `settings.schemas.test.ts` (every group's defaults valid, valid and
+    invalid values for the groups with rules, and `defaultRuntimeConfigOf`), `games.public-mapper.test.ts` (player defaults used without a row); worker
+    `src/common/settings.integration.test.ts` (defaults, stored over defaults, bad stored values fall back,
+    read again on each call so the next run sees a change).
 
-- [ ] **P7-BE-11 — Feature flags**
+- [x] **P7-BE-11 — Feature flags**
   - **Do:** The `features` group as named boolean flags with defaults in code. A small `isFeatureEnabled()`
     helper for the API and worker. Public flags included in `GET /v1/settings`.
   - **Where:** `apps/api/src/modules/settings/features.*`.
@@ -362,6 +407,20 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     `FeaturesSettingsSchema` (group `features`, all on), the error code `FEATURE_DISABLED` (403), and
     `features` in `PublicSettingsSchema`, filled by `GET /v1/settings`. Unit and integration tests as
     P7-BE-10. Still to build: `isFeatureEnabled()` and the `403` on the guarded routes.
+  - **Built (2026-12-17):** `apps/api/src/modules/settings/features.ts` (`createFeatureFlags().isFeatureEnabled`,
+    `featureFlagOf`, and an `onRequest` hook for `config: { feature }` answering `403 FEATURE_DISABLED`; a
+    settings read that fails lets the request through) and the worker's `isFeatureEnabled` in
+    `apps/worker/src/common/settings.ts`. Guarded routes: `ratings` → `GET`, `PUT`, `DELETE
+    /v1/games/{slug}/rating`; `favorites` → `PUT`, `DELETE /v1/me/favorites/{slug}`, `POST
+    /v1/me/favorites/sync` (the list keeps reading); `gameReports` → `POST /v1/games/{slug}/reports`
+    ([BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md)). The flags come from the cached
+    public settings, cleared by every save.
+  - **Tests (passed, 2026-12-17):** `apps/api/src/modules/settings/features.test.ts` (unknown flag refused,
+    defaults all on, a switched-off flag, the hook's `403` and its pass-through when settings cannot be
+    read); `settings.administration.integration.test.ts` (all on by default; `ratings` off → the three rating
+    routes `403 FEATURE_DISABLED`, the game page still `200`, public settings show it at once, back on works;
+    `favorites` and `gameReports` off); worker `settings.integration.test.ts` (flags default on, a saved flag,
+    an unknown flag refused).
 
 - [ ] **P7-BE-12 — Retention jobs**
   - **Do:** `purge-old-analytics-events` (drop partitions past retention, never before that date's rollup is
@@ -388,6 +447,19 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     until the next run. The 04:00 slot is already `purge-submission-files` (`apps/worker/src/jobs.ts`). The
     raw-event retention period is an owner question.
   - **Decided (P7-PL-01, 2026-12-17):** raw events are kept 90 days (`analytics.rawEventRetentionDays`).
+  - **Built (2026-12-17): `purge-soft-deleted`; the step is not done** (`purge-old-analytics-events` is the
+    analytics pipeline's). `apps/worker/src/maintenance/purge-soft-deleted.job.ts` (daily 03:45 UTC) calls
+    `POST /internal/purge-binned-games`, which deletes forever, through the games service's `deleteForever`
+    rules (BE-0012), up to 50 games in the bin for more than `GAME_BIN_RETENTION_DAYS` (30); a game restored
+    and binned again, or with a build or upload running, is skipped. Only games are purged: the other
+    soft-deleted rows are kept ([BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md),
+    database-design.md section 14). Tests (passed, 2026-12-17):
+    `apps/api/src/modules/games/games.purge-binned.integration.test.ts` (only the game past the retention
+    goes, with `delete-game-files` queued for every build and a system audit entry; a recently binned, an
+    active and a busy game keep their rows and builds; a second run deletes and queues nothing; `403` without
+    the secret) and worker `purge-soft-deleted.test.ts` (the job calls the API, logs, and fails to be retried
+    when the API is down). The file deletion itself is `delete-game-files`, tested since P2-BE-29; no worker
+    test runs the API and Garage together for this job.
 
 ## Testing summary
 
@@ -429,3 +501,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names what exists. Fixed P7-BE-06 (`sort=`, not `list=`; homepage sections, search, badges and the API's cached reads), P7-BE-10 (the 13 real groups; no `social`, `theme` or `storage` group), P7-BE-11 (registration and submissions already have switches) and P7-BE-08 (pending submissions come from `inbox-counts`); the `analytics` group moves to P7-BE-03, its first reader. Open questions go to P7-PL-01. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. Status In progress. |
 | 2026-12-17 | Phase 7 contracts written in `@zappyo/validation` (events and batch, reports, dashboard parts, audit, system, the `analytics` and `features` groups, `games.playerDefaults`, the public settings fields, `FEATURE_DISABLED`, badge order) with [BE-0030](../decisions/BE-0030-phase-7-contract-details.md); "Built (2026-12-17): contracts" notes on P7-BE-02 and P7-BE-07 to P7-BE-11, none ticked. |
+| 2026-12-17 | Administration built: P7-BE-09 (audit-log reads, append-only trigger), P7-BE-10 (player defaults read everywhere, one worker settings reader, the `games` save refreshes `games`) and P7-BE-11 (feature flags on the rating, favorite and report routes) ticked; P7-BE-08 system routes and `measure-storage-usage`, and P7-BE-12 `purge-soft-deleted`, built with notes, not ticked. [BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md). |

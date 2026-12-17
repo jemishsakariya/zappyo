@@ -4,6 +4,7 @@
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
+import type { RuntimeConfig } from '@zappyo/validation';
 import type { Logger } from 'pino';
 
 import type { AuditLog } from '../../common/audit/index.js';
@@ -47,6 +48,8 @@ export interface GamesModuleDependencies {
   readTrustedDomains: () => Promise<readonly string[]>;
   /** The fewest votes a shown rating needs (settings group `player`). */
   readRatingMinimum: () => Promise<number>;
+  /** The runtime configuration of a game without its own (settings group `games`, `playerDefaults`). */
+  readRuntimeDefaults: () => Promise<RuntimeConfig>;
   /** The website's origin, which an external game page must let frame it. */
   webOrigin: string;
   /** Gives the public game page its `seo` block. */
@@ -111,6 +114,7 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     repository: createPublicGamesRepository(),
     cache: dependencies.cache,
     readRatingMinimum,
+    readRuntimeDefaults: dependencies.readRuntimeDefaults,
     seo: dependencies.seo,
     faqs,
   });
@@ -119,6 +123,7 @@ export function gamesModule(app: ZappyoApp, dependencies: GamesModuleDependencie
     repository,
     audit: dependencies.audit,
     isKeyTaken: async (transaction, key) => repository.isGameKeyTaken(transaction, key),
+    readRuntimeDefaults: dependencies.readRuntimeDefaults,
   });
   return { publicGames, draftGames };
 }

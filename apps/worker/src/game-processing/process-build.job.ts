@@ -31,7 +31,7 @@ import {
 import { z } from 'zod';
 
 import { defineJob, JobTimeoutError, type JobContext } from '../common/define-job.js';
-import { readUploadsSettings } from '../common/uploads-settings.js';
+import { readSettings } from '../common/settings.js';
 import { ScannerUnavailableError } from '../security-scanning/clamav-client.js';
 import { applyStoredHeaders } from './build-headers.js';
 import { hasKnownContentType } from './content-headers/index.js';
@@ -243,7 +243,7 @@ export async function processBuild(
   const { manifest: uploadedManifest, declaredChecksumSha256 } = upload;
   const stages = stagesFor(kind);
   const first = resumeStageOf(build.processingStage, kind, await contentsOf(work));
-  const limits = await readUploadsSettings(database);
+  const limits = await readSettings(database, 'uploads');
   const crossOriginIsolated = game.runtimeConfig?.isCrossOriginIsolated ?? false;
   if (first !== 'DOWNLOAD' || build.processingStage !== null) {
     await log(first, `Continuing from ${first}.`);

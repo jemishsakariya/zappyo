@@ -121,8 +121,11 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 
 Audit entries are **written** from Phase 1 onward. Only the read endpoints wait for Phase 7. `AUDIT_ACTIONS`
 lives in `@zappyo/validation` (`audit/audit.schemas.ts`, decision 0030 section 7); the API re-exports it from
-`common/audit`. There is no route that changes or deletes an entry, and `audit_logs` gets the `forbid_update()`
-trigger (P7-BE-09).
+`common/audit`. There is no route that changes or deletes an entry, and `audit_logs` has the `forbid_update()`
+trigger: an `UPDATE` fails with `P0001`, a `DELETE` still works (migration
+`20261217120000_make_audit_logs_append_only`). Built (P7-BE-09): `apps/api/src/modules/audit-logs/`. The
+date filters are UTC days: `from` from its midnight, `to` up to the next midnight. Entries with the same time
+are ordered by id (UUID v7, the order they were written). `404 NOT_FOUND` for an unknown entry.
 
 ## uploads
 
@@ -196,6 +199,7 @@ On every row below, a game in the bin answers `404 NOT_FOUND`, like a game that 
 | POST | `/internal/publish-scheduled` | internal | Called by the worker every minute: publishes the scheduled games whose time has come ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). `200` with `{ published, skipped }`, or `403`. | 2 |
 | POST | `/internal/pages/publish-scheduled`, `/internal/blog/posts/publish-scheduled` | internal | Called by the worker's `publish-scheduled-content` every minute: publishes the CMS pages or blog posts still `SCHEDULED` whose time has come, at most 50 a run, with the publish button's change, audit entry (`pages.published` or `blog_posts.published` with no admin and `scheduled: true`) and website refresh, sent once for the run. A page or post changed meanwhile is left for the next run. `200` with `{ published }`, or `403`. Built (P4-BE-09). | 4 |
 | POST | `/internal/external-url-checks` | internal | Called by the worker's daily `check-external-urls`: queues one `check-external-url` job per published external game with an address. `200` with `{ queued }`, or `403`. | 2 |
+| POST | `/internal/purge-binned-games` | internal | Called by the worker's daily `purge-soft-deleted` (P7-BE-12): deletes forever, with the rules of the admin's `delete-forever` ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)), up to 50 games that have been in the bin longer than `GAME_BIN_RETENTION_DAYS` (30), oldest first; the audit entry `games.deleted_forever` has no admin. A game restored and binned again meanwhile, or with a build or upload still running, or whose file job cannot be queued, is skipped until the next run. `200 PurgedBinnedGamesSchema` (`{ deleted, skipped }`), or `403` ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)). | 7 |
 | POST | `/internal/purge-inactive-builds` | internal | Called by the worker's daily `purge-inactive-builds`: deletes, with the rules of the admin's delete, the `READY` inactive builds beyond the newest `keptInactiveBuilds` of each game that are at least `inactiveBuildMinAgeDays` old (games in the bin are left alone), and queues `delete-build-files` again for every build deleted in the last two days. `200` with `{ deleted }`, or `403`. | 2 |
 | POST | `/internal/requeue-stuck-builds` | internal | Called by the worker's `requeue-stuck-builds` every 5 minutes: queues `process-build` again for every build still `QUEUED` 5 minutes after its last change (a waiting or running job is kept). `200` with `{ requeued }`, or `403`. | 2 |
 | POST | `/internal/external-url-checks/{gameId}` | internal | Called by the worker's `check-external-url`: checks the game's saved URL again and saves the result without moving `updatedAt`. It counts failures in a row (`games.external_check_failures`: `VALID` sets it to 0, as does a new address through `PUT …/external-source`); a **published** game at 3 or more gets the `staff-external-game-failing` email queued after the commit to each staff address, deduplicated per game and day (P6-BE-15). `200` with `{ externalCheckStatus }` (`null` when the game was not checked: not external, no URL, in the bin, unknown, or the URL changed during the check), or `403` (the secret is checked before the id). | 2 |
@@ -301,13 +305,13 @@ Rules: [BE-0017](./decisions/BE-0017-homepage-section-rules.md). Contracts: `pac
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/me/favorites` | player (confirmed email) | My favorite public games, newest first, as game tiles (`listOf`). `403 EMAIL_NOT_VERIFIED` until the email is confirmed ([BE-0021](./decisions/BE-0021-player-library-rules.md)). | 3 |
-| PUT | `/v1/me/favorites/{slug}` | player (confirmed email) | Add a favorite; again changes nothing. `404` for a game players cannot see; `422 FAVORITES_LIMIT` past 1,000. `204`. | 3 |
-| DELETE | `/v1/me/favorites/{slug}` | player (confirmed email) | Remove a favorite; one that is not there changes nothing. `204`. | 3 |
-| POST | `/v1/me/favorites/sync` | player (confirmed email) | Merge the browser's favorites (`{ slugs }`, up to 200; unknown and hidden games ignored) and answer every favorite slug. | 3 |
+| GET | `/v1/me/favorites` | player (confirmed email) | My favorite public games, newest first, as game tiles (`listOf`). `403 EMAIL_NOT_VERIFIED` until the email is confirmed ([BE-0021](./decisions/BE-0021-player-library-rules.md)). Still answers while the `favorites` feature is off, so a player keeps seeing what was saved ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)). | 3 |
+| PUT | `/v1/me/favorites/{slug}` | player (confirmed email) | Add a favorite; again changes nothing. `404` for a game players cannot see; `422 FAVORITES_LIMIT` past 1,000. `204`. `403 FEATURE_DISABLED` while the `favorites` feature is off (P7-BE-11). | 3 |
+| DELETE | `/v1/me/favorites/{slug}` | player (confirmed email) | Remove a favorite; one that is not there changes nothing. `204`. `403 FEATURE_DISABLED` while the `favorites` feature is off. | 3 |
+| POST | `/v1/me/favorites/sync` | player (confirmed email) | Merge the browser's favorites (`{ slugs }`, up to 200; unknown and hidden games ignored) and answer every favorite slug. `403 FEATURE_DISABLED` while the `favorites` feature is off. | 3 |
 | GET | `/v1/me/recently-played` | player | My recently played public games, newest first, with `playedAt` (at most 50). | 3 |
 | POST | `/v1/me/recently-played/sync` | player | Merge plays (`{ plays: [{ slug, playedAt }] }`: the browser's list after login, or one new play); each game keeps its latest time; answers the list. | 3 |
-| GET | `/v1/games/{slug}/rating` | public (reads the player session) | `{ data: { myVote, summary } }`: this voter's vote (`1`, `-1` or `null`) and `{ likes, dislikes, likePercent }`, or `null` below `ratingMinimumVotes` (settings group `player`). Sets no cookie. `404` for a game players cannot see ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)). | 3 |
+| GET | `/v1/games/{slug}/rating` | public (reads the player session) | `{ data: { myVote, summary } }`: this voter's vote (`1`, `-1` or `null`) and `{ likes, dislikes, likePercent }`, or `null` below `ratingMinimumVotes` (settings group `player`). Sets no cookie. `404` for a game players cannot see ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)). `403 FEATURE_DISABLED` while the `ratings` feature is off, like `PUT` and `DELETE` (P7-BE-11); the game's rating summary in the public game data stays. | 3 |
 | PUT | `/v1/games/{slug}/rating` | public (rate limited, `rating`) | Set or change the vote: `{ value: 1 }` (like) or `{ value: -1 }` (dislike). A player votes as the player; a visitor gets the `__Host-zappyo_voter` cookie with their first vote. One vote per voter per game. Same answer as `GET`. | 3 |
 | DELETE | `/v1/games/{slug}/rating` | public (rate limited, `rating`) | Take back the vote; none changes nothing. Same answer as `GET`. A request with both a player session and a voter cookie first moves the visitor's votes to the player (the player's own vote wins) and clears the cookie. | 3 |
 | GET | `/v1/me/progress/{slug}` | player (confirmed email) | `{ data: { data, savedAt } }`: my save for this game, both `null` when there is none. Only public games with the `PROGRESS` capability: `422 PROGRESS_NOT_SUPPORTED` for another public game, `404` for a game players cannot see ([BE-0023](./decisions/BE-0023-saved-progress-rules.md)). | 3 |
@@ -541,7 +545,7 @@ Built (P6-BE-14). Contracts in `packages/validation/src/game-reports/`.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/games/{slug}/reports` | public (`game-report` bucket 10 an hour, bot check, `Idempotency-Key`) | `CreateGameReportBodySchema`: `reason` (spec section 14), `message`, optional `reporterEmail`, `buildId`, `pageUrl`, `viewport` (`1280x720`) → `201 { data: { sent: true } }`. Only a game the public can see; any other slug `404`. A `buildId` that is not the game's is dropped. `COPYRIGHT` starts at `HIGH` and emails every staff address (`staff-copyright-report`, Reply-To the reporter when given, link `{admin}/inbox/game-reports?open={id}`); other reasons start at `NORMAL` and send nothing. | 6 |
+| POST | `/v1/games/{slug}/reports` | public (`game-report` bucket 10 an hour, bot check, `Idempotency-Key`) | `CreateGameReportBodySchema`: `reason` (spec section 14), `message`, optional `reporterEmail`, `buildId`, `pageUrl`, `viewport` (`1280x720`) → `201 { data: { sent: true } }`. Only a game the public can see; any other slug `404`. A `buildId` that is not the game's is dropped. `COPYRIGHT` starts at `HIGH` and emails every staff address (`staff-copyright-report`, Reply-To the reporter when given, link `{admin}/inbox/game-reports?open={id}`); other reasons start at `NORMAL` and send nothing. `403 FEATURE_DISABLED` while the `gameReports` feature is off (P7-BE-11); the admin report routes keep working. | 6 |
 | GET | `/v1/admin/game-reports` | `reports.manage` | `ListGameReportsQuerySchema`: `gameId`, `reason`, `status` (or `OPEN`), `priority`, `sort` `createdAt`, `updatedAt`, `priority` → `AdminGameReportListItemSchema` with the game and `similarOpenCount` (the game's open reports, this one included). | 6 |
 | GET | `/v1/admin/game-reports/{reportId}` | `reports.manage` | `AdminGameReportSchema`: the list fields plus the message, reporter email, build, page, window size, user agent, resolution, `resolvedAt`, `resolvedBy` and the events. | 6 |
 | PATCH | `/v1/admin/game-reports/{reportId}` | `reports.manage` | As the contact PATCH. Closing (`RESOLVED`, `DISMISSED`) records `resolvedBy`; opening again clears it. | 6 |
@@ -602,7 +606,7 @@ P3-BE-13: `progressMaxBytes`, 1,024–16,384, default 16,384, the Game SDK's lim
 `allowedGameTypes`, the size, screenshot, daily and expiry limits), `email` (`senderName`, `replyToAddress`,
 empty or one address, `staffNotificationAddresses`, at most 10, each once) and `contact` (`inquiryTypes`, 1–20
 `{ key, label }`, keys unique), with the defaults of decision 0028 section 3 (P6-BE-15). Phase 7 completes the
-list (decision 0030 sections 4 and 7; the schemas are in place, P7-BE-10 and P7-BE-11 wire their readers):
+list (decision 0030 sections 4 and 7; built, P7-BE-10 and P7-BE-11):
 `analytics` (`isCollecting`, default on; `rawEventRetentionDays` 7–730, default 90; `trendingWindowDays` 1–30,
 default 7; `trendingHalfLifeDays` 1–30 and not above the window, default 2; `popularWindowDays` 1–365, default
 30; `minimumVisitors` 0–100,000, default 5; `hotBadgeTopCount` and `topBadgeTopCount` 0–100, default 12, `0`
@@ -613,6 +617,29 @@ gives no such badge; `googleAnalyticsMeasurementId`, empty or a `G-` id, upper-c
 `DEFAULT_RUNTIME_CONFIG`). `playerDefaults` has a schema default, so a save from a screen built before it
 (the Games screen sends only its three fields) stores the defaults; a screen that edits it must send it back.
 No Phase 7 group has a secret field.
+
+How the Phase 7 settings are read (built, P7-BE-10 and P7-BE-11,
+[BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)):
+
+- **Player defaults.** A game without its own runtime configuration (no `game_runtime_configs` row) plays
+  with `defaultRuntimeConfigOf(games.playerDefaults)`: the column defaults with the four saved player
+  defaults on top. `GET /v1/games/{slug}/play`, the public game page, the admin's
+  `GET …/runtime-config` (which shows it with `updatedAt: null`), the game-origin and preview header checks,
+  a draft made from a submission and the worker's submission preview all read it. The API keeps the `games`
+  group in the `settings:games` read (10 minutes, cleared by the `settings` tag). Saving `games` refreshes
+  the `settings` and `games` cache tags. A game that has its own row keeps it: the defaults never rewrite a
+  saved configuration.
+- **Feature flags.** A route names its flag with `config: { feature }`; while the flag is off it answers
+  `403 FEATURE_DISABLED` before anything else, and the flags come from the cached public settings, so a save
+  takes effect on the next request. If the settings cannot be read the request goes through, as with
+  maintenance mode. Guarded: `ratings` → `GET`, `PUT` and `DELETE /v1/games/{slug}/rating`; `favorites` →
+  `PUT` and `DELETE /v1/me/favorites/{slug}` and `POST /v1/me/favorites/sync` (the saved list still
+  reads); `gameReports` → `POST /v1/games/{slug}/reports`. The worker reads flags and groups with one
+  reader, `apps/worker/src/common/settings.ts` (`readSettings`, `isFeatureEnabled`; an unknown flag throws).
+- **Kept in code, not settings:** the 30-day cleanup of ended admin sessions and sign-in tokens (security
+  records: an admin who can change settings should not be able to shorten them), the 6-hour age after which
+  a worker's temporary folder is removed (it must outlast the longest job and its retries), `NEW_BADGE_DAYS`
+  (the badge rules are rebuilt with the analytics badges, P7-BE-06) and `GAME_BIN_RETENTION_DAYS` (30).
 
 How the settings endpoints behave (built in P1-BE-21):
 
@@ -643,7 +670,19 @@ How the settings endpoints behave (built in P1-BE-21):
 
 ## system
 
-Operational views for admins. Read-only except retry, which reuses the build retry endpoint.
+Operational views for admins. Read-only except retry, which reuses the build retry endpoint. Built (P7-BE-08,
+the system part): `apps/api/src/modules/system/`, reading BullMQ through
+`apps/api/src/common/queues/queue-inspector.ts` (connected on first use, each read given up after 5 seconds
+with `503 SERVICE_UNAVAILABLE`).
+
+- **Jobs.** A row is built field by field; the payload is never sent. `gameId`, `buildId` and `submissionId`
+  are shown only when they are ids, and never for `send-email`. `failedReason` has email addresses replaced
+  by `[address removed]` and links by `[link removed]` before it is cut. `WAITING` counts BullMQ's waiting
+  and prioritised lists (a paused queue keeps its jobs there).
+- **Failed builds** leave out builds whose files were deleted and builds of games in the bin, as the
+  dashboard does, and are ordered by their last change.
+- **Storage usage** is read from `storage_usage_snapshots`, written by the worker's `measure-storage-usage`
+  (the API holds no listing rights of its own and never shows a storage key).
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
@@ -664,6 +703,7 @@ These are not API endpoints, but they belong to the contract between apps.
 | `POST /internal/publish-scheduled` | Worker → API | Publish the scheduled games whose time has come, every minute ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
 | `POST /internal/external-url-checks` and `…/{gameId}` | Worker → API | Queue and run the daily recheck of external game URLs ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). | 2 |
 | `POST /internal/purge-inactive-builds` | Worker → API | The daily build retention purge, with the rules of the admin's delete. | 2 |
+| `POST /internal/purge-binned-games` | Worker → API | The daily purge of games in the bin for more than 30 days, with the rules of `delete-forever` (P7-BE-12). | 7 |
 | `POST /internal/requeue-stuck-builds` | Worker → API | Queue `process-build` again for builds left `QUEUED`, every 5 minutes. | 2 |
 | `POST /internal/pages/publish-scheduled` and `/internal/blog/posts/publish-scheduled` | Worker → API | Publish the scheduled CMS pages and blog posts whose time has come, every minute (P4-BE-09). | 4 |
 | `POST /internal/seo/reports/build` | Worker → API | Build the SEO reports, daily and when an admin asks (P4-BE-05). | 4 |
@@ -682,4 +722,4 @@ The two proxy checks are built (P2-BE-19). They follow the contract in
 `POST /internal/purge-inactive-builds` and `/internal/requeue-stuck-builds` (P2-BE-23) follow the same
 rules: the secret first (`403` without it), outside `/v1/`, hidden from the API document,
 `Cache-Control: no-store`. The worker's `publish-scheduled-content`, `check-external-urls`,
-`check-external-url`, `purge-inactive-builds` and `requeue-stuck-builds` jobs call them, and Phase 4's page, post and SEO report routes follow them too ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).
+`check-external-url`, `purge-inactive-builds` and `requeue-stuck-builds` jobs call them, and Phase 4's page, post and SEO report routes and Phase 7's `/internal/purge-binned-games` follow them too ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)).

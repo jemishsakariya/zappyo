@@ -6,7 +6,6 @@
 import type { PublicUrls } from '@zappyo/storage';
 import {
   commonGamePlay,
-  DEFAULT_RUNTIME_CONFIG,
   GameControlsSchema,
   GamePermissionSchema,
   GameSandboxFlagSchema,
@@ -20,6 +19,7 @@ import {
   type PublicGame,
   type PublicGameSummary,
   type PublicScreenshot,
+  type RuntimeConfig,
   type SupportedDevice,
 } from '@zappyo/validation';
 import type { z } from 'zod';
@@ -128,9 +128,14 @@ export function toPublicGameSummary(
   };
 }
 
-/** How to play the game, or `null` when it has nothing to play (no ready build with files, no URL). */
-export function toGamePlay(row: PublicGameRow): GamePlay | null {
-  const runtime = row.runtimeConfig ?? DEFAULT_RUNTIME_CONFIG;
+/**
+ * How to play the game, or `null` when it has nothing to play (no ready build with files, no URL).
+ *
+ * @param runtimeDefaults Used while the game has no runtime configuration of its own: the site's player
+ *   defaults (settings group `games`, P7-BE-10).
+ */
+export function toGamePlay(row: PublicGameRow, runtimeDefaults: RuntimeConfig): GamePlay | null {
+  const runtime = row.runtimeConfig ?? runtimeDefaults;
   const parameters = RuntimeParametersSchema.safeParse(runtime.runtimeParameters);
   const common = commonGamePlay({
     gameKey: row.gameKey,
@@ -177,8 +182,9 @@ export function toPublicGame(
   publicUrls: Urls,
   now: Date,
   ratingMinimumVotes: number,
+  runtimeDefaults: RuntimeConfig,
 ): PublicGame | null {
-  const play = toGamePlay(row);
+  const play = toGamePlay(row, runtimeDefaults);
   if (play === null || row.publishedAt === null) {
     return null;
   }

@@ -1,7 +1,6 @@
 /** Turns game rows into the admin contracts. Media keys become URLs on the assets host here. */
 import type { PublicUrls } from '@zappyo/storage';
 import {
-  DEFAULT_RUNTIME_CONFIG,
   GameControlsSchema,
   RuntimeConfigSchema,
   SupportedDeviceSchema,
@@ -133,10 +132,21 @@ export function toAdminGameListItem(row: GameListRow, publicUrls: Urls): AdminGa
   };
 }
 
-/** The game's runtime configuration, or the defaults (`updatedAt: null`) while it has no row. */
-export function toRuntimeConfig(row: RuntimeConfigRow | null): RuntimeConfig {
+/**
+ * The game's runtime configuration, or, while it has no row, the defaults (`updatedAt: null`): the site's
+ * player defaults, settings group `games` (`defaultRuntimeConfigOf`, P7-BE-10).
+ */
+export function toRuntimeConfig(row: RuntimeConfigRow): RuntimeConfig;
+export function toRuntimeConfig(
+  row: RuntimeConfigRow | null,
+  defaults: RuntimeConfig,
+): RuntimeConfig;
+export function toRuntimeConfig(
+  row: RuntimeConfigRow | null,
+  defaults?: RuntimeConfig,
+): RuntimeConfig {
   if (row === null) {
-    return RuntimeConfigSchema.parse({ ...DEFAULT_RUNTIME_CONFIG, updatedAt: null });
+    return RuntimeConfigSchema.parse({ ...defaults, updatedAt: null });
   }
   // Every value was checked by the same schema before it was written.
   return RuntimeConfigSchema.parse({

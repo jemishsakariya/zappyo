@@ -8,13 +8,13 @@
  *   any other game.
  * - The slug comes from the title; when it is taken, `-2`, `-3`… are tried. The game key is new and never
  *   equal to a game key or a submission's preview key.
- * - The runtime configuration is the preview's (what the scan suggested) with only the `LIFECYCLE`
- *   capability; ads are on unless the developer declared ads or SDKs of their own.
+ * - The runtime configuration is the preview's (what the scan suggested, from the site's player defaults)
+ *   with only the `LIFECYCLE` capability; without a preview (an external game) it is the player defaults
+ *   (settings group `games`, P7-BE-10). Ads are on unless the developer declared ads or SDKs of their own.
  */
 import type { Transaction } from '@zappyo/database';
 import { createSlug } from '@zappyo/utilities';
 import {
-  DEFAULT_RUNTIME_CONFIG,
   publicPaths,
   type GameMediaRole,
   type GameType,
@@ -64,9 +64,12 @@ export function createDraftGames({
   repository,
   audit,
   isKeyTaken,
+  readRuntimeDefaults,
 }: {
   repository: GamesRepository;
   audit: AuditLog;
+  /** The runtime configuration of a game without its own (the `games.playerDefaults` setting). */
+  readRuntimeDefaults: () => Promise<RuntimeConfig>;
   /** True when a game key or a submission preview key is already this value. */
   isKeyTaken: (transaction: Transaction, key: string) => Promise<boolean>;
 }): DraftGames {
@@ -90,11 +93,8 @@ export function createDraftGames({
     throw new Error('No free game key was found.');
   }
 
-  function runtimeFieldsOf(config: RuntimeConfig | null): RuntimeConfigFields {
-    const { updatedAt: _updatedAt, ...values } = config ?? {
-      ...DEFAULT_RUNTIME_CONFIG,
-      updatedAt: null,
-    };
+  function runtimeFieldsOf(config: RuntimeConfig): RuntimeConfigFields {
+    const { updatedAt: _updatedAt, ...values } = config;
     return {
       ...values,
       iframePermissions: [...values.iframePermissions],
@@ -149,7 +149,11 @@ export function createDraftGames({
         developerId: draft.developerId,
         sourceSubmissionId: draft.sourceSubmissionId,
       });
-      await repository.createRuntimeConfig(transaction, id, runtimeFieldsOf(draft.runtimeConfig));
+      await repository.createRuntimeConfig(
+        transaction,
+        id,
+        runtimeFieldsOf(draft.runtimeConfig ?? (await readRuntimeDefaults())),
+      );
       if (draft.media.length > 0) {
         await repository.replaceMedia(transaction, id, draft.media);
       }

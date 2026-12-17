@@ -13,7 +13,7 @@
 import { PURGE_SUBMISSION_FILES } from '@zappyo/validation';
 
 import { defineJob, type JobContext } from '../common/define-job.js';
-import { readSubmissionsSettings } from '../common/submissions-settings.js';
+import { readSettings } from '../common/settings.js';
 import { deleteSubmissionFiles } from './submission-files.js';
 
 const BATCH = 200;
@@ -32,7 +32,7 @@ export async function purgeSubmissionFiles(
   context: Pick<JobContext, 'database' | 'storage' | 'signal' | 'now'>,
 ): Promise<string[]> {
   const { database, signal, now } = context;
-  const settings = await readSubmissionsSettings(database);
+  const settings = await readSettings(database, 'submissions');
   const cutoff = new Date(now().getTime() - settings.rejectedRetentionDays * DAY_MS);
   const hasFiles = {
     OR: [{ files: { some: { filesDeletedAt: null } } }, { uploadSessions: { some: {} } }],

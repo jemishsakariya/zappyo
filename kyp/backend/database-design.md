@@ -48,7 +48,9 @@ The PostgreSQL schema of Zappyo: every table, its key columns, constraints and i
   `admin_users`, `player_users`.
 - Repositories filter `deleted_at IS NULL` by default.
 - Unique indexes are partial: `WHERE deleted_at IS NULL`.
-- A maintenance job hard-deletes binned rows after the retention period (see section 9).
+- Only games have a bin with restore. `purge-soft-deleted` deletes a game forever 30 days after it was binned
+  (`GAME_BIN_RETENTION_DAYS`, section 14). The other soft-deleted rows stay as the record of what was deleted
+  ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)).
 
 ### State changes and counters
 
@@ -352,7 +354,8 @@ Details and formulas: [analytics.md](./analytics.md).
 | Table | Key columns | Constraints and indexes | Ph |
 |---|---|---|---|
 | `site_settings` | `group_key`, `value` (jsonb, checked by the group's schema), `secret_value_encrypted` (the group's secret fields as one encrypted JSON object, or null), `updated_by_admin_id` | Unique `group_key`. One row per settings group, seeded with defaults. FK `updated_by_admin_id` is `RESTRICT`. Built in P1-BE-21. | 1 |
-| `audit_logs` | `admin_user_id` (nullable for system), `action`, `entity_type`, `entity_id`, `summary`, `details` (jsonb: before/after), `ip_hash`, `user_agent`, `request_id` | Index `(created_at DESC)`; index `(entity_type, entity_id)`; index `(admin_user_id, created_at DESC)`. Rows are never updated or deleted by the application, so the table has `created_at` only (no `updated_at`). FK `admin_user_id` is `RESTRICT` (admins are only soft-deleted). | 1 |
+| `audit_logs` | `admin_user_id` (nullable for system), `action`, `entity_type`, `entity_id`, `summary`, `details` (jsonb: before/after), `ip_hash`, `user_agent`, `request_id` | Index `(created_at DESC)`; index `(entity_type, entity_id)`; index `(admin_user_id, created_at DESC)`; index `(action, created_at DESC)` for the viewer's action filter (P7-BE-09). Rows are never updated or deleted by the application, so the table has `created_at` only (no `updated_at`). Append-only in the database too: the `audit_logs_forbid_update` trigger runs `forbid_update()` before each `UPDATE` (`P0001`, "rows of audit_logs are never changed"); `DELETE` stays possible for retention (migration `20261217120000_make_audit_logs_append_only`). FK `admin_user_id` is `RESTRICT` (admins are only soft-deleted). | 1, 7 |
+| `storage_usage_snapshots` | `date` (a UTC day), `measured_at`, `total_bytes`, `buckets` (jsonb: `bucket`, `bytes`, `objectCount` each), `biggest_games` (jsonb), `inactive_builds` (jsonb: `builds`, `count`, `bytes`), `temporary_bytes`, `temporary_file_count` | Unique `date`: one snapshot a day, which a second run that day replaces. Checks `total_bytes`, `temporary_bytes` and `temporary_file_count` ≥ 0. Written only by the worker's `measure-storage-usage`, read by `GET /v1/admin/system/storage-usage`; the jsonb columns hold the `StorageUsageSchema` parts and are checked with it when read. No storage key is stored. Migration `20261217120100_add_storage_usage_snapshots` (P7-BE-08). | 7 |
 
 ## 12. Full-text search
 
@@ -406,7 +409,8 @@ Details and formulas: [analytics.md](./analytics.md).
 
 ## 14. Data retention
 
-All periods are settings, with these defaults.
+Most periods are settings, with these defaults; the few kept in code are named (P7-BE-10,
+[BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)).
 
 | Data | Default | Action |
 |---|---|---|
@@ -417,12 +421,14 @@ All periods are settings, with these defaults.
 | Open upload sessions that were never completed | `uploads.sessionLifetimeHours` (24 hours) | Abort the multipart upload, delete files, mark `EXPIRED` (`cleanup-upload-sessions`, hourly). A completed submission upload without a build is left for the submission's own expiry and retention (P6-BE-05) |
 | Quarantine files of uploads | Ready and rejected builds: when the build ends. Failed builds (kept for Retry) and completed media uploads: once the session is past `expiresAt` | Delete from the quarantine bucket (`process-build`; `cleanup-upload-sessions`) |
 | Inactive builds beyond the newest N per game | N = `games.keptInactiveBuilds` (5), at least `games.inactiveBuildMinAgeDays` (7) old, `READY` only, never the active one | Delete files, keep the row with `files_deleted_at` (`purge-inactive-builds`, daily) |
-| Soft-deleted rows | 30 days | Hard delete (games also delete their builds' files). An admin can delete a game in the bin forever sooner (P2-BE-29): the row goes with its builds, links and uploads by `ON DELETE CASCADE`, and `delete-game-files` removes the files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)) |
+| Games in the bin | `GAME_BIN_RETENTION_DAYS` (30 days, in code) after `deleted_at` | Deleted forever by `purge-soft-deleted` (daily 03:45 UTC) through `POST /internal/purge-binned-games`, with the rules of the admin's delete forever (P2-BE-29): the row goes with its builds, links and uploads by `ON DELETE CASCADE`, and `delete-game-files` removes the files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). A game with a build or upload still running waits for the next run. An admin can delete a game in the bin forever sooner (P7-BE-12) |
+| Other soft-deleted rows (categories, tags, collections, pages, blog posts, media, developers, admin users) | Kept | Not purged: they have no bin to restore from, other rows and redirects point at them, and they are the record of what was deleted. Admin users are never hard-deleted (`audit_logs` keeps their entries); players are deleted at once ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)) |
+| Storage usage snapshots | 366 days | Deleted by `measure-storage-usage` when it saves the day's snapshot (P7-BE-08) |
 | Rejected submissions and their files | `submissions.rejectedRetentionDays` (90 days) after the `REJECTED` history row | Delete the files (quarantine uploads, `submissions/{id}/` in quarantine and games) and the upload session rows; keep the submission, file rows, reviews and history as the minimal record (`purge-submission-files`, daily, P6-BE-16). Converted submissions are never touched: the converted game's first build keeps `game_builds.upload_session_id` pointing at the submission's upload session (no `ON DELETE` action), so any future deletion of a converted submission must clear that link first |
 | Submissions not verified and finished in time | `submissions.unverifiedExpiryHours` (72 hours); after a change request, `submissions.changesRequestedExpiryDays` (30 days) | Mark `EXPIRED` with a history row and delete the files at once (`expire-submissions`, hourly); `purge-submission-files` deletes anything an expired submission still has (decision 0028 section 1, P6-BE-04) |
 | Submission status history, reviews and inbox events | With their submission, message or report | Deleted by `ON DELETE CASCADE`; never updated (trigger) |
 | Contact messages and game reports | 2 years | Delete |
-| Audit logs | Kept (at least 2 years) | — |
+| Audit logs | Kept (at least 2 years) | — (append-only: the trigger refuses updates; deletes stay possible) |
 
 ## 15. Seed data
 
