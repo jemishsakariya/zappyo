@@ -189,6 +189,11 @@ Phase 8 hardening tests (P8-BE-04, P8-BE-07; kyp/backend/security.md sections 5,
   website and a mail server that take the connection and never answer are given up at the timeout.
 - `scripts/src/log-scan/log-scan.test.ts`: the log scan's rules, on clean and leaking lines.
 
+The runbooks are checked against the code (P8-BE-13): `apps/api/src/runbooks.test.ts` (every API route
+[kyp/runbooks.md](../runbooks.md) names is registered, with its method), `apps/worker/src/runbooks.test.ts`
+(every `run-job` name is a repeatable job) and `scripts/src/runbooks/runbooks.test.ts` (every admin screen
+it names is a page of the admin panel).
+
 For **each service**:
 
 - [ ] Every business rule has a unit test for the allowed and the refused case.

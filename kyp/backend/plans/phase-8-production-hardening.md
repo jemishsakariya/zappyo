@@ -520,6 +520,40 @@ questions and team choices for the phase are in
     lists the same kind of runbooks; write one set, in one place (overview team choice).
   - **Decided (P8-PL-01, 2026-12-17):** the runbooks live in one file, `kyp/runbooks.md` ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), not ticked:** [../../runbooks.md](../../runbooks.md) has every runbook this step
+    lists, each checked against the code: "A build is stuck or failed", "The queue is backing up", "Storage
+    is full", "Redis was lost" (it links to "A dependency is down" for the outage itself), "A migration
+    failed", "Disable a game in an emergency", "A malicious game was published", "Switch off all ads", "An
+    admin lost their two-factor device" and "A suspected admin account theft"; "Rotate a secret" (P8-BE-04)
+    and "Restore a backup" (P8-PL-07) were already there. Each names the admin screen, the API route with its
+    permission, and the `run-job` names it uses; on the server a job runs as `deploy.sh compose production
+    run --rm --no-deps worker node dist/run-job.js <name>` (the command form checked in a worker image: it
+    prints the repeatable jobs). The failed-migration runbook was tried with Prisma 7.10.1 on a scratch
+    database (dropped afterwards): a failing migration file **keeps the statements before the failing one**
+    (Prisma does not wrap it in a transaction), later deploys stop with `P3009`, and undoing the partial
+    change, `migrate resolve --rolled-back` and a new `migrate deploy` bring it up to date; the migrate image
+    carries the Prisma CLI for `resolve` (its `--help` run in the image). "Deploy a release" no longer sends
+    people to `docker compose logs migrate`, which is empty after the `run --rm` step.
+  - **Gaps found while writing (not built here; each is written in its runbook):**
+    1. A build left `SCANNING` or `PROCESSING` with no job (Redis lost its data) cannot be recovered:
+       `requeue-stuck-builds` takes only `QUEUED` builds and Stop processing waits for a worker. Proposed
+       fix: let the sweep also queue `process-build` again for `SCANNING` or `PROCESSING` builds untouched for
+       longer than the job's 60-minute timeout (the job id is stable and the job resumes from its stage).
+    2. `docker-compose.prod.yml` does not pass `WORKER_CONCURRENCY_*` to the worker, so production cannot
+       raise a queue's concurrency without editing the Compose file.
+    3. `docker-compose.prod.yml` does not set `OPERATIONS_DATA_VOLUME_PATH`; with a block volume
+       (`DATA_DEVICE`), `operations.disk-space-low` watches only the block volume (the worker's temp folder),
+       not the root disk that holds PostgreSQL, Valkey and the images (with P8-PL-08).
+    4. The migrate image has no `resolve` command; the runbook runs the Prisma CLI in it by hand
+       (`--entrypoint node … migrate resolve`).
+    5. No break-glass command resets one admin's two-factor from the server; the runbook invites a new Super
+       Admin with `migrate first-admin` instead (which also gives the Super Admin role to an existing account
+       whose address is given: the runbook warns).
+  - **Tests (passed, 2026-12-17):** `apps/api/src/runbooks.test.ts` (2: every API route the runbooks name is
+    registered, with its method), `apps/worker/src/runbooks.test.ts` (2: every `run-job` name is a repeatable
+    job), `scripts/src/runbooks/runbooks.test.ts` (2: every admin screen named is a page of the admin panel);
+    each fails on a wrong route, job or screen added to the file (tried once, then removed).
+  - **Not done:** each runbook walked through on staging by a second person (Blocked items).
 
 - [ ] **P8-BE-14 — Final documentation and status check**
   - **Do:** Compare every backend kyp doc with the code. Move decisions to `Accepted` or supersede them. For
@@ -575,6 +609,7 @@ questions and team choices for the phase are in
 | P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
 | P8-BE-08 | The target traffic (owner question 9 in the root plan, P8-PL-10), the run against staging and the parallel upload-and-process test there (local scripts and baseline done; this machine has no disk for large builds) | 2026-12-17 |
 | P8-BE-10 | The drills on staging with the real containers stopped and a worker killed mid-build (local drills automated and passing) | 2026-12-17 |
+| P8-BE-13: each runbook followed once on staging by someone who did not write it (the runbooks are written and checked against the code by unit tests) | The server and staging (P8-PL-02 to P8-PL-04), and the second person (owner question 11 in the root plan) | 2026-12-17 |
 
 ## Change log
 
@@ -595,3 +630,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-09 ticked: `caching.md` sections 3 to 8 match the code (stale key areas removed from the doc and `RedisArea`, section 8 lists every route, "When Redis is down" added); two tests added. |
 | 2026-12-17 | P8-BE-08 built locally, not ticked: k6 scripts in `tests/load/` with a local baseline and the first bottleneck (`performance.md` section 6). The staging run, the targets and the upload-and-process test are Blocked. |
 | 2026-12-17 | P8-BE-10 built locally, not ticked: failure drills for PostgreSQL, Redis, Garage and ClamAV as integration tests through a fault proxy; the ClamAV client's hang when the connection closes mid-scan fixed (`performance.md` section 7, runbook "A dependency is down"). The staging drills are Blocked. |
+| 2026-12-17 | P8-BE-13 built, not ticked: the ten missing runbooks written in `kyp/runbooks.md` and checked against the code (admin screens, API routes, `run-job` names, commands; the failed-migration repair tried with Prisma on a scratch database), with three unit tests that fail on a route, job or screen that does not exist. Five gaps written down on the step. The walk-through on staging by a second person is Blocked. |
