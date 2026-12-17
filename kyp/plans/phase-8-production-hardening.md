@@ -284,7 +284,10 @@ Write each one into its step, or in a decision record where it is a real choice.
     and run after: 4 passed); the visitor address believed from a Cloudflare range only. Unit tests:
     `scripts/src/prod-check/*.test.ts`, `scripts/src/proxy/cloudflare-ips.test.ts`,
     `infrastructure/migrate/src/**/*.test.ts` (30). The local proxy's integration tests (65) pass on the
-    shared includes.
+    shared includes. Run again after merging the backend hardening (`HASH_KEY` required by the API): all
+    eight checks passed with the same counts, and on the kept stack
+    `docker compose … run --rm --no-deps api node dist/reencrypt-secrets.js` exited 0 (every column
+    `reencrypted: 0`).
   - **Not done yet:** the step is done only when the stack runs on staging and every host type answers
     there (Blocked: the real server). Refresh `cloudflare-ips.conf` from Cloudflare before launch.
 

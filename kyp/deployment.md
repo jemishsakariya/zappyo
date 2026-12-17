@@ -257,7 +257,9 @@ OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games OUTSIDE_ACCESS_PLAYERS='a@…:…,b@�
 - GitHub Actions gets deploy credentials from encrypted repository secrets.
 - Rotate a secret by changing the variable and redeploying; `ENCRYPTION_KEY` also needs its stored values
   re-encrypted. The steps for each secret are the runbook "Rotate a secret" in [runbooks.md](./runbooks.md)
-  (P8-BE-04).
+  (P8-BE-04). On the server the re-encryption script is in the API image:
+  `docker compose -f docker-compose.prod.yml --env-file <env file> run --rm --no-deps api node dist/reencrypt-secrets.js`.
+  `HASH_KEY` is never rotated, and production refuses one equal to an `ENCRYPTION_KEY`.
 - Database connections: each API and worker process keeps a pool of `DATABASE_POOL_MAX` (default 10). One API
   and one worker use 20 of PostgreSQL's default 100 (`max_connections`); keep the total under 80 when adding
   replicas ([backend security](./backend/security.md) section 15, P8-BE-07).
