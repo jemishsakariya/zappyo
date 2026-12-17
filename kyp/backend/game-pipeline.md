@@ -165,7 +165,7 @@ folder uploads and extraction uses to build every target path.
 
 | Check | Rule | Error code |
 |---|---|---|
-| Valid archive | Must be a readable ZIP. Encrypted, multi-disk and password-protected archives are refused. Only the "store" and "deflate" compression methods are read. An archive with no files (OS leftovers aside) is refused. | `INVALID_ARCHIVE` |
+| Valid archive | Must be a readable ZIP. Encrypted, multi-disk and password-protected archives are refused. Only the "store" and "deflate" compression methods are read. An archive with no files (OS leftovers aside) is refused. The file must start with its first entry: data in front of the archive (a self-extracting program, or a file that is also an image or a web page, a polyglot) is refused (P8-BE-02). | `INVALID_ARCHIVE` |
 | Entry count | At most the file-count limit (20,000), folders included. Read from the end record, before any entry. | `TOO_MANY_FILES` |
 | Declared total size | Sum of uncompressed sizes at most the extracted-size limit (2 GB). | `ARCHIVE_TOO_LARGE` |
 | Declared single file size | At most the single-file limit (500 MB). | `ARCHIVE_TOO_LARGE` |
@@ -210,6 +210,17 @@ counts every file.
 | Unknown types | Unknown extensions are allowed (custom engines need them) but listed in the scan result and served as `application/octet-stream`. "Unknown" means the content-header map does not know the type. |
 | Script heuristics | JavaScript (`.js`, `.mjs`, `.cjs`) and HTML (`.html`, `.htm`) are searched, including `.gz` and `.br` copies after decompressing, up to 32 MB each. Rules (`security-scanning/script-heuristics.ts`): `top-navigation`, `cookie-access`, `password-field` (HTML), `obfuscation` (decoded code run with `eval`, or 50+ obfuscator-style names), `external-script` (a host outside the game's network allowlist), all **advisory**: shown to the reviewer in `scan_result`. The "always block" list is `crypto-miner` (known in-browser miners and their pools); it rejects the build with `MALWARE_DETECTED`. |
 | Malware scan | ClamAV scans the extracted files. The client (`security-scanning/clamav-client.ts`) streams each file with `INSTREAM` and has three answers: clean, infected (with the signature), or not scanned. "Not scanned" is never clean: the daemon unreachable, silent or answering something unknown is retried (`SCAN_UNAVAILABLE` once the retries are used); a file over clamd's limits (it reports `Heuristics.Limits.Exceeded…` because `AlertExceedsMax` is on, or refuses the stream) cannot pass by retrying. clamd's limits are set above the upload settings' defaults; raising the settings above them makes such builds fail, never pass. |
+
+**Abuse tests (P8-BE-02).** Every hostile fixture (kyp/backend/testing.md section 3, among them deep nesting,
+a 60,000-byte name and two polyglots) runs through `process-build` in `process-build.integration.test.ts`: none
+ends `READY`, and with the worker's temp folder two levels inside a sandbox folder, nothing appears in the
+sandbox outside the job's own folder, which is gone afterwards. During the two ZIP-bomb fixtures the test
+samples the process memory and the temp folder's size every few milliseconds: the temp folder never holds
+more than the downloaded archive plus 64 KiB (the bomb is refused from its directory; the lying archive
+stops at its declared 1 KB), and memory grows by less than 64 MiB. Measured locally on 2026-12-17: `evil-zip-bomb.zip` (10 MB inflated) peaked at
+11,268 bytes on disk, the archive itself, with no measurable memory growth; `evil-lying-sizes.zip` (4 MB
+inflated) peaked at 6,224 bytes on disk (the 5,145-byte archive and the 1 KB written before extraction
+stopped) and 768 KiB more memory.
 
 A `REJECTED` build keeps its reason and scan result, which say what was found. Its upload is deleted when it
 is rejected (section 14), so the unsafe files are not kept. It can never be activated.

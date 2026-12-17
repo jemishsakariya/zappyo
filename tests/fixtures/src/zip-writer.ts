@@ -3,7 +3,7 @@
  *
  * Real ZIP tools refuse to make the archives the pipeline must reject (a `../` path, a size that lies, a
  * symlink entry), so the fixtures are written byte by byte here. Only what the fixtures need is supported:
- * stored or deflated entries, no ZIP64, no comments. The output is deterministic: every entry has the same
+ * stored or deflated entries, data before the first entry, no ZIP64, no comments. The output is deterministic: every entry has the same
  * fixed date, so a fixture is byte-for-byte the same on every machine.
  *
  * Format reference: PKWARE APPNOTE.TXT, sections 4.3.7 (local file header), 4.3.12 (central directory
@@ -57,14 +57,24 @@ const FOLDER_MODE = 0o40755;
 const MAX_32_BIT = 0xffff_ffff;
 const MAX_ENTRY_COUNT = 0xffff;
 
+export interface ZipOptions {
+  /**
+   * Bytes written before the first entry, such as an image or a web page. The offsets in the directory
+   * count them, as `zip -A` does for a self-extracting archive, so ZIP tools still read the archive and the
+   * file is two formats at once (a polyglot).
+   */
+  prefix?: Buffer;
+}
+
 /** Builds a ZIP archive from its entries, in the order given. */
-export function createZip(entries: readonly ZipEntry[]): Buffer {
+export function createZip(entries: readonly ZipEntry[], options: ZipOptions = {}): Buffer {
   if (entries.length > MAX_ENTRY_COUNT) {
     throw new Error(`A fixture ZIP can hold at most ${String(MAX_ENTRY_COUNT)} entries.`);
   }
-  const localParts: Buffer[] = [];
+  const prefix = options.prefix ?? Buffer.alloc(0);
+  const localParts: Buffer[] = [prefix];
   const centralParts: Buffer[] = [];
-  let offset = 0;
+  let offset = prefix.length;
 
   for (const entry of entries) {
     const name = Buffer.from(entry.path, 'utf8');

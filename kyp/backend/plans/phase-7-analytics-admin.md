@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress (every step built and tested locally; waiting for the CI run) |
+| **Status** | Blocked (built and tested, CI green 2026-12-17; ad revenue numbers wait for the providers' approval, the per-region consent rule for the legal review) |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 6 done; platform step P7-PL-01 in [../../plans/phase-7-analytics-admin.md](../../plans/phase-7-analytics-admin.md) (plan review) |
 | **Last updated** | 2026-12-17 |
@@ -645,8 +645,8 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All tests listed above pass in CI.
+- [x] Lint and type-check pass.
 - [x] No analytics table or log contains a raw IP address.
 - [x] Popular and Trending use stored scores; the Phase 3 temporary rule is removed.
 - [x] kyp docs updated (list below).
@@ -681,3 +681,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-17 | Merge note: two agents both took BE-0033; the dashboard record keeps BE-0033 and the retention record became [BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md). |
 | 2026-12-17 | P7-BE-10 gap closed: `GET` and `PUT /v1/admin/branding/settings` built (media ids, decision 0026's pattern) with `settings.branding.integration.test.ts`; api-design.md no longer says "contract only". |
 | 2026-12-17 | P7-PL-04: every step ticked; no analytics table holds a raw IP and the lists use stored scores. Status In progress until the phase passes CI. |
+| 2026-12-17 | CI run 50013349272 on adfa342 green on all 10 jobs. Status Blocked: only the ad revenue numbers (provider approval) and the per-region consent rule (legal review) are left. |

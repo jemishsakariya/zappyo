@@ -104,6 +104,20 @@ describe('toErrorResponse', () => {
     expect(response.body.error.code).toBe('NOT_FOUND');
   });
 
+  it('maps a database that cannot answer to a clean 503 with Retry-After', () => {
+    const timedOut = createKnownPrismaError('P2010', PRISMA_INTERNALS, {
+      driverAdapterError: { cause: { kind: 'postgres', originalCode: '57014' } },
+    });
+
+    const response = toErrorResponse(timedOut, REQUEST_ID);
+
+    expect(response.statusCode).toBe(503);
+    expect(response.isUnexpected).toBe(false);
+    expect(response.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(response.headers).toEqual({ 'retry-after': '5' });
+    expect(JSON.stringify(response.body)).not.toContain('admin_users');
+  });
+
   it('hides the message of an unknown error behind a generic 500', () => {
     const response = toErrorResponse(new Error('connect ECONNREFUSED 10.0.0.5:5432'), REQUEST_ID);
 

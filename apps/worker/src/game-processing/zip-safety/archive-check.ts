@@ -5,6 +5,8 @@
  * The sizes in the directory are the archive's own claims. They are good enough to refuse an archive early,
  * but extraction must still count the real bytes (`evil-lying-sizes.zip`).
  */
+import { open } from 'node:fs/promises';
+
 import {
   buildPathKey,
   isArchiveFile,
@@ -53,6 +55,8 @@ type Refusal = Extract<ArchiveCheckResult, { ok: false }>;
  */
 export const RATIO_CHECK_MIN_BYTES = 1024 * 1024;
 
+/** `PK\x03\x04`: a plain ZIP starts with the local header of its first entry. */
+const LOCAL_FILE_HEADER = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 const FLAG_ENCRYPTED = 0x1;
 const METHOD_STORE = 0;
 const METHOD_DEFLATE = 8;
@@ -94,6 +98,12 @@ export async function checkArchive(
         `The archive has ${String(zip.entryCount)} entries; the limit is ${String(limits.maxFileCount)}.`,
       );
     }
+    if (zip.entryCount > 0 && !(await startsWithAnEntry(archivePath))) {
+      return refuse(
+        'INVALID_ARCHIVE',
+        'The file has other data in front of the ZIP archive (a self-extracting program, an image or a page). Upload a plain ZIP file.',
+      );
+    }
     const tally: Tally = {
       fileCount: 0,
       declaredBytes: 0,
@@ -114,6 +124,21 @@ export async function checkArchive(
     return unreadable(error);
   } finally {
     zip.close();
+  }
+}
+
+/**
+ * True when the file starts with its first entry. ZIP readers find an archive from its end, so a file can
+ * be an image or a web page and an archive at once (a polyglot, P8-BE-02); a build must be only an archive.
+ */
+async function startsWithAnEntry(archivePath: string): Promise<boolean> {
+  const file = await open(archivePath, 'r');
+  try {
+    const start = Buffer.alloc(LOCAL_FILE_HEADER.length);
+    const { bytesRead } = await file.read(start, 0, start.length, 0);
+    return bytesRead === start.length && start.equals(LOCAL_FILE_HEADER);
+  } finally {
+    await file.close();
   }
 }
 

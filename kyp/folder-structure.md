@@ -74,8 +74,9 @@ zappyo/
 │                            commit-message check, the Docker image smoke test, the production-stack
 │                            check (prod-check.ts), the Cloudflare address refresh (cloudflare-ips.ts),
 │                            the demo catalogue seed (seed-demo.ts), the Lighthouse report
-│                            (lighthouse.ts, writes the git-ignored lighthouse-report/). Entry files at
-│                            the top, tested logic in src/
+│                            (lighthouse.ts, writes the git-ignored lighthouse-report/), the log scan
+│                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04). Entry
+│                            files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml); .github/actions/ holds the shared setup steps
 ├── docker-compose.yml       Local development services

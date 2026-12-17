@@ -104,13 +104,13 @@ Rules:
 | `400` | The request is malformed or fails validation (`VALIDATION_ERROR`). |
 | `401` | Not logged in, or the session expired (`UNAUTHENTICATED`); two-factor not done yet (`TOTP_REQUIRED`); wrong email or password at login (`INVALID_CREDENTIALS`). |
 | `403` | Logged in but not allowed (`FORBIDDEN`), the CSRF check failed (`CSRF_FAILED`), or the feature is switched off in settings (`FEATURE_DISABLED`, group `features`, decision 0030 section 7). |
-| `404` | Does not exist, or is not visible to this caller. |
-| `409` | Conflicts with the current state: duplicate slug, publishing an already-published game, an out-of-date edit. |
+| `404` | Does not exist, or is not visible to this caller (`NOT_FOUND`); no route has this path (`ROUTE_NOT_FOUND`). |
+| `409` | Conflicts with the current state: duplicate slug, publishing an already-published game, an out-of-date edit; the first request with the same `Idempotency-Key` is still running (`IDEMPOTENCY_KEY_IN_PROGRESS`). |
 | `413` | Upload too large. |
 | `422` | The request is valid but a business rule refuses it (`GAME_NOT_READY`). |
-| `429` | Rate limit hit. Includes a `Retry-After` header. |
-| `500` | Our bug. The body carries only a generic message and the `requestId`. |
-| `503` | A dependency is down or maintenance mode is on. |
+| `429` | Rate limit hit (`RATE_LIMITED`). Includes a `Retry-After` header. |
+| `500` | Our bug (`INTERNAL_ERROR`). The body carries only a generic message and the `requestId`. |
+| `503` | A dependency is down or maintenance mode is on (`SERVICE_UNAVAILABLE`, `MAINTENANCE_MODE`); the bot check's service cannot be reached (`BOT_CHECK_UNAVAILABLE`). |
 
 Never return `200` with an error inside the body.
 

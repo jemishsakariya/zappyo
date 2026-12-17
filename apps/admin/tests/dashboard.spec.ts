@@ -357,7 +357,8 @@ test('a limited role sees only the cards its permissions open', async ({ page, c
   await signInThroughApi(context, await createTestAdmin({ roles: ['content-manager'] }));
   await page.goto('/');
   await expect(card(page, 'Job queues')).toBeVisible();
-  await expect(card(page, 'Games by status')).toBeVisible();
+  // The games numbers: their cards, or "No games yet" on an empty database, so the section is checked.
+  await expect(card(page, 'Games and builds')).toBeVisible();
   for (const name of [
     'Activity',
     'Game activity',

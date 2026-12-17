@@ -43,11 +43,36 @@ function smtpCodeOf(error: unknown): number | null {
   return typeof code === 'number' ? code : null;
 }
 
-export function createSmtpTransport(smtp: SmtpSettings, from: string): EmailTransport {
+/**
+ * How long the worker waits on the mail server (P8-BE-07): to connect, for its greeting, and for any
+ * answer after that. Nodemailer's defaults wait up to 10 minutes for an answer; a mail server that stops
+ * answering then holds one of the email queue's slots that long. A timeout fails the attempt, and the
+ * `send-email` job tries again later.
+ */
+export interface SmtpTimeouts {
+  connectionTimeoutMs: number;
+  greetingTimeoutMs: number;
+  socketTimeoutMs: number;
+}
+
+export const SMTP_TIMEOUTS: SmtpTimeouts = {
+  connectionTimeoutMs: 10_000,
+  greetingTimeoutMs: 10_000,
+  socketTimeoutMs: 60_000,
+};
+
+export function createSmtpTransport(
+  smtp: SmtpSettings,
+  from: string,
+  timeouts: SmtpTimeouts = SMTP_TIMEOUTS,
+): EmailTransport {
   const transporter = createTransport({
     host: smtp.host,
     port: smtp.port,
     secure: smtp.secure,
+    connectionTimeout: timeouts.connectionTimeoutMs,
+    greetingTimeout: timeouts.greetingTimeoutMs,
+    socketTimeout: timeouts.socketTimeoutMs,
     ...(smtp.user === undefined ? {} : { auth: { user: smtp.user, pass: smtp.password ?? '' } }),
   });
   return {

@@ -13,7 +13,7 @@ import { createCache } from '#src/common/cache/cache.js';
 import { createIpHasher, secretBoxFromConfig } from '#src/common/crypto/index.js';
 import type { RequestContext } from '#src/common/http/request-context.js';
 import { systemClock } from '#src/common/time/clock.js';
-import { TEST_ENCRYPTION_KEY } from '#test/helpers/build-test-app.js';
+import { TEST_ENCRYPTION_KEY, TEST_HASH_KEY } from '#test/helpers/build-test-app.js';
 import { createAdminUser } from '#test/helpers/factories/index.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
@@ -55,7 +55,7 @@ function serviceWithSecretGroup(): SettingsService {
     secretBox,
     audit: createAuditLog({
       database: database.client,
-      hashIp: createIpHasher(TEST_ENCRYPTION_KEY),
+      hashIp: createIpHasher(TEST_HASH_KEY),
     }),
     cache: createCache({
       redis: redis.client,

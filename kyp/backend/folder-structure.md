@@ -12,15 +12,20 @@ contradicts it.
 apps/api/
 ├── src/
 │   ├── main.ts                    Starts the server. Nothing else.
+│   ├── reencrypt-secrets.ts       Moves every encrypted value to the current ENCRYPTION_KEY, then exits (`pnpm reencrypt-secrets`, P8-BE-04)
 │   ├── app.ts                     Builds the Fastify app: plugins, modules, error handler. Used by main.ts and by tests.
+│   ├── route-catalogue.test.ts    Registered routes = OpenAPI document = api-design.md rows; permissions, buckets, error codes (P8-BE-01)
+│   ├── route-contracts.test.ts    Every route's schemas: strict bodies, no secret or internal field in any answer (P8-BE-01)
+│   │
+│   ├── secret-rotation/           reencrypt-secrets.ts: the re-encryption itself, every encrypted column (ENCRYPTED_COLUMNS), check-then-write
 │   │
 │   ├── config/
 │   │   ├── config.ts              Reads and validates every environment variable once (Zod)
 │   │   └── config.test.ts
 │   │
 │   ├── common/                    Code shared by all modules. No business rules here.
-│   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler
-│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms)
+│   │   ├── errors/                Typed errors (NotFoundError, …) and the central error handler (a database that cannot answer is `503`, P8-BE-07)
+│   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms), route-list.ts (`app.registeredRoutes`, every route with its schemas, for the generic route tests), request-limits.ts (body limits per route group and the server timeouts, P8-BE-07)
 │   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
 │   │   │                          (player-session.ts, `config.player`), the CSRF check
 │   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
@@ -39,7 +44,7 @@ apps/api/
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── inbox/                 inbox-update.ts: what the contact and game report inboxes share (a `PATCH`
 │   │   │                          as a row change and its events, the `OPEN` filter, the event row) (BE-0028)
-│   │   ├── crypto/                Hashing, token generation, encryption of secrets
+│   │   ├── crypto/                Hashing, token generation, encryption of secrets; keyed-hash.ts (HMAC keyed with HASH_KEY, for IP, voter and rate-limit hashes, P8-BE-04)
 │   │   ├── content/               Shared by CMS pages and blog posts: preview tokens and the check that their admin still may preview (P4-BE-07); revisions.ts, the revision store over `content_revisions` (P4-BE-08)
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
 │   │   │                          from @zappyo/validation's rich-text rules (shared with the admin panel)
@@ -51,7 +56,7 @@ apps/api/
 │   │   │                          runGameChange (BE-0018); public-game-slugs.ts: the public games of some
 │   │   │                          categories or tags
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
-│   │   ├── logger/                Pino logger setup and redaction list
+│   │   ├── logger/                Pino logger setup and redaction list; request-log.ts (the request log without client address or query string, P8-BE-04)
 │   │   └── openapi/               Swagger setup
 │   │
 │   └── modules/                   One folder per module (see below)
@@ -93,7 +98,8 @@ apps/api/
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections
-│   ├── helpers/                   buildTestApp() (real app, test config, readable log lines), loginAsAdmin(), factories
+│   ├── helpers/                   buildTestApp() (real app, test config, readable log lines), loginAsAdmin(), factories,
+│   │                              api-design-doc.ts (reads the route rows of kyp/backend/api-design.md)
 │   └── integration/               Tests that cross several modules
 ├── package.json
 ├── tsconfig.json                  Type-checks src and test; tsconfig.build.json compiles src to dist
@@ -240,7 +246,7 @@ packages/database/
 │   ├── index.ts                   Exports the client factory, runInTransaction(), error checks and types
 │   ├── client.ts                  createDatabaseClient(): the one PrismaClient, through the pg driver adapter (pool settings)
 │   ├── transaction.ts             runInTransaction() helper and the Transaction type
-│   ├── errors.ts                  isUniqueConstraintError(), isRecordNotFoundError()
+│   ├── errors.ts                  isUniqueConstraintError(), isRecordNotFoundError(), isDatabaseUnavailableError() (timeouts, full pool, server down)
 │   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
 │   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin(),
 │   │                              seedSettings(), seedHomepageSections(), seedPolicyPages(), seedNavigationMenus()

@@ -143,6 +143,8 @@ engine works.**
 | `evil-php-inside.zip`, `evil-exe-renamed.zip` | `REJECTED` — `UNSAFE_FILE_TYPE` |
 | `evil-eicar.zip` (the harmless standard antivirus test file) | `REJECTED` — `MALWARE_DETECTED` |
 | `evil-nested-zip-only.zip` | `REJECTED` — `UNSAFE_FILE_TYPE` |
+| `evil-deep-nesting.zip` (a file 400 folders deep), `evil-huge-file-name.zip` (a 60,000-byte name) | `REJECTED` — `UNSAFE_PATH` (P8-BE-02) |
+| `polyglot-image-zip.zip`, `polyglot-html-zip.zip` (a PNG image or a web page with a readable ZIP behind it) | `FAILED` — `INVALID_ARCHIVE`: data in front of the archive (P8-BE-02) |
 | `broken-truncated.zip`, `not-a-zip.zip`, `encrypted.zip` | `FAILED` — `INVALID_ARCHIVE` |
 | `raw-unity-project.zip` (Assets/, ProjectSettings/) | `FAILED` — `UNSUPPORTED_BUILD` with a helpful message |
 
@@ -157,6 +159,35 @@ For **each route**:
 - [ ] Public routes: unpublished data → `404`; response contains no internal fields.
 - [ ] State-changing routes: missing CSRF token or wrong `Origin` → `403`.
 - [ ] Lists: pagination meta is right; unknown sort field → `400`.
+
+Four generic tests walk **every registered route**, so a new route is covered without a new test (P8-BE-01):
+
+- `test/integration/admin-route-guard.integration.test.ts`: every admin route refuses a caller without a
+  session (`401`), a session before two-factor (`401 TOTP_REQUIRED`) and a session without the route's
+  permission (`403`).
+- `src/route-catalogue.test.ts`: the registered routes, the OpenAPI document and the route rows of
+  [api-design.md](./api-design.md) are the same list, both ways; each admin row names the route's
+  permission and each row names the route's rate-limit bucket (and no other); every bucket is used; every
+  error code is named in an API document.
+- `src/route-contracts.test.ts`: every request body is strict at every level, every public read declares
+  its response, and no response schema can carry a secret, a hash, a storage key, a raw address or, on a
+  public route, an admin-only field or a database `id` outside a short list with reasons. Answers are
+  serialised through their Zod schema, so the schema is the whole answer.
+- The route list comes from `app.registeredRoutes` (`common/http/route-list.ts`).
+
+Phase 8 hardening tests (P8-BE-04, P8-BE-07; kyp/backend/security.md sections 5, 14 and 15):
+
+- `src/secret-rotation/reencrypt-secrets.integration.test.ts`: values on the old key move to the new one,
+  admins sign in with two-factor before, during and after, `updated_at` stays, a second run changes nothing,
+  and a value no configured key can read stops the run with nothing changed.
+- `src/common/logger/request-log.test.ts`: the request log holds no client address and no query string.
+- `src/common/http/request-limits.test.ts` and the two limit tests in `uploads.routes.integration.test.ts`:
+  each route group's body limit and the server timeouts.
+- `src/common/errors/database-unavailable.integration.test.ts`: a statement past its timeout, and a read
+  waiting on a locked table, answer a clean `503` within the timeout.
+- `safe-fetch.integration.test.ts`, and the worker's `website.test.ts` and `transport.test.ts`: a site, the
+  website and a mail server that take the connection and never answer are given up at the timeout.
+- `scripts/src/log-scan/log-scan.test.ts`: the log scan's rules, on clean and leaking lines.
 
 For **each service**:
 

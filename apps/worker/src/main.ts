@@ -9,7 +9,7 @@ import { Redis } from 'ioredis';
 import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
 import { registerSchedules } from './common/scheduler.js';
-import { openJobServices } from './common/services.js';
+import { openJobServices, REDIS_COMMAND_TIMEOUTS } from './common/services.js';
 import { createStatusServer } from './common/status-server.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
 import { JOBS, SCHEDULES } from './jobs.js';
@@ -41,7 +41,11 @@ const runtime = createWorkerRuntime({
 });
 
 // Its own connection, so a busy queue connection never delays the health answer.
-const statusRedis = new Redis(config.redis.url, { lazyConnect: true, maxRetriesPerRequest: 1 });
+const statusRedis = new Redis(config.redis.url, {
+  lazyConnect: true,
+  maxRetriesPerRequest: 1,
+  ...REDIS_COMMAND_TIMEOUTS,
+});
 const statusServer = createStatusServer([
   { name: 'database', check: () => database.$queryRaw`SELECT 1` },
   { name: 'redis', check: () => statusRedis.ping() },

@@ -18,6 +18,9 @@ import { readZipDirectory, readZipEntry, type ZipDirectoryEntry } from './read-z
 const SYMLINK_TYPE = 0o120000;
 const FILE_TYPE_BITS = 0o170000;
 const ENCRYPTED_FLAG = 1;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** `PK\x03\x04`: a plain ZIP starts with its first entry's local header. */
+const LOCAL_FILE_HEADER = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 function directoryOf(name: FixtureName): ZipDirectoryEntry[] {
   const entries = readZipDirectory(fixtureBytes(name));
@@ -70,6 +73,10 @@ describe('the catalogue', () => {
         'evil-exe-renamed.zip',
         'evil-eicar.zip',
         'evil-nested-zip-only.zip',
+        'evil-deep-nesting.zip',
+        'evil-huge-file-name.zip',
+        'polyglot-image-zip.zip',
+        'polyglot-html-zip.zip',
         'broken-truncated.zip',
         'not-a-zip.zip',
         'encrypted.zip',
@@ -243,6 +250,39 @@ describe('the malicious archives', () => {
     const inner = contentOf('evil-nested-zip-only.zip', 'game.zip');
     expect(readZipDirectory(inner)?.map((entry) => entry.path)).toContain('index.html');
   });
+});
+
+describe('the Phase 8 abuse fixtures (P8-BE-02)', () => {
+  it('evil-deep-nesting has a file 400 folders deep, its whole path under 1,024 bytes', () => {
+    const deep = pathsOf('evil-deep-nesting.zip').find((path) => path.endsWith('deep.js')) ?? '';
+
+    expect(deep.split('/')).toHaveLength(401);
+    expect(Buffer.byteLength(deep)).toBeLessThanOrEqual(1_024);
+  });
+
+  it('evil-huge-file-name has a 60,000-byte name', () => {
+    const longest = Math.max(...pathsOf('evil-huge-file-name.zip').map((path) => path.length));
+
+    expect(longest).toBe(60_000);
+  });
+
+  it.each([
+    ['polyglot-image-zip.zip', PNG_SIGNATURE],
+    ['polyglot-html-zip.zip', Buffer.from('<!doctype html>')],
+  ] as const)(
+    '%s starts as another format and is still a readable ZIP of the minimal game',
+    (name, start) => {
+      const bytes = fixtureBytes(name);
+
+      expect(bytes.subarray(0, start.length).equals(start)).toBe(true);
+      expect(bytes.subarray(0, 4).equals(LOCAL_FILE_HEADER)).toBe(false);
+      expect(pathsOf(name)).toEqual(pathsOf('html5-minimal.zip'));
+      for (const entry of directoryOf(name)) {
+        expect(entry.localHeaderOffset).toBeGreaterThan(0);
+        expect(crc32(readZipEntry(bytes, entry))).toBe(entry.crc);
+      }
+    },
+  );
 });
 
 describe('the broken archives and unsupported builds', () => {

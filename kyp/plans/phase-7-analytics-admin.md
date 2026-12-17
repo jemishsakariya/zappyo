@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress (every step built and tested locally; waiting for the CI run) |
+| **Status** | Blocked (built and tested, CI green 2026-12-17; ad revenue numbers wait for the providers' approval, the per-region consent rule for the legal review) |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phase 3 done (pages and player exist to measure). Best done after Phases 4–6 |
 | **Last updated** | 2026-12-17 |
@@ -314,3 +314,5 @@ vitals.
 | 2026-12-17 | P7-PL-03 done: `tests/e2e/analytics-and-settings/`: a real play reaching the game's Analytics tab and the dashboard after `run-job` flush and rollup; the trending order following scripted visits; an `analytics.view`-only admin limited to the reports; and, in "Site-wide Chromium", the site name, maintenance mode and the `ratings` flag changed on their screens reaching the website, and a publish, a role change and a settings change in the audit log with who and when. |
 | 2026-12-17 | P7-PL-04 done: spec section 21 checked against the settings screens, the public settings secret test added, the Phase 8 plans checked against the code, roadmap and current state updated. Every step is ticked; the status stays In progress until the whole phase passes CI (pushing waits for GitHub write access). |
 | 2026-12-17 | CI run 50001488450 on a7c1d62: 8 of 9 jobs passed; the admin Firefox and WebKit job hit its 30-minute limit (the admin suite grew to 259 tests). It is now one job per browser. |
+| 2026-12-17 | CI run 50009358209 on 4cfc7bb: 8 of 10 jobs passed; on Firefox and WebKit the dashboard test for a limited role looked for the "Games by status" card, which an empty CI database replaces with "No games yet". The test now checks the "Games and builds" section, which shows in both cases. |
+| 2026-12-17 | CI run 50013349272 on adfa342 green on all 10 jobs. Status Blocked: only the ad revenue numbers (provider approval) and the per-region consent rule (legal review) are left. |
