@@ -131,8 +131,12 @@ apps/admin/
 │   │                               for the top bar from GET /v1/settings, api/public-settings.*), Game
 │   │                               uploads, Player defaults (games.playerDefaults) and Analytics, each
 │   │                               lib/<group>-settings.ts, settings-page.tsx and settings-form.ts;
-│   │                               P7-AD-08: feature-flags-screen.tsx and lib/feature-flags.ts
-│   ├── jobs/
+│   │                               P7-AD-08: feature-flags-screen.tsx and lib/feature-flags.ts;
+│   │                               P7-AD-10: storage-screen.tsx and api/storage-usage.*
+│   ├── jobs/                       Jobs (P7-AD-09): api and queries (queues, jobs, failed builds, Retry
+│   │                               through features/game-builds' retryBuild), lib/jobs.ts (URL filters,
+│   │                               labels, which failures offer Retry), the jobs and Failed uploads
+│   │                               screens, queue cards, columns and the job drawer
 │   └── theme/                      Theme script (before paint), storage and the top-bar toggle
 │
 ├── components/                     Building blocks used by MANY features (admin only)

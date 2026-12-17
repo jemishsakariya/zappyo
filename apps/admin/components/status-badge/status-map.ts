@@ -12,6 +12,7 @@ import type {
   SubmissionScanStatus,
   SubmissionScanSummary,
   SubmissionStatus,
+  SystemJobState,
 } from '@zappyo/validation';
 
 /*
@@ -157,6 +158,15 @@ export const AD_CONNECTION_LOOKS: Record<AdConnectionStatus, StatusLook> = {
   PROBLEM: { label: 'Needs attention', tone: 'danger' },
 };
 
+/** A background job's state (P7-AD-09, `/system/jobs`). */
+export const JOB_STATE_LOOKS: Record<SystemJobState, StatusLook> = {
+  WAITING: { label: 'Waiting', tone: 'neutral' },
+  ACTIVE: { label: 'Running', tone: 'info', busy: true },
+  DELAYED: { label: 'Delayed', tone: 'warning' },
+  FAILED: { label: 'Failed', tone: 'danger' },
+  COMPLETED: { label: 'Completed', tone: 'success' },
+};
+
 export const STATUS_LOOKS = {
   game: GAME_STATUS_LOOKS,
   build: BUILD_STATUS_LOOKS,
@@ -174,6 +184,7 @@ export const STATUS_LOOKS = {
   switch: SWITCH_LOOKS,
   campaign: CAMPAIGN_STATUS_LOOKS,
   adConnection: AD_CONNECTION_LOOKS,
+  job: JOB_STATE_LOOKS,
 } as const;
 
 export type StatusKind = keyof typeof STATUS_LOOKS;

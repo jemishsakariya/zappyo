@@ -5,7 +5,9 @@
  * post's editor and revisions, a game's SEO tab and their API reads, and by P5-AD-11 with the advertising
  * screens, a game's Advertising tab and their API reads, and by P6-AD-06 to P6-AD-11 with the inboxes, the
  * developers, the Phase 6 settings groups and their API reads, and by P6-AD-09 with the submissions queue,
- * a submission's review screen and private preview and their API reads). One admin per built-in role signs in
+ * a submission's review screen and private preview and their API reads, and by P7-AD-01 to P7-AD-10 with
+ * the analytics reports, the Phase 7 settings screens, feature flags, jobs, storage and the audit log and
+ * their API reads). One admin per built-in role signs in
  * (with a two-factor code) and the table below says what it may open. The table is data written by hand,
  * not read from the code, so a wrong permission in the code fails here. Phase 8 grows it to every route.
  */
@@ -153,6 +155,19 @@ const CONTACT_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'c
 /** The roles with `reports.manage` (P6-AD-07). */
 const REPORT_MANAGERS: readonly RoleKey[] = ['super-admin', 'administrator', 'game-manager'];
 
+/** The roles with `analytics.view` (P7-AD-03). */
+const ANALYTICS_VIEWERS: readonly RoleKey[] = [
+  'super-admin',
+  'administrator',
+  'game-manager',
+  'seo-manager',
+  'advertising-manager',
+  'analytics-viewer',
+];
+
+/** The roles with `audit-logs.view` (P7-AD-06). */
+const AUDIT_VIEWERS: readonly RoleKey[] = ['super-admin', 'administrator'];
+
 /** A well-formed id that names nothing. */
 const UNKNOWN_ID = '01900000-0000-7000-8000-000000000000';
 
@@ -233,6 +248,24 @@ const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/ads/ads-txt', allowed: ADS_MANAGERS },
   { route: '/ads/consent', allowed: ADS_MANAGERS },
   { route: '/ads/reports', allowed: ADS_VIEWERS },
+  // Phase 7 (P7-AD-03 to P7-AD-10): the analytics reports, the new settings screens and the System
+  // screens. The reports draw their heading even while their API routes are not built.
+  { route: '/analytics', allowed: ANALYTICS_VIEWERS },
+  { route: '/analytics/games', allowed: ANALYTICS_VIEWERS },
+  { route: '/analytics/errors', allowed: ANALYTICS_VIEWERS },
+  { route: '/analytics/search', allowed: ANALYTICS_VIEWERS },
+  { route: '/games/:game/analytics', allowed: ANALYTICS_VIEWERS },
+  { route: '/system/settings/general', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/branding', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/maintenance', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/uploads', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/player-defaults', allowed: SETTINGS_MANAGERS },
+  { route: '/system/settings/analytics', allowed: SETTINGS_MANAGERS },
+  { route: '/system/feature-flags', allowed: SETTINGS_MANAGERS },
+  { route: '/system/jobs', allowed: GAME_VIEWERS },
+  { route: '/system/jobs/failed-uploads', allowed: GAME_VIEWERS },
+  { route: '/system/storage', allowed: SETTINGS_MANAGERS },
+  { route: '/system/audit-log', allowed: AUDIT_VIEWERS },
   { route: '/categories/:category', allowed: CATEGORY_MANAGERS },
   // The editor's tabs (P2-AD-11): a game that does not exist still shows the editor's not-found heading.
   { route: `/games/${UNKNOWN_ID}/basic`, allowed: GAME_VIEWERS },
@@ -315,6 +348,18 @@ const API_ROUTES: readonly MatrixRow[] = [
   { route: '/api/v1/admin/settings/submissions', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/email', allowed: SETTINGS_MANAGERS },
   { route: '/api/v1/admin/settings/contact', allowed: SETTINGS_MANAGERS },
+  // Phase 7: the new settings groups, the System reads and the audit log. The analytics report routes
+  // join with P7-AD-11.
+  { route: '/api/v1/admin/settings/general', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/maintenance', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/uploads', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/analytics', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/settings/features', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/system/queues', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/system/jobs', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/system/failed-builds', allowed: GAME_VIEWERS },
+  { route: '/api/v1/admin/system/storage-usage', allowed: SETTINGS_MANAGERS },
+  { route: '/api/v1/admin/audit-logs', allowed: AUDIT_VIEWERS },
 ];
 
 /** A sidebar item that can carry a count badge: its name, then "3 (3 waiting)" when work waits. */
@@ -352,10 +397,14 @@ function sidebarOf(role: RoleKey): Array<string | RegExp> {
       : []),
     ...(ADS_MANAGERS.includes(role) ? ['Ad rules', 'ads.txt', 'Consent'] : []),
     ...(ADS_VIEWERS.includes(role) ? ['Ad reports'] : []),
+    ...(ANALYTICS_VIEWERS.includes(role) ? ['Analytics'] : []),
     ...(CONTACT_MANAGERS.includes(role) ? [counted('Contact messages')] : []),
     ...(REPORT_MANAGERS.includes(role) ? [counted('Game reports')] : []),
     ...(MANAGERS.includes(role) ? ['Admin users', 'Roles'] : []),
-    ...(SETTINGS_MANAGERS.includes(role) ? ['Settings'] : []),
+    ...(SETTINGS_MANAGERS.includes(role) ? ['Settings', 'Feature flags'] : []),
+    'Jobs',
+    ...(SETTINGS_MANAGERS.includes(role) ? ['Storage'] : []),
+    ...(AUDIT_VIEWERS.includes(role) ? ['Audit log'] : []),
   ];
 }
 
@@ -500,8 +549,8 @@ function withSeeded(route: string): string {
 
 for (const role of ROLES) {
   test(`role matrix: ${role}`, async ({ page, signInAs }) => {
-    // Each role visits every panel route (over 100 since the Advertising screens), each a page load.
-    test.setTimeout(90_000);
+    // Each role visits every panel route (over 120 since Phase 7), each a page load.
+    test.setTimeout(150_000);
     const admin = await signInAs({ roles: [role], twoFactor: true });
     // A role id that exists, so an allowed editor shows the role and not "does not exist".
     const roleId = MANAGERS.includes(role) ? await someRoleId(page) : UNKNOWN_ID;

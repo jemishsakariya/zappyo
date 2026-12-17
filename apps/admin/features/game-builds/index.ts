@@ -12,3 +12,5 @@ export { BuildStatusPanel } from './components/build-status-panel';
 export { BuildHistoryTable } from './components/build-history-table';
 export { GamePreviewFrame } from './components/game-preview-frame';
 export { previewRefreshDelay } from './lib/build-preview';
+export { retryBuild } from './api/builds.api';
+export { canRetry, FAILURE_ADVICE } from './lib/build-status';

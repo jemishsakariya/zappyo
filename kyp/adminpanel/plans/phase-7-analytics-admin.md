@@ -79,6 +79,7 @@ P7-PL-01 settles them.
     `components/charts/chart-card.test.tsx` (5: data helpers, four states, the hidden summary and table, the
     toggle, `StatCard`), `features/ads` (all 63, including `reports-screen.test.tsx` with the dates kept in
     the URL) — `pnpm exec vitest run` in `apps/admin`.
+  - **Playwright (passed, 2026-12-17):** `tests/advertising.spec.ts` — the ad reports open on the last 30 days, a preset and custom dates go to the URL, a start after the end is refused in place, the range survives a reload, axe passes.
 
 ### Dashboard
 
@@ -210,6 +211,7 @@ P7-PL-01 settles them.
     states, every filter in the URL and the query, dates from a link, the drawer's facts, diff and details,
     a secret as changed, an entry without values, the drawer's error). The end-to-end check (publish a game,
     find the entry) waits for the audit routes (P7-AD-11).
+  - **Playwright (passed, 2026-12-17):** `tests/phase-7-settings.spec.ts` (the general save reaches the audit log: opened by entity, with the new value) and `tests/phase-7-system.spec.ts` (the Action filter in the URL, an entry's drawer without an IP, axe); `role-matrix.spec.ts` (`audit-logs.view`) and `accessibility.spec.ts`.
 
 - [x] **P7-AD-07 — Global settings**
   - **Do:** Build the remaining settings screens, one page per group beside the built ones, each in the
@@ -283,6 +285,7 @@ P7-PL-01 settles them.
     `app/(panel)/system/settings/phase-7-pages.test.tsx` (each page gated by `settings.manage`, breadcrumb and
     title), `packages/validation/src/settings/branding.schemas.test.ts` (2). End-to-end: see P7-AD-11 and the
     change log (the site-name and upload-limit checks wait for P7-AD-11).
+  - **Playwright (passed, 2026-12-17):** `tests/phase-7-settings.spec.ts` — General (reaches `GET /v1/settings`), Analytics (a wrong Google Analytics id refused on its field), Game uploads, Player defaults (saved in `games` with its other values kept, and the Games form sends them back) and the Maintenance message (site kept open) each changed, saved, still there after a reload and put back; axe on each. Branding waits for its API route (P7-AD-11). `role-matrix.spec.ts` and `accessibility.spec.ts` cover the new routes.
 
 - [x] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,
@@ -308,8 +311,9 @@ P7-PL-01 settles them.
     states, confirm before a switch and nothing saved on Cancel, the whole group saved, the stale answer,
     unknown flags read only, the name from the audit log and its quiet failure, never changed) and
     `app/(panel)/system/phase-7-pages.test.tsx`.
+  - **Playwright (passed, 2026-12-17):** `tests/phase-7-settings.spec.ts` — Ratings switched off after its confirm makes `GET /v1/games/{slug}/rating` answer `403 FEATURE_DISABLED`, still off after a reload with "Last changed … by …", then on again; axe passes.
 
-- [ ] **P7-AD-09 — Jobs and failed uploads**
+- [x] **P7-AD-09 — Jobs and failed uploads**
   - **Do:** Build `/system/jobs`: a card per queue (waiting, active, failed, completed counts), a jobs table
     with status filter, a drawer with the job log and error, **Retry** for failed builds, and a "Failed
     uploads" view linking each failure to its game and build.
@@ -323,8 +327,31 @@ P7-PL-01 settles them.
     api-design.md); there is no retry for other jobs, so Retry shows on failed builds only. `send-email`
     payloads hold one-time links (P7-BE-08): never show them. The page opens with `games.view`
     (roles-and-permissions.md); the System group has no Jobs item yet.
+  - **Built (2026-12-17):** `/system/jobs` (`JobsScreen` in `features/jobs/`, `games.view`): a card per queue
+    (waiting, running, delayed, failed, completed, Paused when paused; read again every 15 seconds), then the
+    jobs, newest first, with Queue and State filters in the URL (`JobsUrlSchema`; state badges from the
+    status map's new `job` kind). A job opens in a drawer (`?open={id}`, taken from the page shown, as there
+    is no route for one job) with its facts, what it works on (game, build, submission; a job that names only
+    its build shows the build id) and its last error. No payload is shown: the API sends none and the drawer
+    shows only named fields. `/system/jobs/failed-uploads` (`FailedUploadsScreen`, the second view of the
+    same page) lists failed and rejected builds with the game, the version (links to the build tab and the
+    build page), the reason (the build's own advice for a known code, else its message) and when it
+    stopped; **Retry** (row menu, confirm) only with `builds.upload` for a `FAILED` build whose failure
+    trying again can fix (`canRetry` from features/game-builds, minus a missing start file, which needs the
+    build page); it calls the build's own retry route. features/game-builds now also exports `retryBuild`,
+    `canRetry` and `FAILURE_ADVICE`.
+  - **Tests (passed, 2026-12-17):** `features/jobs/lib/jobs.test.ts` (6: labels, tries, URL filters, Retry
+    only for fixable failed builds, reasons, a payload dropped by the contract),
+    `features/jobs/components/jobs-screens.test.tsx` (14: four states of the cards, the list and the failed
+    view; filters in the URL; the drawer's error and links; a payload sent by mistake never shown; a job off
+    the page; Retry through the build route after confirm; Retry hidden without `builds.upload` and for a
+    rejected build), `components/status-badge/status-badge.test.tsx` (the `job` kind) and
+    `app/(panel)/system/phase-7-pages.test.tsx`. Playwright (Desktop Chromium, real API and worker):
+    `tests/phase-7-system.spec.ts` — the queue cards and the State filter; a build that failed is listed
+    with its reason, retried from Failed uploads and becomes READY, and its job opens without its data; an
+    Analytics Viewer sees no Retry; axe on each screen.
 
-- [ ] **P7-AD-10 — Storage usage**
+- [x] **P7-AD-10 — Storage usage**
   - **Do:** Build `/system/storage`: total used, by bucket (quarantine, games, media), largest games,
     inactive builds that the retention rule will clean with the space they would free, temporary files.
     (The **Clean inactive builds now** action was dropped at P7-PL-01: the nightly job does it.)
@@ -339,6 +366,17 @@ P7-PL-01 settles them.
     figure covers the worker that measured it.
   - **Decided (P7-PL-01, 2026-12-17):** no **Clean inactive builds now** button; numbers come from the latest daily
     `measure-storage-usage` snapshot.
+  - **Built (2026-12-17):** `/system/storage` (`StorageScreen` in `features/settings/`, `settings.manage`,
+    `GET /v1/admin/system/storage-usage`): "Not measured yet" until the daily job has run; then when it was
+    measured, Space used (total and each bucket with its file count), Biggest games (linked to their
+    builds), Inactive builds to clean (how many and the space they free, the listed builds, a link to the
+    retention rule in Games settings; only what the API lists, which never holds an active build) and
+    Temporary files. Read only: no clean button.
+  - **Tests (passed, 2026-12-17):** `features/settings/components/storage-screen.test.tsx` (6: loading, the
+    totals, the games, only the listed inactive builds and no clean button, none due, never measured, the
+    error state) and `app/(panel)/system/phase-7-pages.test.tsx`. Playwright: `tests/phase-7-system.spec.ts`
+    — a measurement written to the database shows on the page with no clean button, axe passes (the row is
+    removed after).
 
 ### End-to-end
 
@@ -401,3 +439,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-AD-07 about `games.playerDefaults`. The dashboard's Phase 7 parts (`AdminDashboardSchema`) are each `null` without their permission. |
 | 2026-12-17 | P7-AD-01, 03, 04, 05 built and tested: charts, `StatCard`, the one `DateRangePicker` (presets 7, 30 and 90 days and custom dates, not "today, 7, 28, 90" as P7-AD-01 first said; the ad reports now open on 30 days), the analytics reports (also categories, devices and traffic sources) and the game Analytics tab. The sidebar gains Insights › Analytics and System › Feature flags, Jobs, Storage, Audit log. |
 | 2026-12-17 | P7-AD-06, 07 and 08 built and tested: the audit log viewer, the remaining settings screens with the top-bar Maintenance mode chip, and feature flags. Branding speaks media ids through a new contract (`AdminBrandingSettingsSchema`, `/v1/admin/branding/settings`); its API route is not built yet (backend to add). The Games settings form now sends the loaded `playerDefaults` back. |
+| 2026-12-17 | P7-AD-09 and 10 built and tested: `/system/jobs` with its Failed uploads view (Retry through the build's own route, only with `builds.upload` and for a failure trying again can fix) and `/system/storage` (no clean button). Playwright for the Phase 7 screens whose API routes are on main: `phase-7-settings.spec.ts` (general, analytics, uploads, player defaults, maintenance message, a feature flag turning its website route off), `phase-7-system.spec.ts` (audit log, jobs, failed uploads with a real retry, storage), the ad reports on the new picker in `advertising.spec.ts`, the new routes in `role-matrix.spec.ts` and axe rows in `accessibility.spec.ts`. Still for P7-AD-11: the analytics reports and Branding (their API routes are not built) and the dashboard (P7-AD-02). |

@@ -13,6 +13,7 @@ import {
   SUBMISSION_SCAN_STATUSES,
   SUBMISSION_SCAN_SUMMARIES,
   SUBMISSION_STATUSES,
+  SYSTEM_JOB_STATES,
 } from '@zappyo/validation';
 import { describe, expect, it } from 'vitest';
 
@@ -33,6 +34,7 @@ const ALL_VALUES: Array<[StatusKind, readonly string[]]> = [
   ['media', MEDIA_STATUSES],
   ['campaign', AD_CAMPAIGN_STATUSES],
   ['adConnection', AD_CONNECTION_STATUSES],
+  ['job', SYSTEM_JOB_STATES],
 ];
 
 describe('the status mapping', () => {

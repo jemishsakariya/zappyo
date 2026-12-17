@@ -165,6 +165,8 @@ export const routes = {
   auditLog: (auditLogId?: string): string => withOpenItem('/system/audit-log', auditLogId),
   /** The background jobs and failed uploads (P7-AD-09). */
   jobs: (): string => '/system/jobs',
+  /** The builds that failed or were rejected, beside the jobs (P7-AD-09). */
+  failedUploads: (): string => '/system/jobs/failed-uploads',
   /** The storage use (P7-AD-10). */
   storage: (): string => '/system/storage',
   /** The analytics overview and its reports (P7-AD-03, P7-AD-04). */

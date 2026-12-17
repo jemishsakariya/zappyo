@@ -138,3 +138,41 @@ test('an Advertising Manager turns one game’s ads off on its Advertising tab',
     await signInAs({ roles: ['game-manager'] });
   }
 });
+
+/** A day `days` before today, as `YYYY-MM-DD` in UTC (the reports count UTC days). */
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+test('the ad reports use the shared date-range picker, with the range kept in the URL', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs({ roles: ['advertising-manager'] });
+  await page.goto('/ads/reports');
+  await waitForScreen(page);
+  const period = page.getByRole('combobox', { name: 'Period' });
+  await waitForHydration(period);
+  await expect(period).toHaveValue('30');
+
+  await period.selectOption('7');
+  await expect(page).toHaveURL(new RegExp(`from=${daysAgo(6)}&to=${daysAgo(0)}`));
+  await waitForScreen(page);
+  await expect(page.getByRole('button', { name: /Try again/ })).toHaveCount(0);
+
+  // Custom dates: a start after the end is refused in place, and the report keeps its last range.
+  const from = page.getByRole('textbox', { name: 'From', exact: true });
+  const to = page.getByRole('textbox', { name: 'To', exact: true });
+  await to.fill(daysAgo(10));
+  await expect(page.getByText('The start must not be after the end.')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`from=${daysAgo(6)}&to=${daysAgo(0)}`));
+  await from.fill(daysAgo(20));
+  await expect(page).toHaveURL(new RegExp(`from=${daysAgo(20)}&to=${daysAgo(10)}`));
+  await expect(period).toHaveValue('custom');
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.reload();
+  await waitForScreen(page);
+  await expect(from).toHaveValue(daysAgo(20));
+  await expect(to).toHaveValue(daysAgo(10));
+});

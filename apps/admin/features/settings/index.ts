@@ -17,3 +17,5 @@ export { UploadsSettingsScreen } from './components/uploads-settings-screen';
 export { MaintenanceChip } from './components/maintenance-chip';
 /** Feature flags (P7-AD-08). */
 export { FeatureFlagsScreen } from './components/feature-flags-screen';
+/** Storage use (P7-AD-10). */
+export { StorageScreen } from './components/storage-screen';

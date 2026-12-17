@@ -63,16 +63,29 @@ export async function writeGamesSettings(
   return GroupSchema.parse(await response.json()).data;
 }
 
-/** The Phase 6 settings groups the panel edits (P6-AD-10), each with its own lock number. */
-const GROUP_LOCKS = { submissions: 26_2027, email: 26_2028, contact: 26_2029 } as const;
-export type Phase6SettingsGroup = keyof typeof GROUP_LOCKS;
+/**
+ * The settings groups the browser tests change (P6-AD-10, P7-AD-07, P7-AD-08), each with its own lock
+ * number. `games` shares the Games settings lock: the player defaults are saved in that group.
+ */
+const GROUP_LOCKS = {
+  submissions: 26_2027,
+  email: 26_2028,
+  contact: 26_2029,
+  general: 27_2001,
+  maintenance: 27_2002,
+  uploads: 27_2003,
+  analytics: 27_2004,
+  features: 27_2005,
+  games: GAMES_SETTINGS_LOCK,
+} as const;
+export type LockedSettingsGroup = keyof typeof GROUP_LOCKS;
 
 const ValuesSchema = z.object({
   data: z.object({ values: z.record(z.string(), z.unknown()), updatedAt: z.string().nullable() }),
 });
 
 /** Waits for the lock of a settings group and holds it; the function it gives releases it. */
-export async function holdSettingsGroup(group: Phase6SettingsGroup): Promise<() => Promise<void>> {
+export async function holdSettingsGroup(group: LockedSettingsGroup): Promise<() => Promise<void>> {
   const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
   await client.connect();
   await client.query('select pg_advisory_lock($1)', [GROUP_LOCKS[group]]);
@@ -88,7 +101,7 @@ export async function holdSettingsGroup(group: Phase6SettingsGroup): Promise<() 
 /** A settings group's values as the API gives them. */
 export async function readSettingsValues(
   page: Page,
-  group: Phase6SettingsGroup,
+  group: LockedSettingsGroup,
 ): Promise<Record<string, unknown>> {
   const response = await page.request.get(`/api/v1/admin/settings/${group}`);
   expect(response.status()).toBe(200);
@@ -98,7 +111,7 @@ export async function readSettingsValues(
 /** Saves these values over whatever the group holds now. */
 export async function writeSettingsValues(
   page: Page,
-  group: Phase6SettingsGroup,
+  group: LockedSettingsGroup,
   values: Record<string, unknown>,
 ): Promise<void> {
   const current = await page.request.get(`/api/v1/admin/settings/${group}`);

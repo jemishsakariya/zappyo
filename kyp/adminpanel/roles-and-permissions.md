@@ -29,7 +29,7 @@ permission again on the server.
 | Permission | Sidebar items | Routes | Buttons and actions |
 |---|---|---|---|
 | `dashboard.view` | Dashboard | `/` (its numbers, from Phase 2: games by status, builds, and the latest builds with `games.view` too, P2-AD-23; the welcome page itself opens for every signed-in admin, as sign-in lands there) | — |
-| `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` | Open a game, see builds and logs |
+| `games.view` | Games, Jobs | `/games`, all game editor tabs (read-only), build detail, `/system/jobs` and its Failed uploads view `/system/jobs/failed-uploads` (Retry there needs `builds.upload`) | Open a game, see builds and logs |
 | `games.create` | — | `/games/new` | New game, Duplicate (row menu and Publication tab, P2-AD-22), Convert submission to draft (with `submissions.review`) |
 | `games.edit` | — | — | Save on Basic, Media, Game configuration and Content tabs; bulk Set category on the games list (P2-AD-25); Send for review (P2-AD-21, the API's rule); the featured switch and Feature / Unfeature in the games list (P3-AD-06, [AD-0012](./decisions/AD-0012-featuring-a-game-is-a-game-edit.md)); SEO tab save (also allowed by `seo.manage`); Advertising tab save (also allowed by `ads.manage`, P5-AD-07) |
 | `games.delete` | — | `/games/trash` (the Bin) | Move to bin (row menu, Publication tab, bulk delete), Restore (the Bin and the editor's read-only line), Delete forever |
@@ -115,12 +115,12 @@ group of its own (`apps/admin/lib/navigation.ts`). Groups of later phases appear
 |---|---|
 | Super Admin | All |
 | Administrator | All except Admin users and Roles |
-| Game Manager | Dashboard, Catalogue (Games, Categories, Tags, Collections, Media), Website (Homepage); later also Jobs, Submissions, Insights and the reports Inbox |
-| Content Manager | Dashboard, Catalogue (Games, Collections, Media), Website |
-| SEO Manager | Dashboard, Catalogue (Games, Categories, Tags), SEO |
-| Advertising Manager | Dashboard, Catalogue (Games, Media), Advertising (all nine items) |
-| Submission Reviewer | Dashboard, Catalogue (Games), Submissions |
-| Analytics Viewer | Dashboard, Catalogue (Games), Advertising (the `ads.view` items: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports), Insights |
+| Game Manager | Dashboard, Catalogue (Games, Categories, Tags, Collections, Media), Submissions, Website (Homepage), Insights, the reports Inbox, System (Jobs) |
+| Content Manager | Dashboard, Catalogue (Games, Collections, Media), Website, the contact Inbox, System (Jobs) |
+| SEO Manager | Dashboard, Catalogue (Games, Categories, Tags), SEO, Insights, System (Jobs) |
+| Advertising Manager | Dashboard, Catalogue (Games, Media), Advertising (all nine items), Insights, System (Jobs) |
+| Submission Reviewer | Dashboard, Catalogue (Games), Submissions, System (Jobs) |
+| Analytics Viewer | Dashboard, Catalogue (Games), Advertising (the `ads.view` items: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports), Insights, System (Jobs) |
 
 Super Admins can create custom roles on `/system/roles`. The UI needs no change for a new role, because it
 only reads permissions.

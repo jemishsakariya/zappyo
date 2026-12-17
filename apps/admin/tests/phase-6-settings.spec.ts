@@ -16,7 +16,7 @@ import {
   holdSettingsGroup,
   readSettingsValues,
   writeSettingsValues,
-  type Phase6SettingsGroup,
+  type LockedSettingsGroup,
 } from './support/settings';
 import { ADMIN_TEST_ORIGIN, API_TEST_URL } from './support/test-servers';
 
@@ -32,7 +32,7 @@ async function settled(page: Page): Promise<void> {
 let restore: (() => Promise<void>) | null = null;
 
 /** Holds the group's lock for the test and puts its values back after it. */
-async function holdGroup(page: Page, group: Phase6SettingsGroup): Promise<void> {
+async function holdGroup(page: Page, group: LockedSettingsGroup): Promise<void> {
   const release = await holdSettingsGroup(group);
   const before = await readSettingsValues(page, group);
   restore = async () => {

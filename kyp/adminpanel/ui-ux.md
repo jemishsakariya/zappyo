@@ -221,6 +221,11 @@ Tones come from the design system: `neutral`, `info`, `accent`, `success`, `warn
 | Two-factor | `OFF` | Off | neutral |
 | Visibility (categories) | `VISIBLE` | Visible | success |
 | Visibility (categories) | `HIDDEN` | Hidden | warning |
+| Job (P7-AD-09) | `WAITING` | Waiting | neutral |
+| Job | `ACTIVE` | Running | info (with spinner) |
+| Job | `DELAYED` | Delayed | warning |
+| Job | `FAILED` | Failed | danger |
+| Job | `COMPLETED` | Completed | success |
 
 The build that is live also carries an extra **Active** tag (solid accent). It is a tag, not a status.
 
