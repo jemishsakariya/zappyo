@@ -1,6 +1,6 @@
 /**
- * The settings module: the settings engine, its public and admin routes, and maintenance mode
- * (kyp/backend/api-design.md, settings).
+ * The settings module: the settings engine, its public and admin routes, the admin branding settings
+ * with media ids (decision 0026's pattern), and maintenance mode (kyp/backend/api-design.md, settings).
  */
 import type { DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
@@ -14,6 +14,9 @@ import type { EmailOutbox } from '../../common/email/index.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import type { Clock } from '../../common/time/clock.js';
 import { createFeatureFlags, registerFeatureFlags, type FeatureFlags } from './features.js';
+import { createBrandingRepository } from './settings.branding-repository.js';
+import { registerBrandingSettingsRoutes } from './settings.branding-routes.js';
+import { createBrandingSettingsService } from './settings.branding.js';
 import { registerMaintenanceMode } from './settings.maintenance-mode.js';
 import { registerSettingsAdminRoutes } from './settings.admin-routes.js';
 import { settingsGroupDefinitions } from './settings.groups.js';
@@ -66,6 +69,14 @@ export function settingsModule(
   registerSettingsAdminRoutes(app, {
     service,
     testEmail: createTestEmailSender({ settings: service, outbox: emailOutbox, adminOrigin }),
+  });
+  registerBrandingSettingsRoutes(app, {
+    service: createBrandingSettingsService({
+      database: serviceDependencies.database,
+      repository: createBrandingRepository(),
+      settings: service,
+      publicUrls: serviceDependencies.publicUrls,
+    }),
   });
   return { ...service, flags };
 }

@@ -3,23 +3,26 @@
  * default and maintenance settings are changed, saved and still there after a reload; the general change
  * reaches the website's settings and shows in the audit log (P7-AD-06); the player defaults are saved in
  * the Games group without touching its other values; a feature flag switched off makes its website route
- * answer `403 FEATURE_DISABLED`. axe passes on each screen. Each test holds its group's lock and puts the
- * group back as it found it. Branding waits for its API route (P7-AD-11).
+ * answer `403 FEATURE_DISABLED`; the logo, icon and favicon chosen from the media library are saved by id
+ * and reach the website's settings as URLs (P7-AD-11). axe passes on each screen. Each test holds its
+ * group's lock and puts the group back as it found it.
  */
 import { randomBytes } from 'node:crypto';
 
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
 
+import { csrfToken } from './support/categories';
 import { axeViolations, expect, test } from './support/fixtures';
-import { waitForHydration } from './support/hydration';
+import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
+import { openLibrary, uniqueName, uploadInLibrary } from './support/media-library';
 import {
   holdSettingsGroup,
   readSettingsValues,
   writeSettingsValues,
   type LockedSettingsGroup,
 } from './support/settings';
-import { API_TEST_URL } from './support/test-servers';
+import { ADMIN_TEST_ORIGIN, API_TEST_URL } from './support/test-servers';
 
 function suffix(): string {
   return randomBytes(3).toString('hex');
@@ -261,4 +264,104 @@ test('a feature flag switched off turns its website route off, and on again', as
     .click();
   await expect(ratings).toBeChecked();
   await expect.poll(ratingAnswer).toBe('404');
+});
+
+const BRANDING_IMAGES = ['Logo', 'Icon', 'Favicon'] as const;
+
+const BrandingSchema = z.object({
+  data: z.object({
+    values: z.object({
+      logoMediaId: z.string().nullable(),
+      iconMediaId: z.string().nullable(),
+      faviconMediaId: z.string().nullable(),
+    }),
+    logo: z.object({ url: z.string().nullable() }).nullable(),
+  }),
+});
+
+const PublicBrandingSchema = z.object({
+  data: z.object({
+    branding: z.object({
+      logoUrl: z.string().nullable(),
+      iconUrl: z.string().nullable(),
+      faviconUrl: z.string().nullable(),
+    }),
+  }),
+});
+
+async function publicBranding(): Promise<z.infer<typeof PublicBrandingSchema>['data']['branding']> {
+  const response = await fetch(`${API_TEST_URL}/v1/settings`);
+  return PublicBrandingSchema.parse(await response.json()).data.branding;
+}
+
+/** Opens the field's picker, finds the file by name and uses it. */
+async function chooseImage(page: Page, label: string, fileName: string): Promise<void> {
+  const form = page.getByRole('form', { name: 'Branding settings' });
+  await form.getByRole('button', { name: new RegExp(`^(Choose|Change) ${label}$`) }).click();
+  const picker = page.getByRole('dialog', { name: `Choose ${label.toLowerCase()}` });
+  await picker.getByLabel('Search media').fill(fileName);
+  // Firefox now and then drops one of these clicks: click again until each has its effect.
+  const card = picker.getByRole('button', { name: `Choose ${fileName}` });
+  await clickUntil(card, () =>
+    expect(card).toHaveAttribute('aria-pressed', 'true', { timeout: CLICK_EFFECT_TIMEOUT_MS }),
+  );
+  await clickUntil(picker.getByRole('button', { name: 'Use this file' }), () =>
+    expect(picker).toBeHidden({ timeout: CLICK_EFFECT_TIMEOUT_MS }),
+  );
+}
+
+test('the logo, icon and favicon are chosen from the media library and reach the website', async ({
+  page,
+  signInAs,
+}) => {
+  test.slow();
+  await signInAs({ roles: ['administrator'] });
+  const fileName = uniqueName('brand-logo');
+  await openLibrary(page);
+  const mediaId = await uploadInLibrary(page, fileName);
+  await holdGroup(page, 'branding');
+  const restoreGroup = restore;
+  // Put the group back first, then remove the test image, which nothing uses any more.
+  restore = async () => {
+    await restoreGroup?.();
+    const removed = await page.request.delete(`/api/v1/admin/media/${mediaId}`, {
+      headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) },
+    });
+    expect(removed.status(), await removed.text()).toBe(204);
+  };
+
+  await page.goto('/system/settings/branding');
+  await settled(page);
+  const form = page.getByRole('form', { name: 'Branding settings' });
+  await waitForHydration(form.getByRole('button', { name: /^(Choose|Change) Logo$/ }));
+  for (const label of BRANDING_IMAGES) {
+    await chooseImage(page, label, fileName);
+  }
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/^Branding saved/)).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.reload();
+  await settled(page);
+  for (const label of BRANDING_IMAGES) {
+    const field = form.getByRole('group', { name: label, exact: true });
+    await expect(field.getByRole('button', { name: `Change ${label}` })).toBeVisible();
+    await expect(field.locator('img')).toHaveAttribute('src', /\.webp$/);
+  }
+
+  const saved = BrandingSchema.parse(
+    await (await page.request.get('/api/v1/admin/branding/settings')).json(),
+  ).data;
+  expect(saved.values).toEqual({
+    logoMediaId: mediaId,
+    iconMediaId: mediaId,
+    faviconMediaId: mediaId,
+  });
+  const logoUrl = saved.logo?.url ?? '';
+  expect(logoUrl).toMatch(/\.webp$/);
+  await expect.poll(publicBranding).toEqual({
+    logoUrl,
+    iconUrl: logoUrl,
+    faviconUrl: logoUrl,
+  });
 });

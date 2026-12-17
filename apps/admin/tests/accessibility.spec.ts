@@ -81,8 +81,8 @@ const PANEL_SCREENS = [
   '/system/settings/submissions',
   '/system/settings/email',
   '/system/settings/contact',
-  // Phase 7 (P7-AD-03 to P7-AD-10). Branding waits for its API route (P7-AD-11); the game Analytics tab
-  // is scanned by analytics-reports.spec.ts with the numbers it seeds.
+  // Phase 7 (P7-AD-03 to P7-AD-11). The game Analytics tab is scanned by analytics-reports.spec.ts with
+  // the numbers it seeds.
   '/analytics',
   '/analytics/games',
   '/analytics/errors',
@@ -91,6 +91,7 @@ const PANEL_SCREENS = [
   '/analytics/devices',
   '/analytics/traffic-sources',
   '/system/settings/general',
+  '/system/settings/branding',
   '/system/settings/maintenance',
   '/system/settings/uploads',
   '/system/settings/player-defaults',

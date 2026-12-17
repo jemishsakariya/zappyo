@@ -318,7 +318,8 @@ P7-PL-01 settles them.
     `app/(panel)/system/settings/phase-7-pages.test.tsx` (each page gated by `settings.manage`, breadcrumb and
     title), `packages/validation/src/settings/branding.schemas.test.ts` (2). End-to-end: see P7-AD-11 and the
     change log (the site-name and upload-limit checks wait for P7-AD-11).
-  - **Playwright (passed, 2026-12-17):** `tests/phase-7-settings.spec.ts` — General (reaches `GET /v1/settings`), Analytics (a wrong Google Analytics id refused on its field), Game uploads, Player defaults (saved in `games` with its other values kept, and the Games form sends them back) and the Maintenance message (site kept open) each changed, saved, still there after a reload and put back; axe on each. Branding waits for its API route (P7-AD-11). `role-matrix.spec.ts` and `accessibility.spec.ts` cover the new routes.
+  - **Playwright (passed, 2026-12-17):** `tests/phase-7-settings.spec.ts` — General (reaches `GET /v1/settings`), Analytics (a wrong Google Analytics id refused on its field), Game uploads, Player defaults (saved in `games` with its other values kept, and the Games form sends them back) and the Maintenance message (site kept open) each changed, saved, still there after a reload and put back; axe on each. `role-matrix.spec.ts` and `accessibility.spec.ts` cover the new routes.
+  - **Branding (passed, 2026-12-17), once its API route was built (P7-BE-10):** `tests/phase-7-settings.spec.ts` — an image uploaded through the media library is chosen as the logo, icon and favicon, saved, shown again after a reload, sent as its media id, and `GET /v1/settings` gives its URL for all three; the group is put back and the image deleted; axe on the screen. `/system/settings/branding` is a row of `accessibility.spec.ts` (both themes).
 
 - [x] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,

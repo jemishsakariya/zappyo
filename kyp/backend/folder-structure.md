@@ -89,6 +89,7 @@ apps/api/
 │       └── settings/              Settings engine: group registry, public + admin routes, maintenance-mode hook (P1-BE-21);
 │                                  settings.test-email.ts, the test email of the `email` group (P6-BE-15);
 │                                  features.ts, the feature flags and their `403 FEATURE_DISABLED` hook (P7-BE-11)
+│                                  settings.branding*.ts, the admin branding settings with media ids (decision 0026's pattern)
 │
 ├── test/
 │   ├── setup.ts                   Starts the test database, Redis and Garage connections

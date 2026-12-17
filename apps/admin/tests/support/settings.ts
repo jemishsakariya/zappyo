@@ -64,8 +64,8 @@ export async function writeGamesSettings(
 }
 
 /**
- * The settings groups the browser tests change (P6-AD-10, P7-AD-07, P7-AD-08), each with its own lock
- * number. `games` shares the Games settings lock: the player defaults are saved in that group.
+ * The settings groups the browser tests change (P6-AD-10, P7-AD-07, P7-AD-08, P7-AD-11), each with its
+ * own lock number. `games` shares the Games settings lock: the player defaults are saved in that group.
  */
 const GROUP_LOCKS = {
   submissions: 26_2027,
@@ -76,6 +76,7 @@ const GROUP_LOCKS = {
   uploads: 27_2003,
   analytics: 27_2004,
   features: 27_2005,
+  branding: 27_2006,
   games: GAMES_SETTINGS_LOCK,
 } as const;
 export type LockedSettingsGroup = keyof typeof GROUP_LOCKS;

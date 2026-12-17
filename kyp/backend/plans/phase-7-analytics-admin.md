@@ -520,6 +520,21 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     invalid values for the groups with rules, and `defaultRuntimeConfigOf`), `games.public-mapper.test.ts` (player defaults used without a row); worker
     `src/common/settings.integration.test.ts` (defaults, stored over defaults, bad stored values fall back,
     read again on each call so the next run sees a change).
+  - **Built (2026-12-17), branding with media ids:** `GET` and `PUT /v1/admin/branding/settings`
+    (`settings.manage`, the contract `AdminBrandingSettingsSchema` / `SaveAdminBrandingSettingsBodySchema` the
+    admin Branding screen of P7-AD-07 already calls), built as decision 0026 did for the SEO settings:
+    `settings.branding.ts` (service), `settings.branding-repository.ts` and `settings.branding-routes.ts` in
+    the settings module. A save stores the key of each image's widest WebP variant in the `branding` group
+    and refuses a missing, deleted, non-image or unprocessed image on `values.<field>MediaId`; the settings
+    engine checks `updatedAt`, writes `settings.updated` and refreshes `settings`, so `GET /v1/settings`
+    gives the new URLs at once. Reading turns each key back into its image; a key whose image is gone reads
+    as no image.
+  - **Tests (passed, 2026-12-17):** `apps/api/src/modules/settings/settings.branding.integration.test.ts` (6:
+    `settings.manage` only, signed out refused; the seeded group reads as no images; the round trip by media
+    id with the widest WebP key stored, the audit entry, the `settings` refresh, the public URLs changed
+    after a cached read, and cleared again; each refusal on its own field and all at once, nothing stored;
+    `STALE_UPDATE`; an image deleted after the save reads as none), with the admin Playwright check in
+    P7-AD-11.
 
 - [x] **P7-BE-11 — Feature flags**
   - **Do:** The `features` group as named boolean flags with defaults in code. A small `isFeatureEnabled()`
@@ -664,3 +679,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-17 | P7-BE-12 ticked: `purge-old-inbox-items` (closed contact messages and game reports after 2 years) and `cleanup-expired-sessions` for player sessions and player and submission tokens; the retention table's token period corrected to the 30 days the job uses. `run-job` runs one repeatable job by hand (used by the website's rankings test). [BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md). |
 | 2026-12-17 | P7-BE-06 fix: the homepage `CATEGORY` section follows the popularity score (it still used the Phase 3 manual order), found by the website's rankings browser test (P7-FE-07). |
 | 2026-12-17 | Merge note: two agents both took BE-0033; the dashboard record keeps BE-0033 and the retention record became [BE-0034](../decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md). |
+| 2026-12-17 | P7-BE-10 gap closed: `GET` and `PUT /v1/admin/branding/settings` built (media ids, decision 0026's pattern) with `settings.branding.integration.test.ts`; api-design.md no longer says "contract only". |
