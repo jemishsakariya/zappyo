@@ -19,8 +19,7 @@ this file.
 > | 7 Analytics and administration | Blocked: built and tested; ad revenue numbers wait for the providers, the per-region consent rule for the legal review |
 > | 8 Production hardening | In progress. Done and tested: the role matrix on every route, write and gated control (P8-AD-01), session hardening (P8-AD-02), the security review's automated checks (P8-AD-05), the JavaScript budgets and the large-catalogue timings (P8-AD-07). Automated part built and tested, a manual part open: the accessibility audit (P8-AD-03, the screen-reader pass), the tablet and phone projects (P8-AD-04, a real phone and tablet), the consistency sweep (P8-AD-08, the screen-by-screen checklist), the admin guide (P8-AD-09, an outside reader's walkthrough). Blocked on the owner: the admin host's protection (P8-AD-06) and the run on the production stack (P8-AD-10) |
 >
-> Known gaps, not built: an SEO Manager cannot open a blog post's editor, so cannot reach a post's SEO card
-> ([roles-and-permissions.md](./roles-and-permissions.md) section 3); no bin or Undo for
+> Known gaps, not built: no bin or Undo for
 > deleted pages and posts ([conventions.md](./conventions.md) section 4); the upload's size message does not
 > link to the upload settings; no "a desktop is recommended" note on phones ([ui-ux.md](./ui-ux.md) section 14);
 > no session reload after an unexpected `403` (roles-and-permissions.md section 6); the developer screen shows

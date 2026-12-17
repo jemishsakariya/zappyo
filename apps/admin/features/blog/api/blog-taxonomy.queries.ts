@@ -57,49 +57,57 @@ export const CHOICES_QUERY: ListBlogTaxonomyQuery = { page: 1, pageSize: 100 };
 /** One page of the blog categories table, or the choices of a select. */
 export function useBlogCategories(
   params: ListBlogTaxonomyQuery,
+  enabled = true,
 ): UseQueryResult<ListResult<AdminBlogCategory>> {
   return useQuery({
     queryKey: blogTaxonomyKeys.categoryList(params),
     queryFn: ({ signal }) => listBlogCategories(params, signal),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
 /** One page of the blog tags table, or the choices of a select. */
 export function useBlogTags(
   params: ListBlogTaxonomyQuery,
+  enabled = true,
 ): UseQueryResult<ListResult<AdminBlogTag>> {
   return useQuery({
     queryKey: blogTaxonomyKeys.tagList(params),
     queryFn: ({ signal }) => listBlogTags(params, signal),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
 /** One page of the authors table, or the choices of a select. */
 export function useBlogAuthors(
   params: ListBlogTaxonomyQuery,
+  enabled = true,
 ): UseQueryResult<ListResult<AdminBlogAuthor>> {
   return useQuery({
     queryKey: blogTaxonomyKeys.authorList(params),
     queryFn: ({ signal }) => listBlogAuthors(params, signal),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
-/** The blog categories to choose from. */
-export function useBlogCategoryChoices(): UseQueryResult<ListResult<AdminBlogCategory>> {
-  return useBlogCategories(CHOICES_QUERY);
+/** The blog categories to choose from; not asked for while `enabled` is false. */
+export function useBlogCategoryChoices(
+  enabled = true,
+): UseQueryResult<ListResult<AdminBlogCategory>> {
+  return useBlogCategories(CHOICES_QUERY, enabled);
 }
 
-/** The blog tags to choose from. */
-export function useBlogTagChoices(): UseQueryResult<ListResult<AdminBlogTag>> {
-  return useBlogTags(CHOICES_QUERY);
+/** The blog tags to choose from; not asked for while `enabled` is false. */
+export function useBlogTagChoices(enabled = true): UseQueryResult<ListResult<AdminBlogTag>> {
+  return useBlogTags(CHOICES_QUERY, enabled);
 }
 
-/** The authors to choose from. */
-export function useBlogAuthorChoices(): UseQueryResult<ListResult<AdminBlogAuthor>> {
-  return useBlogAuthors(CHOICES_QUERY);
+/** The authors to choose from; not asked for while `enabled` is false. */
+export function useBlogAuthorChoices(enabled = true): UseQueryResult<ListResult<AdminBlogAuthor>> {
+  return useBlogAuthors(CHOICES_QUERY, enabled);
 }
 
 /**

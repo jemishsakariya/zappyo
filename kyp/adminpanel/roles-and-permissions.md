@@ -9,8 +9,6 @@ file and the backend file ever disagree, the backend file wins and this file mus
 > `SYSTEM_ROLES`), which the seed writes to the database. Every route, sidebar item, read, write and gated
 > control below is checked for every built-in role and a custom single-permission role by
 > `apps/admin/tests/role-matrix.spec.ts` (P8-AD-01), from the table in `apps/admin/tests/support/panel-routes.ts`.
-> One known gap against [decision 0025](../decisions/0025-phase-4-seo-and-content-rules.md) point 3 is named
-> under `seo.manage` in section 3.
 
 ## 1. The one rule
 
@@ -55,7 +53,7 @@ permission again on the server.
 | `faqs.manage` | FAQs | `/faqs` | FAQ groups and questions; game and category FAQ editors |
 | `navigation.manage` | Navigation | `/navigation` | Header, sidebar and footer menus |
 | `homepage.manage` | Homepage | `/homepage` | Sections: order, visibility, content |
-| `seo.manage` | SEO settings, Robots and sitemap, Missing metadata, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links`; the editors of collections (P4-AD-02) and pages (P4-AD-09) open read only except their SEO card (decision 0025 point 3). **Not the blog post editor:** `/blog/posts/[postId]` and its API read need `blog.manage` only, so an SEO Manager cannot open a post, and a post in the Missing metadata report links to a page they get `/no-access` on (decision 0025 point 3 says posts open too; a gap in the code, not fixed) | SEO fields on games (the SEO tab), categories, tags, collections and pages, with the index switch; **Check the sitemap again** (there is no rebuild: the sitemap is built from live data, P4-AD-05) |
+| `seo.manage` | SEO settings, Robots and sitemap, Missing metadata, Broken links | `/seo/settings`, `/seo/robots`, `/seo/missing-metadata`, `/seo/broken-links`; the editors of collections (P4-AD-02), pages (P4-AD-09) and blog posts open read only except their SEO card (decision 0025 point 3; the post editor since Phase 8, when the final docs pass found it closed to `seo.manage`) | SEO fields on games (the SEO tab), categories, tags, collections, pages and blog posts, with the index switch; **Check the sitemap again** (there is no rebuild: the sitemap is built from live data, P4-AD-05) |
 | `redirects.manage` | Redirects | `/seo/redirects` | Add, edit, delete redirects |
 | `ads.view` | Advertising: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports | `/ads`, `/ads/providers`, `/ads/placements`, `/ads/units`, `/ads/campaigns`, `/ads/reports` | Read-only (built, P5-AD-01 to 05 and 10) |
 | `ads.manage` | Advertising: Ad rules, ads.txt, Consent | `/ads/providers/[providerId]`, `/ads/settings`, `/ads/ads-txt`, `/ads/consent` | Edit providers, placements, units, campaigns, ad rules and test mode, `ads.txt`, consent; **turn all ads off** and back on; save a game's Advertising tab (also allowed by `games.edit`) |

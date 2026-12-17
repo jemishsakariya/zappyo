@@ -13,7 +13,8 @@ export default async function BlogPostPage({
 }: {
   params: Promise<{ postId: string }>;
 }): Promise<JSX.Element> {
-  await requirePermission('blog.manage');
+  // An SEO Manager opens it read only, to change the SEO card (decision 0025 point 3).
+  await requirePermission({ anyOf: ['blog.manage', 'seo.manage'] });
   const { postId } = await params;
   return (
     <>

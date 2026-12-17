@@ -20,7 +20,7 @@ import {
   UpdateBlogPostBodySchema,
 } from '@zappyo/validation';
 
-import { requireAdminSession } from '../../common/auth/permission-guard.js';
+import { requireAdminSession, requireAnyPermission } from '../../common/auth/permission-guard.js';
 import type { ZappyoApp } from '../../common/http/app-types.js';
 import { requestContextOf } from '../../common/http/request-context.js';
 import type { BlogPostsService } from './blogs.service.js';
@@ -61,15 +61,19 @@ export function registerBlogPostsAdminRoutes(
     },
   });
 
+  // An SEO Manager reads the post to see it beside its SEO card, read only (decision 0025 point 3).
   app.get('/v1/admin/blog/posts/:postId', {
-    config: { permission: PERMISSION },
+    config: { permission: 'authenticated' },
     schema: {
-      summary: 'One post with its content',
+      summary: 'One post with its content (blog.manage or seo.manage)',
       tags: TAGS,
       params: BlogPostParamsSchema,
       response: { 200: dataOf(AdminBlogPostSchema) },
     },
-    handler: async (request) => ({ data: await service.get(request.params.postId) }),
+    handler: async (request) => {
+      requireAnyPermission(request, [PERMISSION, 'seo.manage']);
+      return { data: await service.get(request.params.postId) };
+    },
   });
 
   app.patch('/v1/admin/blog/posts/:postId', {

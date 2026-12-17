@@ -665,4 +665,33 @@ describe('permissions', () => {
     expect((await send('GET', '/v1/admin/blog/posts', undefined, editor)).statusCode).toBe(200);
     expect((await send('GET', '/v1/admin/media', undefined, editor)).statusCode).toBe(200);
   });
+
+  it('lets an SEO Manager read one post for its SEO card, and nothing more (decision 0025)', async () => {
+    const post = await createPost();
+    const seoManager = await loginAsAdmin(database.client, { permissions: ['seo.manage'] });
+    const read = await send('GET', `/v1/admin/blog/posts/${post.id}`, undefined, seoManager);
+    expect(read.statusCode).toBe(200);
+    const attempts = await Promise.all([
+      send('GET', '/v1/admin/blog/posts', undefined, seoManager),
+      send(
+        'PATCH',
+        `/v1/admin/blog/posts/${post.id}`,
+        { title: 'x', updatedAt: post.updatedAt },
+        seoManager,
+      ),
+      send(
+        'POST',
+        `/v1/admin/blog/posts/${post.id}/publish`,
+        { updatedAt: post.updatedAt },
+        seoManager,
+      ),
+      send('POST', `/v1/admin/blog/posts/${post.id}/preview-token`, undefined, seoManager),
+      send('DELETE', `/v1/admin/blog/posts/${post.id}`, undefined, seoManager),
+    ]);
+    expect(attempts.map((response) => response.statusCode)).toEqual([403, 403, 403, 403, 403]);
+    const other = await loginAsAdmin(database.client, { permissions: ['pages.manage'] });
+    expect(
+      (await send('GET', `/v1/admin/blog/posts/${post.id}`, undefined, other)).statusCode,
+    ).toBe(403);
+  });
 });

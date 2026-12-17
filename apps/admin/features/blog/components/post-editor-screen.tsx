@@ -2,7 +2,7 @@
 
 import { publicPaths, type AdminBlogPost } from '@zappyo/validation';
 import { useQueryClient } from '@tanstack/react-query';
-import { History, Trash2 } from 'lucide-react';
+import { History, Lock, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
@@ -18,6 +18,7 @@ import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
 import { StatusBadge } from '@/components/status-badge';
 import { SeoFieldsCard } from '@/features/seo';
+import { useCan } from '@/hooks/use-can';
 import { WEBSITE_UPDATE_NOTE } from '@/lib/public-site';
 import { routes } from '@/lib/routes';
 import { isApiError } from '@/services/api-error';
@@ -66,11 +67,24 @@ function DeletePostButton({ post }: { post: AdminBlogPost }): JSX.Element {
   );
 }
 
+/** Why an SEO Manager sees the post read only. */
+function ReadOnlyNotice(): JSX.Element {
+  return (
+    <p className="flex items-center gap-2 rounded-md border border-line bg-surf2 px-4 py-3 text-body-sm">
+      <Lock aria-hidden="true" className="size-4 shrink-0 text-mute" />
+      You can change only the SEO fields of this post: the rest needs the Manage blog posts
+      permission.
+    </p>
+  );
+}
+
 /** The form, the Publishing card, the calculated facts and the SEO card of one loaded post. */
 function PostEditor({ loaded }: { loaded: AdminBlogPost }): JSX.Element {
   const [post, setPost] = useState(loaded);
   const { webOrigin } = usePanelConfig();
   const queryClient = useQueryClient();
+  // An SEO Manager opens it to change its SEO fields; the rest is read only (decision 0025 point 3).
+  const mayManage = useCan('blog.manage');
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -82,28 +96,36 @@ function PostEditor({ loaded }: { loaded: AdminBlogPost }): JSX.Element {
             {post.status === 'PUBLISHED' ? (
               <ViewOnSiteLink href={`${webOrigin}${publicPaths.blogPost(post.slug)}`} />
             ) : null}
-            <Button asChild variant="soft">
-              <Link href={routes.blogPostRevisions(post.id)}>
-                <History aria-hidden="true" />
-                Revisions
-              </Link>
-            </Button>
-            <DeletePostButton post={post} />
+            {mayManage ? (
+              <Button asChild variant="soft">
+                <Link href={routes.blogPostRevisions(post.id)}>
+                  <History aria-hidden="true" />
+                  Revisions
+                </Link>
+              </Button>
+            ) : null}
+            {mayManage ? <DeletePostButton post={post} /> : null}
           </>
         }
       />
+      {mayManage ? null : <ReadOnlyNotice />}
       <PostForm
         mode="edit"
         post={post}
         onSaved={setPost}
-        renderStatus={(hasUnsavedChanges, reload) => (
-          <PostStatusCard
-            post={post}
-            hasUnsavedChanges={hasUnsavedChanges}
-            onChanged={setPost}
-            onStale={reload}
-          />
-        )}
+        readOnly={!mayManage}
+        renderStatus={
+          mayManage
+            ? (hasUnsavedChanges, reload) => (
+                <PostStatusCard
+                  post={post}
+                  hasUnsavedChanges={hasUnsavedChanges}
+                  onChanged={setPost}
+                  onStale={reload}
+                />
+              )
+            : undefined
+        }
       />
       <PostFactsCard post={post} />
       <SeoFieldsCard

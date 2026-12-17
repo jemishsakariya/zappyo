@@ -36,13 +36,20 @@ describe('the blog post routes', () => {
     for (const draw of [
       () => BlogPostsPage(),
       () => NewBlogPostPage(),
-      () => BlogPostPage({ params }),
       () => BlogPostRevisionsPage({ params }),
     ]) {
       permissions.requirePermission.mockReset().mockRejectedValueOnce(new Error('NEXT_REDIRECT'));
       await expect(draw()).rejects.toThrow('NEXT_REDIRECT');
       expect(permissions.requirePermission).toHaveBeenCalledWith('blog.manage');
     }
+  });
+
+  it('open one post to an SEO Manager too, for its SEO fields (decision 0025 point 3)', async () => {
+    permissions.requirePermission.mockReset().mockRejectedValueOnce(new Error('NEXT_REDIRECT'));
+    await expect(BlogPostPage({ params })).rejects.toThrow('NEXT_REDIRECT');
+    expect(permissions.requirePermission).toHaveBeenCalledWith({
+      anyOf: ['blog.manage', 'seo.manage'],
+    });
   });
 
   it('draw the table, the empty editor, the editor and the revisions of the post in the address', async () => {

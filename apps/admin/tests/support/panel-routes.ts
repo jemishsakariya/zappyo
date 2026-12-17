@@ -126,6 +126,9 @@ export const COLLECTION_EDITOR_OPENERS: readonly RoleKey[] = [
 /** A CMS page's editor and its API read: `pages.manage`, and SEO Managers for its SEO fields (P4-AD-09). */
 export const PAGE_EDITOR_OPENERS: readonly RoleKey[] = [...CONTENT_MANAGERS, 'seo-manager'];
 
+/** A blog post's editor and its read: `blog.manage`, or `seo.manage` read only (decision 0025 point 3). */
+export const POST_EDITOR_OPENERS: readonly RoleKey[] = [...CONTENT_MANAGERS, 'seo-manager'];
+
 /** A game's SEO fields through the API: `seo.manage` or `games.edit` (decision 0025 point 2). */
 export const GAME_SEO_EDITORS: readonly RoleKey[] = [...GAME_EDITORS, 'seo-manager'];
 
@@ -236,7 +239,7 @@ export const PANEL_ROUTES: readonly MatrixRow[] = [
   { route: '/pages/:page/revisions', allowed: CONTENT_MANAGERS },
   { route: '/blog/posts', allowed: CONTENT_MANAGERS },
   { route: '/blog/posts/new', allowed: CONTENT_MANAGERS },
-  { route: '/blog/posts/:post', allowed: CONTENT_MANAGERS },
+  { route: '/blog/posts/:post', allowed: POST_EDITOR_OPENERS },
   { route: '/blog/posts/:post/revisions', allowed: CONTENT_MANAGERS },
   { route: '/blog/categories', allowed: CONTENT_MANAGERS },
   { route: '/blog/tags', allowed: CONTENT_MANAGERS },
@@ -345,7 +348,7 @@ export const API_READS: readonly MatrixRow[] = [
   { route: '/api/v1/admin/pages/:page', allowed: PAGE_EDITOR_OPENERS },
   { route: '/api/v1/admin/pages/:page/revisions', allowed: CONTENT_MANAGERS },
   { route: '/api/v1/admin/blog/posts', allowed: CONTENT_MANAGERS },
-  { route: '/api/v1/admin/blog/posts/:post', allowed: CONTENT_MANAGERS },
+  { route: '/api/v1/admin/blog/posts/:post', allowed: POST_EDITOR_OPENERS },
   { route: '/api/v1/admin/blog/categories', allowed: CONTENT_MANAGERS },
   { route: '/api/v1/admin/blog/tags', allowed: CONTENT_MANAGERS },
   { route: '/api/v1/admin/blog/authors', allowed: CONTENT_MANAGERS },

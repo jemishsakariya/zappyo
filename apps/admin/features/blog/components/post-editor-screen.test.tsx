@@ -10,6 +10,7 @@ import type {
   ContentPreviewToken,
   ListBlogPostsQuery,
   ListBlogTaxonomyQuery,
+  PermissionKey,
   ScheduleContentBody,
   UpdateBlogPostBody,
 } from '@zappyo/validation';
@@ -123,10 +124,10 @@ function apiError(status: number, code: ApiError['code'], message: string): ApiE
   return new ApiError({ status, code, message, requestId: 'req-8' });
 }
 
-function renderEdit(): ReturnType<typeof renderInPanel> {
-  return renderInPanel(<EditBlogPostScreen postId={WINTER_POST_ID} />, {
-    permissions: ['blog.manage'],
-  });
+function renderEdit(
+  permissions: PermissionKey[] = ['blog.manage'],
+): ReturnType<typeof renderInPanel> {
+  return renderInPanel(<EditBlogPostScreen postId={WINTER_POST_ID} />, { permissions });
 }
 
 function successToasts(): string[] {
@@ -249,6 +250,27 @@ describe('a new post', () => {
 });
 
 describe('editing a post', () => {
+  it('opens read only for an SEO Manager, with only the SEO card to change (decision 0025)', async () => {
+    renderEdit(['seo.manage']);
+    expect(
+      await screen.findByText(/You can change only the SEO fields of this post/),
+    ).toBeDefined();
+    expect(screen.getByLabelText('Title (required)')).toHaveProperty('readOnly', true);
+    expect(screen.queryByRole('group', { name: 'Status actions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Revisions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add related posts/ })).toBeNull();
+    expect(seoApi.getSeoMetadata).toHaveBeenCalledWith(
+      'blog-post',
+      WINTER_POST_ID,
+      expect.anything(),
+    );
+    // The author, category and tag lists need blog.manage, so they are not asked for.
+    expect(taxonomy.listBlogAuthors).not.toHaveBeenCalled();
+    expect(taxonomy.listBlogCategories).not.toHaveBeenCalled();
+    expect(taxonomy.listBlogTags).not.toHaveBeenCalled();
+  });
+
   it('loads the post with its reading time and table of contents, and saves against the version shown', async () => {
     api.updateBlogPost.mockResolvedValue(
       draft({ title: 'Eleven winter games', updatedAt: SAVED_AT }),
