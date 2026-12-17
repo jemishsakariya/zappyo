@@ -300,7 +300,7 @@ async function turnFlag(page: Page, label: string, verb: 'on' | 'off'): Promise<
   await waitForHydration(flag);
   await flag.click();
   const dialog = page.getByRole('alertdialog', { name: `Turn ${label} ${verb}?` });
-  await dialog.getByRole('button', { name: `Turn ${verb}` }).click();
+  await dialog.getByRole('button', { name: `Turn ${label} ${verb}` }).click();
   await expect(dialog).toBeHidden();
   if (verb === 'on') {
     await expect(flag).toBeChecked();
