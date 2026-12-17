@@ -119,7 +119,8 @@ apps/admin/
 │   ├── game-reports/               The game reports inbox (P6-AD-07): api and queries, the screen, columns,
 │   │                               the report drawer, Hide game (hide-game-action.tsx), lib/
 │   ├── admin-users/                Admin accounts; roles/ inside it has the same file set for roles
-│   ├── audit-logs/
+│   ├── audit-logs/                 The audit log viewer (P7-AD-06): api and queries, the screen, columns,
+│   │                               the entry drawer and the before/after table; lib/ (URL, labels, diff)
 │   ├── settings/                   The settings sections: Games (P2-AD-26) and Players (P3-AD-10,
 │   │                               lib/player-settings.ts), one form per group; Submissions, Email
 │   │                               (with the test send) and Contact form (P6-AD-10: lib/submission-,

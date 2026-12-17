@@ -179,7 +179,7 @@ P7-PL-01 settles them.
 
 ### Administration
 
-- [ ] **P7-AD-06 — Audit log viewer**
+- [x] **P7-AD-06 — Audit log viewer**
   - **Do:** Build `/system/audit-log`: table (time, admin, action, resource, summary), filters (admin,
     action, resource type, date range), search by resource id. Drawer with the full entry: before and after
     values, the reason where the entry has one, request id. Read-only: no edit, no delete.
@@ -196,6 +196,20 @@ P7-PL-01 settles them.
     item yet.
   - **Decided (P7-PL-01, 2026-12-17):** `audit_logs` is append-only (`forbid_update()`); the action filter reads
     `AUDIT_ACTIONS` from `@zappyo/validation`.
+  - **Built (2026-12-17):** `/system/audit-log` (`features/audit-logs/`, page gated by `audit-logs.view`, sidebar
+    System › Audit log): newest first for a date range (the shared picker, last 30 days first), with Summary
+    (opens the drawer), When, Admin (name and email, "System" without one; the name narrows the log to that
+    admin, shown as a removable "Admin: …" chip), Action (in words and as its code) and Entity (type and id).
+    Filters in the URL: action (every `AUDIT_ACTIONS` entry), entity type (the 26 types the API records), entity
+    id (Find), admin, dates. The drawer (`?open={id}`) shows when, who, action, entity, entity id, request id
+    and browser, the before and after values as a Field / Before / After table with "Changed" in words, a
+    secret (`[removed]`) only as "Changed. Secret values are never kept in the log.", and the details (a
+    reason, changed secret names) as plain text. No IP and no edit or delete.
+  - **Tests (passed, 2026-12-17):** `features/audit-logs/lib/audit-log.test.ts` (7: labels, every action in the
+    filter, the query, the rows, secrets never given) and `components/audit-log-screen.test.tsx` (9: four
+    states, every filter in the URL and the query, dates from a link, the drawer's facts, diff and details,
+    a secret as changed, an entry without values, the drawer's error). The end-to-end check (publish a game,
+    find the entry) waits for the audit routes (P7-AD-11).
 
 - [ ] **P7-AD-07 — Global settings**
   - **Do:** Build the remaining settings screens, one page per group beside the built ones, each in the
