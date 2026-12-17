@@ -23,3 +23,8 @@ a001603f91adeb47896c18128f8b425d1c87d8e3:apps/api/test/helpers/build-test-app.ts
 a001603f91adeb47896c18128f8b425d1c87d8e3:scripts/src/log-scan/log-scan.test.ts:generic-api-key:50
 a001603f91adeb47896c18128f8b425d1c87d8e3:scripts/src/log-scan/log-scan.test.ts:generic-api-key:92
 a001603f91adeb47896c18128f8b425d1c87d8e3:scripts/src/log-scan/log-scan.test.ts:jwt:26
+# P8-FE-07 (commit c81cfbd): the client bundle scan's own test fixtures, made-up values the scanner must
+# find: a HASH_KEY that is base64 of the words "secret-hash-key-value", and an AWS-shaped key id spelled
+# from the alphabet (AKIA followed by A to P).
+c81cfbda1fecab95938e113973dcacb91e7271c8:scripts/src/client-bundle-scan/client-bundle-scan.test.ts:generic-api-key:12
+c81cfbda1fecab95938e113973dcacb91e7271c8:scripts/src/client-bundle-scan/client-bundle-scan.test.ts:aws-access-token:80
