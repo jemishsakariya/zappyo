@@ -251,6 +251,32 @@ flags screen removes Like and Dislike from the game page (favorites stay) while 
 FEATURE_DISABLED`, then on again. Scenarios that read today's numbers are skipped in the last minutes of a
 UTC day. The numbers themselves are checked exactly by the worker's correctness test (P7-PL-02, BE-0035).
 `pnpm test:e2e` runs every project; CI runs them on every pull request.
+Since P8-PL-11 ([decisions/0034](./decisions/0034-scenarios-on-the-release-images.md)) the same suite also
+runs against **the release images**: `pnpm release-stack up` builds the five release images (as `ci.yml` does),
+starts them in `docker-compose.prod.yml` with the test settings of
+`infrastructure/production/check/compose.e2e.yml` (the API and worker with `NODE_ENV=test`, so the
+production refusal of `BOT_CHECK_MODE=test` and `ANALYTICS_TEST_TRAFFIC` stays in force for real production;
+`BOT_CHECK_MODE=test` and `ANALYTICS_TEST_TRAFFIC=allow`; the website indexing, reading the trusted domains
+every second and counting automated browsers; Mailpit; PostgreSQL, Valkey, Garage, Mailpit, the API and
+the website published on free ports of `127.0.0.1` only) behind the real nginx proxy and its TLS, with a
+test certificate authority, on `zappyo.localhost`. It writes the settings the tests need to a file
+(`$TMPDIR/zappyo-release-stack/test.env`, and to `$GITHUB_ENV` in CI). `pnpm release-stack logs` and
+`pnpm release-stack down` show its logs and remove it. The Playwright config then starts nothing
+(`E2E_EXTERNAL_SERVERS=true`) and the fixtures read where things are from the environment:
+`E2E_ADMIN_ORIGIN`, `E2E_API_URL`, `E2E_WEB_ORIGIN` (the browser's address) and `E2E_WEB_INTERNAL_URL`
+(the website's own port, for `/internal/revalidate`, which the proxy refuses), `GAME_DOMAIN` and
+`GAME_DOMAIN_PROTOCOL` (the game hosts are the stack's proxy, `E2E_GAME_HOST_ADDRESS`, asked over HTTPS
+instead of a proxy container of their own) and `E2E_WORKER_CONTAINER` (the analytics jobs run with `docker
+exec` in the worker image). The browsers must trust the test authority: Chromium through the user's NSS
+database, Firefox through `PLAYWRIGHT_FIREFOX_POLICIES_JSON`, WebKit and Node through the system store and
+`NODE_EXTRA_CA_CERTS`; Node also needs the site's names in `/etc/hosts` (the browsers find `*.localhost`
+themselves). The nightly job does both; on a computer, follow what `pnpm release-stack up` prints.
+`E2E_GLOBAL_TIMEOUT_MINUTES` raises the CI time limit for the longer run.
+The **read-only smoke set** (`tests/e2e/smoke/`, `tests/e2e/smoke.config.ts`, `pnpm test:smoke` with
+`SMOKE_BASE_URL`) checks a running site without changing anything: the API answers and its internal and
+health routes are closed at the proxy, the sitemap and `robots.txt`, the homepage lists games, a category
+page from the sitemap, the search finds a game, and that game's page starts its player. It starts nothing
+and reads no `.env`. It runs after each staging deploy (`deploy.yml`).
 
 ## 7. Other kinds of checks
 
@@ -283,7 +309,11 @@ type-check, unit tests and build; integration tests and the coverage floors; the
 website's browser tests on Chromium; the end-to-end scenarios on every browser and phone project; the Docker
 image smoke test; and the dependency audit and secret scan. On `main` the admin panel's tests also run on
 Firefox and WebKit. The website's own tests run on Desktop Firefox, Desktop WebKit and Phone WebKit
-nightly (`.github/workflows/nightly.yml`, P8-FE-05); the rest of the nightly run comes with P8-PL-11.
+nightly (`.github/workflows/nightly.yml`, P8-FE-05). Since P8-PL-11 the nightly run also takes the admin
+panel's tests on every project pull requests skip (Desktop Firefox, Desktop WebKit, the tablet and phone
+Chromium and WebKit projects), and the end-to-end suite on every browser and phone project against the
+release images in the production Compose stack (section 6). Its first green run is pending
+([plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md), Blocked items).
 The checks job also scans the website's built client bundle (`pnpm web:bundle-scan`, P8-FE-07).
 The browser jobs stream Playwright's progress into the log, and in CI the end-to-end scenarios stop after
 25 minutes (`globalTimeout`, below the job's 40), so a stuck test still ends in a report that names it.

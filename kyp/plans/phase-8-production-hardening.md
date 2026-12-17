@@ -11,8 +11,9 @@
 
 At the end of Phase 8 Zappyo is live and safe to operate: a production server and a staging copy exist,
 deploys are automated and reversible, backups are running and a restore has been tested, monitoring and
-alerts are on, a security review and a load test are done, all 23 end-to-end scenarios pass on staging, and
-the launch checklist is complete.
+alerts are on, a security review and a load test are done, all 23 end-to-end scenarios pass on the release
+images and a read-only smoke set passes on staging (decision 0031 section 3), and the launch checklist is
+complete.
 
 ## Read first
 
@@ -615,6 +616,37 @@ Write each one into its step, or in a decision record where it is a real choice.
   - **Decided (P8-PL-01, 2026-12-17):** all 23 scenarios run in CI against the release images in the production
     Compose stack with test settings; staging gets a read-only smoke set ([decision
     0031](../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), not ticked:** the CI part ([decision
+    0034](../decisions/0034-scenarios-on-the-release-images.md); [../testing.md](../testing.md) sections 6
+    and 8). `pnpm release-stack up` builds the release images and starts them in `docker-compose.prod.yml`
+    with the test settings of `infrastructure/production/check/compose.e2e.yml` (API and worker in
+    `NODE_ENV=test`, so the API's refusal of the test switches in production is unchanged; Mailpit; the data
+    services and the API and website on `127.0.0.1` ports for the fixtures) behind the real proxy and its TLS
+    on `zappyo.localhost`, and writes the tests' settings; `logs` and `down` show and remove it. The e2e
+    Playwright config starts nothing with `E2E_EXTERNAL_SERVERS=true`, and the fixtures take the addresses
+    from the environment (`E2E_ADMIN_ORIGIN`, `E2E_API_URL`, `E2E_WEB_ORIGIN`, `E2E_WEB_INTERNAL_URL`,
+    `GAME_DOMAIN`, `GAME_DOMAIN_PROTOCOL`, `E2E_GAME_HOST_ADDRESS`, `E2E_WORKER_CONTAINER`); without them
+    nothing changes. `nightly.yml` gains two jobs: the admin panel's tests on every project pull requests
+    skip, and every end-to-end suite (the 23 scenarios with it) on every browser and phone project against
+    the release stack. The read-only smoke set (`tests/e2e/smoke/`, `pnpm test:smoke` with `SMOKE_BASE_URL`)
+    reads the API, the closed internal and health routes, the sitemap and `robots.txt`, the homepage, a
+    category, the search and a game page's player; `deploy.yml` runs it after each staging deploy. The full
+    accessibility check is the website's P8-FE-04 (its manual review is Blocked there). Not ticked: the
+    nightly jobs have not run in CI yet, and the smoke set waits for staging (Blocked rows).
+  - **Tests (passed, 2026-12-17):** `scripts/src/release-stack/plan.test.ts` (11: the override's test
+    settings and the production file's refusals, ports on `127.0.0.1` only, `deploy.sh` never using the
+    override, the tests' settings); `docker compose -f docker-compose.prod.yml -f
+    infrastructure/production/check/compose.e2e.yml --profile backup config -q` on the example environment;
+    the workflows parse; type-check, lint and Prettier on every changed file; in the usual way (servers
+    started by the config) on Desktop Chromium, scenarios 1, 5, 8, 16, 17 and 21, the real-build game page,
+    a play reaching the reports, the hostile rich text and the refused refresh (31 tests); with
+    `E2E_EXTERNAL_SERVERS=true` against servers started by hand on other ports, scenarios 1 and 5 and the
+    refused refresh (`E2E_WEB_INTERNAL_URL`), and the smoke set against that website (5 of 6: without the
+    proxy the website itself forwards `/api/health/live`, which the staging proxy refuses; scenario 8 could
+    not upload there, because the local storage's CORS rule allows only the usual ports); the HTTPS game-host path of
+    `askProxy` against a local TLS server with a test authority (refused without it); each browser trusting
+    a test authority the way the nightly job sets it up (Chromium, Firefox, WebKit). The release images were
+    not built locally (no disk), so the full run against them is the nightly job's first run.
 
 - [ ] **P8-PL-12 — Disaster-recovery rehearsal and runbooks**
   - **Do:** Rehearse the recovery outline in [../deployment.md](../deployment.md#12-disaster-recovery) from
@@ -704,6 +736,8 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-10: the load test on staging at the agreed traffic level, with large builds processed at the same time | Staging (P8-PL-04) and the owner's traffic level (question 9); the scripts and a local baseline are done (P8-BE-08) | 2026-12-17 |
 | P8-PL-12: the timed disaster-recovery rehearsal from nothing to a working site on a real server, against the targets of `deployment.md` section 12 | A throwaway server, the owner's off-server store and the age key (P8-PL-02, P8-PL-03, P8-PL-07); the restore is timed on one machine by `pnpm backup:check` | 2026-12-17 |
 | P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person (owner question 11); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
+| P8-PL-11: the first green nightly run of the scenarios on the release images and the admin panel's other projects | A run of `nightly.yml` in CI (the jobs are built; the release images cannot be built on the build computer) | 2026-12-17 |
+| P8-PL-11: the read-only smoke set against staging | Staging (P8-PL-04); it runs from `deploy.yml` after each staging deploy | 2026-12-17 |
 
 ## Change log
 
@@ -727,3 +761,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-11: part done by the website plan (P8-FE-02, P8-FE-05): the Lighthouse gates and JavaScript budget (FE-0033) and `.github/workflows/nightly.yml` with the website's tests on Firefox, WebKit and Phone WebKit. |
 | 2026-12-17 | P8-PL-10 built locally, not ticked: k6 scripts in `tests/load/`, a local baseline and the first bottleneck (`backend/performance.md` section 6, `deployment.md` section 13). k6 added to `tech-stack.md`. Blocked row for the staging run. |
 | 2026-12-17 | P8-PL-12 runbooks written, not ticked (with P8-BE-13): `kyp/runbooks.md` now has every runbook this step and P8-BE-13 list, checked against the code and kept honest by three unit tests; `deployment.md` links them. Blocked rows added for the timed recovery rehearsal on a real server and the walk-through of each runbook by a second person on staging. |
+| 2026-12-17 | P8-PL-11 CI part built, not ticked ([decision 0034](../decisions/0034-scenarios-on-the-release-images.md)): `pnpm release-stack` and `check/compose.e2e.yml` run the release images with test settings; the e2e config and fixtures can point at running servers; `nightly.yml` runs the admin panel's other projects and every end-to-end suite on every project against the release stack; the read-only smoke set runs after each staging deploy. Blocked rows for the first green nightly run and staging. |

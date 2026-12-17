@@ -7,26 +7,76 @@
  * the development API), so a test forwards those requests to the test proxy with the same Host header and
  * hands its answer back with its real headers: the browser enforces them.
  *
+ * Against the release stack (decision 0034, `E2E_GAME_HOST_ADDRESS`) no copy is started: the requests go to
+ * the stack's own production proxy, over HTTPS with the game host's name, and the run's authority is
+ * trusted through NODE_EXTRA_CA_CERTS. The game hosts' names come from `GAME_DOMAIN` and
+ * `GAME_DOMAIN_PROTOCOL`, the variables the API makes the game addresses from.
+ *
  * One thing the browser's network layer would do is done here: a browser never decodes an answer handed to
  * it (`route.fulfill`), so a file stored pre-compressed (`Content-Encoding: br` or `gzip`, kyp/backend/
  * game-pipeline.md section 10) is decoded before it is handed over, keeping every header. That is what a
  * page sees on a real connection: the decoded file, with the `Content-Encoding` header still on the answer.
  */
-import http from 'node:http';
+import http, { type IncomingMessage } from 'node:http';
+import https from 'node:https';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 import { expect, type Frame, type Page, type Request, type Route } from '@playwright/test';
-import { requiredEnv } from '@admin-tests/test-env';
+import { optionalEnv, requiredEnv } from '@admin-tests/test-env';
 import { startProxyContainer, type ProxyContainer } from '@proxy-tests/proxy-container';
 
-import { API_TEST_PORT } from './admin-accounts';
+import { API_TEST_URL } from './admin-accounts';
 
 export type { ProxyContainer };
 
-/** Starts the game-host proxy against the test API. Stop it with `proxy.stop()` after the tests. */
+/** The game hosts' domain with its port, if any (`games.localhost:8080`, `play.zappyo.localhost`). */
+function gameDomain(): string {
+  return requiredEnv('GAME_DOMAIN');
+}
+
+/** `http` locally, `https` on the release stack. */
+function gameProtocol(): string {
+  return requiredEnv('GAME_DOMAIN_PROTOCOL');
+}
+
+/** The published game host's name (`{gameKey}.games.localhost`). */
+export function gameHostname(gameKey: string): string {
+  return `${gameKey}.${new URL(`http://${gameDomain()}`).hostname}`;
+}
+
+/** The preview host's name (`preview-{gameKey}.games.localhost`). */
+export function previewHostname(gameKey: string): string {
+  return `preview-${gameHostname(gameKey)}`;
+}
+
+/** An address on the published game host (`path` without its leading slash). */
+export function gameHostUrl(gameKey: string, path: string): URL {
+  return new URL(`${gameProtocol()}://${gameKey}.${gameDomain()}/${path}`);
+}
+
+/** An address on the preview host (`path` without its leading slash). */
+export function previewHostUrl(gameKey: string, path: string): URL {
+  return new URL(`${gameProtocol()}://preview-${gameKey}.${gameDomain()}/${path}`);
+}
+
+/**
+ * Starts the game-host proxy against the test API. Stop it with `proxy.stop()` after the tests. Against
+ * the release stack, the stack's proxy instead, which nothing here starts or stops.
+ */
 export async function startGameHost(): Promise<ProxyContainer> {
+  const stackProxy = optionalEnv('E2E_GAME_HOST_ADDRESS');
+  if (stackProxy !== undefined) {
+    const port = Number(new URL(`https://${stackProxy}`).port || '443');
+    return {
+      origin: `https://${stackProxy}`,
+      port,
+      logs: () => 'The release stack proxy: see its Compose logs (pnpm release-stack).',
+      stop: () => undefined,
+    };
+  }
+  // The test API's own port, which `E2E_API_URL` can move.
   return startProxyContainer({
-    checkServicePort: API_TEST_PORT,
+    checkServicePort: Number(new URL(API_TEST_URL).port),
     environment: {
       API_INTERNAL_SECRET: requiredEnv('API_INTERNAL_SECRET'),
       STORAGE_BUCKET_GAMES: requiredEnv('STORAGE_BUCKET_GAMES'),
@@ -41,32 +91,37 @@ export interface ProxyAnswer {
   body: Buffer;
 }
 
-/** A GET to the test proxy with the URL's own Host header, as if DNS had sent it there. */
+/**
+ * A GET to the test proxy with the URL's own Host header, as if DNS had sent it there. An `https:` URL goes
+ * over TLS with the host's name, so the proxy picks the game host and its certificate is checked.
+ */
 export async function askProxy(proxy: ProxyContainer, url: URL): Promise<ProxyAnswer> {
   return new Promise((resolve, reject) => {
-    const request = http.request(
-      {
-        host: '127.0.0.1',
-        port: proxy.port,
-        path: `${url.pathname}${url.search}`,
-        method: 'GET',
-        headers: { host: url.host },
-      },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('error', reject);
-        response.on('end', () => {
-          const headers: Record<string, string> = {};
-          for (const [name, value] of Object.entries(response.headers)) {
-            if (value !== undefined) {
-              headers[name] = Array.isArray(value) ? value.join(', ') : value;
-            }
+    const target = {
+      host: new URL(proxy.origin).hostname,
+      port: proxy.port,
+      path: `${url.pathname}${url.search}`,
+      method: 'GET',
+      headers: { host: url.host },
+    };
+    const onResponse = (response: IncomingMessage): void => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('error', reject);
+      response.on('end', () => {
+        const headers: Record<string, string> = {};
+        for (const [name, value] of Object.entries(response.headers)) {
+          if (value !== undefined) {
+            headers[name] = Array.isArray(value) ? value.join(', ') : value;
           }
-          resolve({ status: response.statusCode ?? 0, headers, body: Buffer.concat(chunks) });
-        });
-      },
-    );
+        }
+        resolve({ status: response.statusCode ?? 0, headers, body: Buffer.concat(chunks) });
+      });
+    };
+    const request =
+      url.protocol === 'https:'
+        ? https.request({ ...target, servername: url.hostname }, onResponse)
+        : http.request(target, onResponse);
     request.on('error', reject);
     request.end();
   });
@@ -92,7 +147,7 @@ export function asTheBrowserReceivesIt(answer: ProxyAnswer): Pick<ProxyAnswer, '
 
 /** Whether a URL is on a game host (`{gameKey}.games.localhost` or `preview-{gameKey}.games.localhost`). */
 export function isGameHost(url: URL): boolean {
-  return url.hostname.endsWith('.games.localhost');
+  return url.hostname.endsWith(`.${new URL(`http://${gameDomain()}`).hostname}`);
 }
 
 export interface RouteOptions {
@@ -145,7 +200,7 @@ export function watchGameHostRequests(page: Page): Request[] {
 
 /** The address the published game host serves a build's file at. */
 export function publishedFileUrl(gameKey: string, buildId: string, path: string): URL {
-  return new URL(`http://${gameKey}.games.localhost:8080/${buildId}/${path}`);
+  return gameHostUrl(gameKey, `${buildId}/${path}`);
 }
 
 /**

@@ -15,7 +15,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { expect, test, type Page } from '@playwright/test';
-import { requiredEnv } from '@admin-tests/test-env';
+import { optionalEnv, requiredEnv } from '@admin-tests/test-env';
 import { AnalyticsMetricsSchema, type AnalyticsMetrics } from '@zappyo/validation';
 import pg from 'pg';
 import { z } from 'zod';
@@ -31,7 +31,9 @@ export type AnalyticsJob = 'flush-event-buffer' | 'rollup-daily-statistics' | 'c
 
 /**
  * Runs the worker's jobs once each, in order, from source with the repository's .env. The test API is the
- * one the jobs tell to refresh its cached lists (`compute-trending`), as the test worker's is.
+ * one the jobs tell to refresh its cached lists (`compute-trending`), as the test worker's is. Against the
+ * release stack (`E2E_WORKER_CONTAINER`, decision 0034) they run inside the stack's worker container, from
+ * its image, with its own settings.
  */
 export async function runAnalyticsJobs(jobs: readonly AnalyticsJob[]): Promise<void> {
   const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
@@ -39,13 +41,20 @@ export async function runAnalyticsJobs(jobs: readonly AnalyticsJob[]): Promise<v
   try {
     // A session lock: it waits for the test that holds it, and goes when this connection closes.
     await client.query('select pg_advisory_lock(hashtext($1))', ['zappyo-e2e-turn:analytics-jobs']);
+    const workerContainer = optionalEnv('E2E_WORKER_CONTAINER');
     for (const job of jobs) {
-      await run('pnpm', ['run', '--silent', 'run-job', job], {
-        cwd: WORKER_FOLDER,
-        timeout: 90_000,
-        // eslint-disable-next-line no-restricted-properties -- the job reads the same .env as the test servers
-        env: { ...process.env, API_INTERNAL_URL: API_TEST_URL },
-      });
+      if (workerContainer === undefined) {
+        await run('pnpm', ['run', '--silent', 'run-job', job], {
+          cwd: WORKER_FOLDER,
+          timeout: 90_000,
+          // eslint-disable-next-line no-restricted-properties -- the job reads the same .env as the test servers
+          env: { ...process.env, API_INTERNAL_URL: API_TEST_URL },
+        });
+      } else {
+        await run('docker', ['exec', workerContainer, 'node', 'dist/run-job.js', job], {
+          timeout: 90_000,
+        });
+      }
     }
   } finally {
     await client.end();

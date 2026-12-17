@@ -279,7 +279,8 @@ with the checks to run once they are set. Nothing is set yet: it waits for the o
 
 ```text
 Pull request ─► lint ─► type-check ─► unit tests ─► integration tests ─► build ─► e2e smoke
-Merge to main ─► all of the above ─► build images ─► push to registry ─► deploy to staging ─► full e2e
+Merge to main ─► all of the above ─► build images ─► push to registry ─► deploy to staging ─► smoke set
+Nightly ─► every e2e suite on every browser against the release images in the production stack
 Release tag ─► deploy the tested images to production ─► health checks ─► done (or automatic rollback)
 ```
 
@@ -292,7 +293,7 @@ Release tag ─► deploy the tested images to production ─► health checks �
 
 | Trigger | Jobs |
 |---|---|
-| CI passed on a push to `main` (`workflow_run`) | Build `web`, `admin`, `api`, `worker` (with `SENTRY_RELEASE=<commit>`) and `migrate`; push each to `ghcr.io/<owner>/zappyo/<image>:<commit>`; deploy to staging; run the outside checks (`tests/outside-access`) against the staging hosts |
+| CI passed on a push to `main` (`workflow_run`) | Build `web`, `admin`, `api`, `worker` (with `SENTRY_RELEASE=<commit>`) and `migrate`; push each to `ghcr.io/<owner>/zappyo/<image>:<commit>`; deploy to staging; run the outside checks (`tests/outside-access`) and the read-only smoke set (`pnpm test:smoke`, P8-PL-11) against the staging hosts |
 | A tag `v*` | Check the commit is on `main` and its five images exist; deploy them to production |
 | By hand (Run workflow) | The same, for a chosen environment and commit (also how to go back more than one release) |
 
@@ -304,10 +305,13 @@ host key, logs the server in to GHCR with the job's token, and runs that release
 `true`, and the deploy jobs run only once the four `DEPLOY_SSH_*` secrets exist; until then they are skipped,
 not failed.
 
-Not built: the full end-to-end suite after the staging deploy. Staging refuses the test switches the full
-suite needs, so the 23 scenarios run on the release images in CI and staging gets a read-only smoke set
-(decision 0031 section 3, P8-PL-11); until that set exists, the outside checks are what runs there. The
-shell scripts are checked by ShellCheck in CI's "Checks" job.
+Staging refuses the test switches the full end-to-end suite needs, so it gets the read-only smoke set
+(`tests/e2e/smoke/`: the API, the closed internal routes, the sitemap, the homepage, a category, the search
+and a game's player; it changes nothing) after each deploy, and the 23 scenarios run every night in CI on
+the release images in the production stack with test settings (`pnpm release-stack`,
+`infrastructure/production/check/compose.e2e.yml`, never used on a server; decision 0031 section 3, [decision
+0034](./decisions/0034-scenarios-on-the-release-images.md), P8-PL-11, [testing.md](./testing.md) section 6).
+The shell scripts are checked by ShellCheck in CI's "Checks" job.
 
 ## 8. Deploying safely
 
@@ -497,7 +501,8 @@ Completed in Phase 8.
 - [ ] Error tracking live.
 - [ ] Security headers verified on every host type.
 - [ ] Unity header test passes against production.
-- [ ] All 23 end-to-end scenarios pass on staging.
+- [ ] All 23 end-to-end scenarios pass on the release images (nightly), and the smoke set passes on staging
+  (decision 0031 section 3).
 - [ ] Core Web Vitals targets met on key pages.
 - [ ] `robots.txt`, sitemap and Search Console verification in place; admin and game hosts are noindex.
 - [ ] Policy pages written by the team, reviewed by a lawyer (decided 2026-12-05; scope in

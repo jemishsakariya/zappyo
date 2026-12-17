@@ -25,7 +25,9 @@ import {
 } from '../fixtures/admin-accounts';
 import {
   askProxy,
+  gameHostUrl,
   playInPreviewScreen,
+  previewHostname,
   routeGameHostsToProxy,
   startGameHost,
   watchGameHostRequests,
@@ -234,7 +236,7 @@ test('a draft build plays inside the admin iframe through its preview URL', asyn
   const build = await seedDraftBuild(storage);
   const previewUrl = await requestPreviewUrl(admin, build);
   const preview = new URL(previewUrl);
-  expect(preview.hostname).toBe(`preview-${build.gameKey}.games.localhost`);
+  expect(preview.hostname).toBe(previewHostname(build.gameKey));
 
   await routeGameHostsToProxy(page, proxy);
   await openFramingPage(page, ADMIN_TEST_ORIGIN, previewUrl);
@@ -284,7 +286,7 @@ test('the proxy refuses a preview with a bad token, and the published host never
   expect((await askProxy(proxy, withPath(`/${buildId}/${filePath}`))).status).toBe(403);
 
   // The same build on the published host: a draft is never served there.
-  const published = new URL(`http://${build.gameKey}.games.localhost:8080/${buildId}/${filePath}`);
+  const published = gameHostUrl(build.gameKey, `${buildId}/${filePath}`);
   expect((await askProxy(proxy, published)).status).toBe(404);
   // The URL as the API issued it still works.
   expect((await askProxy(proxy, preview)).status).toBe(200);
@@ -315,7 +317,7 @@ test("the panel's preview screen plays the build, and no admin cookie goes to th
   const frame = await playInPreviewScreen(page, build.gameId, build.buildId, 1);
 
   // The page came through the real proxy and its token check, and the game loaded its own asset.
-  expect(new URL(frame.url()).hostname).toBe(`preview-${build.gameKey}.games.localhost`);
+  expect(new URL(frame.url()).hostname).toBe(previewHostname(build.gameKey));
   await expect.poll(() => served.some((url) => url.endsWith('/assets/level.json'))).toBe(true);
   expect(gameHostRequests.length).toBeGreaterThan(1);
   for (const request of gameHostRequests) {

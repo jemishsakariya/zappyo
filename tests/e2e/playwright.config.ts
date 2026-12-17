@@ -4,6 +4,11 @@
  * panel, all against the Docker services prepared by `pnpm run setup`, and a production build of the
  * website on its own test port (P2-AD-24, for the real builds played on the game page, P2-FE-15). Every
  * scenario runs on desktop Chromium, Firefox and WebKit, and on a phone with Chromium and WebKit.
+ *
+ * With `E2E_EXTERNAL_SERVERS=true` nothing is started: the tests use servers that already run, named by
+ * `E2E_ADMIN_ORIGIN`, `E2E_WEB_ORIGIN`, `E2E_API_URL` and the other variables `pnpm release-stack` writes.
+ * The nightly run uses it for the release images in the production Compose stack (P8-PL-11, decision
+ * 0034). Set these in the real environment, not in `.env`: the address constants are read before `.env`.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,6 +36,14 @@ if (existsSync(rootEnvFile)) {
 }
 
 const isCi = process.env.CI === 'true';
+/** Servers started elsewhere (the release stack): no `webServer` here. */
+const externalServers = process.env.E2E_EXTERNAL_SERVERS === 'true';
+/**
+ * In CI the whole run stops after 25 minutes by default (the pull-request job allows 40), so a stuck test
+ * still ends in a report that names it, instead of the job being cancelled with no output. The nightly
+ * release-stack job, which runs longer, sets its own limit.
+ */
+const globalTimeoutMinutes = Number(process.env.E2E_GLOBAL_TIMEOUT_MINUTES ?? '25');
 /** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 const chromiumLaunch =
@@ -81,9 +94,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,
-  // In CI the whole run stops after 25 minutes (the job allows 40), so a stuck test still ends in a report
-  // that names it, instead of the job being cancelled with no output.
-  ...(isCi ? { globalTimeout: 25 * 60_000 } : {}),
+  ...(isCi ? { globalTimeout: globalTimeoutMinutes * 60_000 } : {}),
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: ADMIN_TEST_ORIGIN, trace: 'off' },
   projects: [
@@ -98,78 +109,80 @@ export default defineConfig({
       dependencies: BROWSER_PROJECTS.map((project) => project.name),
     },
   ],
-  webServer: [
-    {
-      command:
-        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
-      cwd: '../../apps/api',
-      url: `${API_TEST_URL}/health/live`,
-      // WEB_ORIGIN: the only page a published game's host lets frame it (`frame-ancestors`).
-      env: {
-        API_PORT: String(API_TEST_PORT),
-        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
-        WEB_ORIGIN: WEB_TEST_ORIGIN,
-        // The bot check never calls Cloudflare in tests (decision 0029).
-        BOT_CHECK_MODE: 'test',
-        // The headless test browser counts as a visitor in analytics (never in production).
-        ANALYTICS_TEST_TRAFFIC: 'allow',
-      },
-      reuseExistingServer: !isCi,
-      timeout: 60_000,
-    },
-    {
-      // The worker, for the builds the scenarios upload: it scans and unpacks them. It is ready once the
-      // database, Redis, storage and ClamAV answer.
-      command:
-        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
-      cwd: '../../apps/worker',
-      url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
-      // WEB_INTERNAL_URL: admin changes refresh the test website's cache (P3-BE-07).
-      env: {
-        WORKER_STATUS_PORT: String(WORKER_TEST_PORT),
-        API_INTERNAL_URL: API_TEST_URL,
-        WEB_INTERNAL_URL: WEB_TEST_ORIGIN,
-      },
-      reuseExistingServer: !isCi,
-      timeout: 60_000,
-    },
-    {
-      // First the packages the admin panel reads from their dist/ (decision 0017; cached by Turborepo), then
-      // the admin panel itself, built here because its /api forwarding address is fixed at build time.
-      command: `pnpm exec turbo run build --filter="@zappyo/admin^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
-      cwd: '../../apps/admin',
-      url: `${ADMIN_TEST_ORIGIN}/internal/health`,
-      // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
-      // WEB_ORIGIN: "View on site" opens the test website (P3-AD-08).
-      env: {
-        ADMIN_API_REWRITE: 'true',
-        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
-        API_INTERNAL_URL: API_TEST_URL,
-        WEB_ORIGIN: WEB_TEST_ORIGIN,
-      },
-      reuseExistingServer: !isCi,
-      timeout: 240_000,
-    },
-    {
-      // The website, built here against the test API (its /api forwarding address is fixed at build time).
-      // Its data cache on disk is emptied first: Next.js keeps tag refreshes in the server's memory only,
-      // so a copy stored by an earlier server (ads turned on by a test, say) would outlive the refresh.
-      command: `rm -rf .next/cache/fetch-cache && pnpm exec turbo run build --filter="@zappyo/web^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(WEB_TEST_PORT)}`,
-      cwd: '../../apps/web',
-      url: `${WEB_TEST_ORIGIN}/internal/health`,
-      // The trusted external domains are read again every second, so scenario 15 sees the one it adds.
-      env: {
-        API_INTERNAL_URL: API_TEST_URL,
-        WEB_ORIGIN: WEB_TEST_ORIGIN,
-        WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1',
-        // Indexing on, as in production, so the SEO checks see the real robots rules (P4-PL-03); the
-        // website's own tests keep it off.
-        WEB_ALLOW_INDEXING: 'true',
-        // Analytics events are sent from this automated browser too (decision 0030 section 6).
-        ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true',
-      },
-      reuseExistingServer: !isCi,
-      timeout: 240_000,
-    },
-  ],
+  webServer: externalServers
+    ? []
+    : [
+        {
+          command:
+            'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+          cwd: '../../apps/api',
+          url: `${API_TEST_URL}/health/live`,
+          // WEB_ORIGIN: the only page a published game's host lets frame it (`frame-ancestors`).
+          env: {
+            API_PORT: String(API_TEST_PORT),
+            ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+            WEB_ORIGIN: WEB_TEST_ORIGIN,
+            // The bot check never calls Cloudflare in tests (decision 0029).
+            BOT_CHECK_MODE: 'test',
+            // The headless test browser counts as a visitor in analytics (never in production).
+            ANALYTICS_TEST_TRAFFIC: 'allow',
+          },
+          reuseExistingServer: !isCi,
+          timeout: 60_000,
+        },
+        {
+          // The worker, for the builds the scenarios upload: it scans and unpacks them. It is ready once the
+          // database, Redis, storage and ClamAV answer.
+          command:
+            'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+          cwd: '../../apps/worker',
+          url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
+          // WEB_INTERNAL_URL: admin changes refresh the test website's cache (P3-BE-07).
+          env: {
+            WORKER_STATUS_PORT: String(WORKER_TEST_PORT),
+            API_INTERNAL_URL: API_TEST_URL,
+            WEB_INTERNAL_URL: WEB_TEST_ORIGIN,
+          },
+          reuseExistingServer: !isCi,
+          timeout: 60_000,
+        },
+        {
+          // First the packages the admin panel reads from their dist/ (decision 0017; cached by Turborepo), then
+          // the admin panel itself, built here because its /api forwarding address is fixed at build time.
+          command: `pnpm exec turbo run build --filter="@zappyo/admin^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
+          cwd: '../../apps/admin',
+          url: `${ADMIN_TEST_ORIGIN}/internal/health`,
+          // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
+          // WEB_ORIGIN: "View on site" opens the test website (P3-AD-08).
+          env: {
+            ADMIN_API_REWRITE: 'true',
+            ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+            API_INTERNAL_URL: API_TEST_URL,
+            WEB_ORIGIN: WEB_TEST_ORIGIN,
+          },
+          reuseExistingServer: !isCi,
+          timeout: 240_000,
+        },
+        {
+          // The website, built here against the test API (its /api forwarding address is fixed at build time).
+          // Its data cache on disk is emptied first: Next.js keeps tag refreshes in the server's memory only,
+          // so a copy stored by an earlier server (ads turned on by a test, say) would outlive the refresh.
+          command: `rm -rf .next/cache/fetch-cache && pnpm exec turbo run build --filter="@zappyo/web^..." --output-logs=errors-only && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(WEB_TEST_PORT)}`,
+          cwd: '../../apps/web',
+          url: `${WEB_TEST_ORIGIN}/internal/health`,
+          // The trusted external domains are read again every second, so scenario 15 sees the one it adds.
+          env: {
+            API_INTERNAL_URL: API_TEST_URL,
+            WEB_ORIGIN: WEB_TEST_ORIGIN,
+            WEB_TRUSTED_DOMAINS_MAX_AGE_SECONDS: '1',
+            // Indexing on, as in production, so the SEO checks see the real robots rules (P4-PL-03); the
+            // website's own tests keep it off.
+            WEB_ALLOW_INDEXING: 'true',
+            // Analytics events are sent from this automated browser too (decision 0030 section 6).
+            ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true',
+          },
+          reuseExistingServer: !isCi,
+          timeout: 240_000,
+        },
+      ],
 });

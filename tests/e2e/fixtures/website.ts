@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readTestGame } from '@admin-tests/games';
-import { requiredEnv } from '@admin-tests/test-env';
+import { optionalEnv, requiredEnv } from '@admin-tests/test-env';
 import { REVALIDATE_SECRET_HEADER } from '@zappyo/validation';
 
 import { ADMIN_TEST_ORIGIN } from './admin-accounts';
@@ -29,14 +29,24 @@ import {
 } from './publication';
 
 export const WEB_TEST_PORT = 3102;
-export const WEB_TEST_ORIGIN = `http://localhost:${String(WEB_TEST_PORT)}`;
+/**
+ * The website's public address: the test server's, or, against servers started elsewhere (the release
+ * stack, decision 0034), `E2E_WEB_ORIGIN`, set in the real environment like `E2E_ADMIN_ORIGIN`.
+ */
+export const WEB_TEST_ORIGIN =
+  optionalEnv('E2E_WEB_ORIGIN') ?? `http://localhost:${String(WEB_TEST_PORT)}`;
+/**
+ * Where the website's own `/internal/` routes answer: the same server here; on the release stack the
+ * website itself, because the production proxy refuses `/internal/` from outside.
+ */
+export const WEB_TEST_INTERNAL_URL = optionalEnv('E2E_WEB_INTERNAL_URL') ?? WEB_TEST_ORIGIN;
 
 /**
  * Tells the website to drop its copy of the game, as the API does after a change made through it: only for
  * a game changed straight in PostgreSQL.
  */
 export async function refreshGameOnWebsite(slug: string): Promise<void> {
-  const response = await fetch(`${WEB_TEST_ORIGIN}/internal/revalidate`, {
+  const response = await fetch(`${WEB_TEST_INTERNAL_URL}/internal/revalidate`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

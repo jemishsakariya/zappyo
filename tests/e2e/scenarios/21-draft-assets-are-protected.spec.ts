@@ -23,6 +23,7 @@ import {
 } from '../fixtures/game-builds';
 import {
   askProxy,
+  previewHostUrl,
   publishedFileUrl,
   startGameHost,
   type ProxyContainer,
@@ -62,9 +63,7 @@ test("a draft game's build is served nowhere until the game is published", async
   // A draft: the public host, the preview host without a token, storage and the public resource refuse.
   const published = publishedFileUrl(game.gameKey, v1, 'index.html');
   expect(await hostStatus(published)).toBe(404);
-  const previewWithoutToken = new URL(
-    `http://preview-${game.gameKey}.games.localhost:8080/${v1}/index.html`,
-  );
+  const previewWithoutToken = previewHostUrl(game.gameKey, `${v1}/index.html`);
   expect(await hostStatus(previewWithoutToken)).toBe(403);
   const storageUrl = `${requiredEnv('STORAGE_ENDPOINT')}/${requiredEnv('STORAGE_BUCKET_GAMES')}/${storageKeys.buildFile(game.gameKey, v1, 'index.html')}`;
   const fromStorage = await fetch(storageUrl);
