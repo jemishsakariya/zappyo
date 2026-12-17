@@ -288,7 +288,7 @@ to build next. Code and `kyp` must always tell the same story.
 > without the real server is built first; the server, Cloudflare and the owner's accounts come after.
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
-> every step is built and tested locally; the status stays In progress until the whole phase passes CI.
+> **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).
 > Owner answers and team choices: [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md)
 > (core events, raw events kept 90 days, a per-tab visitor id, no web vitals, no public contact details).
 > Backend (P7-BE-01 to P7-BE-12): event ingest into a Redis buffer, bot filtering and a daily-salted visitor

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress (every step built and tested locally; waiting for the CI run) |
+| **Status** | Blocked (built and tested, CI green 2026-12-17; ad revenue numbers wait for the providers' approval, the per-region consent rule for the legal review) |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phase 6 done. Backend Phase 7 (analytics aggregation and report endpoints, audit log endpoint, settings and feature flags, job and storage status endpoints). |
 | **Last updated** | 2026-12-17 |
@@ -467,8 +467,8 @@ P7-PL-01 settles them.
 ## Definition of done
 
 - [x] All steps ticked.
-- [ ] All tests listed above pass in CI.
-- [ ] Lint and type-check pass.
+- [x] All tests listed above pass in CI.
+- [x] Lint and type-check pass.
 - [x] No setting an admin should control is left hardcoded (checked against the settings list in the original spec, section 21).
 - [x] kyp docs updated: [../screens.md](../screens.md), [../roles-and-permissions.md](../roles-and-permissions.md),
       [../security.md](../security.md).
@@ -504,3 +504,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-17 | P7-AD-02 ticked: the full dashboard on `/` with the days in the address, a card per Phase 7 part shown only with its permission, an error card for a part the API could not read, and the ad card's waiting words ([BE-0033](../../backend/decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)). |
 | 2026-12-17 | P7-AD-11 ticked: Branding's Playwright and axe checks once its API route was built, the charts drawn from seeded numbers scanned in both themes (the visible chart table now scrolls in a keyboard-reachable region), the remaining analytics and branding rows in the role matrix; the full admin suite passed in Desktop Chromium (259) and Firefox (259), and in WebKit apart from one flaky Phase 6 axe check (258 + 1 passing on re-run). Cross-app checks stay with P7-PL-03. |
 | 2026-12-17 | P7-PL-04: spec section 21 checked against the settings screens. The status goes back from Done to In progress: "All tests listed above pass in CI" is not met until the phase passes CI. |
+| 2026-12-17 | CI run 50013349272 on adfa342 green on all 10 jobs. Status Blocked: only the ad revenue numbers (provider approval) and the per-region consent rule (legal review) are left. |
