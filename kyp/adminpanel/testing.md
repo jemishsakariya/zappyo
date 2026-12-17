@@ -231,6 +231,10 @@ when a permission that changes something (every key but `*.view`) has no state-c
 session opens every screen before its API calls, which can pass the real limit of 600 admin calls a minute
 per session in a slower browser (Firefox in CI): a call answered `429` waits the `Retry-After` time and is
 sent again, at most three times. The limit itself is tested by `rate-limiter.integration.test.ts`.
+Tests that need a contact message or a game report send it through the public routes
+(`tests/support/inbox.ts`), all from one address. They clear the route's hourly limit first, and because a
+parallel test can fill it again before the send, a `429` clears it once more and sends again, at most three
+times.
 
 For each role and each route in [screens.md](./screens.md):
 
@@ -375,8 +379,13 @@ while the pictures are taken. A difference above 1% of the pixels fails.
   `=== END SCREENSHOT`. Take the image from the log, look at it, and commit it in place of the approved one
   (the same procedure as the website). Accept new images from a CI run, not from another local browser.
 - **Replaced from CI (2026-12-17, run 50037061028):** the four status-badge and confirm-dialog images (dark
-  and light) drawn by CI's Chromium, whose text is a little narrower; the other twelve matched. In the
-  development container these four now differ by about 3% of their pixels: a known local-only failure.
+  and light) drawn by CI's Chromium, whose text is a little narrower. In the development container these
+  four now differ by about 3% of their pixels: a known local-only failure.
+- **Replaced from CI (2026-12-17, runs 50043766484 and 50048047788):** the two data-table images, the same
+  narrower text. Until then the building-blocks test stopped at its first failing section, so the sections
+  after the data table (form, drag and drop, skeletons) had not been compared in CI. The test now uses soft
+  checks (`expect.soft`): one run compares every section and prints every picture that differs. The
+  data-table images differ locally by about 2% the same way: a known local-only failure.
 - A change to a building block that changes its look updates its images on purpose, in the same commit:
   run the spec with `--update-snapshots`, look at every new image, commit them.
 

@@ -2,7 +2,7 @@
  * Contact messages and game reports in browser tests (P6-AD-06, P6-AD-07). They are sent the way a visitor
  * sends them: through the public routes of the test API, with the bot check's test token (the test API
  * runs `BOT_CHECK_MODE=test`, decision 0029) and an `Idempotency-Key`. Every test comes from the same
- * address, so the hourly limits of both routes are cleared first. The rows are deleted when the test ends,
+ * address, so the hourly limits of both routes are cleared first, and again on a `429`. The rows are deleted when the test ends,
  * as no admin route deletes them.
  */
 import { randomUUID } from 'node:crypto';
@@ -35,18 +35,36 @@ async function resetPublicLimit(bucket: 'contact' | 'game-report'): Promise<void
   }
 }
 
-/** A public `POST` as the website sends it: from the website's origin, which the API's CSRF check wants. */
-async function postPublic(path: string, body: Record<string, unknown>): Promise<void> {
-  const response = await fetch(`${API_TEST_URL}${path}`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'idempotency-key': randomUUID(),
-      origin: requiredEnv('WEB_ORIGIN'),
-    },
-    body: JSON.stringify({ ...body, botCheckToken: TEST_BOT_CHECK_TOKEN }),
-  });
-  expect(response.status, await response.clone().text()).toBe(201);
+/** How many times a public `POST` is tried when another test filled the hourly limit meanwhile. */
+const PUBLIC_POST_ATTEMPTS = 3;
+
+/**
+ * A public `POST` as the website sends it: from the website's origin, which the API's CSRF check wants.
+ * Tests run in parallel from one address, so another test can fill the bucket between the reset and the
+ * send; a `429` clears the bucket again and tries once more, up to {@link PUBLIC_POST_ATTEMPTS} times.
+ */
+async function postPublic(
+  bucket: 'contact' | 'game-report',
+  path: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  let response: Response | undefined;
+  for (let attempt = 1; attempt <= PUBLIC_POST_ATTEMPTS; attempt += 1) {
+    await resetPublicLimit(bucket);
+    response = await fetch(`${API_TEST_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+        origin: requiredEnv('WEB_ORIGIN'),
+      },
+      body: JSON.stringify({ ...body, botCheckToken: TEST_BOT_CHECK_TOKEN }),
+    });
+    if (response.status !== 429) {
+      break;
+    }
+  }
+  expect(response?.status, await response?.clone().text()).toBe(201);
 }
 
 export type TestContactMessage = {
@@ -59,8 +77,7 @@ export type TestContactMessage = {
 
 /** Sends a message with the website's contact form route. */
 export async function sendContactMessage(message: TestContactMessage): Promise<void> {
-  await resetPublicLimit('contact');
-  await postPublic('/v1/contact', { inquiryType: 'GENERAL', ...message });
+  await postPublic('contact', '/v1/contact', { inquiryType: 'GENERAL', ...message });
 }
 
 /** Reports a public game as a player would. */
@@ -68,8 +85,7 @@ export async function sendGameReport(
   slug: string,
   report: { reason: string; message: string; reporterEmail?: string },
 ): Promise<void> {
-  await resetPublicLimit('game-report');
-  await postPublic(`/v1/games/${encodeURIComponent(slug)}/reports`, {
+  await postPublic('game-report', `/v1/games/${encodeURIComponent(slug)}/reports`, {
     ...report,
     viewport: '1280x720',
   });

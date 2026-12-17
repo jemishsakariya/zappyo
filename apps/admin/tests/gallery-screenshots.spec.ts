@@ -61,12 +61,13 @@ for (const theme of THEMES) {
         bar.style.visibility = 'hidden';
       }
     });
+    // Soft checks: one run compares every section, so a change shows all the pictures it moved at once.
     for (const title of SECTIONS) {
       const block = section(page, title);
       await block.scrollIntoViewIfNeeded();
-      await expect(block).toHaveScreenshot(
-        `${title.toLowerCase().replaceAll(' ', '-')}-${theme}.png`,
-      );
+      await expect
+        .soft(block)
+        .toHaveScreenshot(`${title.toLowerCase().replaceAll(' ', '-')}-${theme}.png`);
     }
   });
 
