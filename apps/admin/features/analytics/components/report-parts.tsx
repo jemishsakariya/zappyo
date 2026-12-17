@@ -169,8 +169,10 @@ export function MetricsTable<Row extends AnalyticsMetrics>({
     return <p className="rounded-md bg-surf2 p-4 text-body-sm text-mute">{emptyText}</p>;
   }
   const specs = metricColumns<Row>(columns);
+  // `relative` keeps the cells' screen-reader text (absolutely placed) inside the scrolling box; without
+  // it, that text pushed the whole page sideways on a phone.
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
+    <div className="relative overflow-x-auto rounded-lg border border-line">
       <table className="w-full text-body-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

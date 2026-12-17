@@ -88,7 +88,7 @@ function ReportTables({ report }: { report: AdReport }): JSX.Element {
         {report.rows.length === 0 ? (
           <p className="text-body-sm text-mute">The providers reported nothing for these dates.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-body-sm">
               <caption className="sr-only">
                 Report by {BREAKDOWN_LABELS[report.breakdown].toLowerCase()}

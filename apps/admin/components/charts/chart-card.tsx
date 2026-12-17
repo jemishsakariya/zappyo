@@ -72,7 +72,7 @@ function ChartTable<Row>({
     ? { role: 'region', 'aria-label': `${caption}, as a table`, tabIndex: 0 }
     : {};
   return (
-    <div className={isVisible ? 'max-h-96 overflow-auto' : 'sr-only'} {...scrollRegion}>
+    <div className={isVisible ? 'relative max-h-96 overflow-auto' : 'sr-only'} {...scrollRegion}>
       <table className="w-full text-body-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

@@ -106,6 +106,7 @@ export function PageRevisionsScreen({ pageId }: { pageId: string }): JSX.Element
         subject="this page"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }

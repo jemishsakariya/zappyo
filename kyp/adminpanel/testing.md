@@ -216,8 +216,18 @@ reads, P2-AD-24; `/homepage`, `/collections`, `/collections/new`, a seeded colle
 `/system/settings/players`, with the section, section-type, collection, featured-games and two settings
 reads, P3-AD-09; the Phase 4 content and SEO screens with a CMS page and a blog post seeded for the file,
 the game SEO tab, and the API reads of pages, posts, blog taxonomy, menus, SEO settings, sitemap status,
-reports, redirects and a game's SEO fields for the Content Manager and SEO Manager, P4-AD-17); Phase 8
-grows it to every route.
+reports, redirects and a game's SEO fields for the Content Manager and SEO Manager, P4-AD-17).
+
+**Every route (P8-AD-01, 2026-12-17).** The table now lives in `apps/admin/tests/support/panel-routes.ts`,
+shared with the security and outage tests: `PANEL_ROUTES` (every screen and who may open it), `API_READS`
+and `API_WRITES` (at least one state-changing call per permission that changes something, sent with an id
+that finds nothing or a body the API refuses, so nothing is ever changed). The spec checks, per role:
+the sidebar, every route, the gated controls of the games list, a game's Publication and Builds tabs, a
+submission and the advertising screens, every read and every write (an allowed write gets past the guard
+to a `4xx` that is not `401` or `403`; a forbidden one gets `403`). A **custom role with only
+`tags.manage`** is made through the API before the file and deleted after it. Two checks keep the table
+whole: one fails when a `page.tsx` folder of `apps/admin/app` has no row (or a row has no folder), the other
+when a permission that changes something (every key but `*.view`) has no state-changing call.
 
 For each role and each route in [screens.md](./screens.md):
 
@@ -241,11 +251,13 @@ Extra cases:
 | Check | How | When |
 |---|---|---|
 | Accessibility | Automated axe scan inside Playwright on every screen in both themes, plus a manual keyboard pass (`apps/admin/tests/accessibility.spec.ts`; the Phase 4 screens since P4-AD-17) | Each phase for its new screens; full pass in Phase 8 |
-| Responsive | Playwright runs the main flows at desktop, tablet and phone widths | Phase 8, and for each new building block |
+| Responsive | Playwright runs the main flows at desktop, tablet and phone widths: the projects **Tablet Chromium**, **Phone Chromium**, **Tablet WebKit** and **Phone WebKit** (section 8) | By hand from P8-AD-04; nightly from P8-PL-11. Not in the pull-request jobs |
 | Browsers | Chromium on every run; Firefox and WebKit on the main branch and before release | From Phase 1 |
-| Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on panel pages | Phase 1, re-checked in Phase 8 |
-| Untrusted rendering | A test submits text containing a script tag and asserts it shows as text in the review screen | Phase 6 |
-| Visual consistency | Screenshot comparison of the building blocks (table, form, dialogs, badges) in both themes | From Phase 1 |
+| Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on every panel route, and that the only `'unsafe-…'` source is `style-src-attr 'unsafe-inline'` (`security-headers.spec.ts`) | Phase 1; every route since P8-AD-05 |
+| Untrusted rendering | Text containing a script tag, an `<img onerror>` and markup shows as text on the review, contact and report screens (`submissions.spec.ts`, `inboxes.spec.ts`, `security-review.spec.ts`) | Phase 6; P8-AD-05 |
+| Visual consistency | Screenshot comparison of the gallery's building blocks (empty states, error state, badges, table, form, drag and drop, skeletons, an open confirm dialog) in both themes (`gallery-screenshots.spec.ts`, section 8) | From P8-AD-08 |
+| API outage | With every API call answering `503`, each route shows its heading and the error state with the request id (`api-outage.spec.ts`) | From P8-AD-08 |
+| JavaScript size | A budget per route, and TipTap and Recharts only where used (`bundle-budget.spec.ts`, section 8) | From P8-AD-07 |
 
 ## 6. Test data
 
@@ -268,3 +280,94 @@ Extra cases:
 5. A bug fix starts with a test that fails because of the bug.
 6. End-to-end tests use roles and labels to find elements (`getByRole('button', { name: 'Publish' })`), the
    same way a user would. This also keeps accessibility honest.
+
+## 8. Phase 8 checks
+
+The hardening checks of [Phase 8](./plans/phase-8-production-hardening.md), in `apps/admin/tests/`. All but the
+tablet and phone projects run in the pull-request job (Desktop Chromium).
+
+| Spec | What it proves | Step |
+|---|---|---|
+| `role-matrix.spec.ts` | Section 4: every route, read and write for every role and a custom role | P8-AD-01 |
+| `session-hardening.spec.ts` | The idle limit (two hours) and the lifetime (twelve hours), by moving the session's own times back in PostgreSQL; the idle warning and Sign in again, with Playwright's clock; a wrong current password changes nothing; five wrong passwords lock the account with the same message; the rate-limit message | P8-AD-02 |
+| `security-review.spec.ts` | Cookie attributes; CSRF without the token or from another origin; no third-party request on any route; outside text shown as text; a saved secret never in an answer, the audit log or its drawer; a signed upload URL lives at most 15 minutes and writes only its own key; browser storage holds only the theme and sidebar; no source maps | P8-AD-05 |
+| `security-headers.spec.ts` | The headers and the policy on every route, with no violation | P8-AD-05 |
+| `responsive.spec.ts` | No screen scrolls sideways; with the main flows it runs at tablet and phone widths | P8-AD-04 |
+| `api-outage.spec.ts` | Every route says something useful while the API is down, and a proxy's HTML error still shows the request id | P8-AD-08 |
+| `gallery-screenshots.spec.ts` | The building blocks look as approved, in both themes | P8-AD-08 |
+| `bundle-budget.spec.ts` | The JavaScript budgets below; TipTap and Recharts load only where used | P8-AD-07 |
+
+Two behaviours are checked another way, because the browser tests share one address and one clock:
+
+- **The rate limit.** Every browser test signs in from the same address, so filling the real per-address
+  counter would refuse the sign-ins of the tests running beside it. The API's refusal is proven where it is
+  made (`rate-limiter.integration.test.ts`: `429`, `Retry-After` and `RATE_LIMITED` once the `admin-login`
+  bucket is used up); the browser test gives the screen that exact answer.
+- **An expired upload URL.** Waiting fifteen minutes in a browser test is not reasonable, so the storage
+  package's integration test signs a part URL that lives one second and shows storage refuses it after two
+  (`packages/storage/src/storage.integration.test.ts`).
+
+### Tablet and phone projects (P8-AD-04)
+
+`apps/admin/playwright.config.ts` has four projects that run the main flows only: sign-in with two-factor,
+the dashboard, a game's status changes (hiding it among them), a submission review and
+`responsive.spec.ts`; the tablet also runs the games list tests, which are written for the table (on a
+phone the table turns into cards, [ui-ux.md](./ui-ux.md) section 14).
+
+| Project | Device | Width |
+|---|---|---|
+| Tablet Chromium | Galaxy Tab S4 at the iPad Mini's size (its own 712px is below the panel's 768px tablet breakpoint) | 768 × 1024 |
+| Phone Chromium | Pixel 7 | 412 × 839 |
+| Tablet WebKit | iPad Mini | 768 × 1024 |
+| Phone WebKit | iPhone 15 | 393 × 659 |
+
+Run them with `pnpm --filter @zappyo/admin exec playwright test --project "Tablet Chromium" --project "Phone
+Chromium" --project "Tablet WebKit" --project "Phone WebKit"`. They are not in the pull-request jobs; the
+nightly run is P8-PL-11. A check on one real phone and one real tablet stays a manual item (P8-AD-04).
+
+### JavaScript budgets (P8-AD-07)
+
+Measured as for the website ([../frontend/performance.md](../frontend/performance.md) section 11): the
+gzipped size of every `<script src>` in the page the server sends, production build, signed in as a Super
+Admin. Measured on 2026-12-17; each budget is about 5% above it, so a real increase fails and has to be
+looked at. Change a budget only with the reason in the change log of the plan that changes it.
+
+| Screens | Measured | Budget |
+|---|---|---|
+| Sign-in, two-factor, forgot and reset password | 372 KiB | 390 KiB |
+| Submissions and a submission | 560 KiB | 590 KiB |
+| Games, the Bin, a new game and every tab of the game editor | 545 KiB | 575 KiB |
+| Blog | 492 KiB | 520 KiB |
+| Categories | 490 KiB | 515 KiB |
+| Pages | 485 KiB | 510 KiB |
+| Collections | 482 KiB | 505 KiB |
+| Every other screen (dashboard 449, Jobs 473, Homepage 470, Analytics 461) | 443 to 473 KiB | 500 KiB |
+
+- **TipTap (ProseMirror, 145 KiB) and Recharts (121 KiB) are separate chunks** loaded through `next/dynamic`.
+  The test walks every screen and reads which scripts the page fetched: ProseMirror only on screens with a
+  rich-text editor (seen on a game's Basic and Content tabs), Recharts only on the analytics screens (seen on
+  the Categories, Devices and Traffic sources reports with the demo data).
+- The shared part is large: every panel screen loads about 445 KiB before its own code (the website loads
+  279). The framework is about 155 KiB of it; the rest is our shell, Radix, the data table, Zod and the
+  schemas. The budgets hold it where it is; making it smaller is not part of P8-AD-07.
+- **Large catalogue.** The plan's check that lists stay responsive with thousands of games waits for the
+  large seed script (P8-BE-06); until then it runs on the 40-game demo catalogue.
+
+### Screenshot comparison (P8-AD-08)
+
+`gallery-screenshots.spec.ts` compares each gallery section, and an open confirm dialog, with its approved
+image in `apps/admin/tests/__screenshots__/Desktop-Chromium/gallery-screenshots.spec.ts/` (dark and light).
+It runs in Desktop Chromium only, in a 1440 × 1800 window, UTC and `en-GB`, with the shell's top bar hidden
+while the pictures are taken. A difference above 1% of the pixels fails.
+
+- **The first images were drawn here** (2026-12-17) with `--update-snapshots missing`, by the development
+  container's Chromium (`PLAYWRIGHT_CHROMIUM_PATH`). It is the same major version as Playwright's own, but a
+  different build can smooth text a little differently, as the website found
+  ([../frontend/testing.md](../frontend/testing.md), screenshots).
+- **How CI gets them.** If CI's Chromium draws them differently, the test fails there and the step "Print the
+  drawn screenshots" writes each drawn image into the job log as base64 between `=== SCREENSHOT <path>` and
+  `=== END SCREENSHOT`. Take the image from the log, look at it, and commit it in place of the approved one
+  (the same procedure as the website). Accept new images from a CI run, not from another local browser.
+- A change to a building block that changes its look updates its images on purpose, in the same commit:
+  run the spec with `--update-snapshots`, look at every new image, commit them.
+

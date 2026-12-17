@@ -59,6 +59,7 @@ export function EditCategoryScreen({ categoryId }: { categoryId: string }): JSX.
         subject="this category"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }

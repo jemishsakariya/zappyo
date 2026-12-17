@@ -169,10 +169,13 @@ And always behind them: **the API** returns `401` or `403` for every call, whate
      fetched again and the failed change can be saved again by the user.
 - If the user reloads instead, they go to `/login?next=<path>` and return to the same page afterwards.
 - **Sign out** ends the session on the server, clears the query cache and goes to `/login`.
-- Sensitive actions may ask for the password or a fresh two-factor code again even inside a valid session
-  (changing own password, turning own two-factor off, resetting another admin's two-factor, emergency
-  switches). The API tells the UI
-  when this is needed; the UI shows a small re-authentication dialog.
+- Three actions ask for the admin's own password again, even inside a valid session: changing their own
+  password (the **Current password** field), turning their own two-factor off and replacing their recovery
+  codes (a password field in the confirm dialog). A wrong password changes nothing and counts toward the
+  lockout. Other sensitive actions ask for a reason or a typed word instead, not the password: resetting
+  another admin's two-factor (`admin-users.manage`), the game's **Disable** and **Turn all ads off** (P8-AD-01
+  checked this list against the API, 2026-12-17; tested in `session-hardening.spec.ts`,
+  `account-two-factor.spec.ts`).
 
 ## 8. Two-factor flows
 

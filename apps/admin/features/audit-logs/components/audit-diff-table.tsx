@@ -30,7 +30,7 @@ export function AuditDiffTable({
     return <p className="text-body-sm text-mute">This entry has no before or after values.</p>;
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full border-collapse text-body-sm">
         <caption className="sr-only">Before and after</caption>
         <thead>

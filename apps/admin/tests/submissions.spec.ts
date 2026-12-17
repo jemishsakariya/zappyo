@@ -146,7 +146,8 @@ test('a reviewer reads a submission, previews it, approves it and turns it into 
   await search.fill(tag);
   await expect(page).toHaveURL(new RegExp(`\\?q=${tag}`));
   const link = page.getByRole('link', { name: submission.gameTitle, exact: true });
-  const row = page.getByRole('row').filter({ has: link });
+  // A table row, or on a phone the card the table turns into.
+  const row = page.getByRole('row').or(page.getByRole('listitem')).filter({ has: link });
   await expect(row).toContainText('Needs review');
   await expect(row).toContainText('Clean');
   await expect(row).toContainText(submission.email);
@@ -432,7 +433,7 @@ test('an unsafe archive is rejected by the scan and cannot be previewed; a game 
   await status.selectOption('REJECTED');
   await expect(page).toHaveURL(/status=REJECTED/);
   const link = page.getByRole('link', { name: submission.gameTitle, exact: true });
-  const row = page.getByRole('row').filter({ has: link });
+  const row = page.getByRole('row').or(page.getByRole('listitem')).filter({ has: link });
   await expect(row).toContainText('Rejected');
   await expect(row).toContainText('Unsafe');
 

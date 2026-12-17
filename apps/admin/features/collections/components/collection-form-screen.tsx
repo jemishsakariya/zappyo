@@ -151,6 +151,7 @@ export function EditCollectionScreen({ collectionId }: { collectionId: string })
         subject="this collection"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }

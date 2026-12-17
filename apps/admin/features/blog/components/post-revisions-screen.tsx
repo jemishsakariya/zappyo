@@ -103,6 +103,7 @@ export function BlogPostRevisionsScreen({ postId }: { postId: string }): JSX.Ele
         subject="this post"
         error={query.error}
         onRetry={() => void query.refetch()}
+        titleLevel={1}
       />
     );
   }
