@@ -336,7 +336,10 @@ try {
     'age-keygen',
     backupCheckImageTag('backup'),
   ]);
-  writeFileSync(identityFile, `${keyPair}\n`, { mode: 0o600 });
+  // Readable by all, inside the check's own folder (mode 0700, mkdtemp): the backup container runs with no
+  // capabilities, so its root cannot read a 0600 file owned by another user (CI's runner is uid 1001).
+  // A throwaway test key; on a server the owner's key file is root's and mounted for root.
+  writeFileSync(identityFile, `${keyPair}\n`, { mode: 0o644 });
   const offsiteKey = await startOffsiteStore();
   writeFileSync(
     envFile,

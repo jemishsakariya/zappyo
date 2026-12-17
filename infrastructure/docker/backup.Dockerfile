@@ -7,30 +7,32 @@
 # (infrastructure/backup/bin/zappyo-backup). Configuration comes only from environment variables at run time.
 #
 # It starts from the same PostgreSQL image as the database, so `pg_dump` and `pg_restore` are exactly the
-# server's version and, on the server, the base layers are already there. age and rclone are the official
-# release builds, downloaded by BuildKit and checked against the SHA-256 written here: a changed file fails
-# the build. To move to a new release, change the version and both checksums (from the release's own
-# SHA256SUMS for rclone; age publishes none, so hash the downloaded archive).
+# server's version and, on the server, the base layers are already there. age and rclone are built here from
+# their released source with a current Go: the official release binaries of age v1.4.0 and rclone v1.76.1
+# were built with Go 1.27.0 and an older golang.org/x/net, which the image scan (Trivy) reports as HIGH
+# (crypto/x509, net/http, x/net). The module downloads are checked by Go against its checksum database, and
+# GOTOOLCHAIN=local keeps the Go of the image. To move to a new release, change the versions below; rclone's
+# x/net is raised to the version named here until rclone's own release carries it.
 
 ARG POSTGRES_IMAGE=postgres:18-alpine
-ARG TARGETARCH
+ARG GO_IMAGE=golang:1.27.5-alpine
 
-FROM ${POSTGRES_IMAGE} AS downloads-amd64
-ADD --checksum=sha256:76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31 \
-    https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-amd64.zip /downloads/rclone.zip
-ADD --checksum=sha256:63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd \
-    https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz /downloads/age.tar.gz
-
-FROM ${POSTGRES_IMAGE} AS downloads-arm64
-ADD --checksum=sha256:3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698 \
-    https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-arm64.zip /downloads/rclone.zip
-ADD --checksum=sha256:2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436 \
-    https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-arm64.tar.gz /downloads/age.tar.gz
-
-FROM downloads-${TARGETARCH} AS tools
-RUN mkdir /tools \
- && unzip -j -q /downloads/rclone.zip '*/rclone' -d /tools \
- && tar -xzf /downloads/age.tar.gz -C /tools --no-same-owner --strip-components=1 age/age age/age-keygen
+FROM ${GO_IMAGE} AS tools
+ARG AGE_VERSION=v1.4.0
+ARG RCLONE_VERSION=v1.76.1
+ARG X_NET_VERSION=v0.65.0
+ENV CGO_ENABLED=0 \
+    GOFLAGS=-trimpath \
+    GOTOOLCHAIN=local
+RUN GOBIN=/tools go install -ldflags=-s \
+      "filippo.io/age/cmd/age@${AGE_VERSION}" "filippo.io/age/cmd/age-keygen@${AGE_VERSION}"
+RUN go mod download "github.com/rclone/rclone@${RCLONE_VERSION}" \
+ && cp -R "$(go env GOMODCACHE)/github.com/rclone/rclone@${RCLONE_VERSION}" /src \
+ && chmod -R u+w /src \
+ && cd /src \
+ && go get "golang.org/x/net@${X_NET_VERSION}" \
+ && go build -ldflags "-s -X github.com/rclone/rclone/fs.Version=${RCLONE_VERSION}" -o /tools/rclone . \
+ && rm -rf /src "$(go env GOMODCACHE)" "$(go env GOCACHE)"
 
 FROM ${POSTGRES_IMAGE} AS runtime
 # Only the client tools are used: the server's entrypoint and gosu (which only the entrypoint needs) go, so

@@ -22,8 +22,11 @@ loses object metadata breaks games. The owner has not chosen the off-server stor
 
 1. **One image, `infrastructure/docker/backup.Dockerfile`.** It starts from the database's own image
    (`postgres:18-alpine`), so `pg_dump` and `pg_restore` are exactly the server's version, and adds the
-   official release builds of rclone 1.76.1 and age 1.4.0, downloaded at build time and checked against
-   SHA-256 sums written in the Dockerfile. It runs as the image's `postgres` user (uid 70), read-only, with
+   rclone 1.76.1 and age 1.4.0, built in the Dockerfile from their released source with Go 1.27.5 (modules
+   checked against Go's checksum database), with rclone's `golang.org/x/net` raised to v0.65.0. The
+   official release binaries were the first choice, but they were built with Go 1.27.0 and an older x/net,
+   and the image scan failed on them (HIGH findings in crypto/x509, net/http and x/net, CI run
+   50043766484); building from source fixes that without waiting for new releases. It runs as the image's `postgres` user (uid 70), read-only, with
    no capabilities, like every container (decision 0031). It is the sixth image of a release.
 2. **Commands** (`infrastructure/backup/bin/zappyo-backup`): `backup` (the daily run), `database` (a dump
    only, before a deploy), `list`, `restore-database [<dump>|latest]` and `restore-storage`. All settings
