@@ -65,8 +65,9 @@ Counters live in Redis. Values are defaults and are settings. A blocked request 
 `Retry-After`.
 
 How it works (`apps/api/src/common/rate-limit/`): fixed-window counters (`INCR`, expiry set on the first
-request of a window). The subject (`ip:…`, `email:…`) is hashed with SHA-256 before it goes into the key, so
-Redis never holds raw IP addresses or emails. Every `/v1/admin/` route counts against `global-admin` and every
+request of a window). The subject (`ip:…`, `email:…`) is hashed with a keyed hash (HMAC-SHA256 with a key
+derived from `HASH_KEY`, P8-BE-04) before it goes into the key, so Redis never holds raw IP addresses or emails,
+and a plain hash of every IPv4 address cannot reverse them. Every `/v1/admin/` route counts against `global-admin` and every
 other `/v1/` route against `global-public`; a route adds its own bucket with `config: { rateLimit: '<bucket>' }`.
 When Redis cannot be reached, `admin-login`, `player-login`, `register`, `password-reset`, `contact`,
 `game-report`, `submission-create` and `email-resend` refuse the request (`503 SERVICE_UNAVAILABLE`); the
@@ -91,7 +92,7 @@ website server's own requests (its page renders), which carry the right `X-Websi
 | `game-report` | `POST /v1/games/{slug}/reports` | 10 / hour | IP |
 | `submission-create` | `POST /v1/submissions` | 3 / day | IP. Beside it, one email may send `submissions.maxPerEmailPerDay` submissions in 24 hours, counted in Postgres (`429 SUBMISSION_LIMIT_REACHED`, P6-BE-03) |
 | `submission-upload` | Every `/v1/submissions/{submissionId}/…` upload route, file removal and `uploads-finished` (P6-BE-05) | 30 / hour | IP; the upload token is checked on every call |
-| `upload-sign` | Admin upload part signing | 2,000 / hour | Session |
+| `upload-sign` | `POST /v1/admin/upload-sessions/{uploadSessionId}/parts`, the admin's part and file signing (applied since P8-BE-01) | 2,000 / hour | IP |
 | `email-resend` | `POST /v1/auth/verify-email/resend`; `POST /v1/submissions/resend-verification` (P6-BE-04) | 3 / hour | IP |
 | `submission-status` | `POST /v1/submissions/status`, `…/status/upload-token` (P6-BE-07) and `POST /v1/submissions/verify-email` (P6-BE-04) | 60 / hour | IP; lets the request through when Redis is down (the token is 256 random bits) |
 
@@ -139,7 +140,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] `__Host-` cookies: HTTP-only, Secure, SameSite=Lax, no Domain.
 - [x] No cookie is ever set with a `Domain` attribute; only our own cookie names are read.
 - [x] The anonymous voter cookie `__Host-zappyo_voter` (HTTP-only, Secure, SameSite=Lax) is set only when a
-  visitor votes, and only its keyed hash (HMAC with a key derived from `ENCRYPTION_KEY`) is stored
+  visitor votes, and only its keyed hash (HMAC with a key derived from `HASH_KEY`) is stored
   ([BE-0022](./decisions/BE-0022-ratings-and-the-anonymous-voter.md)).
 - [x] A request from a game-host `Origin` is refused even with a valid session cookie.
 - [x] Token rotated after two-factor and after a password change.
@@ -171,7 +172,7 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 
 | Secret | Where it lives |
 |---|---|
-| Database, Redis, storage and SMTP credentials; session, token and revalidate secrets; `ENCRYPTION_KEY`; bot-check secret | Environment variables, injected at deploy. Never in Git, never in the database, never in logs. |
+| Database, Redis, storage and SMTP credentials; session, token and revalidate secrets; `ENCRYPTION_KEY`; `HASH_KEY`; bot-check secret | Environment variables, injected at deploy. Never in Git, never in the database, never in logs. |
 | Ad provider credentials and API tokens (P5-BE-02): only the names in `AD_PROVIDER_SECRET_FIELDS` (`packages/validation/src/ads/ad-providers.schemas.ts`), today `adsense_display.reportingRefreshToken`. Publisher ids, AdSense slot and channel ids, H5 Games Ads channel ids and `ads.txt` lines are public by design (the browser sees them) | `ad_providers.secret_config_encrypted` (one encrypted JSON object per provider) |
 | Secret settings (for example SMTP password, if managed in the admin panel) | `site_settings.secret_value_encrypted` |
 | TOTP secrets | `admin_users.totp_secret_encrypted` |
@@ -182,7 +183,19 @@ Encryption rules:
 - The key (`ENCRYPTION_KEY`) is 32 random bytes from the environment, as 64 hex characters
   (`openssl rand -hex 32`). The `version` prefix allows key rotation: raise `ENCRYPTION_KEY_VERSION` with the
   new key, list the old one in `ENCRYPTION_KEYS_PREVIOUS` (`<version>:<hex>`), new writes use the new key,
-  old values are re-encrypted by a script (`usesOldKey()` finds them), then the old key is removed.
+  old values are re-encrypted by `pnpm --filter @zappyo/api reencrypt-secrets` (`node dist/reencrypt-secrets.js`
+  in the image; `apps/api/src/secret-rotation/`), then the old key is removed. The script reads and decrypts
+  every value of every encrypted column (`ENCRYPTED_COLUMNS`) before it writes anything, stops with nothing
+  changed when one cannot be read, writes each value with a compare-and-set (a value changed meanwhile is left
+  for the next run) and leaves `updated_at` alone; a second run changes nothing. The steps are the runbook
+  "Rotate a secret" ([kyp/runbooks.md](../runbooks.md)). Drilled locally on 2026-12-17 (P8-BE-04).
+- **`HASH_KEY`** (P8-BE-04, [decision 0031](../decisions/0031-phase-8-production-rules.md)): 32 random bytes as
+  64 hex, separate from `ENCRYPTION_KEY`, for the keyed hashes that must stay comparable over time: client IP
+  addresses, the anonymous voter, and rate-limit subjects. `createKeyedHasher(HASH_KEY, label)` derives one
+  key per use (`HMAC(HASH_KEY, label)`). It is never rotated: a new value only resets rate-limit counts,
+  makes old IP hashes stop matching new ones and lets anonymous visitors vote again. Production refuses to
+  start when it equals the current or a previous `ENCRYPTION_KEY`. Preview tokens stay derived from
+  `ENCRYPTION_KEY`, so a rotation ends open previews (accepted).
 - One `encryptSecret()` / `decryptSecret()` pair in `common/crypto/`. Nothing else implements crypto: the
   API's lint config refuses `node:crypto` and `argon2` imports anywhere else in `src/`.
 - Secret values are **write-only** in the API: responses return `{ isSet: true }` or a masked hint, never the
@@ -292,9 +305,9 @@ a delete stays possible for retention). Admins read the log with `audit-logs.vie
   `privateKey`, or ending in `hash`) with `"[removed]"`. Personal data stays out of `summary` and `details`
   by the caller's choice.
 - **IP addresses** are stored only as a keyed hash (`createIpHasher`, HMAC-SHA256 with a key derived from
-  `ENCRYPTION_KEY`), in the audit log and in `admin_sessions`. A plain SHA-256 of an IPv4 address can be
-  reversed by trying every address; the keyed hash cannot without the key. A key change only means old and
-  new hashes of the same address no longer match.
+  `HASH_KEY`), in the audit log, `admin_sessions` and the contact and report rows. A plain SHA-256 of an
+  IPv4 address can be reversed by trying every address; the keyed hash cannot without the key. A key change
+  only means old and new hashes of the same address no longer match.
 
 ## 9. Safe error output
 
@@ -360,3 +373,78 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 - [ ] Check logs for secrets and personal data.
 - [ ] Rotate `ENCRYPTION_KEY` and session secrets once as a drill.
 - [ ] Record findings and fixes in the Phase 8 plan.
+
+## 14. What the logs may hold
+
+Logs are JSON lines from Pino (`apps/api/src/common/logger/`, `apps/worker/src/common/logger/`).
+
+- Values under the keys `authorization`, `cookie`, `set-cookie`, `password`, `token`, `secret` and `totpCode`
+  are replaced with `[REDACTED]` at any depth up to four levels (`REDACTED_KEYS`).
+- The request log keeps the method, the path **without** its query string and the host
+  (`common/logger/request-log.ts`, P8-BE-04). Fastify's own version logged the client's IP address and port
+  and the whole URL, so a query string such as a preview link's `?token=` would have reached the log; the
+  request id on every line is enough to follow one request.
+- Email addresses: no code logs one (section 1, "Email"; the worker's log transport writes subject and text
+  only). They are not redacted by key, because an address can sit under any key; the log scan below finds one
+  that slips in. Nothing else personal is logged: ids, not names.
+- **The log scan** (P8-BE-04): `pnpm logs:scan <file>…` (`scripts/log-scan.ts`, rules in
+  `scripts/src/log-scan/`) reads log files and reports, masked, any password, token, cookie, authorization
+  header, signed storage URL, private key, JWT, secret in a query string, value of the environment's own
+  secrets (the secret variables and the passwords inside `*_URL` values), email address (the `EMAIL_FROM`
+  address aside) and client IP address (public addresses anywhere; `remoteAddress`-style fields whatever
+  their value). It exits `1` on a finding. Run it over the API and worker logs after a release on staging.
+  Run on 2026-12-17 over a local run of scenarios 01, 04, 05, 08, 16, 17, 21 and 22: the first capture had
+  Fastify's request log with the client address (fixed above); after the fix, no findings.
+
+## 15. Request limits and timeouts
+
+Every limit is set on purpose (P8-BE-07), not left to a library default.
+
+**Request bodies** (`apps/api/src/common/http/request-limits.ts`): `413 PAYLOAD_TOO_LARGE` above the limit.
+
+| Routes | Limit | Why |
+|---|---|---|
+| Public `/v1/…` and `/internal/…` | 1 MiB (`bodyLimit` in `Fastify()`) | The largest form or list is far below it |
+| `POST /v1/analytics/events` | 64 KiB (its own) | A batch of at most 20 small events |
+| `/v1/admin/…` | 4 MiB | A blog post: 200,000 characters of HTML plus 400,000 of editor JSON, up to 3 bytes a character |
+| `POST /v1/admin/upload-sessions` | 16 MiB | A folder manifest: 20,000 files with paths up to 800 bytes; a larger folder goes up as a ZIP |
+
+Files never pass through the API: they go straight to storage with signed URLs.
+
+**Server timeouts** (`SERVER_TIMEOUTS`): the whole request must arrive within 30 seconds (`requestTimeout`),
+an idle connection is closed after 2 minutes (`connectionTimeout`), and an idle keep-alive connection is kept
+72 seconds (`keepAliveTimeout`), longer than the usual 60-second upstream keep-alive of a proxy, so a proxy
+that reuses connections never sends on one the API is closing (our nginx opens one per request today). Handlers
+have no timeout of their own; everything they wait on has one:
+
+| What | Timeout | Where |
+|---|---|---|
+| PostgreSQL statement | 30 s (`statement_timeout`); a cancelled statement, a full pool or a database that cannot be reached is a clean `503 SERVICE_UNAVAILABLE` with `Retry-After: 5` (`isDatabaseUnavailableError`, `@zappyo/database`) | `packages/database/src/client.ts` |
+| A free pooled connection | 5 s | same |
+| API Redis connect / command | 2 s / 2 s | `apps/api/src/common/cache/redis.ts` |
+| Adding a job (API) | 3 s | `common/queues/job-producer.ts` |
+| Reading the queues for the system views | 5 s | `common/queues/queue-inspector.ts` |
+| Storage (S3) connect / request | 5 s / 60 s | `packages/storage` |
+| Bot check (Turnstile) | 3 s | `common/bot-check/` |
+| External game URL check | 10 s for the whole request, redirects included | `common/http/safe-fetch.ts` |
+| Readiness checks | 2 s each | `modules/health/` |
+| Worker → API internal call | 60 s | `apps/worker/src/common/internal-api.ts` |
+| Worker → website cache refresh | 15 s | `apps/worker/src/common/website.ts` |
+| Worker SMTP connect / greeting / any answer | 10 s / 10 s / 60 s (Nodemailer waits up to 10 minutes by default) | `apps/worker/src/email/transport.ts` |
+| Worker Redis (analytics buffer, health) connect / command | 5 s / 5 s; BullMQ's own connections wait on blocking commands by design and keep the defaults | `apps/worker/src/common/services.ts` |
+| ClamAV scan | 10 minutes per build | `security-scanning/clamav-client.ts` |
+| Every job | its own `timeoutMs` (kyp/backend/jobs-and-worker.md section 4) | `define-job.ts` |
+
+**Database connections.** Each API process has a pool of `DATABASE_POOL_MAX` (default 10) connections, each
+worker process the same, and a script (`reencrypt-secrets`, `run-job`) one or a few. At launch: 1 API + 1
+worker = 20, plus a migration or a script = about 25, against PostgreSQL's default `max_connections` of 100
+(3 reserved for superusers). A second API replica or worker adds 10 each; stay under 80 in total, raising
+`max_connections` (and the server's memory) before adding more. Queue concurrency per worker: `game-processing`
+2, `media-processing` 4, `email` 5, `analytics` 1, `maintenance` 2 (`WORKER_CONCURRENCY_*`), 14 jobs at most,
+which share the worker's 10 connections; a job waits up to 5 s for one.
+
+Tests: `request-limits.test.ts` (each group's limit, the server timeouts), the admin and upload-manifest limits
+in `uploads.routes.integration.test.ts`, `database-unavailable.integration.test.ts` (a statement past its
+timeout and a read waiting on a locked table both answer `503` within the timeout),
+`safe-fetch.integration.test.ts` (a site that never answers is given up at the timeout), the worker's
+`website.test.ts` and `transport.test.ts` (a website and a mail server that never answer).

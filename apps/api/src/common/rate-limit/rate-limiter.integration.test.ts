@@ -4,10 +4,11 @@ import { ErrorBodySchema } from '@zappyo/validation';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 
-import { buildTestApp, TEST_WEB_ORIGIN } from '#test/helpers/build-test-app.js';
+import { buildTestApp, TEST_HASH_KEY, TEST_WEB_ORIGIN } from '#test/helpers/build-test-app.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
 import { useTestRedis } from '#test/helpers/test-redis.js';
 
+import { sha256Hex } from '../crypto/index.js';
 import { RateLimitedError } from '../errors/index.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './buckets.js';
 import { createRateLimiter } from './rate-limiter.js';
@@ -29,6 +30,7 @@ function limiter(): ReturnType<typeof createRateLimiter> {
     keys: redis.keys,
     rules: SMALL_LIMITS,
     logger: pino({ level: 'silent' }),
+    hashKeyHex: TEST_HASH_KEY,
   });
 }
 
@@ -58,6 +60,8 @@ describe('rate limiter with Redis up', () => {
     const keys = await redis.client.keys(`${redis.keys.key('rl', 'admin-login')}:*`);
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.join(' ')).not.toContain('198.51.100');
+    // Keyed with HASH_KEY: not the plain SHA-256 anyone could match by trying every address.
+    expect(keys.join(' ')).not.toContain(sha256Hex('ip:198.51.100.2').slice(0, 32));
   });
 
   it('allows requests again after the window ends', async () => {

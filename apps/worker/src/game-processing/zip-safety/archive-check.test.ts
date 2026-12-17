@@ -82,10 +82,20 @@ describe('checkArchive with the fixtures', () => {
     ['encrypted.zip', /password-protected/],
     ['broken-truncated.zip', /not a ZIP archive we can read/],
     ['not-a-zip.zip', /not a ZIP archive we can read/],
+    ['evil-deep-nesting.zip', /more than 20 folders/],
+    ['evil-huge-file-name.zip', /longer than/],
+    ['polyglot-image-zip.zip', /other data in front of the ZIP archive/],
+    ['polyglot-html-zip.zip', /other data in front of the ZIP archive/],
   ])('refuses %s with its own code and reason', async (name, reason) => {
     const result = await checkArchive(fixturePath(name), LIMITS);
     expect(result).toMatchObject({ ok: false, code: expectedCodeOf(name) });
     expect(result).toHaveProperty('message', expect.stringMatching(reason));
+  });
+
+  it('cuts a 60,000-byte name to 200 characters in its message', async () => {
+    const result = await checkArchive(fixturePath('evil-huge-file-name.zip'), LIMITS);
+
+    expect(result).toHaveProperty('message', expect.stringMatching(/^.{1,400}$/s));
   });
 
   it('leaves evil-lying-sizes.zip to extraction: its directory looks safe', async () => {

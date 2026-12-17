@@ -52,6 +52,12 @@ import { registerErrorHandling } from './common/errors/index.js';
 import { createHtmlSanitizer } from './common/html/sanitize.js';
 import type { ZappyoApp } from './common/http/app-types.js';
 import { createRequestIdGenerator } from './common/http/request-id.js';
+import {
+  DEFAULT_BODY_LIMIT_BYTES,
+  registerBodyLimits,
+  SERVER_TIMEOUTS,
+} from './common/http/request-limits.js';
+import { registerRouteList } from './common/http/route-list.js';
 import { registerResponseHeaders } from './common/http/security-headers.js';
 import { createProxyTrust } from './common/http/trusted-proxies.js';
 import { registerOpenApi } from './common/openapi/openapi.js';
@@ -159,15 +165,27 @@ export async function buildApp({
     logController: new LogController({ requestIdLogLabel: 'requestId' }),
     // The client's address (`request.ip`) comes from X-Forwarded-For only when our own proxy sent it.
     trustProxy: (address) => isTrustedProxy(address),
+    // Set on purpose, not left to Fastify's defaults (P8-BE-07, kyp/backend/security.md section 15).
+    bodyLimit: DEFAULT_BODY_LIMIT_BYTES,
+    ...SERVER_TIMEOUTS,
   }).withTypeProvider<ZodTypeProvider>();
 
+  // First, so they see every route registered after them.
+  registerRouteList(app);
+  registerBodyLimits(app);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
   registerResponseHeaders(app);
   await app.register(fastifyCookie);
   const adminCookie = adminSessionCookie(config.cookies.adminSecure);
-  const rateLimiter = createRateLimiter({ redis, keys: redisKeys, rules: rateLimits, logger });
+  const rateLimiter = createRateLimiter({
+    redis,
+    keys: redisKeys,
+    rules: rateLimits,
+    logger,
+    hashKeyHex: config.hashing.keyHex,
+  });
   registerRateLimits(app, rateLimiter, {
     adminCookieName: adminCookie.name,
     websiteSecret: config.website.secret,
@@ -208,7 +226,7 @@ export async function buildApp({
     fileStorage = ownStorage;
   }
 
-  const hashIp = createIpHasher(config.encryption.current.keyHex);
+  const hashIp = createIpHasher(config.hashing.keyHex);
   const secretBox = secretBoxFromConfig(config.encryption);
   const cache = createCache({ redis, keys: redisKeys, logger });
   const cacheInvalidator = createCacheInvalidator({
@@ -399,7 +417,7 @@ export async function buildApp({
     readRatingMinimum,
     readProgressLimit: async () => (await readPlayerSettings()).progressMaxBytes,
     voterCookie: ratingVoterCookie(config.cookies.webSecure),
-    hashVoter: createVoterHasher(config.encryption.current.keyHex),
+    hashVoter: createVoterHasher(config.hashing.keyHex),
     recordEvent: analytics.recordEvent,
   });
   collectionsModule(app, {

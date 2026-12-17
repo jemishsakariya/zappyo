@@ -32,6 +32,11 @@ How to read the tables:
 - Browsers call these paths with an `/api` prefix (`/api/v1/games`). The proxy strips `/api`.
 - Lists accept `page`, `pageSize`, `sort`, `q` and filters as described in the root file.
 - **Ph** is the phase that introduces the route.
+- A route with its own rate-limit bucket names it in backticks in **Access**, for example
+  "public (rate limited, `search`)"; the global buckets are not named.
+- This list and the routes the API registers are compared both ways by `apps/api/src/route-catalogue.test.ts`
+  (P8-BE-01): a route without a row, a row without a route, a permission or a bucket the row does not name
+  fails the build. Swagger UI's own `/docs` pages are not API routes and are left out.
 
 ---
 
@@ -48,22 +53,22 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/admin/auth/login` | public (rate limited) | Check email and password. Answers `{ next }`: `SIGNED_IN` (a full session; two-factor is off) or `VERIFY_TOTP` (the session waits for the code). | 1 |
-| POST | `/v1/admin/auth/totp/verify` | pending session | Check the 6-digit code or a recovery code. Makes the session full. Answers `{ method: TOTP \| RECOVERY_CODE, recoveryCodesLeft }`. | 1 |
+| POST | `/v1/admin/auth/login` | public (rate limited, `admin-login`) | Check email and password. Answers `{ next }`: `SIGNED_IN` (a full session; two-factor is off) or `VERIFY_TOTP` (the session waits for the code). | 1 |
+| POST | `/v1/admin/auth/totp/verify` | pending session (rate limited, `admin-login`) | Check the 6-digit code or a recovery code. Makes the session full. Answers `{ method: TOTP \| RECOVERY_CODE, recoveryCodesLeft }`. | 1 |
 | GET | `/v1/admin/auth/totp` | full session | Whether two-factor is on for me: `{ isEnabled, enabledAt, recoveryCodesLeft }`. | 1 |
 | POST | `/v1/admin/auth/totp/enrol` | full session | Create a TOTP secret (kept as pending) and return the QR data. Turning on or moving to a new phone. | 1 |
-| POST | `/v1/admin/auth/totp/confirm` | full session | Confirm the pending secret with a first code: two-factor is on and my other sessions end. Returns recovery codes once. | 1 |
-| POST | `/v1/admin/auth/totp/disable` | full session (rate limited) | Turn two-factor off; needs the password again. Deletes the secret and the recovery codes. `204`. | 1 |
-| POST | `/v1/admin/auth/recovery-codes/regenerate` | admin (password re-check) | Replace all recovery codes. | 1 |
+| POST | `/v1/admin/auth/totp/confirm` | full session (rate limited, `admin-login`) | Confirm the pending secret with a first code: two-factor is on and my other sessions end. Returns recovery codes once. | 1 |
+| POST | `/v1/admin/auth/totp/disable` | full session (rate limited, `admin-login`) | Turn two-factor off; needs the password again. Deletes the secret and the recovery codes. `204`. | 1 |
+| POST | `/v1/admin/auth/recovery-codes/regenerate` | admin (password re-check; rate limited, `admin-login`) | Replace all recovery codes. | 1 |
 | GET | `/v1/admin/auth/session` | admin | Current admin, roles, permissions, the CSRF token, `expiresAt` (absolute end) and `idleTimeoutSeconds`. | 1 |
 | POST | `/v1/admin/auth/logout` | admin | End this session. | 1 |
 | GET | `/v1/admin/auth/sessions` | admin | List my active sessions. | 1 |
 | DELETE | `/v1/admin/auth/sessions/{sessionId}` | admin | End one of my sessions. | 1 |
 | POST | `/v1/admin/auth/sessions/end-others` | admin | End every session of mine except this one. `204`. | 1 |
 | PATCH | `/v1/admin/auth/profile` | admin | Change my name (`{ displayName }`, 1 to 100 characters). Every session of mine shows it at once. | 1 |
-| POST | `/v1/admin/auth/password/change` | admin | Change my password. Ends my other sessions. | 1 |
-| POST | `/v1/admin/auth/password/forgot` | public (rate limited) | Email a reset link. Always answers the same way. | 1 |
-| POST | `/v1/admin/auth/password/reset` | public (rate limited) | Set a new password with a reset token. | 1 |
+| POST | `/v1/admin/auth/password/change` | admin (rate limited, `admin-login`) | Change my password. Ends my other sessions. | 1 |
+| POST | `/v1/admin/auth/password/forgot` | public (rate limited, `password-reset`) | Email a reset link. Always answers the same way. | 1 |
+| POST | `/v1/admin/auth/password/reset` | public (rate limited, `admin-login`) | Set a new password with a reset token. | 1 |
 
 - `forgot` (`{ email }`) always answers `200` with the same `{ data: { message } }`. It is limited per IP
   and per email (`password-reset`). Only an active account that has a password gets a link.
@@ -134,7 +139,7 @@ are ordered by id (UUID v7, the order they were written). `404 NOT_FOUND` for an
 | POST | `/v1/admin/upload-sessions` | `builds.upload` or `media.manage` (by purpose; the route asks for a full session and the service checks the permission) | Open an upload session (ZIP, folder or media). Returns ids, part size and part count (both `null` for a folder). A declared size above the `uploads` limit (`maxArchiveBytes`, or `maxMediaBytes` for media) gets `413 UPLOAD_TOO_LARGE`. A folder sends its manifest (`{ relativePath, sizeBytes }` per file): a path that breaks the build path rules, or two paths that are one once letter case is ignored, get `400` with `details.relativePath`; more files than `maxFileCount`, a file over `maxSingleFileBytes` or over 64 MB (one `PUT` each; bigger files go in a ZIP), or a total over `maxExtractedBytes` get `413 UPLOAD_TOO_LARGE`. A media upload is one image stored with its declared type; videos get `422` until video processing is designed. | 2 |
 | GET | `/v1/admin/upload-limits` | `builds.upload` or `media.manage` (the route asks for a full session and the service checks) | The five upload limits from the `uploads` settings group (`maxArchiveBytes`, `maxExtractedBytes`, `maxFileCount`, `maxSingleFileBytes`, `maxMediaBytes`), so an uploader sees them before choosing a file without `settings.manage`. Nothing else of the group. | 2 |
 | GET | `/v1/admin/upload-sessions/{uploadSessionId}` | same as create | Status and already-uploaded parts, for resume; for a folder, `uploadedFiles` lists the manifest paths already stored with their declared size. | 2 |
-| POST | `/v1/admin/upload-sessions/{uploadSessionId}/parts` | same as create | Signed URLs for the requested part numbers or folder files. A folder file's URL is a `PUT` of exactly its declared size with `Content-Type: application/octet-stream`; a path not in the manifest gets `400` with `details.relativePaths`. | 2 |
+| POST | `/v1/admin/upload-sessions/{uploadSessionId}/parts` | same as create (rate limited, `upload-sign`) | Signed URLs for the requested part numbers or folder files. A folder file's URL is a `PUT` of exactly its declared size with `Content-Type: application/octet-stream`; a path not in the manifest gets `400` with `details.relativePaths`. | 2 |
 | POST | `/v1/admin/upload-sessions/{uploadSessionId}/complete` | same as create | Finish the upload: every part must have arrived (`400` with `details.partNumbers` otherwise) and the stored size must equal the declared one (`422 UPLOAD_SIZE_MISMATCH`, which ends the session). Creates the `QUEUED` build and queues processing; the worker checks the checksum. A media upload creates a `PROCESSING` media asset instead, moves the file to the media bucket and queues `process-image` (`mediaAssetId` in the answer). A folder upload is completed with an empty body: every manifest file must be stored (`400` with `details.relativePaths` otherwise) with its declared size (`422 UPLOAD_SIZE_MISMATCH` with `details.relativePaths`; those files are deleted and the session stays open so they can be sent again). `202`. | 2 |
 | DELETE | `/v1/admin/upload-sessions/{uploadSessionId}` | same as create | Cancel and delete uploaded parts. | 2 |
 

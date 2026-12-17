@@ -21,11 +21,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { BOT_CHECK_TEST_TOKEN } from '#src/common/bot-check/index.js';
+import { createIpHasher } from '#src/common/crypto/index.js';
 import { DEFAULT_RATE_LIMITS } from '#src/common/rate-limit/buckets.js';
 import { ServiceUnavailableError } from '#src/common/errors/index.js';
 import { IDEMPOTENCY_REPLAYED_HEADER } from '#src/common/http/idempotency.js';
 import { recipientHash } from '#src/common/email/index.js';
-import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
+import { buildTestApp, TEST_HASH_KEY, type TestApp } from '#test/helpers/build-test-app.js';
 import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.js';
 import { WEB_ORIGIN_HEADER } from '#test/helpers/player-requests.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
@@ -153,6 +154,8 @@ describe('POST /v1/contact', () => {
     });
     expect(row.ipHash).toMatch(/^[0-9a-f]{64}$/);
     expect(row.ipHash).not.toContain('127.0.0.1');
+    // Keyed with HASH_KEY, not ENCRYPTION_KEY, so a key rotation leaves it matching (decision 0031).
+    expect(row.ipHash).toBe(createIpHasher(TEST_HASH_KEY)('127.0.0.1'));
 
     expect(testApp.emails).toHaveLength(1);
     const [email] = testApp.emails;

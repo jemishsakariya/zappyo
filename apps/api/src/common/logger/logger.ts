@@ -6,6 +6,8 @@ import { pino, type DestinationStream, type Logger } from 'pino';
 
 import type { LogLevel } from '../../config/config.js';
 
+import { requestLogValue } from './request-log.js';
+
 /** Keys whose values never reach a log line, wherever they appear. */
 export const REDACTED_KEYS = [
   'authorization',
@@ -50,6 +52,8 @@ export function createLogger({ level, destination }: LoggerOptions): Logger {
       timestamp: pino.stdTimeFunctions.isoTime,
       formatters: { level: (label) => ({ level: label }) },
       redact: { paths: REDACTED_PATHS, censor: REDACTED_VALUE },
+      // Fastify's request log without the client's address or the query string (P8-BE-04).
+      serializers: { req: requestLogValue },
     },
     destination,
   );

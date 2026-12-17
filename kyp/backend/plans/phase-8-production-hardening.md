@@ -45,7 +45,7 @@ questions and team choices for the phase are in
 
 ### Security
 
-- [ ] **P8-BE-01 — Route-by-route review**
+- [x] **P8-BE-01 — Route-by-route review**
   - **Do:** Walk every route in the generated OpenAPI document. For each: schema is strict, permission is
     right, rate-limit bucket chosen, error codes documented, response has no internal fields. Fix gaps.
   - **Where:** all of `apps/api/src/modules/`; a checklist file attached to the pull request.
@@ -64,6 +64,30 @@ questions and team choices for the phase are in
     (`apps/api/src/common/openapi/openapi.ts`) and Swagger UI is off in production. Internal fields are
     checked per module (for example `INTERNAL_FIELDS` in `categories.public-mapper.test.ts`), not for every
     route: the Tests line is corrected to say the generic tests are written here.
+  - **Built (2026-12-17):** the app keeps every route it registers with its schemas and bucket
+    (`app.registeredRoutes`, `apps/api/src/common/http/route-list.ts`). The review is automated, so it is
+    the checklist and runs on every pull request: `apps/api/src/route-catalogue.test.ts` compares the 316
+    registered routes, the OpenAPI document (every route but `/internal/*`, which is hidden) and the 317
+    method-and-path entries of [../api-design.md](../api-design.md) both ways (Swagger UI's own pages left
+    out), checks each admin row names the route's permission, each row names the route's own rate-limit
+    bucket and no other, every bucket is used by a route, and every error code is named in an API document;
+    `apps/api/src/route-contracts.test.ts` checks every request body is strict at every level, every public
+    read declares its response, and no response schema can carry a hash, an encrypted value, a password,
+    a storage key, a raw address or a secret (only two-factor enrolment answers its secret), nor on a public
+    route an admin-only field or a database `id` outside a listed few with reasons. The generic permission
+    test already existed (`test/integration/admin-route-guard.integration.test.ts`, every admin route `401`
+    without a session, `401 TOTP_REQUIRED`, `403` without the permission). Gaps found and fixed: the
+    `upload-sign` bucket was defined but used by no route (now on
+    `POST /v1/admin/upload-sessions/{uploadSessionId}/parts`, counted per IP like every route bucket;
+    [../security.md](../security.md) said per session); eight admin-auth rows did not name their bucket;
+    five error codes (`ROUTE_NOT_FOUND`, `IDEMPOTENCY_KEY_IN_PROGRESS`, `RATE_LIMITED`, `INTERNAL_ERROR`,
+    `BOT_CHECK_UNAVAILABLE`) were in no document ([../../api-design.md](../../api-design.md) section 5).
+    Found and kept on purpose: query strings ignore unknown keys (tracking parameters must not break a
+    page; bodies stay strict), and 44 state-changing routes take no body at all.
+  - **Tests (passed, 2026-12-17):** `pnpm --filter @zappyo/api test` (726 tests, with the 10 of
+    `route-catalogue.test.ts` and the 7 of `route-contracts.test.ts`); `pnpm --filter @zappyo/api
+    test:integration -- test/integration/admin-route-guard.integration.test.ts src/modules/uploads` (with
+    the new "limits part signing with the upload-sign bucket").
 
 - [ ] **P8-BE-02 — Pipeline abuse tests**
   - **Do:** Run every malicious fixture, plus new ones written for this review (deep nesting, huge file
@@ -82,6 +106,22 @@ questions and team choices for the phase are in
     real pipeline, and the worker's tests use them (`process-build.integration.test.ts`, the stage tests in
     `apps/worker/src/game-processing/`). Deep nesting, huge file names and polyglot files do not exist yet.
     **Do** no longer lists mixed-case duplicates as new.
+  - **Built so far (2026-12-17), locally:** four new fixtures in `tests/fixtures/src/catalogue.ts`:
+    `evil-deep-nesting.zip` (a file 400 folders deep), `evil-huge-file-name.zip` (a 60,000-byte name),
+    `polyglot-image-zip.zip` and `polyglot-html-zip.zip` (a valid PNG or a web page with a readable ZIP of
+    the minimal game behind it; `createZip` takes a `prefix`). The two polyglots were read by yauzl and would
+    have been processed, so `checkArchive` now refuses a file that does not start with its first entry
+    (`INVALID_ARCHIVE`, kyp/backend/game-pipeline.md section 6). `process-build.integration.test.ts` runs
+    every hostile ZIP fixture with the worker's temp folder inside a sandbox folder: none ends `READY`,
+    nothing appears outside the job's folder, which is gone afterwards; during `evil-zip-bomb.zip` and
+    `evil-lying-sizes.zip` it samples memory and temp-folder size (measured: 11,268 and 6,224 bytes on disk
+    at most, the archive itself plus at most 1 KB; memory +0 and +768 KiB; asserted: archive + 64 KiB, and
+    under 64 MiB).
+  - **Tests so far (passed, 2026-12-17):** `tests/fixtures` `vitest run` (73, the new self-checks
+    included); worker `zip-safety` and `stages` unit tests (127, the new fixtures' reasons and the
+    200-character message cut); worker integration `src/game-processing` and `src/email` (176, among them
+    every ZIP fixture as the catalogue expects, the 21 hostile containment tests and the two budget tests).
+    Not ticked: **Do** asks for the run on the staging stack (Blocked items).
 
 - [ ] **P8-BE-03 — Access tests from the outside**
   - **Do:** From outside the private network, try to reach: a draft build, a quarantined file, `/internal/*`,
@@ -125,6 +165,34 @@ questions and team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** the IP hashes and the anonymous voters' hashes move to their own key,
     `HASH_KEY`, which is never rotated; preview tokens stay derived from `ENCRYPTION_KEY`, so a rotation ends
     open previews ([decision 0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built so far (2026-12-17), locally:** `HASH_KEY` (config, required, 64 hex; production refuses one equal
+    to a current or previous `ENCRYPTION_KEY`; `.env.example`, so CI's `.env` has it) keys the IP hashes, the
+    voter hashes and now also the rate-limit subjects (`createKeyedHasher`, one derived key per label;
+    the subjects were a plain SHA-256). The re-encryption script `reencrypt-secrets` (`apps/api/src/
+    secret-rotation/`, entry `src/reencrypt-secrets.ts`): every encrypted column, all values decrypted before
+    any write, compare-and-set writes that keep `updated_at`, idempotent. Rotation drill on a copy of the
+    local database: 1,225 TOTP secrets and 567 pending ones moved from key 1 to key 2; a second run and a run
+    with the new key alone changed nothing; the old key alone stopped with nothing changed (the copy was
+    dropped). The runbook "Rotate a secret" in [../../runbooks.md](../../runbooks.md) covers `ENCRYPTION_KEY`,
+    `HASH_KEY`, `API_INTERNAL_SECRET`, `REVALIDATE_SECRET`, `API_WEBSITE_SECRET`, the storage keys and the
+    rest. The log scan `pnpm logs:scan` (`scripts/log-scan.ts`, rules in `scripts/src/log-scan/`); run over
+    the API and worker logs of scenarios 01, 04, 05, 08, 16, 17, 21 and 22 (22 tests, Desktop Chromium), it
+    found Fastify's request log holding the client's address and port and the whole URL: the request log now
+    keeps method, path and host only (`common/logger/request-log.ts`), and the same run then gave no finding.
+    Emails are not redacted by key: no code logs one and the scan finds one
+    ([BE-0039](../decisions/BE-0039-request-log-fields-and-the-log-scan.md)).
+  - **Found:** the shared secrets (`API_INTERNAL_SECRET`, `REVALIDATE_SECRET`, `API_WEBSITE_SECRET`) take one
+    value each, so rotating one refuses calls for the seconds between the restarts of the services that share
+    it (the runbook says what fails meanwhile). Rotation without any window would need a `*_PREVIOUS` value
+    accepted beside the new one on the API and the website: not built.
+  - **Tests so far (passed, 2026-12-17):** integration `secret-rotation/reencrypt-secrets.integration.test.ts`
+    (2: rotation with two-factor sign-in before, during and after; an unreadable value changes nothing), the
+    rate-limit, contact, ratings, settings-secrets, uploads and admin-route-guard integration files with the
+    keyed hashes; unit `keyed-hash.test.ts`, `config.test.ts` (`HASH_KEY` required, refused in production when
+    equal to an encryption key), `request-log.test.ts` (no address, no query string in the real app's log),
+    `scripts/src/log-scan/log-scan.test.ts` (34: each rule on a leaking line, clean lines, the old request
+    log line). Not ticked: the shared secrets and storage keys are rotated by following the runbook on staging,
+    and the full end-to-end run's logs are scanned there (Blocked items).
 
 - [ ] **P8-BE-05 — Dependency and image scanning**
   - **Do:** Make sure CI fails on high and critical findings for packages and Docker images; containers run
@@ -168,7 +236,7 @@ questions and team choices for the phase are in
     partitioned by day ([BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md)). Indexes
     are listed in [../database-design.md](../database-design.md).
 
-- [ ] **P8-BE-07 — Timeouts, pooling and limits**
+- [x] **P8-BE-07 — Timeouts, pooling and limits**
   - **Do:** Set and document: request timeout, body size limits per route group, database pool size and
     statement timeout, Redis timeouts, storage timeouts, outbound HTTP timeouts, queue concurrency, job
     timeouts. Make sure API plus worker connections fit the database's limit.
@@ -185,6 +253,23 @@ questions and team choices for the phase are in
     `requestTimeout`, so Fastify's defaults apply; only the analytics events route sets its own body limit
     (`events.routes.ts`). Check each outbound call's timeout one by one; API plus worker pools must fit
     PostgreSQL's connection limit.
+  - **Built (2026-12-17):** `common/http/request-limits.ts`: body limits per route group (public and internal
+    1 MiB, admin 4 MiB, `POST /v1/admin/upload-sessions` 16 MiB, analytics events its own 64 KiB) and the
+    server timeouts (`requestTimeout` 30 s, `connectionTimeout` 2 min, `keepAliveTimeout` 72 s), set in
+    `Fastify()`. `isDatabaseUnavailableError()` in `@zappyo/database` (statement timeout, full pool, server
+    down) answers `503 SERVICE_UNAVAILABLE` with `Retry-After: 5`. Worker: SMTP timeouts (10 s, 10 s, 60 s),
+    connect and command timeouts on its own Redis connections. Every timeout, the queue concurrency, the
+    job timeouts and the connection budget (10 per process; 1 API + 1 worker = 20 of PostgreSQL's 100) are in
+    [../security.md](../security.md) section 15 and [../../deployment.md](../../deployment.md) section 6
+    ([BE-0038](../decisions/BE-0038-request-limits-timeouts-and-a-busy-database.md)).
+  - **Tests (passed, 2026-12-17):** integration `common/errors/database-unavailable.integration.test.ts` (a
+    `pg_sleep(2)` under a 200 ms statement timeout, and a real route's read waiting on a locked table, both
+    answer a clean `503` with `Retry-After` before the query would end), `safe-fetch.integration.test.ts`
+    (a site that takes the request and never answers is given up at the timeout), the two limit tests in
+    `uploads.routes.integration.test.ts` (a 5 MB folder manifest is accepted; an admin body over 4 MiB is
+    `413`, one of 2 MiB is read); unit `request-limits.test.ts` (10), `error-handler.test.ts`, the
+    database's `errors.test.ts` (16), the worker's `website.test.ts` and `transport.test.ts` (a website and a
+    mail server that never answer).
 
 - [ ] **P8-BE-08 — Backend load test**
   - **Do:** Load-test the public read endpoints, search, `/play`, analytics ingestion and the origin-check
@@ -337,6 +422,8 @@ questions and team choices for the phase are in
 |---|---|---|
 | P8-BE-03, P8-BE-08, P8-BE-10, P8-BE-11 | A staging environment (P8-PL-03 and P8-PL-04), which needs the owner's hosting choice and domains | 2026-12-04 |
 | P8-BE-12 | The monitoring tools chosen and set up in P8-PL-08 | 2026-12-04 |
+| P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
+| P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
 
 ## Change log
 
@@ -345,3 +432,7 @@ questions and team choices for the phase are in
 | 2026-12-04 | Plan created. |
 | 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-BE-01's generic permission and public-field tests are written here (today the checks are per module); P8-BE-02 no longer lists mixed-case duplicates as new (the fixture exists); P8-BE-03 also tries `/api/internal/…` and `/api/health/…`; P8-BE-04 writes the missing re-encryption script and rotates the shared secrets, as there are no separate session or preview secrets (keys derived from `ENCRYPTION_KEY`); P8-BE-05 also trims the Prisma CLI out of the images. No step ticked; the status stays Not started. |
 | 2026-12-17 | P8-PL-01: reviewed at phase start against the code (the P7-PL-04 check lines stand); decision 0031 settles the team choices this plan names. Status In progress. |
+| 2026-12-17 | P8-BE-01 done: the route list, the route-to-document comparison and the generic schema checks; `upload-sign` applied to admin part signing; admin-auth rows name their buckets; five error codes documented. |
+| 2026-12-17 | P8-BE-07 done: body limits per route group and server timeouts in `Fastify()`, a database that cannot answer is a clean `503`, SMTP and worker Redis timeouts, every timeout and the connection budget written down (BE-0038). |
+| 2026-12-17 | P8-BE-04 built locally, not ticked: `HASH_KEY` (IP, voter and rate-limit hashes), the re-encryption script and a local drill, the runbook "Rotate a secret", the log scan and the request log without client address or query string (BE-0039). Waits for staging (Blocked items). |
+| 2026-12-17 | P8-BE-02 built locally, not ticked: deep nesting, huge name and two polyglot fixtures; archives with data in front of the first entry refused; containment and memory and disk budget tests on every hostile fixture. Waits for staging (Blocked items). |

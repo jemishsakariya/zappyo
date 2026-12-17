@@ -5,7 +5,7 @@
 import type { Logger } from 'pino';
 
 import type { RedisClient, RedisKeys } from '../cache/redis.js';
-import { sha256Hex } from '../crypto/index.js';
+import { createKeyedHasher } from '../crypto/index.js';
 import { RateLimitedError, ServiceUnavailableError } from '../errors/index.js';
 import type { RateLimitBucket, RateLimitRules } from './buckets.js';
 
@@ -23,19 +23,21 @@ export interface RateLimiterDependencies {
   keys: RedisKeys;
   rules: RateLimitRules;
   logger: Logger;
+  /** `HASH_KEY`: subjects are hashed with it, so keys hold no IP address or email, not even guessably. */
+  hashKeyHex: string;
 }
 
-/** Subjects are hashed: keys never hold raw IP addresses or emails. */
-function hashSubject(subject: string): string {
-  return sha256Hex(subject).slice(0, 32);
-}
+/** Enough of the hash to keep subjects apart, and short keys. */
+const SUBJECT_HASH_LENGTH = 32;
 
 export function createRateLimiter({
   redis,
   keys,
   rules,
   logger,
+  hashKeyHex,
 }: RateLimiterDependencies): RateLimiter {
+  const hashSubject = createKeyedHasher(hashKeyHex, 'zappyo-rate-limit-subject');
   async function count(
     key: string,
     windowSeconds: number,
@@ -52,7 +54,7 @@ export function createRateLimiter({
   return {
     async consume(bucket, subject) {
       const rule = rules[bucket];
-      const key = keys.key('rl', bucket, hashSubject(subject));
+      const key = keys.key('rl', bucket, hashSubject(subject).slice(0, SUBJECT_HASH_LENGTH));
       let counted: { total: number; ttl: number };
       try {
         counted = await count(key, rule.windowSeconds);

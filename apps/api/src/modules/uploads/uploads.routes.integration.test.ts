@@ -20,6 +20,7 @@ import {
 } from '@zappyo/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { DEFAULT_RATE_LIMITS } from '#src/common/rate-limit/buckets.js';
 import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
 import { loginAsAdmin, type SignedInAdmin } from '#test/helpers/login-as-admin.js';
 import { useTestDatabase } from '#test/helpers/test-database.js';
@@ -315,6 +316,77 @@ describe('limits and checks', () => {
       sizeBytes: 100,
     });
     expect(video.statusCode).toBe(422);
+    await testApp.close();
+  });
+
+  it('limits part signing with the upload-sign bucket', async () => {
+    const testApp = await buildTestApp({
+      database: database.client,
+      redis,
+      environment: STORAGE_ENV,
+      rateLimits: {
+        ...DEFAULT_RATE_LIMITS,
+        'upload-sign': { limit: 2, windowSeconds: 60, failClosed: false },
+      },
+    });
+    const actor = await loginAsAdmin(database.client, { roleKeys: [SUPER_ADMIN_ROLE_KEY] });
+    const game = await createGame();
+    const session = await openSession(testApp, actor, game.id, 10);
+    const url = `/v1/admin/upload-sessions/${session.id}/parts`;
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      // An address of its own: the file's other tests count against 127.0.0.1.
+      const response = await testApp.app.inject({
+        method: 'POST',
+        url,
+        cookies: actor.cookies,
+        headers: actor.writeHeaders,
+        payload: { partNumbers: [1] },
+        remoteAddress: '203.0.113.77',
+      });
+      statuses.push(response.statusCode);
+    }
+    expect(statuses).toEqual([200, 200, 429]);
+    await testApp.close();
+  });
+
+  it('accepts a folder manifest larger than the other admin routes allow (P8-BE-07)', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    // 12,000 entries with 400-byte paths: about 5 MB, over the 4 MiB of the other admin routes.
+    const manifest = Array.from({ length: 12_000 }, (_, index) => ({
+      relativePath: `assets/${'a'.repeat(190)}/${'b'.repeat(190)}/${String(index).padStart(5, '0')}.png`,
+      sizeBytes: 1,
+    }));
+    const body = {
+      purpose: 'GAME_BUILD',
+      kind: 'FOLDER',
+      gameId: game.id,
+      fileName: 'big',
+      manifest,
+    };
+    expect(JSON.stringify(body).length).toBeGreaterThan(4 * MIB);
+
+    const response = await send(testApp, actor, 'POST', '/v1/admin/upload-sessions', body);
+
+    expect(response.statusCode, response.body).toBe(201);
+    await testApp.close();
+  });
+
+  it('refuses an admin body over 4 MiB with PAYLOAD_TOO_LARGE and reads one under it (P8-BE-07)', async () => {
+    const { testApp, actor } = await setUp();
+    const game = await createGame();
+    const session = await openSession(testApp, actor, game.id, 10);
+    const url = `/v1/admin/upload-sessions/${session.id}/parts`;
+
+    const tooLarge = await send(testApp, actor, 'POST', url, { filler: 'x'.repeat(4.1 * MIB) });
+    // Over the 1 MiB of public routes, so it is read and then refused by the schema.
+    const readable = await send(testApp, actor, 'POST', url, { filler: 'x'.repeat(2 * MIB) });
+
+    expect(tooLarge.statusCode).toBe(413);
+    expect(errorCode(tooLarge)).toBe('PAYLOAD_TOO_LARGE');
+    expect(readable.statusCode).toBe(400);
+    expect(errorCode(readable)).toBe('VALIDATION_ERROR');
     await testApp.close();
   });
 });

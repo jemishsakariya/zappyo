@@ -16,6 +16,13 @@ import type { JobServices } from './define-job.js';
 import { createInternalApi } from './internal-api.js';
 import { createWebsite } from './website.js';
 
+/**
+ * Upper bounds for the worker's own Redis connections (P8-BE-07): connecting, and any one command. Only
+ * for connections that never block: BullMQ's queue connections wait on blocking commands by design and
+ * keep ioredis's defaults.
+ */
+export const REDIS_COMMAND_TIMEOUTS = { connectTimeout: 5_000, commandTimeout: 5_000 } as const;
+
 export interface OpenServices {
   services: JobServices & Required<Pick<JobServices, 'analyticsBuffer'>>;
   /** Disconnects the database, storage and Redis. */
@@ -32,6 +39,7 @@ export function openJobServices(config: Config, logger: Logger): OpenServices {
   const analyticsRedis = new Redis(config.redis.url, {
     lazyConnect: true,
     maxRetriesPerRequest: 1,
+    ...REDIS_COMMAND_TIMEOUTS,
   });
   return {
     services: {

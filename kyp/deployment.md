@@ -152,7 +152,12 @@ production configuration from it.
 - Production secrets live in a `.env` file on the server with restricted permissions, or in the host's secret
   store. They are never in Git and never in images.
 - GitHub Actions gets deploy credentials from encrypted repository secrets.
-- Rotate a secret by changing the variable and redeploying. Rotation steps are written in the runbook.
+- Rotate a secret by changing the variable and redeploying; `ENCRYPTION_KEY` also needs its stored values
+  re-encrypted. The steps for each secret are the runbook "Rotate a secret" in [runbooks.md](./runbooks.md)
+  (P8-BE-04).
+- Database connections: each API and worker process keeps a pool of `DATABASE_POOL_MAX` (default 10). One API
+  and one worker use 20 of PostgreSQL's default 100 (`max_connections`); keep the total under 80 when adding
+  replicas ([backend security](./backend/security.md) section 15, P8-BE-07).
 
 ## 7. CI/CD pipeline
 
@@ -195,7 +200,8 @@ The web and admin containers answer `GET /internal/health` (the process is up).
 ## 10. Logging and monitoring
 
 - **Now:** structured JSON logs from Pino, written to container output and kept with rotation. Every line
-  carries the request id or job id.
+  carries the request id or job id. No line may hold a secret, an email address or a client IP address;
+  `pnpm logs:scan <file>…` checks a log for them ([backend security](./backend/security.md) section 14).
 - **Before public launch** (Phase 8), per the tech stack sheet: error tracking (Sentry), uptime checks,
   alerts on failed jobs, disk space, queue length and error rate; metrics and dashboards as needed
   ([decision 0011](./decisions/0011-monitoring-and-ad-reports-come-later.md)).

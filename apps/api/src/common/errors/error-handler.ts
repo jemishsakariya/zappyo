@@ -2,7 +2,11 @@
  * The one central error handler (kyp/backend/conventions.md section 3). Every error, from anywhere,
  * leaves the API as the documented error body; unknown errors never show their real message.
  */
-import { isRecordNotFoundError, isUniqueConstraintError } from '@zappyo/database';
+import {
+  isDatabaseUnavailableError,
+  isRecordNotFoundError,
+  isUniqueConstraintError,
+} from '@zappyo/database';
 import type { ErrorBody, ErrorCode, ValidationIssue } from '@zappyo/validation';
 import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
@@ -26,7 +30,11 @@ const GENERIC_MESSAGES = {
   alreadyExists: 'This already exists.',
   notFound: 'Not found.',
   routeNotFound: 'This address does not exist.',
+  busy: 'The service is busy. Please try again in a moment.',
 } as const;
+
+/** Seconds a client waits before trying again after the database could not answer. */
+const DATABASE_RETRY_AFTER_SECONDS = 5;
 
 function respond(
   statusCode: number,
@@ -95,6 +103,13 @@ export function toErrorResponse(error: unknown, requestId: string): ErrorRespons
       message: issue.message,
     }));
     return respond(400, 'VALIDATION_ERROR', GENERIC_MESSAGES.validation, requestId, { details });
+  }
+  if (isDatabaseUnavailableError(error)) {
+    // A query ran past its statement timeout, no pooled connection was free, or the database is down
+    // (P8-BE-07). The cause is logged at `warn`; the client gets a clean 503 it may retry.
+    return respond(503, 'SERVICE_UNAVAILABLE', GENERIC_MESSAGES.busy, requestId, {
+      headers: { 'retry-after': String(DATABASE_RETRY_AFTER_SECONDS) },
+    });
   }
   if (isUniqueConstraintError(error)) {
     return respond(409, 'ALREADY_EXISTS', GENERIC_MESSAGES.alreadyExists, requestId);

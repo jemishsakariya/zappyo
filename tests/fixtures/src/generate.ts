@@ -40,7 +40,8 @@ export function fixtureBytes(name: FixtureName): Buffer {
   if (definition.kind === 'folder') {
     throw new Error(`${name} is a folder, not an archive.`);
   }
-  const archive = createZip(definition.entries());
+  const prefix = definition.prefix?.();
+  const archive = createZip(definition.entries(), prefix === undefined ? {} : { prefix });
   return definition.transform === undefined ? archive : definition.transform(archive);
 }
 

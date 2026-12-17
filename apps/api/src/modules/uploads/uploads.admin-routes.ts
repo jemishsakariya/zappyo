@@ -68,7 +68,8 @@ export function registerUploadsRoutes(
   });
 
   app.post('/v1/admin/upload-sessions/:uploadSessionId/parts', {
-    config: { permission: 'authenticated' },
+    // `upload-sign` (kyp/backend/security.md section 2): a stolen session cannot sign URLs without end.
+    config: { permission: 'authenticated', rateLimit: 'upload-sign' },
     schema: {
       summary: 'Signed upload URLs for the requested parts',
       tags: TAGS,

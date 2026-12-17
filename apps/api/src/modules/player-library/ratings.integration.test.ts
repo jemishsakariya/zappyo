@@ -6,8 +6,9 @@
 import { dataOf, ErrorBodySchema, GameRatingSchema, PublicGameSchema } from '@zappyo/validation';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { createVoterHasher } from '#src/common/crypto/index.js';
 import { DEFAULT_RATE_LIMITS } from '#src/common/rate-limit/buckets.js';
-import { buildTestApp, type TestApp } from '#test/helpers/build-test-app.js';
+import { buildTestApp, TEST_HASH_KEY, type TestApp } from '#test/helpers/build-test-app.js';
 import { forgetCachedReads } from '#test/helpers/cached-reads.js';
 import {
   createAdminUser,
@@ -278,6 +279,7 @@ describe('an anonymous visitor votes', () => {
     const row = await database.client.gameRating.findFirstOrThrow({ where: { gameId: game.id } });
     expect(row.visitorHash).toMatch(/^[0-9a-f]{64}$/);
     expect(row.visitorHash).not.toContain(voter);
+    expect(row.visitorHash).toBe(createVoterHasher(TEST_HASH_KEY)(voter));
 
     // Another visitor is another voter.
     await anonymousVote(game.slug, -1);
