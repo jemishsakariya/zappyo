@@ -7,10 +7,10 @@
  * `noindex` and sends no referrer.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
 import { createZip, minimalGameFiles, solidColourPng } from '@zappyo/test-fixtures';
 
 import { uniqueEmail } from './support/account-state';
+import { expect, test } from './support/csp-test';
 import { forgetRateLimits } from './support/inbox-state';
 import { expectTokenGone } from './support/token-page';
 import {

@@ -3,9 +3,10 @@
  * and `/favorites` read one list, change together and survive a reload; a game players can no longer see
  * leaves the page; the count never moves the header.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 /** The one project these tests run in: they share the games they make. */

@@ -6,9 +6,10 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 
 import { refreshCaches } from '../support/cache-refresh';
+import { expect, test } from '../support/csp-test';
 import { withClient } from '../support/database';
 
 type Location = 'HEADER' | 'SIDEBAR' | 'FOOTER' | 'SOCIAL';

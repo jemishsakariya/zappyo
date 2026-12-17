@@ -4,9 +4,10 @@
  * with the Canvas SDK example (`support/example-game.ts`). The homepage's "Continue playing" strip reads the
  * same list; `home.spec.ts` checks it, because only that file may give the shared homepage a layout.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
 
+import { expect, test } from './support/csp-test';
 import { refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from './support/game-state';
 

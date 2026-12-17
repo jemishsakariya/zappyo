@@ -4,8 +4,8 @@ Security rules for the public website and the frontend packages. The project-wid
 protections are in [../security.md](../security.md); this file covers what the frontend itself must do.
 
 > **Status:** the rules apply from the first line of code. Built in Phase 1: the security headers and the
-> CSP builder with a per-request nonce (`apps/web/lib/security-headers.ts`, `proxy.ts`), report-only until
-> it enforces (section 3). Built in Phase 2: the frame builder (`packages/game-adapters/src/frame/`,
+> CSP builder with a per-request nonce (`apps/web/lib/security-headers.ts`, `proxy.ts`), enforced since
+> P8-FE-07 (section 3, [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md)). Built in Phase 2: the frame builder (`packages/game-adapters/src/frame/`,
 > P2-FE-04), the host message validator (`src/messaging/`, P2-FE-05) and `frame-src` for the game domain and
 > the trusted external domains (P2-FE-08). The security review is in Phase 8.
 
@@ -81,18 +81,18 @@ Next.js request proxy, called "middleware" before Next.js 16).
 | Directive | Policy |
 |---|---|
 | `default-src` | `'self'` |
-| `script-src` | `'self'` plus a per-request nonce. No `'unsafe-inline'`, no `'strict-dynamic'`; `'unsafe-eval'` in development only (React rebuilds server error stacks with it). Provider hosts (ads, consent, analytics) are added **only** when that provider is enabled, from the adapter's own fixed list. The bot check's `https://challenges.cloudflare.com` only on the pages with a protected form (per-page sources, below). |
+| `script-src` | `'self'` plus a per-request nonce. No `'unsafe-inline'`, no `'strict-dynamic'`; `'unsafe-eval'` in development only (React rebuilds server error stacks with it). Provider hosts (ads, consent, analytics) are added **only** when that provider is enabled, from the adapter's own fixed list. The bot check's `https://challenges.cloudflare.com` on every page (form sources, below). |
 | `style-src` | `'self'` plus the nonce. In development `'self' 'unsafe-inline'` instead, because the Next.js dev tools inject `<style>` elements without a nonce. |
 | `style-src-attr` | `'unsafe-inline'`: React renders props such as a category hue as `style="…"`, an attribute cannot carry a nonce, and a style attribute cannot run code. `<style>` elements stay under `style-src`. |
 | `img-src` | `'self'`, `data:` for tiny inline images, the media host (the origin of `STORAGE_MEDIA_PUBLIC_BASE_URL`), and enabled ad provider hosts. |
 | `font-src` | `'self'` (fonts are self-hosted). |
-| `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts, plus the storage upload origin on the developer pages that upload (per-page sources, below), plus Sentry's ingest origin only while `SENTRY_DSN` is set (FE-0032). |
-| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)), and the enabled providers' hosts (P5-FE-13, below), and the bot check's frame on the pages with a protected form. |
+| `connect-src` | `'self'` (the API is same-origin under `/api`), plus enabled provider hosts, plus the storage upload origin on every page (form sources, below), plus Sentry's ingest origin only while `SENTRY_DSN` is set (FE-0032). |
+| `frame-src` | The game domain (`https://*.<GAME_DOMAIN>`), allowed external game hosts, and enabled ad provider hosts. Nothing else can be framed. Built: the game domain, `{GAME_DOMAIN_PROTOCOL}://*.{GAME_DOMAIN}` (P2-FE-04), each trusted external domain as `https://{domain} https://*.{domain}` (P2-FE-08, [FE-0016](./decisions/FE-0016-external-frame-hosts-from-public-settings.md)), and the enabled providers' hosts (P5-FE-13, below), and the bot check's frame on every page (form sources, below). |
 | `frame-ancestors` | `'none'` — nobody may frame our site. |
 | `base-uri` | `'self'` |
 | `form-action` | `'self'` |
 | `object-src` | `'none'` |
-| `upgrade-insecure-requests` | On once the policy enforces. Browsers ignore it in a report-only policy, so it is left out until then. |
+| `upgrade-insecure-requests` | On when the website's own address (`WEB_ORIGIN`) is HTTPS (`servedOverHttps` in the builder, P8-FE-07). Left out on a plain-HTTP local or CI run, where it would send every script to `https://localhost`, and in a report-only policy, where browsers ignore it. |
 | `report-uri`, `report-to` | `report-uri {WEB_ORIGIN}/api/v1/security/csp-reports` and `report-to csp`, with the header `Reporting-Endpoints: csp="{WEB_ORIGIN}/api/v1/security/csp-reports"` on the same answers (pages and the maintenance page). The API keeps only the directive, the blocked host and the page path ([FE-0032](./decisions/FE-0032-browser-error-tracking-after-consent-and-csp-reports.md), [BE-0041](../backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)). Built (P8-FE-07, collecting). |
 
 Other headers, the same on every response, set from `next.config.ts` (`STATIC_SECURITY_HEADERS`):
@@ -102,7 +102,7 @@ Other headers, the same on every response, set from `next.config.ts` (`STATIC_SE
 | `X-Content-Type-Options` | `nosniff` | |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | |
 | `Permissions-Policy` | `display-capture=(), geolocation=(), hid=(), idle-detection=(), midi=(), payment=(), serial=(), usb=()` | Turns off what neither the site nor any game may use. Features a game can be granted through its iframe `allow` list (fullscreen, gamepad, autoplay, motion sensors, camera, microphone, clipboard) are **not** listed: a feature the page's header restricts can never be delegated to the iframe ([game-player.md](./game-player.md) section 6). `browsing-topics` is not listed either: Chromium dropped the Topics API and logs an error for the unknown name (found by CI, 2026-12-05). |
-| `X-Frame-Options` | `DENY` | `frame-ancestors` has no effect in a report-only policy, so this is what refuses framing until the policy enforces (and for old browsers after). |
+| `X-Frame-Options` | `DENY` | The enforced `frame-ancestors 'none'` refuses framing; this header does the same for old browsers that do not read it (and would again if the policy were set back to report-only). |
 | `Origin-Agent-Cluster` | `?1` | Game hosts are the same site (section 2). |
 
 HSTS is set at the proxy; see [../deployment.md](../deployment.md).
@@ -129,11 +129,18 @@ HSTS is set at the proxy; see [../deployment.md](../deployment.md).
 
 Rules:
 
-- The CSP is **report-only** in Phase 1 (`CONTENT_SECURITY_POLICY_REPORT_ONLY` in `security-headers.ts`;
-  flipping it switches the header and adds `upgrade-insecure-requests`). It must be enforcing before launch.
-- Browser tests fail on any CSP violation or policy warning in the console, so report-only still catches
-  every problem. In production the reports reach the API (above) and are counted in Sentry as
-  `csp-violation`, grouped by directive and blocked host; they are reviewed before the policy enforces.
+- The CSP is **enforced** since P8-FE-07 (`CONTENT_SECURITY_POLICY_REPORT_ONLY = false` in
+  `security-headers.ts`, [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md)): the header is
+  `Content-Security-Policy` and there is no report-only copy. Setting the flag back to `true` is the one-line
+  way back to report-only if a release breaks on the policy.
+- Every Playwright test fails on a policy violation: `tests/support/csp-test.ts` listens to
+  `securitypolicyviolation` in every page (testing.md section 4). In production the reports reach the API
+  (above) and are counted in Sentry as `csp-violation`, grouped by directive and blocked host; they are
+  reviewed after launch.
+- The built client bundle is scanned in CI (`pnpm web:bundle-scan`, `scripts/client-bundle-scan.ts`): no
+  source map, no value of a secret variable from the environment, no secret-looking string (private keys,
+  database and Redis URLs with a password, storage and GitHub keys, the Turnstile secret) and no server-only
+  module.
 - Inline scripts we need (the theme script, JSON-LD) carry the nonce.
 - Adding a host to the CSP is a reviewed change inside a provider adapter, never an admin text field.
 - The list of allowed external game hosts comes from the API and is part of the `frame-src` builder: the
@@ -147,7 +154,7 @@ Rules:
   `script-src`, `frame-src`, `img-src` and `connect-src`; a disabled provider adds nothing. Only
   `adsense_display` has hosts today (`internal_promo` and `test` load nothing from outside; `h5_games_ads`
   runs inside the game document). The AdSense list is our reading of the hosts its code uses and is checked
-  against the report-only reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
+  against the policy's reports once real ads serve (P5-FE-07, blocked on approval); Google recommends a
   nonce with `'strict-dynamic'` instead, which this policy does not use. The one setting source
   (`createCspSettingsSource`, `fetchCspSettings`) reads trusted domains and ad sources together.
 - **Google Analytics hosts** (P7-FE-06, [FE-0031](./decisions/FE-0031-analytics-client-page-markers-and-public-ids.md)):
@@ -159,15 +166,15 @@ Rules:
   https://*.googletagmanager.com`; no frames. Without an id nothing is added. The tag itself loads only after
   consent; the policy only allows it. Our own events go to `/api/v1/analytics/events`, which
   `connect-src 'self'` already covers.
-- **Per-page sources** (Phase 6, [decision 0028](../decisions/0028-phase-6-submission-rules.md) section 8):
-  `pageCspSources(pathname, { storageUploadOrigin })` in `apps/web/lib/page-csp-sources.ts` gives the
-  proxy what one kind of page adds, passed to the builder as `pageSources`. Turnstile
-  (`https://challenges.cloudflare.com`, decision 0029) goes into `script-src` and `frame-src` on
-  `/submit-game`, `/submit-game/verify` (its resend is bot-checked too), `/contact-us`, `/register`, every
-  game page `/games/{slug}` (the report dialog) and the gallery's demo `/internal/gallery/bot-check`. The
-  storage upload origin (`STORAGE_UPLOAD_ORIGIN`, else `STORAGE_PUBLIC_ENDPOINT`, else `STORAGE_ENDPOINT`)
-  goes into `connect-src` on `/submit-game` and `/submit-game/status`. Every other page gets neither
-  ([FE-0030](./decisions/FE-0030-bot-check-adapter-and-per-page-csp-sources.md)).
+- **Form sources** (Phase 6, [decision 0028](../decisions/0028-phase-6-submission-rules.md) section 8;
+  on every page since P8-FE-07, [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md)):
+  `formCspSources({ storageUploadOrigin })` in `apps/web/lib/page-csp-sources.ts` gives the proxy, as the
+  builder's `pageSources`, Turnstile (`https://challenges.cloudflare.com`, decision 0029) in `script-src`
+  and `frame-src`, and the storage upload origin (`STORAGE_UPLOAD_ORIGIN`, else `STORAGE_PUBLIC_ENDPOINT`,
+  else `STORAGE_ENDPOINT`) in `connect-src`. They were per page (the forms' pages only, FE-0030); a page
+  reached by one of our links keeps the policy of the first page the visitor opened (client navigation),
+  so with the policy enforced they must be on every page. The widget's script itself still loads only
+  where a form needs it ([FE-0030](./decisions/FE-0030-bot-check-adapter-and-per-page-csp-sources.md)).
 
 ## 4. Rich text and other content
 

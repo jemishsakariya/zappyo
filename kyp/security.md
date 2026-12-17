@@ -165,6 +165,10 @@ never a global setting.
 - Content Security Policy violations go to our own `POST /v1/security/csp-reports`, never to a third party;
   the API keeps only the directive, the blocked host and the page path
   ([BE-0041](./backend/decisions/BE-0041-operations-health-check-and-csp-reports.md)).
+- The website's policy is enforced, not report-only, since P8-FE-07; its built client bundle is scanned in
+  CI for secrets, server-only code and source maps; the bot-check widget is the one third party a page loads
+  before consent, and only on the pages with a protected form
+  ([FE-0034](./frontend/decisions/FE-0034-enforced-content-security-policy.md)).
 - Alerts (queues, failed jobs and builds, disk, backups, certificate, ClamAV signatures) come from the
   worker's `check-operations-health` job through Sentry; see [deployment.md](./deployment.md) section 10.
 

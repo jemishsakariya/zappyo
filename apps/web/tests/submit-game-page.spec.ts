@@ -7,9 +7,9 @@
  * submissions while these run, so these hold either way.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
 
 import { fakeBotCheck } from './support/bot-check-fake';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 const PATH = '/submit-game';

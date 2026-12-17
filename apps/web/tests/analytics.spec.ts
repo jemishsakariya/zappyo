@@ -6,9 +6,10 @@
  * favorite events; and nothing at all from an admin preview. The website's test server counts automated
  * browsers (`ANALYTICS_COUNT_AUTOMATED_BROWSERS=true`); the settings' collecting switch is on by default.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { captureAnalytics, namesOf, pageViewsOf } from './support/analytics-state';
+import { expect, test } from './support/csp-test';
 import { refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from './support/game-state';
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/csp-test';
 
 test('GET /internal/health answers 200 and is never cached', async ({ request }) => {
   const response = await request.get('/internal/health');

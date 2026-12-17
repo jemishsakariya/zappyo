@@ -5,8 +5,9 @@
  * fails shows the error state, and "Try again" loads it.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 import { refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from './support/game-state';

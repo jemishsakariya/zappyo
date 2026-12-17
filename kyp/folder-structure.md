@@ -85,11 +85,14 @@ zappyo/
 │                            decision 0033), the Cloudflare address refresh (cloudflare-ips.ts),
 │                            the demo catalogue seed (seed-demo.ts), the Lighthouse report
 │                            (lighthouse.ts, writes the git-ignored lighthouse-report/), the log scan
-│                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04). Entry
-│                            files at the top, tested logic in src/
+│                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04), the
+│                            website's JavaScript budget (javascript-budget.ts, `pnpm js:budget`) and
+│                            client bundle scan (client-bundle-scan.ts, `pnpm web:bundle-scan`, P8-FE-02,
+│                            P8-FE-07). Entry files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml; deploy.yml builds, pushes and deploys the release
-│                            images, decision 0032); .github/actions/ holds the shared steps (setup, deploy)
+│                            images, decision 0032; nightly.yml, the website on Firefox and WebKit,
+│                            P8-FE-05); .github/actions/ holds the shared steps (setup, deploy)
 ├── docker-compose.yml       Local development services
 ├── docker-compose.prod.yml  Production and staging stack (one Compose project each)
 ├── .trivyignore             Image-scan findings accepted, each with its reason

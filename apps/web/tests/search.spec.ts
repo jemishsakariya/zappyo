@@ -2,9 +2,9 @@
  * P3-FE-09: search. The tests make games with a made-up word in their titles (and a draft one) and delete
  * them at the end; search results are never cached, so nothing needs refreshing.
  */
-import { expect, test } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 
 /** The one project these tests run in: they share the games they make. */
 const ONLY_PROJECT = 'Desktop Chromium';

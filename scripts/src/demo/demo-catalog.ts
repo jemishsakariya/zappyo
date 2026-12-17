@@ -122,3 +122,29 @@ export const DEMO_GAMES: readonly DemoGame[] = GAME_LINES.map(
     };
   },
 );
+
+export interface DemoBlogPost {
+  /** Fixed, so running the seed again finds it; the Lighthouse run measures `/blog/{slug}`. */
+  slug: string;
+  title: string;
+  excerpt: string;
+  /** Plain paragraphs; the seed writes them as the post's (already safe) HTML. */
+  paragraphs: readonly string[];
+}
+
+/**
+ * One published blog post, so the Lighthouse run and the JavaScript budget measure a blog post page like
+ * the real site's (P8-FE-01, P8-PL-11). Invented text, no picture.
+ */
+export const DEMO_BLOG_POST: DemoBlogPost = {
+  slug: 'five-games-for-a-coffee-break',
+  title: 'Five games for a coffee break',
+  excerpt: 'Short rounds you can finish before your coffee gets cold.',
+  paragraphs: [
+    'Some days you have five minutes and nothing else. These games start at once, need no account and end before the kettle has cooled down.',
+    'Falling Stars is the gentlest of the five: catch what drops, miss a few, and try again. Block Drift asks a little more thinking, one line at a time.',
+    'Neon Runner is for the days you want speed. The city glows, the jumps get longer, and a single round rarely lasts more than a minute.',
+    'Pocket Goal gives you one minute and a ball. Score as many goals as you can, then see whether you can beat it on the next try.',
+    'Bubble Pop Party closes the list: pop the bubbles of the same colour and watch the board empty. Every game here plays in the browser, on a phone or a computer.',
+  ],
+};

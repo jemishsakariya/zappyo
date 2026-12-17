@@ -95,7 +95,9 @@ Then start everything with `pnpm dev` and open the sign-in link it printed (sect
 | `pnpm db:deploy` | Applies pending migrations without creating new ones (what production and CI run) |
 | `pnpm db:seed` | Loads seed data |
 | `pnpm db:seed:demo` | Development only: adds 8 demo categories and 40 published demo games with pictures. Start the worker first (it makes the picture variants). On a database where no ad settings were saved yet, it also turns the ads' test mode on and enables the six system ad placements. Safe to run again |
-| `pnpm lighthouse` | Measures the homepage, a category page and a game page with Lighthouse (phone and desktop) against the website at `LIGHTHOUSE_BASE_URL` (default `http://localhost:3000`, a production build). Writes `lighthouse-report/`; fails only when layout shift is over 0.1 |
+| `pnpm lighthouse` | Measures the homepage, a category page, a game page, search and a blog post with Lighthouse (phone and desktop) against the website at `LIGHTHOUSE_BASE_URL` (default `http://localhost:3000`, a production build, with `pnpm db:seed:demo`). Writes `lighthouse-report/`; fails on LCP over 2.5 s, layout shift over 0.1 or an accessibility score under 0.95 (FE-0033) |
+| `pnpm js:budget` | Measures the gzipped JavaScript of six pages of the website at `LIGHTHOUSE_BASE_URL` and fails over the budget of kyp/frontend/performance.md section 5 |
+| `pnpm web:bundle-scan` | After `next build` of the website: fails if `apps/web/.next/static` holds a source map, a secret value from the environment, a secret-looking string or server-only code |
 | `pnpm db:studio` | Opens Prisma Studio to look at the database |
 | `pnpm check` | Lint + type-check + unit tests — run this before every commit |
 

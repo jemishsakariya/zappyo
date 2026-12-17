@@ -13,6 +13,7 @@ const BASE = {
   imageSources: [],
   frameSources: [],
   reportOnly: true,
+  servedOverHttps: true,
 };
 
 describe('Google Analytics in the policy (P7-FE-06)', () => {

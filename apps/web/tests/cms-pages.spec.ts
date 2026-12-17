@@ -7,9 +7,8 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { expect, test } from '@playwright/test';
-
 import { revalidateWebsiteTags } from './support/cache-refresh';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 /** The one project these tests run in: they change shared data. */

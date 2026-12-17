@@ -13,10 +13,16 @@ const sentry = vi.hoisted(() => {
   return settings;
 });
 
+/** The website's own address the mocked config gives; a test sets it. */
+const site = vi.hoisted(() => {
+  const settings: { webOrigin: string } = { webOrigin: 'https://zappyo.test' };
+  return settings;
+});
+
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({
     environment: 'production',
-    webOrigin: 'https://zappyo.test',
+    webOrigin: site.webOrigin,
     monitoring: { dsn: sentry.dsn, environment: 'production', release: null },
     apiInternalUrl: 'http://api:4000',
     trustedDomainsMaxAgeMs: 300_000,
@@ -44,8 +50,27 @@ async function runProxy(path: string): Promise<Response> {
 
 beforeEach(() => {
   sentry.dsn = null;
+  site.webOrigin = 'https://zappyo.test';
   vi.mocked(fetchCspSettings).mockResolvedValue(NO_CSP_SETTINGS);
   vi.mocked(fetchMaintenance).mockResolvedValue(OFF);
+});
+
+describe('the enforced policy (P8-FE-07)', () => {
+  it('enforces the policy and sends no report-only copy', async () => {
+    const response = await runProxy('/');
+    expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(response.headers.get('content-security-policy-report-only')).toBeNull();
+  });
+
+  it('asks for HTTPS only when the website’s own address is HTTPS', async () => {
+    const overHttps = (await runProxy('/')).headers.get('content-security-policy') ?? '';
+    site.webOrigin = 'http://localhost:3100';
+    const overHttp = (await runProxy('/')).headers.get('content-security-policy') ?? '';
+
+    expect(overHttps).toContain('upgrade-insecure-requests');
+    expect(overHttp).not.toContain('upgrade-insecure-requests');
+    expect(overHttp).toContain('report-uri http://localhost:3100/api/v1/security/csp-reports');
+  });
 });
 
 describe('the proxy’s policy reports and error tracker (P8-FE-07, P8-FE-08)', () => {
@@ -57,7 +82,7 @@ describe('the proxy’s policy reports and error tracker (P8-FE-07, P8-FE-08)', 
     const maintenancePage = await runProxy('/');
 
     for (const response of [page, maintenancePage]) {
-      const policy = response.headers.get('content-security-policy-report-only') ?? '';
+      const policy = response.headers.get('content-security-policy') ?? '';
       expect(policy).toContain(`report-uri ${ENDPOINT}`);
       expect(policy).toContain('report-to csp');
       expect(response.headers.get('reporting-endpoints')).toBe(`csp="${ENDPOINT}"`);
@@ -69,9 +94,9 @@ describe('the proxy’s policy reports and error tracker (P8-FE-07, P8-FE-08)', 
     sentry.dsn = 'https://public@o1.ingest.sentry.io/9';
     const withDsn = await runProxy('/');
 
-    expect(without.headers.get('content-security-policy-report-only')).not.toContain('sentry');
-    expect(withDsn.headers.get('content-security-policy-report-only')).toContain(
-      "connect-src 'self' https://o1.ingest.sentry.io;",
+    expect(without.headers.get('content-security-policy')).not.toContain('sentry');
+    expect(withDsn.headers.get('content-security-policy')).toMatch(
+      /connect-src 'self' [^;]*https:\/\/o1\.ingest\.sentry\.io;/,
     );
   });
 });
@@ -81,7 +106,7 @@ describe('the proxy in maintenance mode', () => {
     const response = await runProxy('/games/space-race');
     expect(response.status).toBe(200);
     expect(response.headers.get('x-middleware-next')).toBe('1');
-    expect(response.headers.get('content-security-policy-report-only')).toContain("'nonce-");
+    expect(response.headers.get('content-security-policy')).toContain("'nonce-");
   });
 
   it('answers a visitor page with the maintenance page: 503, Retry-After and no-store', async () => {
@@ -98,7 +123,7 @@ describe('the proxy in maintenance mode', () => {
       expect(response.headers.get('cache-control')).toBe('no-store');
       expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
       expect(response.headers.get('x-middleware-next')).toBeNull();
-      const policy = response.headers.get('content-security-policy-report-only') ?? '';
+      const policy = response.headers.get('content-security-policy') ?? '';
       const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
       const body = await response.text();
       expect(body).toContain('Back at noon.');
@@ -123,13 +148,15 @@ describe('the proxy in maintenance mode', () => {
 
 describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
   function policyOf(response: Response): string {
-    return response.headers.get('content-security-policy-report-only') ?? '';
+    return response.headers.get('content-security-policy') ?? '';
   }
 
   it('allows no ad host while no outside provider is switched on', async () => {
     const policy = policyOf(await runProxy('/'));
     expect(policy).not.toContain('googlesyndication');
-    expect(policy).toContain('frame-src https://*.play.zappyo.test;');
+    expect(policy).toContain(
+      'frame-src https://*.play.zappyo.test https://challenges.cloudflare.com;',
+    );
   });
 
   it('allows the AdSense hosts once the settings list AdSense', async () => {
@@ -157,27 +184,19 @@ describe('the proxy’s ad provider hosts (P5-FE-13)', () => {
   });
 });
 
-describe('the proxy’s per-page sources (decision 0028 section 8)', () => {
+describe('the proxy’s form sources (decision 0028 section 8, FE-0034)', () => {
   function policyOf(response: Response): string {
-    return response.headers.get('content-security-policy-report-only') ?? '';
+    return response.headers.get('content-security-policy') ?? '';
   }
 
-  it('lets the submission form load the bot check and upload to storage', async () => {
-    const policy = policyOf(await runProxy('/submit-game'));
-    expect(policy).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
-    expect(policy).toMatch(/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
-    expect(policy).toMatch(/connect-src 'self' https:\/\/upload\.zappyo\.test;/);
-  });
-
-  it('lets a game page load the bot check of the report dialog, without the upload origin', async () => {
-    const policy = policyOf(await runProxy('/games/space-race'));
-    expect(policy).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
-    expect(policy).toContain("connect-src 'self';");
-  });
-
-  it('gives other pages neither', async () => {
-    const policy = policyOf(await runProxy('/blog'));
-    expect(policy).not.toContain('challenges.cloudflare.com');
-    expect(policy).not.toContain('upload.zappyo.test');
-  });
+  // A link keeps the first page's policy (client navigation), so every page allows what the forms need.
+  it.each(['/', '/blog', '/games/space-race', '/submit-game', '/contact-us'])(
+    'lets %s load the bot check and upload to storage',
+    async (path) => {
+      const policy = policyOf(await runProxy(path));
+      expect(policy).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+      expect(policy).toMatch(/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+      expect(policy).toMatch(/connect-src 'self' https:\/\/upload\.zappyo\.test;/);
+    },
+  );
 });

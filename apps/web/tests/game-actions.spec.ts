@@ -3,8 +3,9 @@
  * once and survive a reload; the count shows once the game has enough votes; Share copies the page's
  * address where the browser has no share sheet.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
+import { expect, test } from './support/csp-test';
 import { refreshGame } from './support/example-game';
 import {
   createDraftGame,
@@ -106,17 +107,46 @@ test('a game with few votes shows the buttons without a count', async ({ page })
   await expect(likeButton(page)).toHaveAccessibleName('Like');
 });
 
-test('Share copies the page address and says "Link copied"', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  // The copy-link path: a browser without a share sheet (most desktop browsers).
-  await page.addInitScript(() => {
-    Reflect.deleteProperty(Navigator.prototype, 'share');
+/** The text the page last wrote to the clipboard, kept by the init script below (Firefox and WebKit). */
+async function lastCopiedText(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const copied: unknown = Reflect.get(window, '__zappyoCopied');
+    return Array.isArray(copied) ? String(copied.at(-1)) : '';
   });
+}
+
+test('Share copies the page address and says "Link copied"', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  // Only Chromium lets a test read the clipboard; in Firefox and WebKit the page's own copy is recorded on
+  // its way to the real clipboard (P8-FE-05).
+  const readsClipboard = browserName === 'chromium';
+  if (readsClipboard) {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  }
+  // The copy-link path: a browser without a share sheet (most desktop browsers).
+  await page.addInitScript((recordCopies) => {
+    Reflect.deleteProperty(Navigator.prototype, 'share');
+    if (recordCopies) {
+      const copied: string[] = [];
+      Reflect.set(window, '__zappyoCopied', copied);
+      const writeText = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = async (text: string): Promise<void> => {
+        copied.push(text);
+        await writeText(text);
+      };
+    }
+  }, !readsClipboard);
   await page.goto(`/games/${game.slug}`);
 
   const share = page.getByRole('button', { name: 'Share' });
   await share.click();
   await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+  const copiedText = readsClipboard
+    ? await page.evaluate(() => navigator.clipboard.readText())
+    : await lastCopiedText(page);
+  expect(copiedText).toBe(page.url());
   await expect(share).toHaveText('Share');
 });

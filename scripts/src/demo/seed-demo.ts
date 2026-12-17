@@ -6,7 +6,8 @@
  * and the games are published only once their pictures are ready.
  *
  * It also turns the ads' test mode on and enables the six system ad placements (decision 0027 point 12), so
- * every page draws its ad slots filled by the test provider and Lighthouse measures real slots.
+ * every page draws its ad slots filled by the test provider and Lighthouse measures real slots. And it
+ * publishes one blog post (`DEMO_BLOG_POST`), so Lighthouse measures a blog post page too (P8-FE-01).
  *
  * Safe to run again: a category or a game whose slug is already there is left alone, and the ad settings
  * are changed only while none were ever saved, so admin edits are never undone. Development and test
@@ -21,7 +22,7 @@ import { SYSTEM_AD_PLACEMENT_KEYS } from '@zappyo/validation';
 import type pg from 'pg';
 
 import { drawDemoArt, type DemoArtRole } from './demo-art.js';
-import { DEMO_CATEGORIES, DEMO_GAMES, type DemoGame } from './demo-catalog.js';
+import { DEMO_BLOG_POST, DEMO_CATEGORIES, DEMO_GAMES, type DemoGame } from './demo-catalog.js';
 
 /** Our own example game, played by every demo game. */
 const EXAMPLE_GAME_FOLDER = path.resolve(
@@ -57,6 +58,8 @@ export interface DemoSeedReport {
   gamesCreated: string[];
   /** The system ad placements turned on with test mode; empty when the ad settings were already saved. */
   adPlacementsEnabled: string[];
+  /** The demo blog post's slug when this run published it; empty when it was there already. */
+  blogPostsCreated: string[];
 }
 
 /** A UUID version 7 (time first, then random bits), like the ids the API makes (decision 0013). */
@@ -308,17 +311,58 @@ export async function ensureTestAds(
   report.adPlacementsEnabled.push(...enabled.rows.map((row) => row.key).sort());
 }
 
+/** The paragraphs as HTML; the text is ours and holds no markup, so it is escaped, not sanitised. */
+function paragraphsHtml(paragraphs: readonly string[]): string {
+  const escape = (text: string): string =>
+    text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return paragraphs.map((paragraph) => `<p>${escape(paragraph)}</p>`).join('');
+}
+
+/**
+ * Publishes the demo blog post unless a post (live or deleted) already has its slug, so an admin's edit or
+ * removal is never undone.
+ */
+export async function ensureDemoBlogPost(
+  database: pg.ClientBase,
+  report: DemoSeedReport,
+  now: Date,
+): Promise<void> {
+  const post = DEMO_BLOG_POST;
+  const existing = await database.query('select 1 from blog_posts where slug = $1', [post.slug]);
+  if ((existing.rowCount ?? 0) > 0) {
+    return;
+  }
+  const words = post.paragraphs.join(' ').split(/\s+/u).length;
+  await database.query(
+    `insert into blog_posts
+       (id, slug, title, excerpt, content_html, reading_time_minutes, status, published_at, updated_at)
+     values ($1, $2, $3, $4, $5, $6, 'PUBLISHED', $7, now())`,
+    [
+      uuidV7(),
+      post.slug,
+      post.title,
+      post.excerpt,
+      paragraphsHtml(post.paragraphs),
+      Math.max(1, Math.round(words / 200)),
+      now,
+    ],
+  );
+  report.blogPostsCreated.push(post.slug);
+}
+
 /** Writes whatever of the demo catalogue is missing. */
 export async function seedDemo(services: DemoSeedServices): Promise<DemoSeedReport> {
   const report: DemoSeedReport = {
     categoriesCreated: [],
     gamesCreated: [],
     adPlacementsEnabled: [],
+    blogPostsCreated: [],
   };
   const now = services.now ?? new Date();
   const { database } = services;
   const categoryIds = await ensureCategories(database, report);
   await ensureTestAds(database, report);
+  await ensureDemoBlogPost(database, report, now);
 
   const existing = await database.query<{
     id: string;
@@ -352,7 +396,7 @@ export async function seedDemo(services: DemoSeedServices): Promise<DemoSeedRepo
   );
   if (missing.length === 0 && made.length === 0) {
     services.log('Demo games: all there already; nothing changed.');
-    if (report.adPlacementsEnabled.length > 0) {
+    if (report.adPlacementsEnabled.length > 0 || report.blogPostsCreated.length > 0) {
       await services.refreshCaches();
     }
     return report;

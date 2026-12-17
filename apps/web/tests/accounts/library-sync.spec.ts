@@ -3,7 +3,7 @@
  * account (FE-0026). Two browser contexts stand for two devices. The game is played for real with the Canvas
  * SDK example (`support/example-game.ts`), and progress goes through the real SDK in the game frame.
  */
-import { expect, test, type Browser, type Frame, type Page } from '@playwright/test';
+import { type Browser, type Frame, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import {
@@ -15,6 +15,7 @@ import {
   setRegistrationOpen,
   uniqueEmail,
 } from '../support/account-state';
+import { expect, test } from '../support/csp-test';
 import { withClient } from '../support/database';
 import { refreshGame, requireExample, serveExample } from '../support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';

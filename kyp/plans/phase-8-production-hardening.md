@@ -579,6 +579,12 @@ Write each one into its step, or in a decision record where it is a real choice.
     website's own tests on Firefox, WebKit and Phone WebKit, which pull requests skip
     ([../testing.md](../testing.md) section 8; those browsers need their own screenshot baselines).
   - **Where:** `tests/e2e/`, `.github/workflows/`, `scripts/src/lighthouse/`.
+  - **Part done by the website plan (P8-FE-02, P8-FE-05, 2026-12-17):** the Lighthouse gates on LCP, layout
+    shift and accessibility, search and a blog post measured, and `pnpm js:budget` in the Lighthouse job
+    ([FE-0033](../frontend/decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)); a nightly workflow,
+    `.github/workflows/nightly.yml`, running the website's own tests on Desktop Firefox, Desktop WebKit and
+    Phone WebKit, which compare no screenshots (`ignoreSnapshots`) instead of keeping their own baselines.
+    The other nightly suites are still this step's.
   - **Depends on:** P8-PL-06 and the area hardening plans.
   - **Done when:** everything passes, or each failure is a known `Blocked` item with a written reason.
   - **Tests:** the full suite.
@@ -688,3 +694,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | Deploy work merged on main. Image publishing to GHCR now also waits for the repository variable `DEPLOY_PUBLISH_IMAGES=true` (decision 0032 point 6, runbook "Set up a server"), so no images fill the private registry before a server exists. |
 | 2026-12-17 | P8-PL-07 built up to the owner's store ([decision 0033](../decisions/0033-backups-from-one-container.md)), not ticked: the backup image and script, the `backup` service and its Garage key, the systemd timer, the pre-deploy dump through `deploy.sh` (which now treats `backup` as a sixth release image), the marker wired into the worker (P8-PL-08), `pnpm backup:check` in CI, the runbook "Restore a backup". Blocked row added for the real store, the timer on the server and a restore onto a throwaway server. |
 | 2026-12-17 | CI run 50043766484 on the backups work: the image scan found HIGH issues in the age and rclone release binaries (Go 1.27.0, old x/net), and the backup check could not read its test key in CI (no capabilities, file owned by the runner). Both tools are now built from source with Go 1.27.5 (decision 0033 point 1); the check's throwaway key is readable inside its private folder. |
+| 2026-12-17 | P8-PL-11: part done by the website plan (P8-FE-02, P8-FE-05): the Lighthouse gates and JavaScript budget (FE-0033) and `.github/workflows/nightly.yml` with the website's tests on Firefox, WebKit and Phone WebKit. |

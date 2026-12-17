@@ -29,6 +29,8 @@
     "db:seed": "pnpm --filter @zappyo/database db:seed",
     "db:seed:demo": "tsx --conditions=@zappyo/source scripts/seed-demo.ts",
     "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
+    "js:budget": "pnpm --filter @zappyo/scripts exec tsx javascript-budget.ts",
+    "web:bundle-scan": "pnpm --filter @zappyo/scripts exec tsx client-bundle-scan.ts",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
     "prepare": "lefthook install",
     "docker:smoke": "tsx scripts/docker-smoke.ts",

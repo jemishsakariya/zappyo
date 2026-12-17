@@ -3,9 +3,10 @@
  * axe in both themes, and the FAQ item's keyboard behaviour in a real browser.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { readSiteName } from './support/backend-state';
+import { expect, test } from './support/csp-test';
 import { hideSidebarCategories } from './support/screenshots';
 
 const THEMES = ['dark', 'light'] as const;

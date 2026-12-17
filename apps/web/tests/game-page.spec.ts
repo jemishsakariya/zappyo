@@ -5,8 +5,8 @@
  * (`packages/game-sdk/dist/examples/canvas-sdk`), so the page goes from Play to a game that is playing. The
  * real upload, processing and serving through the proxy are P2-FE-15's.
  */
-import { expect, test } from '@playwright/test';
 
+import { expect, test } from './support/csp-test';
 import { gameDomain, refreshGame, requireExample, serveExample } from './support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from './support/game-state';
 

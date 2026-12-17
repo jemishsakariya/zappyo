@@ -16,14 +16,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { dataOf, PublicAdsConfigSchema } from '@zappyo/validation';
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Frame,
-  type Locator,
-  type Page,
-} from '@playwright/test';
+import { type APIRequestContext, type Frame, type Locator, type Page } from '@playwright/test';
 
 import {
   ADSBYGOOGLE,
@@ -49,6 +42,7 @@ import {
 } from '../support/ads-state';
 import { refreshCaches, revalidateWebsiteTags } from '../support/cache-refresh';
 import { createCatalog, removeCatalog, type Catalog } from '../support/catalog-state';
+import { expect, test } from '../support/csp-test';
 import { withClient } from '../support/database';
 import { refreshGame, requireExample, serveExample } from '../support/example-game';
 import { createDraftGame, publishGame, removeGame, type TestGame } from '../support/game-state';

@@ -11,6 +11,7 @@ import { dropCachedPublicSettings } from './backend-state';
 import { refreshCaches } from './cache-refresh';
 import { withClient } from './database';
 import { uuidV7 } from './game-state';
+import { waitForPolicyToFollowSettings } from './policy-state';
 
 /** The six system placements (decision 0027 point 2). */
 export const SYSTEM_PLACEMENTS = [
@@ -206,6 +207,7 @@ export async function enableAdsense(placementKeys: readonly string[]): Promise<v
 export async function refreshAds(request: APIRequestContext): Promise<void> {
   await dropCachedPublicSettings();
   await refreshCaches(request, ['ads', 'settings']);
+  await waitForPolicyToFollowSettings(request);
 }
 
 /** The test provider's answers on this site, through its cookie (read in test mode only). */

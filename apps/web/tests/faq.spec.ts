@@ -6,11 +6,12 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import { z } from 'zod';
 
 import { refreshCaches, revalidateWebsiteTags } from './support/cache-refresh';
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 /** The one project these tests run in: they change shared data. */

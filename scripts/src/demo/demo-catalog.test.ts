@@ -2,7 +2,7 @@ import { GAME_KEY_PATTERN } from '@zappyo/validation';
 import { isValidSlug } from '@zappyo/utilities';
 import { describe, expect, it } from 'vitest';
 
-import { DEMO_CATEGORIES, DEMO_GAMES, numbersFrom } from './demo-catalog.js';
+import { DEMO_BLOG_POST, DEMO_CATEGORIES, DEMO_GAMES, numbersFrom } from './demo-catalog.js';
 
 describe('the demo catalogue', () => {
   it('has enough games to fill every homepage section and a few pages of lists', () => {
@@ -48,5 +48,11 @@ describe('the demo catalogue', () => {
     for (const game of DEMO_GAMES) {
       expect(game.dislikes).toBeLessThan(game.likes);
     }
+  });
+
+  it('has one blog post with a valid slug and plain paragraphs (P8-FE-01)', () => {
+    expect(isValidSlug(DEMO_BLOG_POST.slug)).toBe(true);
+    expect(DEMO_BLOG_POST.paragraphs.length).toBeGreaterThanOrEqual(3);
+    expect(DEMO_BLOG_POST.paragraphs.some((paragraph) => /[<>&]/u.test(paragraph))).toBe(false);
   });
 });

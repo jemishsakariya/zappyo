@@ -17,7 +17,7 @@ const REPORT = {
 };
 
 describe('the Lighthouse configuration', () => {
-  it('measures the three pages on the base address, three times each', () => {
+  it('measures the five key pages on the base address, three times each', () => {
     const config = lighthouseConfig('mobile', 'http://localhost:3000/', ['--headless=new']);
     expect(config).toMatchObject({
       ci: {
@@ -26,6 +26,8 @@ describe('the Lighthouse configuration', () => {
             'http://localhost:3000/',
             'http://localhost:3000/category/action',
             'http://localhost:3000/games/neon-runner',
+            'http://localhost:3000/search?q=neon',
+            'http://localhost:3000/blog/five-games-for-a-coffee-break',
           ],
           numberOfRuns: 3,
           settings: { chromeFlags: '--headless=new' },
@@ -41,20 +43,22 @@ describe('the Lighthouse configuration', () => {
     expect(mobile).not.toContain('preset');
   });
 
-  it('fails only on layout shift above 0.1; the other targets are warnings', () => {
+  it('fails on LCP, layout shift and accessibility; blocking time and performance warn (P8-FE-02)', () => {
     const config = lighthouseConfig('mobile', 'http://x.test', []);
     expect(config).toMatchObject({
       ci: {
         assert: {
           assertions: {
             'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
-            'largest-contentful-paint': ['warn', { maxNumericValue: 2_500 }],
+            'largest-contentful-paint': ['error', { maxNumericValue: 2_500 }],
+            'categories:accessibility': ['error', { minScore: 0.95 }],
             'total-blocking-time': ['warn', { maxNumericValue: 200 }],
+            'categories:performance': ['warn', { minScore: 0.9 }],
           },
         },
       },
     });
-    expect(JSON.stringify(config).match(/"error"/gu)).toHaveLength(1);
+    expect(JSON.stringify(config).match(/"error"/gu)).toHaveLength(3);
   });
 });
 

@@ -77,23 +77,31 @@ Vitals. We track it on its own as "game load duration".
 
 ## 5. JavaScript budget
 
-| Part | Budget (compressed) |
+Measured as the gzipped size of every `<script src>` in the page's HTML, production build; scripts marked
+`nomodule` (old-browser polyfills, never downloaded by a modern browser) are left out. The budget was set in
+P8-FE-02 from the built website ([FE-0033](./decisions/FE-0033-javascript-budget-and-lighthouse-gates.md));
+the first figure, 110 kB shared, was below what React and Next.js alone weigh (about 131 KiB).
+
+| Part | Budget (gzipped) |
 |---|---|
-| First-load JavaScript shared by all pages (framework + shell islands) | 110 kB or less |
-| Extra JavaScript for a list page or the home page | 30 kB or less |
-| Extra JavaScript for the game page **before** Play | 40 kB or less |
-| The player core, loaded on Play | Loaded on demand, not counted above. As built (P2-FE-13, changed at P3-PL-05): part of the game page's own code, loaded with that page only and rendered on the server in place (no `next/dynamic`, whose streamed placeholder shifted the page); the game page needs 14 KiB more than the home page with it, so it is counted in the 40 kB ([FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) |
+| JavaScript shared by every page (framework, shell, consent, analytics client) | 240 KiB or less |
+| Extra JavaScript for any other page (list pages, home, search, the blog) | 30 KiB or less |
+| Extra JavaScript for the game page **before** Play | 40 KiB or less |
+| The player core, loaded on Play | Loaded on demand, not counted above. As built (P2-FE-13, changed at P3-PL-05): part of the game page's own code, loaded with that page only and rendered on the server in place (no `next/dynamic`, whose streamed placeholder shifted the page); so it is counted in the game page's 40 KiB ([FE-0020](./decisions/FE-0020-minimal-game-page-cache-index-and-player-loading.md)) |
 | Ad and consent scripts | Third-party; loaded after the page is interactive and only with consent |
 
-Budgets are checked in CI from Phase 8 (a build that goes over fails). Before that, the bundle report is
-checked by hand at the end of each phase.
+`pnpm js:budget` (`scripts/javascript-budget.ts`, `scripts/src/lighthouse/javascript-budget.ts`) measures
+the homepage, a category, the game page, search, the blog and a blog post on a running website and fails
+over budget; CI runs it in the Lighthouse job. The numbers are in section 11.
 
 Rules:
 
 - Do not import a large library for a small job. Check the size before adding a dependency.
 - Import only what is used (`import { Heart } from 'lucide-react'`, never the whole set).
 - Code that only some visitors need is loaded on demand with dynamic import: the report
-  dialog, the share menu, the rich upload form on `/submit-game`, the mobile drawer.
+  dialog and the phone drawer load on their first opening (P8-FE-02), and stay mounted after it.
+- Each package and app says which of its files have side effects (`"sideEffects"` in `package.json`), so a
+  feature's `index.ts` does not pull its unused components into every page.
 - No client-side data library and no global state library in the shell.
 - Third-party scripts go through `next/script` with the latest safe strategy, never in `<head>` blocking.
 
@@ -137,8 +145,8 @@ Rules:
 | When | Tool | What |
 |---|---|---|
 | While developing | Browser dev tools, Lighthouse on a throttled phone profile | LCP, CLS, long tasks, bundle size |
-| In CI (from Phase 3, a report) | `pnpm lighthouse` (Lighthouse CI) on the homepage, a category page and a game page before Play, phone and desktop profiles, three runs each, against a production build with the demo catalogue and empty ad slots (decision 0024) | Scores, LCP, CLS and TBT in the job summary and the `lighthouse-report` artifact. CLS over 0.1 fails the job; the other targets only warn |
-| In CI (from Phase 8) | Lighthouse CI on key pages (home, a category, a game, a blog post) against a production build | Budgets for LCP, CLS, total blocking time and JavaScript size. Regressions fail the build. |
+| In CI (Lighthouse job) | `pnpm lighthouse` (Lighthouse CI) on the homepage, a category page, a game page before Play, search and a blog post, phone and desktop profiles, three runs each, against a production build with the demo catalogue (and its demo blog post) and empty ad slots (decision 0024) | Scores, LCP, CLS and TBT in the job summary and the `lighthouse-report` artifact. Since P8-FE-02 ([FE-0033](./decisions/FE-0033-javascript-budget-and-lighthouse-gates.md)) LCP over 2.5 s, CLS over 0.1 and an accessibility score under 0.95 fail the job; TBT over 200 ms and a performance score under 0.9 warn (they follow the machine's CPU) |
+| In CI (Lighthouse job, before Lighthouse) | `pnpm js:budget` on six pages of the same build | The JavaScript budget of section 5; over budget fails the job. A big import added to the shell on purpose failed it (P8-FE-02) |
 | In CI | Playwright layout-shift check | CLS on key pages with ads on |
 | In production | No real-user monitoring of web vitals: the owner chose none at P7-PL-01 (decision 0030; P7-FE-05 dropped) | — |
 | In production | Search Console's Core Web Vitals report | Google's field data |
@@ -209,3 +217,65 @@ schema in the website's bundle, because `@zappyo/validation` did not say it has 
 budget with a decision record, is P8-FE-02 (plan note there). The Lighthouse numbers above stay within
 target meanwhile.
 
+
+## 12. Phase 8: measured, fixed and audited (P8-FE-01 to P8-FE-03, 2026-12-17)
+
+**JavaScript** (`pnpm js:budget`, production build, gzipped, polyfills marked `nomodule` left out; the
+"before" run kept the shared part and the game page):
+
+| Page | Before | After | Own extra | Budget for the extra |
+|---|---|---|---|---|
+| Shared by every page | 276.7 KiB | 228.0 KiB | — | 240 KiB shared |
+| Homepage | — | 232.2 KiB | 4.2 KiB | 30 KiB |
+| Category page | — | 231.5 KiB | 3.5 KiB | 30 KiB |
+| Game page (before Play) | 283.4 KiB | 248.7 KiB | 20.7 KiB | 40 KiB |
+| Search | — | 231.0 KiB | 3.0 KiB | 30 KiB |
+| Blog, blog post | — | 231.3 KiB | 3.3 KiB | 30 KiB |
+
+What changed: `"sideEffects"` in `apps/web/package.json` (276.7 to 243.0 KiB shared: each feature's
+`index.ts` had pulled all its client components into every page); the phone drawer and the report dialog
+load on their first opening (to 228.0 KiB). What is left of the shared part: React, React DOM and the
+Next.js runtime (about 131 KiB), Zod (about 34 KiB, used by every form and every API answer the browser
+checks; the next large saving if one is needed), the shared schemas, our shell, Radix and `tailwind-merge`.
+
+**Lighthouse** (`pnpm lighthouse`, local production build with the demo catalogue, the ad slots filled by
+the test provider, the middle of three runs; SEO is low only because every environment but production
+sends `noindex`):
+
+| Page | Profile | Performance | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|---|
+| Homepage | Phone | 96 | 100 | 100 | 69 | 1.1 s | 0.000 | 237 ms |
+| Category page | Phone | 99 | 100 | 100 | 69 | 1.1 s | 0.000 | 101 ms |
+| Game page (before Play) | Phone | 97 | 100 | 100 | 69 | 1.2 s | 0.001 | 186 ms |
+| Search | Phone | 98 | 100 | 100 | 66 | 1.1 s | 0.000 | 167 ms |
+| Blog post | Phone | 100 | 100 | 100 | 69 | 0.9 s | 0.000 | 92 ms |
+| Homepage | Desktop | 100 | 100 | 100 | 69 | 0.3 s | 0.000 | 2 ms |
+| Category page | Desktop | 100 | 100 | 100 | 69 | 0.3 s | 0.000 | 7 ms |
+| Game page (before Play) | Desktop | 100 | 100 | 100 | 69 | 0.3 s | 0.000 | 1 ms |
+| Search | Desktop | 100 | 100 | 100 | 66 | 0.3 s | 0.000 | 23 ms |
+| Blog post | Desktop | 100 | 100 | 100 | 69 | 0.3 s | 0.000 | 12 ms |
+
+Every page meets LCP and layout shift on both profiles, and the run passes its gates (FE-0033). The LCP
+element on the phone: the first tile's picture on the homepage, the category page and search (the one
+picture with high priority); the cover picture of the player's start screen on the game page; a paragraph
+on the blog post. Blocking
+time follows the machine's free CPU: the homepage's three phone runs were 135, 237 and 320 ms here, the
+only warning. An earlier run while load tests used the same machine measured the blog post at 3.4 s LCP
+(runs 0.9, 2.8 and 3.4 s) and 603 ms blocking time; on a quiet machine the same build gives 0.9 s and
+92 ms, so the page itself is not slow. The phone homepage's blocking time and the numbers behind the CDN
+are checked again on the production build (P8-FE-01, Blocked row).
+
+**The image, font and third-party audit (P8-FE-03).** No open item.
+
+| Item | Finding |
+|---|---|
+| Picture sizes | Every picture goes through `GameArt` or `PostImage` (`next/image` with `sizes`, the media host's `w320`/`w640`/`w1280` variants and fixed dimensions). Checked in `tests/third-parties-and-images.spec.ts`: no picture on the key pages is more than twice its drawn size in device pixels (or the smallest variant). |
+| Priority | Only the page's largest picture asks for high priority (`priority` gives `loading="eager"` and `fetchPriority="high"`): the first tile of a list page, a blog post's picture. The same spec checks at most one per page. |
+| Fonts | Both families self-hosted with `next/font/local` (`apps/web/lib/fonts.ts`), `font-display: swap`, a size-adjusted fallback, and preloaded (the `Link: rel=preload` header of every page). |
+| Google Analytics | `features/analytics/components/google-analytics.tsx`: only with a measurement id **and** analytics consent (FE-0031). |
+| Sentry (browser) | `features/monitoring`: only with `SENTRY_DSN` **and** analytics consent (FE-0032). |
+| Ad providers (AdSense) | `@zappyo/ad-providers`: only when an admin enables the provider, and only with ad consent (flows 25 and 27 in testing.md). `internal_promo` and `test` load nothing from outside. |
+| Consent tool | `NONE` and `STUB` load nothing from outside. |
+| Bot check (Turnstile) | `features/bot-check`: on the pages with a protected form, and on the game page only once the report dialog opens. Loads **before** consent: the accepted exception of [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md), because the form cannot be sent without it. |
+| Game domain and external game hosts | Only after Play (`tests/game-page.spec.ts`, `tests/third-parties-and-images.spec.ts`). |
+| Anything else | None: before consent and Play the key pages ask only our own origin and the media host (`tests/third-parties-and-images.spec.ts`, every browser project). |

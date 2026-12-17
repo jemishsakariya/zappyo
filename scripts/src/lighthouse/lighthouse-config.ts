@@ -1,21 +1,27 @@
 /**
- * What the Lighthouse run measures (P3-PL-03, kyp/frontend/performance.md section 9): the homepage, a
- * category page and a game page before Play, on Lighthouse's phone profile (a mid-range phone on a slow
- * 4G network, simulated) and its desktop profile. Three runs of each; the middle one is reported.
+ * What the Lighthouse run measures (P3-PL-03, P8-FE-01, kyp/frontend/performance.md section 9): the
+ * homepage, a category page, a game page before Play, a search and a blog post, on Lighthouse's phone
+ * profile (a mid-range phone on a slow 4G network, simulated) and its desktop profile. Three runs of each;
+ * the middle one is reported.
  *
- * Until Phase 8 the scores are a report, not a gate. Layout shift is the one exception: the ad slots are
- * drawn empty (`WEB_SHOW_AD_PLACEHOLDERS=true`), and a shift above 0.1 fails the run. Pure data and pure
+ * Since Phase 8 the Core Web Vitals targets the lab can measure are a gate (P8-FE-02, decision FE-0033):
+ * the median of the three runs over LCP 2.5 s or layout shift 0.1 fails the run, and so does an
+ * accessibility score under 95. Blocking time (200 ms) and the performance score (90) stay warnings: they
+ * follow the machine's free CPU, and the same build on the same machine measured 172 to 329 ms. The pages
+ * draw their ad slots filled by the test provider (the demo seed turns test mode on). Pure data and pure
  * functions, so it is tested without a browser.
  */
 
 export const LIGHTHOUSE_PROFILES = ['mobile', 'desktop'] as const;
 export type LighthouseProfile = (typeof LIGHTHOUSE_PROFILES)[number];
 
-/** The pages, on the demo catalogue (`pnpm db:seed:demo`). */
+/** The pages, on the demo catalogue (`pnpm db:seed:demo`, which also publishes the blog post). */
 export const LIGHTHOUSE_PAGES = [
   { name: 'Homepage', path: '/' },
   { name: 'Category page', path: '/category/action' },
   { name: 'Game page (before Play)', path: '/games/neon-runner' },
+  { name: 'Search', path: '/search?q=neon' },
+  { name: 'Blog post', path: '/blog/five-games-for-a-coffee-break' },
 ] as const;
 
 /** The Core Web Vitals targets (kyp/frontend/performance.md section 2), as Lighthouse audits. */
@@ -51,7 +57,7 @@ export function lighthouseConfig(
             { maxNumericValue: TARGETS.cumulativeLayoutShift, aggregationMethod: 'median' },
           ],
           'largest-contentful-paint': [
-            'warn',
+            'error',
             { maxNumericValue: TARGETS.largestContentfulPaintMs, aggregationMethod: 'median' },
           ],
           'total-blocking-time': [
@@ -59,7 +65,7 @@ export function lighthouseConfig(
             { maxNumericValue: TARGETS.totalBlockingTimeMs, aggregationMethod: 'median' },
           ],
           'categories:performance': ['warn', { minScore: 0.9, aggregationMethod: 'median' }],
-          'categories:accessibility': ['warn', { minScore: 0.95, aggregationMethod: 'median' }],
+          'categories:accessibility': ['error', { minScore: 0.95, aggregationMethod: 'median' }],
         },
       },
     },
@@ -109,7 +115,8 @@ export function pageResultOf(profile: LighthouseProfile, url: string, report: un
 }
 
 function nameOf(url: string): string {
-  const path = new URL(url).pathname;
+  const { pathname, search } = new URL(url);
+  const path = `${pathname}${search}`;
   return LIGHTHOUSE_PAGES.find((page) => page.path === path)?.name ?? path;
 }
 

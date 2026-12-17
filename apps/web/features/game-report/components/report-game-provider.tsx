@@ -12,10 +12,19 @@ import {
   type ReactNode,
 } from 'react';
 
+import dynamic from 'next/dynamic';
+
 import { useToast } from '@zappyo/ui';
 
 import type { ReportedGame } from '../lib/report-details';
-import { ReportGameDialog } from './report-game-dialog';
+
+/**
+ * The dialog and its form (with the form library and the bot check) load the first time a visitor opens
+ * it, not with the game page (kyp/frontend/performance.md section 5, P8-FE-02).
+ */
+const ReportGameDialog = dynamic(() =>
+  import('./report-game-dialog').then((dialogModule) => dialogModule.ReportGameDialog),
+);
 
 /** The toast that confirms a report (ui-ux-design-system.md section 8). */
 export const REPORT_SENT_MESSAGE = 'Report sent. Thank you.';
@@ -48,40 +57,45 @@ export function ReportGameProvider({
 }: ReportGameProviderProps): JSX.Element {
   const { showToast } = useToast();
   const [opening, setOpening] = useState<Opening | null>(null);
+  // Mounted from the first opening on, so closing animates and returns focus.
+  const [wasOpened, setWasOpened] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
 
   const openReport = useCallback((reason?: GameReportReason): void => {
     const focused = document.activeElement;
     opener.current = focused instanceof HTMLElement ? focused : null;
     setOpening({ reason: reason ?? null });
+    setWasOpened(true);
   }, []);
   const control = useMemo(() => ({ openReport }), [openReport]);
 
   return (
     <ReportGameContext value={control}>
       {children}
-      <ReportGameDialog
-        game={game}
-        isOpen={opening !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) {
+      {wasOpened ? (
+        <ReportGameDialog
+          game={game}
+          isOpen={opening !== null}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              setOpening(null);
+            }
+          }}
+          initialReason={opening?.reason ?? null}
+          botCheckSiteKey={botCheckSiteKey}
+          onSent={() => {
             setOpening(null);
-          }
-        }}
-        initialReason={opening?.reason ?? null}
-        botCheckSiteKey={botCheckSiteKey}
-        onSent={() => {
-          setOpening(null);
-          showToast(REPORT_SENT_MESSAGE);
-        }}
-        onCloseAutoFocus={(event) => {
-          const target = opener.current;
-          if (target?.isConnected === true) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
-      />
+            showToast(REPORT_SENT_MESSAGE);
+          }}
+          onCloseAutoFocus={(event) => {
+            const target = opener.current;
+            if (target?.isConnected === true) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
+        />
+      ) : null}
     </ReportGameContext>
   );
 }

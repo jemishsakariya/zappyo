@@ -23,7 +23,7 @@ import {
   staysOpenDuringMaintenance,
   type MaintenanceState,
 } from '@/lib/maintenance';
-import { pageCspSources } from '@/lib/page-csp-sources';
+import { formCspSources } from '@/lib/page-csp-sources';
 import {
   buildContentSecurityPolicy,
   CONTENT_SECURITY_POLICY_HEADER,
@@ -82,15 +82,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     adSources: adCspSources(adSources),
     // Google Analytics' hosts, only while an admin has set a measurement id (P7-FE-06).
     analyticsSources: googleAnalyticsCspSources(googleAnalyticsMeasurementId),
-    // The bot-check widget and the upload host, only on the pages that use them (decision 0028 section 8).
-    pageSources: pageCspSources(request.nextUrl.pathname, {
-      storageUploadOrigin: webConfig.storageUploadOrigin,
-    }),
+    // The bot-check widget and the upload host, on every page: a link keeps the first page's policy (FE-0034).
+    pageSources: formCspSources({ storageUploadOrigin: webConfig.storageUploadOrigin }),
     // The error tracker, only while a DSN is set (FE-0032).
     monitoringSources: ingestOrigin === null ? [] : [ingestOrigin],
     // Violations are reported to our own API (P8-FE-07).
     reportEndpoint,
     reportOnly: CONTENT_SECURITY_POLICY_REPORT_ONLY,
+    servedOverHttps: webConfig.webOrigin.startsWith('https://'),
   });
   const reportingEndpoints = reportingEndpointsHeaderOf(reportEndpoint);
 

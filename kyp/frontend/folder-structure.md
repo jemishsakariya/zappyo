@@ -214,8 +214,8 @@ apps/web/
 │   ├── settings-source.ts        The proxy's in-memory cache of a value from the public settings
 │   ├── maintenance.ts            Maintenance mode in the proxy: the 30-second switch, open paths, the 503
 │   ├── maintenance-page.ts       The maintenance page's HTML (FE-0028)
-│   ├── page-csp-sources.ts       What one kind of page adds to the CSP: the bot check on the form pages and
-│   │                             game pages, the storage upload origin on the developer pages (0028)
+│   ├── page-csp-sources.ts       What the forms add to every page's CSP: the bot check and the storage
+│   │                             upload origin (0028, FE-0034)
 │   ├── tokens/                   Token values copied for the maintenance page, which has no stylesheet
 │   ├── fonts.ts                  The two fonts, self-hosted with next/font/local
 │   ├── cache-tags.ts             The cache tag functions (from @zappyo/validation) and the cache time limits
@@ -254,6 +254,9 @@ apps/web/
 │   ├── submit-game-status.spec.ts  The status link: details, history, invalid links, re-upload (P6-FE-09)
 │   ├── analytics.spec.ts         The events the browser sends: page views, category_view, the player
 │   │                             funnel, search, favorites, nothing from a preview (P7-FE-01 to 04)
+│   ├── accessibility.spec.ts     axe on every page type in both themes, and the keyboard-only flow (P8-FE-04)
+│   ├── third-parties-and-images.spec.ts  No third party before consent, no game domain before Play, no
+│   │                             oversized picture, one high-priority picture at most (P8-FE-03)
 │   ├── accounts/                 With registration opened, in the "Accounts Chromium" project that runs
 │   │                             after the others, one file at a time: accounts.spec.ts (P3-FE-15) and
 │   │                             library-sync.spec.ts (favorites, plays and progress on two devices, P3-FE-16)
@@ -268,7 +271,10 @@ apps/web/
 │   │                             feature switches, P7-FE-01, 04, 06), rankings.spec.ts (seeded statistics,
 │   │                             the worker's compute-trending, list orders and badges, P7-FE-07)
 │   └── support/                  Helpers that set up data through PostgreSQL and Redis (`pg`, `ioredis`);
-│                                 database.ts (the connection); game-state.ts creates and publishes a game;
+│                                 csp-test.ts (the `test` every spec uses: it fails a test on any CSP
+│                                 violation, P8-FE-07); policy-state.ts waits until the policy follows the
+│                                 ad and analytics settings; live-links.ts finds a link that still answers
+│                                 200 (other specs remove their data meanwhile); database.ts (the connection); game-state.ts creates and publishes a game;
 │                                 example-game.ts answers its address with the Canvas SDK example;
 │                                 homepage-state.ts makes fixed home content, swaps the homepage layout and
 │                                 puts it back; catalog-state.ts makes categories, tags and published games

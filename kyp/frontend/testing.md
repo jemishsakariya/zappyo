@@ -80,8 +80,11 @@ Server components that only compose other components are covered by Playwright i
 | Accounts Chromium | Chromium, 1440×900: only `tests/accounts/`, after the two Chromium projects | 1440×900 |
 | Site-wide Chromium | Chromium, 1440×900: only `tests/site-wide/`, after Accounts Chromium | 1440×900 |
 
-Every flow runs on Desktop Chromium and Phone Chromium on each pull request. The full matrix runs before a
-release and nightly. The player account tests open registration, a setting that changes every page's
+Every flow runs on Desktop Chromium and Phone Chromium on each pull request. Desktop Firefox, Desktop WebKit
+and Phone WebKit run every flow nightly (`.github/workflows/nightly.yml`, P8-FE-05: one job per browser,
+and by hand with "Run workflow") and before a release. Screenshots are compared in the two Chromium
+projects only, where the approved images were drawn: the other three set `ignoreSnapshots` and check
+behaviour. The player account tests open registration, a setting that changes every page's
 header, so they run in "Accounts Chromium" once the others are done (on each pull request too; locally
 `--project="Accounts Chromium" --no-deps` runs them alone). The project has one worker, so its files run
 one after another; each opens registration at its start and closes it again at its end.
@@ -102,6 +105,26 @@ every public game: the test seeds daily statistics and play counts for six games
 counts to 2 and 3, runs the real job once (`pnpm --filter @zappyo/worker run-job compute-trending`, BE-0034),
 checks `/popular-games`, `/trending-games` and the homepage's trending, most-played and category sections
 (also on a Pixel 7 context), and puts every game's scores, the homepage and the settings back.
+
+**Known limitations of the other browsers (P8-FE-05),** each skipped in its test with the reason: headless
+Firefox crashes (the page process) while axe reads the contact form and the report dialog with their field
+messages shown, so those two axe checks run in Chromium and WebKit only (the pages pass axe in Firefox in
+`accessibility.spec.ts`); and Playwright cannot look into the frame Firefox refuses to show, so the
+framing test runs in Chromium and WebKit (the headers that refuse framing are checked in every browser).
+Headless Firefox in the sandbox and in CI has no WebGL (game-player.md section 14).
+
+**Real devices (P8-FE-05, manual).** Not run yet: it needs a person with the devices (plan Blocked row).
+Fill in one row per device and browser, each cell "passes" or the known limitation:
+
+| Device and browser | Browse and search | HTML5 game | Phaser game | Unity game | Fullscreen and orientation | Touch controls | Drawer | Upload on `/submit-game` | Tester, date |
+|---|---|---|---|---|---|---|---|---|---|
+| Recent iPhone, Safari | | | | | | | | | |
+| Mid-range Android phone, Chrome | | | | | | | | | |
+| iPad, Safari | | | | | | | | | |
+| Desktop Chrome | | | | | | | | | |
+| Desktop Firefox | | | | | | | | | |
+| Desktop Safari | | | | | | | | | |
+| Desktop Edge | | | | | | | | | |
 
 **Analytics in browser tests (Phase 7).** The website servers the Playwright configs start set
 `ANALYTICS_COUNT_AUTOMATED_BROWSERS=true`, so the automated browser sends events like a visitor's.
@@ -174,11 +197,20 @@ Flows 4–9 are also the frontend half of the spec's required end-to-end scenari
 - No fixed waits. Wait for a visible result.
 - Each test sets up and cleans what it needs; tests do not depend on each other.
 - Trace recording is off by default and turned on only to debug a failure.
+- Import `test` and `expect` from `tests/support/csp-test.ts`, not from `@playwright/test` (P8-FE-07,
+  [FE-0034](./decisions/FE-0034-enforced-content-security-policy.md)). Its automatic fixture listens to
+  `securitypolicyviolation` in every page of the test and fails the test on any policy violation. A test
+  that breaks the policy on purpose sets `test.use({ cspViolationsAllowed: true })`.
 
 ## 5. Accessibility checks
 
 - **Automatic:** every Playwright page flow runs axe on the final screen. Any serious or critical finding
-  fails the test. Runs in both themes.
+  fails the test. Runs in both themes. `tests/accessibility.spec.ts` (P8-FE-04) runs axe on the whole page
+  (the shell too) of every page type in both themes: the lists, search with and without results, favorites,
+  recently played, the blog, a blog post and a blog category, the FAQ, contact, submit a game, the account
+  pages, a CMS page, a category, a tag or collection, a game page and the 404. It also walks the main flow
+  with the keyboard alone: Tab to search, find a game, open it with Enter, add it to the favorites with
+  Space, start it with Enter.
 - **Keyboard pass (manual, each phase):** reach and use everything on the new screens with the keyboard
   only; focus is always visible; focus order makes sense; dialogs and the drawer trap and return focus;
   the game can be left with the keyboard.
@@ -188,6 +220,11 @@ Flows 4–9 are also the frontend half of the spec's required end-to-end scenari
 - **Zoom:** at 200% zoom nothing is cut off or overlaps.
 - **Contrast:** token pairs are checked by a unit test that computes contrast for the documented pairs in
   both themes.
+- **Phase 8 manual review (P8-FE-04):** not run yet; it needs a person (plan Blocked row). Record each part
+  here with the date and the tester's name: keyboard-only through browse, search, play, fullscreen and exit,
+  favorites, account, submit a game, contact and report; a desktop and a phone screen reader on the key
+  flows; 200% zoom; reduced motion; focus order and return for the dialogs and the drawer; the player's
+  own screens (`packages/game-adapters`).
 
 ## 6. Visual consistency checks
 
@@ -226,7 +263,12 @@ The goal is to catch a screen drifting away from [ui-ux-design-system.md](./ui-u
 - A Playwright test measures layout shift on home, a category page and a game page with ads on. The limit
   is 0.1; the goal is 0.
 - A Playwright test asserts that no request goes to the game domain before Play.
-- Bundle size and Lighthouse budgets: see [performance.md](./performance.md).
+- `tests/third-parties-and-images.spec.ts` (P8-FE-03): before consent and Play, the homepage, the games
+  list, a game page, search, the blog, a category and a blog post ask nothing of any host but our own and the
+  media host, and nothing of the game domain; every picture is at most twice its drawn size in device pixels
+  (or the smallest 320-pixel variant); at most one picture per page has `fetchpriority="high"`.
+- Bundle size and Lighthouse budgets: `pnpm js:budget` and `pnpm lighthouse` in CI, see
+  [performance.md](./performance.md) sections 5 and 9.
 
 ## 8. Security tests
 
@@ -237,9 +279,18 @@ From [security.md](./security.md), each as an automated test:
 - A script tag, an event attribute and a `javascript:` link in rich text do not survive rendering.
 - A game title containing `</script>` does not break JSON-LD.
 - A `next` redirect parameter with a full external URL is ignored.
-- The CSP header is present on HTML responses and contains `frame-ancestors 'none'`; pages report no CSP
-  violation; another origin cannot frame the site (`tests/security-headers.spec.ts`).
-- No secret-looking value appears in the client bundle (a build check).
+- The CSP header is present on HTML responses, enforced (no report-only copy) and contains
+  `frame-ancestors 'none'`; another origin cannot frame the site; the enforced policy stops a script it does
+  not allow and reports it (`tests/security-headers.spec.ts`). Every Playwright test fails on a policy
+  violation (`tests/support/csp-test.ts`, section 4).
+- No secret-looking value, no server-only module and no source map appears in the client bundle:
+  `pnpm web:bundle-scan` (`scripts/client-bundle-scan.ts`) after the build in CI, P8-FE-07.
+
+Where they are: the message checks in `packages/game-adapters/src/messaging/host-messenger.test.ts`; the
+sandbox tokens in `packages/game-adapters/src/frame/frame-builder.test.ts`; rich text in
+`apps/web/lib/sanitize-rich-text.test.ts` and `components/rich-text.test.tsx`; JSON-LD in
+`apps/web/features/seo/json-ld/site-json-ld.test.ts`; the `next` parameter in
+`apps/web/features/account/lib/safe-next-path.test.ts`.
 
 ## 9. What every page must cover before its step is ticked
 

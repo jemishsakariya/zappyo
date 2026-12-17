@@ -1,11 +1,11 @@
 'use client';
 
 import { Moon, Sun } from 'lucide-react';
-import { useSyncExternalStore, type JSX } from 'react';
+import { useEffect, useSyncExternalStore, type JSX } from 'react';
 
 import { IconButton } from '@zappyo/ui';
 
-import { applyTheme, THEME_CHANGE_EVENT } from '../lib/apply-theme';
+import { applyTheme, restoreStoredTheme, THEME_CHANGE_EVENT } from '../lib/apply-theme';
 import { oppositeTheme, type Theme } from '../lib/theme-storage';
 
 function readDocumentTheme(): Theme {
@@ -24,9 +24,15 @@ function serverSnapshot(): null {
   return null;
 }
 
-/** The header button that switches between dark and light. */
+/**
+ * The header button that switches between dark and light. It is on every page, so it also applies the saved
+ * choice on the pages where the inline theme script does not run (`restoreStoredTheme`).
+ */
 export function ThemeToggle(): JSX.Element {
   const theme = useSyncExternalStore(subscribe, readDocumentTheme, serverSnapshot);
+  useEffect(() => {
+    restoreStoredTheme();
+  }, []);
   const nextTheme = theme === null ? null : oppositeTheme(theme);
   const label = nextTheme === null ? 'Switch theme' : `Switch to ${nextTheme} theme`;
 

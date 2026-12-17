@@ -4,10 +4,11 @@
  * off, so `robots.txt` disallows everything; the production rules are unit-tested and checked by the SEO
  * crawl (P4-PL-03).
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
 import { refreshCaches } from './support/cache-refresh';
+import { expect, test } from './support/csp-test';
 import { withClient } from './support/database';
 
 /** The one project these tests run in: they change shared data. */

@@ -19,6 +19,7 @@ const OPTIONS: ContentSecurityPolicyOptions = {
   imageSources: ['https://media.zappyo.games'],
   frameSources: [],
   reportOnly: false,
+  servedOverHttps: true,
 };
 
 /** The policy as a map from directive name to its sources. */
@@ -83,6 +84,13 @@ describe('buildContentSecurityPolicy', () => {
         "object-src 'none'",
         'upgrade-insecure-requests',
       ].join('; '),
+    );
+  });
+
+  it('leaves out upgrade-insecure-requests on a site served over plain HTTP (local runs, P8-FE-07)', () => {
+    const policy = buildContentSecurityPolicy({ ...OPTIONS, servedOverHttps: false });
+    expect(policy).toBe(
+      buildContentSecurityPolicy(OPTIONS).replace('; upgrade-insecure-requests', ''),
     );
   });
 

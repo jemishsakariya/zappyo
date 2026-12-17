@@ -45,6 +45,9 @@ jobs:
           shellcheck infrastructure/production/*.sh
           shellcheck -x -P infrastructure/backup/lib infrastructure/backup/bin/zappyo-backup infrastructure/backup/lib/*.sh
       - run: pnpm turbo run lint typecheck test build
+      # The website's client files hold no secret, no server-only code and no source map (P8-FE-07).
+      - name: Scan the website's client bundle
+        run: pnpm web:bundle-scan
 
   integration:
     name: Integration tests
@@ -150,10 +153,12 @@ jobs:
           path: ${{ matrix.folder }}/playwright-report
           retention-days: 7
 
-  # Lighthouse on the homepage, a category page and a game page, phone and desktop profiles, against the
-  # demo catalogue (P3-PL-03, kyp/frontend/performance.md section 9). The scores are in the job summary;
-  # only a layout shift above 0.1 fails the job until Phase 8. The demo seed turns ads test mode on with the
-  # six system placements, so the pages draw their real ad slots filled by the test provider (P5-FE-04).
+  # The JavaScript budget, then Lighthouse on the homepage, a category page, a game page, a search and a blog
+  # post, phone and desktop profiles, against the demo catalogue (P3-PL-03, P8-FE-02,
+  # kyp/frontend/performance.md section 9). Both tables are in the job summary. A page over its JavaScript
+  # budget, LCP over 2.5 s, layout shift over 0.1 or accessibility under 95 fails the job (decision FE-0033).
+  # The demo seed turns ads test mode on with the six system placements, so the pages draw their real ad
+  # slots filled by the test provider (P5-FE-04).
   lighthouse:
     name: Lighthouse (website)
     runs-on: ubuntu-latest
@@ -178,6 +183,10 @@ jobs:
           (cd apps/web && nohup node scripts/run-next.mjs start --port 3000 > ../../web.log 2>&1 &)
           curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:4000/health/live
           curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3000/internal/health
+      - name: Check the JavaScript budget
+        run: pnpm js:budget
+        env:
+          LIGHTHOUSE_BASE_URL: http://localhost:3000
       - name: Measure with Lighthouse
         run: pnpm lighthouse
         env:

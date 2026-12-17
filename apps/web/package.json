@@ -4,6 +4,11 @@
   "private": true,
   "description": "The public website: Next.js App Router, server-rendered, data only through the API.",
   "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./instrumentation-client.ts",
+    "./instrumentation.ts"
+  ],
   "imports": {
     "#api-base-url": {
       "react-server": "./services/api-base-url.server.ts",

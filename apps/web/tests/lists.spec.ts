@@ -4,10 +4,11 @@
  * list with its "Next" link, and check where their own games are: all there once, in the list's order,
  * and never the draft or hidden game.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 import { refreshCaches } from './support/cache-refresh';
 import { createCatalog, removeCatalog, type Catalog } from './support/catalog-state';
+import { expect, test } from './support/csp-test';
 
 /** The one project these tests run in: they share the games they make. */
 const ONLY_PROJECT = 'Desktop Chromium';
