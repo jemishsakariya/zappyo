@@ -22,6 +22,8 @@ export const ERROR_CODES = [
   'BOT_CHECK_FAILED',
   /** Submissions are switched off, or the developer terms are not published (decision 0028 section 3). */
   'SUBMISSIONS_CLOSED',
+  /** The feature is switched off in the `features` settings group (decision 0030 section 7). */
+  'FEATURE_DISABLED',
   // 404
   'NOT_FOUND',
   'ROUTE_NOT_FOUND',

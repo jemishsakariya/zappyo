@@ -283,7 +283,9 @@ to build next. Code and `kyp` must always tell the same story.
 >
 > **Now: Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)), in
 > progress. P7-PL-01 is done: the owner's answers and the team choices are in
-> [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md).
+> [decision 0030](./decisions/0030-phase-7-analytics-and-administration-rules.md). The Phase 7 contracts are
+> written in `@zappyo/validation` (events, reports, dashboard, audit, system, the new settings;
+> [BE-0030](./backend/decisions/BE-0030-phase-7-contract-details.md)); no Phase 7 step is ticked yet.
 
 ---
 

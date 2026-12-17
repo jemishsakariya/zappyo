@@ -279,6 +279,9 @@ describe('public settings', () => {
         registrationOpen: false,
         submissionsOpen: false,
         adSources: { providers: [], consentTool: 'NONE' },
+        analyticsCollecting: true,
+        googleAnalyticsMeasurementId: null,
+        features: { ratings: true, favorites: true, gameReports: true },
       },
     });
     expect(settings.branding.logoUrl).toContain('assets.zappyo.test');

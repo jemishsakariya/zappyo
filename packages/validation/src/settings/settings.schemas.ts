@@ -5,8 +5,9 @@
  *
  * Phase 1 ships `general`, `branding` and `maintenance`; Phase 2 adds `uploads` and `games`; Phase 3 adds
  * `registration` and `player`; Phase 4 adds `seo`; Phase 5 adds `ads` and `consent`; Phase 6 adds
- * `submissions`, `email` and `contact` (decision 0028 section 3). File settings hold storage keys, never URLs: the API turns them into URLs
- * when it answers.
+ * `submissions`, `email` and `contact` (decision 0028 section 3); Phase 7 adds `analytics` and `features` and
+ * the default player behaviour in `games` (decision 0030 sections 4 and 7). File settings hold storage keys,
+ * never URLs: the API turns them into URLs when it answers.
  */
 import { z } from 'zod';
 
@@ -24,7 +25,12 @@ import {
 } from '../ads/ads-settings.js';
 import { TitleTemplateSchema } from '../seo/seo-templates.js';
 import { EmailSchema } from '../common/email.js';
-import { GAME_TYPES, GameTypeSchema } from '../games/game-enums.js';
+import { GAME_TYPES, GameOrientationSchema, GameTypeSchema } from '../games/game-enums.js';
+import {
+  AspectRatioSchema,
+  DEFAULT_RUNTIME_CONFIG,
+  LOADING_TIMEOUT_SECONDS,
+} from '../games/runtime-config.schemas.js';
 import { ContactInquiryTypeSchema } from '../contact/contact.schemas.js';
 
 /** A key in the media bucket (`media/…`), as `@zappyo/storage` builds them. Never a URL. */
@@ -140,6 +146,30 @@ export const TrustedDomainSchema = z
     'Use a domain name such as gamezop.com, without https:// or a path.',
   );
 
+/**
+ * How the player treats a game whose own runtime configuration does not say otherwise (decision 0030
+ * section 7): today's `DEFAULT_RUNTIME_CONFIG` values. Permissions, sandbox flags and network hosts stay per
+ * game, never site-wide.
+ */
+export const PlayerDefaultsSchema = z.strictObject({
+  aspectRatio: AspectRatioSchema,
+  orientation: GameOrientationSchema,
+  isFullscreenAllowed: z.boolean(),
+  loadingTimeoutSeconds: z
+    .number()
+    .int()
+    .min(LOADING_TIMEOUT_SECONDS.min)
+    .max(LOADING_TIMEOUT_SECONDS.max),
+});
+
+/** The player defaults every install starts with: the runtime configuration's own defaults. */
+export const PLAYER_DEFAULTS: z.infer<typeof PlayerDefaultsSchema> = {
+  aspectRatio: DEFAULT_RUNTIME_CONFIG.aspectRatio,
+  orientation: DEFAULT_RUNTIME_CONFIG.orientation,
+  isFullscreenAllowed: DEFAULT_RUNTIME_CONFIG.isFullscreenAllowed,
+  loadingTimeoutSeconds: DEFAULT_RUNTIME_CONFIG.loadingTimeoutSeconds,
+};
+
 /** Game settings (kyp/backend/game-pipeline.md section 12). */
 export const GamesSettingsSchema = z.strictObject({
   /**
@@ -159,6 +189,11 @@ export const GamesSettingsSchema = z.strictObject({
    */
   keptInactiveBuilds: z.number().int().min(1).max(50),
   inactiveBuildMinAgeDays: z.number().int().min(0).max(365),
+  /**
+   * The default player behaviour (Phase 7). A save without it, from a screen built before it existed,
+   * stores the defaults: such a screen must send the loaded value back.
+   */
+  playerDefaults: PlayerDefaultsSchema.default(PLAYER_DEFAULTS),
 });
 
 /**
@@ -208,7 +243,7 @@ function eachOnce(values: readonly string[]): boolean {
 /**
  * Search engine settings (kyp/frontend/seo.md section 12, decision 0025 point 7): title templates, the
  * default description and social image, the canonical origin, verification codes, the link hosts that keep
- * `follow`, and the indexing rules for whole page types. The analytics identifier comes with Phase 7.
+ * `follow`, and the indexing rules for whole page types. The Google Analytics id is in `analytics` (Phase 7).
  */
 export const SeoSettingsSchema = z.strictObject({
   titleTemplates: z.strictObject({
@@ -300,6 +335,57 @@ export const ContactSettingsSchema = z.strictObject({
     }),
 });
 
+/** A Google Analytics 4 measurement id, such as `G-AB12CD34EF`. */
+export const GoogleAnalyticsMeasurementIdSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^G-[A-Z0-9]{4,20}$/, 'Use a measurement id such as G-AB12CD34EF.');
+
+/**
+ * Our own analytics (decision 0030 section 4; kyp/backend/analytics.md sections 4, 5 and 8). Off: the
+ * website sends nothing and the API drops events. The windows count whole days from the daily summaries;
+ * raw events are kept `rawEventRetentionDays`. `googleAnalyticsMeasurementId` is empty unless an admin turns
+ * Google Analytics on (it then loads only after consent).
+ */
+export const AnalyticsSettingsSchema = z
+  .strictObject({
+    isCollecting: z.boolean(),
+    rawEventRetentionDays: z.number().int().min(7).max(730),
+    trendingWindowDays: z.number().int().min(1).max(30),
+    /** A day's points count half after this many days. */
+    trendingHalfLifeDays: z.number().int().min(1).max(30),
+    popularWindowDays: z.number().int().min(1).max(365),
+    /** A game needs this many visitors in the window to be ranked. */
+    minimumVisitors: z.number().int().min(0).max(100_000),
+    /** `HOT` goes to this many games by trending score; `0`: no `HOT` badge. */
+    hotBadgeTopCount: z.number().int().min(0).max(100),
+    /** `TOP` goes to this many games by popularity score; `0`: no `TOP` badge. */
+    topBadgeTopCount: z.number().int().min(0).max(100),
+    googleAnalyticsMeasurementId: z.union([z.literal(''), GoogleAnalyticsMeasurementIdSchema]),
+  })
+  .refine((values) => values.trendingHalfLifeDays <= values.trendingWindowDays, {
+    message: 'The half-life cannot be longer than the trending window.',
+    path: ['trendingHalfLifeDays'],
+  });
+
+/**
+ * The features an admin can switch off (decision 0030 section 7). Registration and submissions keep their
+ * own switches (`registration.isOpen`, `submissions.isOpen`); no flag repeats them.
+ */
+export const FEATURE_FLAGS = ['ratings', 'favorites', 'gameReports'] as const;
+export const FeatureFlagSchema = z.enum(FEATURE_FLAGS);
+
+/**
+ * Feature flags: a switched-off feature is hidden on the website and its API routes answer
+ * `403 FEATURE_DISABLED`. All on by default.
+ */
+export const FeaturesSettingsSchema = z.strictObject({
+  ratings: z.boolean(),
+  favorites: z.boolean(),
+  gameReports: z.boolean(),
+});
+
 export const SETTINGS_GROUPS = {
   general: GeneralSettingsSchema,
   branding: BrandingSettingsSchema,
@@ -314,6 +400,8 @@ export const SETTINGS_GROUPS = {
   submissions: SubmissionsSettingsSchema,
   email: EmailSettingsSchema,
   contact: ContactSettingsSchema,
+  analytics: AnalyticsSettingsSchema,
+  features: FeaturesSettingsSchema,
 } as const;
 
 export type SettingsGroupKey = keyof typeof SETTINGS_GROUPS;
@@ -331,6 +419,8 @@ export const SETTINGS_GROUP_KEYS = [
   'submissions',
   'email',
   'contact',
+  'analytics',
+  'features',
 ] as const satisfies ReadonlyArray<SettingsGroupKey>;
 export const SettingsGroupKeySchema = z.enum(SETTINGS_GROUP_KEYS);
 
@@ -345,6 +435,10 @@ export type SeoSettings = z.infer<typeof SeoSettingsSchema>;
 export type SubmissionsSettings = z.infer<typeof SubmissionsSettingsSchema>;
 export type EmailSettings = z.infer<typeof EmailSettingsSchema>;
 export type ContactSettings = z.infer<typeof ContactSettingsSchema>;
+export type PlayerDefaults = z.infer<typeof PlayerDefaultsSchema>;
+export type AnalyticsSettings = z.infer<typeof AnalyticsSettingsSchema>;
+export type FeatureFlag = z.infer<typeof FeatureFlagSchema>;
+export type FeaturesSettings = z.infer<typeof FeaturesSettingsSchema>;
 export type SettingsValues<Group extends SettingsGroupKey> = z.infer<
   (typeof SETTINGS_GROUPS)[Group]
 >;
@@ -396,7 +490,12 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
     sessionLifetimeHours: 24,
   },
   // Admins add the domains of the sites whose games they may embed (game-pipeline.md section 12).
-  games: { trustedExternalDomains: [], keptInactiveBuilds: 5, inactiveBuildMinAgeDays: 7 },
+  games: {
+    trustedExternalDomains: [],
+    keptInactiveBuilds: 5,
+    inactiveBuildMinAgeDays: 7,
+    playerDefaults: PLAYER_DEFAULTS,
+  },
   registration: { isOpen: false },
   player: { ratingMinimumVotes: 10, progressMaxBytes: PROGRESS_MAX_BYTES },
   // The title patterns the website used in Phase 3 (kyp/frontend/seo.md section 2).
@@ -448,6 +547,20 @@ export const SETTINGS_DEFAULTS: { readonly [Group in SettingsGroupKey]: Settings
       { key: 'OTHER', label: 'Other' },
     ],
   },
+  // Decision 0030 section 4.
+  analytics: {
+    isCollecting: true,
+    rawEventRetentionDays: 90,
+    trendingWindowDays: 7,
+    trendingHalfLifeDays: 2,
+    popularWindowDays: 30,
+    minimumVisitors: 5,
+    hotBadgeTopCount: 12,
+    topBadgeTopCount: 12,
+    googleAnalyticsMeasurementId: '',
+  },
+  // Decision 0030 section 7: every feature on.
+  features: { ratings: true, favorites: true, gameReports: true },
 };
 
 /**
@@ -469,6 +582,8 @@ export const SETTINGS_SECRET_FIELDS: { readonly [Group in SettingsGroupKey]: rea
   submissions: [],
   email: [],
   contact: [],
+  analytics: [],
+  features: [],
 };
 
 // ── Admin API ─────────────────────────────────────────────────────────────────────────────────────────
@@ -544,6 +659,23 @@ export const PublicSettingsSchema = z.object({
    * field existed reads as closed.
    */
   submissionsOpen: z.boolean().default(false),
+  /**
+   * Whether the website sends analytics events (`analytics.isCollecting`, decision 0030 section 4). An answer
+   * saved before this field existed reads as off: nothing is sent until the settings are read again.
+   */
+  analyticsCollecting: z.boolean().default(false),
+  /**
+   * The Google Analytics measurement id (`analytics.googleAnalyticsMeasurementId`), `null` when none is set.
+   * The website loads Google Analytics only with an id and the visitor's consent (P7-FE-06).
+   */
+  googleAnalyticsMeasurementId: z.string().nullable().default(null),
+  /**
+   * The feature flags (settings group `features`): the website hides a switched-off feature. An answer saved
+   * before this field existed reads as every feature on, the flags' own default.
+   */
+  features: z
+    .object({ ratings: z.boolean(), favorites: z.boolean(), gameReports: z.boolean() })
+    .default({ ratings: true, favorites: true, gameReports: true }),
 });
 
 /** `POST /v1/admin/settings/email/test`: sends `email-settings-test`, by default to the admin's own address. */

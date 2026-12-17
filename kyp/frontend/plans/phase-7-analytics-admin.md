@@ -73,6 +73,12 @@ settles them.
     sent when public settings say `analyticsCollecting` is false. Automated browsers send nothing unless
     the website config sets `ANALYTICS_COUNT_AUTOMATED_BROWSERS=true` (Playwright website servers only).
     See [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) sections 3 and 6.
+  - **Contracts (2026-12-17, [BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)):**
+    `AnalyticsEventBatchBodySchema` (`{ tabId?, entry?, events }`, 1–20 events), `BROWSER_EVENT_NAMES` and
+    one properties schema per event in `packages/validation/src/analytics/events.schemas.ts`. Besides the tab
+    id, keep in memory how the tab arrived (`entry`: the referrer's host and `utm_source` / `utm_medium` of the
+    first page) and send it with each batch: the API reads the traffic source from it. Public settings give
+    `analyticsCollecting`, `googleAnalyticsMeasurementId` and `features`.
 
 - [ ] **P7-FE-02 — Page views**
   - **Do:** Send `page_view` on first load and on every client navigation, with the page type (home, game,
@@ -249,3 +255,4 @@ settles them.
 | 2026-12-06 | Note added to P7-FE-03 by P2-FE-10: a hidden tab pauses the game and ends no session, so this step sends the session of a closed tab. |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names the hooks that exist (player events in `packages/game-adapters`, `reportAdOutcome`, `useConsent`, the `/api` rewrite) and what P7-FE-07 no longer needs to change. Noted that the maintenance page was built in Phase 4, that the device class comes from the API, that `web-vitals` is not in the tech stack, and the open points for P7-PL-01 (visitor id storage, automated browsers in tests, one sender per event). |
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. P7-FE-05 (web vitals) dropped by the owner's answer. Status In progress. |
+| 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-FE-01 about the batch body and `entry`. The badge enum is in precedence order (`HOT`, `NEW`, `TOP`). |

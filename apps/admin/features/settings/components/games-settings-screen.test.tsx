@@ -92,11 +92,13 @@ describe('the Games settings screen', () => {
     });
     // The form shows what was saved: the domains lowercased, one per line. The cache holds the saved group.
     expect(domainsBox()).toHaveProperty('value', 'gamezop.com\nplay.example.org');
+    // This screen does not edit the player defaults (Phase 7): the API answers them as saved.
     expect(client.getQueryData(settingsKeys.group('games'))).toEqual({
       values: {
         trustedExternalDomains: ['gamezop.com', 'play.example.org'],
         keptInactiveBuilds: 3,
         inactiveBuildMinAgeDays: 7,
+        playerDefaults: SETTINGS_DEFAULTS.games.playerDefaults,
       },
       updatedAt: SAVED_AT,
     });

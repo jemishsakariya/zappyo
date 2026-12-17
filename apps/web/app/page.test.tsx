@@ -28,6 +28,9 @@ const SETTINGS = {
   registrationOpen: false,
   submissionsOpen: true,
   adSources: { providers: [], consentTool: 'NONE' as const },
+  analyticsCollecting: false,
+  googleAnalyticsMeasurementId: null,
+  features: { ratings: true, favorites: true, gameReports: true },
 };
 
 function game(slug: string) {

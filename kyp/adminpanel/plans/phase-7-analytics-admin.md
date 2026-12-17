@@ -187,6 +187,11 @@ P7-PL-01 settles them.
   - **Decided (P7-PL-01, 2026-12-17):** new screens for the `analytics` group (fields in [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 4) and the
     default player behaviour (fields of `games`); Branding speaks media ids, as the SEO settings do
     (decision 0026). No public contact information setting.
+  - **Contracts (2026-12-17, [BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)):** the
+    groups `analytics` (`AnalyticsSettingsSchema`) and `features` (`FeaturesSettingsSchema`) and
+    `games.playerDefaults` (`PlayerDefaultsSchema`) exist. `playerDefaults` has a schema default, so today's
+    Games screen still saves (it stores the defaults); once a screen edits the player defaults, every screen
+    that saves `games` must send the loaded `playerDefaults` back.
 
 - [ ] **P7-AD-08 — Feature flags**
   - **Do:** Build `/system/feature-flags`: list of flags with a plain description of what each controls,
@@ -290,3 +295,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-12 | P7-AD-07: the settings screen starts in Phase 2 with the Games group (admin P2-AD-26). |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on each step. P7-AD-07 now lists only the groups still to build (General, Branding, Maintenance, Game uploads, Analytics, and what P7-PL-01 settles) and drops the SMTP secrets (decision 0028 section 6); its "Send test email" Blocked row is gone (built in P6-AD-10). P7-AD-02 extends the built dashboard page; P7-AD-06 shows no IP (only a hash is stored); P7-AD-09 retries failed builds only; P7-AD-11 moves to `apps/admin/tests/` and leaves cross-app checks to P7-PL-03. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. "Clean inactive builds now" dropped from P7-AD-10. Status In progress. |
+| 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-AD-07 about `games.playerDefaults`. The dashboard's Phase 7 parts (`AdminDashboardSchema`) are each `null` without their permission. |

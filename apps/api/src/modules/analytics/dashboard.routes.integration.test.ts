@@ -105,6 +105,13 @@ describe('GET /v1/admin/dashboard', () => {
       buildsInProgress: 0,
       buildsFailed: 0,
       recentBuilds: [],
+      // The Phase 7 parts until P7-BE-08 fills them.
+      activity: null,
+      pendingSubmissions: null,
+      queues: null,
+      storage: null,
+      recentActivity: null,
+      ads: null,
     });
   });
 

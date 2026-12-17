@@ -77,8 +77,13 @@ export const GamesSettingsGroupSchema = z.object({
 });
 export type GamesSettingsGroup = z.infer<typeof GamesSettingsGroupSchema>;
 
-/** The form's values for the saved settings. */
-export function gamesSettingsValuesOf(settings: GamesSettings): GamesSettingsValues {
+/** The form's values for the saved settings (the fields this screen edits). */
+export function gamesSettingsValuesOf(
+  settings: Pick<
+    GamesSettings,
+    'trustedExternalDomains' | 'keptInactiveBuilds' | 'inactiveBuildMinAgeDays'
+  >,
+): GamesSettingsValues {
   return {
     trustedExternalDomains: settings.trustedExternalDomains.join('\n'),
     keptInactiveBuilds: settings.keptInactiveBuilds,

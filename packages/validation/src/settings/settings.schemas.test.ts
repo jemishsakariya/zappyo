@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_RUNTIME_CONFIG } from '../games/runtime-config.schemas.js';
 import {
+  AnalyticsSettingsSchema,
   BrandingSettingsSchema,
+  FEATURE_FLAGS,
+  FeaturesSettingsSchema,
+  PLAYER_DEFAULTS,
+  PlayerDefaultsSchema,
+  SETTINGS_SECRET_FIELDS,
   ContactSettingsSchema,
   EmailSettingsSchema,
   SubmissionsSettingsSchema,
@@ -251,5 +258,112 @@ describe('Phase 6 settings groups (decision 0028 section 3)', () => {
         ],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('Phase 7 settings groups (decision 0030 sections 4 and 7)', () => {
+  it('analytics: collects, keeps raw events 90 days and ranks with the decided numbers by default', () => {
+    expect(SETTINGS_DEFAULTS.analytics).toEqual({
+      isCollecting: true,
+      rawEventRetentionDays: 90,
+      trendingWindowDays: 7,
+      trendingHalfLifeDays: 2,
+      popularWindowDays: 30,
+      minimumVisitors: 5,
+      hotBadgeTopCount: 12,
+      topBadgeTopCount: 12,
+      googleAnalyticsMeasurementId: '',
+    });
+    expect(SETTINGS_SECRET_FIELDS.analytics).toEqual([]);
+  });
+
+  it('analytics: keeps the numbers within bounds', () => {
+    for (const change of [
+      { rawEventRetentionDays: 1 },
+      { trendingWindowDays: 0 },
+      { trendingHalfLifeDays: 8 },
+      { popularWindowDays: 366 },
+      { minimumVisitors: -1 },
+      { hotBadgeTopCount: 101 },
+      { topBadgeTopCount: 1.5 },
+      { googleAnalyticsMeasurementId: 'UA-12345-1' },
+      { extra: true },
+    ]) {
+      expect(
+        AnalyticsSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.analytics, ...change }).success,
+        JSON.stringify(change),
+      ).toBe(false);
+    }
+    expect(
+      AnalyticsSettingsSchema.parse({
+        ...SETTINGS_DEFAULTS.analytics,
+        hotBadgeTopCount: 0,
+        googleAnalyticsMeasurementId: ' g-ab12cd34ef ',
+      }).googleAnalyticsMeasurementId,
+    ).toBe('G-AB12CD34EF');
+  });
+
+  it('features: ratings, favorites and game reports, all on by default', () => {
+    expect(SETTINGS_DEFAULTS.features).toEqual({
+      ratings: true,
+      favorites: true,
+      gameReports: true,
+    });
+    expect(Object.keys(FeaturesSettingsSchema.shape)).toEqual([...FEATURE_FLAGS]);
+    expect(
+      FeaturesSettingsSchema.safeParse({ ...SETTINGS_DEFAULTS.features, registration: false })
+        .success,
+    ).toBe(false);
+    expect(FeaturesSettingsSchema.safeParse({ ratings: false, favorites: true }).success).toBe(
+      false,
+    );
+  });
+
+  it('games: the default player behaviour is the runtime configuration default', () => {
+    expect(SETTINGS_DEFAULTS.games.playerDefaults).toEqual({
+      aspectRatio: DEFAULT_RUNTIME_CONFIG.aspectRatio,
+      orientation: DEFAULT_RUNTIME_CONFIG.orientation,
+      isFullscreenAllowed: DEFAULT_RUNTIME_CONFIG.isFullscreenAllowed,
+      loadingTimeoutSeconds: 60,
+    });
+    expect(
+      PlayerDefaultsSchema.safeParse({ ...PLAYER_DEFAULTS, loadingTimeoutSeconds: 4 }).success,
+    ).toBe(false);
+    expect(
+      PlayerDefaultsSchema.safeParse({ ...PLAYER_DEFAULTS, aspectRatio: 'wide' }).success,
+    ).toBe(false);
+  });
+
+  it('games: a save from a screen that does not know the player defaults stores the defaults', () => {
+    const { playerDefaults: _unknown, ...phase2Values } = SETTINGS_DEFAULTS.games;
+    expect(GamesSettingsSchema.parse(phase2Values).playerDefaults).toEqual(PLAYER_DEFAULTS);
+  });
+
+  it('public settings: the analytics switch, the Google Analytics id and the three flags', () => {
+    const answer = {
+      siteName: 'Zappyo',
+      tagline: 'Play.',
+      defaultTheme: 'dark',
+      branding: { logoUrl: null, iconUrl: null, faviconUrl: null },
+      maintenance: { isEnabled: false, message: '', retryAfterSeconds: 600 },
+    };
+    // An answer saved before Phase 7 sends nothing and shows every feature.
+    expect(PublicSettingsSchema.parse(answer)).toMatchObject({
+      analyticsCollecting: false,
+      googleAnalyticsMeasurementId: null,
+      features: { ratings: true, favorites: true, gameReports: true },
+    });
+    expect(
+      PublicSettingsSchema.parse({
+        ...answer,
+        analyticsCollecting: true,
+        googleAnalyticsMeasurementId: 'G-AB12CD34EF',
+        features: { ratings: false, favorites: true, gameReports: true },
+      }),
+    ).toMatchObject({
+      analyticsCollecting: true,
+      googleAnalyticsMeasurementId: 'G-AB12CD34EF',
+      features: { ratings: false },
+    });
   });
 });

@@ -18,6 +18,16 @@ export function gameCounts(
   });
 }
 
+/** The Phase 7 parts as the API answers them until P7-BE-08 fills them. */
+export const PHASE_7_DASHBOARD_PARTS = {
+  activity: null,
+  pendingSubmissions: null,
+  queues: null,
+  storage: null,
+  recentActivity: null,
+  ads: null,
+} satisfies Partial<AdminDashboard>;
+
 /** `GET /v1/admin/dashboard` as an admin with `games.view` sees it: four games, three builds, one listed. */
 export function sampleDashboard(overrides: Partial<AdminDashboard> = {}): AdminDashboard {
   return {
@@ -34,11 +44,18 @@ export function sampleDashboard(overrides: Partial<AdminDashboard> = {}): AdminD
         createdAt: '2026-12-12T09:30:00.000Z',
       },
     ],
+    ...PHASE_7_DASHBOARD_PARTS,
     ...overrides,
   };
 }
 
 /** Nothing to count yet: no game and no build. */
 export function emptyDashboard(recentBuilds: AdminDashboard['recentBuilds'] = []): AdminDashboard {
-  return { gamesByStatus: gameCounts(), buildsInProgress: 0, buildsFailed: 0, recentBuilds };
+  return {
+    gamesByStatus: gameCounts(),
+    buildsInProgress: 0,
+    buildsFailed: 0,
+    recentBuilds,
+    ...PHASE_7_DASHBOARD_PARTS,
+  };
 }

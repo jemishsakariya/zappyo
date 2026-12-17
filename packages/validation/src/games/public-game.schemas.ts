@@ -90,8 +90,12 @@ export const GamePlaySchema = z.discriminatedUnion('integrationMethod', [
 export const PUBLIC_GAME_SORTS = ['popular', 'new', 'trending', 'rated'] as const;
 export const PublicGameSortSchema = z.enum(PUBLIC_GAME_SORTS);
 
-/** The one badge a game tile may show (kyp/frontend/ui-ux-design-system.md), from a real rule only. */
-export const GAME_BADGES = ['NEW', 'HOT', 'TOP'] as const;
+/**
+ * The one badge a game tile may show (kyp/frontend/ui-ux-design-system.md), from a real rule only, in order
+ * of precedence (decision 0030 section 4): `HOT` (top games by trending score), then `NEW` (published in the
+ * last 14 days), then `TOP` (top games by popularity score). The API decides it; the website only shows it.
+ */
+export const GAME_BADGES = ['HOT', 'NEW', 'TOP'] as const;
 export const GameBadgeSchema = z.enum(GAME_BADGES);
 
 /** `GET /v1/games`: published games, filtered and in one of the public orders. */

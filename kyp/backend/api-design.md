@@ -19,7 +19,9 @@ this file is the map and must list every route.
 > player `auth` row (P3-BE-09, P3-BE-14), the `me` favorites, recently played and progress rows (P3-BE-10,
 > P3-BE-11, P3-BE-13), the `rating` rows (P3-BE-12), `POST /v1/games/lookup` (P3-BE-15) and the admin games
 > `featured` filter (P3-BE-17): every Phase 3 row is built (checked against the routes on 2026-12-16, P3-PL-05).
-> Every row of a later phase is planned. When you
+> Every row of a later phase is planned. The Phase 7 rows' request and response schemas exist in
+> `@zappyo/validation` (2026-12-17, the contracts of P7-BE-02 and P7-BE-07 to P7-BE-11); their routes are not
+> built yet, except the public settings fields, which `GET /v1/settings` already fills. When you
 > add, change or remove a route, update its row here in the same commit.
 
 How to read the tables:
@@ -114,10 +116,13 @@ Health routes have no `/v1` prefix and are not exposed through the public proxy.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/audit-logs` | `audit-logs.view` | List entries. Filters: admin, action, entity, date range. | 7 |
-| GET | `/v1/admin/audit-logs/{auditLogId}` | `audit-logs.view` | One entry with before/after details. | 7 |
+| GET | `/v1/admin/audit-logs` | `audit-logs.view` | `ListAuditLogsQuerySchema`: `page`, `pageSize`, `adminUserId`, `action` (one of `AUDIT_ACTIONS`), `entityType` (snake_case), `entityId`, `from`, `to` (calendar dates, both included; with both, the report range rule: `from` not after `to`, at most 366 days). Newest first → `listOf(AuditLogListItemSchema)`: `id`, `createdAt`, `admin` (`{ id, displayName, email }`, `null` for the system), `action` (a plain string, so an old action still reads), `entityType`, `entityId`, `summary`. | 7 |
+| GET | `/v1/admin/audit-logs/{auditLogId}` | `audit-logs.view` | `AuditLogEntrySchema`: the list fields plus `before` and `after` (`details.before` / `details.after`, `null` when absent), `details` (the other stored facts, such as a reason or changed secret names), `userAgent`, `requestId`. Never the IP hash; secret values were already replaced by `[removed]` when written. | 7 |
 
-Audit entries are **written** from Phase 1 onward. Only the read endpoints wait for Phase 7.
+Audit entries are **written** from Phase 1 onward. Only the read endpoints wait for Phase 7. `AUDIT_ACTIONS`
+lives in `@zappyo/validation` (`audit/audit.schemas.ts`, decision 0030 section 7); the API re-exports it from
+`common/audit`. There is no route that changes or deletes an entry, and `audit_logs` gets the `forbid_update()`
+trigger (P7-BE-09).
 
 ## uploads
 
@@ -545,23 +550,40 @@ Built (P6-BE-14). Contracts in `packages/validation/src/game-reports/`.
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| POST | `/v1/analytics/events` | public (rate limited) | Receive a small batch of events. Answers `202` at once. | 7 |
-| GET | `/v1/admin/analytics/overview` | `analytics.view` | Totals and trends for a date range. | 7 |
-| GET | `/v1/admin/analytics/games` | `analytics.view` | Per-game numbers. Filters: date range, category, device, country, game type, traffic source. | 7 |
-| GET | `/v1/admin/analytics/games/{gameId}` | `analytics.view` | One game over time: loads, launches, failures, load time, sessions. | 7 |
-| GET | `/v1/admin/analytics/categories` | `analytics.view` | Popular categories. | 7 |
-| GET | `/v1/admin/analytics/search-queries` | `analytics.view` | Top search terms and terms with no results. | 7 |
-| GET | `/v1/admin/analytics/devices` | `analytics.view` | Device split. | 7 |
-| GET | `/v1/admin/analytics/traffic-sources` | `analytics.view` | Traffic sources. | 7 |
-| GET | `/v1/admin/dashboard` | `dashboard.view` | Phase 2 (built, P2-BE-25): `gamesByStatus` (every status, games not in the bin), `buildsInProgress` (`UPLOADING`, `QUEUED`, `SCANNING`, `PROCESSING`), `buildsFailed` (`FAILED`, `REJECTED`), both leaving out builds whose files were deleted and builds of games in the bin, and `recentBuilds` (the five newest such builds with their game's title; `null` for an admin without `games.view`). Phase 7 adds pending submissions, processing jobs, failed uploads, storage use and recent activity. | 2, 7 |
+| POST | `/v1/analytics/events` | public (rate limited, `analytics-ingest`) | `AnalyticsEventBatchBodySchema`: `{ tabId?, entry?, events }`, 1–20 events, the envelope strict (`400` when it is wrong). `tabId` is the per-tab id kept in memory (22–36 URL-safe characters; left out under Do Not Track or Global Privacy Control); `entry` is how the tab arrived (`referrerHost`, `campaignSource`, `campaignMedium`, each nullable), from which the API decides the traffic source of every event in the batch. Each event is then checked alone with `parseBrowserEvents` (`BrowserAnalyticsEventSchema`): an unknown name, an API-only name (`rating_set`, `game_report_submitted`) or invalid properties drops only that event; events older than 24 hours or more than 5 minutes ahead are dropped (`isAcceptedEventTime`). Answers `202` with an empty body at once; no database query in the request. | 7 |
+| GET | `/v1/admin/analytics/overview` | `analytics.view` | `AnalyticsReportQuerySchema` (`from`, `to`: at most 366 days, `from` not after `to`; filters `gameId`, `categoryId`, `device`, `country`, `trafficSource`, `gameType`) → `AnalyticsOverviewSchema`: `range`, `totals` and one row per day of the range (`days`, zeros included). Each carries `AnalyticsMetricsSchema` plus `searches` (`null` while a game, category or game type filter is set). | 7 |
+| GET | `/v1/admin/analytics/games` | `analytics.view` | `AnalyticsGamesQuerySchema`: the overview's query plus `page`, `pageSize` and `sort` (`ANALYTICS_GAME_SORT_FIELDS`, default `-launchAttempts`) → `listOf(AnalyticsGameRowSchema)`: `game` (`id`, `title`, `slug`, `gameType`) and the metrics. | 7 |
+| GET | `/v1/admin/analytics/games/{gameId}` | `analytics.view` | `AnalyticsGameQuerySchema` (range, `device`, `country`, `trafficSource`) → `AnalyticsGameReportSchema`: `range`, `game`, `totals`, `days`. `404` for an unknown game. | 7 |
+| GET | `/v1/admin/analytics/categories` | `analytics.view` | `AnalyticsReportQuerySchema` → `AnalyticsCategoriesReportSchema`: one row per category with activity (`category`, `categoryViews` from `category_view`, and its games' metrics summed; a game in two categories counts in both). | 7 |
+| GET | `/v1/admin/analytics/search-queries` | `analytics.view` | `AnalyticsSearchQueriesQuerySchema` (range, `limit` 1–100, default 50) → `AnalyticsSearchQueriesReportSchema`: `totalSearches`, `topTerms` and `zeroResultTerms` (`query`, `searches`, `zeroResultSearches`). Searches belong to no game, so no other filter. | 7 |
+| GET | `/v1/admin/analytics/devices` | `analytics.view` | `AnalyticsReportQuerySchema` → `AnalyticsDevicesReportSchema`: one row per `DEVICE_CLASSES` value (`DESKTOP`, `MOBILE`, `TABLET`, `UNKNOWN`) with the metrics. | 7 |
+| GET | `/v1/admin/analytics/traffic-sources` | `analytics.view` | `AnalyticsReportQuerySchema` → `AnalyticsTrafficSourcesReportSchema`: one row per `TRAFFIC_SOURCES` value (`DIRECT`, `SEARCH_ENGINE`, `SOCIAL`, `REFERRAL`, `CAMPAIGN`). | 7 |
+| GET | `/v1/admin/dashboard` | `dashboard.view` | Phase 2 (built, P2-BE-25): `gamesByStatus` (every status, games not in the bin), `buildsInProgress` (`UPLOADING`, `QUEUED`, `SCANNING`, `PROCESSING`), `buildsFailed` (`FAILED`, `REJECTED`), both leaving out builds whose files were deleted and builds of games in the bin, and `recentBuilds` (the five newest such builds with their game's title; `null` for an admin without `games.view`). Phase 7 (P7-BE-08; contract `AdminDashboardSchema`, query `AdminDashboardQuerySchema`: `from` and `to` together or neither, default the last 7 days) adds, each `null` for an admin without the permission named: `activity` (`analytics.view`: `range`, `launchAttempts`, `successfulLoads`, `estimatedVisitors`, `days`, up to 5 `popularGames`), `pendingSubmissions` (`submissions.view`; the same count as `inbox-counts`), `queues` (`games.view`; as `system/queues`), `storage` (`settings.manage`; `StorageSummarySchema`, `NEVER_MEASURED` until the first measurement), `recentActivity` (`audit-logs.view`; up to 10 `AuditLogListItemSchema` rows) and `ads` (`ads.view`; `status`, `providers`, `currency`, `totals` as the ad reports give them, `WAITING_FOR_PROVIDER_APPROVAL` with zero totals while no provider has reported). Until P7-BE-08 is built the API answers `null` for every Phase 7 part. | 2, 7 |
+
+How the report numbers read (P7-BE-07, `packages/validation/src/analytics/reports.schemas.ts`):
+
+- Every report reads only the daily summary tables and takes the same range rule as the ad reports
+  (`checkDateRange` in `common/date-range.ts`: `from` not after `to`, at most 366 days, both ends counted;
+  `400 VALIDATION_ERROR` on `from` or `to`).
+- `AnalyticsMetricsSchema` is shared by every row: `pageViews`, `estimatedVisitors`, `playerLoads`,
+  `launchAttempts`, `successfulLoads` (of which `successfulLoadsSdkReady`; the rest only loaded their frame),
+  `failedLoads` with `failedLoadsByReason` (`TIMEOUT`, `FRAME_FAILED`, `GAME_ERROR`), `sessions`,
+  `sessionSeconds`, `gameStarts`, `gameOvers`, `favoritesAdded`, `likes`, `dislikes`, and the derived
+  `failureRate` (`failedLoads / launchAttempts`), `averageLoadMs` (load time sum / count) and
+  `averageSessionSeconds`, worked out with `analyticsRates` and `null` when the divisor is zero.
+- `estimatedVisitors` is the sum of each day's per-tab visitors (decision 0030 section 3): an estimate, and
+  named so.
+- Filters: `device` is a `DEVICE_CLASSES` value, `country` a two-letter code, `OTHER` or `UNKNOWN`,
+  `trafficSource` a `TRAFFIC_SOURCES` value, `gameType` a game type; `categoryId` and `gameType` filter
+  through the game.
 
 ## settings
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/settings` | public | Public settings only: site name, logo, favicon, social links, default theme, feature flags the website needs, maintenance mode. | 1 |
+| GET | `/v1/settings` | public | Public settings only (`PublicSettingsSchema`), built field by field: site name, tagline, default theme, branding URLs, maintenance mode, trusted external domains, `registrationOpen`, `adSources`, `submissionsOpen`, and from Phase 7 `analyticsCollecting`, `googleAnalyticsMeasurementId` and `features`. Social links are the navigation's `SOCIAL` menu, not settings. | 1 |
 | GET | `/v1/admin/settings` | `settings.manage` | All setting groups. Secret values are masked. | 1 |
-| GET | `/v1/admin/settings/{group}` | `settings.manage` | One group (`general`, `branding`, `contact`, `email`, `uploads`, `games`, `registration`, `storage`, `analytics`, `consent`, `player`, `features`, `maintenance`). | 1 |
+| GET | `/v1/admin/settings/{group}` | `settings.manage` | One group of `SETTINGS_GROUP_KEYS`: `general`, `branding`, `maintenance`, `uploads`, `games`, `registration`, `player`, `seo`, `ads`, `consent`, `submissions`, `email`, `contact`, and from Phase 7 `analytics` and `features`. There is no `storage` group: retention stays in the group that owns it (decision 0030 section 7). | 1 |
 | PUT | `/v1/admin/settings/{group}` | `settings.manage` | Save one group. Validated by that group's schema. | 1 |
 | POST | `/v1/admin/settings/email/test` | `settings.manage` | Built (P6-BE-15). Body `{ to? }` (an email address; default the signed-in admin's own). Queues the `email-settings-test` email from the saved `email` settings (sender name, reply-to) with a new `dedupeKey` per click and a link to the panel's `/system/settings/email`; answers `202 { data: { queued: true } }`. This email is the whole request, so a queue that is down answers `503` (unlike the emails sent after a change). Delivery itself is the worker's: an SMTP failure is retried there. | 6 |
 
@@ -579,8 +601,18 @@ P3-BE-13: `progressMaxBytes`, 1,024–16,384, default 16,384, the Game SDK's lim
 [BE-0023](./decisions/BE-0023-saved-progress-rules.md)). Phase 6 adds `submissions` (`isOpen`, default on,
 `allowedGameTypes`, the size, screenshot, daily and expiry limits), `email` (`senderName`, `replyToAddress`,
 empty or one address, `staffNotificationAddresses`, at most 10, each once) and `contact` (`inquiryTypes`, 1–20
-`{ key, label }`, keys unique), with the defaults of decision 0028 section 3 (P6-BE-15). Other groups are
-added by the phase that needs them. Phase 7 completes the list.
+`{ key, label }`, keys unique), with the defaults of decision 0028 section 3 (P6-BE-15). Phase 7 completes the
+list (decision 0030 sections 4 and 7; the schemas are in place, P7-BE-10 and P7-BE-11 wire their readers):
+`analytics` (`isCollecting`, default on; `rawEventRetentionDays` 7–730, default 90; `trendingWindowDays` 1–30,
+default 7; `trendingHalfLifeDays` 1–30 and not above the window, default 2; `popularWindowDays` 1–365, default
+30; `minimumVisitors` 0–100,000, default 5; `hotBadgeTopCount` and `topBadgeTopCount` 0–100, default 12, `0`
+gives no such badge; `googleAnalyticsMeasurementId`, empty or a `G-` id, upper-cased, default empty),
+`features` (`ratings`, `favorites`, `gameReports`, all on; a switched-off feature's routes answer
+`403 FEATURE_DISABLED`), and in `games` the default player behaviour `playerDefaults` (`aspectRatio`,
+`orientation`, `isFullscreenAllowed`, `loadingTimeoutSeconds` 5–600, defaults those of
+`DEFAULT_RUNTIME_CONFIG`). `playerDefaults` has a schema default, so a save from a screen built before it
+(the Games screen sends only its three fields) stores the defaults; a screen that edits it must send it back.
+No Phase 7 group has a secret field.
 
 How the settings endpoints behave (built in P1-BE-21):
 
@@ -597,7 +629,10 @@ How the settings endpoints behave (built in P1-BE-21):
   ([../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md](../frontend/decisions/FE-0016-external-frame-hosts-from-public-settings.md));
   an answer without it reads as an empty list. `registrationOpen` (P3-BE-09), `adSources` (P5) and
   `submissionsOpen` (P6-BE-15: `submissions.isOpen` **and** a published, not deleted `developer-terms`
-  page; an answer without it reads as `false`) follow. Media URLs are built from
+  page; an answer without it reads as `false`) follow. Phase 7 adds `analyticsCollecting`
+  (`analytics.isCollecting`; an answer without it reads as `false`, so nothing is sent),
+  `googleAnalyticsMeasurementId` (`null` while the setting is empty) and `features` (`{ ratings, favorites,
+  gameReports }`; an answer without it reads as every feature on). Media URLs are built from
   the stored keys with `publicUrls.media`. `Cache-Control: public, max-age=300`. The API keeps the answer in
   the `settings:public` read group (10 minutes), which every change tagged `settings` clears: a saved group,
   an ad provider change, and the `developer-terms` page appearing or leaving (`tagsForPageChange` adds
@@ -612,10 +647,10 @@ Operational views for admins. Read-only except retry, which reuses the build ret
 
 | Method | Path | Access | Purpose | Ph |
 |---|---|---|---|---|
-| GET | `/v1/admin/system/queues` | `games.view` | Each queue with its waiting, active, delayed and failed counts. | 7 |
-| GET | `/v1/admin/system/jobs` | `games.view` | List jobs. Filters: queue, state. Shows the error for failed jobs. Payloads are trimmed of sensitive fields. | 7 |
-| GET | `/v1/admin/system/failed-builds` | `games.view` | Builds in `FAILED` or `REJECTED`, newest first, with their reason. Retry uses `POST …/builds/{buildId}/retry` (`builds.upload`). | 7 |
-| GET | `/v1/admin/system/storage-usage` | `settings.manage` | Totals per bucket, biggest games, inactive builds that can be cleaned, temporary files. Read from the last `measure-storage-usage` run. | 7 |
+| GET | `/v1/admin/system/queues` | `games.view` | `SystemQueuesSchema`: `queues`, one `SystemQueueSchema` per queue in `QUEUE_NAMES` order (`queue`, `waiting`, `active`, `delayed`, `failed`, `completed`, `isPaused`), and `checkedAt`. | 7 |
+| GET | `/v1/admin/system/jobs` | `games.view` | `ListSystemJobsQuerySchema`: `page`, `pageSize`, `queue`, `state` (`WAITING`, `ACTIVE`, `DELAYED`, `FAILED`, `COMPLETED`); newest first → `listOf(SystemJobSchema)`: `id`, `queue`, `name`, `state`, `attemptsMade`, `maxAttempts`, `createdAt`, `processedAt`, `finishedAt`, `failedReason` (cut to 1,000 characters), and `gameId`, `buildId`, `submissionId` read by name from the payload. **Never the payload itself**: a `send-email` payload holds one-time links. | 7 |
+| GET | `/v1/admin/system/failed-builds` | `games.view` | `ListFailedBuildsQuerySchema` (`page`, `pageSize`) → `listOf(FailedBuildSchema)`: builds in `FAILED` or `REJECTED`, newest first, with `game` (`id`, `title`, `slug`), `versionNumber`, `status`, `errorCode`, `errorMessage`, `createdAt`, `updatedAt`. Retry uses `POST …/builds/{buildId}/retry` (`builds.upload`). | 7 |
+| GET | `/v1/admin/system/storage-usage` | `settings.manage` | `SystemStorageUsageSchema` (`StorageUsageSchema`), the last daily `measure-storage-usage` snapshot: `{ status: 'NEVER_MEASURED' }` until the job has run, else `MEASURED` with `measuredAt`, `totalBytes`, `buckets` (`quarantine`, `games`, `media`: `bytes`, `objectCount`), `biggestGames` (up to 50: `game`, `bytes`, `buildCount`), `inactiveBuilds` (what the build retention rule will clean: up to 50 `builds`, their `count` and `bytes`; never an active build) and `temporaryFiles` (`bytes`, `fileCount` of the measuring worker's own folder). | 7 |
 
 ## Internal calls the API makes
 

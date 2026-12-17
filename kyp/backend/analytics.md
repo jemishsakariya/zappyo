@@ -21,21 +21,24 @@ are calculated. We use PostgreSQL with daily summary tables, not a separate anal
 
 ## 2. Events
 
-Event names are snake_case and fixed in `packages/validation`. Unknown names are refused.
+Event names are snake_case and fixed in `packages/validation` (`ANALYTICS_EVENT_NAMES` in
+`analytics/events.schemas.ts`, with one strict properties schema per event). Unknown names are refused. The
+browser may send `BROWSER_EVENT_NAMES`; `rating_set` and `game_report_submitted` (`API_EVENT_NAMES`) are
+recorded by the API itself, and the public endpoint drops them.
 
 | Event | Sent when | Sent by | Main properties |
 |---|---|---|---|
-| `page_view` | A public page is shown | Website | `path`, `pageType`, `referrerHost` |
+| `page_view` | A public page is shown | Website | `path` (no query string or fragment), `pageType` (`ANALYTICS_PAGE_TYPES`), `referrerHost` (host only, or `null`), `gameId` on a game page |
 | `game_player_load` | The game player component appears on a game page (before Play) | Website | `gameId` |
 | `game_play_click` | The visitor presses Play | Website | `gameId` |
-| `game_launch_attempt` | The player starts loading the game frame | Website | `gameId`, `buildId`, `adapter` |
+| `game_launch_attempt` | The player starts loading the game frame | Website | `gameId`, `buildId` (`null` for a game on another site), `adapter` (the player adapter's name) |
 | `game_load_success` | The game reports ready (SDK) or the frame finished loading (no SDK) | Website | `gameId`, `buildId`, `loadMs`, `signal` (`SDK_READY` or `FRAME_LOAD`) |
-| `game_load_failure` | Timeout or error while loading | Website | `gameId`, `buildId`, `reason` |
+| `game_load_failure` | Timeout or error while loading | Website | `gameId`, `buildId`, `reason` (`TIMEOUT`, `FRAME_FAILED`, `GAME_ERROR`) |
 | `game_session_end` | The visitor leaves the game or the page | Website | `gameId`, `durationSeconds` |
 | `game_started` / `game_over` | The game reports it through the SDK | Website (relayed from the SDK) | `gameId` |
 | `favorite_added` / `favorite_removed` | Favorite toggled | Website | `gameId` |
-| `rating_set` | Like or dislike set | API (on the rating endpoint) | `gameId`, `value` |
-| `search_performed` | A search results page is shown | Website (from the browser: the search page is rendered on the website's server, so the API cannot tell a person from a render) | `query`, `resultCount` |
+| `rating_set` | Like or dislike set, changed or taken back | API (on the rating endpoint) | `gameId`, `value` and `previousValue` (`1`, `-1` or `null`) |
+| `search_performed` | A search results page is shown | Website (from the browser: the search page is rendered on the website's server, so the API cannot tell a person from a render) | `query` (normalised, see section 4), `resultCount` |
 | `category_view` | A category page is shown | Website | `categoryId` |
 | `ad_slot_rendered` | A placement tried to show an ad | Website (from `reportAdOutcome`) | `placementKey`, `filled` |
 | `game_report_submitted` | A problem report is sent | API | `gameId`, `reason` |
@@ -66,11 +69,21 @@ flowchart LR
 
 `POST /v1/analytics/events`:
 
-- Body: up to 20 events. Each has `name`, `occurredAt`, `properties`. The whole body is validated with Zod;
-  one bad event rejects only that event.
-- The API adds what the browser must not decide: device class (from the user agent), country (from the
-  CDN's country header when present), traffic source (from the referrer host and campaign parameters), the
-  visitor hash and the bot flag.
+- Body (`AnalyticsEventBatchBodySchema`): `{ tabId?, entry?, events }` with 1 to 20 events. Each event has
+  `name`, `occurredAt` (UTC) and `properties`. The envelope is strict and checked as a whole; each event is
+  then checked on its own (`parseBrowserEvents`), so one bad event (unknown name, API-only name, invalid
+  properties) is dropped alone.
+- `tabId` is the per-tab id kept in memory (22 to 36 URL-safe characters), left out under Do Not Track or
+  Global Privacy Control. `entry` is how the tab arrived, kept in memory with it: the referrer's host and the
+  `utm_source` / `utm_medium` of the first page (lower-cased, reduced to `a-z 0-9 . _ -`, 60 characters at
+  most). The API reads the traffic source of every event in the batch from `entry`, since the browser sends
+  no query string.
+- Events older than 24 hours or dated more than 5 minutes ahead of the API's clock are dropped
+  (`isAcceptedEventTime`; the 5 minutes allow for browser clocks).
+- The API adds what the browser must not decide: device class (`DESKTOP`, `MOBILE`, `TABLET`, `UNKNOWN`, from
+  the user agent), country (from the CDN's country header when present, else `UNKNOWN`), traffic source
+  (`DIRECT`, `SEARCH_ENGINE`, `SOCIAL`, `REFERRAL`, `CAMPAIGN`, from `entry`), the visitor hash and the bot
+  flag (`analytics/analytics-dimensions.ts`).
 - It pushes the events onto a Redis list and answers `202` with an empty body. It does not touch Postgres.
 - It is rate limited per visitor and per IP.
 - The website sends events with `navigator.sendBeacon` or a keep-alive fetch, so leaving the page does not
@@ -88,7 +101,7 @@ fails, the batch goes back to the list.
 | Visitor hash | The browser keeps a random **per-tab id in memory only** (no cookie, no local or session storage) and sends it with each batch. The API hashes it with a salt that changes every day. It lets us estimate unique visitors per day but cannot follow a person across days; two tabs count as two visitors, so reports say "estimated". |
 | Player accounts | Analytics events are **not** linked to a player account id. |
 | Country | Country code only, from the CDN header. No city, no coordinates. |
-| Search queries | Stored lower-cased and trimmed, capped in length. Queries that look like an email address or a long number are not stored. |
+| Search queries | Stored with spaces collapsed, trimmed, lower-cased and cut to 100 characters (`normaliseSearchQuery`); an empty search is not counted. Queries that look like an email address or a long number are not stored. |
 | Consent | Nothing is stored on the device, so first-party counting needs no consent (decision 0030). `analytics.isCollecting` turns it off entirely. Only Google Analytics waits for consent. |
 | Do Not Track / Global Privacy Control | Respected: the browser sends no tab id. Events are still counted, not as visitors. |
 | Retention | Raw events 90 days (`analytics.rawEventRetentionDays`; old day partitions are dropped whole). Daily summaries are kept. |
@@ -129,6 +142,10 @@ re-inserts that date's rows. It can be rerun safely.
 - Averages are calculated from sums and counts at read time (average load time = `load_time_ms_sum /
   load_time_count`).
 - Low-volume country rows are grouped as `OTHER` to keep the tables small.
+- The report contracts (section 7) also need, per game and day: successful loads with `SDK_READY` apart from
+  the total, failed loads per reason (`TIMEOUT`, `FRAME_FAILED`, `GAME_ERROR`) and the game's page views
+  (`page_view` with `gameId`); and per category and day, `category_view` counts. P7-BE-01 and P7-BE-05 add
+  their columns or table.
 
 ## 7. Reports
 
@@ -145,7 +162,10 @@ All report endpoints need `analytics.view`, take a date range (maximum 366 days)
 | Game type | Yes (through the game) |
 
 Reports show failure rate (`failed_loads / launch_attempts`) and average load time per game, so broken games
-are easy to find.
+are easy to find. The shapes are in `analytics/reports.schemas.ts`: every row shares `AnalyticsMetricsSchema`
+(counts, failures by reason, SDK-ready loads apart from frame loads, and the derived `failureRate`,
+`averageLoadMs` and `averageSessionSeconds` from `analyticsRates`, `null` when the divisor is zero). Visitor
+numbers are `estimatedVisitors`: the sum of each day's per-tab visitors.
 
 ## 8. Popularity and trending
 

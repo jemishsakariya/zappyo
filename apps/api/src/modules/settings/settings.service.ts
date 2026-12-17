@@ -16,7 +16,9 @@
 import { isUniqueConstraintError, runInTransaction, type DatabaseClient } from '@zappyo/database';
 import type { PublicUrls } from '@zappyo/storage';
 import {
+  AnalyticsSettingsSchema,
   BrandingSettingsSchema,
+  FeaturesSettingsSchema,
   GeneralSettingsSchema,
   GamesSettingsSchema,
   MaintenanceSettingsSchema,
@@ -227,6 +229,8 @@ export function createSettingsService({
       : null;
     const ads = AdsSettingsSchema.parse(read('ads'));
     const consent = ConsentSettingsSchema.parse(read('consent'));
+    const analytics = AnalyticsSettingsSchema.parse(read('analytics'));
+    const features = FeaturesSettingsSchema.parse(read('features'));
     // The providers whose scripts may load: none while ads are off or in test mode (which loads no
     // provider script). Internal promotions load no script, so they never widen the policy.
     const scriptProviders =
@@ -259,6 +263,16 @@ export function createSettingsService({
       adSources: {
         providers: scriptProviders.map((provider) => provider.key),
         consentTool: consent.tool,
+      },
+      analyticsCollecting: analytics.isCollecting,
+      googleAnalyticsMeasurementId:
+        analytics.googleAnalyticsMeasurementId === ''
+          ? null
+          : analytics.googleAnalyticsMeasurementId,
+      features: {
+        ratings: features.ratings,
+        favorites: features.favorites,
+        gameReports: features.gameReports,
       },
     };
   }

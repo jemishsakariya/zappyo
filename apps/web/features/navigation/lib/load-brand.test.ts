@@ -23,6 +23,9 @@ describe('loadBrand', () => {
       registrationOpen: false,
       submissionsOpen: false,
       adSources: { providers: [], consentTool: 'NONE' },
+      analyticsCollecting: false,
+      googleAnalyticsMeasurementId: null,
+      features: { ratings: true, favorites: true, gameReports: true },
     });
     expect(await loadBrand()).toEqual({
       siteName: 'Zappyo Games',

@@ -27,6 +27,9 @@ const SETTINGS = {
   registrationOpen: false,
   submissionsOpen: false,
   adSources: { providers: [], consentTool: 'NONE' as const },
+  analyticsCollecting: false,
+  googleAnalyticsMeasurementId: null,
+  features: { ratings: true, favorites: true, gameReports: true },
 };
 
 const HOME: PublicSeo = {

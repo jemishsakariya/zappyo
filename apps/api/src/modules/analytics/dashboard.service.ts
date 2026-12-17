@@ -3,7 +3,8 @@
  * progress, failed builds and the newest builds. Games in the bin and builds whose files were deleted are
  * left out, so the numbers match the games list and what an admin can still act on. The newest builds name
  * their games, so they are only given to an admin who may see games (`games.view`); the counts need only
- * `dashboard.view`. Phase 7 adds submissions, jobs, storage and recent activity.
+ * `dashboard.view`. Phase 7 (P7-BE-08) adds activity, pending submissions, queues, storage, recent activity
+ * and the ad status; until that step is built they are `null`, as for an admin who may not see them.
  */
 import {
   AdminDashboardSchema,
@@ -52,6 +53,13 @@ export function createDashboardService({
             status: build.status,
             createdAt: build.createdAt.toISOString(),
           })) ?? null,
+        // P7-BE-08 fills these from the summaries, the queues, the storage snapshot and the audit log.
+        activity: null,
+        pendingSubmissions: null,
+        queues: null,
+        storage: null,
+        recentActivity: null,
+        ads: null,
       };
     },
   };

@@ -1,8 +1,4 @@
-import {
-  AD_REPORT_MAX_DAYS,
-  type AdReportBreakdown,
-  type AdReportMetrics,
-} from '@zappyo/validation';
+import { dateRangeProblem, type AdReportBreakdown, type AdReportMetrics } from '@zappyo/validation';
 
 import type { AdReportParams } from '../api/ads.api';
 
@@ -19,18 +15,15 @@ export function lastDays(now: Date, days: number, breakdown: AdReportBreakdown):
   return { from: calendarDate(to - (days - 1) * DAY), to: calendarDate(to), breakdown };
 }
 
-/** What is wrong with a date range, or `null` when the report can be asked for. */
+/**
+ * What is wrong with a date range, or `null` when the report can be asked for. The range rules are the
+ * API's own (`dateRangeProblem`, shared by every report).
+ */
 export function rangeProblem(from: string, to: string): string | null {
   if (from === '' || to === '') {
     return 'Choose both dates.';
   }
-  if (from > to) {
-    return 'The start must not be after the end.';
-  }
-  if ((Date.parse(to) - Date.parse(from)) / DAY >= AD_REPORT_MAX_DAYS) {
-    return `Choose at most ${String(AD_REPORT_MAX_DAYS)} days.`;
-  }
-  return null;
+  return dateRangeProblem(from, to)?.message ?? null;
 }
 
 export const BREAKDOWN_LABELS: Record<AdReportBreakdown, string> = {

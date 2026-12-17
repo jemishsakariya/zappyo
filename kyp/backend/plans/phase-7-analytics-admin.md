@@ -90,6 +90,16 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
   - **Decided (P7-PL-01, 2026-12-17):** the event list is [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 2: no `game_completed`, no web vitals,
     no unsupported/tag/share/related events. `search_performed` comes from the browser; `rating_set` and
     `game_report_submitted` from the API. The batch carries the per-tab id (optional: absent under DNT/GPC).
+  - **Built (2026-12-17): contracts only, the step is not done.** `packages/validation/src/analytics/events.schemas.ts`:
+    `ANALYTICS_EVENT_NAMES`, `BROWSER_EVENT_NAMES`, `API_EVENT_NAMES`, one strict properties schema per event
+    (`ANALYTICS_EVENT_PROPERTIES`), `AnalyticsEventSchema` and `BrowserAnalyticsEventSchema` (discriminated on
+    `name`), `AnalyticsEventBatchBodySchema` (`{ tabId?, entry?, events }`, 1–20 events as `unknown[]`),
+    `parseBrowserEvents` (keeps good events, drops each bad one with `UNKNOWN_NAME`, `NOT_FROM_BROWSER` or
+    `INVALID`), `isAcceptedEventTime` (24 hours back, 5 minutes ahead), `normaliseSearchQuery`; the
+    dimensions in `analytics-dimensions.ts` ([BE-0030](../decisions/BE-0030-phase-7-contract-details.md)).
+    Unit tests in `events.schemas.test.ts` and `phase-7-json-schema.test.ts` pass. Still to build: the
+    route, the Redis buffer and its integration tests. For the backend: `entry` carries the tab's referrer
+    host and campaign values, from which every event of the batch gets its traffic source.
 
 - [ ] **P7-BE-03 — Enrichment, visitor hash and bot filter**
   - **Do:** Device class from the user agent; country from the CDN header when present; traffic source from
@@ -196,6 +206,16 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     reports already check a range of at most 366 days with `from` and `to` (`AdReportQuerySchema`,
     `GET /v1/admin/ads/reports`): use the same range rule and field names. `analytics.view` is seeded, and
     the `analytics-viewer` role has it (`packages/validation/src/permissions/permissions.ts`).
+  - **Built (2026-12-17): contracts only, the step is not done.** `packages/validation/src/analytics/reports.schemas.ts`:
+    `AnalyticsReportQuerySchema`, `AnalyticsGamesQuerySchema` (paged, `ANALYTICS_GAME_SORT_FIELDS`),
+    `AnalyticsGameParamsSchema`, `AnalyticsGameQuerySchema`, `AnalyticsSearchQueriesQuerySchema`;
+    `AnalyticsMetricsSchema` with `analyticsRates`; `AnalyticsOverviewSchema`, `AnalyticsGameRowSchema`,
+    `AnalyticsGameReportSchema`, `AnalyticsCategoriesReportSchema`, `AnalyticsSearchQueriesReportSchema`,
+    `AnalyticsDevicesReportSchema`, `AnalyticsTrafficSourcesReportSchema`. The range rule is now one helper,
+    `checkDateRange` / `dateRangeProblem` in `common/date-range.ts`, which `AdReportQuerySchema` and the
+    panel's `rangeProblem` use too. Unit tests in `reports.schemas.test.ts`, `common/date-range.test.ts` and
+    the ads tests pass. For the backend: the metrics need SDK-ready loads, failures per reason, game page
+    views and category views in the summaries (analytics.md section 6).
 
 - [ ] **P7-BE-08 — Full dashboard and storage usage**
   - **Do:** Extend `GET /v1/admin/dashboard` with pending submissions, launches, active visitors, popular
@@ -231,6 +251,17 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
   - **Decided (P7-PL-01, 2026-12-17):** "Clean inactive builds now" is dropped (the nightly job does it). Recent
     activity on the dashboard is shown only with `audit-logs.view`. `measure-storage-usage` stores a daily
     snapshot in a small table.
+  - **Built (2026-12-17): contracts only, the step is not done.** `AdminDashboardSchema` gains `activity`,
+    `pendingSubmissions`, `queues`, `storage`, `recentActivity` and `ads`, each `null` without its
+    permission, and `AdminDashboardQuerySchema` (both dates or neither; default the last
+    `DASHBOARD_DEFAULT_RANGE_DAYS`). The API's dashboard service answers `null` for all six until this step
+    fills them. `packages/validation/src/system/system.schemas.ts`: `SystemQueuesSchema`,
+    `ListSystemJobsQuerySchema`, `SystemJobSchema` (named fields only, never the payload),
+    `ListFailedBuildsQuerySchema`, `FailedBuildSchema`, `StorageUsageSchema` / `SystemStorageUsageSchema`
+    (`NEVER_MEASURED` or the snapshot) and `StorageSummarySchema`. Unit tests in `dashboard.schemas.test.ts`
+    and `system.schemas.test.ts` and the dashboard integration test pass. For the backend: `STORAGE_BUCKETS`
+    repeats `BUCKETS` of `@zappyo/storage` (validation imports no package); `failedReason` of a `send-email`
+    job may hold an address, so trim it to the error's kind there.
 
 ### Administration
 
@@ -252,6 +283,12 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     none. Whether to add it is a team choice for P7-PL-01.
   - **Decided (P7-PL-01, 2026-12-17):** `audit_logs` gets the `forbid_update()` trigger in a new migration (deletes
     stay allowed); `AUDIT_ACTIONS` moves to `packages/validation`.
+  - **Built (2026-12-17): contracts only, the step is not done.** `AUDIT_ACTIONS`, `AuditAction` and
+    `AuditActionSchema` moved to `packages/validation/src/audit/audit.schemas.ts` (the API re-exports them
+    from `common/audit`); `ListAuditLogsQuerySchema` (`adminUserId`, `action`, `entityType`, `entityId`,
+    `from`, `to`, paged), `AuditLogParamsSchema`, `AuditLogListItemSchema` and `AuditLogEntrySchema`
+    (`before`, `after`, other `details`, `userAgent`, `requestId`; never the IP hash). Unit tests in
+    `audit.schemas.test.ts` pass. Still to build: the routes, the trigger migration and their tests.
 
 - [ ] **P7-BE-10 — Complete the settings module**
   - **Do:** Make sure every item in spec section 21 is stored in a settings group (or the screen that already
@@ -290,6 +327,18 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
   - **Decided (P7-PL-01, 2026-12-17):** no public contact information (the owner: form only). Default player
     behaviour becomes fields of the `games` group; no `storage` group (retention stays with the groups
     that own it). New `analytics` group (P7-BE-03) and `features` group (P7-BE-11).
+  - **Built (2026-12-17): contracts only, the step is not done.** `AnalyticsSettingsSchema` (group
+    `analytics`, decision 0030 section 4 defaults, with bounds) and `games.playerDefaults`
+    (`PlayerDefaultsSchema`, `PLAYER_DEFAULTS` from `DEFAULT_RUNTIME_CONFIG`, a schema default so the Phase 2
+    Games screen's saves keep working) in `settings.schemas.ts`; seeded by the existing seed (it reads
+    `SETTINGS_GROUP_KEYS`). `PublicSettingsSchema` gains `analyticsCollecting` and
+    `googleAnalyticsMeasurementId`, which `GET /v1/settings` fills. Unit tests in `settings.schemas.test.ts`,
+    integration tests in `settings.phase-7.integration.test.ts` and the seed test pass. Left for the
+    backend: the API and worker still use `DEFAULT_RUNTIME_CONFIG` where a game has no runtime row
+    (`games.drafts.ts`, `games.mapper.ts`, `games.public-mapper.ts`, `origin-check.service.ts`,
+    `scan-submission-file.job.ts`); switching them to `games.playerDefaults` needs a settings read there, and
+    a `games` save should then also refresh the `games` cache tag. The hardcoded 30-day session cleanup,
+    6-hour work-folder age and `NEW_BADGE_DAYS` have no setting yet.
 
 - [ ] **P7-BE-11 — Feature flags**
   - **Do:** The `features` group as named boolean flags with defaults in code. A small `isFeatureEnabled()`
@@ -309,6 +358,10 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
   - **Decided (P7-PL-01, 2026-12-17):** `features` = `ratings`, `favorites`, `gameReports`, all `true` by default; a
     switched-off feature's routes answer `403 FEATURE_DISABLED`; the three flags are public in
     `GET /v1/settings`. The scenarios use `ratings`.
+  - **Built (2026-12-17): contracts only, the step is not done.** `FEATURE_FLAGS`, `FeatureFlagSchema` and
+    `FeaturesSettingsSchema` (group `features`, all on), the error code `FEATURE_DISABLED` (403), and
+    `features` in `PublicSettingsSchema`, filled by `GET /v1/settings`. Unit and integration tests as
+    P7-BE-10. Still to build: `isFeatureEnabled()` and the `403` on the guarded routes.
 
 - [ ] **P7-BE-12 — Retention jobs**
   - **Do:** `purge-old-analytics-events` (drop partitions past retention, never before that date's rollup is
@@ -375,3 +428,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-05 | Recorded the owner's answer of 2026-12-05: the legal review is decided and covers the consent rule per region. |
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on every step names what exists. Fixed P7-BE-06 (`sort=`, not `list=`; homepage sections, search, badges and the API's cached reads), P7-BE-10 (the 13 real groups; no `social`, `theme` or `storage` group), P7-BE-11 (registration and submissions already have switches) and P7-BE-08 (pending submissions come from `inbox-counts`); the `analytics` group moves to P7-BE-03, its first reader. Open questions go to P7-PL-01. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. Status In progress. |
+| 2026-12-17 | Phase 7 contracts written in `@zappyo/validation` (events and batch, reports, dashboard parts, audit, system, the `analytics` and `features` groups, `games.playerDefaults`, the public settings fields, `FEATURE_DISABLED`, badge order) with [BE-0030](../decisions/BE-0030-phase-7-contract-details.md); "Built (2026-12-17): contracts" notes on P7-BE-02 and P7-BE-07 to P7-BE-11, none ticked. |

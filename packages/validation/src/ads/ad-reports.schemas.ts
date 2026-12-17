@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import { checkDateRange, REPORT_RANGE_MAX_DAYS } from '../common/date-range.js';
 import { IdSchema } from '../common/ids.js';
 import { CalendarDateSchema } from '../common/formats.js';
 import { AdProviderKeySchema } from './ad-enums.js';
@@ -16,8 +17,8 @@ export const AdReportBreakdownSchema = z.enum(AD_REPORT_BREAKDOWNS);
 export const AD_REPORT_STATUSES = ['READY', 'WAITING_FOR_PROVIDER_APPROVAL'] as const;
 export const AdReportStatusSchema = z.enum(AD_REPORT_STATUSES);
 
-/** The longest date range of one report, in days. */
-export const AD_REPORT_MAX_DAYS = 366;
+/** The longest date range of one report, in days: the rule every report shares (`common/date-range.ts`). */
+export const AD_REPORT_MAX_DAYS = REPORT_RANGE_MAX_DAYS;
 
 export const AdReportQuerySchema = z
   .object({
@@ -34,14 +35,7 @@ export const AdReportQuerySchema = z
       .regex(/^[A-Z]{2}$/, 'Use a two-letter country code.')
       .optional(),
   })
-  .refine((query) => query.from <= query.to, {
-    message: 'The start must not be after the end.',
-    path: ['from'],
-  })
-  .refine(
-    (query) => (Date.parse(query.to) - Date.parse(query.from)) / 86_400_000 < AD_REPORT_MAX_DAYS,
-    { message: `Choose at most ${String(AD_REPORT_MAX_DAYS)} days.`, path: ['to'] },
-  );
+  .superRefine(checkDateRange);
 
 /** The derived values, each `null` when its divisor is zero. */
 export const AdReportMetricsSchema = z.object({
