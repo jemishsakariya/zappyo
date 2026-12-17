@@ -365,6 +365,29 @@ questions and team choices for the phase are in
     migrations (`@zappyo/database` publishes only `dist`), so migrations need their own runner (overview
     team choice); and `analytics_events` and its day partitions live outside the Prisma schema (BE-0032), so
     a restore must come from a full `pg_dump`.
+  - **Built (2026-12-17), step not ticked** (with P8-PL-07, [decision
+    0033](../../decisions/0033-backups-from-one-container.md)): the migrations run from the `migrate` image
+    (BE-0036); the backups are full `pg_dump`s; `packages/database/src/migration-safety.ts` finds the
+    statements of a migration that are not safe on a live database (drops, deletes, `UPDATE` backfills,
+    column type changes, `NOT NULL` columns without a default, table scans from `SET NOT NULL` or a checked
+    constraint on an existing table, indexes built without `CONCURRENTLY` on an existing table, renames),
+    ignoring comments, quoted text and function bodies; `migration-review.ts` lists the reviewed ones with
+    their reason (every finding so far is in a migration written before launch, which the first deploy
+    applies to an empty database). The restore is `pnpm backup:check` and the runbook "Restore a backup";
+    the deploy's `migrate` step fails the deploy when `migrate deploy` fails, and
+    `deploy.sh compose <env> run --rm migrate status` checks a database by hand.
+  - **Rehearsal (2026-12-17):** `prisma migrate deploy` of all 18 migrations into a new empty database:
+    1.8 s, then `migrate status` up to date. A copy of the local development database (83 MB: 4,217 games,
+    58,637 audit entries, 2,051 analytics events in 36 partitions; `pg_dump | pg_restore` into a new
+    database, 2.3 s): `migrate status` up to date, `migrate deploy` 1.3 s with nothing pending. Both scratch
+    databases were dropped. The restore of a whole stack (database, `migrate`, buckets, start) took 40 s in
+    `pnpm backup:check`, with a published game played from the restored files.
+  - **Tests (passed, 2026-12-17):** `packages/database/src/migration-safety.test.ts` (24 tests: the finder
+    on safe and unsafe statements, comments and function bodies ignored, schema-qualified new tables;
+    every migration folder forward-only with a Prisma name and one `migration.sql`; each migration with no
+    unreviewed risk; every review names an existing migration); `pnpm backup:check` (P8-PL-07).
+  - **Not done:** the rehearsal from a copy of staging data and the restore onto a clean server wait for
+    staging (Blocked items).
 
 ### Operations
 
@@ -481,6 +504,7 @@ questions and team choices for the phase are in
 
 | Step | Waiting for | Since |
 |---|---|---|
+| P8-BE-11: `migrate deploy` on a copy of staging data, and a restore onto a clean server with a game played (done locally: a copy of the development database, and `pnpm backup:check`) | Staging and a throwaway server (P8-PL-02, P8-PL-07) | 2026-12-17 |
 | P8-BE-03, P8-BE-08, P8-BE-10, P8-BE-11 | A staging environment (P8-PL-03 and P8-PL-04), which needs the owner's hosting choice and domains | 2026-12-04 |
 | P8-BE-12: a forced error and a failed job seen in Sentry within a minute | The owner's Sentry project and DSN (P8-PL-08) | 2026-12-04 |
 | P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
@@ -501,3 +525,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-12 ticked: error tracking in the API and worker through `@zappyo/monitoring` (BE-0040) and the `check-operations-health` job (BE-0041), tested locally; seeing the events in Sentry stays a Blocked item. P8-BE-05's ClamAV signature age is reported (the step stays open). |
 | 2026-12-17 | P8-BE-03 built (`tests/outside-access`, passing in `pnpm prod:check`; waits for staging) and the image parts of P8-BE-05 built (Prisma CLI and npm out of the images, read-only containers, the Trivy CI job); BE-0036 and BE-0037. Neither ticked. |
 | 2026-12-17 | P8-BE-05 ticked: CI green on 6da245d (run 50024975826) with "Image scan (Trivy)" clean, the package audit, read-only non-root containers and the ClamAV signature age report. |
+| 2026-12-17 | P8-BE-11 built and rehearsed locally, not ticked: the migration safety check with its reviewed list (`packages/database/src/migration-safety.ts`, `migration-review.ts`), `migrate deploy` timed on an empty database and on a copy of the development database, and the whole restore timed by `pnpm backup:check` ([decision 0033](../../decisions/0033-backups-from-one-container.md)). Blocked row added for the staging-data rehearsal and the restore onto a clean server. |
