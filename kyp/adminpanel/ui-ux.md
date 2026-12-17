@@ -296,7 +296,12 @@ cover the whole tab. Read only, the list shows as plain rows with no grips or bu
 - Colours come from the chart palette in the design system. Series are also told apart by a label or
   legend, never by colour alone.
 - Every chart has a title, axis labels where the meaning is not obvious, a tooltip on hover and focus, and a
-  "View as table" toggle for accessibility.
+  "View as table" toggle for accessibility. The drawing itself is hidden from screen readers; they read a
+  one-line summary (highest and lowest) and the same numbers as a table, always in the page (P7-AD-01).
+- Chart colours are the theme tokens (`--acc`, `--info`, `--acc2`, `--success`, `--warning`, `--danger`,
+  in that order), so a chart follows light and dark themes without its own palette.
+- Report dates use the one `DateRangePicker`: last 7, 30 or 90 days or custom dates, at most 366 days, kept
+  in the URL as `from` and `to`. Visitor numbers are labelled "estimated" (decision 0030).
 - Empty data shows "No data for this period", not an empty grid.
 - Ad revenue from a provider is always labelled **"Reported by <provider>"**. Our own counts are labelled
   **"Zappyo analytics"**. Never mix them in one number.

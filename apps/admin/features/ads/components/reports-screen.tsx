@@ -9,89 +9,51 @@ import {
 import { ChartNoAxesColumn } from 'lucide-react';
 import { useId, useState, type JSX } from 'react';
 
-import { EmptyState, Field, Input, Select } from '@zappyo/ui';
+import { EmptyState, Field, Select } from '@zappyo/ui';
 
 import { LoadErrorState } from '@/components/feedback/load-error-state';
 import { FormSkeleton, LoadingRegion } from '@/components/feedback/skeletons';
 import { PageHeader } from '@/components/layout/page-header';
+import { DateRangePicker } from '@/components/pickers/date-range-picker';
+import { useUrlDateRange } from '@/hooks/use-url-date-range';
 
 import type { AdReportParams } from '../api/ads.api';
 import { useAdReport } from '../api/ads.queries';
 import { providerName } from '../lib/ad-labels';
-import {
-  BREAKDOWN_LABELS,
-  lastDays,
-  METRIC_COLUMNS,
-  metricText,
-  rangeProblem,
-} from '../lib/report-format';
+import { BREAKDOWN_LABELS, METRIC_COLUMNS, metricText } from '../lib/report-format';
 
 /** The exact words of the empty state while no provider reports (P5-AD-10). */
 export const WAITING_FOR_PROVIDER_TEXT =
   'Revenue reports appear here after the ad provider approves the site and reporting is connected.';
 
-/** The date range and the breakdown. A broken range keeps the last report and says what is wrong. */
-function ReportFilters({
-  applied,
-  onApply,
+/** The breakdown of the report, beside the shared date-range picker. */
+function BreakdownField({
+  value,
+  onChange,
 }: {
-  applied: AdReportParams;
-  onApply: (params: AdReportParams) => void;
+  value: AdReportBreakdown;
+  onChange: (breakdown: AdReportBreakdown) => void;
 }): JSX.Element {
-  const [draft, setDraft] = useState(applied);
   const id = useId();
-  const problem = rangeProblem(draft.from, draft.to);
-
-  function change(next: AdReportParams): void {
-    setDraft(next);
-    if (rangeProblem(next.from, next.to) === null) {
-      onApply(next);
-    }
-  }
-
   return (
-    <fieldset className="flex flex-wrap items-start gap-4">
-      <legend className="sr-only">Report dates and breakdown</legend>
-      <Field htmlFor={`${id}-from`} label="From" error={problem ?? undefined}>
-        <Input
-          id={`${id}-from`}
-          type="date"
-          value={draft.from}
-          aria-invalid={problem === null ? undefined : true}
-          onChange={(event) => {
-            change({ ...draft, from: event.target.value });
-          }}
-        />
-      </Field>
-      <Field htmlFor={`${id}-to`} label="To">
-        <Input
-          id={`${id}-to`}
-          type="date"
-          value={draft.to}
-          onChange={(event) => {
-            change({ ...draft, to: event.target.value });
-          }}
-        />
-      </Field>
-      <Field htmlFor={`${id}-breakdown`} label="Split by">
-        <Select
-          id={`${id}-breakdown`}
-          value={draft.breakdown}
-          onChange={(event) => {
-            const breakdown = AdReportBreakdownSchema.safeParse(event.target.value);
-            if (breakdown.success) {
-              change({ ...draft, breakdown: breakdown.data });
-            }
-          }}
-        >
-          {AD_REPORT_BREAKDOWNS.map((breakdown) => (
-            <option key={breakdown} value={breakdown}>
-              {BREAKDOWN_LABELS[breakdown]}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    </fieldset>
+    <Field htmlFor={`${id}-breakdown`} label="Split by">
+      <Select
+        id={`${id}-breakdown`}
+        value={value}
+        onChange={(event) => {
+          const breakdown = AdReportBreakdownSchema.safeParse(event.target.value);
+          if (breakdown.success) {
+            onChange(breakdown.data);
+          }
+        }}
+      >
+        {AD_REPORT_BREAKDOWNS.map((breakdown) => (
+          <option key={breakdown} value={breakdown}>
+            {BREAKDOWN_LABELS[breakdown]}
+          </option>
+        ))}
+      </Select>
+    </Field>
   );
 }
 
@@ -204,14 +166,18 @@ const DEFAULT_BREAKDOWN: AdReportBreakdown = 'date';
  * ads shown come with the site analytics later and are never mixed in.
  */
 export function AdReportsScreen(): JSX.Element {
-  const [params, setParams] = useState(() => lastDays(new Date(), 28, DEFAULT_BREAKDOWN));
+  const dates = useUrlDateRange();
+  const [breakdown, setBreakdown] = useState<AdReportBreakdown>(DEFAULT_BREAKDOWN);
+  const params: AdReportParams = { ...dates.range, breakdown };
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Ad reports"
         description="Earnings and ad numbers as each ad provider reports them. They arrive a day or so late."
       />
-      <ReportFilters applied={params} onApply={setParams} />
+      <DateRangePicker state={dates} legend="Report dates and breakdown">
+        <BreakdownField value={breakdown} onChange={setBreakdown} />
+      </DateRangePicker>
       <ReportBody params={params} />
       <p className="text-meta text-mute">
         Only the providers’ own numbers show here. Zappyo’s own counts of ads shown come with the

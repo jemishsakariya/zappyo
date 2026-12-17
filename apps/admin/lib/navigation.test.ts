@@ -71,7 +71,17 @@ describe('visibleNavigation', () => {
       'Admin users',
       'Roles',
     ]);
-    expect(labels(['dashboard.view', 'settings.manage'])).toEqual(['Dashboard', 'Settings']);
+    expect(labels(['dashboard.view', 'settings.manage'])).toEqual([
+      'Dashboard',
+      'Settings',
+      'Feature flags',
+      'Storage',
+    ]);
+    expect(labels(['dashboard.view', 'analytics.view', 'audit-logs.view'])).toEqual([
+      'Dashboard',
+      'Analytics',
+      'Audit log',
+    ]);
     expect(labels(['dashboard.view', 'seo.manage'])).toEqual([
       'Dashboard',
       'SEO settings',
@@ -85,11 +95,13 @@ describe('visibleNavigation', () => {
       'Admin users',
       'Roles',
       'Settings',
+      'Feature flags',
+      'Storage',
     ]);
     expect(labels(['dashboard.view', 'media.manage'])).toEqual(['Dashboard', 'Media']);
     expect(labels(['dashboard.view', 'categories.manage'])).toEqual(['Dashboard', 'Categories']);
     expect(labels(['dashboard.view', 'tags.manage'])).toEqual(['Dashboard', 'Tags']);
-    expect(labels(['dashboard.view', 'games.view'])).toEqual(['Dashboard', 'Games']);
+    expect(labels(['dashboard.view', 'games.view'])).toEqual(['Dashboard', 'Games', 'Jobs']);
     expect(labels(['dashboard.view', 'homepage.manage'])).toEqual(['Dashboard', 'Homepage']);
     expect(labels(['dashboard.view', 'pages.manage'])).toEqual(['Dashboard', 'Pages']);
     expect(labels(['dashboard.view', 'blog.manage'])).toEqual([
@@ -120,7 +132,7 @@ describe('visibleNavigation', () => {
     ).toEqual(['Submissions', 'Developers', 'Pages', 'Contact messages', 'Game reports']);
     expect(
       labels(['dashboard.view', 'categories.manage', 'tags.manage', 'media.manage', 'games.view']),
-    ).toEqual(['Dashboard', 'Games', 'Categories', 'Tags', 'Media']);
+    ).toEqual(['Dashboard', 'Games', 'Categories', 'Tags', 'Media', 'Jobs']);
   });
 });
 

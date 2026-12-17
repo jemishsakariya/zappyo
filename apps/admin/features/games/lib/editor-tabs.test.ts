@@ -26,6 +26,7 @@ describe('the game editor tabs', () => {
       'Publication',
       'Builds',
       'Advertising',
+      'Analytics',
     ]);
   });
 
@@ -39,8 +40,16 @@ describe('the game editor tabs', () => {
       { tab: 'publication', label: 'Publication' },
       { tab: 'builds', label: 'Builds' },
       { tab: 'advertising', label: 'Advertising' },
+      { tab: 'analytics', label: 'Analytics', permission: 'analytics.view' },
     ]);
     expect(firstTab()).toBe('basic');
+  });
+
+  it('shows the Analytics tab only to admins who may read analytics', () => {
+    const labels = (granted: Parameters<typeof shownTabs>[0]): string[] =>
+      shownTabs(granted).map((spec) => spec.label);
+    expect(labels(['games.view'])).not.toContain('Analytics');
+    expect(labels(['games.view', 'analytics.view'])).toContain('Analytics');
   });
 
   it('puts each publish requirement on the tab where it is filled in', () => {

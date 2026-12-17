@@ -2,6 +2,7 @@ import type { InboxCounts, PermissionKey } from '@zappyo/validation';
 import {
   BadgeDollarSign,
   ChartColumn,
+  ChartLine,
   Code,
   FileCheck,
   FileSearch,
@@ -10,6 +11,7 @@ import {
   FolderOpen,
   FolderTree,
   Gamepad2,
+  HardDrive,
   Hash,
   House,
   Image,
@@ -17,6 +19,7 @@ import {
   LayoutList,
   LayoutTemplate,
   Library,
+  ListChecks,
   Menu,
   ListX,
   Mail,
@@ -25,12 +28,14 @@ import {
   Newspaper,
   PlugZap,
   RectangleHorizontal,
+  ScrollText,
   SearchCheck,
   Settings,
   Signpost,
   ShieldCheck,
   SlidersHorizontal,
   Tags,
+  ToggleRight,
   Unlink,
   UserCheck,
   UserPen,
@@ -319,6 +324,19 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     ],
   },
   {
+    title: 'Insights',
+    items: [
+      {
+        label: 'Analytics',
+        href: routes.analytics(),
+        icon: ChartLine,
+        permission: 'analytics.view',
+        description:
+          'Visits, game launches and loads, sessions, top games, devices and traffic sources.',
+      },
+    ],
+  },
+  {
     title: 'Inbox',
     items: [
       {
@@ -362,7 +380,35 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: Settings,
         permission: 'settings.manage',
         description:
-          'Trusted domains, old game versions, players, submissions, emails and the contact form.',
+          'The site name, branding, maintenance mode, uploads, games, players, analytics and more.',
+      },
+      {
+        label: 'Feature flags',
+        href: routes.featureFlags(),
+        icon: ToggleRight,
+        permission: 'settings.manage',
+        description: 'Turn ratings, favourites and game reports on or off on the website.',
+      },
+      {
+        label: 'Jobs',
+        href: routes.jobs(),
+        icon: ListChecks,
+        permission: 'games.view',
+        description: 'Background work: the queues, failed jobs and failed game uploads.',
+      },
+      {
+        label: 'Storage',
+        href: routes.storage(),
+        icon: HardDrive,
+        permission: 'settings.manage',
+        description: 'How much space files take, the biggest games and old versions to be cleaned.',
+      },
+      {
+        label: 'Audit log',
+        href: routes.auditLog(),
+        icon: ScrollText,
+        permission: 'audit-logs.view',
+        description: 'Who did what and when, with the values before and after.',
       },
     ],
   },

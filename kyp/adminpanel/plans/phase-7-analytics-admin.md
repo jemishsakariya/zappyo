@@ -45,7 +45,7 @@ P7-PL-01 settles them.
 
 ### Building blocks
 
-- [ ] **P7-AD-01 — Chart and date-range building blocks**
+- [x] **P7-AD-01 — Chart and date-range building blocks**
   - **Do:** Finish the shared pieces: `DateRangePicker` (presets: today, 7, 28, 90 days, custom; kept in the
     URL), `StatCard` (value, change against the previous period, small trend line), `LineChartCard`,
     `BarChartCard`, each with title, tooltip, "View as table" toggle and the four states. Load Recharts lazily.
@@ -60,6 +60,25 @@ P7-PL-01 settles them.
     its own from and to date fields and range check (`rangeProblem`, `features/ads/lib/report-format.ts`).
     Build the pieces here, take the range rule from that screen, and move the ad reports onto
     `DateRangePicker` so there is one picker.
+  - **Built (2026-12-17):** Recharts 3.11.3 (with its peer `react-is`) in the pnpm catalog and
+    `apps/admin/package.json`. `components/charts/`: `ChartCard` takes a title, a query hook's result,
+    `rowsOf`, a category and the series, and draws the four states ("No data for this period" when every value
+    is zero or missing); the drawing (`ChartView`: line, area, bar or stacked bar, loaded with `next/dynamic`
+    and `ssr: false`) is hidden from screen readers, which get a summary ("highest … lowest …") and the same
+    numbers as a table, shown to everyone with "View as table". Colours are the design tokens
+    (`CHART_COLOURS`: `--acc`, `--info`, `--acc2`, `--success`, `--warning`, `--danger`), so both themes work.
+    `StatCard` (value, definition, change against the previous period, small trend line). `DateRangePicker`
+    (`components/pickers/date-range-picker.tsx`) with `useUrlDateRange` (`hooks/`) and `lib/date-range.ts`:
+    presets 7, 30 and 90 days (as set for this phase: no "today", and 30 rather than 28) and custom dates, kept in
+    the URL as `?from&to` (a change drops `page`, keeps the other parameters), a range over 366 days refused
+    in place with the contract's `dateRangeProblem` message. `/ads/reports` now uses it (its own range check
+    `rangeProblem`/`lastDays` is gone; it opens on the last 30 days; "Split by" sits inside the picker).
+  - **Tests (passed, 2026-12-17):** `lib/date-range.test.ts` (5), `components/pickers/date-range-picker.test.tsx`
+    (5: default 30 days, a preset written to the URL keeping other parameters, a custom range read from a
+    link, more than 366 days refused with no URL change, typed dates, following an outside URL change),
+    `components/charts/chart-card.test.tsx` (5: data helpers, four states, the hidden summary and table, the
+    toggle, `StatCard`), `features/ads` (all 63, including `reports-screen.test.tsx` with the dates kept in
+    the URL) — `pnpm exec vitest run` in `apps/admin`.
 
 ### Dashboard
 
@@ -90,7 +109,7 @@ P7-PL-01 settles them.
 
 ### Analytics
 
-- [ ] **P7-AD-03 — Analytics overview**
+- [x] **P7-AD-03 — Analytics overview**
   - **Do:** Build `/analytics`: page views, game player loads, launch attempts, successful loads, failed
     loads, average load time, sessions and session time, favourites, ratings; top games and categories;
     device split; traffic sources. Filters in the URL: date range, game, category, device, country where
@@ -106,8 +125,22 @@ P7-PL-01 settles them.
     role expects (roles-and-permissions.md section 4). The game picker and category picker exist
     (`components/pickers/game-picker.tsx`, `category-picker.tsx`).
   - **Decided (P7-PL-01, 2026-12-17):** visitor numbers are labelled "estimated" (per-tab visitors per day).
+  - **Built (2026-12-17):** `/analytics` (`features/analytics/`, `app/(panel)/analytics/page.tsx`,
+    `analytics.view`): the Insights group in the sidebar; `AnalyticsFrame` with the date-range picker, the
+    report tabs (Overview, Games, Load errors, Categories, Search, Devices, Traffic sources; each keeps the
+    dates and filters) and the filters in the URL (game through the game picker with a removable chip,
+    category with `games.view` only, device, country as two letters, traffic source, game type, Clear
+    filters). Totals as `StatCard`s with each metric's definition (a player load, a launch attempt and a
+    successful load are told apart; visitors are labelled "estimated") and the change against the previous
+    period of the same length; charts of game loads and visits by day, devices, traffic sources and top
+    categories; the top five games with a link to every game. Every query reads the same `reportQuery`, so
+    a filter changes every card. A note says the numbers refresh hourly and a day is final after midnight UTC.
+  - **Tests (passed, 2026-12-17):** `features/analytics/components/analytics-screens.test.tsx` (the overview's
+    four states, filters written to the URL and sent with every query, the previous-period comparison,
+    estimated labels and definitions) and `app/(panel)/analytics/pages.test.tsx` (each page asks for
+    `analytics.view`).
 
-- [ ] **P7-AD-04 — Analytics sub-reports**
+- [x] **P7-AD-04 — Analytics sub-reports**
   - **Do:** Build `/analytics/games` (per-game table with launches, load success rate, load time, sessions,
     favourites, ratings, error rate), `/analytics/search` (search terms, counts, terms with no results) and
     `/analytics/errors` (games with the highest failure rates and reasons).
@@ -115,8 +148,17 @@ P7-PL-01 settles them.
   - **Depends on:** P7-AD-03
   - **Done when:** tables sort and page on the server and share the overview's filters.
   - **Tests:** component — four states; rates are shown as percentages with the underlying counts in a tooltip.
+  - **Built (2026-12-17):** `/analytics/games` (every game: launch attempts, success rate, average load time,
+    sessions, favourites, ratings, failure rate; server sort and paging; a title links to the game's Analytics
+    tab with `games.view`), `/analytics/errors` (the same rows sorted by failure rate, with the reasons),
+    `/analytics/search` (most searched and searches that found nothing, as plain text; no filters but the
+    dates), and also `/analytics/categories`, `/analytics/devices` and `/analytics/traffic-sources` (a chart
+    and a table each). A rate shows as a percentage with its counts in a tooltip and for screen readers ("12
+    of 340 launch attempts failed").
+  - **Tests (passed, 2026-12-17):** `analytics-screens.test.tsx` (the four states of each report, server sort
+    and paging in the URL, rates with their counts, search terms as plain text) and `pages.test.tsx`.
 
-- [ ] **P7-AD-05 — Game Analytics tab**
+- [x] **P7-AD-05 — Game Analytics tab**
   - **Do:** Add the Analytics tab to the game editor: launches, successful and failed loads, load time and
     sessions for that game over a date range, with a link to the full report filtered to the game.
   - **Where:** `features/games/`, `app/(panel)/games/[gameId]/analytics/`
@@ -126,6 +168,14 @@ P7-PL-01 settles them.
   - **Checked against the code (P6-PL-05, 2026-12-16):** the tabs are listed in
     `features/games/lib/editor-tabs.ts` (Basic to Advertising, the last added in P5-AD-07); add `analytics`
     there with its folder beside the others under `app/(panel)/games/[gameId]/`.
+  - **Built (2026-12-17):** `/games/[gameId]/analytics` (`GameAnalyticsTab` in `features/analytics/`, the page
+    needs `games.view` and `analytics.view`): its own date-range picker, the totals for the game, "Loads by
+    day" and "Open the full report for this game" (`/analytics?gameId=…` with the same dates). The tab list
+    (`editor-tabs.ts`) gains an optional permission per tab; `shownTabs(granted)` hides Analytics without
+    `analytics.view`.
+  - **Tests (passed, 2026-12-17):** `features/games/lib/editor-tabs.test.ts` (8, the tab only with
+    `analytics.view`), `analytics-screens.test.tsx` (the tab's states, the same query as the report filtered
+    to the game, the link) and `pages.test.tsx`.
 
 ### Administration
 
@@ -296,3 +346,4 @@ owner's Gmail address and app password in the Phase 6 plans.
 | 2026-12-16 | P6-PL-05: checked against the code after Phase 6; a "Checked against the code" line on each step. P7-AD-07 now lists only the groups still to build (General, Branding, Maintenance, Game uploads, Analytics, and what P7-PL-01 settles) and drops the SMTP secrets (decision 0028 section 6); its "Send test email" Blocked row is gone (built in P6-AD-10). P7-AD-02 extends the built dashboard page; P7-AD-06 shows no IP (only a hash is stored); P7-AD-09 retries failed builds only; P7-AD-11 moves to `apps/admin/tests/` and leaves cross-app checks to P7-PL-03. |
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. "Clean inactive builds now" dropped from P7-AD-10. Status In progress. |
 | 2026-12-17 | Phase 7 contracts written ([BE-0030](../../backend/decisions/BE-0030-phase-7-contract-details.md)); a note on P7-AD-07 about `games.playerDefaults`. The dashboard's Phase 7 parts (`AdminDashboardSchema`) are each `null` without their permission. |
+| 2026-12-17 | P7-AD-01, 03, 04, 05 built and tested: charts, `StatCard`, the one `DateRangePicker` (presets 7, 30 and 90 days and custom dates, not "today, 7, 28, 90" as P7-AD-01 first said; the ad reports now open on 30 days), the analytics reports (also categories, devices and traffic sources) and the game Analytics tab. The sidebar gains Insights › Analytics and System › Feature flags, Jobs, Storage, Audit log. |

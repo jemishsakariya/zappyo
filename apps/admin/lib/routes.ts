@@ -19,10 +19,26 @@ export type GameEditorTab =
   | 'seo'
   | 'publication'
   | 'builds'
-  | 'advertising';
+  | 'advertising'
+  | 'analytics';
 
 /** The settings groups that have a screen (kyp/adminpanel/screens.md, `/system/settings/[group]`). */
-export type SettingsGroup = 'games' | 'players' | 'submissions' | 'email' | 'contact';
+export type SettingsGroup =
+  | 'general'
+  | 'branding'
+  | 'maintenance'
+  | 'uploads'
+  | 'games'
+  | 'player-defaults'
+  | 'players'
+  | 'submissions'
+  | 'email'
+  | 'contact'
+  | 'analytics';
+
+/** The analytics reports under `/analytics` (P7-AD-04; kyp/adminpanel/screens.md, Insights). */
+export type AnalyticsReport =
+  'games' | 'errors' | 'categories' | 'search' | 'devices' | 'traffic-sources';
 
 /** `?open={id}`: the item whose drawer is open over an inbox (BE-0028: the staff emails link to it). */
 export const OPEN_ITEM_PARAMETER = 'open';
@@ -143,6 +159,17 @@ export const routes = {
   /** The settings screen, which opens on its first group. */
   settings: (): string => '/system/settings',
   settingsGroup: (group: SettingsGroup): string => `/system/settings/${group}`,
+  /** The feature flags (P7-AD-08). */
+  featureFlags: (): string => '/system/feature-flags',
+  /** The audit log, with one entry's drawer open when named (P7-AD-06). */
+  auditLog: (auditLogId?: string): string => withOpenItem('/system/audit-log', auditLogId),
+  /** The background jobs and failed uploads (P7-AD-09). */
+  jobs: (): string => '/system/jobs',
+  /** The storage use (P7-AD-10). */
+  storage: (): string => '/system/storage',
+  /** The analytics overview and its reports (P7-AD-03, P7-AD-04). */
+  analytics: (): string => '/analytics',
+  analyticsReport: (report: AnalyticsReport): string => `/analytics/${report}`,
 };
 
 const BUILD_PREVIEW_PATH = /^\/games\/[^/]+\/builds\/[^/]+\/preview\/?$/;

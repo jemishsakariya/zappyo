@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderInPanel } from '@/test/admin-users-samples';
 import { sampleReadyReport, sampleWaitingReport } from '@/test/ads-samples';
+import { memoryRouter } from '@/test/memory-router';
 
 import type { AdReportParams } from '../api/ads.api';
 
@@ -13,11 +14,13 @@ const api = vi.hoisted(() => ({
   getAdReport: vi.fn<(params: AdReportParams) => Promise<AdReport>>(),
 }));
 vi.mock('../api/ads.api', () => api);
+vi.mock('next/navigation', () => import('@/test/memory-router'));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-16T12:00:00.000Z'));
   api.getAdReport.mockReset().mockResolvedValue(sampleWaitingReport());
+  memoryRouter.reset('/ads/reports');
 });
 
 afterEach(() => {
@@ -33,7 +36,7 @@ describe('the ad reports', () => {
       ),
     ).toBeDefined();
     expect(api.getAdReport).toHaveBeenCalledWith(
-      { from: '2026-11-19', to: '2026-12-16', breakdown: 'date' },
+      { from: '2026-11-17', to: '2026-12-16', breakdown: 'date' },
       expect.anything(),
     );
     expect(screen.queryByText('Totals')).toBeNull();
@@ -60,7 +63,7 @@ describe('the ad reports', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Split by' }), 'placement');
     await waitFor(() => {
       expect(api.getAdReport).toHaveBeenLastCalledWith(
-        { from: '2026-11-19', to: '2026-12-16', breakdown: 'placement' },
+        { from: '2026-11-17', to: '2026-12-16', breakdown: 'placement' },
         expect.anything(),
       );
     });
@@ -69,5 +72,23 @@ describe('the ad reports', () => {
     await user.type(screen.getByLabelText('From'), '2026-12-20');
     expect(await screen.findByText('The start must not be after the end.')).toBeDefined();
     expect(api.getAdReport.mock.calls.length).toBe(calls);
+  });
+
+  it('keeps its dates in the address, and opens on the dates a link names', async () => {
+    memoryRouter.reset('/ads/reports?from=2026-12-01&to=2026-12-10');
+    const user = renderInPanel(<AdReportsScreen />, { permissions: ['ads.view'] });
+    await screen.findByText(/Revenue reports appear here/);
+    expect(api.getAdReport).toHaveBeenCalledWith(
+      { from: '2026-12-01', to: '2026-12-10', breakdown: 'date' },
+      expect.anything(),
+    );
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), '7');
+    expect(memoryRouter.current()).toBe('/ads/reports?from=2026-12-10&to=2026-12-16');
+    await waitFor(() => {
+      expect(api.getAdReport).toHaveBeenLastCalledWith(
+        { from: '2026-12-10', to: '2026-12-16', breakdown: 'date' },
+        expect.anything(),
+      );
+    });
   });
 });

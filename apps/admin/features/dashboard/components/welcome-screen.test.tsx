@@ -59,6 +59,7 @@ describe('WelcomeScreen', () => {
     );
     expect(shortcutLinks()).toEqual([
       { name: 'Games', href: '/games' },
+      { name: 'Jobs', href: '/system/jobs' },
       { name: 'My account', href: '/account' },
     ]);
   });

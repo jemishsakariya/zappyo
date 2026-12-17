@@ -15,6 +15,7 @@ import { PageBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { PageHeader } from '@/components/layout/page-header';
 import { ViewOnSiteLink } from '@/components/layout/view-on-site-link';
 import { usePanelConfig } from '@/components/providers/panel-config';
+import { useAdminSession } from '@/components/providers/session-provider';
 import { StatusBadge } from '@/components/status-badge';
 import { useCan } from '@/hooks/use-can';
 import { isBuildPreviewPath, publicSite, routes, type GameEditorTab } from '@/lib/routes';
@@ -110,6 +111,7 @@ function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
   // On a page inside a tab (a build's details) the tab is still marked, but it is not this page.
   const currentMark = isPageInsideTab(pathname) ? 'true' : 'page';
   const check = usePublishCheck(game.id);
+  const granted = useAdminSession().permissions;
   // Without the checklist (still loading or failed) the tabs show no dot rather than a wrong one.
   const flagged =
     check.data === undefined
@@ -119,7 +121,7 @@ function EditorTabBar({ game }: { game: AdminGame }): JSX.Element {
   return (
     <nav aria-label="Game sections" className="border-b border-line">
       <ul className="-mb-px flex flex-wrap gap-1">
-        {shownTabs().map(({ tab, label }) => {
+        {shownTabs(granted).map(({ tab, label }) => {
           const isCurrent = tab === current;
           const isFlagged = flagged.has(tab);
           return (

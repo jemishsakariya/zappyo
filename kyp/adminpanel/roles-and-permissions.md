@@ -53,7 +53,7 @@ permission again on the server.
 | `redirects.manage` | Redirects | `/seo/redirects` | Add, edit, delete redirects |
 | `ads.view` | Advertising: Ads overview, Ad providers, Placements, Ad units, Campaigns, Ad reports | `/ads`, `/ads/providers`, `/ads/placements`, `/ads/units`, `/ads/campaigns`, `/ads/reports` | Read-only (built, P5-AD-01 to 05 and 10) |
 | `ads.manage` | Advertising: Ad rules, ads.txt, Consent | `/ads/providers/[providerId]`, `/ads/settings`, `/ads/ads-txt`, `/ads/consent` | Edit providers, placements, units, campaigns, ad rules and test mode, `ads.txt`, consent; **turn all ads off** and back on; save a game's Advertising tab (also allowed by `games.edit`) |
-| `analytics.view` | Analytics | `/analytics…`, game Analytics tab | Read-only |
+| `analytics.view` | Insights: Analytics | `/analytics…` (P7-AD-03, 04), the game Analytics tab with `games.view` too (P7-AD-05; the tab is hidden without `analytics.view`) | Read-only; the category filter also needs `games.view` (the category tree) |
 | `reports.manage` | Game reports | `/inbox/game-reports` | Change status and priority, add notes, resolve |
 | `contact.manage` | Contact messages | `/inbox/contact` | Change status and priority, add notes, resolve |
 | `settings.manage` | Settings, Feature flags, Storage | `/system/settings/…` (Submissions, Email and Contact form from P6-AD-10), `/system/feature-flags`, `/system/storage` | Change settings, flags, maintenance mode; send a test email (P6-AD-10) |

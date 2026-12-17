@@ -45,7 +45,8 @@ apps/admin/
 │       ├── seo/
 │       ├── ads/                    overview, providers (and [providerId]), placements, units, campaigns,
 │       │                           settings (ad rules), ads-txt, consent, reports (Phase 5)
-│       ├── analytics/
+│       ├── analytics/              overview, games, errors, categories, search, devices, traffic-sources
+│       │                           (P7-AD-03, 04); the game editor's analytics/ tab (P7-AD-05)
 │       ├── inbox/                  contact messages and game reports (contact/, game-reports/, P6-AD-06, 07)
 │       ├── submissions/            the queue, [submissionId] and [submissionId]/preview (P6-AD-02, 03)
 │       ├── developers/             the developers list and [developerId] (P6-AD-11)
@@ -110,7 +111,9 @@ apps/admin/
 │   │                               emergency switch and top-bar chips, the placement, unit and campaign
 │   │                               dialogs, the write-only secret field; lib/ has a form file per screen,
 │   │                               labels, report formatting and whole-list paging
-│   ├── analytics/
+│   ├── analytics/                  Analytics reports (P7-AD-03 to 05): api and queries, AnalyticsFrame
+│   │                               (tabs, filters in the URL), the overview, games and errors, breakdown
+│   │                               screens, the game tab; lib/ has the report query and the formatting
 │   ├── contact/                    The contact inbox (P6-AD-06): api and queries, the screen, columns,
 │   │                               the message drawer, lib/contact-inbox.ts (list query, inquiry labels)
 │   ├── game-reports/               The game reports inbox (P6-AD-07): api and queries, the screen, columns,
@@ -166,11 +169,12 @@ apps/admin/
 │   │                               a chosen game's row (picked-game-row.tsx, P3-AD-03, P3-AD-05);
 │   │                               the internal link picker of the link dialog (internal-link-picker.tsx,
 │   │                               P4-AD-12);
-│   │                               date-range picker later
+│   │                               the date-range picker (date-range-picker.tsx, P7-AD-01)
 │   ├── sortable/                   SortableList and SortableTree (AD-0008): the pure ordering rules
 │   │                               (sortable-order.ts), the save with snap back (use-saved-order.ts),
 │   │                               the grip and the row; screens never import dnd-kit directly
-│   ├── charts/                     Recharts wrappers with our styling
+│   ├── charts/                     ChartCard (four states, hidden summary and table, View as table),
+│   │                               ChartView (Recharts, loaded lazily), StatCard, chart-data.ts (P7-AD-01)
 │   ├── revisions/                  Revision list, compare and restore (pages, blog posts)
 │   ├── faq-editor/                 FaqEditor (P4-AD-14): the ordered questions of one FAQ group with
 │   │                               show/hide, reorder and the question dialog (faq-item-dialog.tsx,
@@ -193,7 +197,8 @@ apps/admin/
 │                                   useLocalTableState: the same list state kept in a component, for
 │                                   lists inside dialogs such as the media picker; useFullPageLoad: a page
 │                                   with its own security policy loads itself in full, AD-0011;
-│                                   useOpenItem: the item a drawer shows, from ?open= in the URL, P6-AD-06)
+│                                   useOpenItem: the item a drawer shows, from ?open= in the URL, P6-AD-06;
+│                                   useUrlDateRange: the report dates in ?from&to, P7-AD-01)
 │
 ├── services/                       Talking to the outside world
 │   ├── api-client.ts               The one typed fetch wrapper (base URL, cookies, CSRF, errors)

@@ -1,30 +1,4 @@
-import { dateRangeProblem, type AdReportBreakdown, type AdReportMetrics } from '@zappyo/validation';
-
-import type { AdReportParams } from '../api/ads.api';
-
-const DAY = 86_400_000;
-
-/** "2026-12-16": the calendar date of a moment, in UTC as the providers report. */
-function calendarDate(time: number): string {
-  return new Date(time).toISOString().slice(0, 10);
-}
-
-/** The report of the last `days` days, up to and including today. */
-export function lastDays(now: Date, days: number, breakdown: AdReportBreakdown): AdReportParams {
-  const to = now.getTime();
-  return { from: calendarDate(to - (days - 1) * DAY), to: calendarDate(to), breakdown };
-}
-
-/**
- * What is wrong with a date range, or `null` when the report can be asked for. The range rules are the
- * API's own (`dateRangeProblem`, shared by every report).
- */
-export function rangeProblem(from: string, to: string): string | null {
-  if (from === '' || to === '') {
-    return 'Choose both dates.';
-  }
-  return dateRangeProblem(from, to)?.message ?? null;
-}
+import type { AdReportBreakdown, AdReportMetrics } from '@zappyo/validation';
 
 export const BREAKDOWN_LABELS: Record<AdReportBreakdown, string> = {
   date: 'Day',

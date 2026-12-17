@@ -77,6 +77,9 @@ catalog:
   '@dnd-kit/sortable': 10.0.0
   '@dnd-kit/utilities': 3.2.2
   qrcode: 1.5.4
+  # Charts (P7-AD-01): loaded lazily on the screens that draw them; react-is is Recharts' peer
+  recharts: 3.11.3
+  react-is: 19.3.1
   # Rich text (P2-AD-04, AD-0010): the TipTap editor, and DOMPurify for the viewer in the browser
   '@tiptap/react': 3.35.1
   '@tiptap/pm': 3.35.1

@@ -1,10 +1,15 @@
-import type { IntegrationMethod, PublishRequirementKey } from '@zappyo/validation';
+import type { IntegrationMethod, PermissionKey, PublishRequirementKey } from '@zappyo/validation';
 
-import type { PermissionRule } from '@/lib/permissions';
+import { can, type PermissionRule } from '@/lib/permissions';
 import type { GameEditorTab } from '@/lib/routes';
 
 /** One tab of the game editor (kyp/adminpanel/screens.md, `/games/[gameId]/…`). */
-export type EditorTabSpec = { tab: GameEditorTab; label: string };
+export type EditorTabSpec = {
+  tab: GameEditorTab;
+  label: string;
+  /** Shown only to admins with this permission besides `games.view` (the Analytics tab, P7-AD-05). */
+  permission?: PermissionKey;
+};
 
 /** Every tab, in the order of the tab bar. */
 export const EDITOR_TABS: readonly EditorTabSpec[] = [
@@ -16,6 +21,7 @@ export const EDITOR_TABS: readonly EditorTabSpec[] = [
   { tab: 'publication', label: 'Publication' },
   { tab: 'builds', label: 'Builds' },
   { tab: 'advertising', label: 'Advertising' },
+  { tab: 'analytics', label: 'Analytics', permission: 'analytics.view' },
 ];
 
 /**
@@ -31,6 +37,7 @@ export const BUILT_TABS: ReadonlySet<GameEditorTab> = new Set<GameEditorTab>([
   'publication',
   'builds',
   'advertising',
+  'analytics',
 ]);
 
 /**
@@ -49,9 +56,13 @@ export function tabEditRule(tab: GameEditorTab | null): PermissionRule {
   return 'games.edit';
 }
 
-/** The tabs the tab bar shows, in order. */
-export function shownTabs(): EditorTabSpec[] {
-  return EDITOR_TABS.filter((spec) => BUILT_TABS.has(spec.tab));
+/** The tabs the tab bar shows, in order: the built ones this admin may open. */
+export function shownTabs(granted?: readonly PermissionKey[]): EditorTabSpec[] {
+  return EDITOR_TABS.filter(
+    (spec) =>
+      BUILT_TABS.has(spec.tab) &&
+      (spec.permission === undefined || granted === undefined || can(granted, spec.permission)),
+  );
 }
 
 /** Where `/games/<id>` opens: the first tab shown. */
