@@ -83,7 +83,8 @@ zappyo/
 │                            commit-message check, the Docker image smoke test, the production-stack
 │                            check (prod-check.ts), the backup and restore check (backup-check.ts,
 │                            decision 0033), the Cloudflare address refresh (cloudflare-ips.ts),
-│                            the demo catalogue seed (seed-demo.ts), the Lighthouse report
+│                            the demo catalogue seed (seed-demo.ts), the large catalogue seed for
+│                            performance work (seed-large.ts, `pnpm db:seed:large`, P8-BE-06), the Lighthouse report
 │                            (lighthouse.ts, writes the git-ignored lighthouse-report/), the log scan
 │                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04). Entry
 │                            files at the top, tested logic in src/

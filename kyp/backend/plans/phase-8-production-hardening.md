@@ -251,7 +251,7 @@ questions and team choices for the phase are in
 
 ### Performance and reliability
 
-- [ ] **P8-BE-06 — Query and index tuning**
+- [x] **P8-BE-06 — Query and index tuning**
   - **Do:** With a seeded catalogue (several thousand games, a year of summaries), read `EXPLAIN ANALYZE` for
     every public list, search, homepage, sitemap and report query and for the admin game table. Add or drop
     indexes. Turn on slow-query logging with a threshold.
@@ -268,6 +268,27 @@ questions and team choices for the phase are in
     `popularity_score` as a tie-break; the reports read the daily summary tables and the raw events are
     partitioned by day ([BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md)). Indexes
     are listed in [../database-design.md](../database-design.md).
+  - **Built (2026-12-17):** the large catalogue `pnpm db:seed:large` (`scripts/seed-large.ts`,
+    `packages/database/src/testing/large-catalogue.ts`): 5,000 games, a year of summaries, 255 MB in about
+    25 seconds, into a scratch database only (`zappyo_perf` by default; refuses production, the development
+    and the test databases), with `--pictures` and `--admin-session` for the admin panel's check and k6.
+    Every endpoint's plan read with `auto_explain` on it before and after ([../performance.md](../performance.md)
+    section 4). Changed: related games score only games sharing the source's category or tags (53,564 →
+    1,569 buffers, about 340 → 3 ms); migration `20261217140000_add_performance_indexes` adds
+    `games (status, plays_count DESC)` (homepage 2,915 → 1,735 buffers), `games (status, likes_count DESC,
+    dislikes_count)` (`sort=rated` 2,812 → 1,692) and `game_builds (created_at DESC, id DESC)` (dashboard
+    10,905 → 9,704); applied to the development database with `prisma migrate deploy`. No index dropped.
+    Slow-query log at 250 ms (`POSTGRES_SLOW_QUERY_MS`) without parameter values in both Compose files.
+    One whole-table read is accepted and written down with its fix: counting a list's public games (about
+    1,700 buffers, 9 ms at 5,000 games; page one of each order is cached in Redis) — section 4.3 of
+    [../performance.md](../performance.md), [BE-0042](../decisions/BE-0042-query-tuning-on-the-large-catalogue.md).
+  - **Tests (passed, 2026-12-17):** integration `apps/api/test/integration/large-catalogue.integration.test.ts`
+    (26 public and admin reads on 2,000 games and 60 days: statements at most today's count, second call
+    under 300 ms to 2 s); the games module's integration tests (7 files, 159 tests, related games
+    included); unit `scripts/src/large-seed/large-seed-options.test.ts` (15: defaults, every option, bad
+    names and numbers, the development, test and production refusals). The slow-query settings were checked
+    on a throwaway `postgres:18-alpine` container: a 300 ms statement was logged with its duration and a
+    bound email address was not.
 
 - [x] **P8-BE-07 — Timeouts, pooling and limits**
   - **Do:** Set and document: request timeout, body size limits per route group, database pool size and
@@ -526,3 +547,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-03 built (`tests/outside-access`, passing in `pnpm prod:check`; waits for staging) and the image parts of P8-BE-05 built (Prisma CLI and npm out of the images, read-only containers, the Trivy CI job); BE-0036 and BE-0037. Neither ticked. |
 | 2026-12-17 | P8-BE-05 ticked: CI green on 6da245d (run 50024975826) with "Image scan (Trivy)" clean, the package audit, read-only non-root containers and the ClamAV signature age report. |
 | 2026-12-17 | P8-BE-11 built and rehearsed locally, not ticked: the migration safety check with its reviewed list (`packages/database/src/migration-safety.ts`, `migration-review.ts`), `migrate deploy` timed on an empty database and on a copy of the development database, and the whole restore timed by `pnpm backup:check` ([decision 0033](../../decisions/0033-backups-from-one-container.md)). Blocked row added for the staging-data rehearsal and the restore onto a clean server. |
+| 2026-12-17 | P8-BE-06 ticked: the large catalogue (`pnpm db:seed:large`, scratch database only), every endpoint's plan read before and after, related games rewritten, three indexes (migration `20261217140000_add_performance_indexes`), slow-query log at 250 ms without parameter values, the seeded-data integration test; numbers in `kyp/backend/performance.md`, choices in BE-0042. |

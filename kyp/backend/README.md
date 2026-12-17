@@ -79,6 +79,7 @@ The backend is a **modular monolith**: one API application, split into modules w
 | 8 | [jobs-and-worker.md](./jobs-and-worker.md) | You add or change a background job. |
 | 9 | [caching.md](./caching.md) | You cache something or change data the website shows. |
 | 10 | [analytics.md](./analytics.md) | You touch events, statistics, popularity or trending. |
+| 10a | [performance.md](./performance.md) | You add a list or report query or an index, or measure speed (large seed, load tests). |
 | 11 | [security.md](./security.md) | Always skim. Read fully for anything that takes outside input. |
 | 12 | [testing.md](./testing.md) | Before you write tests. |
 | 13 | [decisions/README.md](./decisions/README.md) | Before you choose between two approaches. |
@@ -103,6 +104,7 @@ kyp/backend/
 ├── jobs-and-worker.md         Queues, jobs, retries, scheduled jobs
 ├── caching.md                 Redis caching and website cache refresh
 ├── analytics.md               Events, daily summaries, popularity, trending
+├── performance.md             Large seed, query plans, indexes, slow-query log, load tests
 ├── security.md                Backend security checklist
 ├── testing.md                 Backend test strategy
 ├── decisions/                 Backend-only decisions (BE-NNNN)

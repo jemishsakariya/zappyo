@@ -28,6 +28,7 @@
     "db:deploy": "pnpm --filter @zappyo/database db:deploy",
     "db:seed": "pnpm --filter @zappyo/database db:seed",
     "db:seed:demo": "tsx --conditions=@zappyo/source scripts/seed-demo.ts",
+    "db:seed:large": "tsx --conditions=@zappyo/source scripts/seed-large.ts",
     "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
     "db:studio": "pnpm --filter @zappyo/database db:studio",
     "prepare": "lefthook install",

@@ -259,7 +259,9 @@ packages/database/
 │   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin(),
 │   │                              seedSettings(), seedHomepageSections(), seedPolicyPages(), seedNavigationMenus()
 │   │                              (the permission list itself is in @zappyo/validation)
-│   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases
+│   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases,
+│   │                              the statement-counting client, the large catalogue (large-catalogue.ts,
+│   │                              seedLargeCatalogue(), P8-BE-06, ../performance.md section 2)
 │   └── generated/prisma/          Written by `prisma generate` (Turborepo `generate` task). Never committed.
 ├── test/global-setup.ts           Builds this package's template test database
 └── package.json
