@@ -38,6 +38,9 @@ jobs:
           key: turbo-checks-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-checks-${{ runner.os }}-
       - run: pnpm format:check
+      # The server's deploy and setup scripts (decision 0032); ShellCheck comes with GitHub's Ubuntu runners.
+      - name: Shell scripts (ShellCheck)
+        run: shellcheck infrastructure/production/*.sh
       - run: pnpm turbo run lint typecheck test build
 
   integration:

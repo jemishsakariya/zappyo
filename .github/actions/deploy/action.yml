@@ -1,0 +1,106 @@
+# Deploys one commit's images to the server over SSH (P8-PL-06, decision 0032): copies the release's files
+# (infrastructure/production/release-files.txt) to /opt/zappyo/releases/<commit>/, lets the server pull the
+# images from GHCR with this job's own short-lived token, and runs that release's deploy.sh, which rolls back
+# on its own when the release does not come up healthy. The workspace must be checked out at the commit.
+name: Deploy a release
+description: Copy the release files to the server and run its deploy script
+inputs:
+  environment:
+    description: production or staging
+    required: true
+  commit:
+    description: The full commit id; the images are tagged with it
+    required: true
+  ssh-host:
+    description: The server's address
+    required: true
+  ssh-port:
+    description: The server's SSH port
+    required: false
+    default: '22'
+  ssh-user:
+    description: The deploy user made by infrastructure/production/setup-server.sh
+    required: true
+  ssh-private-key:
+    description: The deploy key (its public half is in the deploy user's authorized_keys)
+    required: true
+  ssh-known-hosts:
+    description: The server's host key line(s), so the connection is checked (never trust on first use)
+    required: true
+  registry-token:
+    description: A token that may read the images (the job's GITHUB_TOKEN with packages read)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check the inputs
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        COMMIT: ${{ inputs.commit }}
+        SSH_PORT: ${{ inputs.ssh-port }}
+      run: |
+        [[ "$ENVIRONMENT" == production || "$ENVIRONMENT" == staging ]] || { echo "::error::Unknown environment"; exit 1; }
+        [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit must be a full 40-character id"; exit 1; }
+        [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] || { echo "::error::The SSH port must be a number"; exit 1; }
+        [[ "$(git rev-parse HEAD)" == "$COMMIT" ]] || { echo "::error::The checkout is not at $COMMIT"; exit 1; }
+    - name: Set up SSH
+      shell: bash
+      env:
+        SSH_HOST: ${{ inputs.ssh-host }}
+        SSH_PORT: ${{ inputs.ssh-port }}
+        SSH_USER: ${{ inputs.ssh-user }}
+        SSH_PRIVATE_KEY: ${{ inputs.ssh-private-key }}
+        SSH_KNOWN_HOSTS: ${{ inputs.ssh-known-hosts }}
+      run: |
+        install -d -m 700 "$RUNNER_TEMP/ssh"
+        printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh/deploy_key"
+        printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+        chmod 600 "$RUNNER_TEMP/ssh/deploy_key" "$RUNNER_TEMP/ssh/known_hosts"
+        cat > "$RUNNER_TEMP/ssh/config" <<CONFIG
+        Host zappyo-server
+          HostName $SSH_HOST
+          Port $SSH_PORT
+          User $SSH_USER
+          IdentityFile $RUNNER_TEMP/ssh/deploy_key
+          IdentitiesOnly yes
+          UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+          StrictHostKeyChecking yes
+          BatchMode yes
+          ServerAliveInterval 30
+        CONFIG
+    - name: Copy the release files
+      shell: bash
+      env:
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        # shellcheck disable=SC2046 # one path per line, none with spaces
+        git archive --format=tar HEAD $(cat infrastructure/production/release-files.txt) |
+          ssh -F "$RUNNER_TEMP/ssh/config" zappyo-server "set -eu
+            release=/opt/zappyo/releases/$COMMIT
+            if [ ! -d \"\$release\" ]; then
+              rm -rf \"\$release.partial\" && mkdir -p \"\$release.partial\"
+              tar -x -C \"\$release.partial\" && mv \"\$release.partial\" \"\$release\"
+            else
+              cat > /dev/null
+            fi"
+    - name: Deploy (the server rolls back on its own when the release is not healthy)
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        COMMIT: ${{ inputs.commit }}
+        REGISTRY_TOKEN: ${{ inputs.registry-token }}
+        REGISTRY_USER: ${{ github.actor }}
+      run: |
+        printf '%s' "$REGISTRY_TOKEN" |
+          ssh -F "$RUNNER_TEMP/ssh/config" zappyo-server "docker login ghcr.io --username '$REGISTRY_USER' --password-stdin"
+        ssh -F "$RUNNER_TEMP/ssh/config" zappyo-server \
+          "/opt/zappyo/releases/$COMMIT/infrastructure/production/deploy.sh deploy $ENVIRONMENT $COMMIT"
+    - name: Log the server out of the registry and remove the key
+      if: always()
+      shell: bash
+      run: |
+        if [ -f "$RUNNER_TEMP/ssh/config" ]; then
+          ssh -F "$RUNNER_TEMP/ssh/config" zappyo-server 'docker logout ghcr.io' || true
+        fi
+        rm -rf "$RUNNER_TEMP/ssh"

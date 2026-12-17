@@ -72,6 +72,7 @@ Numbers go up by one and are never reused.
 | [0029](./0029-cloudflare-turnstile-for-public-forms.md) | Cloudflare Turnstile on public forms, verified once by the API, failing closed, with a test mode that never calls Cloudflare | Accepted |
 | [0030](./0030-phase-7-analytics-and-administration-rules.md) | Phase 7 rules: the core event list, 90-day raw events, a per-tab in-memory visitor id, the `analytics` and `features` settings groups, HOT and TOP badges, a day-partitioned event table, a test-only way for automated browsers | Accepted |
 | [0031](./0031-phase-8-production-rules.md) | Phase 8 rules: built for a plain Ubuntu server (provider later), staging as a second Compose project on the same server, hosted Sentry with scrubbing, a `migrate` image, GHCR, Trivy, k6, age and rclone backups, alerts through Sentry, CSP reports to our own API, `HASH_KEY`, one runbook file, what launches | Accepted |
+| [0032](./0032-deploy-and-rollback-on-one-server.md) | Deploy and roll back on one server: images to GHCR once after CI, a release folder per commit, one server-side deploy script that migrates, checks readiness and rolls back on its own, deploy jobs skipped without the SSH secrets, an idempotent Ubuntu setup script with ufw and `DOCKER-USER` limited to Cloudflare, ShellCheck in CI | Accepted |
 
 Area decisions are indexed in [backend/decisions](../backend/decisions/README.md),
 [frontend/decisions](../frontend/decisions/README.md) and

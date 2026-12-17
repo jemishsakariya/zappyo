@@ -46,8 +46,10 @@ Internet ──► Cloudflare (DNS, CDN, firewall, TLS)
 Every environment uses the same Docker images. Only environment variables differ.
 
 **As built (P8-PL-04, 2026-12-17).** Production and staging both run `docker-compose.prod.yml`, each as its
-own Compose project with its own environment file, kept outside the repository and readable by root only
-(template: `infrastructure/production/production.env.example`):
+own Compose project with its own environment file, kept outside the repository in `/etc/zappyo/`, owned by
+root and readable by the deploy user's group only (`root:zappyo 640`, set by the setup script; template:
+`infrastructure/production/production.env.example`). On the server they are started through the deploy
+script, which passes the image tag (section 8); by hand the commands are:
 
 ```bash
 docker compose -p zappyo         -f docker-compose.prod.yml --env-file /etc/zappyo/production.env up -d --wait
@@ -247,14 +249,22 @@ OUTSIDE_ACCESS_DOMAIN=staging.zappyo.games OUTSIDE_ACCESS_PLAYERS='a@…:…,b@�
 | Preview hosts | Bypass cache |
 | Compression | Left on for HTML, CSS and JS; **off for the game domain's pre-compressed files** |
 | Firewall | Bot protection on; rate limiting on forms and login; Turnstile for public forms |
-| Emergency purge | The worker's `disable-game-origin` job purges a disabled game's HTML from the edge. It needs a Cloudflare API token limited to cache purge on the game zone; the call is added with the Cloudflare setup (until then the job logs that there is nothing to purge, and HTML expires after 60 seconds) |
+| Emergency purge | The worker's `disable-game-origin` job purges the disabled game's host from the edge (purge by hostname, every plan; `apps/worker/src/common/edge-cache.ts`, P8-PL-05). It needs `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN`, an API token limited to "Zone → Cache Purge" on the zone; both empty, the job logs that no CDN is configured and the HTML expires after 60 seconds. A refused purge (bad token) fails the job at once with Cloudflare's error code; a timeout or `5xx` is retried |
+
+**Written down to be recreated (P8-PL-05, 2026-12-17):** every dashboard setting, rule expression and the
+purge token's permissions are in [`infrastructure/cloudflare/README.md`](../infrastructure/cloudflare/README.md),
+with the checks to run once they are set. Nothing is set yet: it waits for the owner's Cloudflare account
+(Blocked).
 
 ## 6. Configuration and secrets
 
 - All configuration is environment variables, validated at startup.
-- Production secrets live in a `.env` file on the server with restricted permissions, or in the host's secret
-  store. They are never in Git and never in images.
-- GitHub Actions gets deploy credentials from encrypted repository secrets.
+- Production secrets live in `/etc/zappyo/production.env` (staging: `staging.env`) on the server, `root:zappyo
+  640`. They are never in Git and never in images.
+- GitHub Actions gets deploy credentials from encrypted repository secrets: `DEPLOY_SSH_HOST`,
+  `DEPLOY_SSH_USER`, `DEPLOY_SSH_PRIVATE_KEY`, `DEPLOY_SSH_KNOWN_HOSTS` (optional variable `DEPLOY_SSH_PORT`).
+  The registry needs none: the workflow's own token pushes the images, and lends the server a short-lived
+  pull for each deploy.
 - Rotate a secret by changing the variable and redeploying; `ENCRYPTION_KEY` also needs its stored values
   re-encrypted. The steps for each secret are the runbook "Rotate a secret" in [runbooks.md](./runbooks.md)
   (P8-BE-04). On the server the re-encryption script is in the API image:
@@ -276,6 +286,28 @@ Release tag ─► deploy the tested images to production ─► health checks �
 - Production gets the **same images** that passed on staging. Nothing is rebuilt for production.
 - Database migrations run as a separate step before the new app containers start.
 
+**As built (P8-PL-06, 2026-12-17, [decision 0032](./decisions/0032-deploy-and-rollback-on-one-server.md)).**
+`.github/workflows/deploy.yml`:
+
+| Trigger | Jobs |
+|---|---|
+| CI passed on a push to `main` (`workflow_run`) | Build `web`, `admin`, `api`, `worker` (with `SENTRY_RELEASE=<commit>`) and `migrate`; push each to `ghcr.io/<owner>/zappyo/<image>:<commit>`; deploy to staging; run the outside checks (`tests/outside-access`) against the staging hosts |
+| A tag `v*` | Check the commit is on `main` and its five images exist; deploy them to production |
+| By hand (Run workflow) | The same, for a chosen environment and commit (also how to go back more than one release) |
+
+The deploy itself is the composite action `.github/actions/deploy`: it copies the commit's release files
+(`infrastructure/production/release-files.txt`) to `/opt/zappyo/releases/<commit>/` over SSH with a pinned
+host key, logs the server in to GHCR with the job's token, and runs that release's
+`infrastructure/production/deploy.sh` (section 8). One deploy runs on the server at a time (concurrency group
+`deploy-server`). Images are built and pushed only once the repository variable `DEPLOY_PUBLISH_IMAGES` is
+`true`, and the deploy jobs run only once the four `DEPLOY_SSH_*` secrets exist; until then they are skipped,
+not failed.
+
+Not built: the full end-to-end suite after the staging deploy. Staging refuses the test switches the full
+suite needs, so the 23 scenarios run on the release images in CI and staging gets a read-only smoke set
+(decision 0031 section 3, P8-PL-11); until that set exists, the outside checks are what runs there. The
+shell scripts are checked by ShellCheck in CI's "Checks" job.
+
 ## 8. Deploying safely
 
 1. Take a database backup.
@@ -288,6 +320,19 @@ Release tag ─► deploy the tested images to production ─► health checks �
 **Rollback:** redeploy the previous image tag. Because migrations are backward compatible, the previous code
 runs against the new schema. Game content rollback is separate and instant — activate the earlier build in
 the admin panel.
+
+**As built (P8-PL-06, 2026-12-17).** `infrastructure/production/deploy.sh deploy <production|staging> <commit>`
+pulls the five images and checks they exist, runs `ZAPPYO_DEPLOY_PRE_DEPLOY` (step 1, the backup: set it with
+P8-PL-07 in `/etc/zappyo/deploy.env`, which the script reads on every run), runs `migrate` (step 2), runs `docker compose up --detach --wait --remove-orphans` (step 3; Compose
+replaces each changed container, so step 4 is a restart of a few seconds, not a switch), and then asks every
+app's readiness route from inside its container (`api` and `worker` `/health/ready`, `web` and `admin`
+`/internal/health`, the proxy's own health listener). If the start or a readiness check fails, it shows
+`docker compose ps` and the last log lines and starts the previous release again from its own folder, with
+its own Compose file; if the migration fails, nothing else is touched. The state file
+`/var/lib/zappyo/deploy/<project>.state` names the current and previous release; `deploy.sh rollback`
+swaps them. Images of other releases are removed after a good deploy. Exit `0` deployed, `1` not deployed
+(the previous release runs), `2` the rollback failed too. Steps for people: [runbooks.md](./runbooks.md)
+"Deploy a release" and "Roll back a release".
 
 ## 9. Health checks
 
@@ -347,7 +392,10 @@ these paths can be reached from the internet: the proxy refuses `/internal/*` an
 
   A path that is not set skips its check with a log line. The production stack has to mount the data volume,
   the backup marker (touched by the backup job after each good backup) and the certificate read-only into
-  the worker (P8-PL-04, P8-PL-06). Run it by hand: `pnpm --filter @zappyo/worker run-job check-operations-health`.
+  the worker (P8-PL-04, P8-PL-06). The certificate is mounted (2026-12-17): `docker-compose.prod.yml` mounts
+  `${ZAPPYO_TLS_DIR}/origin.pem` alone, read-only, at `/run/zappyo-tls/origin.pem` and sets
+  `OPERATIONS_TLS_CERTIFICATE_PATH`; the key is mounted into the proxy only, and `pnpm prod:check` fails if
+  any other container mounts it. Run it by hand: `pnpm --filter @zappyo/worker run-job check-operations-health`.
 - **CSP reports:** the website's policy reports to `/api/v1/security/csp-reports`; the API keeps the
   directive, the blocked host and the page path, logs them and counts them in Sentry as `csp-violation`.
 - **Uptime:** an outside uptime checker (decision 0031 section 1) covers the case where the whole server is

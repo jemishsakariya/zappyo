@@ -33,12 +33,13 @@ describe('checkEnvironment', () => {
     );
     const required = [...example.matchAll(/^([A-Z0-9_]+)=$/gm)].map((match) => match[1] ?? '');
     const optional = new Set([
-      'ZAPPYO_IMAGE_TAG',
       'ENCRYPTION_KEYS_PREVIOUS',
       'SMTP_USER',
       'SMTP_PASSWORD',
       'SEED_ADMIN_EMAIL',
       'SENTRY_DSN',
+      'CLOUDFLARE_ZONE_ID',
+      'CLOUDFLARE_PURGE_TOKEN',
     ]);
 
     expect(required.filter((name) => !optional.has(name) && !(name in environment))).toEqual([]);

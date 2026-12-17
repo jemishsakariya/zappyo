@@ -591,9 +591,11 @@ Built in P2-BE-23.
 1. The website stops showing and embedding the game (cache tags refreshed, `/play` answers `404`).
 2. `game-origin-check` refuses the game's HTML documents at once: the API clears the cached answer after
    the commit.
-3. The `disable-game-origin` job purges the game's cached HTML from the CDN. No CDN is in front of the game
-   hosts yet, so the job only checks that the game is still disabled and logs that there is nothing to purge;
-   the purge call comes with the CDN ([../deployment.md](../deployment.md)).
+3. The `disable-game-origin` job purges the game's host (`{gameKey}.{GAME_DOMAIN}`) from Cloudflare's cache
+   if the game is still disabled (`apps/worker/src/common/edge-cache.ts`, P8-PL-05). Without
+   `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN` it logs that no CDN is configured and purges nothing;
+   the HTML expires from any cache within 60 seconds either way ([../deployment.md](../deployment.md)
+   section 5).
 
 The switch does not change the status, and the reason is kept in the audit entry. `POST …/enable` undoes it,
 also with a reason. Disabling an already disabled game, or enabling one that is not, is `409`.

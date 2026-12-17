@@ -13,7 +13,8 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > `packages/ad-providers` was added in Phase 5 (2026-12-16, P5-FE-01); `packages/upload-client` (decision 0028
 > section 8) and `packages/email-templates` (P6-BE-15) in Phase 6 (2026-12-16). Phase 8 (P8-PL-04,
 > 2026-12-17) added `docker-compose.prod.yml`, `infrastructure/migrate`, `infrastructure/production`,
-> `infrastructure/proxy/production` and `tests/outside-access`.
+> `infrastructure/proxy/production` and `tests/outside-access`; P8-PL-05 and P8-PL-06 added
+> `infrastructure/cloudflare`, `.github/actions/deploy` and `scripts/src/deploy` (the deploy script's tests).
 
 ## Top level
 
@@ -50,8 +51,11 @@ zappyo/
 │   │                        game hosts, previews, media; the *.inc.template rules are shared with production),
 │   │                        production/ (every production host, TLS, refused paths, Cloudflare's addresses),
 │   │                        test/ (integration tests), README.md (API check contract)
-│   ├── production/          production.env.example (the environment file of docker-compose.prod.yml) and
-│   │                        check/ (the Compose files only `pnpm prod:check` adds)
+│   ├── production/          production.env.example (the environment file of docker-compose.prod.yml),
+│   │                        check/ (the Compose files only `pnpm prod:check` adds), deploy.sh (deploy and
+│   │                        roll back on the server), release-files.txt (what a release folder holds) and
+│   │                        setup-server.sh (prepares an Ubuntu server) (decision 0032)
+│   ├── cloudflare/          README.md: every Cloudflare setting, written down to be recreated (P8-PL-05)
 │   ├── garage/              Garage config for local development, CI and production (garage.toml)
 │   ├── postgres/init/       SQL run once by the local PostgreSQL container (creates zappyo_test)
 │   └── backup/              Database and storage backup scripts
@@ -79,7 +83,8 @@ zappyo/
 │                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04). Entry
 │                            files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
-├── .github/workflows/       CI/CD pipelines (ci.yml); .github/actions/ holds the shared setup steps
+├── .github/workflows/       CI/CD pipelines (ci.yml; deploy.yml builds, pushes and deploys the release
+│                            images, decision 0032); .github/actions/ holds the shared steps (setup, deploy)
 ├── docker-compose.yml       Local development services
 ├── docker-compose.prod.yml  Production and staging stack (one Compose project each)
 ├── .trivyignore             Image-scan findings accepted, each with its reason

@@ -257,10 +257,21 @@ services:
       GAME_DOMAIN: play.${ZAPPYO_DOMAIN}
       GAME_DOMAIN_PROTOCOL: https
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # The operations health check reads the origin certificate's expiry (BE-0041); only the certificate
+      # is mounted, never its key.
+      OPERATIONS_TLS_CERTIFICATE_PATH: /run/zappyo-tls/origin.pem
+      # Cloudflare's cache purge after an emergency disable (P8-PL-05); empty: no CDN, nothing to purge.
+      CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+      CLOUDFLARE_PURGE_TOKEN: ${CLOUDFLARE_PURGE_TOKEN:-}
     volumes:
       # Builds are downloaded and extracted here; size the disk for the largest builds times the
-      # game-processing concurrency (kyp/deployment.md section 3).
-      - worker-temp:/var/lib/zappyo-worker
+      # game-processing concurrency (kyp/deployment.md section 3). On the server, a folder on the attached
+      # block storage owned by uid 1000 (WORKER_TEMP_DATA, made by infrastructure/production/setup-server.sh);
+      # the named volume otherwise.
+      - ${WORKER_TEMP_DATA:-worker-temp}:/var/lib/zappyo-worker
+      # The certificate alone (world-readable, mode 644); origin.key stays readable by root only and is
+      # mounted into the proxy only.
+      - ${ZAPPYO_TLS_DIR:?}/origin.pem:/run/zappyo-tls/origin.pem:ro
     networks: [edge, data]
     deploy:
       resources:

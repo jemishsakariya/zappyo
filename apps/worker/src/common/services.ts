@@ -15,6 +15,7 @@ import { createLogTransport, createSmtpTransport } from '../email/transport.js';
 import { createOperationsProbes } from '../operations/operations-probes.js';
 import { createClamavClient } from '../security-scanning/clamav-client.js';
 import type { JobServices } from './define-job.js';
+import { createEdgeCache } from './edge-cache.js';
 import { createInternalApi } from './internal-api.js';
 import { createWebsite } from './website.js';
 
@@ -81,6 +82,7 @@ export function openJobServices(
       }),
       monitor,
       operations: { config: config.operations, probes: operationsProbes },
+      ...(config.edgeCache === null ? {} : { edgeCache: createEdgeCache(config.edgeCache) }),
       now: () => new Date(),
     },
     async close() {

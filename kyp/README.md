@@ -289,6 +289,12 @@ to build next. Code and `kyp` must always tell the same story.
 > Monitoring (2026-12-17): error tracking through `@zappyo/monitoring` (Sentry, errors only, one scrubber)
 > in all four apps, the `check-operations-health` alert job and the website's CSP reports to our own API are
 > built and tested locally (P8-BE-12 done; P8-PL-08 and P8-FE-08 wait for the owner's Sentry project).
+> Deploy (2026-12-17, [decision 0032](./decisions/0032-deploy-and-rollback-on-one-server.md)): the images go
+> to GHCR after CI passes on `main` and deploy to staging, a release tag deploys them to production, and the
+> server's deploy script migrates, checks every app's readiness and rolls back on its own (tested on the
+> production-stack check); the server setup script and the Cloudflare setup notes with the worker's edge
+> purge are written and tested as far as they can be without the server (P8-PL-03, P8-PL-05 and P8-PL-06
+> wait for the server, the deploy secrets and the owner's Cloudflare account).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).

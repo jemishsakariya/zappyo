@@ -162,6 +162,7 @@ apps/worker/
 │   │   ├── settings.ts            readSettings(group) and isFeatureEnabled(flag): stored values over the defaults (P7-BE-10)
 │   │   ├── internal-api.ts        Calls to the API's /internal/* routes, with the shared secret (BE-0010)
 │   │   ├── website.ts             Calls to the website's /internal/revalidate, with the shared secret (P3-BE-07)
+│   │   ├── edge-cache.ts          Cloudflare's cache purge by hostname, when CLOUDFLARE_ZONE_ID and the token are set (P8-PL-05)
 │   │   └── scheduler.ts           Registers repeatable jobs
 │   │
 │   ├── game-processing/
@@ -174,7 +175,7 @@ apps/worker/
 │   │   ├── content-headers/                content-types.ts (MIME map), precompressed.ts (Content-Encoding), game-file-headers.ts
 │   │   ├── build-headers.ts                Rewrites a stored build's headers from its manifest (apply-build-headers, FINALIZE)
 │   │   ├── apply-build-headers.job.ts      After a runtime config save: the stored headers follow the isolation setting
-│   │   ├── disable-game-origin.job.ts      After an emergency disable: purges the game's HTML from the CDN
+│   │   ├── disable-game-origin.job.ts      After an emergency disable: purges the game's host from Cloudflare's cache
 │   │   ├── delete-build-files.job.ts       Deletes a deleted build's files, manifest and upload; never the live build's
 │   │   ├── delete-game-files.job.ts        Deletes a game deleted forever: its folder and manifests, once the row is gone
 │   │   └── check-external-url.job.ts       Asks the API to check one external game URL again (BE-0010)

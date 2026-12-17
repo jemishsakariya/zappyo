@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { ConfigError, DEFAULT_CONCURRENCY, parseConfig } from './config.js';
+import { CLOUDFLARE_API_URL, ConfigError, DEFAULT_CONCURRENCY, parseConfig } from './config.js';
 
 const REQUIRED = {
   DATABASE_URL: 'postgresql://zappyo:zappyo-local@localhost:5432/zappyo',
@@ -218,5 +218,47 @@ describe('worker config', () => {
     expect(() => parseConfig({ ...REQUIRED, STORAGE_ENDPOINT: undefined })).toThrow(
       /STORAGE_ENDPOINT/,
     );
+  });
+
+  it('purges the edge only with both Cloudflare settings, and never over plain HTTP in production', () => {
+    const zoneId = '0123456789abcdef0123456789abcdef';
+    const token = 'purge-token-0123456789abcdef';
+    expect(parseConfig(REQUIRED).edgeCache).toBeNull();
+    expect(
+      parseConfig({ ...REQUIRED, CLOUDFLARE_ZONE_ID: '', CLOUDFLARE_PURGE_TOKEN: '' }).edgeCache,
+    ).toBeNull();
+    expect(
+      parseConfig({ ...REQUIRED, CLOUDFLARE_ZONE_ID: zoneId, CLOUDFLARE_PURGE_TOKEN: token })
+        .edgeCache,
+    ).toEqual({
+      apiUrl: CLOUDFLARE_API_URL,
+      zoneId,
+      token,
+      gameDomain: 'games.localhost:8080',
+    });
+    expect(() => parseConfig({ ...REQUIRED, CLOUDFLARE_ZONE_ID: zoneId })).toThrow(
+      /CLOUDFLARE_PURGE_TOKEN: is required with the other/,
+    );
+    expect(() => parseConfig({ ...REQUIRED, CLOUDFLARE_PURGE_TOKEN: token })).toThrow(
+      /CLOUDFLARE_ZONE_ID: is required with the other/,
+    );
+    expect(() =>
+      parseConfig({
+        ...REQUIRED,
+        CLOUDFLARE_ZONE_ID: 'zappyo.games',
+        CLOUDFLARE_PURGE_TOKEN: token,
+      }),
+    ).toThrow(/CLOUDFLARE_ZONE_ID: must be a zone id/);
+    expect(() =>
+      parseConfig({
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        SMTP_HOST: 'smtp.example.com',
+        EMAIL_FROM: 'Zappyo <no-reply@example.com>',
+        WEB_INTERNAL_URL: 'http://web:3000',
+        REVALIDATE_SECRET: 'worker-config-revalidate-secret-0123456789',
+        CLOUDFLARE_API_URL: 'http://127.0.0.1:9999/client/v4',
+      }),
+    ).toThrow(/CLOUDFLARE_API_URL: must be an https/);
   });
 });

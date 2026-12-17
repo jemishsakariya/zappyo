@@ -20,6 +20,12 @@ const SERVICES = [
   'clamav',
 ];
 
+/** The proxy mounts the whole TLS folder; the worker only the certificate. */
+const TLS_MOUNTS: Record<string, ContainerFacts['mounts']> = {
+  proxy: [{ source: '/etc/zappyo/tls', destination: '/etc/nginx/tls' }],
+  worker: [{ source: '/etc/zappyo/tls/origin.pem', destination: '/run/zappyo-tls/origin.pem' }],
+};
+
 function healthyStack(): ContainerFacts[] {
   return SERVICES.map((service) => ({
     service,
@@ -30,6 +36,7 @@ function healthyStack(): ContainerFacts[] {
     status: service === 'migrate' ? 'exited' : 'running',
     exitCode: 0,
     addresses: {},
+    mounts: TLS_MOUNTS[service] ?? [],
   }));
 }
 
@@ -40,6 +47,31 @@ function withChange(service: string, change: Partial<ContainerFacts>): Container
 }
 
 describe('stackProblems', () => {
+  it('flags an app that can read the TLS key, and a worker without the certificate', () => {
+    expect(
+      stackProblems(
+        withChange('api', {
+          mounts: [{ source: '/etc/zappyo/tls', destination: '/tls' }],
+        }),
+      ),
+    ).toEqual(['api: mounts /etc/zappyo/tls, which holds the TLS key']);
+    expect(
+      stackProblems(
+        withChange('worker', {
+          mounts: [
+            { source: '/etc/zappyo/tls/origin.key', destination: '/run/zappyo-tls/origin.pem' },
+          ],
+        }),
+      ),
+    ).toEqual([
+      'worker: mounts /etc/zappyo/tls/origin.key, which holds the TLS key',
+      'worker: does not mount the origin certificate at /run/zappyo-tls/origin.pem',
+    ]);
+    expect(stackProblems(withChange('proxy', { mounts: [] }))).toEqual([
+      'proxy: does not mount the TLS folder',
+    ]);
+  });
+
   it('finds nothing wrong with a stack that keeps the rules', () => {
     expect(stackProblems(healthyStack())).toEqual([]);
   });
@@ -94,6 +126,7 @@ describe('stackProblems', () => {
           status: 'running',
           exitCode: 0,
           addresses: {},
+          mounts: [],
         },
       ]),
     ).toEqual([]);
@@ -113,6 +146,7 @@ describe('containerFactsOf', () => {
             PortBindings: { '8443/tcp': [{ HostIp: '127.0.0.1', HostPort: '18443' }] },
           },
           State: { Status: 'running', ExitCode: 0 },
+          Mounts: [{ Type: 'bind', Source: '/srv/tls', Destination: '/etc/nginx/tls', RW: false }],
           NetworkSettings: {
             Networks: { 'zappyo-prod-check_edge': { IPAddress: '10.213.77.10' } },
           },
@@ -129,6 +163,7 @@ describe('containerFactsOf', () => {
       status: 'running',
       exitCode: 0,
       addresses: { 'zappyo-prod-check_edge': '10.213.77.10' },
+      mounts: [{ source: '/srv/tls', destination: '/etc/nginx/tls' }],
     });
   });
 });
