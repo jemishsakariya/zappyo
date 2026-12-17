@@ -8,6 +8,14 @@ import type { InboxCounts, PermissionKey } from '@zappyo/validation';
 
 import type { AdminSessionContext } from '../../common/auth/admin-session.js';
 
+/**
+ * Submissions waiting for a review: the one count behind `submissionsPendingReview` here and the
+ * dashboard's `pendingSubmissions` (P7-BE-08).
+ */
+export async function countSubmissionsPendingReview(database: DatabaseClient): Promise<number> {
+  return database.gameSubmission.count({ where: { status: 'PENDING_REVIEW' } });
+}
+
 export interface InboxService {
   counts(actor: AdminSessionContext): Promise<InboxCounts>;
 }
@@ -33,9 +41,7 @@ export function createInboxService({
         count: () => Promise<number>,
       ): Promise<number | null> => (may(permission) ? count() : null);
       const [submissionsPendingReview, contactOpen, gameReportsOpen] = await Promise.all([
-        countIf('submissions.view', async () =>
-          database.gameSubmission.count({ where: { status: 'PENDING_REVIEW' } }),
-        ),
+        countIf('submissions.view', async () => countSubmissionsPendingReview(database)),
         countIf('contact.manage', countOpenContact),
         countIf('reports.manage', countOpenGameReports),
       ]);

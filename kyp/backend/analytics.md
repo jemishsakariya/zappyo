@@ -250,16 +250,20 @@ for Popular and Trending. That manual order is now only the tie-break after the 
 
 ## 9. Dashboard numbers
 
-`GET /v1/admin/dashboard` combines:
+`GET /v1/admin/dashboard` combines (built, P2-BE-25 and P7-BE-08; [BE-0033](./decisions/BE-0033-dashboard-parts-and-a-part-that-fails.md)):
 
-| Number | Source |
-|---|---|
-| Games by status; pending submissions | Live counts (indexed) |
-| Game launches, active visitors, popular games | Summary tables for the chosen range |
-| Processing jobs, failed uploads | `game_builds` and queue state |
-| Storage usage | The last `measure-storage-usage` result |
-| Recent activity | `audit_logs` |
-| Advertising performance and revenue | `ad_reporting_snapshots`. **Empty and labelled "waiting for provider approval"** until providers approve the site |
+| Number | Source | Permission |
+|---|---|---|
+| Games by status; processing and failed builds; newest builds | Live counts of `games` and `game_builds` (indexed) | `dashboard.view` (newest builds: `games.view`) |
+| Game launches, successful loads, estimated visitors per day, popular games | The summary tables for the chosen range, through the reports service (the overview and the games report sorted by launches) | `analytics.view` |
+| Pending submissions | The inbox count `submissionsPendingReview` | `submissions.view` |
+| Job queues | The queue inspector (`system/queues`) | `games.view` |
+| Storage usage | The last `measure-storage-usage` snapshot | `settings.manage` |
+| Recent activity | The first page of `audit_logs` (10 rows) | `audit-logs.view` |
+| Advertising performance and revenue | `ad_reporting_snapshots` through the ad report. **Zero totals and `WAITING_FOR_PROVIDER_APPROVAL`** until providers report | `ads.view` |
+
+The range (default the last 7 days, today included) applies to the activity and the ads. A part whose source
+cannot be read is `null` and named in `unavailable`; the rest of the dashboard still answers.
 
 ## 10. Tests
 

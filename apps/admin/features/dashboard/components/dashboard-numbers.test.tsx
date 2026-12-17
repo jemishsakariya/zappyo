@@ -1,8 +1,6 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import type { AdminDashboard } from '@zappyo/validation';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError } from '@/services/api-error';
 import { textOf } from '@/test/dom-text';
 import { renderInPanel } from '@/test/admin-users-samples';
 import {
@@ -17,9 +15,6 @@ import { DashboardNumbers } from './dashboard-numbers';
 
 vi.mock('next/navigation', () => import('@/test/memory-router'));
 
-const api = vi.hoisted(() => ({ getDashboard: vi.fn<() => Promise<AdminDashboard>>() }));
-vi.mock('../api/dashboard.api', () => api);
-
 const GAME_ID = DASHBOARD_GAME_ID;
 const BUILD_ID = DASHBOARD_BUILD_ID;
 
@@ -27,29 +22,15 @@ function card(name: string): HTMLElement {
   return screen.getByRole('region', { name });
 }
 
-beforeEach(() => {
-  api.getDashboard.mockReset();
-});
-
 afterEach(() => {
   cleanup();
 });
 
 describe('DashboardNumbers', () => {
-  it('says it is loading while the numbers come', () => {
-    api.getDashboard.mockReturnValue(new Promise(() => undefined));
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view', 'games.view'] });
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((status) => status.textContent === 'Loading the games and builds'),
-    ).toBe(true);
-    expect(screen.getByRole('heading', { level: 2, name: 'Games and builds' })).toBeDefined();
-  });
-
   it('shows the games by status, each linked to the games list filtered by it', async () => {
-    api.getDashboard.mockResolvedValue(sampleDashboard());
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view', 'games.view'] });
+    renderInPanel(<DashboardNumbers dashboard={sampleDashboard()} />, {
+      permissions: ['dashboard.view', 'games.view'],
+    });
     const games = await screen.findByRole('region', { name: 'Games by status' });
     expect(textOf(games)).toContain('4 games outside the bin.');
     const links = within(games)
@@ -70,8 +51,9 @@ describe('DashboardNumbers', () => {
   });
 
   it('shows the builds in progress and failed', async () => {
-    api.getDashboard.mockResolvedValue(sampleDashboard());
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view', 'games.view'] });
+    renderInPanel(<DashboardNumbers dashboard={sampleDashboard()} />, {
+      permissions: ['dashboard.view', 'games.view'],
+    });
     const builds = await screen.findByRole('region', { name: 'Builds' });
     const terms = within(builds)
       .getAllByRole('term')
@@ -84,8 +66,9 @@ describe('DashboardNumbers', () => {
   });
 
   it('lists the newest builds, each linked to its page', async () => {
-    api.getDashboard.mockResolvedValue(sampleDashboard());
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view', 'games.view'] });
+    renderInPanel(<DashboardNumbers dashboard={sampleDashboard()} />, {
+      permissions: ['dashboard.view', 'games.view'],
+    });
     const recent = await screen.findByRole('region', { name: 'Latest builds' });
     const link = within(recent).getByRole('link');
     expect(link.getAttribute('href')).toBe(`/games/${GAME_ID}/builds/${BUILD_ID}`);
@@ -95,31 +78,33 @@ describe('DashboardNumbers', () => {
   });
 
   it('says so when there is a game but no build yet', async () => {
-    api.getDashboard.mockResolvedValue(
-      sampleDashboard({
-        gamesByStatus: gameCounts({ DRAFT: 1 }),
-        buildsInProgress: 0,
-        buildsFailed: 0,
-        recentBuilds: [],
-      }),
+    renderInPanel(
+      <DashboardNumbers
+        dashboard={sampleDashboard({
+          gamesByStatus: gameCounts({ DRAFT: 1 }),
+          buildsInProgress: 0,
+          buildsFailed: 0,
+          recentBuilds: [],
+        })}
+      />,
+      { permissions: ['dashboard.view', 'games.view'] },
     );
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view', 'games.view'] });
     const recent = await screen.findByRole('region', { name: 'Latest builds' });
     expect(textOf(recent)).toContain('No builds yet.');
     expect(textOf(card('Games by status'))).toContain('1 game outside the bin.');
   });
 
   it('hides the newest builds from an admin who may not see games', async () => {
-    api.getDashboard.mockResolvedValue(sampleDashboard({ recentBuilds: null }));
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view'] });
+    renderInPanel(<DashboardNumbers dashboard={sampleDashboard({ recentBuilds: null })} />, {
+      permissions: ['dashboard.view'],
+    });
     await screen.findByRole('region', { name: 'Games by status' });
     expect(screen.queryByRole('region', { name: 'Latest builds' })).toBeNull();
     expect(card('Builds')).toBeDefined();
   });
 
   it('shows an empty state with New game when there is nothing to count', async () => {
-    api.getDashboard.mockResolvedValue(emptyDashboard());
-    renderInPanel(<DashboardNumbers />, {
+    renderInPanel(<DashboardNumbers dashboard={emptyDashboard()} />, {
       permissions: ['dashboard.view', 'games.view', 'games.create'],
     });
     expect(await screen.findByRole('heading', { name: 'No games yet' })).toBeDefined();
@@ -128,28 +113,10 @@ describe('DashboardNumbers', () => {
   });
 
   it('offers no New game without games.create', async () => {
-    api.getDashboard.mockResolvedValue(emptyDashboard(null));
-    renderInPanel(<DashboardNumbers />, { permissions: ['dashboard.view'] });
+    renderInPanel(<DashboardNumbers dashboard={emptyDashboard(null)} />, {
+      permissions: ['dashboard.view'],
+    });
     expect(await screen.findByRole('heading', { name: 'No games yet' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'New game' })).toBeNull();
-  });
-
-  it('shows the failure with its request id, and Try again loads the numbers', async () => {
-    api.getDashboard.mockRejectedValueOnce(
-      new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Boom', requestId: 'req-9' }),
-    );
-    api.getDashboard.mockResolvedValueOnce(sampleDashboard());
-    const user = renderInPanel(<DashboardNumbers />, {
-      permissions: ['dashboard.view', 'games.view'],
-    });
-    expect(
-      await screen.findByRole('heading', { name: 'We could not load the games and builds' }),
-    ).toBeDefined();
-    expect(document.body.textContent).toContain('req-9');
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => {
-      expect(screen.getByRole('region', { name: 'Games by status' })).toBeDefined();
-    });
-    expect(api.getDashboard).toHaveBeenCalledTimes(2);
   });
 });

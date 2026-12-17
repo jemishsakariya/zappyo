@@ -70,7 +70,7 @@ import {
 } from './modules/admin-auth/index.js';
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { advertisementsModule } from './modules/advertisements/index.js';
-import { analyticsModule } from './modules/analytics/index.js';
+import { analyticsModule, dashboardModule } from './modules/analytics/index.js';
 import { auditLogsModule } from './modules/audit-logs/index.js';
 import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
@@ -494,7 +494,7 @@ export async function buildApp({
     clock,
     logger,
   });
-  advertisementsModule(app, {
+  const advertisements = advertisementsModule(app, {
     database,
     settings,
     secretBox,
@@ -540,13 +540,25 @@ export async function buildApp({
     adminOrigin: config.sites.adminOrigin,
     recordEvent: analytics.recordEvent,
   });
-  inboxModule(app, {
+  const inbox = inboxModule(app, {
     database,
     countOpenContact: contact.countOpen,
     countOpenGameReports: gameReports.countOpen,
   });
-  auditLogsModule(app, { database });
-  systemModule(app, { database, queues: queueInspector, clock });
+  const auditLogs = auditLogsModule(app, { database });
+  const system = systemModule(app, { database, queues: queueInspector, clock });
+  dashboardModule(app, {
+    database,
+    clock,
+    logger,
+    sources: {
+      countPendingSubmissions: inbox.countSubmissionsPendingReview,
+      queueCounts: async () => queueInspector.counts(),
+      storageSummary: system.storageSummary,
+      newestAuditEntries: async (limit) => auditLogs.newest(limit),
+      adReport: async (query) => advertisements.reports.report(query),
+    },
+  });
 
   return app;
 }

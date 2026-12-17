@@ -10,10 +10,12 @@
  */
 import {
   IdSchema,
+  StorageSummarySchema,
   StorageUsageSchema,
   type FailedBuild,
   type ListFailedBuildsQuery,
   type ListSystemJobsQuery,
+  type StorageSummary,
   type StorageUsage,
   type SystemJob,
   type SystemQueues,
@@ -33,6 +35,8 @@ export interface SystemService {
   listJobs(query: ListSystemJobsQuery): Promise<Page<SystemJob>>;
   listFailedBuilds(query: ListFailedBuildsQuery): Promise<Page<FailedBuild>>;
   storageUsage(): Promise<StorageUsage>;
+  /** The dashboard's short form of the same snapshot (P7-BE-08): its day, total and buckets. */
+  storageSummary(): Promise<StorageSummary>;
 }
 
 function idOrNull(value: unknown): string | null {
@@ -74,6 +78,17 @@ function toFailedBuild(row: FailedBuildRow): FailedBuild {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** The snapshot's day, total and buckets, checked by the same schema as the full usage. */
+function toStorageSummary(row: StorageSnapshotRow): StorageSummary {
+  return StorageSummarySchema.parse({
+    status: 'MEASURED',
+    measuredAt: row.measuredAt.toISOString(),
+    date: row.date.toISOString().slice(0, 10),
+    totalBytes: Number(row.totalBytes),
+    buckets: row.buckets,
+  });
 }
 
 /** The snapshot as the contract shows it; its JSON columns are checked by the same schema. */
@@ -126,6 +141,11 @@ export function createSystemService({
     async storageUsage() {
       const row = await repository.findLatestSnapshot();
       return row === null ? { status: 'NEVER_MEASURED' } : toStorageUsage(row);
+    },
+
+    async storageSummary() {
+      const row = await repository.findLatestSnapshot();
+      return row === null ? { status: 'NEVER_MEASURED' } : toStorageSummary(row);
     },
   };
 }

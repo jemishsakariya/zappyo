@@ -24,7 +24,7 @@ import { registerAdsInventoryRoutes } from './inventory.admin-routes.js';
 import { createAdPlacementsService } from './placements.service.js';
 import { createAdProvidersService } from './providers.service.js';
 import { createPublicAdsService } from './public-ads.service.js';
-import { createAdReportsService } from './reports.service.js';
+import { createAdReportsService, type AdReportsService } from './reports.service.js';
 import { createAdUnitsService } from './units.service.js';
 
 export { buildPublicAdsConfig } from './public-config.builder.js';
@@ -40,6 +40,11 @@ export interface AdvertisementsModuleDependencies {
   clock: Clock;
 }
 
+/** What other modules use: the ad report (the dashboard's ad part). */
+export interface AdvertisementsModule {
+  reports: AdReportsService;
+}
+
 export function advertisementsModule(
   app: ZappyoApp,
   {
@@ -52,10 +57,11 @@ export function advertisementsModule(
     publicUrls,
     clock,
   }: AdvertisementsModuleDependencies,
-): void {
+): AdvertisementsModule {
   const repository = createAdsRepository();
   const changes = createAdsChanges({ database, audit, cacheInvalidator });
   const adsSettings = createAdsSettingsService({ database, repository, settings, clock });
+  const reports = createAdReportsService({ database, repository });
   registerAdsAdminRoutes(app, {
     settings: adsSettings,
     providers: createAdProvidersService({
@@ -66,7 +72,7 @@ export function advertisementsModule(
       clock,
       readAdsTxt: async () => (await adsSettings.readAds()).adsTxt,
     }),
-    reports: createAdReportsService({ database, repository }),
+    reports,
     gameAds: createGameAdsService({ database, audit, cacheInvalidator, clock }),
   });
   registerAdsInventoryRoutes(app, {
@@ -77,4 +83,5 @@ export function advertisementsModule(
   registerPublicAdsRoutes(app, {
     service: createPublicAdsService({ database, repository, settings, cache, clock, publicUrls }),
   });
+  return { reports };
 }

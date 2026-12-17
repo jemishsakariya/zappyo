@@ -81,7 +81,8 @@ apps/api/
 │       ├── contact/               `GET /v1/contact/config`, `POST /v1/contact` and the contact inbox (P6-BE-13)
 │       ├── game-reports/          `POST /v1/games/{slug}/reports` and the game reports inbox (P6-BE-14)
 │       ├── inbox/                 `GET /v1/admin/inbox-counts`: the counts the caller may see
-│       ├── analytics/             Admin dashboard numbers (`dashboard.*`, P2-BE-25); event ingestion (`events.*`,
+│       ├── analytics/             Admin dashboard (`dashboard.*`, P2-BE-25 and P7-BE-08, registered last by
+│       │                          `dashboardModule`; BE-0033); event ingestion (`events.*`,
 │       │                          enrichment, bot rules, visitor hash, Redis buffer), the reports (`reports.*`) and
 │       │                          the internal rankings refresh (`rankings.internal-routes.ts`) (Phase 7)
 │       ├── system/                Queues, jobs, failed builds and storage usage for admins (P7-BE-08)

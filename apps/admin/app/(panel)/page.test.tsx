@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DashboardNumbers, WaitingForYou } from '@/features/dashboard';
+import { FullDashboard, WaitingForYou } from '@/features/dashboard';
 import { sampleSession } from '@/test/sample-session';
 
 import DashboardPage from './page';
@@ -12,12 +12,12 @@ vi.mock('@/services/session.server', () => session);
 type WelcomeProps = { numbers: ReactElement | null; waiting: ReactElement | null };
 
 describe('the / page', () => {
-  it('shows the games and builds numbers to an admin with dashboard.view', async () => {
+  it('shows the full dashboard to an admin with dashboard.view', async () => {
     session.requireAdminSession.mockResolvedValueOnce(
       sampleSession({ permissions: ['dashboard.view'] }),
     );
     const page: ReactElement<WelcomeProps> = await DashboardPage();
-    expect(page.props.numbers?.type).toBe(DashboardNumbers);
+    expect(page.props.numbers?.type).toBe(FullDashboard);
   });
 
   it('greets an admin without dashboard.view with no numbers', async () => {
