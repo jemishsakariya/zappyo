@@ -10,6 +10,9 @@ import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
 import { QUEUE_NAMES, type QueueName } from '@zappyo/validation';
 import { z } from 'zod';
 
+/** Cloudflare's API (P8-PL-05). */
+export const CLOUDFLARE_API_URL = 'https://api.cloudflare.com/client/v4';
+
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
 /** Default jobs running at once per queue (kyp/backend/jobs-and-worker.md section 2). */
@@ -111,6 +114,27 @@ const EnvironmentSchema = z.object({
   OPERATIONS_BACKUP_MAX_AGE_HOURS: threshold(26, 8_760),
   OPERATIONS_CERTIFICATE_MIN_DAYS: threshold(14, 365),
   OPERATIONS_CLAMAV_SIGNATURES_MAX_AGE_HOURS: threshold(48, 8_760),
+  /**
+   * Cloudflare's cache purge for `disable-game-origin` (P8-PL-05, infrastructure/cloudflare/README.md). Both
+   * or neither; neither means no CDN is in front of the game hosts and the job has nothing to purge.
+   */
+  CLOUDFLARE_ZONE_ID: optional(
+    z.string().regex(/^[0-9a-f]{32}$/, 'must be a zone id: 32 lowercase hexadecimal characters'),
+  ),
+  CLOUDFLARE_PURGE_TOKEN: optional(
+    z
+      .string()
+      .min(20, 'must be an API token')
+      .regex(/^[\w-]+$/, 'must be an API token: letters, digits, "-" and "_" only'),
+  ),
+  /** Only tests change it, to a stand-in on this machine; production refuses anything but HTTPS. */
+  CLOUDFLARE_API_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(/^https?:\/\/[^/\s]+(\/\S*)?$/, 'must be an http:// or https:// URL')
+      .default(CLOUDFLARE_API_URL),
+  ),
   ...Object.fromEntries(QUEUE_NAMES.map((queue) => [concurrencyVariableOf(queue), concurrency])),
 });
 
@@ -138,6 +162,14 @@ export interface Config {
   readonly monitoring: MonitoringConfig;
   /** The operations health check (`OPERATIONS_*`, P8-BE-12). */
   readonly operations: OperationsConfig;
+  /** Cloudflare's cache purge (`CLOUDFLARE_*`, P8-PL-05); `null`: no CDN, nothing to purge. */
+  readonly edgeCache: {
+    readonly apiUrl: string;
+    readonly zoneId: string;
+    readonly token: string;
+    /** `GAME_DOMAIN`: a game's host is `{gameKey}.{gameDomain}`. */
+    readonly gameDomain: string;
+  } | null;
   readonly email: {
     readonly from: string;
     /** `null`: no SMTP server; outside production the emails are written to the log instead. */
@@ -214,6 +246,20 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
       { variable: 'REVALIDATE_SECRET', message: 'is required when WEB_INTERNAL_URL is set' },
     ]);
   }
+  if ((env.CLOUDFLARE_ZONE_ID === undefined) !== (env.CLOUDFLARE_PURGE_TOKEN === undefined)) {
+    throw new ConfigError([
+      {
+        variable:
+          env.CLOUDFLARE_ZONE_ID === undefined ? 'CLOUDFLARE_ZONE_ID' : 'CLOUDFLARE_PURGE_TOKEN',
+        message: 'is required with the other CLOUDFLARE_ variable (set both, or neither)',
+      },
+    ]);
+  }
+  if (env.NODE_ENV === 'production' && !env.CLOUDFLARE_API_URL.startsWith('https://')) {
+    throw new ConfigError([
+      { variable: 'CLOUDFLARE_API_URL', message: 'must be an https:// URL in production' },
+    ]);
+  }
   if (env.NODE_ENV === 'production') {
     const missing = (['SMTP_HOST', 'EMAIL_FROM', 'WEB_INTERNAL_URL'] as const).filter(
       (name) => env[name] === undefined,
@@ -262,6 +308,15 @@ export function parseConfig(environment: Record<string, string | undefined>): Co
         clamavSignaturesMaxAgeHours: env.OPERATIONS_CLAMAV_SIGNATURES_MAX_AGE_HOURS,
       }),
     }),
+    edgeCache:
+      env.CLOUDFLARE_ZONE_ID === undefined || env.CLOUDFLARE_PURGE_TOKEN === undefined
+        ? null
+        : Object.freeze({
+            apiUrl: env.CLOUDFLARE_API_URL,
+            zoneId: env.CLOUDFLARE_ZONE_ID,
+            token: env.CLOUDFLARE_PURGE_TOKEN,
+            gameDomain: storage.config.gameDomain,
+          }),
     email: Object.freeze({
       from: env.EMAIL_FROM ?? DEVELOPMENT_SENDER,
       smtp:

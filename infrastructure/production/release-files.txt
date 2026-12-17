@@ -1,0 +1,5 @@
+docker-compose.prod.yml
+infrastructure/production
+infrastructure/proxy/production
+infrastructure/proxy/templates
+infrastructure/garage

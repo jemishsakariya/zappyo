@@ -1,0 +1,229 @@
+# The deployment pipeline (P8-PL-06, decision 0032, kyp/deployment.md section 7):
+#
+#   CI green on a push to main ─► build the five images with the commit as release, push them to GHCR
+#                              ─► deploy them to staging ─► the outside checks against staging
+#   A release tag (v*)        ─► the same images, never rebuilt ─► deploy to production
+#   By hand                   ─► deploy any commit whose images exist to staging or production
+#
+# The server side is infrastructure/production/deploy.sh: it migrates, starts the release, checks every
+# service's readiness and rolls back to the previous release on its own. The deploy jobs need four
+# repository secrets (DEPLOY_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_SSH_PRIVATE_KEY, DEPLOY_SSH_KNOWN_HOSTS; the
+# repository variable DEPLOY_SSH_PORT is optional). Until they exist the deploy jobs are skipped, not failed.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        required: true
+      commit:
+        description: The full commit id on main whose images to deploy (a rollback is a deploy of an older one)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  # Five images per commit: ghcr.io/<owner>/zappyo/<image>:<commit>.
+  RELEASE_IMAGES: web admin api worker migrate
+
+jobs:
+  publish:
+    name: Build and push the images
+    # Only after every CI check passed on a push to main.
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      commit: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      # Docker Hub limits anonymous pulls, so the base image is pulled up to four times, waiting longer each time.
+      - name: Pull the base image
+        run: |
+          for attempt in 1 2 3 4; do
+            docker pull --quiet node:24-alpine && break
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep $((attempt * 20))
+          done
+      - name: Log in to GitHub Container Registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      # The apps get the commit as their error-tracking release (SENTRY_RELEASE, BE-0040); the migrate image
+      # reports nothing.
+      - name: Build and push the five images
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zappyo"
+          for image in $RELEASE_IMAGES; do
+            release=()
+            if [ "$image" != migrate ]; then release=(--build-arg "SENTRY_RELEASE=$COMMIT"); fi
+            docker build --quiet "${release[@]}" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$COMMIT" \
+              -f "infrastructure/docker/$image.Dockerfile" -t "$repository/$image:$COMMIT" .
+            docker push --quiet "$repository/$image:$COMMIT"
+          done
+      - name: Log out of the registry
+        if: always()
+        run: docker logout ghcr.io
+
+  # Whether the server's secrets exist yet. The deploy jobs depend on this, so without a server they show as
+  # skipped instead of failing every run (kyp/plans/phase-8-production-hardening.md, Blocked items).
+  server:
+    name: Deploy settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          if [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] && [ -n "$SSH_PRIVATE_KEY" ] && [ -n "$SSH_KNOWN_HOSTS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy skipped::The DEPLOY_SSH_* secrets are not set yet; nothing is deployed (kyp/runbooks.md, Deploy a release)."
+          fi
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: [publish, server]
+    if: needs.server.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: https://${{ vars.STAGING_DOMAIN || 'staging.zappyo.games' }}
+    # One deploy on the server at a time; a queued one waits instead of cancelling the running one.
+    concurrency:
+      group: deploy-server
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.publish.outputs.commit }}
+      - uses: ./.github/actions/deploy
+        with:
+          environment: staging
+          commit: ${{ needs.publish.outputs.commit }}
+          ssh-host: ${{ secrets.DEPLOY_SSH_HOST }}
+          ssh-port: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+          ssh-user: ${{ secrets.DEPLOY_SSH_USER }}
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/setup
+      # The read-only checks from the internet's side (P8-BE-03): refused paths, storage and the security
+      # headers of every host type. They change nothing on staging.
+      - name: Outside checks against staging
+        run: pnpm --filter @zappyo/outside-access check:outside
+        env:
+          OUTSIDE_ACCESS_DOMAIN: ${{ vars.STAGING_DOMAIN || 'staging.zappyo.games' }}
+
+  # A release tag or a deploy by hand: find the commit and make sure its images were built on main.
+  release:
+    name: Find the release images
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+      environment: ${{ steps.find.outputs.environment }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: find
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            commit="$GITHUB_SHA"
+            environment=production
+          else
+            commit="$INPUT_COMMIT"
+            environment="$INPUT_ENVIRONMENT"
+          fi
+          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The commit must be a full 40-character id."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$commit is not on main; only commits that passed CI on main have images."
+            exit 1
+          fi
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zappyo"
+          for image in $RELEASE_IMAGES; do
+            if ! docker manifest inspect "$repository/$image:$commit" > /dev/null; then
+              docker logout ghcr.io
+              echo "::error::$repository/$image:$commit does not exist: the commit's CI run on main did not publish it."
+              exit 1
+            fi
+          done
+          docker logout ghcr.io
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "environment=$environment" >> "$GITHUB_OUTPUT"
+
+  deploy-release:
+    name: Deploy to ${{ needs.release.outputs.environment }}
+    needs: [release, server]
+    if: needs.server.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The production environment is where the owner can require an approval before the job runs.
+    environment:
+      name: ${{ needs.release.outputs.environment }}
+    concurrency:
+      group: deploy-server
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+      - uses: ./.github/actions/deploy
+        with:
+          environment: ${{ needs.release.outputs.environment }}
+          commit: ${{ needs.release.outputs.commit }}
+          ssh-host: ${{ secrets.DEPLOY_SSH_HOST }}
+          ssh-port: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+          ssh-user: ${{ secrets.DEPLOY_SSH_USER }}
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          ssh-known-hosts: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}

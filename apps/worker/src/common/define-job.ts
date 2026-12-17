@@ -20,6 +20,7 @@ import type { AnalyticsBuffer } from '../analytics/analytics-buffer.js';
 import type { OperationsConfig } from '../config/config.js';
 import type { OperationsProbes } from '../operations/operations-checks.js';
 import type { ClamavClient } from '../security-scanning/clamav-client.js';
+import type { EdgeCache } from './edge-cache.js';
 import type { InternalApi } from './internal-api.js';
 import type { Website } from './website.js';
 
@@ -48,6 +49,11 @@ export interface JobServices {
    * leave it out: nothing is reported.
    */
   monitor?: ErrorMonitor;
+  /**
+   * Cloudflare's cache purge (P8-PL-05), from `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN`. Left out
+   * when no CDN is configured; only `disable-game-origin` uses it.
+   */
+  edgeCache?: EdgeCache;
   /** What `check-operations-health` reads (P8-BE-12). Only that job uses it; tests of others leave it out. */
   operations?: { config: OperationsConfig; probes: OperationsProbes };
   now: () => Date;

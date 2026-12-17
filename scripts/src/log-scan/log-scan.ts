@@ -185,6 +185,7 @@ export const SECRET_VARIABLES = [
   'GARAGE_ADMIN_TOKEN',
   'GARAGE_RPC_SECRET',
   'SENTRY_DSN',
+  'CLOUDFLARE_PURGE_TOKEN',
 ] as const;
 
 /** The password inside a connection URL such as `postgresql://user:password@host/db`. */

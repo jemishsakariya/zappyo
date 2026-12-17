@@ -215,6 +215,29 @@ Write each one into its step, or in a decision record where it is a real choice.
   - **Decided (P8-PL-01, 2026-12-17):** the script targets a plain Ubuntu server, because the provider is not
     chosen yet ([decision 0031](../decisions/0031-phase-8-production-rules.md) section 1); only creating the
     server depends on the provider.
+  - **Built (2026-12-17):** `infrastructure/production/setup-server.sh` ([decision
+    0032](../decisions/0032-deploy-and-rollback-on-one-server.md) section 7), for Ubuntu 24.04 or later, safe to
+    run again: base packages; Docker Engine and the Compose plugin from Docker's apt repository (log size
+    limits, `live-restore`); the deploy user `zappyo` (SSH key only, `docker` group, locked password) and an
+    optional admin user with sudo; SSH keys only, no root login once an admin exists, `AllowUsers`, checked
+    with `sshd -t`; ufw denying all incoming but SSH (rate-limited) and 80, 443, 8080, 8443 from Cloudflare's
+    ranges, read from the proxy's `cloudflare-ips.conf`, and the same ranges in Docker's `DOCKER-USER` chain
+    (Docker's published ports bypass ufw); unattended security upgrades (reboot off by default); UTC and
+    chrony; journald limits and a logrotate rule for the deploy history; the block storage formatted only
+    when empty, mounted by UUID with `nofail`, holding Garage's data and the worker's temp folder for both
+    environments; the folders and modes of `/etc/zappyo` (environment files `root:zappyo 640`, origin keys
+    `600`, certificates `644`), `/opt/zappyo/releases` and `/var/lib/zappyo/deploy`. The manual steps around
+    it are the runbook "Set up a server" ([../runbooks.md](../runbooks.md)). ShellCheck runs on it in CI.
+  - **Tests (passed, 2026-12-17, in containers, not on a server):** `shellcheck` 0.9.0, no findings; the
+    whole script twice in a fresh `ubuntu:24.04` container (`ZAPPYO_SETUP_IN_CONTAINER=true`, which skips
+    what needs systemd, a firewall or a disk): exit 0 both times, the second run wrote no file; Docker 29.10.2
+    and Compose v5.8.1 installed from download.docker.com; users, groups, folder owners and modes as listed;
+    `sshd -T` shows `passwordauthentication no`, `permitrootlogin no` and `allowusers zappyo <admin>`. The
+    firewall step alone twice in a privileged container with its own network: ufw active with default deny
+    incoming, SSH `LIMIT`, 15 Cloudflare IPv4 rules; `DOCKER-USER` holds the established rule, 15 IPv4 ranges
+    then `DROP` (IPv6: 7 ranges and `DROP`); the second run and a `ufw reload` keep one copy.
+  - **Not done yet:** the script on a real (throwaway) server and the port scan from outside, which need the
+    server (Blocked). The block storage step and the SSH restart ran only as far as a container allows.
 
 - [ ] **P8-PL-04 — Production Compose stack and proxy**
   - **Do:** Write `docker-compose.prod.yml` with resource limits, restart policies, health checks,
@@ -313,6 +336,32 @@ Write each one into its step, or in a decision record where it is a real choice.
     ([../frontend/performance.md](../frontend/performance.md)), so admin changes need no edge purge beyond
     this one. Turnstile is already the bot check of the public forms (decision 0029); only its production
     keys are missing.
+  - **Built (2026-12-17):** the purge. `apps/worker/src/common/edge-cache.ts` calls Cloudflare's
+    `POST /zones/<zone>/purge_cache` with `{"hosts": ["<gameKey>.<GAME_DOMAIN>"]}` (purge by hostname, on
+    every plan); `disable-game-origin` purges the disabled game's host and logs it. Worker settings
+    `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN`: both or neither (neither: "no CDN is configured; nothing
+    to purge", as before), https only in production; passed through `docker-compose.prod.yml` and listed in
+    `.env.example` and `production.env.example`; the log scan treats the token as a secret. A refused purge
+    (`4xx`, `success: false`) fails the job at once, naming Cloudflare's error codes, never the token; a
+    timeout, `429` or `5xx` is retried. Every dashboard setting written down to be recreated:
+    [`infrastructure/cloudflare/README.md`](../../infrastructure/cloudflare/README.md) (DNS with both
+    wildcards, Full strict with an origin certificate per environment, the edge certificate for the deeper
+    wildcards, the staging Origin Rule to 8443, cache rules, compression off on game hosts, firewall, rate
+    limit, Turnstile, optional Access for admin, the purge token's one permission, the checks to run).
+  - **Tests (passed, 2026-12-17):** `apps/worker/src/common/edge-cache.test.ts` against a stand-in HTTP
+    server (6: the request's method, path, bearer token and body; `500`, `503` and `429` unavailable; `403`
+    refused with Cloudflare's code and without the token; `success: false`; timeout and abort; unreachable);
+    `apps/worker/src/config/config.test.ts` (both-or-neither, https in production);
+    `disable-game-origin.integration.test.ts` on the test database with a stand-in purge server (5: the
+    disabled game's host purged, no token in the logs; nothing purged for an enabled game; `503` retried,
+    `403` not retried; no CDN logs and purges nothing).
+  - **Not done yet:** the dashboard configuration and the scripted cache-status checks (game file `HIT` on
+    the second request, API never cached, preview `BYPASS`, a pre-compressed file not compressed twice) and a
+    real purge: they need the owner's Cloudflare account, the zone and the server (Blocked). The checks are
+    written in the README's section 9. Found while building: `apply-build-headers` purges nothing, so after
+    a game's isolation setting changes, its files already in Cloudflare's cache keep their old headers until
+    they expire; until a purge is added there, the admin purges the game's host by hand
+    ([../backend/jobs-and-worker.md](../backend/jobs-and-worker.md)).
 
 - [ ] **P8-PL-06 — Deployment pipeline**
   - **Do:** Extend CI: on merge to `main`, build images tagged with the commit, push to a registry, deploy
@@ -333,6 +382,39 @@ Write each one into its step, or in a decision record where it is a real choice.
   - **Decided (P8-PL-01, 2026-12-17):** images go to GitHub Container Registry (`ghcr.io`), tagged with the
     commit ([decision 0031](../decisions/0031-phase-8-production-rules.md) section 3). The deploy jobs are
     written now and run once the server and its secrets exist.
+  - **Built (2026-12-17, [decision 0032](../decisions/0032-deploy-and-rollback-on-one-server.md)):**
+    `.github/workflows/deploy.yml`: after CI passes on a push to `main`, build the five images (the four apps
+    with `--build-arg SENTRY_RELEASE=<commit>`) and push them to `ghcr.io/<owner>/zappyo/<image>:<commit>`
+    with the workflow's token (`packages: write`); deploy to staging; run the outside checks against the
+    staging hosts. A tag `v*` deploys the same images to production after checking the commit is on `main`
+    and its five images exist; "Run workflow" deploys any such commit to either environment. The composite
+    action `.github/actions/deploy` copies the release files (`infrastructure/production/release-files.txt`)
+    to `/opt/zappyo/releases/<commit>/` over SSH with a pinned host key and runs that release's
+    `infrastructure/production/deploy.sh`: pull, check the images, an optional pre-deploy command (the backup,
+    P8-PL-07, set in `/etc/zappyo/deploy.env`), the `migrate` one-off, `docker compose up --wait`, every app's readiness route, and on failure
+    the previous release started again from its own folder; state and history in `/var/lib/zappyo/deploy/`;
+    `rollback`, `status` and `compose` commands; old images pruned. One deploy at a time (concurrency group;
+    per-project and image locks on the server). Without the `DEPLOY_SSH_*` secrets the deploy jobs are
+    skipped, not failed. ShellCheck added to CI's "Checks" job. The runbooks "Deploy a release" and "Roll
+    back a release". `docker-compose.prod.yml` takes the worker's temp folder from `WORKER_TEMP_DATA` (the
+    block storage) and `ZAPPYO_IMAGE_TAG` is no longer set in the environment file: the deploy passes it.
+  - **Tests (passed, 2026-12-17, on the production-stack check, not on staging):**
+    `scripts/src/deploy/deploy-script.test.ts` (11, the real script with a stand-in `docker`: first deploy;
+    rollback when a service is unhealthy and when one is not ready; nothing changed when the migration, the
+    pull, an image or the pre-deploy command fails; the settings file; the previous release kept, older
+    images removed, a rollback by hand; a failed rollback (exit 1) and both failing (exit 2); no pruning while
+    another deploy runs; bad input; `compose`; every file the Compose file mounts is in
+    `release-files.txt`). On a stack started by `pnpm prod:check --keep` (all eight checks passed, with the
+    worker's certificate mount): deploy A exit 0 in 23 s; B, whose website image fails its health check,
+    exit 1 ("container … web-1 is unhealthy"), A started again and healthy; C exit 0 (previous A, B's
+    images removed); `rollback` exit 0 back to A in 19 s; the worker sees `origin.pem` (mode 644) and no
+    key; the stack torn down after. That run was before the settings file was added (covered by the unit
+    test). The workflow and the action parse as YAML and every `run` block passes ShellCheck. Not run: a
+    push to GHCR, a deploy over SSH, the harmless change through the whole pipeline and the broken image on
+    staging (Blocked: the server and its secrets).
+  - **Not built:** the full end-to-end suite after the staging deploy: staging refuses the test switches,
+    so the scenarios run on the release images in CI and staging gets the read-only smoke set of P8-PL-11
+    (decision 0031 section 3). Until that set exists, the outside checks run there.
 
 - [ ] **P8-PL-07 — Backups and restore**
   - **Do:** Schedule daily encrypted PostgreSQL dumps and Garage bucket syncs to off-server storage with the
@@ -391,11 +473,13 @@ Write each one into its step, or in a decision record where it is a real choice.
     `SENTRY_RELEASE` as a Docker build argument; [../deployment.md](../deployment.md) section 10. Not built:
     an error-rate alert (a Sentry alert rule on the error events, made in the owner's project), the uptime
     checks (the checker is chosen before launch), source-map upload from CI.
-  - **Not wired yet in `docker-compose.prod.yml` (found when merging the stack, 2026-12-17):** the deploy
-    must build with `--build-arg SENTRY_RELEASE=<commit>` (P8-PL-06), and the worker needs
-    `OPERATIONS_BACKUP_MARKER_PATH` (with the backups, P8-PL-07) and `OPERATIONS_TLS_CERTIFICATE_PATH`
-    (the certificate file, readable by the worker's user, without the key). Until then those two checks
-    are off. The worker's temp folder check already covers the disk that holds the Docker volumes.
+  - **Not wired yet in `docker-compose.prod.yml` (found when merging the stack, 2026-12-17):** the worker
+    needs `OPERATIONS_BACKUP_MARKER_PATH` (with the backups, P8-PL-07); until then that check is off. The
+    worker's temp folder check already covers the disk that holds the Docker volumes. **Wired since
+    (P8-PL-06, 2026-12-17):** the deploy workflow builds with `--build-arg SENTRY_RELEASE=<commit>`, and the
+    worker gets `OPERATIONS_TLS_CERTIFICATE_PATH=/run/zappyo-tls/origin.pem` with only `origin.pem` mounted
+    read-only (mode 644; the key stays root-only and mounted into the proxy alone, which `pnpm prod:check`
+    now checks).
   - **Tests (passed, 2026-12-17):** the scrubbing unit tests (`packages/monitoring/src/scrub.test.ts`, with
     `node.test.ts`, `browser.test.ts`, `config.test.ts`, `dsn.test.ts`: 62 tests); the API's forced-error
     integration test (`apps/api/src/common/errors/error-reporting.integration.test.ts`: one event with the
@@ -541,6 +625,9 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-08: source-map upload from CI | The Sentry project and its upload token (a CI secret) | 2026-12-17 |
 | P8-PL-08: uptime checks | The outside uptime checker, chosen before launch (decision 0031) | 2026-12-17 |
 | P8-PL-04: running the stack on staging, the header test and the outside checks against the real hosts | The real server (P8-PL-02, P8-PL-03). Everything else is built and passes `pnpm prod:check` | 2026-12-17 |
+| P8-PL-03: the setup script on a real (throwaway) server, the block storage mount, and a port scan from outside showing only SSH, with 80 and 443 answering through Cloudflare only | The server (P8-PL-02). The script passes ShellCheck and two runs in Ubuntu 24.04 containers | 2026-12-17 |
+| P8-PL-05: the Cloudflare dashboard (DNS, TLS, origin certificates, cache, compression, firewall rules), the zone id and purge token on the server, the cache-status checks and a real purge | The owner's Cloudflare account and zone, and the server. Every setting is written in `infrastructure/cloudflare/README.md`; the purge is built and tested against a stand-in | 2026-12-17 |
+| P8-PL-06: the first push to GHCR and deploy over SSH, a harmless change through the whole pipeline, a broken image rolled back on staging, a release tag to production | The server and the four `DEPLOY_SSH_*` repository secrets (until then the deploy jobs are skipped); the branch rule on `main` (Phase 1 Blocked item), so a red check cannot reach staging | 2026-12-17 |
 
 ## Change log
 
@@ -556,3 +643,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | P8-PL-01: reviewed at phase start. Owner answers taken (hosting later, staging on the same server, hosted Sentry, uptime later); team choices and the launch list settled in decision 0031. Status In progress. |
 | 2026-12-17 | P8-PL-08 code side built and tested locally (not ticked): `@zappyo/monitoring` with Sentry 11.27.0 and one scrubber (BE-0040), reports from all four apps, the website's browser SDK after consent and its CSP reports to our API (FE-0032), the `check-operations-health` job (BE-0041). Blocked rows added for the Sentry project and DSN, source-map upload and the uptime checker. |
 | 2026-12-17 | P8-PL-04 built up to the server: `docker-compose.prod.yml`, the `migrate` image (BE-0036), the production proxy, `pnpm prod:check` and the CI jobs "Production stack check" and "Image scan (Trivy)" (BE-0037). Not ticked: it waits for staging (Blocked row added). |
+| 2026-12-17 | P8-PL-03, P8-PL-05 and P8-PL-06 built up to the server ([decision 0032](../decisions/0032-deploy-and-rollback-on-one-server.md)): the server setup script, the Cloudflare setup notes and the worker's edge purge, the deploy workflow to GHCR, staging and production with the server's deploy and rollback script (tested on the production-stack check), ShellCheck in CI, and the runbooks "Set up a server", "Deploy a release" and "Roll back a release". P8-PL-08: the certificate is mounted into the worker and `SENTRY_RELEASE` is built in. None ticked: Blocked rows added for the server, Cloudflare and the deploy secrets. |
