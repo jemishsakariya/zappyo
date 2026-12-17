@@ -8,6 +8,9 @@ import {
 } from './categories.public-mapper.js';
 import type { PublicCategoryRow } from './categories.public-repository.js';
 
+/** A real id: the page's own id is public and checked as one (decision 0030). */
+const LEAF_ID = '0190f0f0-0000-7000-8000-00000000000c';
+
 const publicUrls = { media: (key: string) => `https://assets.example.com/${key}` };
 
 function row(id: string, parentId: string | null, change: Partial<PublicCategoryRow> = {}) {
@@ -91,8 +94,8 @@ describe('the public category tree', () => {
   });
 
   it('gives the page with its parents top first and no internal field', () => {
-    const tree = publicTreeOf([row('a', null), row('b', 'a'), row('c', 'b')]);
-    const leaf = tree.find((entry) => entry.row.id === 'c');
+    const tree = publicTreeOf([row('a', null), row('b', 'a'), row(LEAF_ID, 'b')]);
+    const leaf = tree.find((entry) => entry.row.id === LEAF_ID);
     if (leaf === undefined) {
       throw new Error('The tree lost a category.');
     }
@@ -107,7 +110,10 @@ describe('the public category tree', () => {
       { slug: 'slug-b', name: 'Name b' },
     ]);
     expect(PublicCategorySchema.parse(page)).toEqual(page);
-    const keys = new Set(Object.keys(page));
+    // The category's own id is public since Phase 7 (`category_view` names it, decision 0030); no other.
+    const { id: ownId, ...rest } = page;
+    expect(ownId).toBe(LEAF_ID);
+    const keys = new Set(Object.keys(rest));
     expect(INTERNAL_FIELDS.filter((field) => keys.has(field))).toEqual([]);
   });
 });

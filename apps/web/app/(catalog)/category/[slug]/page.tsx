@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import type { PublicCategory } from '@zappyo/validation';
 
 import { AdSlot } from '@/features/ads';
+import { AnalyticsPageMarker } from '@/features/analytics';
 import { RichText } from '@/components/rich-text';
 import {
   CATEGORY_TAG_PILLS,
@@ -98,6 +99,8 @@ export default async function CategoryPage({
 
   return (
     <>
+      {/* Its page views also send `category_view` (P7-FE-02). */}
+      <AnalyticsPageMarker pageType="CATEGORY" categoryId={category.id} />
       <JsonLd
         nodes={[
           faqPageJsonLd(category.faqs, category.seo),

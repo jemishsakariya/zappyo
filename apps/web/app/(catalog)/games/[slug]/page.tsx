@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { Breadcrumb, type BreadcrumbItem } from '@zappyo/ui';
 
 import { AdSlot } from '@/features/ads';
+import { AnalyticsPageMarker } from '@/features/analytics';
 import {
   GameActions,
   GameInfoPanel,
@@ -29,6 +30,7 @@ import {
 } from '@/features/seo';
 import { loadAdsConfig } from '@/lib/ads-config';
 import { getConfig } from '@/lib/config';
+import { loadFeatureFlags } from '@/lib/feature-flags';
 import { logServerWarning } from '@/lib/server-log';
 import { routes } from '@/lib/routes';
 import { getGame, listGames, listRelatedGames } from '@/services/games.service';
@@ -82,7 +84,7 @@ export async function generateMetadata({ params }: GamePageProps): Promise<Metad
  */
 export default async function GamePage({ params }: GamePageProps): Promise<JSX.Element> {
   const { slug } = await params;
-  const [game, related, popular, { origin, nonce }, adsConfig] = await Promise.all([
+  const [game, related, popular, { origin, nonce }, adsConfig, features] = await Promise.all([
     getGame(slug),
     orNone(listRelatedGames(slug, RELATED_GAMES), [], 'related games'),
     orNone(
@@ -92,6 +94,7 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
     ),
     structuredDataContext(),
     loadAdsConfig(),
+    loadFeatureFlags(),
   ]);
   if (game === null) {
     return redirectOrNotFound(routes.game(slug));
@@ -106,9 +109,41 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
     { label: game.title },
   ];
   const pageUrl = canonicalUrl(origin, routes.game(game.slug), game.seo?.canonicalPath ?? null);
+  const playerColumn = (reportAction: JSX.Element | null): JSX.Element => (
+    <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">
+      <GamePagePlayer
+        key={game.play.gameKey}
+        slug={game.slug}
+        gameId={game.id}
+        game={toPlayableGame(game)}
+        hosting={{
+          gameDomain: config.gameDomain,
+          protocol: config.gameDomainProtocol,
+          siteOrigin: config.webOrigin,
+        }}
+        developer={game.developerName}
+        actions={
+          <GameActions
+            slug={game.slug}
+            gameId={game.id}
+            title={game.title}
+            showRatings={features.ratings}
+            showFavorite={features.favorites}
+          />
+        }
+        ads={{
+          config: adsConfig,
+          game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
+        }}
+      />
+      <AdSlot config={adsConfig} placement="game_below_player" pageType="game" game={adGame} />
+      <GameInfoPanel game={game} now={new Date()} reportAction={reportAction} />
+    </div>
+  );
 
   return (
     <article className="flex flex-col gap-6">
+      <AnalyticsPageMarker pageType="GAME" gameId={game.id} />
       <JsonLd
         nodes={[
           videoGameJsonLd(game, pageUrl),
@@ -121,35 +156,15 @@ export default async function GamePage({ params }: GamePageProps): Promise<JSX.E
       />
       <Breadcrumb items={breadcrumb} linkComponent={Link} />
       <div className="flex flex-wrap items-start gap-6">
-        {/* One report dialog for the page: "Report a problem" under the game and on the player's
-            problem screens open it (P6-FE-08). */}
-        <ReportGameProvider game={reportedGameOf(game)} botCheckSiteKey={config.botCheckSiteKey}>
-          <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">
-            <GamePagePlayer
-              key={game.play.gameKey}
-              slug={game.slug}
-              game={toPlayableGame(game)}
-              hosting={{
-                gameDomain: config.gameDomain,
-                protocol: config.gameDomainProtocol,
-                siteOrigin: config.webOrigin,
-              }}
-              developer={game.developerName}
-              actions={<GameActions slug={game.slug} title={game.title} />}
-              ads={{
-                config: adsConfig,
-                game: { slug: game.slug, capabilities: game.play.capabilities, ...adGame },
-              }}
-            />
-            <AdSlot
-              config={adsConfig}
-              placement="game_below_player"
-              pageType="game"
-              game={adGame}
-            />
-            <GameInfoPanel game={game} now={new Date()} reportAction={<ReportProblemButton />} />
-          </div>
-        </ReportGameProvider>
+        {features.gameReports ? (
+          // One report dialog for the page: "Report a problem" under the game and on the player's
+          // problem screens open it (P6-FE-08). Switched off (`features.gameReports`), neither shows.
+          <ReportGameProvider game={reportedGameOf(game)} botCheckSiteKey={config.botCheckSiteKey}>
+            {playerColumn(<ReportProblemButton />)}
+          </ReportGameProvider>
+        ) : (
+          playerColumn(null)
+        )}
         <aside aria-label="More games" className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           <AdSlot config={adsConfig} placement="game_sidebar" pageType="game" game={adGame} />
           <RelatedPanel games={related} />

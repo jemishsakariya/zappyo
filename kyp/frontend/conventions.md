@@ -145,7 +145,10 @@ and buttons, labels on icon buttons, focus ring visible, keyboard works, both th
   CSP `frame-src` and the player builds game URLs from them), `STORAGE_UPLOAD_ORIGIN` (optional; else the
   origin of `STORAGE_PUBLIC_ENDPOINT` or `STORAGE_ENDPOINT`, the admin panel's rule: the developer pages'
   `connect-src`, decision 0028) and `BOT_CHECK_SITE_KEY` (optional; Cloudflare's always-pass test key
-  `1x00000000000000000000AA` by default, production sets its own; decision 0029). See `.env.example`.
+  `1x00000000000000000000AA` by default, production sets its own; decision 0029) and
+  `ANALYTICS_COUNT_AUTOMATED_BROWSERS` (optional, `false` by default: an automated browser sends analytics
+  events only when `true`; the Playwright website servers set it, never production; decision 0030
+  section 6). See `.env.example`.
 - Code outside `app/` and `features/` imports another feature only through its `index.ts`; ESLint refuses
   `@/features/<name>/…`.
 - Only variables that start with `NEXT_PUBLIC_` reach the browser. **Nothing secret may use that prefix.**

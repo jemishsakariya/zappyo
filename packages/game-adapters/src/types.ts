@@ -14,6 +14,7 @@ import type {
   GameWindow,
   HostWindow,
 } from './messaging/host-messenger.js';
+import type { ReadySignal } from './player/player-machine.js';
 
 /** What every playable game has (game-player.md section 2). */
 interface PlayableGameBase
@@ -74,8 +75,8 @@ export interface AttachContext {
 export interface AdapterCallbacks {
   /** Loading progress from the game, 0 to 100. Only before ready. */
   readonly onProgress: (percent: number) => void;
-  /** The game can be shown. Once per frame load. */
-  readonly onReady: () => void;
+  /** The game can be shown, and what said so. Once per frame load. */
+  readonly onReady: (signal: ReadySignal) => void;
   /** The game reported a fatal error (the SDK's `fatal_error`), while loading or playing. */
   readonly onFatalError: (message: string) => void;
   /** Every message that passed the host's checks, for lifecycle events, requests and the debug log. */

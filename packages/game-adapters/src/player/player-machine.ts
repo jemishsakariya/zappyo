@@ -23,6 +23,13 @@ export type PlayerState = (typeof PLAYER_STATES)[number];
 /** Why a game stopped: its frame failed to load, or the game itself reported a fatal error. */
 export type PlayerErrorReason = 'frame-failed' | 'game-error';
 
+/**
+ * What made a game ready (P7-FE-03): its own `game_ready` through the SDK (`sdk-ready`), or, for a game
+ * without the SDK, its frame's `load` (`frame-load`), which proves less. Analytics keeps the two apart.
+ */
+export const READY_SIGNALS = ['sdk-ready', 'frame-load'] as const;
+export type ReadySignal = (typeof READY_SIGNALS)[number];
+
 /** What the GamePlayer core tells the machine. */
 export type PlayerInput =
   | { type: 'PLAY' }
@@ -32,7 +39,7 @@ export type PlayerInput =
   | { type: 'CHECKS_FAILED'; reason: UnsupportedReason }
   | { type: 'ROTATE_NEEDED' }
   | { type: 'ROTATED' }
-  | { type: 'READY' }
+  | { type: 'READY'; signal: ReadySignal }
   | { type: 'FAILED'; reason: PlayerErrorReason }
   | { type: 'RESTART' }
   | { type: 'RETRY' };
@@ -86,7 +93,7 @@ export type PlayerEvent =
   | { type: 'rotated' }
   | { type: 'pre-game-ad' }
   | { type: 'load-start'; loadCount: number; cause: 'play' | 'retry' | 'restart' }
-  | { type: 'ready'; loadMs: number }
+  | { type: 'ready'; loadMs: number; signal: ReadySignal }
   | { type: 'timeout'; seconds: number }
   | { type: 'error'; reason: PlayerErrorReason; during: 'loading' | 'playing' }
   | { type: 'session-end'; durationMs: number; cause: 'restart' | 'error' | 'leave' };
@@ -243,7 +250,7 @@ export function createPlayerMachine(options: PlayerMachineOptions): PlayerMachin
       case 'READY':
         next = { ...next, retriesLeft: maxRetries };
         playStartedAt = now;
-        events.push({ type: 'ready', loadMs: now - loadStartedAt });
+        events.push({ type: 'ready', loadMs: now - loadStartedAt, signal: input.signal });
         break;
       case 'TIMED_OUT':
         events.push({ type: 'timeout', seconds: loadingTimeoutSeconds });

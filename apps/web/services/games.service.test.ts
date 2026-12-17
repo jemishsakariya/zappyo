@@ -12,6 +12,7 @@ vi.mock('@/lib/config', () => ({
 vi.mock('#api-base-url', () => import('./api-base-url.server'));
 
 const GAME = {
+  id: '0190f0f0-0000-7000-8000-0000000000aa',
   slug: 'car-racing',
   seo: null,
   faqs: [],

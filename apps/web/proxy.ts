@@ -10,6 +10,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { adCspSources } from '@zappyo/ad-providers';
 
 import { getConfig } from '@/lib/config';
+import { googleAnalyticsCspSources } from '@/lib/google-analytics-csp';
 import {
   createCspSettingsSource,
   externalFrameSources,
@@ -60,10 +61,8 @@ function maintenanceSource(): SettingsSource<MaintenanceState> {
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const webConfig = getConfig();
   const nonce = createNonce();
-  const [{ trustedDomains, adSources }, maintenanceState] = await Promise.all([
-    cspSettingsSource().current(),
-    maintenanceSource().current(),
-  ]);
+  const [{ trustedDomains, adSources, googleAnalyticsMeasurementId }, maintenanceState] =
+    await Promise.all([cspSettingsSource().current(), maintenanceSource().current()]);
   const externalSources = externalFrameSources(trustedDomains);
   const policy = buildContentSecurityPolicy({
     nonce,
@@ -74,6 +73,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     frameSources: [webConfig.gameFrameSource, ...externalSources],
     // The hosts of the ad providers and consent tool the admins switched on, and no other (P5-FE-13).
     adSources: adCspSources(adSources),
+    // Google Analytics' hosts, only while an admin has set a measurement id (P7-FE-06).
+    analyticsSources: googleAnalyticsCspSources(googleAnalyticsMeasurementId),
     // The bot-check widget and the upload host, only on the pages that use them (decision 0028 section 8).
     pageSources: pageCspSources(request.nextUrl.pathname, {
       storageUploadOrigin: webConfig.storageUploadOrigin,

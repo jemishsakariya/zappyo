@@ -33,12 +33,15 @@ export function externalFrameSources(domains: readonly string[]): string[] {
 export type CspSettings = {
   readonly trustedDomains: readonly string[];
   readonly adSources: PublicSettings['adSources'];
+  /** Google Analytics' measurement id (P7-FE-06): its hosts are allowed only while one is set. */
+  readonly googleAnalyticsMeasurementId: string | null;
 };
 
-/** Before the API has answered: no external site and no ad provider host. */
+/** Before the API has answered: no external site, no ad provider host and no Google Analytics. */
 export const NO_CSP_SETTINGS: CspSettings = {
   trustedDomains: [],
   adSources: { providers: [], consentTool: 'NONE' },
+  googleAnalyticsMeasurementId: null,
 };
 
 /** The policy's settings, from memory while they are fresh. */

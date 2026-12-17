@@ -4,6 +4,7 @@ import {
   GamePlayerStage,
   useGamePlayer,
   type FrameHosting,
+  type GamePlayerEvents,
   type PlayableGame,
   type PlayerControllerCallbacks,
   type PlayerReportReason,
@@ -23,7 +24,15 @@ export type PlayerFrameProps = {
   /** More buttons for the action bar, drawn before Restart: the votes, the favorite heart and Share. */
   actions?: ReactNode;
   /** Called each time the game reaches its ready screen (after Play and after Restart). */
-  onReady?: () => void;
+  onReady?: GamePlayerEvents['onReady'];
+  /**
+   * The player's other events, for analytics (P7-FE-03): only the public game page passes them, so the
+   * previews send nothing.
+   */
+  events?: Omit<
+    GamePlayerEvents,
+    'onReady' | 'onProgressSave' | 'onProgressLoad' | 'adBreaks' | 'onEvent'
+  >;
   /** Keeps the game's saved progress (SDK `saveProgress`); without it saves are refused. */
   onProgressSave?: PlayerControllerCallbacks['onProgressSave'];
   /** The game's saved progress (SDK `loadProgress`); without it loads answer `null`. */
@@ -54,9 +63,11 @@ export function PlayerFrame({
   onProgressLoad,
   ads,
   onReport,
+  events = {},
 }: PlayerFrameProps): JSX.Element {
   const { adBreaks, bindContainer } = usePlayerAds(ads);
   const player = useGamePlayer({
+    ...events,
     game,
     hosting,
     ...(onReady === undefined ? {} : { onReady }),

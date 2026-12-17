@@ -188,6 +188,14 @@ describe('buildRequest', () => {
     expect(post.next).toBeUndefined();
   });
 
+  it('keeps a browser request alive after the page when asked, never on the server', () => {
+    expect(buildRequest({ method: 'POST', body: {}, keepalive: true }, false).keepalive).toBe(true);
+    expect(buildRequest({ method: 'POST', body: {} }, false).keepalive).toBeUndefined();
+    expect(
+      buildRequest({ method: 'POST', body: {}, keepalive: true }, true).keepalive,
+    ).toBeUndefined();
+  });
+
   it('never sets Next.js cache options in the browser', () => {
     const request = buildRequest({ cache: { tags: ['settings'], revalidateSeconds: 60 } }, false);
     expect(request.cache).toBeUndefined();

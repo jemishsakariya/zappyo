@@ -59,6 +59,11 @@ export type ContentSecurityPolicyOptions = {
    * scripts, frames, images and connections they need. None while no such provider is on.
    */
   readonly adSources?: ProviderCspSources;
+  /**
+   * Google Analytics' hosts (`googleAnalyticsCspSources`, P7-FE-06): only while an admin has set a
+   * measurement id. None when left out.
+   */
+  readonly analyticsSources?: ProviderCspSources | null;
   /** What this page adds for itself (`pageCspSources`); nothing when left out. */
   readonly pageSources?: PageCspSources;
   /** A report-only policy leaves out `upgrade-insecure-requests`, which browsers ignore there. */
@@ -71,7 +76,8 @@ export type ContentSecurityPolicyOptions = {
  * - Scripts: our own files and inline scripts carrying the nonce. Never `'unsafe-inline'`; `'unsafe-eval'`
  *   only in development. No `'strict-dynamic'`, so a script can never load from a host this list does not
  *   name: the hosts of an ad provider are added only while the admins have it switched on (`adSources`),
- *   and the bot-check widget's only on the pages with a protected form (`pageSources`).
+ *   Google Analytics' only while a measurement id is set (`analyticsSources`), and the bot-check widget's
+ *   only on the pages with a protected form (`pageSources`).
  * - Styles: `<style>` and `<link>` need our origin or the nonce. `style` *attributes* are allowed because
  *   React renders component props such as a category hue as `style="…"`, and an attribute cannot carry a
  *   nonce; a style attribute cannot run code.
@@ -79,8 +85,15 @@ export type ContentSecurityPolicyOptions = {
 export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions): string {
   const nonce = `'nonce-${options.nonce}'`;
   const ads = options.adSources ?? NO_AD_SOURCES;
+  const analytics = options.analyticsSources ?? NO_AD_SOURCES;
   const page = options.pageSources ?? NO_PAGE_SOURCES;
-  const scriptSources = ["'self'", nonce, ...ads.scriptSources, ...page.scriptSources];
+  const scriptSources = [
+    "'self'",
+    nonce,
+    ...ads.scriptSources,
+    ...analytics.scriptSources,
+    ...page.scriptSources,
+  ];
   // A nonce in the list makes browsers ignore 'unsafe-inline', so development drops it for styles.
   let styleSources = ["'self'", nonce];
   if (options.development) {
@@ -95,9 +108,22 @@ export function buildContentSecurityPolicy(options: ContentSecurityPolicyOptions
     ['script-src', ...scriptSources],
     ['style-src', ...styleSources],
     ['style-src-attr', "'unsafe-inline'"],
-    ['img-src', "'self'", 'data:', ...options.imageSources, ...ads.imageSources],
+    [
+      'img-src',
+      "'self'",
+      'data:',
+      ...options.imageSources,
+      ...ads.imageSources,
+      ...analytics.imageSources,
+    ],
     ['font-src', "'self'"],
-    ['connect-src', "'self'", ...ads.connectSources, ...page.connectSources],
+    [
+      'connect-src',
+      "'self'",
+      ...ads.connectSources,
+      ...analytics.connectSources,
+      ...page.connectSources,
+    ],
     ['frame-src', ...frameSources],
     ['frame-ancestors', "'none'"],
     ['base-uri', "'self'"],

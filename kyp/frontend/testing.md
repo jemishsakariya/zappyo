@@ -94,7 +94,16 @@ or description, breadcrumbs that differ from their `BreadcrumbList`, and indexab
 (seo.md section 13). The ad tests (`tests/site-wide/ads.spec.ts`, Phase 5) run there as well: they turn
 ads, test mode and AdSense on, and the emergency switch off again. Google's script is answered by the test
 with `page.route`; a request to any other Google ad host is stopped and fails the test, so no test reaches
-Google.
+Google. The analytics settings tests (`tests/site-wide/analytics-settings.spec.ts`, Phase 7) turn
+collecting off, set a Google Analytics id with the STUB consent banner (the Google tag is answered by
+`page.route`) and switch the features off, then put the `analytics` and `features` groups back.
+
+**Analytics in browser tests (Phase 7).** The website servers the Playwright configs start set
+`ANALYTICS_COUNT_AUTOMATED_BROWSERS=true`, so the automated browser sends events like a visitor's.
+`support/analytics-state.ts` answers `POST /api/v1/analytics/events` itself with `202` and keeps each
+batch, checked with the shared schema, so tests read what the page sent and nothing is stored. Playwright
+cannot catch a beacon sent while a page really unloads; tests that check what leaving sends fire the page's
+own `pagehide` instead.
 
 The website server the config starts begins with an empty data cache (`.next/cache/fetch-cache` is
 removed before the build). Next.js keeps tag revalidations in the server's memory only, so a new server
@@ -150,7 +159,7 @@ ad tests' last AdSense configuration made a later run's game pages ask Google fo
 | 27 | Emergency global off removes every ad, and a mid-game `requestAd` answers `unavailable` (`ads.spec.ts`, P5-FE-14; from the admin panel: `tests/e2e/scenarios/19-…`) | 5 |
 | 28 | `/submit-game`: validation errors, a successful submission with a resumable upload, the verify page | 6 |
 | 29 | Contact form and game report dialog submit successfully; rate limit message is shown | 6 |
-| 30 | Analytics: play click, load success and load failure events are sent with the right names | 7 |
+| 30 | Analytics: page views on first load, client navigation and back; `category_view`; the player funnel (play click, launch attempt, load success with its signal, `game_started`, `game_over`, session end on leaving); search and favorite events; nothing from a preview (`tests/analytics.spec.ts`); collecting off sends nothing, Google Analytics only with an id and consent, switched-off features have no control (`tests/site-wide/analytics-settings.spec.ts`). A failed load's event is unit-tested (`player-analytics.test.ts`) | 7 |
 
 Flows 4–9 are also the frontend half of the spec's required end-to-end scenarios.
 

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider } from '@zappyo/ui';
 
-import { ApiRateLimitedError, ApiServerError } from '@/services/api-errors';
+import { ApiForbiddenError, ApiRateLimitedError, ApiServerError } from '@/services/api-errors';
 import { getRating, removeVote, vote } from '@/services/ratings.service';
 
 import { RatingButtons } from './rating-buttons';
@@ -155,5 +155,28 @@ describe('RatingButtons', () => {
       expect(like.hasAttribute('disabled')).toBe(false);
     });
     expect(like.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('goes away when an admin switched votes off, before or after the page was drawn', async () => {
+    const switchedOff = (): ApiForbiddenError =>
+      new ApiForbiddenError({ ...errorFields(403), code: 'FEATURE_DISABLED' });
+    getRatingMock.mockRejectedValue(switchedOff());
+    const { unmount } = render(
+      <ToastProvider>
+        <RatingButtons slug="block-drop" />
+      </ToastProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Like' })).toBeNull();
+    });
+    unmount();
+
+    const user = userEvent.setup();
+    const { like } = await renderButtons({ myVote: null, summary: null });
+    voteMock.mockRejectedValue(switchedOff());
+    await user.click(like);
+    await screen.findByText('Voting is switched off right now.');
+    expect(screen.queryByRole('button', { name: 'Like' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dislike' })).toBeNull();
   });
 });

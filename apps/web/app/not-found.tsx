@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import type { PublicGameSummary } from '@zappyo/validation';
 import { Button, EmptyState } from '@zappyo/ui';
 
+import { AnalyticsPageMarker } from '@/features/analytics';
 import { GameGrid, SectionHeader } from '@/features/catalog';
 import { SearchBox } from '@/features/navigation';
 import { unindexedPageMetadata } from '@/features/seo';
@@ -33,6 +34,8 @@ export default async function NotFound(): Promise<JSX.Element> {
   const popularGames = await readPopularGames();
   return (
     <div className="flex flex-col gap-6">
+      {/* Counted as a 404, whatever the address looked like (P7-FE-02). */}
+      <AnalyticsPageMarker pageType="NOT_FOUND" />
       <EmptyState
         titleLevel={1}
         title="We couldn't find that page"

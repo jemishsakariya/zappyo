@@ -174,6 +174,11 @@ export const PublicScreenshotSchema = z.object({
 
 /** `GET /v1/games/{slug}`: one published game, everything its page shows. */
 export const PublicGameSchema = z.object({
+  /**
+   * The game's id, which the website's analytics events name (`gameId`, decision 0030 section 2). An answer
+   * cached before this field existed reads as `null`: the page then sends no game events.
+   */
+  id: IdSchema.nullable().default(null),
   slug: z.string(),
   title: z.string(),
   shortDescription: z.string(),

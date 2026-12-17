@@ -167,6 +167,7 @@ describe('the public game mapper', () => {
   it('gives a hosted game with its images, category and everything the player needs', () => {
     const game = toPublicGame(row(), publicUrls, NOW, 10);
     expect(game).toEqual({
+      id: row().id,
       slug: 'car-racing',
       title: 'Car Racing',
       shortDescription: 'Race cars.',
@@ -231,8 +232,11 @@ describe('the public game mapper', () => {
   });
 
   it('never gives an internal field', () => {
+    // The game's own id is public since Phase 7 (the analytics events name it, decision 0030); no other.
+    const { id: ownId, ...page } = toPublicGame(row(), publicUrls, NOW, 10) ?? {};
+    expect(ownId).toBe(row().id);
     const keys = new Set([
-      ...keysOf(toPublicGame(row(), publicUrls, NOW, 10)),
+      ...keysOf(page),
       ...keysOf(toPublicGameSummary(summaryRow(), publicUrls, NOW, 10)),
     ]);
     expect(INTERNAL_FIELDS.filter((field) => keys.has(field))).toEqual([]);

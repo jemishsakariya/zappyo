@@ -1,14 +1,23 @@
 import { act, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { trackEvent } from '@/features/analytics';
+import type * as Analytics from '@/features/analytics';
 
 import { FAVORITES_LIMIT, FAVORITES_STORAGE_KEY } from '../lib/favorites-storage';
 import { FavoriteButton } from './favorite-button';
 import { FavoriteMarker } from './favorite-marker';
 import { FavoritesCount } from './favorites-count';
 
+vi.mock('@/features/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof Analytics>()),
+  trackEvent: vi.fn(),
+}));
+
 afterEach(() => {
   window.localStorage.clear();
+  vi.mocked(trackEvent).mockClear();
 });
 
 function stored(): unknown {
@@ -16,6 +25,23 @@ function stored(): unknown {
 }
 
 describe('FavoriteButton', () => {
+  it('counts each add and remove with the game id, and nothing without one (P7-FE-04)', async () => {
+    const user = userEvent.setup();
+    const gameId = '0190f0f0-0000-7000-8000-0000000000aa';
+    const { rerender } = render(<FavoriteButton slug="block-drop" gameId={gameId} />);
+
+    await user.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    await user.click(screen.getByRole('button', { name: 'Remove from favorites' }));
+    expect(vi.mocked(trackEvent).mock.calls).toEqual([
+      ['favorite_added', { gameId }],
+      ['favorite_removed', { gameId }],
+    ]);
+
+    rerender(<FavoriteButton slug="block-drop" />);
+    await user.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    expect(trackEvent).toHaveBeenCalledTimes(2);
+  });
+
   it('changes aria-pressed and its label, and updates the count and the card mark at once', async () => {
     const user = userEvent.setup();
     render(

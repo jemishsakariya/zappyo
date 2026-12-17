@@ -189,6 +189,8 @@ export function toPublicGame(
   });
   const controls = GameControlsSchema.safeParse(row.controls);
   return {
+    // Public since Phase 7: the website's analytics events name the game by id (decision 0030).
+    id: row.id,
     slug: row.slug,
     title: row.title,
     shortDescription: row.shortDescription,

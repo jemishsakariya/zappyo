@@ -40,7 +40,7 @@ export class ApiError extends Error {
 export class ApiValidationError extends ApiError {}
 /** 401: not logged in, or the session expired. */
 export class ApiUnauthenticatedError extends ApiError {}
-/** 403: not allowed, or the CSRF check failed. */
+/** 403: not allowed, the CSRF check failed, or an admin switched the feature off (`FEATURE_DISABLED`). */
 export class ApiForbiddenError extends ApiError {}
 /** 404: does not exist, or is not visible. */
 export class ApiNotFoundError extends ApiError {}
@@ -52,6 +52,14 @@ export class ApiRateLimitedError extends ApiError {}
 export class ApiUnavailableError extends ApiError {}
 /** Any other 5xx: our bug. */
 export class ApiServerError extends ApiError {}
+
+/**
+ * Whether the API refused because an admin switched the feature off (decision 0030 section 7): votes,
+ * favorites or game reports. The page may have been drawn before the switch, so its controls still show.
+ */
+export function isFeatureDisabled(error: unknown): boolean {
+  return error instanceof ApiForbiddenError && error.code === 'FEATURE_DISABLED';
+}
 
 /** The API answered with data that does not match the shared schema: a contract bug we want to see. */
 export class ApiContractError extends Error {

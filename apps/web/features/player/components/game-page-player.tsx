@@ -3,6 +3,7 @@
 import type { JSX } from 'react';
 
 import { useKnownSession } from '@/features/account';
+import { analyticsGameOf, usePlayerAnalytics } from '@/features/analytics';
 import { useReportGame } from '@/features/game-report';
 import { recordPlay } from '@/features/recently-played';
 import { loadProgress, saveProgress } from '@/services/player-library.service';
@@ -11,10 +12,12 @@ import { PlayerFrame, type PlayerFrameProps } from './player-frame';
 
 export type GamePagePlayerProps = Omit<
   PlayerFrameProps,
-  'onReady' | 'onProgressSave' | 'onProgressLoad' | 'onReport'
+  'onReady' | 'onProgressSave' | 'onProgressLoad' | 'onReport' | 'events'
 > & {
   /** The game's public slug: the name the recently played list and saved progress use. */
   slug: string;
+  /** The game's id, which its analytics events name; `null` (an older cached answer) sends none. */
+  gameId: string | null;
 };
 
 /**
@@ -27,8 +30,14 @@ export type GamePagePlayerProps = Omit<
  * The frame is imported directly, not with `next/dynamic`: a dynamic boundary makes the server stream a
  * placeholder first and the player later, and swapping one for the other moved the page (FE-0020 update).
  * Only the game page imports this file, so the player's code is still loaded on that page alone.
+ *
+ * Its events are the game's analytics (P7-FE-03): this is the only player that sends them; the admin and
+ * submission previews, which use the same player, send nothing.
  */
-export function GamePagePlayer({ slug, ...frame }: GamePagePlayerProps): JSX.Element {
+export function GamePagePlayer({ slug, gameId, ...frame }: GamePagePlayerProps): JSX.Element {
+  const { onReady: onReadyForAnalytics, ...analyticsEvents } = usePlayerAnalytics(
+    gameId === null ? null : analyticsGameOf(frame.game, gameId),
+  );
   const session = useKnownSession();
   const report = useReportGame();
   const canSave = session.status === 'player' && session.player.isEmailVerified;
@@ -46,8 +55,10 @@ export function GamePagePlayer({ slug, ...frame }: GamePagePlayerProps): JSX.Ele
       {...frame}
       {...progress}
       {...(report === null ? {} : { onReport: report.openReport })}
-      onReady={() => {
+      events={analyticsEvents}
+      onReady={(event) => {
         recordPlay(slug);
+        onReadyForAnalytics?.(event);
       }}
     />
   );

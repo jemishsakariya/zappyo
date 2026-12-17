@@ -7,7 +7,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { Button, IconButton, useToast } from '@zappyo/ui';
 
 import { formatCompactCount, formatCount } from '@/features/catalog';
-import { ApiRateLimitedError } from '@/services/api-errors';
+import { ApiRateLimitedError, isFeatureDisabled } from '@/services/api-errors';
 import { getRating, removeVote, vote } from '@/services/ratings.service';
 
 import { nextVote, withVote } from '../lib/rating-votes';
@@ -24,6 +24,9 @@ const NO_RATING: GameRating = { myVote: null, summary: null };
  * on the page needs fixing.
  */
 function messageFor(error: unknown): string {
+  if (isFeatureDisabled(error)) {
+    return 'Voting is switched off right now.';
+  }
   return error instanceof ApiRateLimitedError
     ? 'You are voting too fast. Wait a minute and try again.'
     : 'Your vote was not saved. Try again.';
@@ -33,20 +36,27 @@ function messageFor(error: unknown): string {
  * Like (with its count) and Dislike in the player's action bar (P3-FE-13, decision BE-0022). The
  * visitor's own vote is read in the browser when the page opens; a click shows the new vote at once and
  * puts the old one back if the API refuses it. The count shows only once the API gives a summary (enough
- * votes). Voting needs no account: the API remembers a visitor by its own cookie.
+ * votes). Voting needs no account: the API remembers a visitor by its own cookie. When an admin switched
+ * votes off after the page was drawn, the API answers `403 FEATURE_DISABLED` and the buttons go away.
  */
-export function RatingButtons({ slug }: RatingButtonsProps): JSX.Element {
+export function RatingButtons({ slug }: RatingButtonsProps): JSX.Element | null {
   const [rating, setRating] = useState<GameRating | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSwitchedOff, setIsSwitchedOff] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
     const controller = new AbortController();
-    getRating(slug, controller.signal).then(setRating, () => {
-      // Without the visitor's own vote the buttons still work; the first vote's answer fills it in.
-      if (!controller.signal.aborted) {
-        setRating(NO_RATING);
+    getRating(slug, controller.signal).then(setRating, (error: unknown) => {
+      if (controller.signal.aborted) {
+        return;
       }
+      if (isFeatureDisabled(error)) {
+        setIsSwitchedOff(true);
+        return;
+      }
+      // Without the visitor's own vote the buttons still work; the first vote's answer fills it in.
+      setRating(NO_RATING);
     });
     return () => {
       controller.abort();
@@ -70,9 +80,14 @@ export function RatingButtons({ slug }: RatingButtonsProps): JSX.Element {
         setRating(before);
         showToast(messageFor(error));
         setIsSaving(false);
+        setIsSwitchedOff(isFeatureDisabled(error));
       },
     );
   };
+
+  if (isSwitchedOff) {
+    return null;
+  }
 
   const isDisabled = rating === null || isSaving;
   const likes = rating?.summary?.likes ?? null;

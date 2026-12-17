@@ -125,8 +125,9 @@ export default defineConfig({
       // a new server would otherwise serve what an earlier run left there (another test's ad settings).
       command: `rm -rf .next/cache/fetch-cache && node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${PORT}`,
       url: `http://localhost:${PORT}/internal/health`,
-      // The component gallery shows only when this is on (never in production).
-      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN },
+      // The component gallery shows only when this is on (never in production). Analytics events are sent
+      // from this automated browser too, so the tests can check them (decision 0030 section 6).
+      env: { WEB_ENABLE_GALLERY: 'true', WEB_ORIGIN, ANALYTICS_COUNT_AUTOMATED_BROWSERS: 'true' },
       reuseExistingServer: !isCi,
       timeout: 240_000,
     },

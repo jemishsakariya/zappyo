@@ -121,8 +121,9 @@ const adsConfig = await loadAdsConfig(); // apps/web/lib/ads-config.ts: once per
 - `AdServicesProvider` (in the root layout, with the configuration's `providers` and `testMode`, and the
   media host's origin for `internal_promo`) makes one
   registry per page with the `test`, `internal_promo` and `adsense_display` adapters; `load` runs once per
-  provider and is tried again after a `no_consent`. Outcomes go to `reportAdOutcome`, which sends nothing
-  until the Phase 7 analytics client. `h5_games_ads` is not in the page's registry: it runs inside the game
+  provider and is tried again after a `no_consent`. Outcomes go to `reportAdOutcome`, which sends a display
+  slot's outcome as `ad_slot_rendered` (`placementKey`, `filled`; P7-FE-04) and nothing for ad breaks or in
+  test mode. `h5_games_ads` is not in the page's registry: it runs inside the game
   document (section 5).
 - Where they are: home (`home_leaderboard` and any custom placement, through the homepage's `AD_SLOT`
   sections, `pageType="home"`); category, tag, collection, search and the fixed lists (`category_infeed`
@@ -380,8 +381,17 @@ On the page (`features/consent/components/`):
   settings group holds whether consent is required, the tool (`NONE` until the owner chooses one) and its
   public id, and what happens without consent (`NON_PERSONALISED` or `NO_PROVIDER_ADS`).
 - First-party platform analytics that use no cookies and no personal identifiers are described in
-  [../backend/analytics.md](../backend/analytics.md); optional Google Analytics loads only with
-  `analyticsAllowed`.
+  [../backend/analytics.md](../backend/analytics.md); they need no consent (decision 0030 section 3): the
+  browser keeps only a random per-tab id in memory, none under Do Not Track or Global Privacy Control.
+- **Optional Google Analytics, as built (P7-FE-06, [FE-0031](./decisions/FE-0031-analytics-client-page-markers-and-public-ids.md)):**
+  `GoogleAnalytics` (in `AnalyticsRoot`, root layout) adds the Google tag
+  (`https://www.googletagmanager.com/gtag/js?id=…`) only when the public `googleAnalyticsMeasurementId` is a
+  real id **and** the visitor's settled consent has `analyticsAllowed`; before that the page asks Google for
+  nothing. It uses the page's `gtag` (Consent Mode defaults already queued), configures the id with
+  `send_page_view: false` and sends a `page_view` itself on every navigation, with the address without its
+  query string. A refusal later in the visit stops new page views; the tag already loaded follows Consent
+  Mode's `analytics_storage: denied`. The Google hosts are in the CSP only while an id is set
+  ([security.md](./security.md) section 3).
 
 ## 7. Switches
 

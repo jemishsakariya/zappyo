@@ -57,6 +57,17 @@ describe('HeroSideTile', () => {
 });
 
 describe('GameCard', () => {
+  it.each([
+    ['HOT', 'Hot'],
+    ['TOP', 'Top'],
+    ['NEW', 'New'],
+  ] as const)('shows the %s badge the API gave, and only that one (P7-FE-07)', (badge, label) => {
+    render(<GameCard game={gameSummary({ badge })} />);
+    expect(screen.getAllByText(/^(New|Hot|Top)$/).map((element) => element.textContent)).toEqual([
+      label,
+    ]);
+  });
+
   it('is one link with the title, and shows no rating when the API gives none', () => {
     render(<GameCard game={gameSummary()} />);
     expect(screen.getByRole('link').getAttribute('href')).toBe('/games/block-drop');
