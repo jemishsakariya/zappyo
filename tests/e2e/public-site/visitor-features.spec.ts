@@ -131,6 +131,11 @@ test('each page type has no accessibility problems axe can find', async ({ page,
     await expectOnWebsite(site, path, async () => {
       await expect(site.getByRole('heading', { level: 1 })).toBeAttached();
     });
+    // Colours are measured once they have settled: a colour transition still running (WebKit draws the
+    // 404 page in the browser and can still be fading in its background) gives axe a colour in between.
+    await site.waitForFunction(() =>
+      document.getAnimations().every((animation) => !(animation instanceof CSSTransition)),
+    );
     const results = await new AxeBuilder({ page: site }).analyze();
     // Each problem names its elements, so a failure in CI says what to fix.
     expect(

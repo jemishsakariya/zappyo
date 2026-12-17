@@ -165,7 +165,9 @@ in Recently played and Favorites after a reload; scenario 12 (`12-an-unpublished
 hides one and sees its page answer `404`, the lists and the homepage drop it and its game host stop
 serving it. `public-site/visitor-features.spec.ts` checks the sidebar (its rail, or the phone's drawer), the
 theme switch, the phone's rotate hint and an axe check of each page type (home, category, game, search,
-favourites, recently played, not found). `publishRealBuild` returns the slug of the category it made.
+favourites, recently played, not found), once no colour transition is running (WebKit drew the 404 page
+with its background still fading, which axe measured as a contrast failure in between; 2026-12-17); each
+problem names its elements. `publishRealBuild` returns the slug of the category it made.
 Since P4-PL-03, `public-site/seo-checks.spec.ts` crawls the site with JavaScript off (the website crawl of
 P4-FE-12, reached as `@web-tests/site-crawl`), with the e2e website started with indexing on
 (`WEB_ALLOW_INDEXING=true`, as in production). It checks each page type's title, description, `h1`,
