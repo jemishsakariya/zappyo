@@ -90,12 +90,14 @@ describe('assets host', () => {
 });
 
 describe('upload host', () => {
-  it('sends HSTS, nosniff and a policy that lets nothing run or frame it', async () => {
+  it('sends HSTS, nosniff, no-store and a policy that lets nothing run or frame it', async () => {
     const { headers } = await send(target, hosts.uploads, '/');
 
     expectHsts(headers);
     expect(headers['x-content-type-options']).toBe('nosniff');
-    expect(policyOf(headers)).toBe("default-src 'none'; frame-ancestors 'none'");
+    expect(headers['cache-control']).toBe('private, no-store');
+    // `sandbox`: a signed download shown in place of being saved can run nothing (decision 0036).
+    expect(policyOf(headers)).toBe("default-src 'none'; frame-ancestors 'none'; sandbox");
   });
 });
 
