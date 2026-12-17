@@ -8,8 +8,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
-  API_TEST_URL,
-  ADMIN_TEST_ORIGIN,
   createTestAdmin,
   resetSignInLimits,
   signInThroughApi,
@@ -86,10 +84,10 @@ test('an admin without the permission cannot open a guarded screen, and the API 
   await expect(
     page.getByRole('heading', { level: 1, name: 'You do not have access to this page' }),
   ).toBeVisible();
-  // The screen is not the only guard: the same session asking the API directly is refused.
-  const response = await page.request.get(`${API_TEST_URL}/v1/admin/admin-users`, {
-    headers: { origin: ADMIN_TEST_ORIGIN },
-  });
+  // The screen is not the only guard: the same session asking the API is refused. The request goes through
+  // the admin origin's `/api` path, as the panel's own calls do, so the session cookie (host-only, and
+  // `Secure` on the release stack) goes with it.
+  const response = await page.request.get('/api/v1/admin/admin-users');
   expect(response.status()).toBe(403);
   expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
 });
