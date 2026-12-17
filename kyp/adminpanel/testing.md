@@ -75,7 +75,7 @@ They prove whole journeys with real services.
   `apps/admin/tests/*.spec.ts`, the same way the website keeps its own in `apps/web/tests/`. They run with
   `pnpm --filter @zappyo/admin test:e2e` against a production build of the admin panel on port 3101 and the
   real API (`apps/admin/playwright.config.ts`). Pull requests run Desktop Chromium; Firefox and WebKit run
-  on the main branch (CI job "Browser tests (admin, Firefox and WebKit)").
+  on the main branch, one CI job each ("Browser tests (admin, Firefox)" and "Browser tests (admin, WebKit)").
 - **Test admins** come from `apps/admin/tests/support/admin-accounts.ts`: `createTestAdmin({ roles,
   twoFactor })` writes the admin row and an invite to PostgreSQL the way the seed does, then sets the
   password through the real API. Like a real new admin, it has two-factor off; with `twoFactor: true` it

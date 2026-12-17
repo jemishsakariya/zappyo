@@ -188,26 +188,32 @@ jobs:
           retention-days: 14
 
   # The admin panel's own tests on the other desktop browsers: on main only, so pull requests stay quick
-  # (kyp/adminpanel/testing.md section 5).
+  # (kyp/adminpanel/testing.md section 5). One job per browser: both in one job no longer fit in 30 minutes.
   e2e-admin-other-browsers:
-    name: Browser tests (admin, Firefox and WebKit)
+    name: Browser tests (admin, ${{ matrix.browser.name }})
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser:
+          - { name: Firefox, install: firefox, project: Desktop Firefox }
+          - { name: WebKit, install: webkit, project: Desktop WebKit }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/services
-      - name: Install the browsers for Playwright
-        run: pnpm --filter @zappyo/admin exec playwright install --with-deps firefox webkit
-      - run: pnpm turbo run test:e2e --filter @zappyo/admin -- --project="Desktop Firefox" --project="Desktop WebKit"
+      - name: Install the browser for Playwright
+        run: pnpm --filter @zappyo/admin exec playwright install --with-deps ${{ matrix.browser.install }}
+      - run: pnpm turbo run test:e2e --filter @zappyo/admin -- --project="${{ matrix.browser.project }}"
         env:
           CI: 'true'
       - name: Keep the Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-admin-other-browsers
+          name: playwright-report-admin-${{ matrix.browser.install }}
           path: apps/admin/playwright-report
           retention-days: 7
 
