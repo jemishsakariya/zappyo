@@ -277,7 +277,10 @@ instead of a proxy container of their own) and `E2E_WORKER_CONTAINER` (the analy
 exec` in the worker image). The browsers must trust the test authority: Chromium through the user's NSS
 database, Firefox through `PLAYWRIGHT_FIREFOX_POLICIES_JSON`, WebKit and Node through the system store and
 `NODE_EXTRA_CA_CERTS`; Node also needs the site's names in `/etc/hosts` (the browsers find `*.localhost`
-themselves). The nightly job does both; on a computer, follow what `pnpm release-stack up` prints.
+themselves). The tests import the website's and the admin panel's test helpers, which read their packages
+from `dist/`; with no server to start, nothing builds those, so they are built first (`pnpm turbo run build
+--filter=@zappyo/e2e^... --filter=@zappyo/web^... --filter=@zappyo/admin^...`). The nightly job does all
+three; on a computer, follow what `pnpm release-stack up` prints.
 `E2E_GLOBAL_TIMEOUT_MINUTES` raises the CI time limit for the longer run.
 The **read-only smoke set** (`tests/e2e/smoke/`, `tests/e2e/smoke.config.ts`, `pnpm test:smoke` with
 `SMOKE_BASE_URL`) checks a running site without changing anything: the API answers and its internal and

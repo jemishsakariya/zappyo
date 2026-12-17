@@ -128,6 +128,10 @@ async function up(skipBuild: boolean): Promise<void> {
     `The tests' variables are in ${TEST_ENV_FILE}${githubEnvFile === null ? '' : ' and $GITHUB_ENV'}.`,
   );
   say(`Before the tests, trust ${caFile} and add to /etc/hosts:\n  ${hostsFileLine()}`);
+  // No server Playwright would start builds them here, and the tests read them from dist/.
+  say(
+    'Then build the packages the tests import:\n  pnpm turbo run build --filter=@zappyo/e2e^... --filter=@zappyo/web^... --filter=@zappyo/admin^...',
+  );
 }
 
 function down(): void {

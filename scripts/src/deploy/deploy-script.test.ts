@@ -161,7 +161,8 @@ function steps(run: Run): string[] {
     .filter(Boolean);
 }
 
-describe('deploy.sh', () => {
+// Each test runs the real script several times; a busy CI runner can take longer than the 5 s default.
+describe('deploy.sh', { timeout: 30_000 }, () => {
   it('deploys a first release: pull, migrate, start, check readiness, and records it', () => {
     const run = deployScript('a', ['deploy', 'staging', 'aaa111']);
 
@@ -204,7 +205,7 @@ describe('deploy.sh', () => {
     );
   });
 
-  it('rolls back when a service starts but is not ready', { timeout: 30_000 }, () => {
+  it('rolls back when a service starts but is not ready', () => {
     deployScript('a', ['deploy', 'staging', 'aaa111']);
 
     const run = deployScript(

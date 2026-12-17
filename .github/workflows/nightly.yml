@@ -126,8 +126,10 @@ jobs:
               sleep $((attempt * 20))
             done
           done
+      # The scenarios import the website's and the admin panel's test helpers, which read their packages from
+      # dist/. On pull requests the servers Playwright starts build those; the release stack starts none.
       - name: Build the packages the tests import
-        run: pnpm turbo run build --filter=@zappyo/e2e^...
+        run: pnpm turbo run build --filter=@zappyo/e2e^... --filter=@zappyo/web^... --filter=@zappyo/admin^...
       - name: Build the release images and start the release stack
         run: pnpm release-stack up
       - name: Install the browsers for Playwright

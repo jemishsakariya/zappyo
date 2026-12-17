@@ -7,9 +7,9 @@
 import { type Page } from '@playwright/test';
 
 import { fakeBotCheck } from './support/bot-check-fake';
+import { createCatalog, removeCatalog } from './support/catalog-state';
 import { expect, test } from './support/csp-test';
 import { storageUploadOrigin } from './support/database';
-import { firstWorkingLinkPath } from './support/live-links';
 
 const CSP_HEADER = 'content-security-policy';
 /**
@@ -231,26 +231,32 @@ test('every page allows the bot check and the uploads, which a link keeps from t
 test('a protected form reached by a link loads its bot check under the first page’s policy (FE-0034)', async ({
   page,
 }) => {
-  const reachedCloudflare = await fakeBotCheck(page, 'pass');
-  await page.goto('/');
-  // A game page reached from the homepage by a link: the same document, so the homepage's policy.
-  const gamePath = await firstWorkingLinkPath(page, /^\/games\/[a-z0-9-]+$/u);
-  expect(gamePath, 'the homepage links to a game').not.toBeNull();
-  await page
-    .locator(`main a[href="${gamePath ?? ''}"]`)
-    .first()
-    .click();
-  await expect(page).toHaveURL(gamePath ?? '');
-  await page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { level: 1 }) })
-    .getByRole('button', { name: 'Report a problem' })
-    .click();
-  // The widget's script loaded: under an enforced policy without its host, the automatic check would fail.
-  await expect(
-    page.getByRole('dialog', { name: 'Report a problem' }).getByText('Security check (test)'),
-  ).toBeVisible();
-  expect(reachedCloudflare).toEqual([]);
+  // A game of its own: the test must not depend on games other specs happen to have published.
+  const catalog = await createCatalog({
+    categories: [{ name: 'Policy Check', hue: 200 }],
+    games: [{ title: 'Policy Check Game', categories: [0] }],
+  });
+  try {
+    const category = catalog.categories[0]?.slug ?? '';
+    const game = catalog.games[0]?.slug ?? '';
+    const reachedCloudflare = await fakeBotCheck(page, 'pass');
+    // The game's category page lists only this game; following its link keeps the category page's policy.
+    await page.goto(`/category/${category}`);
+    await page.locator(`main a[href="/games/${game}"]`).first().click();
+    await expect(page).toHaveURL(`/games/${game}`);
+    await page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { level: 1 }) })
+      .getByRole('button', { name: 'Report a problem' })
+      .click();
+    // The widget's script loaded: under an enforced policy without its host, the automatic check would fail.
+    await expect(
+      page.getByRole('dialog', { name: 'Report a problem' }).getByText('Security check (test)'),
+    ).toBeVisible();
+    expect(reachedCloudflare).toEqual([]);
+  } finally {
+    await removeCatalog(catalog);
+  }
 });
 
 test('another site cannot frame ours', async ({ page, baseURL, browserName }) => {
