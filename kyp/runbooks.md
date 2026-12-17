@@ -12,11 +12,34 @@ P8-PL-12 and P8-BE-13; each runbook is followed once on staging by someone who d
 | [Restore a backup](#restore-a-backup) (and set the backups up) | Written (P8-PL-07, 2026-12-17); the whole restore tested on one machine with `pnpm backup:check` (last test 2026-12-17), not yet on a throwaway server |
 | [Rotate a secret](#rotate-a-secret) | Written (P8-BE-04, 2026-12-17); `ENCRYPTION_KEY` drilled locally, not yet followed on staging |
 | [A dependency is down](#a-dependency-is-down) (PostgreSQL, Redis, storage, ClamAV) | Written (P8-BE-10, 2026-12-17); each outage drilled locally by integration tests, not yet on staging |
-| A build is stuck or failed; the queue is backing up | Not written yet (P8-BE-13) |
-| Storage is full; Redis was lost; a migration failed | Not written yet (P8-BE-13) |
-| Disable a game in an emergency; a malicious game was published | Not written yet (P8-BE-13) |
-| Switch off all ads | Not written yet (P8-BE-13) |
-| An admin lost their two-factor device; a suspected admin account theft | Not written yet (P8-BE-13) |
+| [A build is stuck or failed](#a-build-is-stuck-or-failed) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
+| [The queue is backing up](#the-queue-is-backing-up) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
+| [Storage is full](#storage-is-full) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
+| [Redis was lost](#redis-was-lost) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
+| [A migration failed](#a-migration-failed) | Written (P8-BE-13, 2026-12-17); the failure and its repair tried with Prisma on a scratch database, not yet on staging |
+| [Disable a game in an emergency](#disable-a-game-in-an-emergency) | Written (P8-BE-13, P8-PL-12, 2026-12-17); not yet followed on staging |
+| [A malicious game was published](#a-malicious-game-was-published) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
+| [Switch off all ads](#switch-off-all-ads) | Written (P8-BE-13, P8-PL-12, 2026-12-17); not yet followed on staging |
+| [An admin lost their two-factor device](#an-admin-lost-their-two-factor-device) | Written (P8-BE-13, 2026-12-17); not yet followed on staging |
+| [A suspected admin account theft](#a-suspected-admin-account-theft) | Written (P8-BE-13, P8-PL-12, 2026-12-17); not yet followed on staging |
+
+**How to read the runbooks from "A dependency is down" on.** Commands run on the server as the deploy user
+(`ssh zappyo@<server>`), from the current release folder (the `cd` line of "Roll back a release" finds it).
+`deploy.sh` is `infrastructure/production/deploy.sh`; for staging write `staging` where it says
+`production`. Admin screens are paths on the admin host (`/system/jobs` is
+`https://admin.zappyo.games/system/jobs`); the API route behind each action is named too, with the
+permission it needs, for scripts and for checking. `run-job <name>` runs one repeatable worker job once, now,
+beside its schedule, which is always safe ([BE-0034](./backend/decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)):
+
+```bash
+deploy.sh compose production run --rm --no-deps worker node dist/run-job.js <name>   # on the server
+pnpm --filter @zappyo/worker run-job <name>                                           # in a checkout
+```
+
+It exits `0` when the job finished, `1` when it failed (the reason is logged), `2` for an unknown name. Three
+unit tests keep these runbooks honest: every API route they name is registered
+(`apps/api/src/runbooks.test.ts`), every `run-job` name is a repeatable job (`apps/worker/src/runbooks.test.ts`),
+and every admin screen exists (`scripts/src/runbooks/runbooks.test.ts`).
 
 ## Set up a server
 
@@ -94,8 +117,9 @@ command ("Restore a backup", "Set the backups up").
 | `2` | The release failed **and** starting the previous one failed too: the site may be down | Follow "Roll back a release" by hand at once |
 
 A `1` from the migrate step means the migration failed: the old release still runs, against a database the
-migration may have partly changed. Read the migrate log (`deploy.sh compose <env> logs migrate`) before
-deploying again; the runbook "a migration failed" (P8-BE-13) covers what to do.
+migration may have partly changed. The migrate step runs as a one-off container that is removed afterwards,
+so its output is in the deploy's own log, not in `docker compose logs`. Follow
+["A migration failed"](#a-migration-failed) before deploying again.
 
 By hand on the server, as the deploy user (`ssh zappyo@<server>`):
 
@@ -340,6 +364,326 @@ a secret").
 | Down | What users and admins see meanwhile | After it is back |
 |---|---|---|
 | PostgreSQL | Pages the website has not cached and the admin panel fail with `503` ("try again"); the website keeps serving the pages it has cached, and games already open keep playing | Nothing to do. Jobs that failed meanwhile are retried by BullMQ |
-| Redis | The site works, slower (reads come from PostgreSQL); signed-in admins keep working; **signing in, registering, password resets, contact, game reports and new submissions answer `503`** (their limits fail closed); analytics events are dropped and counted; no job can be queued (builds, emails, cache refreshes) | Builds saved meanwhile are queued again by `requeue-stuck-builds` within 5 minutes; the website catches up at its time limit. If Redis lost its data, queued jobs are gone too (runbook "Redis was lost" to come, P8-BE-13) |
+| Redis | The site works, slower (reads come from PostgreSQL); signed-in admins keep working; **signing in, registering, password resets, contact, game reports and new submissions answer `503`** (their limits fail closed); analytics events are dropped and counted; no job can be queued (builds, emails, cache refreshes) | Builds saved meanwhile are queued again by `requeue-stuck-builds` within 5 minutes; the website catches up at its time limit. If Redis lost its data, queued jobs are gone too: follow ["Redis was lost"](#redis-was-lost) |
 | Garage (storage) | Game files, pictures and uploads fail; starting an upload answers `503 STORAGE_UNAVAILABLE`; the pages still load | Nothing to do; ask admins to start interrupted uploads again |
 | ClamAV | The worker is not ready; builds and submissions wait in scanning and are **never published unscanned**; the scan jobs retry | `requeue-stuck-builds` and `requeue-stuck-submission-scans` pick up what timed out; check the admin panel's builds for any left `FAILED` and retry them |
+
+## A build is stuck or failed
+
+A build goes `QUEUED` → `SCANNING` → `PROCESSING` → `READY`, or ends `FAILED` (something went wrong; it can
+be retried) or `REJECTED` (the upload broke a safety rule; final) ([backend/game-pipeline.md](./backend/game-pipeline.md)).
+The alert `operations.failed-builds` fires at 3 failed builds in an hour.
+
+1. Find it. Failed and rejected builds, newest first, with their reason: `/system/jobs/failed-uploads`
+   (`GET /v1/admin/system/failed-builds`, `games.view`). One build's status, stage, safety checks and full
+   log: `/games/[gameId]/builds/[buildId]` (`GET /v1/admin/games/{gameId}/builds/{buildId}`).
+2. **`REJECTED`:** nothing to fix on our side and nothing to retry; whoever uploaded it fixes the game and
+   uploads a new version. Never work around a rejection. If you think the check is wrong, keep the build and
+   ask a developer to compare it with the hostile fixtures in `tests/fixtures/`.
+3. **`FAILED`:** the error code says why.
+   - `SCAN_UNAVAILABLE`, `STORAGE_UNAVAILABLE`, `PROCESSING_TIMEOUT`, `PROCESSING_ERROR`: our side. Fix the
+     cause first (["A dependency is down"](#a-dependency-is-down) for ClamAV and storage; the worker log for
+     the rest: `deploy.sh compose production logs --since 2h worker | grep <buildId>`).
+   - `ENTRY_POINT_NOT_FOUND`: press **Set the start file** on the build and choose the game's HTML page
+     (`PATCH /v1/admin/games/{gameId}/builds/{buildId}`).
+   - `UNSUPPORTED_BUILD`: the upload is not a web build we can run; ask for the right export.
+   - `CANCELLED`: an admin stopped it.
+
+   Then press **Retry** on the build, or in the row menu of Failed uploads
+   (`POST /v1/admin/games/{gameId}/builds/{buildId}/retry`, `builds.upload`). Retry works while the upload is
+   still kept, until "Unfinished uploads expire after (hours)" in `/system/settings/uploads` (24 by default);
+   after that it answers `409` and the version must be uploaded again.
+4. **Stuck in `QUEUED`** for more than 5 minutes: `requeue-stuck-builds` queues such builds again every
+   5 minutes; run it now with `run-job requeue-stuck-builds`. If it still does not start, the worker or Redis
+   is down (["A dependency is down"](#a-dependency-is-down)).
+5. **Long in `SCANNING` or `PROCESSING`:** one try may take 60 minutes and there are 5 tries; the malware scan
+   alone may take 10 minutes. Find its job in `/system/jobs?queue=game-processing` (the drawer names the
+   build) and read the worker log as in step 3. To give up, press **Stop processing**
+   (`POST /v1/admin/games/{gameId}/builds/{buildId}/cancel`): the worker ends it `FAILED` / `CANCELLED` at its
+   next check, and Retry can start it again. A worker that stopped in the middle is not a problem: the job runs
+   again and carries on from the saved stage.
+6. **In `SCANNING` or `PROCESSING` with no job at all** (Redis lost its data, ["Redis was lost"](#redis-was-lost)):
+   **no tool for this yet** (P8-BE-13 gap). `requeue-stuck-builds` only picks up `QUEUED` builds and Stop
+   processing waits for a worker that never comes, so the build stays as it is and its game cannot be deleted
+   forever. Upload the version again as a new build, and write the build id down for the fix.
+
+## The queue is backing up
+
+The worker's jobs wait in five queues in Redis (`game-processing`, `media-processing`, `email`, `analytics`,
+`maintenance`; [backend/jobs-and-worker.md](./backend/jobs-and-worker.md)). Alerts: `operations.queue-backlog`
+(over 500 waiting in a queue), `operations.queue-stalled` (a job waiting over 15 minutes) and
+`operations.failed-jobs` (5 jobs failed for good in a queue in an hour).
+
+1. See which queue and what state: `/system/jobs` shows each queue's waiting, running, delayed, failed and
+   completed jobs (`GET /v1/admin/system/queues`, `games.view`); filter the jobs below it, for example
+   `/system/jobs?queue=email&state=FAILED` (`GET /v1/admin/system/jobs`). A job's drawer shows its last
+   error, never its data.
+2. Check the worker: `deploy.sh compose production ps worker`, and
+   `deploy.sh compose production exec worker wget -qO- http://127.0.0.1:4002/health/ready`, which names a
+   dependency that is down (then ["A dependency is down"](#a-dependency-is-down)).
+3. **Jobs failing:** read the error in the drawer and in `deploy.sh compose production logs --tail 200 worker`,
+   and fix the cause (the mail server for `email`; the website's secret for `revalidate-web-cache`, "Rotate a
+   secret"; storage). Jobs still being retried go through by themselves. A job that failed for good is not run
+   again: a repeatable job runs at its next time, or now with `run-job <name>`; a build is retried from its
+   page ("A build is stuck or failed"); a lost invite or reset email is sent again from
+   `/system/admin-users/[adminUserId]`.
+4. **Jobs waiting, none running, worker ready:** restart it, `deploy.sh compose production restart worker`.
+   Running jobs get up to 60 seconds to finish; a job cut off is picked up again by BullMQ.
+5. **Simply a lot of work** (many uploads at once): let it drain. Each queue runs a fixed number of jobs at
+   once (`game-processing` 2, `media-processing` 4, `email` 5, `analytics` 1, `maintenance` 2). There is no
+   tested way yet to raise that in production: `docker-compose.prod.yml` does not pass the worker's
+   `WORKER_CONCURRENCY_*` variables (P8-BE-13 gap).
+6. **Redis memory.** `deploy.sh compose production exec redis valkey-cli info memory | grep -E '^(used_memory_human|maxmemory_human)'`.
+   Near the limit (`REDIS_MAXMEMORY`, 384 MB by default; the container may use 512 MB) Valkey refuses writes
+   (`OOM command not allowed` in its log): nothing can be queued and signing in fails. Find what grew (the
+   queue counts of step 1; the analytics buffer:
+   `deploy.sh compose production exec redis valkey-cli llen zappyo:prod:analytics:buffer`, at most 200,000
+   events), fix that, and if needed raise `REDIS_MAXMEMORY` in the environment file, below 512 MB, then
+   `deploy.sh compose production up -d --wait redis` (a restart of a few seconds; its data is kept).
+
+## Storage is full
+
+The server has two disks: the root disk (PostgreSQL, Valkey, ClamAV, the Docker images and logs) and the
+block volume `/mnt/zappyo-blocks` (`garage-data`: game files, media and uploads; `worker-temp`: builds being
+processed; the same two for staging under `staging/`). The alert `operations.disk-space-low` (under 10 % free)
+watches the worker's temp folder, so the block volume only: **the root disk is not watched yet**
+(`OPERATIONS_DATA_VOLUME_PATH` is not set in `docker-compose.prod.yml`, P8-BE-13 gap), so look at both.
+
+1. As your own user (with `sudo`): `df -h / /mnt/zappyo-blocks`, then what uses the space:
+   `sudo du -sh /mnt/zappyo-blocks/* /mnt/zappyo-blocks/staging/*` and `docker system df`. Clean staging
+   first when it is the one growing.
+2. If PostgreSQL, Garage or Valkey stopped, free space first, then start them
+   (["A dependency is down"](#a-dependency-is-down) step 3).
+3. Free space, quickest first:
+   - **Images of old releases:** the deploy removes them by itself (`ZAPPYO_DEPLOY_PRUNE_IMAGES`);
+     `docker image prune` removes the unused leftovers. **Never** `docker system prune --volumes` or
+     `docker volume prune`, and never delete files inside `garage-data` or a Docker volume by hand: the data
+     lives there.
+   - **Temporary build folders and expired uploads:** `run-job cleanup-temp-files`, `run-job cleanup-upload-sessions`.
+   - **Old game versions:** `/system/storage` lists the biggest games and the inactive versions the retention
+     rule will delete. Lower "Inactive versions kept per game" or "Only delete versions older than" in
+     `/system/settings/games`, then `run-job purge-inactive-builds`. One version by hand: the game's Builds tab,
+     row menu, **Delete** (`DELETE /v1/admin/games/{gameId}/builds/{buildId}`, `builds.delete`; never the live
+     one).
+   - **The bin:** games stay 30 days in the bin; delete one now in `/games/trash`, **Delete forever**
+     (`POST /v1/admin/games/{gameId}/delete-forever`, `games.delete`).
+   - **Submission files** past their retention: `run-job purge-submission-files`.
+   - **Raw analytics events** (PostgreSQL, root disk): lower "Keep raw events for (days)" in
+     `/system/settings/analytics`, then `run-job purge-old-analytics-events`; it drops whole day partitions,
+     which frees the disk at once.
+   - Container logs are capped at five files of 20 MB each (`docker-compose.prod.yml`); the system journal
+     with `sudo journalctl --vacuum-size=200M`.
+4. `run-job measure-storage-usage` refreshes `/system/storage`.
+5. Still too full: grow the volume at the hosting provider, then the file system while it stays mounted:
+   `sudo resize2fs /dev/disk/by-id/<the volume>`.
+
+## Redis was lost
+
+Valkey came back **empty** (its volume was lost or replaced, or its data could not be read). While it is
+down, follow ["A dependency is down"](#a-dependency-is-down). Nothing in Redis needs a backup: sessions and
+lockouts are in PostgreSQL and the caches fill again ([deployment.md](./deployment.md) section 11). But the
+queues live there, so every job that was waiting is gone.
+
+1. Get it running: `deploy.sh compose production up -d --wait redis`. If it will not start because its
+   append-only file cannot be read (its log says so: `deploy.sh compose production logs --tail 100 redis`),
+   keep that log, then start it empty:
+   `deploy.sh compose production rm -sf redis`, `docker volume rm zappyo_redis-data` (staging:
+   `zappyo-staging_redis-data`), `deploy.sh compose production up -d --wait redis`.
+2. **Restart the worker:** `deploy.sh compose production restart worker`. The repeatable jobs are registered
+   only when the worker starts; without this none of them runs again (no clean-ups, no stuck-build sweep, no
+   health check). Check its log has one `schedule registered` line per repeatable job:
+   `deploy.sh compose production logs --since 5m worker | grep -c 'schedule registered'`.
+3. The API, the website and the admin panel need nothing: they reconnect by themselves.
+4. Put back what was lost:
+   - Builds `QUEUED`: queued again by `requeue-stuck-builds` within 5 minutes (or `run-job requeue-stuck-builds`).
+     Builds left `SCANNING` or `PROCESSING` have no tool yet ("A build is stuck or failed" step 6).
+   - Submission scans: `requeue-stuck-submission-scans` queues files untouched for 10 minutes again.
+   - Waiting emails are gone: ask admins who sent an invite or a reset link in the last minutes to send it
+     again (`/system/admin-users/[adminUserId]`: **Send a new invite**, **Send a password reset link**);
+     players and developers ask again on the website.
+   - Images still processing in the media library stay that way: upload them again in `/media`.
+   - A game disabled in the last minutes may have missed its edge purge: purge it by hand ("Disable a game in
+     an emergency" step 3).
+   - The website's cache refreshes are lost: pages catch up at their time limit (lists 1 hour, single pages
+     1 day). `deploy.sh compose production restart web` empties the website's cache now, with a few seconds
+     of errors.
+   - Analytics events not yet stored (up to a minute) and the day's visitor salt are gone, so that day may
+     count some visitors twice; rate-limit counts and idempotency keys start again. Nothing to do.
+5. Find out why it was lost (`df -h`, the volume, the host's logs) and write the incident note
+   ([security.md](./security.md) section 7).
+
+## A migration failed
+
+The deploy stops at its migrate step with exit `1`, and the old release keeps running
+(["Deploy a release"](#deploy-a-release)). **Prisma does not run a migration file in one transaction**: the
+statements before the failing one stay applied (tried with Prisma 7.10.1 on a scratch database, 2026-12-17).
+Until the failed migration is resolved, every `migrate deploy` refuses to start (`P3009`), so every deploy
+stops at the same step.
+
+Below, `dcnew` means the failed release's own Compose call, from its folder
+`/opt/zappyo/releases/<new commit>/`: `ZAPPYO_IMAGE_TAG=<new commit> docker compose --project-name zappyo
+--file docker-compose.prod.yml --env-file /etc/zappyo/production.env` (staging: `zappyo-staging` and
+`staging.env`). Always add `--no-deps`, so nothing else is started or replaced.
+
+1. Read the error in the deploy's log (GitHub: Actions → Deploy → the run; by hand: the terminal). Prisma
+   prints the migration's name and the database error. `/var/lib/zappyo/deploy/zappyo.history` has the line
+   "the migrate step failed".
+2. Check the site and the admin panel. Migrations are backward compatible, so the old release normally works
+   on the partly changed database. If it does not and nothing in step 5 is quick, go to step 6.
+3. See the state and the file:
+   - `dcnew run --rm --no-deps migrate status` names the failed migration.
+   - `dcnew run --rm --no-deps --entrypoint cat migrate prisma/migrations/<name>/migration.sql` prints it.
+   - `deploy.sh compose production exec postgres psql -U zappyo -d zappyo` opens the database: compare what
+     the statements before the failing one should have made (`\d <table>`) with what is there.
+4. Take a dump before changing anything by hand: `deploy.sh compose production run --rm --no-TTY backup database`.
+5. Choose one, then deploy again (the same commit when the data was the cause, a fixed one otherwise):
+   - **Undo and run it again (usual).** In `psql`, undo what the applied statements made (drop the new
+     table, index or column), fix the cause (usually data the migration did not expect, such as duplicates
+     before a new unique index; or the migration itself, in a new commit tried on a copy of the data and on
+     staging first), then mark it rolled back:
+     `dcnew run --rm --no-deps --entrypoint node migrate node_modules/prisma/build/index.js migrate resolve --rolled-back <name>`.
+     The next deploy runs the whole file again.
+   - **Finish it by hand (rare).** When the rest of the file is clear, run the remaining statements in `psql`,
+     then `… migrate resolve --applied <name>` in place of `--rolled-back`. Only when the database now matches
+     the whole file.
+6. Last resort, when the old release cannot run on the changed database: restore the dump the deploy took
+   before migrating (`before-deploy/…`) with ["Restore a backup"](#restore-a-backup). It restores into an
+   empty stack only, and everything written since the dump is lost.
+7. Write the incident note. If `packages/database/src/migration-safety.ts` could have caught it, add the case.
+
+## Disable a game in an emergency
+
+When a live game must stop at once: broken for every player, harmful, or a rights complaint. It does not
+change the game's status, and **Enable** undoes it ([admin guide](./adminpanel/admin-guide.md) section 6).
+
+1. Open the game's Publication tab, `/games/[gameId]/publication`, press **Disable** and give the reason
+   (`games.publish`). From a player's report: `/inbox/game-reports`, open the report, **Hide game** (it
+   disables the game and resolves the report). The API: `POST /v1/admin/games/{gameId}/disable` with
+   `{ "reason": "…" }` (`409` if it is already disabled).
+2. At once, the website stops listing and embedding the game (`/play` answers `404`) and the proxy refuses
+   its pages on `<gameKey>.play.zappyo.games`. The worker's `disable-game-origin` job then purges that host
+   from Cloudflare ([backend/game-pipeline.md](./backend/game-pipeline.md), "Emergency disable").
+3. Within two minutes, check: the game's page no longer shows it, and the worker purged it:
+   `deploy.sh compose production logs --since 10m worker | grep 'purged from the edge cache'`. If the log
+   says `Cloudflare refused the purge`, or no purge ran (Redis was down, no token yet), purge the host by hand
+   in the Cloudflare dashboard (the zone → Caching → Configuration → Custom Purge → Hostname). The game key:
+   `deploy.sh compose production exec postgres psql -U zappyo -d zappyo -c "SELECT game_key FROM games WHERE id = '<gameId>'"`.
+   Cached pages leave the edge within 60 seconds anyway; build files can stay longer, but cannot start the
+   game without its page.
+4. The audit log has `games.disabled` with the reason and who did it.
+5. When it is fixed (for example a good version activated on the Builds tab,
+   `POST /v1/admin/games/{gameId}/builds/{buildId}/activate`), press **Enable** with a reason
+   (`POST /v1/admin/games/{gameId}/enable`). For a harmful game, first follow
+   ["A malicious game was published"](#a-malicious-game-was-published).
+
+## A malicious game was published
+
+A live game steals, tricks or harms players (phishing, a fake download, mining, offensive content), or an
+outside site a game points to turned bad.
+
+1. **Disable it now** (["Disable a game in an emergency"](#disable-a-game-in-an-emergency)). Delete nothing yet.
+2. **Find out what it is and how it got in.** The build's safety checks, scan result and log:
+   `/games/[gameId]/builds/[buildId]`. Who uploaded, activated and published it:
+   `/system/audit-log?entityType=game&entityId=<gameId>` and `?entityType=game_build&entityId=<buildId>`
+   (`GET /v1/admin/audit-logs`, `audit-logs.view`). A step nobody on the team remembers doing: follow
+   ["A suspected admin account theft"](#a-suspected-admin-account-theft). A game from a developer's
+   submission: the editor links to it (`/submissions/[submissionId]`), and `/developers/[developerId]` lists
+   every submission of that developer; check each of their games and disable any other bad one.
+3. **Keep players away for good.** If an earlier version is clean, activate it on the Builds tab
+   (`POST /v1/admin/games/{gameId}/builds/{buildId}/activate`), check it in the preview, then **Enable**.
+   Otherwise leave it disabled and hide or archive it on the Publication tab
+   (`POST /v1/admin/games/{gameId}/unpublish`, `…/archive`). For an outside game, also remove its domain from
+   the trusted external domains in `/system/settings/games` if the whole site is bad.
+4. **Delete the bad version** once you have what you need: the Builds tab, row menu, **Delete**
+   (`DELETE /v1/admin/games/{gameId}/builds/{buildId}`). The live version cannot be deleted: activate another
+   one first, or move the game to the bin and **Delete forever** in `/games/trash`. A copy made by an earlier
+   daily backup is kept 30 days in the off-server store (`storage/games/deleted/<day>/`, "Restore a backup").
+5. **Why the checks let it through:** read the scan result, and whether ClamAV's signatures were old
+   (`operations.clamav-signatures-stale`). If the pipeline should have refused it, add a fixture of the same
+   kind to the hostile fixtures in `tests/fixtures/` (P8-BE-02) so the next one is refused.
+6. **What players could have met:** each game runs on its own host in a sandboxed frame, so it cannot read
+   the website's cookies or move the page away ([security.md](./security.md) section 4.1). Write down what it
+   did and since when it was live (`games.published`, `game_builds.activated` in the audit log) in the
+   incident note (security.md section 7); the owner decides whether anyone must be told.
+
+## Switch off all ads
+
+When ads cause harm anywhere on the site: a bad advert, a broken page, a provider's policy warning. Ads may
+already be off at launch (decision 0031 section 4); the switch works the same.
+
+1. Open **Advertising** (`/ads`), press **Turn all ads off**, type `ADS OFF` and the reason, and confirm
+   (`ads.manage`). The API: `PUT /v1/admin/ads/switch` with `{ "adsEnabled": false, "reason": "…" }`
+   ([admin guide](./adminpanel/admin-guide.md) section 7).
+2. Check: every admin sees the **Ads off** chip at the top (`GET /v1/admin/ads/status` answers
+   `adsEnabled: false`), and a website page that had an advert loads with none and no provider script.
+   The website follows as soon as its `ads` cache is refreshed, within seconds; a page already open in a
+   browser keeps its advert until it is reloaded.
+3. If the website still shows adverts after a minute, its cache refresh did not arrive (Redis or the worker
+   is down: "A dependency is down"); it would follow within the hour. To follow now:
+   `deploy.sh compose production restart web` (a few seconds of errors).
+4. Only one provider is the problem: switch that provider off on its page instead, `/ads/providers/[providerId]`
+   (`PATCH /v1/admin/ads/providers/{providerId}`), and leave the others on.
+5. To turn ads back on: **Turn ads back on**, with the reason (`{ "adsEnabled": true, "reason": "…" }`). The
+   audit log has `ads.switched_off` and `ads.switched_on` with their reasons.
+
+## An admin lost their two-factor device
+
+1. **The admin has a recovery code.** On the two-factor step of the sign-in, choose **Use a recovery code**
+   (each code works once). Then on **My account** (`/account`): **Set up on a new phone**
+   (`/account/two-factor`; confirming ends their other sessions), then **Make new recovery codes**
+   (`POST /v1/admin/auth/recovery-codes/regenerate`; it asks for the password). If the phone may be in
+   someone else's hands, also **Sign out other sessions** and change the password.
+2. **No recovery code.** An admin with `admin-users.manage` (a Super Admin) first makes sure it is really
+   that person (a call or in person, not only an email or a chat message), then opens
+   `/system/admin-users/[adminUserId]` and presses **Reset two-factor**
+   (`POST /v1/admin/admin-users/{adminUserId}/reset-totp`). Two-factor is turned off and the admin is signed
+   out everywhere; the audit log has `admin_users.two_factor_reset`. The admin signs in with the password and
+   turns two-factor on again at once on My account. Nobody can do this for their own account.
+3. **Nobody else can reset it** (the only Super Admin is locked out): on the server, invite a new Super Admin
+   with an address the owner controls, which prints a link that works for 72 hours:
+
+   ```bash
+   deploy.sh compose production run --rm --no-deps -e SEED_ADMIN_EMAIL=<new address> migrate first-admin
+   ```
+
+   The new admin sets a password and does step 2. **Never give it the address of an existing admin**: the
+   command adds the Super Admin role to that account. Afterwards disable the extra account or keep it as the
+   second Super Admin.
+
+## A suspected admin account theft
+
+Signs: a sign-in or a change nobody on the team made, an admin who cannot sign in any more, a password reset
+nobody asked for.
+
+1. **Cut access now.** An admin with `admin-users.manage` opens `/system/admin-users/[adminUserId]` and presses
+   **Disable** (`POST /v1/admin/admin-users/{adminUserId}/disable`): every session of that account ends and it
+   cannot sign in. Nobody can disable their own account, and the last active Super Admin cannot be disabled.
+   - It is your own account and you can still sign in: on `/account`, **Change password** (it ends your
+     other sessions) and **Sign out other sessions**; then ask a Super Admin to disable it until the review
+     is done.
+   - It is the only Super Admin: invite a new one on the server ("An admin lost their two-factor device"
+     step 3) and disable the stolen account from there.
+2. **Find what it did.** `/system/audit-log?adminUserId=<adminUserId>` (`GET /v1/admin/audit-logs`,
+   `audit-logs.view`), with the dates widened to before the first sign. Each entry shows the browser, and the
+   before and after values. Look first at what gives access or reaches visitors:
+   - access: `auth.login.succeeded`, `auth.two_factor.enrolled`, `admin_users.invited`, `admin_users.updated`,
+     `roles.created`, `roles.updated`: disable every account it invited or raised, and put roles back;
+   - visitors: `games.published`, `game_builds.uploaded`, `game_builds.activated`,
+     `games.external_source_updated` (then ["A malicious game was published"](#a-malicious-game-was-published)),
+     `ads.provider_updated`, `ads.unit_updated`, `ads.txt_updated`, `redirects.created`, `redirects.updated`,
+     `navigation.items_replaced`, `pages.published`, `blog_posts.published`, `settings.updated`;
+   - personal data it could read: `submissions.file_downloaded`, the contact and game-report inboxes.
+
+   Put each change back from its before value.
+3. **Secrets.** The admin panel never shows a stored secret (ad provider secrets are write-only; the server's
+   secrets, the mail password among them, are not in the panel at all), so a stolen admin account alone
+   exposes none. If it changed an ad provider's secret, set the right value again.
+   If the server or its environment file may have been reached too, follow ["Rotate a secret"](#rotate-a-secret)
+   for every secret.
+4. **Give the account back** once the owner of the account is reached by phone or in person: **Enable**,
+   **Reset two-factor** and **Send a password reset link** on `/system/admin-users/[adminUserId]`
+   (`POST /v1/admin/admin-users/{adminUserId}/enable`, `…/reset-totp`, `…/send-password-reset`). They set a new
+   password and turn two-factor on again.
+5. Write the incident note ([security.md](./security.md) section 7): how the account was taken (a reused
+   password? `auth.login.failed` entries before it?), what it did, what was put back, and any personal data
+   it could have read; the owner decides whether anyone must be told.

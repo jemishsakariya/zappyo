@@ -16,6 +16,7 @@ apps/api/
 │   ├── app.ts                     Builds the Fastify app: plugins, modules, error handler. Used by main.ts and by tests.
 │   ├── route-catalogue.test.ts    Registered routes = OpenAPI document = api-design.md rows; permissions, buckets, error codes (P8-BE-01)
 │   ├── route-contracts.test.ts    Every route's schemas: strict bodies, no secret or internal field in any answer (P8-BE-01)
+│   ├── runbooks.test.ts           Every API route kyp/runbooks.md names is registered (P8-BE-13)
 │   │
 │   ├── secret-rotation/           reencrypt-secrets.ts: the re-encryption itself, every encrypted column (ENCRYPTED_COLUMNS), check-then-write
 │   │
@@ -153,6 +154,7 @@ apps/worker/
 │   ├── main.ts                    Starts all workers and the scheduler; handles graceful shutdown
 │   ├── run-job.ts                 Runs one repeatable job once by hand, then exits (`pnpm run-job <name>`, BE-0034)
 │   ├── jobs.ts                    The list of every job definition and every repeatable schedule
+│   ├── runbooks.test.ts           Every `run-job` name in kyp/runbooks.md is a repeatable job (P8-BE-13)
 │   ├── config/                    Same pattern as the API config (concurrency per queue, shutdown timeout)
 │   ├── common/
 │   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)

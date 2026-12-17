@@ -92,7 +92,8 @@ zappyo/
 │                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04), the
 │                            website's JavaScript budget (javascript-budget.ts, `pnpm js:budget`) and
 │                            client bundle scan (client-bundle-scan.ts, `pnpm web:bundle-scan`, P8-FE-02,
-│                            P8-FE-07). Entry files at the top, tested logic in src/
+│                            P8-FE-07), and the check of the admin screens kyp/runbooks.md names
+│                            (src/runbooks/, P8-BE-13). Entry files at the top, tested logic in src/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml; deploy.yml builds, pushes and deploys the release
 │                            images, decision 0032; nightly.yml, the website on Firefox and WebKit,

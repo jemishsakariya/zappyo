@@ -300,6 +300,11 @@ to build next. Code and `kyp` must always tell the same story.
 > and before each deploy; `pnpm backup:check` backs up a stack, restores it into a new one and plays a game
 > from it (P8-PL-07 waits for the owner's store and the server). Migrations are checked for live-database
 > safety and the restore is timed (P8-BE-11 waits for staging).
+> Runbooks (2026-12-17): [runbooks.md](./runbooks.md) has every runbook the phase lists (deploy, roll back,
+> restore, rotate a secret, a dependency down, a stuck or failed build, a queue backing up, storage full,
+> Redis lost, a failed migration, a game or all ads switched off, a lost two-factor device, a malicious game,
+> a stolen admin account), checked against the code by three unit tests; following each on staging with a
+> second person and the timed recovery rehearsal wait for the server (P8-BE-13, P8-PL-12).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).
@@ -375,6 +380,7 @@ kyp/
 ├── testing.md                 What we test, with which tool, and when
 ├── getting-started.md         How to run the project on your machine
 ├── deployment.md              How it runs in production
+├── runbooks.md                Step-by-step instructions for production: deploy, restore, incidents
 ├── glossary.md                Words we use and what they mean
 ├── decisions/                 Project-wide technical decisions (one file each)
 ├── plans/                     Phase plans: step-by-step work with tests and status
@@ -408,6 +414,7 @@ area, it lives in that area's folder. Area docs may add detail to root docs but 
 | The API, worker, database or storage | [backend/README.md](./backend/README.md) and the docs it lists |
 | The admin panel | [adminpanel/README.md](./adminpanel/README.md) and the docs it lists |
 | Docker, Nginx, CI or servers | [deployment.md](./deployment.md) → [getting-started.md](./getting-started.md) |
+| Something is wrong in production | [runbooks.md](./runbooks.md) |
 | A new phase | [plans/README.md](./plans/README.md) → the phase plan → the three area plans for that phase |
 | A choice between two approaches | [decisions/README.md](./decisions/README.md) — check it was not decided already |
 

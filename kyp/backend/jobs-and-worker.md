@@ -211,6 +211,9 @@ Rules for repeatable jobs:
   name is not a repeatable job (jobs with a payload of their own are only ever queued). Safe because of the
   rule above. For operators (for example `compute-trending` after a change of the `analytics` settings) and
   for the website's browser test of the calculated lists (`apps/web/tests/site-wide/rankings.spec.ts`).
+  On the server: `infrastructure/production/deploy.sh compose production run --rm --no-deps worker node
+  dist/run-job.js <name>` (`--no-deps`, so the `migrate` step is not run again); the runbooks in
+  [../runbooks.md](../runbooks.md) use it.
 
 ## 6. How the API adds a job
 

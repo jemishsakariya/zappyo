@@ -632,6 +632,19 @@ Write each one into its step, or in a decision record where it is a real choice.
     script of P8-PL-03; none exists yet.
   - **Decided (P8-PL-01, 2026-12-17):** the runbooks live in one file, `kyp/runbooks.md` ([decision
     0031](../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), not ticked:** every runbook this step lists is in [../runbooks.md](../runbooks.md),
+    with its status in the table at its top: deploy and roll back (P8-PL-06), restore (P8-PL-07), rotate a
+    secret (P8-BE-04), and, written with P8-BE-13, "Disable a game in an emergency", "Switch off all ads" and
+    "A suspected admin account theft" (with the stuck build, queue, full disk, lost Redis, failed migration,
+    lost two-factor device and malicious game runbooks). Each names the admin screen, the API route and the
+    command it uses, checked against the code; three unit tests keep the routes, `run-job` names and admin
+    screens honest (P8-BE-13). [../deployment.md](../deployment.md) links the runbooks from sections 8, 10 and
+    12 and the launch checklist. [../security.md](../security.md) section 7 ("When something goes wrong") is
+    unchanged in this step: its first actions match the runbooks, which link to it. Step 1 of the recovery
+    outline now has its setup script (P8-PL-03).
+  - **Not done:** the timed rehearsal from nothing to a working site on a real server, and each runbook
+    followed once by someone who did not write it (Blocked items). The restore itself is timed on one
+    machine by `pnpm backup:check` (40 s for a small stack, P8-PL-07).
 
 - [ ] **P8-PL-13 — Launch**
   - **Do:** Complete the launch checklist in [../deployment.md](../deployment.md#14-launch-checklist).
@@ -687,6 +700,8 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-06: the first push to GHCR and deploy over SSH, a harmless change through the whole pipeline, a broken image rolled back on staging, a release tag to production | The server, the four `DEPLOY_SSH_*` repository secrets and the variable `DEPLOY_PUBLISH_IMAGES=true` (until then the deploy jobs are skipped); the branch rule on `main` (Phase 1 Blocked item), so a red check cannot reach staging | 2026-12-17 |
 | P8-PL-07: a backup to the real off-server store, the timer enabled on the server, and a restore onto a throwaway server with the smoke tests and a game played | The owner's off-server store and its key, the age key pair (kept by the owner and a second person), and the server (P8-PL-02). Everything else is built and passes `pnpm backup:check` against a stand-in store | 2026-12-17 |
 | P8-PL-10: the load test on staging at the agreed traffic level, with large builds processed at the same time | Staging (P8-PL-04) and the owner's traffic level (question 9); the scripts and a local baseline are done (P8-BE-08) | 2026-12-17 |
+| P8-PL-12: the timed disaster-recovery rehearsal from nothing to a working site on a real server, against the targets of `deployment.md` section 12 | A throwaway server, the owner's off-server store and the age key (P8-PL-02, P8-PL-03, P8-PL-07); the restore is timed on one machine by `pnpm backup:check` | 2026-12-17 |
+| P8-PL-12 and P8-BE-13: each runbook in `kyp/runbooks.md` followed once on staging by someone who did not write it | Staging (P8-PL-04) and the second person (owner question 11); the runbooks are written and checked against the code by unit tests | 2026-12-17 |
 
 ## Change log
 
@@ -709,3 +724,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | CI run 50043766484 on the backups work: the image scan found HIGH issues in the age and rclone release binaries (Go 1.27.0, old x/net), and the backup check could not read its test key in CI (no capabilities, file owned by the runner). Both tools are now built from source with Go 1.27.5 (decision 0033 point 1); the check's throwaway key is readable inside its private folder. |
 | 2026-12-17 | P8-PL-11: part done by the website plan (P8-FE-02, P8-FE-05): the Lighthouse gates and JavaScript budget (FE-0033) and `.github/workflows/nightly.yml` with the website's tests on Firefox, WebKit and Phone WebKit. |
 | 2026-12-17 | P8-PL-10 built locally, not ticked: k6 scripts in `tests/load/`, a local baseline and the first bottleneck (`backend/performance.md` section 6, `deployment.md` section 13). k6 added to `tech-stack.md`. Blocked row for the staging run. |
+| 2026-12-17 | P8-PL-12 runbooks written, not ticked (with P8-BE-13): `kyp/runbooks.md` now has every runbook this step and P8-BE-13 list, checked against the code and kept honest by three unit tests; `deployment.md` links them. Blocked rows added for the timed recovery rehearsal on a real server and the walk-through of each runbook by a second person on staging. |

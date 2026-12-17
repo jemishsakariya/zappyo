@@ -330,7 +330,9 @@ replaces each changed container, so step 4 is a restart of a few seconds, not a 
 app's readiness route from inside its container (`api` and `worker` `/health/ready`, `web` and `admin`
 `/internal/health`, the proxy's own health listener). If the start or a readiness check fails, it shows
 `docker compose ps` and the last log lines and starts the previous release again from its own folder, with
-its own Compose file; if the migration fails, nothing else is touched. The state file
+its own Compose file; if the migration fails, nothing else is touched (Prisma does not run a migration file
+in one transaction, so the statements before the failing one stay applied: [runbooks.md](./runbooks.md),
+"A migration failed"). The state file
 `/var/lib/zappyo/deploy/<project>.state` names the current and previous release; `deploy.sh rollback`
 swaps them. Images of other releases are removed after a good deploy. Exit `0` deployed, `1` not deployed
 (the previous release runs), `2` the rollback failed too. Steps for people: [runbooks.md](./runbooks.md)
@@ -392,6 +394,11 @@ these paths can be reached from the internet: the proxy refuses `/internal/*` an
   | `operations.clamav-signatures-stale` | ClamAV's signatures older than 48 hours (`OPERATIONS_CLAMAV_SIGNATURES_MAX_AGE_HOURS`) |
   | `operations.check-failed` | a check could not run (its reason, scrubbed) |
 
+  What to do when one fires: [runbooks.md](./runbooks.md) "The queue is backing up" (`queue-backlog`,
+  `queue-stalled`, `failed-jobs`), "A build is stuck or failed" (`failed-builds`), "Storage is full"
+  (`disk-space-low`), "Restore a backup" (`backup-stale`, the set-up's step 7), and "A dependency is down"
+  for a service that stopped.
+
   A path that is not set skips its check with a log line. The production stack has to mount the data volume,
   the backup marker (touched by the backup job after each good backup) and the certificate read-only into
   the worker (P8-PL-04, P8-PL-06). The backup marker is mounted (P8-PL-07, 2026-12-17): the worker has the
@@ -451,7 +458,8 @@ bucket takes as long as its size needs; the timer allows 6 hours.
 | Maximum time to be back online | 4 hours |
 
 Recovery outline (the full runbook: [runbooks.md](./runbooks.md), "Restore a backup"; tested end to end on
-one machine by `pnpm backup:check`, section 11):
+one machine by `pnpm backup:check`, section 11; the timed rehearsal from nothing on a real server waits for
+the server, P8-PL-12):
 
 1. Create a new server from the documented setup script.
 2. Restore the PostgreSQL dump.
@@ -459,6 +467,10 @@ one machine by `pnpm backup:check`, section 11):
 4. Deploy the last released images with the saved environment variables.
 5. Point Cloudflare DNS at the new server.
 6. Run the smoke tests.
+
+The runbooks for smaller incidents are in the same file: a game or all ads switched off, a lost two-factor
+device or a stolen admin account, a malicious game, a failed migration, Redis lost, a full disk, a stuck
+build or a queue backing up.
 
 ## 13. Moving off a single server
 
@@ -493,3 +505,5 @@ Completed in Phase 8.
 - [ ] Application sent to add `play.zappyo.games` to the Public Suffix List ([decision 0016](./decisions/0016-game-hosts-under-play-zappyo-games.md)).
 - [ ] Consent tool live; `ads.txt` published; ad providers in the correct mode.
 - [ ] Rollback rehearsed once.
+- [ ] Every runbook in [runbooks.md](./runbooks.md) followed once on staging by someone who did not write it,
+  and the disaster-recovery rehearsal timed against section 12's targets (P8-PL-12, P8-BE-13).
