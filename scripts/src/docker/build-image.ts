@@ -1,11 +1,12 @@
 /**
- * `docker build` of one release image from the repository root, shared by `pnpm docker:smoke` and
- * `pnpm prod:check`. Behind a network that re-signs TLS, `extraCaFile` is handed to the build as the
- * `extra_ca` secret: used for downloads only, never stored in the image.
+ * `docker build` of one release image from the repository root, shared by `pnpm docker:smoke`,
+ * `pnpm prod:check` and `pnpm backup:check` (which also builds the backup image). Behind a network that
+ * re-signs TLS, `extraCaFile` is handed to the build as the `extra_ca` secret: used for downloads only,
+ * never stored in the image.
  */
 import { spawnSync } from 'node:child_process';
 
-export type ReleaseImage = 'api' | 'worker' | 'web' | 'admin' | 'migrate';
+export type ReleaseImage = 'api' | 'worker' | 'web' | 'admin' | 'migrate' | 'backup';
 
 export function buildImage(options: {
   root: string;

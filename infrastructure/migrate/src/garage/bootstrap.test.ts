@@ -244,6 +244,46 @@ describe('bootstrapGarage', () => {
     }
   });
 
+  it('gives a key with its own bucket list rights on those buckets only', async () => {
+    const garage = createFakeGarage();
+    const backupKey = {
+      id: 'GK000000000000000000000004',
+      secret: 'e'.repeat(64),
+      name: 'backup',
+      isOwner: false,
+      bucketNames: WEBSITE_BUCKETS,
+    };
+
+    const report = await bootstrapGarage({
+      admin: garage.admin,
+      bucketNames: BUCKETS,
+      keys: [API_KEY, backupKey],
+    });
+
+    expect(report.permissionsGranted).toEqual([
+      'zappyo-quarantine (api)',
+      'zappyo-games (api)',
+      'zappyo-games (backup)',
+      'zappyo-media (api)',
+      'zappyo-media (backup)',
+    ]);
+    const quarantine = garage.state.buckets.find((bucket) => bucket.alias === 'zappyo-quarantine');
+    expect(quarantine?.keys.map((entry) => entry.accessKeyId)).toEqual([API_KEY.id]);
+  });
+
+  it('refuses a key limited to a bucket it does not create', async () => {
+    const garage = createFakeGarage();
+
+    await expect(
+      bootstrapGarage({
+        admin: garage.admin,
+        bucketNames: BUCKETS,
+        keys: [{ ...WORKER_KEY, bucketNames: ['zappyo-other'] }],
+      }),
+    ).rejects.toThrow(/worker was given buckets that are not created: zappyo-other/);
+    expect(garage.calls).toEqual([]);
+  });
+
   it('refuses to run without a key', async () => {
     const garage = createFakeGarage();
 

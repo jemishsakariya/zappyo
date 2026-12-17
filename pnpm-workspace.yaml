@@ -4,6 +4,7 @@
 packages:
   - apps/*
   - packages/*
+  - infrastructure/backup
   - infrastructure/migrate
   - infrastructure/proxy
   - scripts

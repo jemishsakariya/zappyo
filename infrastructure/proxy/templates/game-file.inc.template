@@ -6,6 +6,9 @@ proxy_hide_header x-amz-request-id;
 proxy_hide_header x-amz-id-2;
 proxy_hide_header x-amz-meta-isolation;
 proxy_hide_header x-amz-meta-checksum-sha256;
+# Written by rclone on files a backup restore copied back (kyp/runbooks.md, "Restore a backup").
+proxy_hide_header x-amz-meta-mtime;
+proxy_hide_header x-amz-meta-btime;
 # Garage's own error pages are replaced by a plain 404 (see the not-found location of each server).
 proxy_intercept_errors on;
 

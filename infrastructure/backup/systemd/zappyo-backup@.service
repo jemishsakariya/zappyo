@@ -1,0 +1,32 @@
+# The daily backup of one environment (P8-PL-07, kyp/deployment.md section 11, decision 0033). The instance
+# name is the environment: zappyo-backup@production, zappyo-backup@staging. It runs the `backup` service of
+# the release that is deployed now, through that release's deploy.sh (infrastructure/production/deploy.sh,
+# `compose`), so the backup image and the environment file are the ones the running stack uses.
+#
+# Install (as root, from any release folder, /opt/zappyo/releases/<commit>):
+#   install -m 644 infrastructure/backup/systemd/zappyo-backup@.service /etc/systemd/system/
+#   install -m 644 infrastructure/backup/systemd/zappyo-backup@.timer /etc/systemd/system/
+#   systemctl daemon-reload
+#   systemctl enable --now zappyo-backup@production.timer zappyo-backup@staging.timer
+# Run once by hand:    systemctl start zappyo-backup@production.service
+# Read what it did:    journalctl -u zappyo-backup@production.service
+#
+# A failed run leaves the marker untouched, so the worker's check-operations-health reports
+# `operations.backup-stale` once the newest good backup is older than 26 hours. A run that starts while a
+# deploy of the same environment holds its lock fails at once; the next day's run takes the backup.
+
+[Unit]
+Description=Zappyo daily backup of %i
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# The deploy user (infrastructure/production/setup-server.sh): in the docker group, reads /etc/zappyo.
+User=zappyo
+Group=zappyo
+# The state file of deploy.sh names the release that is running (production: project zappyo, staging:
+# project zappyo-staging).
+ExecStart=/bin/bash -c 'project=zappyo; if [[ %i == staging ]]; then project=zappyo-staging; fi; release=$$(sed -n "s/^current_release=//p" "/var/lib/zappyo/deploy/$$project.state" 2>/dev/null | tail -n 1); if [[ -z $$release ]]; then echo "zappyo-backup: nothing is deployed to %i yet" >&2; exit 1; fi; exec "$$release/infrastructure/production/deploy.sh" compose %i run --rm --no-TTY backup'
+# A large first copy of the games can take hours; a stuck run is stopped after six.
+TimeoutStartSec=6h

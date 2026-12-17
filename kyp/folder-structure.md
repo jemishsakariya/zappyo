@@ -14,7 +14,8 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > section 8) and `packages/email-templates` (P6-BE-15) in Phase 6 (2026-12-16). Phase 8 (P8-PL-04,
 > 2026-12-17) added `docker-compose.prod.yml`, `infrastructure/migrate`, `infrastructure/production`,
 > `infrastructure/proxy/production` and `tests/outside-access`; P8-PL-05 and P8-PL-06 added
-> `infrastructure/cloudflare`, `.github/actions/deploy` and `scripts/src/deploy` (the deploy script's tests).
+> `infrastructure/cloudflare`, `.github/actions/deploy` and `scripts/src/deploy` (the deploy script's tests);
+> P8-PL-07 added `infrastructure/backup` and `scripts/src/backup-check`.
 
 ## Top level
 
@@ -58,7 +59,10 @@ zappyo/
 │   ├── cloudflare/          README.md: every Cloudflare setting, written down to be recreated (P8-PL-05)
 │   ├── garage/              Garage config for local development, CI and production (garage.toml)
 │   ├── postgres/init/       SQL run once by the local PostgreSQL container (creates zappyo_test)
-│   └── backup/              Database and storage backup scripts
+│   └── backup/              The backup container (workspace @zappyo/backup, decision 0033): bin/zappyo-backup
+│                            and lib/ (the commands, run in infrastructure/docker/backup.Dockerfile),
+│                            systemd/ (the host's daily timer), check/ (the Compose file only
+│                            `pnpm backup:check` adds), test/ (integration tests of the built image)
 │
 ├── tests/
 │   ├── e2e/                 Playwright scenarios across the system (workspace @zappyo/e2e):
@@ -77,7 +81,8 @@ zappyo/
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
 │                            commit-message check, the Docker image smoke test, the production-stack
-│                            check (prod-check.ts), the Cloudflare address refresh (cloudflare-ips.ts),
+│                            check (prod-check.ts), the backup and restore check (backup-check.ts,
+│                            decision 0033), the Cloudflare address refresh (cloudflare-ips.ts),
 │                            the demo catalogue seed (seed-demo.ts), the Lighthouse report
 │                            (lighthouse.ts, writes the git-ignored lighthouse-report/), the log scan
 │                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04). Entry

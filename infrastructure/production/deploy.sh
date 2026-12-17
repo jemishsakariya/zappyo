@@ -3,7 +3,7 @@
 # healthy (P8-PL-06, decision 0032, kyp/runbooks.md "Deploy a release" and "Roll back a release").
 #
 # A release is a folder holding the files of one commit that the server needs (release-files.txt: the
-# production Compose file, the proxy configuration, Garage's configuration and this script), and the five
+# production Compose file, the proxy configuration, Garage's configuration and this script), and the six
 # images built from that commit and tagged with it. The deploy workflow copies the folder to
 # /opt/zappyo/releases/<commit>/ and runs that folder's own deploy.sh, so each release is started with the
 # Compose file it was built with; a rollback uses the previous release's folder.
@@ -30,7 +30,8 @@
 #   ZAPPYO_DEPLOY_PULL           always | never        (always; never: the images are already on this machine)
 #   ZAPPYO_DEPLOY_WAIT_SECONDS   how long a release may take to become healthy (300)
 #   ZAPPYO_DEPLOY_PRE_DEPLOY     a command run before the migration, such as a database backup; when it
-#                                fails nothing is changed (empty: none)
+#                                fails nothing is changed (empty: none). It runs with ZAPPYO_HOOK_PROJECT,
+#                                _ENV_FILE, _RELEASE_DIR and _TAG set to the release being deployed
 #   ZAPPYO_DEPLOY_PRUNE_IMAGES   true | false: remove this project's images of releases no state names (true)
 #   ZAPPYO_DEPLOY_SETTINGS       a file of the settings above, one NAME=value per line, read when it exists
 #                                (/etc/zappyo/deploy.env); a variable already set in the environment wins.
@@ -44,7 +45,9 @@ set -Eeuo pipefail
 
 readonly TAG_PATTERN='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
 # The images built from our Dockerfiles; every other image in the Compose file is pulled by its version.
-readonly RELEASE_SERVICES=(web admin api worker migrate)
+# `backup` is never started by `up` (Compose profile `backup`): the backup timer and the pre-deploy command
+# run it (decision 0033), so it is pulled, checked and pruned with the others.
+readonly RELEASE_SERVICES=(web admin api worker migrate backup)
 # What is asked once the containers are healthy: each app's readiness, not only that it runs.
 readonly READY_PROBES=(
   'api http://127.0.0.1:4000/health/ready'
@@ -168,7 +171,7 @@ compose() {
     "${files[@]}" --env-file "$ENV_FILE" "$@"
 }
 
-# The five release images of a tag, one per line (repository:tag).
+# The six release images of a tag, one per line (repository:tag).
 release_images() {
   local release=$1 tag=$2 image
   while IFS= read -r image; do
@@ -247,13 +250,18 @@ deploy() {
   say "Deploying $tag to $PROJECT from $RELEASE_DIR (now running: ${current_tag:-nothing})."
 
   if [[ "${ZAPPYO_DEPLOY_PULL:-always}" == always ]]; then
-    compose "$RELEASE_DIR" "$tag" pull --quiet || die "the images of $tag could not be pulled; nothing changed"
+    compose "$RELEASE_DIR" "$tag" --profile backup pull --quiet ||
+      die "the images of $tag could not be pulled; nothing changed"
   fi
   check_images "$RELEASE_DIR" "$tag"
 
   if [[ -n "${ZAPPYO_DEPLOY_PRE_DEPLOY:-}" ]]; then
     say 'Running the pre-deploy command…'
-    bash -c "$ZAPPYO_DEPLOY_PRE_DEPLOY" || die "the pre-deploy command failed; nothing changed"
+    # The command learns which project, environment file, release folder and tag it runs for, so a
+    # backup can use the release's own Compose file (kyp/runbooks.md, "Restore a backup").
+    ZAPPYO_HOOK_PROJECT="$PROJECT" ZAPPYO_HOOK_ENV_FILE="$ENV_FILE" ZAPPYO_HOOK_RELEASE_DIR="$RELEASE_DIR" \
+      ZAPPYO_HOOK_TAG="$tag" bash -c "$ZAPPYO_DEPLOY_PRE_DEPLOY" ||
+      die "the pre-deploy command failed; nothing changed"
   fi
 
   say 'Running the migrations (the migrate one-off)…'

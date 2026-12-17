@@ -263,6 +263,9 @@ services:
       # Cloudflare's cache purge after an emergency disable (P8-PL-05); empty: no CDN, nothing to purge.
       CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
       CLOUDFLARE_PURGE_TOKEN: ${CLOUDFLARE_PURGE_TOKEN:-}
+      # Touched by the backup service after each good daily backup; check-operations-health reports
+      # `operations.backup-stale` when it is missing or older than OPERATIONS_BACKUP_MAX_AGE_HOURS (26).
+      OPERATIONS_BACKUP_MARKER_PATH: /var/lib/zappyo-backup/last-success
     volumes:
       # Builds are downloaded and extracted here; size the disk for the largest builds times the
       # game-processing concurrency (kyp/deployment.md section 3). On the server, a folder on the attached
@@ -272,6 +275,8 @@ services:
       # The certificate alone (world-readable, mode 644); origin.key stays readable by root only and is
       # mounted into the proxy only.
       - ${ZAPPYO_TLS_DIR:?}/origin.pem:/run/zappyo-tls/origin.pem:ro
+      # The backup marker, written by the backup service (P8-PL-07).
+      - backup-state:/var/lib/zappyo-backup:ro
     networks: [edge, data]
     deploy:
       resources:
@@ -299,6 +304,8 @@ services:
       STORAGE_API_SECRET_ACCESS_KEY: ${STORAGE_API_SECRET_ACCESS_KEY:?}
       STORAGE_WORKER_ACCESS_KEY_ID: ${STORAGE_WORKER_ACCESS_KEY_ID:?}
       STORAGE_WORKER_SECRET_ACCESS_KEY: ${STORAGE_WORKER_SECRET_ACCESS_KEY:?}
+      STORAGE_BACKUP_ACCESS_KEY_ID: ${STORAGE_BACKUP_ACCESS_KEY_ID:?}
+      STORAGE_BACKUP_SECRET_ACCESS_KEY: ${STORAGE_BACKUP_SECRET_ACCESS_KEY:?}
       STORAGE_ENDPOINT: http://garage:3900
       STORAGE_REGION: garage
       STORAGE_FORCE_PATH_STYLE: 'true'
@@ -312,6 +319,59 @@ services:
       ADMIN_ORIGIN: https://admin.${ZAPPYO_DOMAIN}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
     networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+
+  # Backups (P8-PL-07, decision 0033): never started by `up` (profile `backup`; `run` starts it). The host's
+  # systemd timer runs the daily backup (infrastructure/backup/systemd/), and the deploy a database-only dump
+  # before migrating (ZAPPYO_DEPLOY_PRE_DEPLOY in /etc/zappyo/deploy.env, infrastructure/production/deploy.sh):
+  #   docker compose -p zappyo -f docker-compose.prod.yml --env-file … run --rm backup
+  #   docker compose -p zappyo -f docker-compose.prod.yml --env-file … run --rm backup database
+  # The database dump is encrypted with age to BACKUP_AGE_RECIPIENTS (public keys only: the private key is
+  # never on the server) and, with the games and media buckets, copied to the off-server S3 store. The
+  # restore commands are in kyp/runbooks.md ("Restore a backup").
+  backup:
+    <<: *app
+    image: ${ZAPPYO_IMAGE_REPOSITORY:?}/backup:${ZAPPYO_IMAGE_TAG:?}
+    profiles: [backup]
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: '5432'
+      PGUSER: zappyo
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: zappyo
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_REGION: garage
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_BACKUP_ACCESS_KEY_ID:?}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_BACKUP_SECRET_ACCESS_KEY:?}
+      STORAGE_BUCKET_GAMES: ${STORAGE_BUCKET_GAMES:-zappyo-games}
+      STORAGE_BUCKET_MEDIA: ${STORAGE_BUCKET_MEDIA:-zappyo-media}
+      # Checked by the backup itself when it runs, so the stack starts without them.
+      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
+      BACKUP_S3_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      BACKUP_S3_FORCE_PATH_STYLE: ${BACKUP_S3_FORCE_PATH_STYLE:-true}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      # The marker the worker reads (read-only there), and the work folder a dump waits in while it is
+      # checked and encrypted (size it for one dump).
+      - backup-state:/var/lib/zappyo-backup
+      - backup-work:/var/cache/zappyo-backup
+    # `data` for PostgreSQL and Garage; `offsite` is its only way out, to the off-server store.
+    networks: [data, offsite]
     deploy:
       resources:
         limits:
@@ -438,6 +498,8 @@ networks:
   data:
     internal: true
   updates: {}
+  # The backup container's way to the off-server store; nothing else joins it.
+  offsite: {}
 
 volumes:
   postgres-data:
@@ -446,3 +508,5 @@ volumes:
   garage-data:
   clamav-signatures:
   worker-temp:
+  backup-state:
+  backup-work:

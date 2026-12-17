@@ -1,0 +1,14 @@
+# Starts zappyo-backup@<environment>.service every day (P8-PL-07). 03:15 UTC is a quiet hour for the site;
+# staging's timer runs at the same time, which is fine on one server with one database dump each.
+# Persistent: a run missed while the server was off happens at the next boot.
+
+[Unit]
+Description=Daily Zappyo backup of %i
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -10,6 +10,9 @@ location /media/ {
   proxy_set_header Host "${STORAGE_BUCKET_MEDIA}.${PROXY_GARAGE_WEB_ROOT_DOMAIN}";
   proxy_hide_header x-amz-request-id;
   proxy_hide_header x-amz-id-2;
+  # Written by rclone on files a backup restore copied back.
+  proxy_hide_header x-amz-meta-mtime;
+  proxy_hide_header x-amz-meta-btime;
   add_header X-Content-Type-Options "nosniff" always;
   proxy_intercept_errors on;
   error_page 403 404 =404 /__zappyo/not-found;

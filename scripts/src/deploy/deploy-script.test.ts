@@ -35,7 +35,7 @@ has() { [[ " $1 " == *" $2 "* ]]; }
 args=" $* "
 if [[ "$1" == compose ]]; then
   if [[ "$args" == *" config --images "* ]]; then
-    for service in web admin api worker migrate; do
+    for service in web admin api worker migrate backup; do
       printf 'ghcr.io/owner/zappyo/%s:%s\\n' "$service" "$ZAPPYO_IMAGE_TAG"
     done
     exit 0
@@ -274,6 +274,26 @@ describe('deploy.sh', () => {
     expect(refused.status).toBe(1);
     expect(refused.output).toContain('deploy.env line 1: only ZAPPYO_DEPLOY_PRE_DEPLOY');
     expect(refused.calls).toEqual([]);
+  });
+
+  it('tells the pre-deploy command which project, file, release and tag it runs for', () => {
+    const seen = path.join(work, 'hook-context');
+    const hook = deployScript(
+      'b',
+      ['deploy', 'staging', 'bbb222'],
+      {},
+      {
+        ZAPPYO_DEPLOY_PRE_DEPLOY: `printf '%s\\n' "$ZAPPYO_HOOK_PROJECT" "$ZAPPYO_HOOK_ENV_FILE" "$ZAPPYO_HOOK_RELEASE_DIR" "$ZAPPYO_HOOK_TAG" > ${seen}`,
+      },
+    );
+
+    expect(hook.status).toBe(0);
+    expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual([
+      'zappyo-staging',
+      path.join(work, 'staging.env'),
+      releases.b,
+      'bbb222',
+    ]);
   });
 
   it('keeps the previous release, removes older images, and rolls back by hand', () => {

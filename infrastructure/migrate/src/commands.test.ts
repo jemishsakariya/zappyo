@@ -12,6 +12,8 @@ const SETUP_ENVIRONMENT = {
   STORAGE_API_SECRET_ACCESS_KEY: KEY_HEX,
   STORAGE_WORKER_ACCESS_KEY_ID: 'GK000000000000000000000003',
   STORAGE_WORKER_SECRET_ACCESS_KEY: 'b'.repeat(64),
+  STORAGE_BACKUP_ACCESS_KEY_ID: 'GK000000000000000000000004',
+  STORAGE_BACKUP_SECRET_ACCESS_KEY: 'c'.repeat(64),
   WEB_ORIGIN: 'https://zappyo.games',
   ADMIN_ORIGIN: 'https://admin.zappyo.games',
   STORAGE_ENDPOINT: 'http://garage:3900',
@@ -81,7 +83,7 @@ describe('runCommand', () => {
     await runCommand('setup', run.dependencies);
 
     expect(run.steps).toEqual([
-      'storage:api+worker',
+      'storage:api+worker+backup',
       `migrations:${SETUP_ENVIRONMENT.DATABASE_URL}`,
       'reference-data',
     ]);
@@ -91,7 +93,7 @@ describe('runCommand', () => {
   it('stops at the first failing step, so the apps never start on a half-ready stack', async () => {
     const storageDown = recordingDependencies(SETUP_ENVIRONMENT, 'storage');
     await expect(runCommand('setup', storageDown.dependencies)).rejects.toThrow('Garage is down');
-    expect(storageDown.steps).toEqual(['storage:api+worker']);
+    expect(storageDown.steps).toEqual(['storage:api+worker+backup']);
 
     const badMigration = recordingDependencies(SETUP_ENVIRONMENT, 'migrations');
     await expect(runCommand('setup', badMigration.dependencies)).rejects.toThrow(
@@ -104,7 +106,7 @@ describe('runCommand', () => {
     const run = recordingDependencies({ DATABASE_URL: SETUP_ENVIRONMENT.DATABASE_URL });
 
     await expect(runCommand('setup', run.dependencies)).rejects.toThrow(
-      /GARAGE_ADMIN_TOKEN[\s\S]*STORAGE_WORKER_SECRET_ACCESS_KEY[\s\S]*STORAGE_ENDPOINT/,
+      /GARAGE_ADMIN_TOKEN[\s\S]*STORAGE_WORKER_SECRET_ACCESS_KEY[\s\S]*STORAGE_BACKUP_SECRET_ACCESS_KEY[\s\S]*STORAGE_ENDPOINT/,
     );
     expect(run.steps).toEqual([]);
   });

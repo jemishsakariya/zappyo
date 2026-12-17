@@ -9,7 +9,7 @@ P8-PL-12 and P8-BE-13; each runbook is followed once on staging by someone who d
 | [Set up a server](#set-up-a-server) | Written (P8-PL-03, 2026-12-17); the script tested in Ubuntu 24.04 containers, not yet run on a real server |
 | [Deploy a release](#deploy-a-release) | Written (P8-PL-06, 2026-12-17); the script tested on the production-stack check, not yet on staging |
 | [Roll back a release](#roll-back-a-release) | Written (P8-PL-06, 2026-12-17); the automatic and the manual rollback tested on the production-stack check, not yet on staging |
-| Restore a backup | Not written yet (P8-PL-07) |
+| [Restore a backup](#restore-a-backup) (and set the backups up) | Written (P8-PL-07, 2026-12-17); the whole restore tested on one machine with `pnpm backup:check` (last test 2026-12-17), not yet on a throwaway server |
 | [Rotate a secret](#rotate-a-secret) | Written (P8-BE-04, 2026-12-17); `ENCRYPTION_KEY` drilled locally, not yet followed on staging |
 | A build is stuck or failed; the queue is backing up | Not written yet (P8-BE-13) |
 | Storage is full; Redis was lost; a migration failed | Not written yet (P8-BE-13) |
@@ -60,6 +60,7 @@ Once per server, and again after changing the script or when Cloudflare's addres
    buckets and keys; then invite the first admin once per environment:
    `infrastructure/production/deploy.sh compose production run --rm migrate first-admin`
    ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)).
+10. Set the backups up ("Restore a backup", first part) before real data arrives.
 
 When Cloudflare changes its ranges: `pnpm proxy:cloudflare-ips`, commit, deploy (the proxy's list), then run
 the script again on the server from the new release folder (the firewall's list).
@@ -78,12 +79,12 @@ Normally nothing is done by hand ([deployment.md](./deployment.md) section 7):
 
 What the deploy does on the server (`infrastructure/production/deploy.sh`, run from
 `/opt/zappyo/releases/<commit>/`): pull the images, check all five exist, run the pre-deploy command
-(`ZAPPYO_DEPLOY_PRE_DEPLOY`, the backup once P8-PL-07 sets it), run `migrate`, start the release with
+(`ZAPPYO_DEPLOY_PRE_DEPLOY`, the database dump of "Restore a backup"), run `migrate`, start the release with
 `docker compose up --wait`, ask every app's readiness route, and record the result in
 `/var/lib/zappyo/deploy/<project>.state` and `.history`. Settings for the workflow's deploys go in
 `/etc/zappyo/deploy.env` (owned by root, one `NAME=value` per line; only `ZAPPYO_DEPLOY_PRE_DEPLOY`,
 `ZAPPYO_DEPLOY_WAIT_SECONDS` and `ZAPPYO_DEPLOY_PRUNE_IMAGES` are read from it), for example the backup
-command once the backups exist (P8-PL-07).
+command ("Restore a backup", "Set the backups up").
 
 | Exit | Meaning | What to do |
 |---|---|---|
@@ -130,6 +131,101 @@ started again; `2` means neither started: check `deploy.sh status`, the containe
 
 To go back further than one release, deploy that older commit from GitHub the same way; its images stay in
 GHCR. A game's content is rolled back separately and at once: activate the earlier build in the admin panel.
+
+## Restore a backup
+
+The backups ([deployment.md](./deployment.md) section 11, [decision 0033](./decisions/0033-backups-from-one-container.md))
+are age-encrypted database dumps and copies of the games and media buckets in the off-server store. Restore
+when the server or its disks are lost, or the database is damaged beyond a fix. Restore into an **empty**
+stack only: the restore command refuses a database that already holds tables.
+
+`pnpm backup:check` runs these same steps on one machine, with a Garage container standing in for the
+store; run it after changing anything here. **Last restore test:** 2026-12-17, `pnpm backup:check` (the
+whole restore to a healthy stack took 40 s for a small stack). Not yet done on a throwaway server
+(P8-PL-07, Blocked items); write the date here each time, at least every three months.
+
+### Set the backups up (once per server)
+
+1. **The off-server store.** An S3-compatible bucket at another provider that keeps object metadata
+   (`Content-Type`, `Content-Encoding`, `Cache-Control`, `x-amz-meta-*`), with a key that can list, read,
+   write and delete in that bucket only. Before relying on it, check that it keeps the headers: after the
+   first backup, `rclone lsjson --metadata` of a game file in `storage/games/current/` must show its
+   `content-type`, `cache-control` and, for compressed files, `content-encoding`.
+2. **The age key pair, on your own machine** (never on the server): `age-keygen -o zappyo-backup.key`. It
+   prints the public key (`age1…`). Keep `zappyo-backup.key` in the password manager and give a copy to a
+   second person. Several public keys can be listed (separated by spaces), one per person, so either can
+   restore. Losing every private key makes every backup useless.
+3. In `/etc/zappyo/production.env` (and `staging.env`, with `BACKUP_S3_PREFIX=staging`) set the
+   `BACKUP_*` values of `infrastructure/production/production.env.example`: `BACKUP_AGE_RECIPIENTS` (the
+   public keys), `BACKUP_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_PREFIX`, `_ACCESS_KEY_ID`,
+   `_SECRET_ACCESS_KEY`. `STORAGE_BACKUP_ACCESS_KEY_ID` and `_SECRET_ACCESS_KEY` are made like the other
+   storage keys (`GK` + 24 hex characters, and `openssl rand -hex 32`); the next deploy's `migrate` step
+   creates the key in Garage with the games and media buckets only.
+4. **Keep a copy of both environment files off the server** (password manager): the restore needs the
+   same `ENCRYPTION_KEY`, passwords and storage keys, because the database holds values encrypted with
+   `ENCRYPTION_KEY`.
+5. **The dump before every deploy.** Add this one line to `/etc/zappyo/deploy.env`:
+
+   ```text
+   ZAPPYO_DEPLOY_PRE_DEPLOY=ZAPPYO_IMAGE_TAG="$ZAPPYO_HOOK_TAG" docker compose --project-name "$ZAPPYO_HOOK_PROJECT" --project-directory "$ZAPPYO_HOOK_RELEASE_DIR" --file "$ZAPPYO_HOOK_RELEASE_DIR/docker-compose.prod.yml" --env-file "$ZAPPYO_HOOK_ENV_FILE" run --rm --no-TTY backup database
+   ```
+
+   If the dump fails, `deploy.sh` stops before anything changes.
+6. **The daily backup.** As root, from the current release folder:
+
+   ```bash
+   install -m 644 infrastructure/backup/systemd/zappyo-backup@.service /etc/systemd/system/
+   install -m 644 infrastructure/backup/systemd/zappyo-backup@.timer /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl enable --now zappyo-backup@production.timer zappyo-backup@staging.timer
+   systemctl start zappyo-backup@production.service      # the first run now; the first copy of the games is the longest
+   journalctl -u zappyo-backup@production.service        # "backup finished", and the marker written
+   ```
+
+7. Check it: `infrastructure/production/deploy.sh compose production run --rm backup list` shows the
+   dumps. The worker reports `operations.backup-stale` to Sentry when the newest good backup is over 26
+   hours old; a run that starts during a deploy fails, and the next day's run catches up.
+
+### Restore
+
+Needs: a server set up with "Set up a server" (steps 1 to 8), the saved environment files, a private age
+key, and the release to run (normally the last one deployed). Time it; the target is 4 hours
+([deployment.md](./deployment.md) section 12). Commands are run as the deploy user from the release folder
+`/opt/zappyo/releases/<commit>/`, with `ENV=production` (or `staging`); `dc` below stands for
+`docker compose --project-name zappyo --file docker-compose.prod.yml --env-file /etc/zappyo/production.env`
+with `ZAPPYO_IMAGE_TAG=<commit>` set (the project is `zappyo-staging` for staging).
+
+1. Put the saved environment file in `/etc/zappyo/` and run the setup script again (it sets its mode).
+   Copy the private key to the server for the restore only: `install -m 600 zappyo-backup.key
+   /root/zappyo-backup.key` (as root).
+2. Get the release's images: log in to GHCR, `dc --profile backup pull`, log out.
+3. Start only the data stores: `dc up -d --wait postgres garage`.
+4. See what is there: `dc run --rm backup list`. The newest daily dump is used unless you name one
+   (`daily/…`, `before-deploy/…` or `monthly/…`).
+5. Restore the database, as root (the key file is root's; the container still has no capabilities):
+
+   ```bash
+   ZAPPYO_IMAGE_TAG=<commit> docker compose --project-name zappyo --file docker-compose.prod.yml \
+     --env-file /etc/zappyo/production.env run --rm --user root \
+     --volume /root/zappyo-backup.key:/run/secrets/backup-age-identity:ro backup restore-database latest
+   ```
+
+   It refuses a database that holds tables, restores in one transaction and prints the time it took.
+6. Prepare storage and apply any newer migrations: `dc run --rm migrate` (it creates the buckets and the
+   keys, and finds no pending migration if the release matches the dump).
+7. Copy the buckets back: `dc run --rm backup restore-storage`. It copies `current` into the games and media
+   buckets and never deletes; a file deleted in the 30 days before the loss is in
+   `storage/<bucket>/deleted/<day>/` if you need it.
+8. Start everything: `infrastructure/production/deploy.sh deploy production <commit>` (it migrates, starts
+   and checks readiness, and writes the state file the backup timer reads), or `dc up -d --wait`.
+9. Delete the key: `shred -u /root/zappyo-backup.key`.
+10. Check: sign in to the admin panel, open a published game, check the audit log has the last entries,
+    and run the outside checks against the hosts. Point Cloudflare DNS at the new server if it is a new
+    one. Re-enable the backup timer (set-up step 6) on a new server.
+11. Write the date and the time each step took in "Last restore test" above.
+
+To restore only one deleted game file or build, do not restore the whole stack: copy it from
+`storage/games/current/` or `storage/games/deleted/<day>/` with rclone and the store's key.
 
 ## Rotate a secret
 

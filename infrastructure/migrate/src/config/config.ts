@@ -2,7 +2,8 @@
  * The migrate image's settings: every environment variable it reads, checked once with Zod (kyp/conventions.md
  * section 7). Nothing else in this package reads `process.env`.
  *
- * `setup` (the default) needs the database, Garage's admin API and the two apps' storage keys; `first-admin`
+ * `setup` (the default) needs the database, Garage's admin API and the storage keys of the two apps and the
+ * backup container; `first-admin`
  * needs only the database, the admin panel's origin and the admin's email; `status` only the database.
  */
 import { checkStorageConfig, type StorageConfig } from '@zappyo/storage';
@@ -24,6 +25,8 @@ const SetupEnvSchema = z.object({
   STORAGE_API_SECRET_ACCESS_KEY: GarageKeySecret,
   STORAGE_WORKER_ACCESS_KEY_ID: GarageKeyId,
   STORAGE_WORKER_SECRET_ACCESS_KEY: GarageKeySecret,
+  STORAGE_BACKUP_ACCESS_KEY_ID: GarageKeyId,
+  STORAGE_BACKUP_SECRET_ACCESS_KEY: GarageKeySecret,
   WEB_ORIGIN: origin,
   ADMIN_ORIGIN: origin,
 });
@@ -36,9 +39,9 @@ const FirstAdminEnvSchema = z.object({
   SEED_ADMIN_EMAIL: z.email(),
 });
 
-/** One Garage access key of an app. */
+/** One Garage access key of an app, or of the backup container (decision 0033). */
 export interface AppStorageKey {
-  readonly name: 'api' | 'worker';
+  readonly name: 'api' | 'worker' | 'backup';
   readonly id: string;
   readonly secret: string;
 }
@@ -115,6 +118,11 @@ export function parseSetupConfig(environment: Record<string, string | undefined>
         name: 'worker',
         id: env.STORAGE_WORKER_ACCESS_KEY_ID,
         secret: env.STORAGE_WORKER_SECRET_ACCESS_KEY,
+      },
+      {
+        name: 'backup',
+        id: env.STORAGE_BACKUP_ACCESS_KEY_ID,
+        secret: env.STORAGE_BACKUP_SECRET_ACCESS_KEY,
       },
     ],
     uploadOrigins: { webOrigin: env.WEB_ORIGIN, adminOrigin: env.ADMIN_ORIGIN },

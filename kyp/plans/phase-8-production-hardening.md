@@ -439,6 +439,41 @@ Write each one into its step, or in a decision record where it is a real choice.
     deleted files kept 30 days in a dated folder, from one backup container ([decision
     0031](../decisions/0031-phase-8-production-rules.md) section 3). Built and restore-tested locally against
     a stand-in off-server bucket; the real location waits for the owner.
+  - **Built (2026-12-17), step not ticked** ([decision 0033](../decisions/0033-backups-from-one-container.md)):
+    the `backup` image (`infrastructure/docker/backup.Dockerfile`: `postgres:18-alpine` with age 1.4.0 and
+    rclone 1.76.1, checksums pinned; uid 70, read-only, no capabilities) and its script
+    `infrastructure/backup/bin/zappyo-backup` (`backup`, `database`, `list`, `restore-database`,
+    `restore-storage`); the `backup` service in `docker-compose.prod.yml` (profile `backup`, networks `data`
+    and `offsite`, volumes `backup-state` and `backup-work`) with its own Garage key (`STORAGE_BACKUP_*`,
+    games and media buckets only, made by `migrate`); retention 30 daily, 12 monthly, 30 days of
+    pre-deploy dumps and of deleted files; the success marker read by the worker (P8-PL-08, wired); the
+    host timer `infrastructure/backup/systemd/zappyo-backup@.timer` (03:15 UTC) running the current
+    release's `deploy.sh compose`; the pre-deploy dump through `ZAPPYO_DEPLOY_PRE_DEPLOY` (`deploy.sh` now
+    hands the command the project, environment file, release folder and tag, and pulls, checks and prunes
+    the backup image as a sixth release image; the deploy workflow builds and pushes it, CI scans it with
+    Trivy and checks its scripts with ShellCheck); the proxy hides `x-amz-meta-mtime` and `-btime` (written
+    by rclone on restored files); `pnpm backup:check` (`scripts/backup-check.ts`), the whole backup and
+    restore on one machine, added to CI's "Production stack check" job; the runbook "Restore a backup";
+    [../deployment.md](../deployment.md) section 11.
+  - **Tests (passed, 2026-12-17):** `infrastructure/backup/test/backup-image.integration.test.ts` (11 tests:
+    missing settings and a wrong age key refused; a daily run with encryption, retention, monthly copies,
+    headers kept and the marker; a changed and a deleted file kept in the day's folder; a failed run keeps
+    the marker; the pre-deploy dump; `list`; restore refused without the key and into a non-empty
+    database; restore of the newest dump with every row, partition and trigger; buckets restored with
+    their headers); `pnpm backup:check` (8 checks: the daily backup and the worker reading the marker, a
+    failed backup keeping the marker, the pre-deploy dump, the restored fingerprint of audit log, games,
+    builds, partitions, migrations and triggers, a published game playing from restored files, all 44
+    game-header tests on the restored files, no `x-amz-*` header and the media file served, the audit log
+    complete and still append-only; the whole restore 40 s); `deploy.sh` run by hand against the restored
+    stack with the pre-deploy dump in its settings file (exit 0), then the timer's command through
+    `deploy.sh compose` (a daily backup, marker written); `scripts/src/backup-check/plan.test.ts` (14),
+    `scripts/src/deploy/deploy-script.test.ts` (12, one new: the pre-deploy command's context),
+    `infrastructure/migrate` unit tests (33, with the backup key's buckets); `systemd-analyze verify` of the
+    timer and service; ShellCheck on the scripts.
+  - **Not done:** a backup to the owner's real store, the timer running on a server, and a restore onto a
+    throwaway server with the smoke tests (Blocked items). The worker image used by the check predates
+    `check-operations-health`, so the alert itself was not run against the marker; the check reads the
+    marker from inside the worker through the same read-only mount.
 
 - [ ] **P8-PL-08 — Monitoring, error tracking and alerts**
   - **Do:** Add error tracking (Sentry) to web, admin, API and worker; uptime checks for each host type;
@@ -476,7 +511,9 @@ Write each one into its step, or in a decision record where it is a real choice.
     an error-rate alert (a Sentry alert rule on the error events, made in the owner's project), the uptime
     checks (the checker is chosen before launch), source-map upload from CI.
   - **Not wired yet in `docker-compose.prod.yml` (found when merging the stack, 2026-12-17):** the worker
-    needs `OPERATIONS_BACKUP_MARKER_PATH` (with the backups, P8-PL-07); until then that check is off. The
+    needs `OPERATIONS_BACKUP_MARKER_PATH` (with the backups, P8-PL-07); until then that check is off.
+    **Wired (P8-PL-07, 2026-12-17):** the worker mounts the `backup-state` volume read-only at
+    `/var/lib/zappyo-backup` with `OPERATIONS_BACKUP_MARKER_PATH=/var/lib/zappyo-backup/last-success`. The
     worker's temp folder check already covers the disk that holds the Docker volumes. **Wired since
     (P8-PL-06, 2026-12-17):** the deploy workflow builds with `--build-arg SENTRY_RELEASE=<commit>`, and the
     worker gets `OPERATIONS_TLS_CERTIFICATE_PATH=/run/zappyo-tls/origin.pem` with only `origin.pem` mounted
@@ -630,6 +667,7 @@ Write each one into its step, or in a decision record where it is a real choice.
 | P8-PL-03: the setup script on a real (throwaway) server, the block storage mount, and a port scan from outside showing only SSH, with 80 and 443 answering through Cloudflare only | The server (P8-PL-02). The script passes ShellCheck and two runs in Ubuntu 24.04 containers | 2026-12-17 |
 | P8-PL-05: the Cloudflare dashboard (DNS, TLS, origin certificates, cache, compression, firewall rules), the zone id and purge token on the server, the cache-status checks and a real purge | The owner's Cloudflare account and zone, and the server. Every setting is written in `infrastructure/cloudflare/README.md`; the purge is built and tested against a stand-in | 2026-12-17 |
 | P8-PL-06: the first push to GHCR and deploy over SSH, a harmless change through the whole pipeline, a broken image rolled back on staging, a release tag to production | The server, the four `DEPLOY_SSH_*` repository secrets and the variable `DEPLOY_PUBLISH_IMAGES=true` (until then the deploy jobs are skipped); the branch rule on `main` (Phase 1 Blocked item), so a red check cannot reach staging | 2026-12-17 |
+| P8-PL-07: a backup to the real off-server store, the timer enabled on the server, and a restore onto a throwaway server with the smoke tests and a game played | The owner's off-server store and its key, the age key pair (kept by the owner and a second person), and the server (P8-PL-02). Everything else is built and passes `pnpm backup:check` against a stand-in store | 2026-12-17 |
 
 ## Change log
 
@@ -648,3 +686,4 @@ Write each one into its step, or in a decision record where it is a real choice.
 | 2026-12-17 | The production stack and error monitoring merged on main (6da245d); CI green on all 12 jobs (run 50024975826), the first green run of "Production stack check" and "Image scan (Trivy)". P8-PL-08 lists what `docker-compose.prod.yml` does not wire yet. |
 | 2026-12-17 | P8-PL-03, P8-PL-05 and P8-PL-06 built up to the server ([decision 0032](../decisions/0032-deploy-and-rollback-on-one-server.md)): the server setup script, the Cloudflare setup notes and the worker's edge purge, the deploy workflow to GHCR, staging and production with the server's deploy and rollback script (tested on the production-stack check), ShellCheck in CI, and the runbooks "Set up a server", "Deploy a release" and "Roll back a release". P8-PL-08: the certificate is mounted into the worker and `SENTRY_RELEASE` is built in. None ticked: Blocked rows added for the server, Cloudflare and the deploy secrets. |
 | 2026-12-17 | Deploy work merged on main. Image publishing to GHCR now also waits for the repository variable `DEPLOY_PUBLISH_IMAGES=true` (decision 0032 point 6, runbook "Set up a server"), so no images fill the private registry before a server exists. |
+| 2026-12-17 | P8-PL-07 built up to the owner's store ([decision 0033](../decisions/0033-backups-from-one-container.md)), not ticked: the backup image and script, the `backup` service and its Garage key, the systemd timer, the pre-deploy dump through `deploy.sh` (which now treats `backup` as a sixth release image), the marker wired into the worker (P8-PL-08), `pnpm backup:check` in CI, the runbook "Restore a backup". Blocked row added for the real store, the timer on the server and a restore onto a throwaway server. |

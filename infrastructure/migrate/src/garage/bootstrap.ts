@@ -49,6 +49,11 @@ export interface GarageKeyGrant {
   name: string;
   /** Owner rights. Local development only: in production no app key may change a bucket's settings. */
   isOwner: boolean;
+  /**
+   * The only buckets this key may use, each one of `bucketNames`. Not set: every bucket. The backup key
+   * reads and restores the games and media buckets and never sees quarantine (decision 0033).
+   */
+  bucketNames?: readonly string[];
 }
 
 export interface GarageBootstrapOptions {
@@ -59,7 +64,10 @@ export interface GarageBootstrapOptions {
    * quarantine bucket: its files are unchecked uploads.
    */
   websiteBucketNames?: readonly string[];
-  /** Every key gets read and write on every bucket (Garage's rights are per bucket, BE-0036). */
+  /**
+   * Every key gets read and write on every bucket, or on its own `bucketNames` (Garage's rights are per
+   * bucket, BE-0036).
+   */
   keys: readonly GarageKeyGrant[];
   capacityBytes?: number;
 }
@@ -195,6 +203,14 @@ export async function bootstrapGarage({
   if (keys.length === 0) {
     throw new Error('Garage setup needs at least one access key.');
   }
+  for (const key of keys) {
+    const outside = (key.bucketNames ?? []).filter((name) => !bucketNames.includes(name));
+    if (outside.length > 0) {
+      throw new Error(
+        `Key ${key.name} was given buckets that are not created: ${outside.join(', ')}.`,
+      );
+    }
+  }
   const report: GarageBootstrapReport = {
     layoutApplied: await ensureLayout(admin, capacityBytes),
     keysCreated: [],
@@ -212,7 +228,7 @@ export async function bootstrapGarage({
     if (created) {
       report.bucketsCreated.push(name);
     }
-    for (const key of keys) {
+    for (const key of keys.filter((grant) => grant.bucketNames?.includes(name) ?? true)) {
       if (await ensureKeyCanUseBucket(admin, bucket, key)) {
         report.permissionsGranted.push(`${name} (${key.name})`);
       }

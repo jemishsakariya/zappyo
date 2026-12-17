@@ -1,0 +1,24 @@
+# Added to docker-compose.prod.yml by the backup check only (`pnpm backup:check`,
+# scripts/src/backup-check/plan.ts). Never used on a server.
+#
+# - mailpit: the mail server the worker sends to, as in the production-stack check.
+# - offsite: the backup container's way out joins a network the check makes before the first stack and
+#   removes after the last, with the stand-in for the off-server store on it. Both Compose projects of the
+#   check (the stack that is backed up and the one it is restored into) use it, so the stand-in outlives the
+#   first stack, as the real store outlives a lost server.
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.28.0
+    restart: 'no'
+    networks: [data]
+
+  worker:
+    depends_on:
+      mailpit:
+        condition: service_started
+
+networks:
+  offsite:
+    name: ${BACKUP_CHECK_OFFSITE_NETWORK:?}
+    external: true

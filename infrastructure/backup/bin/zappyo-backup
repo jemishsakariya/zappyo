@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# The backup container's one command (P8-PL-07, kyp/deployment.md section 11, kyp/runbooks.md "Restore a
+# backup", kyp/decisions/0033-backups-from-one-container.md).
+#
+#   zappyo-backup backup                  The daily run (the default): dump the database, copy the games and
+#                                         media buckets, apply the retention, then touch the marker the
+#                                         worker's check-operations-health reads. A failed step stops the
+#                                         run with a non-zero exit and the marker untouched, so the
+#                                         "backup-stale" alert fires.
+#   zappyo-backup database                Only a database dump, kept in before-deploy/ (run before every
+#                                         deploy's migrations). Never touches the marker.
+#   zappyo-backup list                    The dumps in the off-server store, oldest first.
+#   zappyo-backup restore-database [DUMP] Decrypt a dump (default: the newest) with the age identity in
+#                                         BACKUP_AGE_IDENTITY_FILE and restore it into an EMPTY database.
+#   zappyo-backup restore-storage         Copy the games and media buckets back into Garage.
+#
+# Settings come only from environment variables; each command checks the ones it needs and names those
+# that are missing, never their values.
+set -Eeuo pipefail
+
+readonly LIBRARY_DIR="${ZAPPYO_BACKUP_LIBRARY_DIR:-/usr/local/lib/zappyo-backup}"
+# shellcheck source=../lib/common.sh
+source "$LIBRARY_DIR/common.sh"
+# shellcheck source=../lib/retention.sh
+source "$LIBRARY_DIR/retention.sh"
+# shellcheck source=../lib/database.sh
+source "$LIBRARY_DIR/database.sh"
+# shellcheck source=../lib/storage.sh
+source "$LIBRARY_DIR/storage.sh"
+
+run_daily_backup() {
+  require_offsite_settings
+  require_storage_settings
+  require_settings BACKUP_AGE_RECIPIENTS PGHOST PGUSER PGPASSWORD PGDATABASE
+  configure_remotes
+  check_age_recipients
+  local started_at
+  started_at=$(date -u +%s)
+  log "backup started"
+
+  local dump_name
+  dump_name=$(dump_name_for_now)
+  dump_database_to "$DAILY_FOLDER" "$dump_name"
+  keep_monthly_copy "$dump_name"
+  copy_buckets_offsite
+  apply_retention
+
+  write_success_marker
+  log "backup finished in $(($(date -u +%s) - started_at)) s"
+}
+
+run_database_only() {
+  require_offsite_settings
+  require_settings BACKUP_AGE_RECIPIENTS PGHOST PGUSER PGPASSWORD PGDATABASE
+  configure_remotes
+  check_age_recipients
+  dump_database_to "$BEFORE_DEPLOY_FOLDER" "$(dump_name_for_now)"
+  prune_dated_dumps "$BEFORE_DEPLOY_FOLDER" "$DAILY_DUMP_DAYS"
+  log "database dump finished (before-deploy; the marker is only written by the daily backup)"
+}
+
+main() {
+  local command="${1:-backup}"
+  if (($# > 0)); then shift; fi
+  case "$command" in
+    backup) run_daily_backup ;;
+    database) run_database_only ;;
+    list)
+      require_offsite_settings
+      configure_remotes
+      list_dumps
+      ;;
+    restore-database)
+      require_offsite_settings
+      require_settings PGHOST PGUSER PGPASSWORD PGDATABASE
+      configure_remotes
+      restore_database "${1:-latest}"
+      ;;
+    restore-storage)
+      require_offsite_settings
+      require_storage_settings
+      configure_remotes
+      restore_buckets
+      ;;
+    *) fail "unknown command \"$command\"; use backup, database, list, restore-database or restore-storage" ;;
+  esac
+}
+
+trap 'log "error: the command stopped at line $LINENO with exit code $?"' ERR
+trap remove_work_files EXIT
+main "$@"

@@ -78,6 +78,7 @@ starts the same file on the machine it runs on, with production settings except 
 | `api` | Built from `infrastructure/docker/api.Dockerfile` | Fastify |
 | `worker` | Built from `infrastructure/docker/worker.Dockerfile` | BullMQ; needs temp disk space for extraction: each build being processed uses up to its extracted size in `WORKER_TEMP_DIR` (default: the system temp folder) |
 | `migrate` | Built from `infrastructure/docker/migrate.Dockerfile` | One-off: prepares storage, applies migrations, loads the reference data, then exits ([BE-0036](./backend/decisions/BE-0036-the-migrate-image-prepares-storage-and-the-database.md)) |
+| `backup` | Built from `infrastructure/docker/backup.Dockerfile` (on `postgres:18-alpine`, with age and rclone) | One-off, Compose profile `backup`, never started by `up`: the daily backup (host systemd timer) and the dump before each deploy (section 11, [decision 0033](./decisions/0033-backups-from-one-container.md)). Networks `data` and `offsite` (its only way out) |
 | `postgres` | Official PostgreSQL 18 (`postgres:18-alpine`) | Data on a named volume |
 | `redis` | Valkey 9.2 | `REDIS_PASSWORD`, `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (queues must never lose a job) |
 | `garage` | Official Garage | Data on block storage (`GARAGE_DATA`) |
@@ -322,8 +323,9 @@ runs against the new schema. Game content rollback is separate and instant — a
 the admin panel.
 
 **As built (P8-PL-06, 2026-12-17).** `infrastructure/production/deploy.sh deploy <production|staging> <commit>`
-pulls the five images and checks they exist, runs `ZAPPYO_DEPLOY_PRE_DEPLOY` (step 1, the backup: set it with
-P8-PL-07 in `/etc/zappyo/deploy.env`, which the script reads on every run), runs `migrate` (step 2), runs `docker compose up --detach --wait --remove-orphans` (step 3; Compose
+pulls the five images and checks they exist, runs `ZAPPYO_DEPLOY_PRE_DEPLOY` (step 1, the backup: `backup database`
+of section 11, set in `/etc/zappyo/deploy.env`, which the script reads on every run; the command gets
+`ZAPPYO_HOOK_PROJECT`, `_ENV_FILE`, `_RELEASE_DIR` and `_TAG` of the release being deployed), runs `migrate` (step 2), runs `docker compose up --detach --wait --remove-orphans` (step 3; Compose
 replaces each changed container, so step 4 is a restart of a few seconds, not a switch), and then asks every
 app's readiness route from inside its container (`api` and `worker` `/health/ready`, `web` and `admin`
 `/internal/health`, the proxy's own health listener). If the start or a readiness check fails, it shows
@@ -392,7 +394,9 @@ these paths can be reached from the internet: the proxy refuses `/internal/*` an
 
   A path that is not set skips its check with a log line. The production stack has to mount the data volume,
   the backup marker (touched by the backup job after each good backup) and the certificate read-only into
-  the worker (P8-PL-04, P8-PL-06). The certificate is mounted (2026-12-17): `docker-compose.prod.yml` mounts
+  the worker (P8-PL-04, P8-PL-06). The backup marker is mounted (P8-PL-07, 2026-12-17): the worker has the
+  `backup-state` volume read-only at `/var/lib/zappyo-backup` and `OPERATIONS_BACKUP_MARKER_PATH` set to
+  its `last-success` file (section 11). The certificate is mounted (2026-12-17): `docker-compose.prod.yml` mounts
   `${ZAPPYO_TLS_DIR}/origin.pem` alone, read-only, at `/run/zappyo-tls/origin.pem` and sets
   `OPERATIONS_TLS_CERTIFICATE_PATH`; the key is mounted into the proxy only, and `pnpm prod:check` fails if
   any other container mounts it. Run it by hand: `pnpm --filter @zappyo/worker run-job check-operations-health`.
@@ -417,6 +421,28 @@ these paths can be reached from the internet: the proxy refuses `/internal/*` an
 A backup that has never been restored is not a backup. **Restore is tested** when backups are first set up
 and then every three months; the date of the last test is written in the runbook.
 
+**As built (P8-PL-07, 2026-12-17, [decision 0033](./decisions/0033-backups-from-one-container.md)).** One
+image, `backup` (`infrastructure/docker/backup.Dockerfile`, scripts in `infrastructure/backup/`): `pg_dump`
+and `pg_restore` from `postgres:18-alpine`, age 1.4.0 and rclone 1.76.1. It runs as uid 70, read-only, with
+no capabilities, on the `data` network and on `offsite`, its only way out.
+
+| What | How |
+|---|---|
+| Daily run | `zappyo-backup@<environment>.timer` (host systemd, `infrastructure/backup/systemd/`) at 03:15 UTC (+ up to 10 min), `Persistent=true`. It runs `deploy.sh compose <environment> run --rm backup` of the running release |
+| Before each deploy | `ZAPPYO_DEPLOY_PRE_DEPLOY` in `/etc/zappyo/deploy.env` runs `backup database` with the release being deployed (runbooks.md, "Restore a backup", has the line); if it fails, nothing is deployed |
+| Database | `pg_dump --format=custom` of everything (the analytics partitions are raw SQL, BE-0032), checked with `pg_restore --list`, encrypted with age to `BACKUP_AGE_RECIPIENTS` (public keys only; the private key is never on the server) |
+| Buckets | `rclone sync --metadata` of the games and media buckets into `storage/<bucket>/current`; a changed or deleted file moves to `storage/<bucket>/deleted/<YYYY-MM-DD>/`. Quarantine is never copied. The container's Garage key (`STORAGE_BACKUP_*`) has the games and media buckets only |
+| Off-server store | Any S3-compatible store that keeps object metadata (`BACKUP_S3_*`); the layout is under `<bucket>/<prefix>/`: `database/daily/zappyo-<UTC time>.dump.age`, `database/monthly/zappyo-<YYYY-MM>.dump.age`, `database/before-deploy/…`, `storage/…`. Production and staging use different prefixes or buckets |
+| Retention | Every daily run deletes daily and before-deploy dumps older than 30 days, keeps the 12 newest monthly dumps (the month's first daily dump, copied on the store) and removes deleted-file folders older than 30 days. Names it does not recognise are left alone |
+| Success marker | Only after a good daily run: `/var/lib/zappyo-backup/last-success` on the `backup-state` volume, read-only in the worker; `operations.backup-stale` fires after 26 hours (section 10). A failed run exits non-zero and leaves it alone |
+| Restore | Into an empty database only; the steps are runbooks.md "Restore a backup" |
+
+Times measured by `pnpm backup:check` on 2026-12-17 (a small stack: one game, 24 files, 285 KB encrypted
+dump): daily backup 1.8 s; restore of the database 1.2 s, the `migrate` step 5.3 s, the buckets 0.9 s,
+the whole restore to a healthy stack 40 s. A copy of the local development database (83 MB, 4,217 games,
+58,637 audit entries) went through `pg_dump | pg_restore` in 2.3 s. A server's first copy of the games
+bucket takes as long as its size needs; the timer allows 6 hours.
+
 ## 12. Disaster recovery
 
 | Target | Value |
@@ -424,8 +450,8 @@ and then every three months; the date of the last test is written in the runbook
 | Maximum data we accept losing | 24 hours |
 | Maximum time to be back online | 4 hours |
 
-Recovery outline (the full runbook is written in Phase 8, in [runbooks.md](./runbooks.md), the one place for
-every runbook):
+Recovery outline (the full runbook: [runbooks.md](./runbooks.md), "Restore a backup"; tested end to end on
+one machine by `pnpm backup:check`, section 11):
 
 1. Create a new server from the documented setup script.
 2. Restore the PostgreSQL dump.

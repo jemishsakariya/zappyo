@@ -370,6 +370,7 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 | API storage key                 | Sign and complete uploads in quarantine only                        |
 | Worker storage key              | Quarantine read and delete; games and media read, write, delete     |
 | Proxy storage key               | Read-only on games and media                                        |
+| Backup storage key              | Games and media read and write (copy out, restore); never quarantine (decision 0033) |
 | Redis                           | Password protected, private network only                            |
 | Postgres, Redis, Garage, ClamAV | Never exposed to the internet                                       |
 

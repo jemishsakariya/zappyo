@@ -92,6 +92,8 @@ export function checkEnvironment(options: {
     STORAGE_API_SECRET_ACCESS_KEY: random(32),
     STORAGE_WORKER_ACCESS_KEY_ID: `GK${random(12)}`,
     STORAGE_WORKER_SECRET_ACCESS_KEY: random(32),
+    STORAGE_BACKUP_ACCESS_KEY_ID: `GK${random(12)}`,
+    STORAGE_BACKUP_SECRET_ACCESS_KEY: random(32),
     // Cloudflare's documented test keys: the website may render the widget; no test signs up in
     // production mode, so the API never sends the secret anywhere.
     BOT_CHECK_SITE_KEY: '1x00000000000000000000AA',

@@ -295,6 +295,11 @@ to build next. Code and `kyp` must always tell the same story.
 > production-stack check); the server setup script and the Cloudflare setup notes with the worker's edge
 > purge are written and tested as far as they can be without the server (P8-PL-03, P8-PL-05 and P8-PL-06
 > wait for the server, the deploy secrets and the owner's Cloudflare account).
+> Backups (2026-12-17, [decision 0033](./decisions/0033-backups-from-one-container.md)): a backup image dumps
+> the database encrypted with age and copies the games and media buckets to an off-server S3 store every day
+> and before each deploy; `pnpm backup:check` backs up a stack, restores it into a new one and plays a game
+> from it (P8-PL-07 waits for the owner's store and the server). Migrations are checked for live-database
+> safety and the restore is timed (P8-BE-11 waits for staging).
 >
 > **Phase 7 — Analytics and Administration** ([overview plan](./plans/phase-7-analytics-admin.md)):
 > **Blocked** — every step is built and tested, and the whole phase passed CI on 2026-12-17 (run 50013349272).

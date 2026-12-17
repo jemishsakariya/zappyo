@@ -38,9 +38,12 @@ jobs:
           key: turbo-checks-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-checks-${{ runner.os }}-
       - run: pnpm format:check
-      # The server's deploy and setup scripts (decision 0032); ShellCheck comes with GitHub's Ubuntu runners.
+      # The server's deploy and setup scripts (decision 0032) and the backup scripts (decision 0033);
+      # ShellCheck comes with GitHub's Ubuntu runners.
       - name: Shell scripts (ShellCheck)
-        run: shellcheck infrastructure/production/*.sh
+        run: |
+          shellcheck infrastructure/production/*.sh
+          shellcheck -x -P infrastructure/backup/lib infrastructure/backup/bin/zappyo-backup infrastructure/backup/lib/*.sh
       - run: pnpm turbo run lint typecheck test build
 
   integration:
@@ -251,6 +254,10 @@ jobs:
           done
       - name: Build the five images, start docker-compose.prod.yml and check it from the outside
         run: pnpm prod:check
+      # The same images and the backup image: back up a stack to a stand-in off-server store, restore it into
+      # a new Compose project and play a game from the restored files (P8-PL-07, decision 0033).
+      - name: Back up the stack, restore it into a new one and check it
+        run: pnpm backup:check --reuse-check-images
 
   image-scan:
     name: Image scan (Trivy)
@@ -275,15 +282,15 @@ jobs:
             if [ "$attempt" = 4 ]; then exit 1; fi
             sleep $((attempt * 20))
           done
-      - name: Build the five images
+      - name: Build the six images
         run: |
-          for image in web admin api worker migrate; do
+          for image in web admin api worker migrate backup; do
             docker build -q -f "infrastructure/docker/$image.Dockerfile" -t "zappyo-scan/$image:ci" .
           done
       # Fails on any HIGH or CRITICAL finding that .trivyignore does not list with its reason.
-      - name: Scan the five images
+      - name: Scan the six images
         run: |
-          for image in web admin api worker migrate; do
+          for image in web admin api worker migrate backup; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
               -v "$PWD/.trivyignore:/work/.trivyignore:ro" "$TRIVY_IMAGE" image \
               --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile /work/.trivyignore \

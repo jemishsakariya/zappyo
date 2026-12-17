@@ -40,6 +40,12 @@ describe('checkEnvironment', () => {
       'SENTRY_DSN',
       'CLOUDFLARE_ZONE_ID',
       'CLOUDFLARE_PURGE_TOKEN',
+      // Read only by the backup service, which the check does not run (pnpm backup:check does).
+      'BACKUP_AGE_RECIPIENTS',
+      'BACKUP_S3_ENDPOINT',
+      'BACKUP_S3_BUCKET',
+      'BACKUP_S3_ACCESS_KEY_ID',
+      'BACKUP_S3_SECRET_ACCESS_KEY',
     ]);
 
     expect(required.filter((name) => !optional.has(name) && !(name in environment))).toEqual([]);

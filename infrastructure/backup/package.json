@@ -1,0 +1,21 @@
+{
+  "name": "@zappyo/backup",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The backup image's scripts (bin/, lib/: pg_dump encrypted with age, rclone copies of the games and media buckets, restore) and the tests that run the built image against its own PostgreSQL and Garage.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@zappyo/config": "workspace:*",
+    "@zappyo/migrate": "workspace:*",
+    "@zappyo/storage": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

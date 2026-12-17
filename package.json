@@ -33,6 +33,7 @@
     "prepare": "lefthook install",
     "docker:smoke": "tsx scripts/docker-smoke.ts",
     "prod:check": "tsx --conditions=@zappyo/source scripts/prod-check.ts",
+    "backup:check": "tsx --conditions=@zappyo/source scripts/backup-check.ts",
     "proxy:cloudflare-ips": "tsx scripts/cloudflare-ips.ts",
     "logs:scan": "tsx scripts/log-scan.ts"
   },
