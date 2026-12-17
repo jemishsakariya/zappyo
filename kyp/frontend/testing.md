@@ -96,7 +96,12 @@ ads, test mode and AdSense on, and the emergency switch off again. Google's scri
 with `page.route`; a request to any other Google ad host is stopped and fails the test, so no test reaches
 Google. The analytics settings tests (`tests/site-wide/analytics-settings.spec.ts`, Phase 7) turn
 collecting off, set a Google Analytics id with the STUB consent banner (the Google tag is answered by
-`page.route`) and switch the features off, then put the `analytics` and `features` groups back.
+`page.route`) and switch the features off, then put the `analytics` and `features` groups back. The calculated lists
+(`tests/site-wide/rankings.spec.ts`, P7-FE-07) run there because the worker's `compute-trending` scores
+every public game: the test seeds daily statistics and play counts for six games of its own, sets the badge
+counts to 2 and 3, runs the real job once (`pnpm --filter @zappyo/worker run-job compute-trending`, BE-0033),
+checks `/popular-games`, `/trending-games` and the homepage's trending, most-played and category sections
+(also on a Pixel 7 context), and puts every game's scores, the homepage and the settings back.
 
 **Analytics in browser tests (Phase 7).** The website servers the Playwright configs start set
 `ANALYTICS_COUNT_AUTOMATED_BROWSERS=true`, so the automated browser sends events like a visitor's.

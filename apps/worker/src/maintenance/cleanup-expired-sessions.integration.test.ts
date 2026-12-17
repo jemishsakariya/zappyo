@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 
 import { describe, expect, it } from 'vitest';
@@ -21,8 +22,17 @@ function daysAgo(days: number): Date {
   return new Date(NOW.getTime() - days * DAY_MS);
 }
 
-/** Run the job once; returns how many sessions and tokens it reported deleting. */
-async function run(): Promise<{ sessions: unknown; tokens: unknown }> {
+/** What one run reported deleting. */
+interface Deleted {
+  sessions: unknown;
+  tokens: unknown;
+  playerSessions: unknown;
+  playerTokens: unknown;
+  submissionTokens: unknown;
+}
+
+/** Run the job once; returns how many sessions and tokens of each kind it reported deleting. */
+async function run(): Promise<Deleted> {
   const captured = captureLogger();
   await cleanupExpiredSessionsJob.run(
     {
@@ -45,7 +55,13 @@ async function run(): Promise<{ sessions: unknown; tokens: unknown }> {
     new AbortController().signal,
   );
   const summary = captured.lines.find((line) => line.msg === 'old sessions and tokens deleted');
-  return { sessions: summary?.sessions, tokens: summary?.tokens };
+  return {
+    sessions: summary?.sessions,
+    tokens: summary?.tokens,
+    playerSessions: summary?.playerSessions,
+    playerTokens: summary?.playerTokens,
+    submissionTokens: summary?.submissionTokens,
+  };
 }
 
 describe('cleanup-expired-sessions', () => {
@@ -102,8 +118,9 @@ describe('cleanup-expired-sessions', () => {
       ],
     });
 
-    expect(await run()).toEqual({ sessions: 2, tokens: 2 });
-    expect(await run()).toEqual({ sessions: 0, tokens: 0 });
+    const nothing = { playerSessions: 0, playerTokens: 0, submissionTokens: 0 };
+    expect(await run()).toEqual({ sessions: 2, tokens: 2, ...nothing });
+    expect(await run()).toEqual({ sessions: 0, tokens: 0, ...nothing });
 
     const sessions = await database.client.adminSession.findMany({ select: { tokenHash: true } });
     expect(sessions.map((row) => row.tokenHash).sort()).toEqual([
@@ -113,5 +130,115 @@ describe('cleanup-expired-sessions', () => {
     ]);
     const tokens = await database.client.adminAuthToken.findMany({ select: { tokenHash: true } });
     expect(tokens.map((row) => row.tokenHash).sort()).toEqual(['still-valid', 'used-recently']);
+  });
+
+  it('deletes ended player sessions and finished player and developer tokens the same way (P7-BE-12)', async () => {
+    const player = await database.client.playerUser.create({
+      data: { email: 'retention-player@example.com', passwordHash: 'x', displayName: 'Player' },
+    });
+    const session = (tokenHash: string, expiresAt: Date, revokedAt: Date | null) => ({
+      playerUserId: player.id,
+      tokenHash,
+      csrfTokenHash: `${tokenHash}-csrf`,
+      lastSeenAt: daysAgo(40),
+      expiresAt,
+      revokedAt,
+    });
+    await database.client.playerSession.createMany({
+      data: [
+        session('player-old-expired', daysAgo(31), null),
+        session('player-old-revoked', daysAgo(-1), daysAgo(45)),
+        session('player-recent-expired', daysAgo(5), null),
+        session('player-open', daysAgo(-10), null),
+      ],
+    });
+    await database.client.playerAuthToken.createMany({
+      data: [
+        {
+          playerUserId: player.id,
+          purpose: 'EMAIL_VERIFY',
+          tokenHash: 'player-used-long-ago',
+          expiresAt: daysAgo(-1),
+          usedAt: daysAgo(31),
+        },
+        {
+          playerUserId: player.id,
+          purpose: 'PASSWORD_RESET',
+          tokenHash: 'player-still-valid',
+          expiresAt: daysAgo(-1),
+        },
+      ],
+    });
+    const developer = await database.client.developer.create({
+      data: { name: 'Retention Games', email: 'retention-developer@example.com' },
+    });
+    const submission = await database.client.gameSubmission.create({
+      data: {
+        developerId: developer.id,
+        gameTitle: 'Retention Run',
+        description: 'A game whose tokens get old.',
+        gameType: 'HTML5',
+        hasDistributionRights: true,
+        acceptedTermsAt: daysAgo(200),
+        acceptedTermsVersion: 'developer-terms@r1',
+        idempotencyKey: randomUUID(),
+        status: 'PENDING_REVIEW',
+      },
+    });
+    await database.client.submissionToken.createMany({
+      data: [
+        {
+          submissionId: submission.id,
+          purpose: 'EMAIL_VERIFY',
+          tokenHash: 'developer-expired-long-ago',
+          expiresAt: daysAgo(40),
+        },
+        {
+          submissionId: submission.id,
+          purpose: 'UPLOAD',
+          tokenHash: 'developer-used-long-ago',
+          expiresAt: daysAgo(35),
+          usedAt: daysAgo(36),
+        },
+        {
+          // A status link lasts 180 days and is never marked used: kept while it works.
+          submissionId: submission.id,
+          purpose: 'STATUS',
+          tokenHash: 'developer-status-link',
+          expiresAt: daysAgo(-150),
+        },
+      ],
+    });
+
+    const nothing = { sessions: 0, tokens: 0 };
+    expect(await run()).toEqual({
+      ...nothing,
+      playerSessions: 2,
+      playerTokens: 1,
+      submissionTokens: 2,
+    });
+    expect(await run()).toEqual({
+      ...nothing,
+      playerSessions: 0,
+      playerTokens: 0,
+      submissionTokens: 0,
+    });
+
+    const sessions = await database.client.playerSession.findMany({ select: { tokenHash: true } });
+    expect(sessions.map((row) => row.tokenHash).sort()).toEqual([
+      'player-open',
+      'player-recent-expired',
+    ]);
+    const playerTokens = await database.client.playerAuthToken.findMany({
+      select: { tokenHash: true },
+    });
+    expect(playerTokens.map((row) => row.tokenHash)).toEqual(['player-still-valid']);
+    const submissionTokens = await database.client.submissionToken.findMany({
+      select: { tokenHash: true },
+    });
+    expect(submissionTokens.map((row) => row.tokenHash)).toEqual(['developer-status-link']);
+    // The records the tokens belonged to stay.
+    expect(await database.client.playerUser.count()).toBe(1);
+    expect(await database.client.gameSubmission.count()).toBe(1);
   });
 });

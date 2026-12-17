@@ -454,6 +454,31 @@ describe('GET /v1/homepage', () => {
     ]);
   });
 
+  it('lists a category section in the Popular order: the popularity score first, then the manual order (P7-BE-06)', async () => {
+    const racing = await database.client.category.create({
+      data: { slug: `racing-${unique()}`, name: 'Racing' },
+    });
+    // Made in this order, so the manual order (newest first) is the reverse.
+    const mostPopular = await makeGame('Most popular', { category: racing.id });
+    const lessPopular = await makeGame('Less popular', { category: racing.id });
+    const unscored = await makeGame('Unscored', { category: racing.id });
+    await database.client.game.update({
+      where: { id: mostPopular.id },
+      data: { popularityScore: 50 },
+    });
+    await database.client.game.update({
+      where: { id: lessPopular.id },
+      data: { popularityScore: 10 },
+    });
+    await addSection('CATEGORY', { title: 'Racing', settings: { categoryId: racing.id } });
+
+    expect(sectionOf(await homepage(), 'CATEGORY')?.games.map((game) => game.slug)).toEqual([
+      mostPopular.slug,
+      lessPopular.slug,
+      unscored.slug,
+    ]);
+  });
+
   it('builds the page in the same number of queries however many sections and games it has', async () => {
     const counting: QueryCountingClient = createQueryCountingClient(database.url);
     try {

@@ -3,21 +3,15 @@
  * stops taking jobs, lets running ones finish (up to WORKER_SHUTDOWN_TIMEOUT_MS) and exits
  * (kyp/backend/jobs-and-worker.md section 7).
  */
-import { createDatabaseClient } from '@zappyo/database';
-import { createStorage } from '@zappyo/storage';
-import { analyticsBufferKeyOf, queuePrefixOf } from '@zappyo/validation';
+import { queuePrefixOf } from '@zappyo/validation';
 import { Redis } from 'ioredis';
 
-import { createAnalyticsBuffer } from './analytics/analytics-buffer.js';
 import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
-import { createInternalApi } from './common/internal-api.js';
-import { createWebsite } from './common/website.js';
 import { registerSchedules } from './common/scheduler.js';
+import { openJobServices } from './common/services.js';
 import { createStatusServer } from './common/status-server.js';
 import { ConfigError, loadConfig, type Config } from './config/config.js';
-import { createLogTransport, createSmtpTransport } from './email/transport.js';
-import { createClamavClient } from './security-scanning/clamav-client.js';
 import { JOBS, SCHEDULES } from './jobs.js';
 
 function readConfigOrExit(): Config {
@@ -34,42 +28,13 @@ function readConfigOrExit(): Config {
 
 const config = readConfigOrExit();
 const logger = createLogger({ level: config.log.level });
-const database = createDatabaseClient({
-  url: config.database.url,
-  poolMax: config.database.poolMax,
-});
-const storage = createStorage(config.storage);
-const clamav = createClamavClient(config.clamav);
+const open = openJobServices(config, logger);
+const { database, storage, clamav } = open.services;
 const prefix = queuePrefixOf(config.environment);
-// The list the API fills with analytics events (P7-BE-04); its own connection, like the status check's.
-const analyticsRedis = new Redis(config.redis.url, { lazyConnect: true, maxRetriesPerRequest: 1 });
 const runtime = createWorkerRuntime({
   redisUrl: config.redis.url,
   prefix,
-  services: {
-    logger,
-    database,
-    email:
-      config.email.smtp === null
-        ? createLogTransport(logger)
-        : createSmtpTransport(config.email.smtp, config.email.from),
-    storage,
-    clamav,
-    tempDir: config.tempDir,
-    internalApi: createInternalApi({
-      baseUrl: config.internalApi.url,
-      secret: config.internalApi.secret,
-    }),
-    website:
-      config.website === null
-        ? null
-        : createWebsite({ baseUrl: config.website.url, secret: config.website.revalidateSecret }),
-    analyticsBuffer: createAnalyticsBuffer({
-      redis: analyticsRedis,
-      key: analyticsBufferKeyOf(config.environment),
-    }),
-    now: () => new Date(),
-  },
+  services: open.services,
   jobs: JOBS,
   concurrency: config.concurrency,
   shutdownTimeoutMs: config.shutdownTimeoutMs,
@@ -95,9 +60,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   await statusServer.close();
   await runtime.close();
   statusRedis.disconnect();
-  analyticsRedis.disconnect();
-  storage.close();
-  await database.$disconnect();
+  await open.close();
   process.exit(0);
 }
 

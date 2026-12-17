@@ -141,10 +141,12 @@ Rules:
 apps/worker/
 ├── src/
 │   ├── main.ts                    Starts all workers and the scheduler; handles graceful shutdown
+│   ├── run-job.ts                 Runs one repeatable job once by hand, then exits (`pnpm run-job <name>`, BE-0033)
 │   ├── jobs.ts                    The list of every job definition and every repeatable schedule
 │   ├── config/                    Same pattern as the API config (concurrency per queue, shutdown timeout)
 │   ├── common/
 │   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)
+│   │   ├── services.ts            Builds and closes what every job is given (main.ts and run-job.ts)
 │   │   ├── runtime.ts             One BullMQ worker per queue; graceful close
 │   │   ├── logger/
 │   │   ├── settings.ts            readSettings(group) and isFeatureEnabled(flag): stored values over the defaults (P7-BE-10)
@@ -196,11 +198,12 @@ apps/worker/
 │       ├── check-external-urls.job.ts          Daily: asks the API to queue the external URL rechecks (BE-0010)
 │       ├── revalidate-web-cache.job.ts
 │       ├── cleanup-upload-sessions.job.ts     Expires open uploads, deletes quarantine folders nothing will read
-│       ├── cleanup-expired-sessions.job.ts
+│       ├── cleanup-expired-sessions.job.ts    Daily: admin and player sessions, and every kind of token, 30 days after they ended
 │       ├── cleanup-temp-files.job.ts          Removes work folders a crash left behind
 │       ├── purge-inactive-builds.job.ts       Daily: asks the API to delete builds beyond the retention (BE-0010)
 │       ├── requeue-stuck-builds.job.ts        Every 5 minutes: asks the API to queue builds left QUEUED (BE-0010)
 │       ├── purge-soft-deleted.job.ts          Daily: asks the API to delete forever the games binned 30+ days (P7-BE-12)
+│       ├── purge-old-inbox-items.job.ts       Daily: closed contact messages and game reports past 2 years (P7-BE-12)
 │       └── measure-storage-usage.job.ts       Daily: the storage snapshot (storage-usage.ts measures, P7-BE-08)
 │
 ├── test/

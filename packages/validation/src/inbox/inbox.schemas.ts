@@ -13,6 +13,13 @@ export const InboxStatusSchema = z.enum(INBOX_STATUSES);
 /** Statuses that still need someone: what the sidebar counts and the inbox shows by default. */
 export const OPEN_INBOX_STATUSES = ['NEW', 'IN_PROGRESS'] as const;
 
+/**
+ * How long a closed contact message or game report is kept (kyp/backend/database-design.md section 14):
+ * `purge-old-inbox-items` deletes one once it was received and closed more than this many days ago. Open
+ * items are never deleted. A constant, not a setting, as the other kept-records periods are (BE-0033).
+ */
+export const INBOX_RETENTION_DAYS = 730;
+
 /** A list filter: one status, or `OPEN` for `NEW` and `IN_PROGRESS` together. */
 export const InboxStatusFilterSchema = z.enum([...INBOX_STATUSES, 'OPEN']);
 
