@@ -53,11 +53,18 @@ describe('a query past the statement timeout', () => {
   });
 
   it('cancels a real route’s query waiting on a locked table the same way', async () => {
-    // Another connection holds the table, so the route's read waits until the timeout cancels it.
+    // Another connection holds the table, so the route's read waits until the timeout cancels it. The
+    // request is sent only once the lock is held: sent earlier, on a busy machine, it could read first.
+    let lockHeld: () => void = () => undefined;
+    const locked = new Promise<void>((resolve) => {
+      lockHeld = resolve;
+    });
     const holding = database.client.$transaction(async (transaction) => {
       await transaction.$executeRaw`LOCK TABLE categories IN ACCESS EXCLUSIVE MODE`;
+      lockHeld();
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     });
+    await locked;
 
     const response = await testApp.app.inject({ method: 'GET', url: '/v1/categories' });
 
