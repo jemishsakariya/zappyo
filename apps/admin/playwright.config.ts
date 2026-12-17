@@ -2,6 +2,10 @@
  * Browser tests for the admin panel (kyp/adminpanel/testing.md). They run against a production build of the
  * admin panel, the real API and the worker. Every pull request runs Desktop Chromium; Firefox and WebKit run on the main
  * branch and before a release; the tablet and phone projects run the main flows by hand and, from P8-PL-11, nightly.
+ *
+ * With `E2E_EXTERNAL_SERVERS=true` nothing is started: the tests use the release images in the production
+ * Compose stack, named by `E2E_ADMIN_ORIGIN`, `E2E_API_URL` and the other variables `pnpm release-stack`
+ * writes (the nightly run, P8-AD-10, decision 0034). Set these in the real environment, not in `.env`.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,6 +33,13 @@ if (existsSync(rootEnvFile)) {
 }
 
 const isCi = process.env.CI === 'true';
+/** Servers started elsewhere (the release stack): no `webServer` here. */
+const externalServers = process.env.E2E_EXTERNAL_SERVERS === 'true';
+/**
+ * Against the release stack the whole run stops after this many minutes (`E2E_GLOBAL_TIMEOUT_MINUTES`), so
+ * a stuck test still ends in a report that names it, instead of the job being cancelled with no output.
+ */
+const globalTimeoutMinutes = Number(process.env.E2E_GLOBAL_TIMEOUT_MINUTES ?? '0');
 /** A Chromium already on the machine (some sandboxes have one that does not match our Playwright version). */
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 const chromiumLaunch =
@@ -63,6 +74,7 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   fullyParallel: true,
   forbidOnly: isCi,
+  globalTimeout: globalTimeoutMinutes * 60_000,
   retries: isCi ? 1 : 0,
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -113,48 +125,50 @@ export default defineConfig({
       use: { ...devices['iPhone 15'] },
     },
   ],
-  webServer: [
-    {
-      // The real API, reading the repository's .env (database, Redis and storage from Docker), on its own
-      // port and with the test admin origin, which its Origin check requires.
-      command:
-        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
-      cwd: '../api',
-      url: `${API_TEST_URL}/health/live`,
-      // The bot check never calls Cloudflare in tests (decision 0029); the headless test browser counts
-      // as a visitor in analytics (ANALYTICS_TEST_TRAFFIC, never in production).
-      env: {
-        API_PORT: String(API_TEST_PORT),
-        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
-        BOT_CHECK_MODE: 'test',
-        ANALYTICS_TEST_TRAFFIC: 'allow',
-      },
-      reuseExistingServer: !isCi,
-      timeout: 60_000,
-    },
-    {
-      // The worker, for the uploads the tests make (the image upload widget waits for processed media).
-      // It is ready once the database, Redis, storage and ClamAV answer.
-      command:
-        'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
-      cwd: '../worker',
-      url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
-      env: { WORKER_STATUS_PORT: String(WORKER_TEST_PORT), API_INTERNAL_URL: API_TEST_URL },
-      reuseExistingServer: !isCi,
-      timeout: 60_000,
-    },
-    {
-      command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
-      url: `${ADMIN_TEST_ORIGIN}/internal/health`,
-      // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
-      env: {
-        ADMIN_API_REWRITE: 'true',
-        ADMIN_ENABLE_GALLERY: 'true',
-        ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
-        API_INTERNAL_URL: API_TEST_URL,
-      },
-      reuseExistingServer: !isCi,
-      timeout: 240_000,
-    },
-  ],
+  webServer: externalServers
+    ? []
+    : [
+        {
+          // The real API, reading the repository's .env (database, Redis and storage from Docker), on its own
+          // port and with the test admin origin, which its Origin check requires.
+          command:
+            'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+          cwd: '../api',
+          url: `${API_TEST_URL}/health/live`,
+          // The bot check never calls Cloudflare in tests (decision 0029); the headless test browser counts
+          // as a visitor in analytics (ANALYTICS_TEST_TRAFFIC, never in production).
+          env: {
+            API_PORT: String(API_TEST_PORT),
+            ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+            BOT_CHECK_MODE: 'test',
+            ANALYTICS_TEST_TRAFFIC: 'allow',
+          },
+          reuseExistingServer: !isCi,
+          timeout: 60_000,
+        },
+        {
+          // The worker, for the uploads the tests make (the image upload widget waits for processed media).
+          // It is ready once the database, Redis, storage and ClamAV answer.
+          command:
+            'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
+          cwd: '../worker',
+          url: `http://127.0.0.1:${String(WORKER_TEST_PORT)}/health/ready`,
+          env: { WORKER_STATUS_PORT: String(WORKER_TEST_PORT), API_INTERNAL_URL: API_TEST_URL },
+          reuseExistingServer: !isCi,
+          timeout: 60_000,
+        },
+        {
+          command: `node scripts/run-next.mjs build && node scripts/run-next.mjs start --port ${String(ADMIN_TEST_PORT)}`,
+          url: `${ADMIN_TEST_ORIGIN}/internal/health`,
+          // The browser calls /api on the admin origin; with no reverse proxy here the app forwards it.
+          env: {
+            ADMIN_API_REWRITE: 'true',
+            ADMIN_ENABLE_GALLERY: 'true',
+            ADMIN_ORIGIN: ADMIN_TEST_ORIGIN,
+            API_INTERNAL_URL: API_TEST_URL,
+          },
+          reuseExistingServer: !isCi,
+          timeout: 240_000,
+        },
+      ],
 });

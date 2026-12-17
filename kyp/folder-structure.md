@@ -101,8 +101,9 @@ zappyo/
 ├── kyp/                     Project knowledge — read before coding
 ├── .github/workflows/       CI/CD pipelines (ci.yml; deploy.yml builds, pushes and deploys the release
 │                            images, decision 0032; nightly.yml, the website on Firefox and WebKit,
-│                            P8-FE-05, the admin panel's other projects and the end-to-end suite on the
-│                            release images, P8-PL-11); .github/actions/ holds the shared steps (setup, deploy)
+│                            P8-FE-05, the admin panel's other projects, and the end-to-end and admin suites on the
+│                            release images, P8-PL-11, P8-AD-10); .github/actions/ holds the shared steps (setup, services, deploy,
+│                            release-stack)
 ├── docker-compose.yml       Local development services
 ├── docker-compose.prod.yml  Production and staging stack (one Compose project each)
 ├── .trivyignore             Image-scan findings accepted, each with its reason

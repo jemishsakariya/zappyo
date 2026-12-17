@@ -417,7 +417,7 @@ and `nightly.yml`, 2026-12-17):
 
 | Project | Browser and size | What it runs | Pull request | Push to `main` | Nightly |
 |---|---|---|---|---|---|
-| Desktop Chromium | Chrome, 1440 × 900 | Every `*.spec.ts` | Yes | Yes | — |
+| Desktop Chromium | Chrome, 1440 × 900 | Every `*.spec.ts` | Yes | Yes | On the release images |
 | Desktop Firefox | Firefox, 1440 × 900 | Every `*.spec.ts` | — | Yes | Yes |
 | Desktop WebKit | Safari (WebKit), 1440 × 900 | Every `*.spec.ts` | — | Yes | Yes |
 | Tablet Chromium | Galaxy Tab S4 at 768 × 1024 | The main flows and `games.spec.ts` | — | — | Yes |
@@ -426,6 +426,18 @@ and `nightly.yml`, 2026-12-17):
 | Phone WebKit | iPhone 15 | The main flows | — | — | Yes |
 | Admin guide | Chrome | Draws the guide's pictures (`*.guide.ts`); never a test run | — | — | — |
 | Large catalogue | Chrome, its own config | `large-catalogue.perf.ts` | — | — | — (by hand) |
+
+Every night every project above but the guide and the large catalogue also runs **against the release
+images** (P8-AD-10, [decision 0035](../decisions/0035-admin-suite-on-the-release-images.md)): `pnpm
+release-stack up` starts the five release images in the production Compose stack behind the production
+proxy, with HTTPS on `zappyo.localhost` and the test settings of
+`infrastructure/production/check/compose.e2e.yml` (which also opens the building-blocks gallery), and
+`apps/admin/playwright.config.ts` starts nothing when `E2E_EXTERNAL_SERVERS=true`: `E2E_ADMIN_ORIGIN`,
+`E2E_API_URL` and the usual variables point at the stack. The jobs "Browser tests (admin on the release
+images, …)" run Chromium (desktop, tablet, phone), Firefox (desktop) and WebKit (desktop, tablet, phone).
+A test that needs the game hosts' addresses takes them from `tests/support/game-hosts.ts`, never
+`games.localhost:8080` written in. On a computer: `pnpm release-stack up`, then the steps it prints, then
+`pnpm --filter @zappyo/admin exec playwright test` in the same shell.
 
 Firefox has no phone emulation, so it runs at desktop width only. The admin-driven scenarios of section 3 run
 in `tests/e2e/` on its own projects (Desktop Chromium, Firefox and WebKit, Phone Chromium and WebKit, and

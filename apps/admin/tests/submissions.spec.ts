@@ -23,6 +23,7 @@ import { AxeBuilder } from './support/axe';
 import { csrfToken } from './support/categories';
 import { watchForViolations } from './support/csp-watch';
 import { axeViolations, expect, test } from './support/fixtures';
+import { gameHostsSource, isGameHost, previewAddressPattern } from './support/game-hosts';
 import { deleteTestGames, readTestGame, trackTestGame } from './support/games';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
 import {
@@ -71,17 +72,14 @@ function details(tag: string, description = 'Fly the owl home before dawn.') {
 /** Answers every request to a game host with a tiny game; returns the requests it saw. */
 async function answerGameHosts(page: Page): Promise<Request[]> {
   const seen: Request[] = [];
-  await page.route(
-    (url) => url.hostname.endsWith('.games.localhost'),
-    async (route) => {
-      seen.push(route.request());
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/html; charset=utf-8',
-        body: GAME_PAGE,
-      });
-    },
-  );
+  await page.route(isGameHost, async (route) => {
+    seen.push(route.request());
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: GAME_PAGE,
+    });
+  });
   return seen;
 }
 
@@ -201,7 +199,7 @@ test('a reviewer reads a submission, previews it, approves it and turns it into 
   await settled(page, `Preview of “${submission.gameTitle}”`);
   expect(await documentAddress(page)).toBe(page.url());
   const previewPolicy = (await page.request.get(page.url())).headers()['content-security-policy'];
-  expect(previewPolicy).toContain('frame-src http://*.games.localhost:8080;');
+  expect(previewPolicy).toContain(`frame-src ${gameHostsSource()};`);
   expect(previewPolicy).toContain("frame-ancestors 'none'");
   await expect(page.getByRole('note')).toContainText('treat it as untrusted');
   await page.getByRole('button', { name: `Play ${submission.gameTitle}` }).click();
@@ -209,9 +207,7 @@ test('a reviewer reads a submission, previews it, approves it and turns it into 
     page.frameLocator('iframe').getByRole('heading', { name: 'The submitted game runs' }),
   ).toBeVisible();
   const [first] = gameHostRequests;
-  expect(first?.url()).toMatch(
-    /^http:\/\/preview-[a-z0-9]+\.games\.localhost:8080\/[^/]+\/[0-9a-f-]{36}\/index\.html/,
-  );
+  expect(first?.url()).toMatch(previewAddressPattern());
   for (const request of gameHostRequests) {
     expect(await request.headerValue('cookie')).toBeNull();
   }

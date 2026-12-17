@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { createTestAdmin, resetSignInLimits, upcomingTotpCode } from './support/admin-accounts';
 import { createTestCategory, deleteTestCategories } from './support/categories';
 import { expect, test } from './support/fixtures';
+import { isGameHost } from './support/game-hosts';
 import { createTestGame, deleteTestGames, makeTestGameReady } from './support/games';
 import { waitForHydration } from './support/hydration';
 import { activate, focusStop, isFocused, tabTo } from './support/keyboard';
@@ -247,14 +248,12 @@ test('4 and 5. upload a build, hear it become ready, and preview it', async ({
   await signInAs();
   const game = await createTestGame(page, `Keys build ${suffix()}`, []);
   // The game host answers with a tiny page: this test checks the panel, not the proxy.
-  await page.route(
-    (url) => url.hostname.endsWith('.games.localhost'),
-    (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'text/html; charset=utf-8',
-        body: '<!doctype html><html lang="en"><title>Game</title><h1>Running</h1></html>',
-      }),
+  await page.route(isGameHost, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html lang="en"><title>Game</title><h1>Running</h1></html>',
+    }),
   );
   // The build's answers say "queued" until the test lets them through, so the live region is seen
   // before the build ends, however fast the worker is.

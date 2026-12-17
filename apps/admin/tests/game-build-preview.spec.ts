@@ -15,6 +15,7 @@ import { fixtureBytes } from '@zappyo/test-fixtures';
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
 import { AxeBuilder } from './support/axe';
 import { watchForViolations } from './support/csp-watch';
+import { gameHostsSource, isGameHost, previewAddressPattern } from './support/game-hosts';
 import { createTestGame, deleteTestGames } from './support/games';
 import { CLICK_EFFECT_TIMEOUT_MS, clickUntil, waitForHydration } from './support/hydration';
 
@@ -27,17 +28,14 @@ const GAME_PAGE = `<!doctype html>
 /** Answers every request to a game host with a tiny game; returns the requests it saw. */
 async function answerGameHosts(page: Page): Promise<Request[]> {
   const seen: Request[] = [];
-  await page.route(
-    (url) => url.hostname.endsWith('.games.localhost'),
-    async (route) => {
-      seen.push(route.request());
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/html; charset=utf-8',
-        body: GAME_PAGE,
-      });
-    },
-  );
+  await page.route(isGameHost, async (route) => {
+    seen.push(route.request());
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: GAME_PAGE,
+    });
+  });
   return seen;
 }
 
@@ -87,7 +85,7 @@ test('a ready build plays in its private preview, framed only there', async ({ p
 
   // Only the preview page may frame the game hosts.
   const previewPolicy = (await page.request.get(page.url())).headers()['content-security-policy'];
-  expect(previewPolicy).toContain('frame-src http://*.games.localhost:8080;');
+  expect(previewPolicy).toContain(`frame-src ${gameHostsSource()};`);
   expect(previewPolicy).toContain("frame-ancestors 'none'");
   const buildPage = page.url().replace(/\/preview$/, '');
   const buildPolicy = (await page.request.get(buildPage)).headers()['content-security-policy'];
@@ -101,9 +99,7 @@ test('a ready build plays in its private preview, framed only there', async ({ p
 
   // The frame loaded the API's preview address on this game's preview host, without any cookie.
   const [first] = gameHostRequests;
-  expect(first?.url()).toMatch(
-    new RegExp(`^http://preview-${game.gameKey}\\.games\\.localhost:8080/[^/]+/[^/]+/index\\.html`),
-  );
+  expect(first?.url()).toMatch(previewAddressPattern(game.gameKey));
   for (const request of gameHostRequests) {
     expect(await request.headerValue('cookie')).toBeNull();
   }

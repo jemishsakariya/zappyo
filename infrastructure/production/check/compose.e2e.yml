@@ -11,6 +11,8 @@
 #   queue must agree.
 # - The website indexes (the SEO checks read the real robots rules), counts the automated test browser in
 #   analytics, and reads the trusted external domains again every second (scenario 15).
+# - The admin panel opens its building-blocks gallery (`/internal/gallery`), which the admin panel's own
+#   browser tests use to try each shared component on its own (P8-AD-10).
 # - Mailpit catches the worker's emails.
 # - The tests' own doors, on 127.0.0.1 only: the API and the website directly (the tests' sign-in helper
 #   and the website's /internal/revalidate, which the proxy refuses), and PostgreSQL, Valkey, Garage's S3
@@ -32,6 +34,10 @@ services:
     depends_on:
       mailpit:
         condition: service_started
+
+  admin:
+    environment:
+      ADMIN_ENABLE_GALLERY: 'true'
 
   web:
     environment:

@@ -1,0 +1,59 @@
+# The release stack of the nightly browser tests (`pnpm release-stack`, decision 0034): the five release images
+# in docker-compose.prod.yml behind the production proxy, with HTTPS on the stack's own host names, started
+# with the test settings of infrastructure/production/check/compose.e2e.yml. Used by the scenarios job and
+# the admin panel's job (P8-PL-11, P8-AD-10). Every later step of the job gets the stack's variables
+# (`pnpm release-stack up` adds its test.env to GITHUB_ENV).
+name: Start the release stack
+description: Build the release images, start them with the test settings, and make the browsers trust them
+inputs:
+  browsers:
+    description: The Playwright browsers to install, separated by spaces (chromium firefox webkit)
+    required: true
+runs:
+  using: composite
+  steps:
+    # Every setting comes from the release stack, none from .env.
+    - name: Remove the local .env
+      shell: bash
+      run: rm -f .env
+    # Docker Hub limits anonymous pulls, so each image is pulled up to four times, waiting longer each time.
+    - name: Pull the service and base images
+      shell: bash
+      run: |
+        for image in nginx:1.30-alpine postgres:18-alpine valkey/valkey:9.2-alpine dxflrs/garage:v2.6.0 \
+          clamav/clamav:1.5 axllent/mailpit:v1.28.0 node:24-alpine; do
+          for attempt in 1 2 3 4; do
+            docker pull --quiet "$image" && break
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep $((attempt * 20))
+          done
+        done
+    # The tests import the website's and the admin panel's test helpers, which read their packages from
+    # dist/. On pull requests the servers Playwright starts build those; the release stack starts none.
+    - name: Build the packages the tests import
+      shell: bash
+      run: pnpm turbo run build --filter=@zappyo/e2e^... --filter=@zappyo/web^... --filter=@zappyo/admin^...
+    - name: Build the release images and start the release stack
+      shell: bash
+      run: pnpm release-stack up
+    - name: Install the browsers for Playwright
+      shell: bash
+      run: pnpm --filter @zappyo/e2e exec playwright install --with-deps ${{ inputs.browsers }}
+    # The run's own test authority signs the stack's certificate. Each browser is made to trust it, so TLS
+    # is checked as on a real site: Chromium through the user's NSS database, WebKit through the system's
+    # store, Firefox through the policy file Playwright's Firefox reads (PLAYWRIGHT_FIREFOX_POLICIES_JSON),
+    # and the test runner itself through NODE_EXTRA_CA_CERTS. Browsers find every *.localhost host on
+    # their own; the test runner finds the fixed hosts in /etc/hosts (game hosts go through the tests'
+    # own routing, tests/e2e/fixtures/game-host.ts).
+    - name: Trust the test authority and name the stack's hosts
+      shell: bash
+      run: |
+        sudo apt-get install -y --no-install-recommends libnss3-tools
+        mkdir -p "$HOME/.pki/nssdb"
+        if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then
+          certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password
+        fi
+        certutil -d "sql:$HOME/.pki/nssdb" -A -t "C,," -n zappyo-e2e -i "$E2E_RELEASE_STACK_CA"
+        sudo cp "$E2E_RELEASE_STACK_CA" /usr/local/share/ca-certificates/zappyo-e2e.crt
+        sudo update-ca-certificates
+        echo "$E2E_RELEASE_STACK_HOSTS" | sudo tee -a /etc/hosts

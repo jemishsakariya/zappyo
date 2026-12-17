@@ -374,6 +374,16 @@ team choices for the phase are in
   - **Decided (P8-PL-01, 2026-12-17):** the run uses the release images in the production Compose stack with
     test settings, as the overview's P8-PL-11 ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), not ticked:** [decision 0035](../../decisions/0035-admin-suite-on-the-release-images.md).
+    `apps/admin/playwright.config.ts` starts no server with `E2E_EXTERNAL_SERVERS=true` and stops the run
+    after `E2E_GLOBAL_TIMEOUT_MINUTES`; `compose.e2e.yml` opens the admin's gallery; the preview and keyboard
+    tests take the game hosts' addresses from `tests/support/game-hosts.ts`; `nightly.yml` runs the whole
+    suite on the release stack in three jobs (Chromium desktop, tablet and phone; Firefox; WebKit desktop,
+    tablet and phone), sharing `.github/actions/release-stack` with the scenarios job. Cloudflare in front
+    is not part of the run: it is the owner's hosting choice, still open (P8-PL-01).
+  - **Tests:** the changed specs pass against servers started from source (`game-build-preview.spec.ts`,
+    `submissions.spec.ts`, `keyboard.spec.ts`: 18 passed, Desktop Chromium, 2026-12-17); the release-stack
+    plan tests (11 passed). The step is ticked when the nightly jobs are green.
 
 ## Testing summary
 
@@ -424,3 +434,4 @@ team choices for the phase are in
 | 2026-12-17 | Docs pass against the code (no code changed). [../security.md](../security.md): the target design replaced by the verified state, a headers table with the final values and their tests, and a new section 15 (rule, proof, state); storage, saved secrets and reasons as built. [../testing.md](../testing.md): the final browser list (projects by pull request, push to main and nightly), the large-catalogue row, test data as seeded, scenario 19's name and file locations; budgets checked against `bundle-budget.spec.ts` and `large-catalogue.perf.ts`. [../roles-and-permissions.md](../roles-and-permissions.md): built and tested; the SEO Manager does not reach the blog post editor (a gap against decision 0025), "Check the sitemap again", the real 403 message. [../screens.md](../screens.md): real component names, settings groups, the developer gallery, blocked ad screens. [../README.md](../README.md): current state per phase, known gaps and the admin guide link. Also corrected [../conventions.md](../conventions.md), [../folder-structure.md](../folder-structure.md), [../ui-ux.md](../ui-ux.md), [../game-management-flow.md](../game-management-flow.md) and [../decisions/README.md](../decisions/README.md) (every record Accepted); P8-AD-07's stale "Open" line. Only the "kyp docs updated" line of the Definition of done ticked. |
 | 2026-12-17 | Fixed a gap the docs pass found against [decision 0025](../../decisions/0025-phase-4-seo-and-content-rules.md) point 3: an SEO Manager now opens a blog post editor read only, with only the SEO card to change (no Revisions, Delete or Publishing; the author, category and tag lists are not asked for), and the API lets `seo.manage` read one post. Tests: `post-editor-screen.test.tsx`, the route guard test, `blogs.integration.test.ts` and the role matrix (its table now lets the SEO Manager into `/blog/posts/:post`). |
 | 2026-12-17 | Fixed a gap the docs pass found ([../security.md](../security.md) section 7): the developer screen showed the developer's website as a plain link with no scheme check. `OutsideLink` moved from the submission screen to `components/inbox/outside-link.tsx` and is used on both screens: the address as text, an **Open** button only for `http`/`https`, `rel="noopener noreferrer nofollow"`. Tests: `outside-link.test.tsx` (new), the developer and submission screen tests (72 passed). |
+| 2026-12-17 | P8-AD-10 built, not ticked: the admin suite runs against the release images every night ([decision 0035](../../decisions/0035-admin-suite-on-the-release-images.md)): the config's `E2E_EXTERNAL_SERVERS` switch, the gallery opened in `compose.e2e.yml`, the game hosts' addresses from `tests/support/game-hosts.ts`, three nightly jobs sharing `.github/actions/release-stack`. Waiting for the first nightly run. |

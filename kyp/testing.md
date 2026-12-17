@@ -282,6 +282,9 @@ from `dist/`; with no server to start, nothing builds those, so they are built f
 --filter=@zappyo/e2e^... --filter=@zappyo/web^... --filter=@zappyo/admin^...`). The nightly job does all
 three; on a computer, follow what `pnpm release-stack up` prints.
 `E2E_GLOBAL_TIMEOUT_MINUTES` raises the CI time limit for the longer run.
+The admin panel's own suite runs on the same stack every night, one job per browser engine, with the
+admin's building-blocks gallery open (`apps/admin/playwright.config.ts` reads the same switch; [decisions/0035](./decisions/0035-admin-suite-on-the-release-images.md),
+P8-AD-10). Both jobs share the composite action `.github/actions/release-stack`.
 The **read-only smoke set** (`tests/e2e/smoke/`, `tests/e2e/smoke.config.ts`, `pnpm test:smoke` with
 `SMOKE_BASE_URL`) checks a running site without changing anything: the API answers and its internal and
 health routes are closed at the proxy, the sitemap and `robots.txt`, the homepage lists games, a category
@@ -321,8 +324,9 @@ image smoke test; and the dependency audit and secret scan. On `main` the admin 
 Firefox and WebKit. The website's own tests run on Desktop Firefox, Desktop WebKit and Phone WebKit
 nightly (`.github/workflows/nightly.yml`, P8-FE-05). Since P8-PL-11 the nightly run also takes the admin
 panel's tests on every project pull requests skip (Desktop Firefox, Desktop WebKit, the tablet and phone
-Chromium and WebKit projects), and the end-to-end suite on every browser and phone project against the
-release images in the production Compose stack (section 6). Its first green run is pending
+Chromium and WebKit projects), the end-to-end suite on every browser and phone project against the
+release images in the production Compose stack (section 6), and the admin panel's whole suite on every
+project against the same stack (decision 0035). Started by hand, it can run one group of jobs (`suite`). Its first green run is pending
 ([plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md), Blocked items).
 The checks job also scans the website's built client bundle (`pnpm web:bundle-scan`, P8-FE-07) and
 checks every link in kyp (`pnpm kyp:check-links`, decision 0031): a relative link must lead to a file or

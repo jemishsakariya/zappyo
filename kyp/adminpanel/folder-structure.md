@@ -264,6 +264,7 @@ apps/admin/
 ├── next.config.ts                  Security headers, /api rewrite for development
 ├── tests/                          Playwright browser tests (*.spec.ts) and their support helpers;
 │                                   support/test-servers.ts fixes the ports (admin 3101, API 4101, worker 4102),
+│                                   support/game-hosts.ts names the game hosts (GAME_DOMAIN),
 │                                   support/panel-routes.ts is the route and permission table (P8-AD-01);
 │                                   __screenshots__/ holds the approved images, admin-guide.guide.ts draws
 │                                   the admin guide's pictures (never a test run); support/keyboard.ts
