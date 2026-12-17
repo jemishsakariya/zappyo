@@ -51,7 +51,7 @@ What we **do** replace:
   that changes public data straight in the database, not through the API, calls `forgetCachedReads(redis)`
   (`apps/api/test/helpers/cached-reads.ts`) before reading it back. The worker has the same `useTestDatabase()` (template `zappyo_test_worker`)
   and `useTestQueues()` (`apps/worker/test/helpers/test-worker.ts`): a BullMQ prefix of the file's own, a
-  producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. Storage tests write under their own random `uploads/{uuid}/` prefix and delete it
+  producer that adds jobs the way the API does, `waitForState()`, `captureLogger()` and `captureEmails()`. A worker test that needs the real API over HTTP starts it as a child process with `startApiServer()` (`apps/worker/test/helpers/api-server.ts`: `apps/api/src/main.ts` under `tsx` on a free port, the file's own database, the test run's environment from `inject('processEnvironment')`); only the analytics correctness check does ([BE-0035](./decisions/BE-0035-the-correctness-check-runs-the-real-api.md)). Storage tests write under their own random `uploads/{uuid}/` prefix and delete it
   afterwards. `buildTestApp()` points storage at an address nobody listens on (`UNREACHABLE_STORAGE_ENV`); a
   test that needs the real Garage passes `inject('storageEnv')` as `environment`. Tests can run in parallel and in any order.
   The buckets are shared by every file while each has its own database, so a test never runs a job that

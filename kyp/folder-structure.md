@@ -49,7 +49,9 @@ zappyo/
 │   ├── e2e/                 Playwright scenarios across the system (workspace @zappyo/e2e):
 │   │                        scenarios/ (one file per scenario), real-builds/ (real builds played
 │   │                        on the website's game page), public-site/ (admin changes reaching the
-│   │                        website, P3-AD-09), fixtures/ (test data helpers)
+│   │                        website, P3-AD-09), analytics-and-settings/ (a play reaching the
+│   │                        reports, the settings screens reaching the website, P7-PL-03),
+│   │                        fixtures/ (test data helpers)
 │   ├── load/                Load-test scripts (added in Phase 8)
 │   └── fixtures/            Test game builds and malicious archives (workspace @zappyo/test-fixtures):
 │                            src/ makes them, generated/ (git-ignored) receives them on demand; the

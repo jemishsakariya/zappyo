@@ -100,7 +100,10 @@ never clears the API's caches itself.
 - The API flags headless and automated user agents as bots unless `ANALYTICS_TEST_TRAFFIC=allow`, which
   the API config **refuses in production** (like `BOT_CHECK_MODE=test`). Every other bot rule still
   applies.
-- The correctness check (P7-PL-02) uses both, so the numbers it checks went through the real path.
+- The end-to-end scenario of a visitor playing a game (P7-PL-03) uses both, so its numbers went through the
+  real path from a real browser. The correctness check (P7-PL-02) sends ordinary browser user agents to the
+  real API with `ANALYTICS_TEST_TRAFFIC` off, so it also shows the headless rule working
+  ([BE-0035](../backend/decisions/BE-0035-the-correctness-check-runs-the-real-api.md)).
 
 ### 7. Settings, flags and administration
 

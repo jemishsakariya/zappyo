@@ -55,7 +55,8 @@ const BROWSER_PROJECTS = [
  * the whole site (P4-PL-03), so they run there too, where no other test adds or deletes data meanwhile. The
  * ad scenarios (P5-PL-04) turn ads on for the whole site, and put every ad setting back after each test, so
  * no other test ever sees an ad. These run in a project of their own, after the browser projects, one test
- * at a time.
+ * at a time. The Phase 7 settings scenarios (P7-PL-03) change the site name, close the site for maintenance
+ * and switch a feature off, so they run there too.
  */
 const SITE_WIDE_TESTS = [
   'public-site/homepage-and-settings.spec.ts',
@@ -64,13 +65,19 @@ const SITE_WIDE_TESTS = [
   'public-site/footer-navigation.spec.ts',
   'scenarios/19-admin-runs-an-ad-campaign.spec.ts',
   'scenarios/23-a-broken-ad-provider-never-breaks-the-site.spec.ts',
+  'analytics-and-settings/site-settings-reach-the-website.spec.ts',
 ];
 
 export default defineConfig({
-  // The numbered scenarios, the real builds played on the website (P2-FE-15), and admin changes reaching
-  // the public website (P3-AD-09).
+  // The numbered scenarios, the real builds played on the website (P2-FE-15), admin changes reaching
+  // the public website (P3-AD-09), and analytics and settings end to end (P7-PL-03).
   testDir: '.',
-  testMatch: ['scenarios/**/*.spec.ts', 'real-builds/**/*.spec.ts', 'public-site/**/*.spec.ts'],
+  testMatch: [
+    'scenarios/**/*.spec.ts',
+    'real-builds/**/*.spec.ts',
+    'public-site/**/*.spec.ts',
+    'analytics-and-settings/**/*.spec.ts',
+  ],
   fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,

@@ -271,4 +271,12 @@ cannot be read is `null` and named in `unavailable`; the rest of the dashboard s
   fixed inputs, query normalisation.
 - Integration: ingest → flush → rollup gives the expected summary rows; rerunning a rollup changes nothing;
   `plays_count` is added exactly once; suspected-bot events are left out; reports respect every filter.
+- The correctness check (P7-PL-02, `apps/worker/src/analytics/analytics-correctness.integration.test.ts`,
+  [BE-0035](./decisions/BE-0035-the-correctness-check-runs-the-real-api.md)): known traffic for two games,
+  two days, two devices, three traffic sources and three countries (one kept, one summed as `OTHER`, one
+  unknown) is posted to the real API process, with a
+  crawler, a headless browser, events out of the 24-hour window, a request without a browser user agent and
+  a visitor over the load cap beside it; after flush, rollup, final run and scores, every number of every
+  report and of the dashboard's activity equals the numbers worked out by hand, and a second rollup and final
+  run change nothing, `plays_count` included.
 - Load (Phase 8): ingestion keeps answering quickly at the target rate.
