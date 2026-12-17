@@ -403,9 +403,10 @@ The alert `operations.failed-builds` fires at 3 failed builds in an hour.
    next check, and Retry can start it again. A worker that stopped in the middle is not a problem: the job runs
    again and carries on from the saved stage.
 6. **In `SCANNING` or `PROCESSING` with no job at all** (Redis lost its data, ["Redis was lost"](#redis-was-lost)):
-   **no tool for this yet** (P8-BE-13 gap). `requeue-stuck-builds` only picks up `QUEUED` builds and Stop
-   processing waits for a worker that never comes, so the build stays as it is and its game cannot be deleted
-   forever. Upload the version again as a new build, and write the build id down for the fix.
+   `requeue-stuck-builds` gives such a build its job again once it has not changed for 90 minutes (longer
+   than one try may take); the job carries on from the saved stage, or ends the build if Stop processing
+   was pressed. To do it at once, run `run-job requeue-stuck-builds` after 90 minutes. A build whose job
+   still exists, finished or not, is left alone: read that job in `/system/jobs` instead.
 
 ## The queue is backing up
 
@@ -430,9 +431,13 @@ The worker's jobs wait in five queues in Redis (`game-processing`, `media-proces
 4. **Jobs waiting, none running, worker ready:** restart it, `deploy.sh compose production restart worker`.
    Running jobs get up to 60 seconds to finish; a job cut off is picked up again by BullMQ.
 5. **Simply a lot of work** (many uploads at once): let it drain. Each queue runs a fixed number of jobs at
-   once (`game-processing` 2, `media-processing` 4, `email` 5, `analytics` 1, `maintenance` 2). There is no
-   tested way yet to raise that in production: `docker-compose.prod.yml` does not pass the worker's
-   `WORKER_CONCURRENCY_*` variables (P8-BE-13 gap).
+   once (`game-processing` 2, `media-processing` 4, `email` 5, `analytics` 1, `maintenance` 2). To raise one
+   for a while, set its variable in `/etc/zappyo/production.env` (for example
+   `WORKER_CONCURRENCY_GAME_PROCESSING=3`; the five names are in
+   `infrastructure/production/production.env.example`) and recreate the worker,
+   `deploy.sh compose production up -d worker`. Every `game-processing` job extracts a build into the temp
+   folder and shares the worker's memory limit (`ZAPPYO_WORKER_MEMORY`), so raise it by one at a time and
+   watch both. Remove the line and recreate the worker again when the queue has drained.
 6. **Redis memory.** `deploy.sh compose production exec redis valkey-cli info memory | grep -E '^(used_memory_human|maxmemory_human)'`.
    Near the limit (`REDIS_MAXMEMORY`, 384 MB by default; the container may use 512 MB) Valkey refuses writes
    (`OOM command not allowed` in its log): nothing can be queued and signing in fails. Find what grew (the
@@ -446,8 +451,8 @@ The worker's jobs wait in five queues in Redis (`game-processing`, `media-proces
 The server has two disks: the root disk (PostgreSQL, Valkey, ClamAV, the Docker images and logs) and the
 block volume `/mnt/zappyo-blocks` (`garage-data`: game files, media and uploads; `worker-temp`: builds being
 processed; the same two for staging under `staging/`). The alert `operations.disk-space-low` (under 10 % free)
-watches the worker's temp folder, so the block volume only: **the root disk is not watched yet**
-(`OPERATIONS_DATA_VOLUME_PATH` is not set in `docker-compose.prod.yml`, P8-BE-13 gap), so look at both.
+watches both: the worker's temp folder (the block volume) and, through `OPERATIONS_DATA_VOLUME_PATH`, the
+disk that holds Docker's named volumes (the root disk). The alert's `volume` tag says which: `temp` or `data`.
 
 1. As your own user (with `sudo`): `df -h / /mnt/zappyo-blocks`, then what uses the space:
    `sudo du -sh /mnt/zappyo-blocks/* /mnt/zappyo-blocks/staging/*` and `docker system df`. Clean staging
@@ -496,7 +501,8 @@ queues live there, so every job that was waiting is gone.
 3. The API, the website and the admin panel need nothing: they reconnect by themselves.
 4. Put back what was lost:
    - Builds `QUEUED`: queued again by `requeue-stuck-builds` within 5 minutes (or `run-job requeue-stuck-builds`).
-     Builds left `SCANNING` or `PROCESSING` have no tool yet ("A build is stuck or failed" step 6).
+     Builds left `SCANNING` or `PROCESSING` get their job again after 90 minutes unchanged, from the same
+     sweep ("A build is stuck or failed" step 6).
    - Submission scans: `requeue-stuck-submission-scans` queues files untouched for 10 minutes again.
    - Waiting emails are gone: ask admins who sent an invite or a reset link in the last minutes to send it
      again (`/system/admin-users/[adminUserId]`: **Send a new invite**, **Send a password reset link**);

@@ -219,7 +219,7 @@ apps/worker/
 │       ├── cleanup-expired-sessions.job.ts    Daily: admin and player sessions, and every kind of token, 30 days after they ended
 │       ├── cleanup-temp-files.job.ts          Removes work folders a crash left behind
 │       ├── purge-inactive-builds.job.ts       Daily: asks the API to delete builds beyond the retention (BE-0010)
-│       ├── requeue-stuck-builds.job.ts        Every 5 minutes: asks the API to queue builds left QUEUED (BE-0010)
+│       ├── requeue-stuck-builds.job.ts        Every 5 minutes: asks the API to queue builds left QUEUED or stuck (BE-0010)
 │       ├── purge-soft-deleted.job.ts          Daily: asks the API to delete forever the games binned 30+ days (P7-BE-12)
 │       ├── purge-old-inbox-items.job.ts       Daily: closed contact messages and game reports past 2 years (P7-BE-12)
 │       └── measure-storage-usage.job.ts       Daily: the storage snapshot (storage-usage.ts measures, P7-BE-08)

@@ -36,7 +36,11 @@
  *   refused is not lost.
  * - Stuck builds (`requeueStuck`, every 5 minutes): a build still `QUEUED` 5 minutes after its last change
  *   probably has no job, because Redis could not be reached when it was queued; `process-build` is added
- *   again. A job that is still waiting or running is kept, so nothing is processed twice.
+ *   again. A job that is still waiting or running is kept, so nothing is processed twice. A build
+ *   `SCANNING` or `PROCESSING` unchanged for 90 minutes (longer than one try's 60-minute limit) may have
+ *   lost its job with Redis's data; its job is added again too, and carries on from the saved stage (or
+ *   ends the build if an admin asked to stop it). For these a finished job is kept, not replaced, so a build
+ *   whose tries all ended is not started over and over.
  */
 import { runInTransaction, type DatabaseClient } from '@zappyo/database';
 import { StorageError, storageKeys, type PublicUrls, type Storage } from '@zappyo/storage';
@@ -152,6 +156,8 @@ const CANCEL_MESSAGE = 'An admin cancelled the build.';
 
 const DAY_MS = 86_400_000;
 const STUCK_AFTER_MS = 5 * 60_000;
+/** Longer than one `process-build` try may take (60 minutes), so a running try is never in the way. */
+const STUCK_IN_PROGRESS_AFTER_MS = 90 * 60_000;
 /** At most this many builds per run; the next run continues. */
 const PURGE_BATCH = 200;
 /** Builds deleted this recently get their `delete-build-files` job again at each purge. */
@@ -587,8 +593,12 @@ export function createGameBuildsService({
     },
 
     async requeueStuck(context) {
-      const unchangedSince = new Date(clock.now().getTime() - STUCK_AFTER_MS);
-      const buildIds = await repository.findStuckQueued(database, unchangedSince, REQUEUE_BATCH);
+      const now = clock.now().getTime();
+      const buildIds = await repository.findStuckQueued(
+        database,
+        new Date(now - STUCK_AFTER_MS),
+        REQUEUE_BATCH,
+      );
       for (const buildId of buildIds) {
         await jobs.enqueue(
           PROCESS_BUILD,
@@ -599,7 +609,21 @@ export function createGameBuildsService({
       if (buildIds.length > 0) {
         logger.warn({ buildIds }, 'queued builds without a job were queued again');
       }
-      return { requeued: buildIds };
+      const inProgressIds = await repository.findStuckInProgress(
+        database,
+        new Date(now - STUCK_IN_PROGRESS_AFTER_MS),
+        REQUEUE_BATCH,
+      );
+      for (const buildId of inProgressIds) {
+        await jobs.enqueue(PROCESS_BUILD, { buildId }, { requestId: context.requestId });
+      }
+      if (inProgressIds.length > 0) {
+        logger.warn(
+          { buildIds: inProgressIds },
+          'builds left scanning or processing were given their job again',
+        );
+      }
+      return { requeued: [...buildIds, ...inProgressIds] };
     },
   };
 }

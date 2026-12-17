@@ -237,6 +237,12 @@ services:
       ENCRYPTION_KEYS_PREVIOUS: ${ENCRYPTION_KEYS_PREVIOUS:-}
       WORKER_TEMP_DIR: /var/lib/zappyo-worker
       WORKER_SHUTDOWN_TIMEOUT_MS: '60000'
+      # Jobs run at once per queue; empty keeps the worker's defaults (kyp/backend/jobs-and-worker.md).
+      WORKER_CONCURRENCY_GAME_PROCESSING: ${WORKER_CONCURRENCY_GAME_PROCESSING:-}
+      WORKER_CONCURRENCY_MEDIA_PROCESSING: ${WORKER_CONCURRENCY_MEDIA_PROCESSING:-}
+      WORKER_CONCURRENCY_EMAIL: ${WORKER_CONCURRENCY_EMAIL:-}
+      WORKER_CONCURRENCY_ANALYTICS: ${WORKER_CONCURRENCY_ANALYTICS:-}
+      WORKER_CONCURRENCY_MAINTENANCE: ${WORKER_CONCURRENCY_MAINTENANCE:-}
       CLAMAV_HOST: clamav
       CLAMAV_PORT: '3310'
       SMTP_HOST: ${SMTP_HOST:?}
@@ -266,6 +272,9 @@ services:
       # Touched by the backup service after each good daily backup; check-operations-health reports
       # `operations.backup-stale` when it is missing or older than OPERATIONS_BACKUP_MAX_AGE_HOURS (26).
       OPERATIONS_BACKUP_MARKER_PATH: /var/lib/zappyo-backup/last-success
+      # The free space of the disk that holds Docker's named volumes (PostgreSQL, Valkey): backup-state is
+      # one of them. The temp check watches WORKER_TEMP_DATA, which may be on the attached block storage.
+      OPERATIONS_DATA_VOLUME_PATH: /var/lib/zappyo-backup
     volumes:
       # Builds are downloaded and extracted here; size the disk for the largest builds times the
       # game-processing concurrency (kyp/deployment.md section 3). On the server, a folder on the attached

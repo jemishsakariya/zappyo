@@ -534,7 +534,8 @@ questions and team choices for the phase are in
     change, `migrate resolve --rolled-back` and a new `migrate deploy` bring it up to date; the migrate image
     carries the Prisma CLI for `resolve` (its `--help` run in the image). "Deploy a release" no longer sends
     people to `docker compose logs migrate`, which is empty after the `run --rm` step.
-  - **Gaps found while writing (not built here; each is written in its runbook):**
+  - **Gaps found while writing** (each was written in its runbook; 1 to 3 fixed on 2026-12-17, see the line
+    after the list):
     1. A build left `SCANNING` or `PROCESSING` with no job (Redis lost its data) cannot be recovered:
        `requeue-stuck-builds` takes only `QUEUED` builds and Stop processing waits for a worker. Proposed
        fix: let the sweep also queue `process-build` again for `SCANNING` or `PROCESSING` builds untouched for
@@ -549,6 +550,19 @@ questions and team choices for the phase are in
     5. No break-glass command resets one admin's two-factor from the server; the runbook invites a new Super
        Admin with `migrate first-admin` instead (which also gives the Super Admin role to an existing account
        whose address is given: the runbook warns).
+  - **Gaps 1 to 3 fixed (2026-12-17):** the stuck-build sweep (`GameBuildsService.requeueStuck`) also gives
+    `process-build` back to a build `SCANNING` or `PROCESSING` unchanged for 90 minutes (longer than one
+    try's 60-minute limit), without replacing a finished job, so a build whose tries all ended is not started
+    over and over; the job resumes from the saved stage or ends a cancelled build. `docker-compose.prod.yml`
+    passes the five `WORKER_CONCURRENCY_*` variables (empty: the defaults; listed commented in
+    `production.env.example`) and sets `OPERATIONS_DATA_VOLUME_PATH` to the `backup-state` named volume, so
+    `operations.disk-space-low` also watches the disk that holds Docker's volumes (tag `volume: data`). The
+    runbooks "A build is stuck or failed" step 6, "The queue is backing up" step 5, "Storage is full" and
+    "Redis was lost" say so. Gaps 4 and 5 stay as written.
+  - **Tests (passed, 2026-12-17), the fixes:** `build-deletion.routes.integration.test.ts` (20, one new: builds
+    left scanning or processing for 2 hours get their job again without `replaceFinished`; one changed 30
+    minutes ago and a `READY` one do not); the production Compose file passes `docker compose config -q`
+    with the example environment, which shows the new variables.
   - **Tests (passed, 2026-12-17):** `apps/api/src/runbooks.test.ts` (2: every API route the runbooks name is
     registered, with its method), `apps/worker/src/runbooks.test.ts` (2: every `run-job` name is a repeatable
     job), `scripts/src/runbooks/runbooks.test.ts` (2: every admin screen named is a page of the admin panel);
@@ -631,3 +645,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-08 built locally, not ticked: k6 scripts in `tests/load/` with a local baseline and the first bottleneck (`performance.md` section 6). The staging run, the targets and the upload-and-process test are Blocked. |
 | 2026-12-17 | P8-BE-10 built locally, not ticked: failure drills for PostgreSQL, Redis, Garage and ClamAV as integration tests through a fault proxy; the ClamAV client's hang when the connection closes mid-scan fixed (`performance.md` section 7, runbook "A dependency is down"). The staging drills are Blocked. |
 | 2026-12-17 | P8-BE-13 built, not ticked: the ten missing runbooks written in `kyp/runbooks.md` and checked against the code (admin screens, API routes, `run-job` names, commands; the failed-migration repair tried with Prisma on a scratch database), with three unit tests that fail on a route, job or screen that does not exist. Five gaps written down on the step. The walk-through on staging by a second person is Blocked. |
+| 2026-12-17 | P8-BE-13 gaps 1 to 3 fixed: the stuck-build sweep also takes builds left `SCANNING` or `PROCESSING` for 90 minutes (keeping any existing job), the production worker gets `WORKER_CONCURRENCY_*`, and `OPERATIONS_DATA_VOLUME_PATH` watches the disk of Docker's volumes. Runbooks and backend docs updated. |

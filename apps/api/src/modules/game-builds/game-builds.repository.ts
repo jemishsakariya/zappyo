@@ -114,6 +114,8 @@ export interface GameBuildsRepository {
   ): Promise<Array<{ id: string; gameId: string }>>;
   /** `QUEUED` builds unchanged since `unchangedSince`: their job was probably never added. */
   findStuckQueued(database: Database, unchangedSince: Date, limit: number): Promise<string[]>;
+  /** Builds `SCANNING` or `PROCESSING` and unchanged since `unchangedSince`, oldest change first. */
+  findStuckInProgress(database: Database, unchangedSince: Date, limit: number): Promise<string[]>;
   /** Builds whose files were marked deleted since `since`, oldest first. */
   findRecentlyDeleted(database: Database, since: Date, limit: number): Promise<string[]>;
 }
@@ -251,6 +253,16 @@ export function createGameBuildsRepository(database: DatabaseClient): GameBuilds
     async findStuckQueued(client, unchangedSince, limit) {
       const rows = await client.gameBuild.findMany({
         where: { status: 'QUEUED', updatedAt: { lt: unchangedSince } },
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
+    },
+
+    async findStuckInProgress(client, unchangedSince, limit) {
+      const rows = await client.gameBuild.findMany({
+        where: { status: { in: PROCESSING }, updatedAt: { lt: unchangedSince } },
         orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
         select: { id: true },
         take: limit,

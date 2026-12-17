@@ -514,7 +514,9 @@ Write each one into its step, or in a decision record where it is a real choice.
     needs `OPERATIONS_BACKUP_MARKER_PATH` (with the backups, P8-PL-07); until then that check is off.
     **Wired (P8-PL-07, 2026-12-17):** the worker mounts the `backup-state` volume read-only at
     `/var/lib/zappyo-backup` with `OPERATIONS_BACKUP_MARKER_PATH=/var/lib/zappyo-backup/last-success`. The
-    worker's temp folder check already covers the disk that holds the Docker volumes. **Wired since
+    worker's temp folder check covers the disk that holds the Docker volumes only when there is no block
+    volume; with one, `OPERATIONS_DATA_VOLUME_PATH=/var/lib/zappyo-backup` (a named volume, so on Docker's
+    disk) watches the root disk too (P8-BE-13, 2026-12-17). **Wired since
     (P8-PL-06, 2026-12-17):** the deploy workflow builds with `--build-arg SENTRY_RELEASE=<commit>`, and the
     worker gets `OPERATIONS_TLS_CERTIFICATE_PATH=/run/zappyo-tls/origin.pem` with only `origin.pem` mounted
     read-only (mode 644; the key stays root-only and mounted into the proxy alone, which `pnpm prod:check`

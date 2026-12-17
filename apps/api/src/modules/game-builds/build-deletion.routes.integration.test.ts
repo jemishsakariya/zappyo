@@ -473,6 +473,38 @@ describe('the stuck-build sweep (internal route)', () => {
       [{ name: 'process-build', payload: { buildId: stuck.id }, replaceFinished: true }],
     );
   });
+
+  it('gives a build left scanning or processing for 90 minutes its job again, keeping a finished one', async () => {
+    const game = await createGame();
+    const scanning = await createBuild(game.id, 1, { status: 'SCANNING' });
+    const processing = await createBuild(game.id, 2, { status: 'PROCESSING' });
+    const running = await createBuild(game.id, 3, { status: 'PROCESSING' });
+    const ready = await createBuild(game.id, 4, { status: 'READY' });
+    await database.client.$executeRaw`
+      UPDATE game_builds SET updated_at = now() - interval '2 hours'
+      WHERE id IN (${scanning.id}::uuid, ${processing.id}::uuid, ${ready.id}::uuid)`;
+    await database.client.$executeRaw`
+      UPDATE game_builds SET updated_at = now() - interval '30 minutes' WHERE id = ${running.id}::uuid`;
+    const before = testApp.jobs.length;
+
+    const response = await internal('/internal/requeue-stuck-builds');
+    expect(response.statusCode, response.body).toBe(200);
+    const { requeued } = RequeuedBody.parse(response.json()).data;
+    expect(requeued).toEqual(expect.arrayContaining([scanning.id, processing.id]));
+    expect(requeued).not.toContain(running.id);
+    expect(requeued).not.toContain(ready.id);
+    const stuckIds: unknown[] = [scanning.id, processing.id];
+    const added = jobsSince(before, 'process-build').filter((job) =>
+      stuckIds.includes(buildIdOf(job)),
+    );
+    expect(added).toEqual(
+      expect.arrayContaining([
+        { name: 'process-build', payload: { buildId: scanning.id } },
+        { name: 'process-build', payload: { buildId: processing.id } },
+      ]),
+    );
+    expect(added).toHaveLength(2);
+  });
 });
 
 describe('saving the runtime configuration', () => {
