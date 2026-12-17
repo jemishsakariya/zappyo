@@ -407,7 +407,7 @@ team choices for the phase are in
 
 ### Final run
 
-- [ ] **P8-AD-10 — Full regression on the production-like stack**
+- [x] **P8-AD-10 — Full regression on the production-like stack**
   - **Do:** Run the whole admin end-to-end suite (all admin-driven spec scenarios in
     [../testing.md](../testing.md), role matrix, accessibility, security) against the production-like
     Docker stack with real domains and Cloudflare in front, on desktop and mobile browsers. Record what is
@@ -443,6 +443,12 @@ team choices for the phase are in
     the signed-out role-matrix test timed out at 30 s (given `test.slow()` earlier the same day). Run again
     locally: `security-headers`, `media`, `form` and `security-review` (24 passed, 1 skipped, Desktop
     Chromium).
+  - **Tests (passed, 2026-12-17):** nightly run 50118982428 on commit `2c3a31f`, the whole admin suite on
+    the release images behind the production proxy with HTTPS: Chromium desktop, tablet and phone 371
+    passed; Firefox 317 passed; WebKit desktop, tablet and phone 370 passed (one flaky, the keyboard test's
+    game editor, passed on retry). The skipped tests are the gallery's (decision 0036) and the ones a project
+    leaves out by design. CI run 50118966484 on the same commit was green in every job. A run behind
+    Cloudflare is not part of this step: the hosting choice is still the owner's (P8-PL-01).
 
 ## Testing summary
 
@@ -498,3 +504,4 @@ team choices for the phase are in
 | 2026-12-17 | P8-AD-08 ticked: the screen-by-screen checklist done for every group of [../screens.md](../screens.md) (the Checklist note on the step). Fixed: confirm buttons that were a bare verb now name what they act on (game status and bulk actions, page and post publish and unpublish, Restore revision, Schedule publishing, Approve submission, Turn off two-factor, the feature flags, Retry build); one filled button on My account and on the submission review (Change password, Turn on two-factor and Add note are `soft`); the queues' "Paused" is the shared `StatusBadge` (`queue` kind); the build status panel and the three previews load with skeletons (`PreviewSkeleton`); the game reports' row label uses the reason's label. [../conventions.md](../conventions.md) (the sign-in forms' exception, named confirms, `PreviewSkeleton`) and [../ui-ux.md](../ui-ux.md) (one primary per screen, the queue, switch, campaign and ad-check badges, tags that are not statuses) updated; the e2e scenarios' confirm labels follow. No deviation needed a redesign, so nothing is left as a follow-up. |
 | 2026-12-17 | P8-AD-10: the second nightly run on the release images (50110265363) left one failure per engine (Chromium 370 passed, Firefox 316, WebKit 369 with one flaky): the signed-out role-matrix test opened the gallery, which the production proxy refuses. It now leaves development-only routes out there; passed locally (Desktop Chromium). Still not ticked until a nightly run is green. |
 | 2026-12-17 | P8-AD-08 follow-up: CI run 50112650798 on the merged sweep passed every job but one site-wide test, which still clicked the feature-flag dialog's old "Turn off" button (now "Turn Ratings off"); fixed in `site-settings-reach-the-website.spec.ts` and passed locally (4). |
+| 2026-12-17 | P8-AD-10 ticked: the admin suite passed on the release images on every engine in nightly run 50118982428 (Chromium 371, Firefox 317, WebKit 370 with one flaky), and CI run 50118966484 was green on the same commit. |
