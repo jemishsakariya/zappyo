@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Admin panel |
 | **Depends on** | Admin Phases 1–7 done. Root Phase 8 platform steps (production stack, real domains, Cloudflare). |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -18,6 +18,19 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
 - [../ui-ux.md](../ui-ux.md), [../screens.md](../screens.md)
 - [../../security.md](../../security.md), [../../deployment.md](../../deployment.md)
 - [../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md) — the phase overview
+
+## Checked against the code (P7-PL-04, 2026-12-17)
+
+The Phase 7 phase review read this plan against the code. What already exists is named in each step's
+"Checked against the code" line. In short: the admin panel's browser tests are flat files in
+`apps/admin/tests/`, not `tests/e2e/admin/…` folders, and every **Where** is corrected to them. The role
+matrix covers the eight built-in roles on the screens and API reads of Phases 1–7; axe runs on every screen
+in both themes; the security headers, nonce, framing and `robots.txt` are tested; the CSP is enforced; no
+ad host is reached; the rich-text editor and the charts load only where used; and the error state shows
+the request id. Missing: a custom single-permission role, state-changing calls and gated buttons in the
+matrix; tablet and phone widths; a bundle budget; a large seed; the admin guide. The owner questions and
+team choices for the phase are in
+[../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md).
 
 ## In scope / Out of scope
 
@@ -35,19 +48,39 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
     route, also call its API endpoints directly with that role's session and expect `403`. Compare
     [../roles-and-permissions.md](../roles-and-permissions.md) with the backend's permission list and fix
     any difference.
-  - **Where:** `tests/e2e/admin/role-matrix/`, `lib/navigation.ts`, kyp docs
+  - **Where:** `apps/admin/tests/role-matrix.spec.ts`, `apps/admin/lib/navigation.ts`,
+    `apps/admin/lib/routes.ts`, kyp docs
   - **Depends on:** Phases 1–7.
   - **Done when:** the matrix has no route or action without an expectation, and it passes.
   - **Tests:** end-to-end — full role matrix; a test fails if a route exists in the app but not in the matrix.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** `apps/admin/tests/role-matrix.spec.ts` signs in one
+    admin per built-in role (eight) and checks every panel route and API read of Phases 1 to 7 by a table
+    written by hand, plus a signed-out pass (`401` and the sign-in page). Not there yet: a custom
+    single-permission role, the gated buttons, the state-changing API calls, and a test that fails when a
+    route exists in the app but not in the matrix (`apps/admin/lib/routes.ts` holds the panel's routes and
+    can feed it). The API refuses to start if an admin route has no permission (`permission-guard.ts`),
+    which helps the comparison. **Where** was `tests/e2e/admin/role-matrix/` and is corrected.
 
 - [ ] **P8-AD-02 — Session and two-factor hardening check**
   - **Do:** Verify in the production-like stack: idle timeout and maximum lifetime, sign-out everywhere after
     password change, two-factor optional per admin and enforced at sign-in once on (decision 0019), recovery codes single-use, rate-limit messages,
-    re-authentication for sensitive actions.
-  - **Where:** `tests/e2e/admin/auth/`
+    re-authentication for sensitive actions (today: changing the password and turning two-factor off ask
+    for the password again; any other action that should is a new plan step first).
+  - **Where:** `apps/admin/tests/` (`sign-in.spec.ts`, `two-factor.spec.ts`, `account-two-factor.spec.ts`,
+    `password-reset.spec.ts`, `account.spec.ts`)
   - **Depends on:** P8-AD-01
   - **Done when:** each behaviour has a passing test.
   - **Tests:** end-to-end — one test per behaviour listed above.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the behaviours are built in the API and tested there:
+    idle timeout 2 hours and lifetime 12 hours
+    (`apps/api/src/modules/admin-auth/admin-sessions.service.ts`), lockout (`lockout.ts`), a password change
+    that ends the other sessions, two-factor with ten single-use recovery codes, and an admin's two-factor
+    reset by another admin (`POST /v1/admin/admin-users/:adminUserId/reset-totp`), with integration tests
+    beside them. The panel's tests are in `apps/admin/tests/` (the listed files and
+    `scenario-1-admin-logs-in.spec.ts`). "Re-authentication for sensitive actions" was open-ended: only
+    changing the password and turning two-factor off ask for the password again
+    ([../../backend/auth-and-permissions.md](../../backend/auth-and-permissions.md)); **Do** now says so.
+    **Where** was `tests/e2e/admin/auth/`.
 
 ### Accessibility and devices
 
@@ -57,31 +90,43 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
     categories reorder, page editor, submission review, settings). Do a screen-reader pass of login, one
     table, one form and one dialog. Check contrast, focus rings, labels, error links, live announcements for
     build status and toasts, reduced motion.
-  - **Where:** all of `apps/admin`, `tests/e2e/admin/accessibility/`
+  - **Where:** all of `apps/admin`, `apps/admin/tests/accessibility.spec.ts`
   - **Depends on:** Phases 1–7.
   - **Done when:** zero automated violations at the agreed level (WCAG 2.1 AA) and the manual checklist is
     signed off in this plan's change log.
   - **Tests:** end-to-end — axe scan per route per theme runs in CI and fails on new violations.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the automated part exists:
+    `apps/admin/tests/accessibility.spec.ts` runs axe on the screens of Phases 1, 3, 4, 6 and 7 in both
+    themes with data loaded, and 44 of the admin test files run axe on their own screens and dialogs (the
+    Phase 2 and 5 screens this way). The manual passes have not been done. **Where** was
+    `tests/e2e/admin/accessibility/`.
 
 - [ ] **P8-AD-04 — Browser and device check**
   - **Do:** Run the main flows in Chromium, Firefox and WebKit at desktop, tablet and phone widths. Check on
     one real phone and one real tablet: login with two-factor, hide a game, review a submission, read the
     dashboard. Fix layout breaks.
-  - **Where:** `tests/e2e/` configuration, affected components
+  - **Where:** `apps/admin/playwright.config.ts` (tablet and phone projects), affected components
   - **Depends on:** P8-AD-03
   - **Done when:** the flow suite passes on all three engines; the real-device checklist is signed off.
   - **Tests:** end-to-end — browser and viewport projects in CI.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** `apps/admin/playwright.config.ts` has only desktop
+    projects (Chromium, Firefox, WebKit); CI runs Chromium on every pull request and Firefox and WebKit on
+    `main` only. There is no tablet or phone width, so this step adds those projects
+    ([../testing.md](../testing.md) plans responsive runs for Phase 8). No real device has been used.
 
 ### Security
 
 - [ ] **P8-AD-05 — Security review of the admin panel**
   - **Do:** Go through [../security.md](../security.md) line by line against the built app in the
     production-like stack:
-    - headers on every response (final CSP with no unsafe allowances, `frame-ancestors`, noindex, `no-store`);
+    - headers on every response (final CSP with no unsafe allowance beyond the documented
+      `style-src-attr 'unsafe-inline'`, [../security.md](../security.md) section 4; `frame-ancestors`,
+      noindex, `no-store`);
     - cookie attributes of `__Host-zappyo_admin`;
     - CSRF: a state-changing request without the token or with a foreign Origin is refused;
     - no third-party requests from any admin screen (assert on the network log);
-    - `dangerouslySetInnerHTML` appears in exactly one file;
+    - `dangerouslySetInnerHTML` appears only in the files the lint rule allows: the rich-text viewer and the
+      fixed theme and sidebar scripts (`packages/config/eslint/react.js`);
     - untrusted text renders as text on the submission, contact and report screens;
     - preview: no admin cookie to the game domain, token required, messages from other origins ignored,
       a request from the previewed game to the admin API refused;
@@ -90,20 +135,37 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
     - browser storage holds only UI preferences;
     - source maps are not public; development helpers are off;
     - dependency vulnerability scan is clean or each finding is recorded with a reason.
-  - **Where:** `tests/e2e/admin/security/`, `apps/admin/next.config.ts`, kyp docs
+  - **Where:** `apps/admin/tests/`, `apps/admin/next.config.ts`, kyp docs
   - **Depends on:** Phases 1–7.
   - **Done when:** every line has a passing automated test or a signed manual check; findings are fixed or
     recorded as decisions.
   - **Tests:** end-to-end — one test per bullet where it can be automated.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** much is tested already:
+    `apps/admin/tests/security-headers.spec.ts` (headers, `noindex` and `no-store` on every screen, a new
+    nonce per response, no policy violation, framing refused, `robots.txt`); `advertising.spec.ts` (no ad
+    script or ad host); the API's CSRF test (`csrf.integration.test.ts`); a signed part URL cannot write
+    another key or read anything (`packages/storage/src/storage.integration.test.ts`; its 300-second expiry
+    is checked in `storage.test.ts`, not tried after it ends); `productionBrowserSourceMaps: false`
+    (`apps/admin/next.config.ts`); the gallery and the `/api` rewrite are development-only switches
+    (`ADMIN_ENABLE_GALLERY`, `ADMIN_API_REWRITE`). Two bullets were wrong and are corrected: the CSP keeps
+    `style-src-attr 'unsafe-inline'` on purpose, and `dangerouslySetInnerHTML` is in three files
+    (`rich-text-viewer.tsx`, `theme-script.tsx`, `sidebar-script.tsx`), as the lint rule allows.
+    [../security.md](../security.md) section 7 names only two of them: fix it in this step. **Where** was
+    `tests/e2e/admin/security/`.
 
 - [ ] **P8-AD-06 — Admin host protection in production**
-  - **Do:** With the platform step, apply the extra protection chosen in
-    [../../deployment.md](../../deployment.md) for the admin subdomain (for example firewall access rules),
+  - **Do:** With the platform step, apply the extra protection the owner chooses at P8-PL-01 for the admin
+    subdomain ([../../deployment.md](../../deployment.md) section 5 offers Cloudflare Access; for example
+    firewall access rules),
     and confirm the admin panel is not linked from, or discoverable through, the public site or sitemap.
   - **Where:** `infrastructure/proxy`, Cloudflare configuration (documented), kyp docs
   - **Depends on:** root Phase 8 platform steps; real domains.
   - **Done when:** the admin host answers only as intended and is absent from every sitemap and robots allow list.
   - **Tests:** end-to-end against staging — the sitemap contains no admin URL; admin pages answer with noindex.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** no protection is chosen:
+    [../../deployment.md](../../deployment.md) section 5 says only "optionally behind Cloudflare Access", so
+    **Do** now leaves the choice to the owner (overview open question 3). The admin panel already answers
+    `X-Robots-Tag: noindex` and a `robots.txt` that disallows everything (`security-headers.spec.ts`).
 
 ### Quality
 
@@ -118,6 +180,11 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
     with the large seed.
   - **Tests:** CI — bundle budget check; end-to-end — games list filter and page change complete within the
     agreed time on the large seed.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the rich-text editor loads through `next/dynamic` in
+    `apps/admin/components/rich-text/rich-text-field.tsx` and the charts in
+    `components/charts/chart-card.tsx`, so the check has something to confirm. No bundle budget exists in
+    CI, and no large seed: the demo catalogue is 40 games and 8 categories
+    (`scripts/src/demo/demo-catalog.ts`); share the large seed with P8-BE-06.
 
 - [ ] **P8-AD-08 — Consistency sweep**
   - **Do:** Check every screen in [../screens.md](../screens.md) against [../ui-ux.md](../ui-ux.md) and
@@ -130,6 +197,10 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
   - **Done when:** the checklist is complete for every screen and recorded in this plan's change log.
   - **Tests:** end-to-end — with the API stopped, each route shows the error state and no blank page;
     screenshot comparison of the building blocks in both themes.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the error state shows the request id and retries
+    (`apps/admin/components/feedback/load-error-state.tsx`, tested in `gallery.spec.ts`). No screenshot
+    comparison exists in the admin panel's tests (only the website has baselines), so "screenshot comparison
+    of the building blocks" is new work here.
 
 - [ ] **P8-AD-09 — Admin guide**
   - **Do:** Write a short guide for non-technical admins in plain language with screenshots: signing in and
@@ -139,6 +210,9 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
   - **Depends on:** P8-AD-08
   - **Done when:** a person who has never seen the panel can publish a game by following the guide.
   - **Tests:** manual — one person outside the team follows the guide end to end; note the result in the change log.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** `kyp/adminpanel/admin-guide.md` does not exist yet.
+    The actions it describes are all built (emergency disable, all ads off, submission review, page editing,
+    versions and rollback).
 
 ### Final run
 
@@ -151,6 +225,11 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
   - **Depends on:** all steps above.
   - **Done when:** the run is green, or every failure is fixed and the run repeated.
   - **Tests:** this step is the tests.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the suites start their own servers and set
+    `BOT_CHECK_MODE=test` and `ANALYTICS_TEST_TRAFFIC=allow` (`apps/admin/playwright.config.ts`), which the
+    API refuses in production, and the fixtures read the database. So "against the production-like stack"
+    means the release images with test settings, as the overview's P8-PL-11 now says, not production-mode
+    staging. It depends on that team choice.
 
 ## Testing summary
 
@@ -189,3 +268,4 @@ real staff use it on the live site, and leaves a short guide a non-technical adm
 |---|---|
 | 2026-12-04 | Plan created. |
 | 2026-12-05 | Recorded decision 0016: the preview review also checks that a previewed game's request to the admin API is refused. |
+| 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: every **Where** names the real test files in `apps/admin/tests/` (there are no `tests/e2e/admin/…` folders); P8-AD-02 says which actions ask for the password again; P8-AD-04 adds the missing tablet and phone projects; P8-AD-05 allows the documented `style-src-attr 'unsafe-inline'` and the three files the lint rule lets use `dangerouslySetInnerHTML`; P8-AD-06 leaves the admin host's protection to the owner (nothing was chosen in deployment.md). No step ticked; the status stays Not started. |

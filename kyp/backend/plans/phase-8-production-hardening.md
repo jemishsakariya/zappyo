@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Backend |
 | **Depends on** | Backend Phase 7 done; platform step P8-PL-01 in [../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md) (plan review). Several steps run together with platform steps P8-PL-04 to P8-PL-12. |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -19,6 +19,19 @@ and the people running it have written runbooks. Nothing is called done without 
 - [../testing.md](../testing.md), [../caching.md](../caching.md), [../jobs-and-worker.md](../jobs-and-worker.md)
 - [../../deployment.md](../../deployment.md)
 - [../../decisions/0011-monitoring-and-ad-reports-come-later.md](../../decisions/0011-monitoring-and-ad-reports-come-later.md)
+
+## Checked against the code (P7-PL-04, 2026-12-17)
+
+The Phase 7 phase review read this plan against the code. What already exists is named in each step's
+"Checked against the code" line. In short: every admin route must declare its permission or the API does
+not start; request bodies are strict; the malicious archive fixtures and scenario 22 exist; the database
+client has a pool and a 30-second statement timeout; the API and the worker have health checks and shut down
+cleanly; the cache falls back to the database when Redis fails; CI applies every migration to an empty
+database; the System routes show queues, jobs, failed builds and storage usage; and `run-job` runs a
+repeatable job by hand. Missing: a route-to-document comparison, a re-encryption script, image scanning,
+slow-query logging, a large seed, load scripts, metrics, error tracking and the runbooks. The owner
+questions and team choices for the phase are in
+[../../plans/phase-8-production-hardening.md](../../plans/phase-8-production-hardening.md).
 
 ## In scope / Out of scope
 
@@ -38,44 +51,96 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Where:** all of `apps/api/src/modules/`; a checklist file attached to the pull request.
   - **Depends on:** all earlier phases.
   - **Done when:** [../api-design.md](../api-design.md) and the OpenAPI document list exactly the same routes.
-  - **Tests:** an automated test compares registered routes with the documented list; the generic
-    permission test and public-field denylist test cover every route.
+  - **Tests:** an automated test compares registered routes with the documented list; a generic
+    permission test and a public-field denylist test cover every route (both written here: today the
+    checks are per module).
+  - **Checked against the code (P7-PL-04, 2026-12-17):** about 290 routes are registered in `apps/api/src/`
+    and [../api-design.md](../api-design.md) has about 300 route rows; nothing compares them yet. Built:
+    every `/v1/admin/*` route must declare `config.permission` or the API refuses to start, and the guard
+    keeps the list in `app.adminRoutes` (`apps/api/src/common/auth/permission-guard.ts`), which the
+    comparison test can read; request bodies are strict
+    (`packages/validation/src/phase-1-strict-bodies.test.ts`, and the `phase-N-json-schema.test.ts` files
+    check every contract converts to JSON Schema); the OpenAPI document comes from the route schemas
+    (`apps/api/src/common/openapi/openapi.ts`) and Swagger UI is off in production. Internal fields are
+    checked per module (for example `INTERNAL_FIELDS` in `categories.public-mapper.test.ts`), not for every
+    route: the Tests line is corrected to say the generic tests are written here.
 
 - [ ] **P8-BE-02 — Pipeline abuse tests**
   - **Do:** Run every malicious fixture, plus new ones written for this review (deep nesting, huge file
-    names, mixed-case duplicate paths, polyglot files), through the real pipeline on the staging stack.
+    names, polyglot files), through the real pipeline on the staging stack. Mixed-case duplicate paths
+    exist already (`evil-duplicate-paths-case.zip`).
   - **Where:** `tests/fixtures/`, pipeline integration tests.
   - **Depends on:** P2-BE-17.
   - **Done when:** none reaches `READY`, none writes outside its temp folder, none exhausts disk or memory.
   - **Tests:** the new fixtures become permanent integration tests; worker memory and disk are measured
     during the zip-bomb fixtures.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the fixtures are in
+    `tests/fixtures/src/catalogue.ts`: path traversal, absolute and drive-letter paths, backslashes,
+    symlinks, duplicate and mixed-case duplicate paths, a zip bomb, lying sizes, too many files, PHP inside,
+    a renamed program, EICAR, a nested ZIP, truncated, not a ZIP, encrypted and a raw Unity project.
+    Scenario 22 (`tests/e2e/scenarios/22-malicious-archives-are-rejected.spec.ts`) runs them through the
+    real pipeline, and the worker's tests use them (`process-build.integration.test.ts`, the stage tests in
+    `apps/worker/src/game-processing/`). Deep nesting, huge file names and polyglot files do not exist yet.
+    **Do** no longer lists mixed-case duplicates as new.
 
 - [ ] **P8-BE-03 — Access tests from the outside**
   - **Do:** From outside the private network, try to reach: a draft build, a quarantined file, `/internal/*`,
-    `/health/*`, Swagger UI, an admin route with a player session, a state change without a CSRF token, and
-    another player's data.
+    `/health/*` (also as `/api/internal/…` and `/api/health/…` on the website and admin hosts), Swagger UI,
+    an admin route with a player session, a state change without a CSRF token, and another player's data.
   - **Where:** a scripted check kept in `tests/` so it can run after every deploy.
   - **Depends on:** P8-PL-04.
   - **Done when:** every attempt is refused and the script passes on staging.
   - **Tests:** the script itself; supports P8-PL-09.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the parts exist and have tests: the proxy refuses
+    `/internal/*` and serves previews only with a valid token
+    (`infrastructure/proxy/test/proxy.integration.test.ts`); scenario 21 covers draft assets; the API
+    refuses `/internal/*` without `X-Internal-Secret` (`apps/api/src/common/http/internal-caller.ts`) and
+    checks CSRF (`csrf.integration.test.ts`); Swagger UI is off in production (`docs.enabled` in
+    `apps/api/src/config/config.ts`). Added to **Do**: the website's rewrite sends `/api/:path*` to the
+    API's `/:path*` (`apps/web/next.config.ts`), so `/api/internal/…` and `/api/health/…` must be tried too.
+    No outside check script exists.
 
 - [ ] **P8-BE-04 — Secrets and logs check**
   - **Do:** Search logs from a full end-to-end run for passwords, tokens, cookies, secrets, emails and IP
-    addresses. Rotate `ENCRYPTION_KEY`, the session secrets and the preview secret once as a drill, using
-    the key-version mechanism and the re-encryption script.
+    addresses. Write the re-encryption script. Rotate `ENCRYPTION_KEY` once as a drill, using the
+    key-version mechanism and that script, and the shared secrets (`API_INTERNAL_SECRET`,
+    `REVALIDATE_SECRET`, `API_WEBSITE_SECRET`, the storage keys). There are no separate session or preview
+    secrets: see the check line.
   - **Where:** `apps/api/src/common/logger/`, `common/crypto/`, `scripts/`.
   - **Depends on:** P1-BE-10.
   - **Done when:** nothing sensitive is found and rotation works without downtime or data loss.
   - **Tests:** integration — values encrypted with the old key still decrypt after rotation and are
     re-encrypted by the script; a log-scan test fails on known secret patterns.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the logger redacts `authorization`, `cookie`,
+    `set-cookie`, `password`, `token`, `secret` and `totpCode` up to three levels deep
+    (`apps/api/src/common/logger/logger.ts`), not emails or IP addresses: the log scan decides whether they
+    need it. The key-version mechanism exists (`secret-box.ts`, `ENCRYPTION_KEY_VERSION`,
+    `ENCRYPTION_KEYS_PREVIOUS`) but the re-encryption script does not: `usesOldKey()` is called nowhere;
+    **Do** now writes it. Corrected: there are no session secrets (sessions and tokens are random and stored
+    as SHA-256 hashes, `common/crypto/tokens.ts`) and no separate preview secret. The build and content
+    preview tokens, the IP hashes and the rating voters' hashes all use keys derived from `ENCRYPTION_KEY`
+    (`derived-key.ts`, `ip-hash.ts`, `voter-hash.ts`), so rotating it ends open previews, makes old IP
+    hashes stop matching and lets anonymous voters vote again. Decide that first (team choice in the
+    overview plan).
 
 - [ ] **P8-BE-05 — Dependency and image scanning**
   - **Do:** Make sure CI fails on high and critical findings for packages and Docker images; containers run
-    as non-root with a read-only file system; ClamAV signature age is reported.
-  - **Where:** `.github/workflows/`, `infrastructure/docker/`.
+    as non-root with a read-only file system; ClamAV signature age is reported. Trim the Prisma CLI and its
+    peers out of the API and worker images ([../../deployment.md](../../deployment.md) section 3, "Known
+    follow-up").
+  - **Where:** `.github/workflows/`, `infrastructure/docker/`, `docker-compose.prod.yml` (read-only file
+    systems).
   - **Depends on:** P1-PL-08.
   - **Done when:** the current scan is clean or every remaining finding has a written reason.
   - **Tests:** CI job results.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** CI already fails on high and critical package
+    findings (`pnpm audit --audit-level=high`) and scans the history with gitleaks (job "Dependency audit
+    and secret scan" in `.github/workflows/ci.yml`). Every image runs as `node`, and `pnpm docker:smoke`
+    checks none runs as root. Missing: an image scanner (not in [../../tech-stack.md](../../tech-stack.md);
+    decision record), read-only file systems (the apps are not in any Compose file yet), and the ClamAV
+    signature age (the worker only sends `PING`, `apps/worker/src/security-scanning/clamav-client.ts`).
+    Added to **Do**: trimming the Prisma CLI out of the images, a Phase 8 follow-up in deployment.md that no
+    step held.
 
 ### Performance and reliability
 
@@ -89,6 +154,13 @@ and the people running it have written runbooks. Nothing is called done without 
     [../database-design.md](../database-design.md).
   - **Tests:** a seeded-data performance test asserts upper bounds on query count and time for the main
     endpoints.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the demo catalogue is 40 games and 8 categories
+    (`scripts/src/demo/demo-catalog.ts`) and refuses `NODE_ENV=production`; no large seed exists, so write
+    one first (several thousand games, a year of daily summaries). Slow-query logging is set nowhere
+    (`docker-compose.yml`, `infrastructure/postgres/`). Search uses PostgreSQL full-text search with
+    `popularity_score` as a tie-break; the reports read the daily summary tables and the raw events are
+    partitioned by day ([BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md)). Indexes
+    are listed in [../database-design.md](../database-design.md).
 
 - [ ] **P8-BE-07 — Timeouts, pooling and limits**
   - **Do:** Set and document: request timeout, body size limits per route group, database pool size and
@@ -99,6 +171,14 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Done when:** every outbound call and every query has an upper bound.
   - **Tests:** integration — a slow query is cancelled by the statement timeout and gives a clean `503`; a
     hung outbound call times out.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** partly built. `packages/database/src/client.ts`
+    sets a pool (`DATABASE_POOL_MAX`), a 5-second connection timeout and a 30-second statement timeout; the
+    worker has a concurrency per queue (`WORKER_CONCURRENCY_*`) and a shutdown timeout
+    (`WORKER_SHUTDOWN_TIMEOUT_MS`); the API waits for running requests on `SIGTERM`
+    (`apps/api/src/main.ts`). Not set: `Fastify()` in `apps/api/src/app.ts` gives no `bodyLimit` or
+    `requestTimeout`, so Fastify's defaults apply; only the analytics events route sets its own body limit
+    (`events.routes.ts`). Check each outbound call's timeout one by one; API plus worker pools must fit
+    PostgreSQL's connection limit.
 
 - [ ] **P8-BE-08 — Backend load test**
   - **Do:** Load-test the public read endpoints, search, `/play`, analytics ingestion and the origin-check
@@ -108,6 +188,12 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Depends on:** P8-BE-06, P8-BE-07, P8-PL-10.
   - **Done when:** targets are met or the gap and the plan to close it are written down.
   - **Tests:** the load scripts, kept for later reruns; results table in the root plan.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** `tests/load/` does not exist and no load tool is
+    chosen (overview team choice). The rate limits will cut a load test from few addresses: `global-public`
+    is 300 a minute per address and `analytics-ingest` 120 a minute per address and per tab
+    (`apps/api/src/common/rate-limit/buckets.ts`). The proxy caches the game-origin answer for 5 seconds per
+    game and build, so the origin check sees less traffic than the game pages. Phase 7 left "a year of
+    summaries answers quickly" to this step.
 
 - [ ] **P8-BE-09 — Cache review**
   - **Do:** For every Redis cache entry and website tag, confirm the TTL, the invalidation path and the
@@ -116,6 +202,11 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Depends on:** P8-BE-08.
   - **Done when:** the tables in `caching.md` match the code exactly.
   - **Tests:** the existing cache tests cover every entry in the table; one test per missing entry is added.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the tables to check are in
+    [../caching.md](../caching.md) sections 4 to 8. The cache helper falls back to the source when Redis
+    fails and logs it (`apps/api/src/common/cache/cache.ts`), and a refresh that cannot be queued is logged
+    while the website catches up at its time limit (`cache-invalidator.ts`). Tests exist:
+    `cache.integration.test.ts`, `cached-reads.integration.test.ts`, `cache-refresh.integration.test.ts`.
 
 - [ ] **P8-BE-10 — Failure drills**
   - **Do:** On staging, stop each dependency in turn (Postgres, Redis, Garage, ClamAV, SMTP, the website's
@@ -126,6 +217,12 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Done when:** each failure gives a clear error, loses no data and heals without manual fixes, or the
     manual fix is written in a runbook.
   - **Tests:** the drills; any surprise becomes an integration test.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** what exists to drill: readiness checks (API:
+    PostgreSQL, Redis, storage; worker: also ClamAV, which is never skipped), `requeue-stuck-builds` and
+    `requeue-stuck-submission-scans` every 5 minutes (`apps/worker/src/jobs.ts`), `process-build` resuming
+    after a crash (P2-BE-17), the cache falling back to the database, and each rate-limit bucket failing
+    open or closed on purpose (`failClosed` in `buckets.ts`). SMTP is Mailpit locally; real Gmail waits for
+    the owner. Needs staging.
 
 - [ ] **P8-BE-11 — Migration and restore checks**
   - **Do:** Rehearse `prisma migrate deploy` from an empty database and from a copy of staging data. Restore
@@ -135,6 +232,13 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Depends on:** P8-PL-07.
   - **Done when:** a restore has been done once, timed, and written down.
   - **Tests:** the rehearsal; a CI job applies all migrations to an empty database on every pull request.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** CI already applies every migration to an empty
+    database on every pull request: the integration job runs `pnpm run setup`, whose steps include
+    `db:deploy` (`scripts/src/setup/steps.ts`), so the Tests line's CI job exists. There are 18 migrations,
+    the newest `20261217130000_add_analytics`. Two things for the rehearsal: the app images hold no
+    migrations (`@zappyo/database` publishes only `dist`), so migrations need their own runner (overview
+    team choice); and `analytics_events` and its day partitions live outside the Prisma schema (BE-0032), so
+    a restore must come from a full `pg_dump`.
 
 ### Operations
 
@@ -148,6 +252,14 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Done when:** a forced error and a failed job both show up in the tools within a minute.
   - **Tests:** integration — an error report carries the request id and no secrets; metrics endpoint is
     internal only.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** nothing of error tracking or metrics exists. To
+    build on: the request id on every API log line, the job id in worker logs, the System routes
+    (`GET /v1/admin/system/queues` counts waiting, active, delayed, failed and completed per queue; `/jobs`;
+    `/failed-builds`; `/storage-usage` from the daily snapshot), and the analytics buffer in Redis
+    (`apps/worker/src/analytics/analytics-buffer.ts`). The worker's status server binds to `127.0.0.1`
+    unless `WORKER_STATUS_HOST` says otherwise (the image sets `0.0.0.0`): a metrics endpoint there must
+    stay off the internet. Whether metrics are a new endpoint or checks on the System routes is a team
+    choice in the overview plan.
 
 - [ ] **P8-BE-13 — Runbooks**
   - **Do:** Write short, step-by-step runbooks: a build is stuck or failed; the queue is backing up; storage
@@ -157,6 +269,12 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Depends on:** P8-BE-10, P8-BE-11.
   - **Done when:** someone who did not write the code can follow each one on staging.
   - **Tests:** each runbook is walked through once by a second person.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the actions the runbooks name are built: a game's
+    emergency switch (`POST /v1/admin/games/:gameId/disable`, `/enable`), all ads off
+    (`PUT /v1/admin/ads/switch`), a lost two-factor device (`POST /v1/admin/admin-users/:adminUserId/reset-totp`,
+    and the admin's own recovery codes), ending sessions, retrying and cancelling builds (P2-BE-18), and
+    running a repeatable job by hand (`pnpm --filter @zappyo/worker run-job <name>`, BE-0034). P8-PL-12
+    lists the same kind of runbooks; write one set, in one place (overview team choice).
 
 - [ ] **P8-BE-14 — Final documentation and status check**
   - **Do:** Compare every backend kyp doc with the code. Move decisions to `Accepted` or supersede them. For
@@ -166,6 +284,9 @@ and the people running it have written runbooks. Nothing is called done without 
   - **Depends on:** every step above.
   - **Done when:** a new developer could rebuild their understanding from kyp alone.
   - **Tests:** the route-comparison test from P8-BE-01; a link check over `kyp/backend/`.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** every decision record in `kyp/backend/decisions/`
+    is `Accepted`; none is `Proposed`. No kyp link check exists in the repository yet (`scripts/`,
+    `lefthook.yml` and CI have none): write it here, or with P8-FE-10, once for all of `kyp/`.
 
 ## Testing summary
 
@@ -207,3 +328,4 @@ and the people running it have written runbooks. Nothing is called done without 
 | Date | Change |
 |---|---|
 | 2026-12-04 | Plan created. |
+| 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" and a check line on every step. Corrected: P8-BE-01's generic permission and public-field tests are written here (today the checks are per module); P8-BE-02 no longer lists mixed-case duplicates as new (the fixture exists); P8-BE-03 also tries `/api/internal/…` and `/api/health/…`; P8-BE-04 writes the missing re-encryption script and rotates the shared secrets, as there are no separate session or preview secrets (keys derived from `ENCRYPTION_KEY`); P8-BE-05 also trims the Prisma CLI out of the images. No step ticked; the status stays Not started. |

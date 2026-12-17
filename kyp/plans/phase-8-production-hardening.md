@@ -5,7 +5,7 @@
 | **Status** | Not started |
 | **Area** | Platform (cross-area overview) |
 | **Depends on** | Phases 1–7 done (blocked ad items excepted) |
-| **Last updated** | 2026-12-05 |
+| **Last updated** | 2026-12-17 |
 
 ## Goal
 
@@ -48,6 +48,116 @@ the launch checklist is complete.
 4. Platform: PL-12 → PL-13     (disaster-recovery rehearsal, launch)
 ```
 
+## Checked against the code (P7-PL-04, 2026-12-17)
+
+The Phase 7 phase review read the four Phase 8 plans against the code after Phases 1–7. Each step has a
+"Checked against the code" line. What already exists, so Phase 8 builds on it and does not build it again:
+
+- **Images:** four multi-stage Dockerfiles (`infrastructure/docker/*.Dockerfile`). Each runs as `node` and
+  has a Docker `HEALTHCHECK`. `pnpm docker:smoke` (`scripts/docker-smoke.ts`, CI job "Docker images")
+  builds them, waits until each is healthy and checks none runs as root. Not done: read-only file systems,
+  image scanning, and the Prisma CLI trimmed out of the API and worker images
+  ([../deployment.md](../deployment.md) section 3).
+- **Compose:** only the local `docker-compose.yml` (PostgreSQL 18, Valkey, Garage, ClamAV, Mailpit, the
+  proxy). Every port is bound to `127.0.0.1`; Valkey has no password. The four apps are not in Compose.
+  There is no `docker-compose.prod.yml`.
+- **Proxy:** `infrastructure/proxy/` serves game hosts, preview hosts and media: the header table, the path
+  rules, the API's game-origin and preview checks, and `404` for `/internal/*`. Its integration tests are
+  `test/proxy.integration.test.ts` and `test/game-headers.integration.test.ts`. It does not route the
+  website, the admin panel, the API or an upload host, and it has no TLS.
+- **Health checks:** the API's `GET /health/live` and `/health/ready` (`apps/api/src/modules/health/`), the
+  worker's status server (`apps/worker/src/common/status-server.ts`), and `GET /internal/health` on the
+  website and the admin panel.
+- **Graceful shutdown:** the API and the worker stop cleanly on `SIGTERM` (`apps/api/src/main.ts`,
+  `apps/worker/src/main.ts`, `WORKER_SHUTDOWN_TIMEOUT_MS`).
+- **Production checks at start:** in production the API refuses `http` origins, a missing
+  `API_WEBSITE_SECRET`, `BOT_CHECK_MODE=test` and `ANALYTICS_TEST_TRAFFIC`, and serves no Swagger UI
+  (`apps/api/src/config/config.ts`).
+- **Security headers:** the website's CSP is built per request with a nonce (`apps/web/lib/security-headers.ts`,
+  `apps/web/proxy.ts`) but is still **report-only** (`CONTENT_SECURITY_POLICY_REPORT_ONLY = true`) and has
+  no `report-uri` or `report-to`, so no violation report is collected anywhere. The admin panel's CSP is
+  enforced (`apps/admin/lib/security-headers.ts`). Both are tested (`apps/web/tests/security-headers.spec.ts`,
+  `apps/admin/tests/security-headers.spec.ts`).
+- **Abuse limits:** rate-limit buckets in Redis (`apps/api/src/common/rate-limit/buckets.ts`) and Cloudflare
+  Turnstile on the public forms ([decision 0029](../decisions/0029-cloudflare-turnstile-for-public-forms.md)),
+  in test mode until the production keys come.
+- **Logs:** Pino JSON lines with the request id and redacted keys (`apps/api/src/common/logger/logger.ts`).
+  No error tracking, no metrics, no alerts.
+- **Operations screens (Phase 7):** queues, jobs and failed builds (`GET /v1/admin/system/queues`, `/jobs`,
+  `/failed-builds`); a daily storage usage snapshot (`measure-storage-usage`,
+  `GET /v1/admin/system/storage-usage`); an append-only audit log (`forbid_update()` trigger, migration
+  `20261217120000_make_audit_logs_append_only`); retention jobs for analytics events, inbox items,
+  submission files, the bin, and sessions and tokens; and `run-job` to run a repeatable job once by hand
+  ([BE-0034](../backend/decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)).
+- **CI** (`.github/workflows/ci.yml`): format, lint, type-check, unit tests and build; integration tests
+  and coverage floors after `pnpm run setup`, which applies every migration to an empty database; browser
+  tests (the admin panel and the website on Chromium, the scenarios on all five projects, the admin panel on
+  Firefox and WebKit on `main` only); Lighthouse on three pages with layout shift as the only gate; the
+  image smoke test; `pnpm audit --audit-level=high` and a gitleaks scan of the whole history. No nightly
+  run, no deploy job, no image registry.
+- **End-to-end:** all 23 scenarios exist: 22 in `tests/e2e/scenarios/` and scenario 3 (a real Unity ZIP) in
+  `tests/e2e/real-builds/`. They start their own servers (`webServer` in each `playwright.config.ts`), read
+  the database directly and the emails from Mailpit, and set `BOT_CHECK_MODE=test` and
+  `ANALYTICS_TEST_TRAFFIC=allow`, which production refuses.
+- **Not there at all:** a server setup script, `infrastructure/backup/`, `tests/load/`, Sentry or any other
+  monitoring tool, a deploy workflow, and the Cloudflare purge call (`disable-game-origin` logs "no CDN is
+  configured").
+
+The `Blocked` items in earlier plans that P8-PL-01 sorts into "launches" or "launches without it": the
+branch rule on `main` (Phase 1); a Construct build and a Unity build with the decompression fallback
+(Phase 2); the manual Rich Results check of P4-FE-03 (Phase 4); real ads, the consent tool and ad reports
+(Phases 5 and 7); real email through Gmail (Phase 6); the consent rule per region, which waits for the legal
+review (P7-BE-03); and the legal review of the policy pages.
+
+## Open questions for the owner (P8-PL-01)
+
+1. **Hosting** ([../README.md](../README.md) open question 7): the provider and server size, and whether
+   staging is a second, smaller server or a separate Compose project ([../deployment.md](../deployment.md)
+   section 2).
+2. **The domain:** is `zappyo.games` registered, and who controls its DNS? It has to move to Cloudflare.
+3. **Cloudflare:** the account and plan. The edge certificate for `*.play.zappyo.games` needs a paid
+   Advanced Certificate Manager or an equivalent ([../deployment.md](../deployment.md) section 5). Should
+   the admin host be behind Cloudflare Access?
+4. **Backups:** where the off-server copy lives, and confirm the retention ([../deployment.md](../deployment.md)
+   section 11: 30 daily and 12 monthly database dumps; the games copy plus 30 days of deleted files) and
+   the recovery targets (section 12: at most 24 hours of data lost, back within 4 hours).
+5. **Error tracking:** Sentry ([../tech-stack.md](../tech-stack.md)) as the hosted service, which sends
+   error data to an outside company and costs money past its free tier, or self-hosted on our server.
+6. **Uptime checks and alerts:** which service, and where alerts go (email, phone or chat) and to whom.
+7. **Production keys:** the Turnstile site and secret keys (decision 0029), the Gmail address and app
+   password ([../README.md](../README.md) open question 5), and a Cloudflare API token limited to cache
+   purge.
+8. **A monthly budget** for the server and the services above.
+9. **The traffic the load test must prove** (P8-PL-10 says "the agreed traffic level").
+10. **The branch rule on `main`** (Phase 1 Blocked item), so only checked code is deployed.
+11. **A second person** to follow the runbooks and the admin guide (P8-PL-12, P8-BE-13, P8-AD-09).
+
+## Choices for the team at P8-PL-01
+
+Write each one into its step, or in a decision record where it is a real choice.
+
+- **Staging and the scenarios.** Production refuses the test switches the scenarios need, and the
+  scenarios read the database and Mailpit. Run all 23 in CI against the production Compose stack built from
+  the release images with test settings, and a smaller read-only smoke set against staging; or give
+  staging a test mode. P8-PL-11 and P8-AD-10 follow the choice.
+- **How migrations and the seed run in production.** `@zappyo/database` publishes only `dist`
+  (`files` in its `package.json`), so the images hold no `prisma/migrations`. A migration image or a
+  one-off job, for P8-PL-04 and P8-PL-06.
+- **Tools not in [../tech-stack.md](../tech-stack.md)** (a decision record each): the image registry, the
+  image scanner (P8-BE-05), the load-test tool (P8-PL-10), the backup tools for database dumps and bucket
+  copies (P8-PL-07), and the uptime check.
+- **The upload host's name** ([../deployment.md](../deployment.md) section 4).
+- **Redis in production:** a password ([../backend/security.md](../backend/security.md) section 12) and
+  append-only persistence for the queues.
+- **Metrics:** a metrics endpoint (P8-BE-12), or checks that read the System routes that already exist.
+- **Where the website's CSP reports go** before the policy is enforced (P8-FE-07).
+- **The JavaScript budget:** cut the shared JavaScript or record a new budget (P8-FE-02).
+- **What rotating `ENCRYPTION_KEY` changes.** Keys derived from it also make the IP hashes
+  (`common/crypto/ip-hash.ts`), the anonymous voters' hashes (`voter-hash.ts`) and the preview tokens
+  (`derived-key.ts`). Rotating it makes old IP hashes stop matching and lets anonymous voters vote again.
+  Decide before the drill (P8-BE-04): a separate key that does not rotate for those, or accept the change.
+- **One home for the runbooks:** P8-PL-12 and P8-BE-13 list overlapping runbooks.
+
 ## Steps
 
 - [ ] **P8-PL-01 — Review this phase's plans**
@@ -58,16 +168,29 @@ the launch checklist is complete.
   - **Done when:** each plan's change log has a "reviewed at phase start" line and there is one list of what
     launches and what does not.
   - **Tests:** none (documentation step).
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the plans were read against the code once already
+    (the section above and the line on each step). This step still does the full review at phase start. It
+    answers the owner questions, settles the team choices and sorts the earlier `Blocked` items listed
+    above. Every decision record is `Accepted`; none is `Proposed`.
 
 - [ ] **P8-PL-02 — Collect the owner's inputs**
-  - **Do:** Confirm the domains (`zappyo.games`; games under `play.zappyo.games`), and get the hosting
-    provider and server size, the Cloudflare account (with a certificate for `*.play.zappyo.games`), the
-    Gmail address and app password for email, and off-server backup storage. Book the professional legal
-    review of the policy pages (decided 2026-12-05; scope in [../security.md](../security.md) section 6).
+  - **Do:** Confirm the domains (`zappyo.games`; games under `play.zappyo.games`) are registered and that
+    their DNS can move to Cloudflare, and get the hosting provider and server size, the Cloudflare account
+    (with a certificate for `*.play.zappyo.games` and a token limited to cache purge), the Gmail address and
+    app password for email, the Turnstile production keys
+    ([decision 0029](../decisions/0029-cloudflare-turnstile-for-public-forms.md)), and off-server backup
+    storage. Book the professional legal review of the policy pages (decided 2026-12-05; scope in
+    [../security.md](../security.md) section 6).
   - **Where:** [../README.md](../README.md) open questions; [../deployment.md](../deployment.md).
   - **Depends on:** the owner.
   - **Done when:** every open question needed for launch is answered and recorded.
   - **Tests:** none (outside dependency).
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the domain names are decided (decision 0016), but
+    nothing says the domain is registered or who holds its DNS. Two inputs were missing here and are added:
+    the Turnstile production keys (the API refuses `BOT_CHECK_MODE=test` in production,
+    `apps/api/src/config/config.ts`) and the Cloudflare purge token (`disable-game-origin` waits for it,
+    [../deployment.md](../deployment.md) section 5). The full list is "Open questions for the owner
+    (P8-PL-01)" above.
 
 - [ ] **P8-PL-03 — Provision and harden the server**
   - **Do:** Write a repeatable setup script: create a non-root deploy user, SSH keys only, firewall allowing
@@ -78,13 +201,23 @@ the launch checklist is complete.
   - **Done when:** a fresh server reaches the ready state by running the script, with no manual steps left
     undocumented.
   - **Tests:** run the script on a throwaway server; a port scan from outside shows only 80 and 443.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** nothing of this exists yet. `infrastructure/` holds
+    the four Dockerfiles, `garage/garage.toml`, `postgres/init` and the local proxy; `scripts/` holds only
+    local tools (`setup.ts`, `storage-bootstrap.ts`, `docker-smoke.ts`, `lighthouse.ts`, `seed-demo.ts`).
+    The worker needs temp disk for extraction (`WORKER_TEMP_DIR`, [../deployment.md](../deployment.md)
+    section 3): size it with the block storage. No correction.
 
 - [ ] **P8-PL-04 — Production Compose stack and proxy**
   - **Do:** Write `docker-compose.prod.yml` with resource limits, restart policies, health checks,
     read-only file systems where possible and private networking for the data stores. Write the production
     proxy config for all host types with TLS, the game header table and the security headers, including
     the upload host for browser uploads to storage (`STORAGE_PUBLIC_ENDPOINT`, added in P2-PL-01) and the
-    quarantine bucket's CORS rule for the production origins.
+    quarantine bucket's CORS rule for the production origins. Give Redis a password and append-only
+    persistence for the queues. Refuse `/internal/*`, `/health/*` and `/docs` from the internet on every
+    host, also when they arrive as `/api/internal/…`, `/api/health/…` or `/api/docs`. Pass the visitor's
+    real address to the API: Nginx takes it from Cloudflare only from Cloudflare's address ranges, and
+    `API_TRUSTED_PROXIES` names our proxy. Add the way migrations and the seed run in production (team
+    choice at P8-PL-01).
   - **Where:** `docker-compose.prod.yml`, `infrastructure/proxy/`.
   - **Depends on:** P8-PL-03.
   - **Done when:** the stack runs on staging and every host type answers correctly.
@@ -92,18 +225,46 @@ the launch checklist is complete.
     `game-header-samples.zip`, then run `infrastructure/proxy/test/game-headers.integration.test.ts` with
     `GAME_HEADERS_TEST_BASE_URL` set to its build folder); a security-header check for each
     host type; PostgreSQL, Redis and Garage unreachable from outside the server.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** to build on: the four images with their health
+    checks, run as `node` (`infrastructure/docker/`); the local proxy for game hosts, previews and media
+    (`infrastructure/proxy/templates/zappyo.conf.template`); the header test, which reads
+    `GAME_HEADERS_TEST_BASE_URL`; and the quarantine CORS rule (`quarantineCorsRules` in
+    `scripts/src/garage/upload-cors.ts`, applied by `pnpm storage:bootstrap` for `ADMIN_ORIGIN` and
+    `WEB_ORIGIN`). Missing: routing for the website, the admin panel, the API and the upload host, TLS, and
+    the apps in Compose. Added to **Do**, because the code showed them: the local Valkey has no password and
+    no append-only setting (`docker-compose.yml`); the website's rewrite sends `/api/:path*` to the API's
+    `/:path*` (`apps/web/next.config.ts`), so `/api/internal/…` and `/api/health/…` reach the API unless the
+    proxy refuses them (the API still needs `X-Internal-Secret` on `/internal/*`,
+    `apps/api/src/common/http/internal-caller.ts`); the API believes `X-Forwarded-For` only from
+    `API_TRUSTED_PROXIES` (`apps/api/src/common/http/trusted-proxies.ts`) and keys its rate limits by
+    `request.ip` (`rate-limit-hook.ts`), so without the real address behind Cloudflare every visitor on one
+    Cloudflare address would share one limit, and no doc said how it passes; and `@zappyo/database`
+    publishes only `dist`, so the images hold no migrations. Upload parts are 5 to 64 MiB and folder files
+    at most 64 MiB (`packages/validation/src/uploads/uploads.schemas.ts`), under Cloudflare's request size
+    limit.
 
 - [ ] **P8-PL-05 — Cloudflare configuration**
   - **Do:** Configure DNS (including the game wildcard), TLS in full strict mode with an origin
     certificate, the cache rules and the firewall rules from [../deployment.md](../deployment.md#5-cloudflare),
-    and write them down so they can be recreated.
-  - **Where:** Cloudflare; documented in `infrastructure/` and [../deployment.md](../deployment.md).
+    and write them down so they can be recreated. Add the edge purge to the worker's `disable-game-origin`
+    job, with the token limited to cache purge on the game zone.
+  - **Where:** Cloudflare; documented in `infrastructure/` and [../deployment.md](../deployment.md);
+    `apps/worker/src/game-processing/disable-game-origin.job.ts`.
   - **Depends on:** P8-PL-02, P8-PL-04.
   - **Done when:** game files are served from Cloudflare's cache, `/api/*` and admin are never cached, and
     preview hosts bypass the cache.
   - **Tests:** scripted requests check the cache status header for a game file (hit on the second request),
     an API call (never cached) and a preview URL (bypass); a pre-compressed Unity file arrives with the
-    right encoding and is not compressed twice.
+    right encoding and is not compressed twice; an emergency disable purges the game's page from the edge
+    (worker integration test with a stub of the purge call).
+  - **Checked against the code (P7-PL-04, 2026-12-17):** nothing is configured. The purge was missing from
+    this step and is added: `disable-game-origin` only checks the game is still disabled and logs "no CDN is
+    configured; nothing to purge" (`disable-game-origin.job.ts`, test in
+    `disable-game-origin.integration.test.ts`); [../deployment.md](../deployment.md) section 5 puts the call
+    here. The website's HTML is not cached at the edge
+    ([../frontend/performance.md](../frontend/performance.md)), so admin changes need no edge purge beyond
+    this one. Turnstile is already the bot check of the public forms (decision 0029); only its production
+    keys are missing.
 
 - [ ] **P8-PL-06 — Deployment pipeline**
   - **Do:** Extend CI: on merge to `main`, build images tagged with the commit, push to a registry, deploy
@@ -114,6 +275,13 @@ the launch checklist is complete.
   - **Done when:** a merge reaches staging without manual steps, and a release reaches production with one action.
   - **Tests:** deploy a harmless change through the whole pipeline; deploy a deliberately broken image to
     staging and confirm the rollback happens.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** CI has one workflow, `.github/workflows/ci.yml` (on
+    pull requests, pushes to `main` and by hand), with no registry, deploy or release job. Its "Docker
+    images" job already builds the four images and checks each starts healthy (`pnpm docker:smoke`): reuse
+    it to build the images that are pushed. "Run migrations" needs the migration image or job chosen at
+    P8-PL-01, because the app images hold no `prisma/migrations`. The registry is not in
+    [../tech-stack.md](../tech-stack.md) (decision record). Without the branch rule on `main` (Phase 1
+    Blocked item), a merge with a red check could still reach staging.
 
 - [ ] **P8-PL-07 — Backups and restore**
   - **Do:** Schedule daily encrypted PostgreSQL dumps and Garage bucket syncs to off-server storage with the
@@ -124,6 +292,14 @@ the launch checklist is complete.
   - **Done when:** backups run on schedule and a full restore to a clean server has succeeded.
   - **Tests:** restore the latest backup onto a throwaway server, start the stack, and run the smoke tests;
     confirm a published game plays from restored files.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** no backup exists (`infrastructure/backup/` is not
+    there). Two facts from the code for the restore: `analytics_events` and its day partitions are made by
+    raw SQL and by the worker (`apps/worker/src/analytics/event-partitions.ts`,
+    [BE-0032](../backend/decisions/BE-0032-analytics-raw-events-and-day-partitions.md)), so restore from a
+    full `pg_dump`, never by rebuilding the schema from Prisma; and `audit_logs` refuses updates
+    (`forbid_update()`), which a restore into an empty database does not touch. The storage usage snapshot
+    (`GET /v1/admin/system/storage-usage`) gives the size of the bucket copies. The off-server location and
+    the backup tools wait for the owner and a decision record.
 
 - [ ] **P8-PL-08 — Monitoring, error tracking and alerts**
   - **Do:** Add error tracking (Sentry) to web, admin, API and worker; uptime checks for each host type;
@@ -135,6 +311,13 @@ the launch checklist is complete.
     reaches the owner.
   - **Tests:** trigger each alert once on staging; a unit test checks the scrubbing of sensitive fields
     before an error report is sent.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** no error tracking, uptime check or alert exists; no
+    app imports Sentry. To build on: the health routes of all four apps; the request id on every API log
+    line and the redacted keys (`apps/api/src/common/logger/logger.ts`); the System routes for queue counts,
+    failed jobs and failed builds; the daily storage usage snapshot; and the logged "no CDN" line of
+    `disable-game-origin`. The error boundaries (`apps/web/app/error.tsx` and `global-error.tsx`,
+    `apps/admin/app/global-error.tsx`) report nothing yet. The service and where alerts go are owner
+    questions above.
 
 - [ ] **P8-PL-09 — Security review**
   - **Do:** Go through [../security.md](../security.md) row by row and confirm each protection exists and
@@ -147,6 +330,16 @@ the launch checklist is complete.
   - **Depends on:** the area hardening plans.
   - **Done when:** every row is marked verified or has a fix merged; no high-severity finding is open.
   - **Tests:** every finding gets a regression test before it is closed.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** CI already runs the dependency audit
+    (`pnpm audit --audit-level=high`) and a gitleaks scan of the whole history (`.gitleaks.toml`) on every run: this step
+    reads their results, it does not add them. The hand attacks have automated tests to start from:
+    scenarios 21 (draft assets) and 22 (malicious archives), the hostile rich text test
+    (`tests/e2e/public-site/hostile-rich-text.spec.ts`), the proxy's path and preview tests, the CSRF test
+    (`apps/api/src/common/auth/csrf.integration.test.ts`), and the game message checks in
+    `packages/game-adapters`. On the policies: the admin panel's is enforced, the website's is still
+    report-only (P8-FE-07), and the game pages get theirs from the game-origin check
+    (`apps/api/src/modules/game-builds/game-document-headers.ts`). Nothing about the Public Suffix List
+    exists yet.
 
 - [ ] **P8-PL-10 — Load test**
   - **Do:** Script realistic traffic against staging: homepage, category, search, game page, analytics
@@ -157,17 +350,38 @@ the launch checklist is complete.
   - **Done when:** the site meets its response-time targets at the agreed traffic level, and game
     processing does not slow page responses.
   - **Tests:** the load test itself, kept in the repository so it can be rerun.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** `tests/load/` does not exist (it is planned in
+    [../folder-structure.md](../folder-structure.md)), and no load-test tool is in
+    [../tech-stack.md](../tech-stack.md) (decision record at P8-PL-01). The demo catalogue has 40 games and
+    8 categories (`scripts/src/demo/demo-catalog.ts`): too small; P8-BE-06 needs a larger seed first. The
+    analytics events go through the `analytics-ingest` limit (120 a minute, per address and per tab:
+    `events.routes.ts`, `events.service.ts`), so the script must spread its events over many addresses and
+    tabs, or it measures the limit. "The agreed traffic level" is an owner question above. Phase 7 left
+    "summaries answer quickly" to this check
+    ([../backend/plans/phase-7-analytics-admin.md](../backend/plans/phase-7-analytics-admin.md)).
 
 - [ ] **P8-PL-11 — Full end-to-end run and quality gates on staging**
-  - **Do:** Run all 23 scenarios on staging on every browser and mobile viewport. Turn the Lighthouse
-    report into a hard gate at the Core Web Vitals targets. Run the full accessibility check. Add a
-    nightly CI run of every browser suite on every project, including the website's own tests on
-    Firefox, WebKit and Phone WebKit, which pull requests skip ([../testing.md](../testing.md) section 8;
-    those browsers need their own screenshot baselines).
-  - **Where:** `tests/e2e/`, `.github/workflows/`.
+  - **Do:** Run all 23 scenarios on every browser and mobile viewport against the release images on the
+    production stack, in the way chosen at P8-PL-01 (they need test switches production refuses), and a
+    smoke set against staging. Turn the Lighthouse report into a hard gate at the Core Web Vitals targets,
+    and add a blog post page and the JavaScript size budgets to it (decision 0024). Run the full
+    accessibility check. Add a nightly CI run of every browser suite on every project, including the
+    website's own tests on Firefox, WebKit and Phone WebKit, which pull requests skip
+    ([../testing.md](../testing.md) section 8; those browsers need their own screenshot baselines).
+  - **Where:** `tests/e2e/`, `.github/workflows/`, `scripts/src/lighthouse/`.
   - **Depends on:** P8-PL-06 and the area hardening plans.
   - **Done when:** everything passes, or each failure is a known `Blocked` item with a written reason.
   - **Tests:** the full suite.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the 23 scenarios exist (22 in `tests/e2e/scenarios/`,
+    scenario 3 in `tests/e2e/real-builds/`) and run in CI on all five projects. But they cannot run as they
+    are against a production-mode staging: each Playwright config starts its own servers (`webServer`), the
+    fixtures read the database (`pg` in `tests/e2e/fixtures/`) and the emails from Mailpit, and the servers
+    get `BOT_CHECK_MODE=test` and `ANALYTICS_TEST_TRAFFIC=allow`, which the API refuses in production.
+    **Do** is corrected: the full run uses the release images with test settings, and staging gets a smoke
+    set. The Lighthouse job measures three pages (home, a category, a game;
+    `scripts/src/lighthouse/lighthouse-config.ts`) with layout shift as the only gate; no blog post page and
+    no JavaScript size yet. There is no `schedule:` in `ci.yml`. The website's screenshot baselines exist
+    only for Desktop and Phone Chromium (`apps/web/tests/__screenshots__/`).
 
 - [ ] **P8-PL-12 — Disaster-recovery rehearsal and runbooks**
   - **Do:** Rehearse the recovery outline in [../deployment.md](../deployment.md#12-disaster-recovery) from
@@ -178,6 +392,13 @@ the launch checklist is complete.
   - **Done when:** the rehearsal meets the recovery targets and each runbook has been followed once by
     someone who did not write it.
   - **Tests:** the rehearsal.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** the actions the runbooks name are built: a game's
+    emergency switch (`POST /v1/admin/games/:gameId/disable` and `/enable`), the switch for all ads
+    (`PUT /v1/admin/ads/switch`), ending an admin's sessions and resetting their two-factor
+    (`POST /v1/admin/admin-users/:adminUserId/end-sessions` and `/reset-totp`), the audit log viewer for an account
+    theft, and `run-job` to run a repeatable job by hand (BE-0034). P8-BE-13 lists more runbooks of the same
+    kind: keep one set in one place (team choice above). Step 1 of the recovery outline needs the setup
+    script of P8-PL-03; none exists yet.
 
 - [ ] **P8-PL-13 — Launch**
   - **Do:** Complete the launch checklist in [../deployment.md](../deployment.md#14-launch-checklist).
@@ -187,13 +408,18 @@ the launch checklist is complete.
   - **Depends on:** every other step.
   - **Done when:** the checklist is fully ticked and the site is serving real visitors.
   - **Tests:** production smoke tests after deploy; the header test against production.
+  - **Checked against the code (P7-PL-04, 2026-12-17):** production must set `WEB_ALLOW_INDEXING=true` (every
+    other environment sends `noindex`, `apps/web/lib/config.ts`) and leave `WEB_ENABLE_GALLERY` and
+    `ADMIN_ENABLE_GALLERY` off. The sitemaps and `robots.txt` are built (P4-FE-04, P4-FE-05). Ads launch in
+    test mode or off until Google approves the site (Phase 5 Blocked items); the demo seed refuses
+    `NODE_ENV=production` (decision 0024), so it can never fill production with test ads.
 
 ## Testing summary
 
 | Level | What is covered | Tool |
 |---|---|---|
 | Unit / Integration | Regression tests for every security and performance finding | Vitest |
-| End-to-end | All 23 scenarios on staging, all browsers and viewports | Playwright |
+| End-to-end | All 23 scenarios on the production stack built from the release images, all browsers and viewports; a smoke set on staging | Playwright |
 | Performance | Core Web Vitals gate; load test | Lighthouse CI, load-test scripts |
 | Security | Row-by-row review, manual attack attempts, dependency audit, secret scan | — |
 | Operations | Deploy, rollback, backup restore, disaster-recovery rehearsal, alert tests | — |
@@ -216,7 +442,7 @@ the launch checklist is complete.
 
 | Step | Waiting for | Since |
 |---|---|---|
-| P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided) | 2026-12-04 |
+| P8-PL-02 and everything after it | Hosting choice, Cloudflare account, backup storage from the owner (the domains are decided; whether they are registered and who holds their DNS is asked in P8-PL-02), and the Turnstile production keys | 2026-12-04 |
 | Launch checklist: policy pages | The owner delegated the policy text to the team: we write these pages from standard practice for a games site with ads. Pages with legal weight are published only after a professional legal review, decided on 2026-12-05 and done before launch (scope in `kyp/security.md` section 6). | 2026-12-04 |
 | Launch checklist: real ads | Provider approval (the site can launch without ads) | 2026-12-04 |
 
@@ -230,3 +456,4 @@ the launch checklist is complete.
 | 2026-12-05 | P8-PL-11 also adds the nightly CI run and the website's own tests on the other browsers (found missing in the Phase 1 review, P1-PL-11). |
 | 2026-12-06 | P8-PL-04 also sets up the upload host for browser uploads (found in the Phase 2 review, P2-PL-01). |
 | 2026-12-06 | P8-PL-04's header test is the one built in P2-PL-04; how to point it at staging is in its test step. |
+| 2026-12-17 | P7-PL-04: checked against the code after Phase 7; added "Checked against the code" (what exists), "Open questions for the owner (P8-PL-01)" and "Choices for the team at P8-PL-01", and a check line on every step. Corrected: P8-PL-02 also asks whether the domain is registered and for the Turnstile keys and a Cloudflare purge token; P8-PL-04 adds Redis's password and persistence, refusing `/api/internal/…` and `/api/health/…`, the visitor's real address behind Cloudflare and a way to run migrations; P8-PL-05 adds the edge purge of `disable-game-origin`; P8-PL-11 runs the full scenarios on the release images with test settings (production refuses the test switches) and a smoke set on staging, and adds a blog page and JavaScript budgets to Lighthouse (decision 0024). No step ticked; the status stays Not started. |
