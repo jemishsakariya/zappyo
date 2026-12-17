@@ -3,8 +3,8 @@
 Where every backend file lives. This adds detail to [../folder-structure.md](../folder-structure.md) and never
 contradicts it.
 
-> **Status:** target structure. Create a folder only in the phase that first needs it. Update this file
-> whenever a backend folder, module or package is added, renamed or removed.
+> **Status:** the structure as built, checked against the code at the final docs pass (P8-BE-14,
+> 2026-12-17). Update this file whenever a backend folder, module or package is added, renamed or removed.
 
 ## `apps/api` — the API
 
@@ -14,6 +14,7 @@ apps/api/
 │   ├── main.ts                    Starts the server. Nothing else.
 │   ├── reencrypt-secrets.ts       Moves every encrypted value to the current ENCRYPTION_KEY, then exits (`pnpm reencrypt-secrets`, P8-BE-04)
 │   ├── app.ts                     Builds the Fastify app: plugins, modules, error handler. Used by main.ts and by tests.
+│   ├── app.test.ts, main.integration.test.ts   The app's own wiring, and main.ts started and stopped for real
 │   ├── route-catalogue.test.ts    Registered routes = OpenAPI document = api-design.md rows; permissions, buckets, error codes (P8-BE-01)
 │   ├── route-contracts.test.ts    Every route's schemas: strict bodies, no secret or internal field in any answer (P8-BE-01)
 │   ├── runbooks.test.ts           Every API route kyp/runbooks.md names is registered (P8-BE-13)
@@ -30,7 +31,7 @@ apps/api/
 │   │   ├── http/                  Pagination helper, request ids, request context, trusted proxies, response and security headers, the ZappyoApp type, the internal-caller check, safe-fetch.ts (the only way to request an admin-typed URL), idempotency.ts (the `Idempotency-Key` hook of public forms), route-list.ts (`app.registeredRoutes`, every route with its schemas, for the generic route tests), request-limits.ts (body limits per route group and the server timeouts, P8-BE-07)
 │   │   ├── auth/                  Session cookies, the admin permission guard, the player guard
 │   │   │                          (player-session.ts, `config.player`), the CSRF check
-│   │   ├── rate-limit/            Rate-limit plugin and named limit buckets
+│   │   ├── rate-limit/            The named limit buckets (buckets.ts), the Redis limiter and the per-route hook
 │   │   ├── bot-check/             The bot check of public forms (decision 0029): turnstile.ts (Cloudflare's
 │   │   │                          siteverify answer), bot-check.ts (fails closed, test mode, the
 │   │   │                          `config: { botCheck: true }` route switch)
@@ -46,7 +47,7 @@ apps/api/
 │   │   ├── audit/                 createAuditLog() → audit.record(entry, transaction); removeSecrets(); AUDIT_ACTIONS
 │   │   ├── inbox/                 inbox-update.ts: what the contact and game report inboxes share (a `PATCH`
 │   │   │                          as a row change and its events, the `OPEN` filter, the event row) (BE-0028)
-│   │   ├── crypto/                Hashing, token generation, encryption of secrets; keyed-hash.ts (HMAC keyed with HASH_KEY, for IP, voter and rate-limit hashes, P8-BE-04)
+│   │   ├── crypto/                Passwords, tokens, signed tokens, TOTP, encryption of secrets (secret-box.ts, derived-key.ts); keyed-hash.ts (HMAC keyed with HASH_KEY, for IP, voter and rate-limit hashes, P8-BE-04)
 │   │   ├── content/               Shared by CMS pages and blog posts: preview tokens and the check that their admin still may preview (P4-BE-07); revisions.ts, the revision store over `content_revisions` (P4-BE-08)
 │   │   ├── html/                  The rich-text sanitiser (sanitize.ts): one allowlist for every HTML field,
 │   │   │                          from @zappyo/validation's rich-text rules (shared with the admin panel)
@@ -59,7 +60,7 @@ apps/api/
 │   │   │                          categories or tags
 │   │   ├── time/                  Clock (tests pass a manual clock to move time)
 │   │   ├── logger/                Pino logger setup and redaction list; request-log.ts (the request log without client address or query string, P8-BE-04)
-│   │   └── openapi/               Swagger setup
+│   │   └── openapi/               The OpenAPI document from the route schemas, and Swagger UI (off in production)
 │   │
 │   └── modules/                   One folder per module (see below)
 │       ├── health/
@@ -100,10 +101,11 @@ apps/api/
 │                                  settings.branding*.ts, the admin branding settings with media ids (decision 0026's pattern)
 │
 ├── test/
-│   ├── setup.ts                   Starts the test database, Redis and Garage connections
+│   ├── global-setup.ts            Builds the template test database and hands the services' settings to the tests
 │   ├── helpers/                   buildTestApp() (real app, test config, readable log lines), loginAsAdmin(), factories,
 │   │                              api-design-doc.ts (reads the route rows of kyp/backend/api-design.md)
-│   └── integration/               Tests that cross several modules
+│   └── integration/               Tests that cross several modules: the admin route guard, the failure drills
+│                                  (P8-BE-10), the large catalogue (P8-BE-06), scheduled content, test isolation
 ├── package.json
 ├── tsconfig.json                  Type-checks src and test; tsconfig.build.json compiles src to dist
 ├── vitest.config.ts               Unit tests
@@ -131,7 +133,7 @@ modules/games/
 | File | Job | May call |
 |---|---|---|
 | `*.routes.ts` / `*.admin-routes.ts` | HTTP only: path, method, schemas, permission, status code | The module's service |
-| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first with `isInternalCaller` (`common/http/internal-caller.ts`); hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19; `games.internal-routes.ts`, P2-BE-21 and P2-BE-22; `game-builds.internal-routes.ts`, P2-BE-23) | The module's service |
+| `*.internal-routes.ts` | Routes only our own containers call (`/internal/*`), each checking the shared secret first with `isInternalCaller` (`common/http/internal-caller.ts`); hidden from the API document (`origin-check.internal-routes.ts`, P2-BE-19; `games.internal-routes.ts`, P2-BE-21 and P2-BE-22; `game-builds.internal-routes.ts`, P2-BE-23; `pages.internal-routes.ts` and `blogs.internal-routes.ts`, P4-BE-09; `submissions.internal-routes.ts`, P6-BE-06; `rankings.internal-routes.ts`, P7-BE-06; the SEO report build in `seo/reports.routes.ts`, P4-BE-05) | The module's service |
 | `*.service.ts` | Business rules and state changes | Its own repository, other modules' **services**, `common/` helpers, `@zappyo/storage`, queue producers |
 | `*.repository.ts` | Queries | Prisma only |
 | `*.mapper.ts` | Shape conversion | Nothing |
@@ -155,12 +157,15 @@ apps/worker/
 │   ├── run-job.ts                 Runs one repeatable job once by hand, then exits (`pnpm run-job <name>`, BE-0034)
 │   ├── jobs.ts                    The list of every job definition and every repeatable schedule
 │   ├── runbooks.test.ts           Every `run-job` name in kyp/runbooks.md is a repeatable job (P8-BE-13)
+│   ├── jobs.test.ts               Checks the job list and the schedules
 │   ├── config/                    Same pattern as the API config (concurrency per queue, shutdown timeout)
 │   ├── common/
 │   │   ├── define-job.ts          The helper every job uses (payload check, logging, timeout)
 │   │   ├── services.ts            Builds and closes what every job is given (main.ts and run-job.ts)
 │   │   ├── runtime.ts             One BullMQ worker per queue; graceful close; reports jobs that fail for good
 │   │   ├── logger/
+│   │   ├── status-server.ts       `/health/live` and `/health/ready` for the container health check
+│   │   ├── new-id.ts              UUID v7 ids for rows the worker writes
 │   │   ├── settings.ts            readSettings(group) and isFeatureEnabled(flag): stored values over the defaults (P7-BE-10)
 │   │   ├── internal-api.ts        Calls to the API's /internal/* routes, with the shared secret (BE-0010)
 │   │   ├── website.ts             Calls to the website's /internal/revalidate, with the shared secret (P3-BE-07)
@@ -180,6 +185,7 @@ apps/worker/
 │   │   ├── disable-game-origin.job.ts      After an emergency disable: purges the game's host from Cloudflare's cache
 │   │   ├── delete-build-files.job.ts       Deletes a deleted build's files, manifest and upload; never the live build's
 │   │   ├── delete-game-files.job.ts        Deletes a game deleted forever: its folder and manifests, once the row is gone
+│   │   ├── scan-submission-file.job.ts     Scans one submission file; a game ZIP becomes a private preview build (P6-BE-06)
 │   │   └── check-external-url.job.ts       Asks the API to check one external game URL again (BE-0010)
 │   │
 │   ├── security-scanning/
@@ -189,6 +195,7 @@ apps/worker/
 │   ├── media-processing/
 │   │   ├── image-variants.ts               sharp: format check, metadata removal, WebP and AVIF variants
 │   │   ├── process-image.job.ts            Reads the original, stores the variants, sets READY or FAILED
+│   │   ├── submission-image.ts             Checks a submitted icon or screenshot and keeps a WebP copy (P6-BE-06)
 │   │   └── delete-media-files.job.ts
 │   │
 │   ├── email/
@@ -215,6 +222,10 @@ apps/worker/
 │       ├── publish-scheduled-content.job.ts   Asks the API to publish what is due (BE-0010)
 │       ├── check-external-urls.job.ts          Daily: asks the API to queue the external URL rechecks (BE-0010)
 │       ├── revalidate-web-cache.job.ts
+│       ├── build-seo-reports.job.ts          Daily: asks the API to build the SEO reports (P4-BE-05)
+│       ├── expire-submissions.job.ts         Hourly: submissions past their expiry, their files deleted (P6-BE-04)
+│       ├── purge-submission-files.job.ts     Daily: files of rejected and expired submissions (P6-BE-16; submission-files.ts deletes)
+│       ├── requeue-stuck-submission-scans.job.ts  Every 5 minutes: asks the API to queue stuck scans again (P6-BE-06)
 │       ├── cleanup-upload-sessions.job.ts     Expires open uploads, deletes quarantine folders nothing will read
 │       ├── cleanup-expired-sessions.job.ts    Daily: admin and player sessions, and every kind of token, 30 days after they ended
 │       ├── cleanup-temp-files.job.ts          Removes work folders a crash left behind
@@ -224,7 +235,7 @@ apps/worker/
 │       ├── purge-old-inbox-items.job.ts       Daily: closed contact messages and game reports past 2 years (P7-BE-12)
 │       └── measure-storage-usage.job.ts       Daily: the storage snapshot (storage-usage.ts measures, P7-BE-08)
 │
-├── test/
+├── test/                          global-setup.ts, helpers/ (test database, worker, Mailpit, the real API) and integration/
 └── package.json
 ```
 
@@ -246,21 +257,35 @@ packages/database/
 │   │   ├── 20261205055927_add_admin_lock_count/  Number of locks, so each new lock lasts longer
 │   │   ├── 20261205060607_add_audit_logs/  The audit log table
 │   │   ├── 20261205065401_add_site_settings/  Site settings groups
-│   │   └── 20261205120000_remove_pending_enrolment_state/  Two-factor optional (0019): no enrolment state
+│   │   ├── 20261205120000_remove_pending_enrolment_state/  Two-factor optional (0019): no enrolment state
+│   │   ├── 20261206034057_add_games_and_catalogue/  Phase 2: games, builds, categories, tags, media, uploads
+│   │   ├── 20261215100450_add_collections_homepage_and_players/  Phase 3 tables and the search columns
+│   │   ├── 20261215140000_recount_catalogue_without_disabled_games/  BE-0014's counts
+│   │   ├── 20261216033331_add_content_and_seo/  Phase 4: pages, blog, FAQs, navigation, redirects, SEO
+│   │   ├── 20261216055058_add_seo_report_problem_and_runs/  The SEO reports (P4-BE-05)
+│   │   ├── 20261216123857_add_advertising/  Phase 5: providers, placements, units, campaigns, report snapshots
+│   │   ├── 20261216180000_add_developers_and_submissions/  Phase 6: developers, submissions, contact, game reports
+│   │   ├── 20261216200000_add_submission_upload_role/  `upload_sessions.submission_file_role` (BE-0029)
+│   │   ├── 20261217120000_make_audit_logs_append_only/  `audit_logs` refuses updates (BE-0031)
+│   │   ├── 20261217120100_add_storage_usage_snapshots/  The daily storage snapshot (P7-BE-08)
+│   │   ├── 20261217130000_add_analytics/  Phase 7: the `analytics` schema, day partitions, summaries (BE-0032)
+│   │   └── 20261217140000_add_performance_indexes/  The three indexes of P8-BE-06 (BE-0042)
 │   └── seed/
-│       ├── seed.ts                Entry point: runs the seed functions from src/seed/ and prints the result
-│       ├── lib/env.ts             Reads DATABASE_URL, ADMIN_ORIGIN, SEED_ADMIN_EMAIL
-│       ├── settings.ts            Default site settings (P1-BE-21)
-│       └── demo-content.ts        Sample categories and games for local development only
+│       ├── seed.ts                `pnpm db:seed`: seedReferenceData() and, with SEED_ADMIN_EMAIL, the first admin
+│       └── lib/env.ts             Reads DATABASE_URL, ADMIN_ORIGIN, SEED_ADMIN_EMAIL
 ├── src/
 │   ├── index.ts                   Exports the client factory, runInTransaction(), error checks and types
 │   ├── client.ts                  createDatabaseClient(): the one PrismaClient, through the pg driver adapter (pool settings)
 │   ├── transaction.ts             runInTransaction() helper and the Transaction type
 │   ├── errors.ts                  isUniqueConstraintError(), isRecordNotFoundError(), isDatabaseUnavailableError() (timeouts, full pool, server down)
 │   ├── json.ts                    jsonColumnValue(): checks a JSON object and writes it, or an empty column
-│   ├── seed/                      Exported as @zappyo/database/seed: seedPermissionsAndRoles(), seedFirstAdmin(),
-│   │                              seedSettings(), seedHomepageSections(), seedPolicyPages(), seedNavigationMenus()
-│   │                              (the permission list itself is in @zappyo/validation)
+│   ├── sql.ts                     Prisma's `sql` template helper, for raw queries built from parts
+│   ├── migration-safety.ts        Finds the risky statements of a migration; migration-review.ts lists the reviewed ones (P8-BE-11)
+│   ├── seed/                      Exported as @zappyo/database/seed: seedReferenceData() (run-seed.ts) runs
+│   │                              seedPermissionsAndRoles(), seedSettings(), seedHomepageSections(), seedPolicyPages(),
+│   │                              seedNavigationMenus() and seedAdvertising(); seedFirstAdmin() (first-admin.ts).
+│   │                              The permission list itself is in @zappyo/validation. No demo data here: the demo
+│   │                              catalogue is `pnpm db:seed:demo` in `scripts/src/demo/` (decision 0024)
 │   ├── testing/                   Exported as @zappyo/database/testing: template and per-file test databases,
 │   │                              the statement-counting client, the large catalogue (large-catalogue.ts,
 │   │                              seedLargeCatalogue(), P8-BE-06, ../performance.md section 2)
@@ -288,11 +313,15 @@ packages/validation/
 │   ├── game-builds/               Build shapes, build error codes, the proxy's internal check headers, build path rules (build-paths.ts)
 │   ├── rich-text/                 rich-text-rules.ts: the rich-text allowlist (tags, attributes, link and image addresses),
 │   │                              shared by the API sanitiser and the admin editor and viewer (AD-0010)
-│   ├── …                          One folder per API module, same names as apps/api/src/modules
+│   ├── …                          One folder per API module, mostly with the module's name (`ads` holds the
+│   │                              advertisements contracts, `audit` the audit log's, `blog` the blogs'); also
+│   │                              `content` (revisions, preview, scheduling), `routes` (public-paths.ts: the
+│   │                              website's paths), `web-cache` (cache-tags.ts) and `security` (CSP reports)
 │   ├── permissions/               PERMISSIONS, SYSTEM_ROLES, PermissionKey: the one permission list
 │   ├── jobs/                      Job payload schemas, one file per queue
 │   ├── sdk/                       postMessage event schemas shared with the game SDK
 │   └── settings/                  Site settings schemas, one per settings group
+│   (phase-N-json-schema.test.ts: every contract of a phase converts to JSON Schema; phase-1-strict-bodies.test.ts)
 ├── test/contract-checks.ts        checkContract(): valid example, unknown key, over-long text, bad enum
 └── package.json
 ```

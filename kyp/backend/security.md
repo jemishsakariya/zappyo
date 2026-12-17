@@ -3,7 +3,9 @@
 The backend's security checklist. It adds detail to [../security.md](../security.md), which holds the threat
 model and the project-wide rules. Read that first.
 
-> **Status:** planned. Each item is built in the phase shown and reviewed again in Phase 8.
+> **Status (checked against the code at the final docs pass, P8-BE-14, 2026-12-17):** built and reviewed
+> in Phase 8. A ticked box is built and tested; an open box says what is missing. The Phase 8 review list
+> (section 13) is done locally; its runs on staging are **blocked** until a staging server exists.
 
 ## 1. Input validation
 
@@ -11,7 +13,7 @@ model and the project-wide rules. Read that first.
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Everything is validated at the edge | Params, query, body and headers of every route have a Zod schema. Fastify refuses the request before the handler runs.                                                                                                                                                                                                                                                              |
 | Unknown fields are refused          | Body schemas are strict. Extra keys are a `400`, not silently dropped. This stops mass-assignment mistakes. The one exception is `POST /v1/security/csp-reports`: browsers write those reports and add their own fields, so the schema drops what it does not list and the API keeps only directive, blocked host and page path (`route-contracts.test.ts` names this route alone). |
-| Sizes are bounded                   | Every string has a maximum length; every array a maximum item count; the JSON body has a global size limit (default 1 MB; rich-text routes get their own larger limit).                                                                                                                                                                                                             |
+| Sizes are bounded                   | Every string has a maximum length; every array a maximum item count; the JSON body has a size limit per route group (public 1 MiB, admin 4 MiB, the folder-upload manifest 16 MiB; section 15).                                                                                                                                                                                                             |
 | Ids                                 | UUID format checked before any query.                                                                                                                                                                                                                                                                                                                                               |
 | Sorting and filtering               | Field names come from an allowlist per endpoint.                                                                                                                                                                                                                                                                                                                                    |
 | Job payloads                        | Validated when queued and again when run.                                                                                                                                                                                                                                                                                                                                           |
@@ -64,8 +66,9 @@ model and the project-wide rules. Read that first.
 
 ## 2. Rate limits
 
-Counters live in Redis. Values are defaults and are settings. A blocked request gets `429` with
-`Retry-After`.
+Counters live in Redis. The limits are fixed in code (`DEFAULT_RATE_LIMITS` in
+`apps/api/src/common/rate-limit/buckets.ts`); they are not admin settings (`buildApp` takes other values
+only from tests). A blocked request gets `429` with `Retry-After`.
 
 How it works (`apps/api/src/common/rate-limit/`): fixed-window counters (`INCR`, expiry set on the first
 request of a window). The subject (`ip:…`, `email:…`) is hashed with a keyed hash (HMAC-SHA256 with a key
@@ -158,7 +161,9 @@ Full detail: [auth-and-permissions.md](./auth-and-permissions.md). Checklist:
 - [x] Same response and timing for unknown email, wrong password and locked account.
 - [x] Every admin route declares a permission; startup fails if one does not.
 - [x] An admin cannot grant, remove or manage permissions they do not hold; the last Super Admin is protected.
-- [ ] Player routes filter every query by the session's player id.
+- [x] Player routes filter every query by the session's player id: every `/v1/me/…`, rating and account
+      route takes the id from the session (`requirePlayerSession`, `requireVerifiedPlayer`) and no route takes
+      a player id; tried from the outside by `tests/outside-access/src/player-access.outside.test.ts` (P8-BE-03).
 
 ## 4. Upload authorisation
 
@@ -260,7 +265,8 @@ Headers for game files are a different topic: see [game-pipeline.md](./game-pipe
   `submission` (P6-BE-09) names a submission's preview key, its preview build and the admin; it is refused
   once the file is no longer clean and `READY`, its files are deleted, or the submission is rejected,
   expired or converted.
-- Swagger UI is on in development and staging. In production it is off, or behind admin login.
+- Swagger UI and the JSON document are served at `/docs` only outside production (`config.docs.enabled`,
+  `common/openapi/openapi.ts`); a production API has neither.
 
 ## 8. Audit logging
 
@@ -355,37 +361,53 @@ APIs, the CDN purge API, and the website's revalidate endpoint.
 
 ## 11. Dependencies and supply chain
 
-- [ ] Exact versions pinned; lockfile committed.
-- [ ] `pnpm audit` (or an equivalent scanner) runs in CI. High and critical findings fail the build.
-- [ ] Automated dependency update pull requests are reviewed, not auto-merged.
-- [ ] Docker images are built from pinned base images and scanned in CI.
-- [ ] The API and worker containers run as a non-root user with a read-only file system, except the worker's
-      temp folder.
-- [ ] ClamAV signatures update on a schedule; a stale signature database is reported.
-- [ ] Secret scanning runs on every push.
+- [x] Exact versions pinned (the `pnpm-workspace.yaml` catalogue has no ranges); `pnpm-lock.yaml` committed.
+- [x] `pnpm audit --audit-level=high` runs in CI ("Dependency audit and secret scan"); high and critical
+      findings fail the build (P8-BE-05).
+- [ ] Automated dependency update pull requests are reviewed, not auto-merged. **Not set up:** the repository
+      has no Dependabot or Renovate configuration; updates are made by hand.
+- [x] Docker images are scanned in CI ("Image scan (Trivy)", P8-BE-05). The base image is the tag
+      `node:24-alpine` (a major version, not a digest), so a rebuild can pick up a newer Node 24 patch.
+- [x] The API and worker containers run as the `node` user with a read-only file system (`read_only: true`,
+      `cap_drop: ALL`, a `/tmp` tmpfs) in `docker-compose.prod.yml`, except the worker's temp folder (its
+      own volume, `WORKER_TEMP_DIR`).
+- [x] ClamAV signatures update on a schedule (freshclam in the ClamAV container); `check-operations-health`
+      reports stale signatures as `operations.clamav-signatures-stale` (P8-BE-12).
+- [x] Secret scanning (gitleaks) runs in CI.
 
 ## 12. Infrastructure access from the backend
 
 | Component                       | Access                                                              |
 | ------------------------------- | ------------------------------------------------------------------- |
-| API database user               | Read and write on application tables. Cannot create or drop tables. |
-| Migration user                  | Schema changes. Used only by the migration step.                    |
-| API storage key                 | Sign and complete uploads in quarantine only                        |
-| Worker storage key              | Quarantine read and delete; games and media read, write, delete     |
-| Proxy storage key               | Read-only on games and media                                        |
+| Database user                   | **One user, `zappyo`, for the API, the worker and the migration step** (`docker-compose.prod.yml`). Separate users with fewer rights (no `CREATE` or `DROP` for the apps) are not built |
+| API storage key                 | Read and write on the three buckets, owner of none (Garage grants per bucket, not per key prefix; BE-0036); the code keeps to its own prefixes |
+| Worker storage key              | Read and write on the three buckets, owner of none (BE-0036)        |
+| Proxy                           | No key: it reads the games and media buckets through Garage's website endpoint; quarantine has no website access |
 | Backup storage key              | Games and media read and write (copy out, restore); never quarantine (decision 0033) |
 | Redis                           | Password protected, private network only                            |
 | Postgres, Redis, Garage, ClamAV | Never exposed to the internet                                       |
 
 ## 13. Phase 8 review list
 
-- [ ] Walk every route: schema, permission, rate limit, error codes.
-- [ ] Try each malicious archive fixture against the real pipeline.
-- [ ] Try to reach a draft build, a quarantined file and `/internal/*` from outside.
-- [ ] Try admin routes with a player session and with no CSRF token.
-- [ ] Check logs for secrets and personal data.
-- [ ] Rotate `ENCRYPTION_KEY` and session secrets once as a drill.
-- [ ] Record findings and fixes in the Phase 8 plan.
+Status at 2026-12-17; the details and findings are in the steps of
+[the Phase 8 plan](./plans/phase-8-production-hardening.md).
+
+- [x] Walk every route: schema, permission, rate limit, error codes. Automated (P8-BE-01):
+      `route-catalogue.test.ts` and `route-contracts.test.ts` run on every pull request.
+- [ ] Try each malicious archive fixture against the real pipeline. **Done locally** with the new fixtures
+      (P8-BE-02); the run on the staging stack is **blocked** (no staging server).
+- [ ] Try to reach a draft build, a quarantined file and `/internal/*` from outside. **Done** against the
+      production stack on a test machine (`tests/outside-access`, `pnpm prod:check`, BE-0037, P8-BE-03); the
+      run against the real server is **blocked**.
+- [x] Try admin routes with a player session and with no CSRF token:
+      `test/integration/admin-route-guard.integration.test.ts` (every admin route) and
+      `player-access.outside.test.ts`.
+- [ ] Check logs for secrets and personal data. **Done locally** (`pnpm logs:scan`, section 14; P8-BE-04);
+      the scan of a full run on staging is **blocked**.
+- [ ] Rotate `ENCRYPTION_KEY` and session secrets once as a drill. **Done locally** for `ENCRYPTION_KEY`
+      (`reencrypt-secrets`, section 5); there are no separate session secrets. The drill on staging for the
+      shared secrets and storage keys is **blocked** (P8-BE-04).
+- [x] Record findings and fixes in the Phase 8 plan.
 
 ## 14. What the logs may hold
 

@@ -4,13 +4,17 @@ How people log in, how sessions work, and how the API decides who may do what. W
 ([decision 0007](../decisions/0007-self-built-session-auth.md)). Cross-cutting rules are in
 [../security.md](../security.md) and [../api-design.md](../api-design.md).
 
-> **Status:** admins built in Phase 1; players built in Phase 3 (P3-BE-09 to P3-BE-14). Built so far: admin login, sessions (Postgres
-> with a Redis copy), the session cookie, logout, my sessions, optional two-factor (on, off, status) and recovery codes, account
-> lockout, and the admin route guard with its startup check
-> (`apps/api/src/modules/admin-auth/`, `apps/api/src/common/auth/`); player register, email confirmation,
-> login, logout, sessions, forgotten, reset and changed passwords, and the player guard (P3-BE-09,
-> `apps/api/src/modules/player-auth/`, `apps/api/src/common/auth/player-session.ts`); account name,
-> preferences and deletion (P3-BE-14, `account.*` in the same folder).
+> **Status (checked against the code at the final docs pass, P8-BE-14, 2026-12-17):** built and tested.
+> Admins (Phase 1): login, sessions (PostgreSQL with a Redis copy), the session cookie, logout, my sessions,
+> optional two-factor (on, off, status) and recovery codes, account lockout, password reset and invites, and
+> the admin route guard with its startup check (`apps/api/src/modules/admin-auth/`, `admin-users/`,
+> `apps/api/src/common/auth/`). Players (Phase 3, P3-BE-09 to P3-BE-14): register (with the bot check since
+> P6-PL-03), email confirmation, login, logout, sessions, forgotten, reset and changed passwords, the player
+> guard, and account name, preferences and deletion (`apps/api/src/modules/player-auth/`,
+> `apps/api/src/common/auth/player-session.ts`). Every admin route is checked without a session, with a
+> session waiting for two-factor, with a player's session and without the permission by
+> `test/integration/admin-route-guard.integration.test.ts`. Emails (invites, resets, confirmations) are
+> queued and sent in tests through Mailpit; real delivery is **blocked** on the owner's Gmail details.
 
 ## 1. Two kinds of account, fully separate
 
@@ -397,7 +401,8 @@ How it is built (P3-BE-09, [BE-0020](./decisions/BE-0020-player-account-rules.md
   (`/reset-password?token=…`). **Reset** sets the password once, confirms the email and ends every session.
   **Change** needs the current password, ends the other sessions and renews this one's token. **Log out
   everywhere** ends them all.
-- Registration has no bot check until Phase 6 (Turnstile); rate limits protect it meanwhile.
+- Registration requires the bot check (Turnstile, `config: { botCheck: true }`, P6-PL-03) besides its
+  rate limit.
 - **Account** (P3-BE-14, [BE-0024](./decisions/BE-0024-player-account-settings-and-deletion.md)): the
   session and the player answers carry `preferences` (`{ theme }`). `PATCH /v1/auth/account` changes the
   name or preferences and makes every open session reload. `DELETE /v1/auth/account` needs the password,
@@ -411,10 +416,13 @@ How it is built (P3-BE-09, [BE-0020](./decisions/BE-0020-player-account-rules.md
 | Build preview token | Admin with `games.preview` | 15 minutes | Private preview of a build on the preview host ([game-pipeline.md](./game-pipeline.md)) |
 | Content preview token | Admin with `pages.manage` or `blog.manage` | 15 minutes | Viewing a draft page or post on the website. Subject `{kind}:{itemId}:{adminUserId}`, secret derived from `ENCRYPTION_KEY` (`common/content/content-preview-tokens.ts`); refused once its admin is inactive or lost the permission (P4-BE-07) |
 | Submission upload token | Developer who created a submission | 24 hours | Uploading that submission's files |
-| Submission status token | Developer, by email | 90 days | Reading that submission's status |
+| Submission email-verify token | Developer, by email | 24 hours, single use | Confirming the submission's email address |
+| Submission status token | Developer, by email | 180 days | Reading that submission's status |
 
-All are signed (HMAC-SHA-256) with a dedicated secret per purpose, carry an expiry and the id they are for,
-and grant nothing else. Built with `createTokenSigner({ purpose, secret })` in `common/crypto/signed-token.ts`:
+The two preview tokens are signed (HMAC-SHA-256) with a dedicated secret per purpose, carry an expiry and the
+id they are for, and grant nothing else. The three submission tokens are not signed: they are 256 random
+bits stored only as a SHA-256 hash in `submission_tokens` (`apps/api/src/modules/submissions/submission-tokens.ts`,
+[BE-0029](./decisions/BE-0029-submission-flow-details.md)). The signed tokens are built with `createTokenSigner({ purpose, secret })` in `common/crypto/signed-token.ts`:
 the token is `base64url(payload).base64url(signature)`, the payload is `{ purpose, subject, expiresAt }`, and a
 token for another purpose, with a changed payload or past its expiry is refused. The payload can be read by
 anyone, so it never holds secrets. Each secret is at least 32 bytes.

@@ -5,7 +5,7 @@
 | **Status** | Accepted |
 | **Date** | 2026-12-15 |
 | **Decided by** | The team, at P3-BE-09 (player authentication) |
-| **Affects** | `apps/api/src/modules/player-auth/`, `apps/api/src/common/auth/player-session.ts`, `apps/api/src/common/auth/csrf.ts`, `apps/api/src/common/auth/session-cookie.ts`, `packages/validation/src/player-auth/`, the `registration` settings group, the player email templates in `apps/worker/src/email/templates/`, [../auth-and-permissions.md](../auth-and-permissions.md) section 11, [../api-design.md](../api-design.md) |
+| **Affects** | `apps/api/src/modules/player-auth/`, `apps/api/src/common/auth/player-session.ts`, `apps/api/src/common/auth/csrf.ts`, `apps/api/src/common/auth/session-cookie.ts`, `packages/validation/src/player-auth/`, the `registration` settings group, the player email templates (now in `packages/email-templates/`, P6-BE-15), [../auth-and-permissions.md](../auth-and-permissions.md) section 11, [../api-design.md](../api-design.md) |
 
 ## Context
 

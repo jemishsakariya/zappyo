@@ -3,11 +3,12 @@
 What the backend caches, how keys are named, how long things live, and how the website learns that data
 changed.
 
-> **Status:** Redis helpers built (P1-BE-09): `apps/api/src/common/cache/redis.ts` (client and key builder) and
-> `cache.ts` (`getOrLoad(name, { ttlSeconds, schema, group }, load)`, `invalidate(names)` and, since P3-BE-08,
-> `invalidateGroups(groups)`). P3-BE-07 built the website refresh (sections 6 and 7); P3-BE-08 caches the
-> homepage, the category tree, the first page of each game list and the search suggestions
-> ([BE-0019](./decisions/BE-0019-cached-public-reads.md)); P3-BE-12 adds the `player` settings group (10 minutes); P5-BE-07, P5-BE-08 and P5-BE-12 add the `ads` group (the public ad configuration and `ads.txt`). Section 4 lists what later phases add.
+> **Status:** built and tested; sections 3 to 8 were checked against the code in P8-BE-09 and the status
+> again at the final docs pass (P8-BE-14, 2026-12-17). The Redis helpers are `apps/api/src/common/cache/redis.ts`
+> (client and key builder) and `cache.ts` (`getOrLoad(name, { ttlSeconds, schema, group }, load)`,
+> `invalidate(names)`, `invalidateGroups(groups)`); `cached-reads.ts` names every cached read and
+> `cache-invalidator.ts` clears the Redis groups and queues the website refresh after a commit. Section 4 is
+> the full list of what is cached, with the step that built each entry.
 
 ## 1. Three layers of cache
 

@@ -4,9 +4,12 @@ How Zappyo stores and serves files: game builds, images and uploads waiting to b
 **Garage**, a self-hosted server that speaks the Amazon S3 protocol
 ([decision 0004](../decisions/0004-garage-storage-with-keys-only.md)).
 
-> **Status:** the package `@zappyo/storage` is built (P1-BE-22). Phase 2 built the game and media flows on
-> it: browser uploads to quarantine, build processing into `zappyo-games`, media variants in `zappyo-media`
-> and the cleanup jobs.
+> **Status (checked against the code at the final docs pass, P8-BE-14, 2026-12-17):** built and tested.
+> The package `@zappyo/storage` (P1-BE-22); the game and media flows on it (Phase 2): browser uploads to
+> quarantine, build processing into `zappyo-games`, media variants in `zappyo-media` and the cleanup jobs;
+> the submission files (Phase 6); the daily storage measure (Phase 7); production storage set up by the
+> `migrate` image (BE-0036) and the backups of decision 0033 (rehearsed locally by `pnpm backup:check`; the
+> restore onto a clean server is **blocked** on staging, P8-BE-11).
 
 ## Storage architecture note (owner's rule)
 
@@ -33,7 +36,7 @@ records.
 | `STORAGE_ENDPOINT` | Address of the S3-compatible API | `http://localhost:3900` |
 | `STORAGE_PUBLIC_ENDPOINT` | Address browsers use for signed upload URLs; differs from `STORAGE_ENDPOINT` when the API reaches storage on an internal address (Docker, production). Optional: empty means the same as `STORAGE_ENDPOINT`. Every signed URL carries it (P2-BE-05); production uses the upload host of [../deployment.md](../deployment.md) section 4 | `http://localhost:3900` |
 | `STORAGE_REGION` | Region name the provider expects | `garage` |
-| `STORAGE_ACCESS_KEY_ID` | Access key id. Each app (API, worker, proxy) gets its own key | — |
+| `STORAGE_ACCESS_KEY_ID` | Access key id. In production the API, the worker and the backup container each get their own key (`STORAGE_API_*`, `STORAGE_WORKER_*`, `STORAGE_BACKUP_*` in the environment file); the proxy needs none (section 2) | — |
 | `STORAGE_SECRET_ACCESS_KEY` | Secret for that key. Never committed, never logged | — |
 | `STORAGE_FORCE_PATH_STYLE` | `true` for Garage and most self-hosted stores; `false` for providers that use bucket subdomains | `true` |
 | `STORAGE_BUCKET_QUARANTINE` | Bucket for uploads waiting to be checked | `zappyo-quarantine` |
@@ -336,12 +339,14 @@ The games exist only in Garage, so it must be backed up.
 
 | Data | Backup |
 |---|---|
-| `zappyo-games` and `zappyo-media` | Regular incremental copy to a second location (another server or an off-site S3-compatible bucket). Frequency and target are set in Phase 8. |
+| `zappyo-games` and `zappyo-media` | Daily `rclone sync --metadata` into the backup store, with changed or removed files kept under `deleted/<date>`, by the backup container with its own key (read and write on these two buckets only), at 03:15 UTC ([decision 0033](../decisions/0033-backups-from-one-container.md), [../deployment.md](../deployment.md) section 11). The off-server store is the owner's choice and not chosen yet. |
 | `zappyo-quarantine` | Not backed up. It holds temporary files only. |
-| Garage metadata and layout | Backed up with the data, following Garage's own guidance |
+| Garage metadata and layout | Not copied. A restore starts an empty Garage and runs the `migrate` step, which makes the layout, buckets, keys and website access again; each object's own metadata (its stored headers) travels with it (`--metadata`), which `pnpm backup:check` checks |
 
 A restore must be tried at least once before launch: restore one game's builds to a clean Garage and play it.
-The runbook lives in [../deployment.md](../deployment.md).
+`pnpm backup:check` does this on one machine (a stack with a published game is backed up, removed and
+restored into a new one, and checked); the restore onto a clean server is **blocked** on staging (P8-BE-11).
+The runbook is "Restore a backup" in [../runbooks.md](../runbooks.md).
 
 ## 10. Housekeeping
 
@@ -360,4 +365,5 @@ The runbook lives in [../deployment.md](../deployment.md).
 `apply-build-headers` (P2-BE-23) removes nothing: it copies each file of a build onto itself with the full
 header set (section 5), from the type and encoding in the manifest, keeping `checksum-sha256`.
 
-Storage use per bucket is measured by a scheduled job and shown on the admin dashboard (Phase 7).
+Storage use per bucket is measured daily by `measure-storage-usage` and shown by
+`GET /v1/admin/system/storage-usage` and the dashboard's storage part. **Built** (P7-BE-08).

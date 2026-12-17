@@ -589,6 +589,71 @@ questions and team choices for the phase are in
     files, no broken link. **Open:** the docs pass itself.
   - **Tests (passed, 2026-12-17):** `kyp-links.test.ts` (7 tests); `pnpm kyp:check-links` passes, and fails
     with both a missing file and a missing section added on purpose.
+  - **Built (2026-12-17), the docs pass:** every file in `kyp/backend/` except the plans' history was read
+    against `apps/api`, `apps/worker`, `packages/database` (schema and the 19 migrations),
+    `packages/validation`, `packages/storage`, `infrastructure/migrate`, `docker-compose.prod.yml` and CI.
+    Checked by script, not by eye: every repository path in backticks exists; every table of `schema.prisma` has its
+    row in `database-design.md` and no row names a table that does not exist; every permission, analytics
+    event name and build error code matches its list in `@zappyo/validation`; every job's queue, attempts,
+    backoff, timeout and schedule matches `jobs.ts` and the job specs (31 jobs, 20 schedules); every
+    environment variable named exists in the code (BE-0040 also names the Sentry SDK's own `SENTRY_DEBUG`
+    and `SENTRY_TRACES_SAMPLE_RATE`, as what the code avoids). Fixed:
+    - [../README.md](../README.md): the current-state line stopped at Phase 5; it now covers every phase, and
+      a new section "What is built" says for every feature whether it is implemented, tested or blocked,
+      engine support and ad reporting included. The module table gained `inbox` and `security`, the worker
+      table the jobs of Phases 4 to 8 and `operations/`; the outside-blockers table was out of date (every
+      engine but two is verified; Sentry, staging and the second person were missing).
+    - [../api-design.md](../api-design.md): the status said later phases were "planned" and the Phase 7
+      routes not built; every route is built (318, compared both ways by `route-catalogue.test.ts`). The
+      table of internal calls lacked the two submission routes.
+    - [../database-design.md](../database-design.md): the status stopped at Phase 6 and said "everything
+      else is planned"; the default menus do **not** hold Contact us and Submit a game (the doc said they
+      waited for Phase 6, which never added them).
+    - [../folder-structure.md](../folder-structure.md): "target structure"; the migration list stopped at
+      Phase 1; the seed folder listed `settings.ts` and `demo-content.ts`, which do not exist (the demo
+      catalogue is `scripts/src/demo/`); `apps/api/test/setup.ts` is `global-setup.ts`; the Phase 4 and 6
+      worker jobs, `status-server.ts`, `new-id.ts`, `migration-safety.ts`, `sql.ts` and the internal route
+      files of Phases 4, 6 and 7 were missing; the validation folders do not all carry the module's name.
+    - [../jobs-and-worker.md](../jobs-and-worker.md): the status stopped at Phase 4's counts; the `email`
+      queue is not rate limited; schedules are fixed in code, not configurable; `check-external-urls` lacked
+      its backoff and timeout.
+    - [../security.md](../security.md): status "planned"; body limits are per route group, not "1 MB with a
+      larger rich-text limit"; rate limits are code, not settings; Swagger UI is never served in
+      production; the section 11 and 13 checklists ticked or marked with what is missing (no dependency
+      update bot; the base image is a tag, not a digest); section 12 claimed separate database users and
+      narrower storage keys than exist (one database user for every app; the API and worker keys read and
+      write all three buckets; the proxy has no key).
+    - [../auth-and-permissions.md](../auth-and-permissions.md): registration has had the bot check since
+      P6-PL-03; submission tokens are random values stored as hashes, not signed tokens, and the status token
+      lasts 180 days, not 90; the email-verify token was missing.
+    - [../conventions.md](../conventions.md): "target style"; `defineJob` takes a spec and a handler; 404
+      codes are `NOT_FOUND` and `ROUTE_NOT_FOUND` (no `GAME_NOT_FOUND`); audit actions are past tense
+      (`games.published`); no `SESSION_*` variables; Redis keys hold a keyed hash, never an IP address; the
+      named select and transition tables are the real ones.
+    - [../storage.md](../storage.md): the proxy has no key; backups are built (decision 0033), not "set in
+      Phase 8"; Garage's own metadata is not copied (the `migrate` step remakes it); the storage measure is
+      built.
+    - [../game-pipeline.md](../game-pipeline.md): an engine-support summary in the status; cross-origin
+      isolation is **not verified** with a threaded build, and the admin panel offers it without an
+      "unverified" mark (the doc said it was marked).
+    - [../testing.md](../testing.md): the bot check uses its test mode, not a fake; Mailpit; the worker's
+      integration command. [../caching.md](../caching.md): the status line only (its sections were checked
+      in P8-BE-09). [../analytics.md](../analytics.md) and [../performance.md](../performance.md) (written in
+      Phases 7 and 8): their paths, event names, tables and job names match; no change.
+    - Decisions: all 42 are `Accepted` (none `Proposed` or superseded); the index in
+      [../decisions/README.md](../decisions/README.md) had BE-0026 to BE-0042 under the project-wide
+      table; the time-bound ones (BE-0006's flush interval, BE-0013, BE-0017, BE-0020) are named there;
+      BE-0020's template path pointed at a folder that moved to `packages/email-templates`.
+    - Not fixed (outside `kyp/backend/`, reported): the comment on `REQUEUE_STUCK_BUILDS` in
+      `packages/validation/src/jobs/maintenance.jobs.ts` still says `QUEUED` only, and `kyp/conventions.md`
+      uses `GAME_NOT_FOUND` as its example error code.
+  - **Tests (passed, 2026-12-17):** `apps/api/src/route-catalogue.test.ts` (10), `route-contracts.test.ts`
+    (7) and `runbooks.test.ts` (2), the route comparison of P8-BE-01, run after the edits;
+    `test/integration/admin-route-guard.integration.test.ts` (9); `apps/worker/src/jobs.test.ts` and
+    `runbooks.test.ts` (14); `scripts/src/kyp-links` and `scripts/src/runbooks` (9); `pnpm kyp:check-links`
+    (212 files, no broken link).
+  - **Not done:** the "Done when" asks that a new developer could rebuild their understanding from kyp
+    alone, which only a second person reading it can confirm (Blocked items). The step stays open.
 
 ## Testing summary
 
@@ -631,6 +696,7 @@ questions and team choices for the phase are in
 | P8-BE-08 | The target traffic (owner question 9 in the root plan, P8-PL-10), the run against staging and the parallel upload-and-process test there (local scripts and baseline done; this machine has no disk for large builds) | 2026-12-17 |
 | P8-BE-10 | The drills on staging with the real containers stopped and a worker killed mid-build (local drills automated and passing) | 2026-12-17 |
 | P8-BE-13: each runbook followed once on staging by someone who did not write it (the runbooks are written and checked against the code by unit tests) | The server and staging (P8-PL-02 to P8-PL-04), and the second person (owner question 11 in the root plan) | 2026-12-17 |
+| P8-BE-14: a second person reads `kyp/backend/` and confirms a new developer could rebuild their understanding from it (the docs pass against the code is done) | The second person (owner question 11 in the root plan) | 2026-12-17 |
 
 ## Change log
 
@@ -654,3 +720,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-13 built, not ticked: the ten missing runbooks written in `kyp/runbooks.md` and checked against the code (admin screens, API routes, `run-job` names, commands; the failed-migration repair tried with Prisma on a scratch database), with three unit tests that fail on a route, job or screen that does not exist. Five gaps written down on the step. The walk-through on staging by a second person is Blocked. |
 | 2026-12-17 | P8-BE-13 gaps 1 to 3 fixed: the stuck-build sweep also takes builds left `SCANNING` or `PROCESSING` for 90 minutes (keeping any existing job), the production worker gets `WORKER_CONCURRENCY_*`, and `OPERATIONS_DATA_VOLUME_PATH` watches the disk of Docker's volumes. Runbooks and backend docs updated. |
 | 2026-12-17 | The kyp link check built (`pnpm kyp:check-links`, in CI) for this plan's final docs step, which stays open until the docs pass is done. |
+| 2026-12-17 | P8-BE-14 docs pass built, not ticked: every backend doc compared with the code and fixed (status lines, the feature status table in `kyp/backend/README.md`, the decisions index, wrong paths, codes, limits, key rights and token kinds; list on the step). The second person's review is Blocked. |

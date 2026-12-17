@@ -3,20 +3,22 @@
 Everything slow runs in the worker, not in an API request. The worker is a separate process (`apps/worker`)
 that takes jobs from BullMQ queues stored in Redis.
 
-> **Status:** the worker skeleton is built (P1-BE-19): the five queues, `defineJob()`, the runtime, the
-> scheduler, graceful shutdown, the API's job producer and the first job, `cleanup-expired-sessions`. Other
-> jobs are added by the phase that needs them: `send-email` (Phase 1), `process-image` and
-> `delete-media-files` (P2-BE-07), `process-build` (P2-BE-17), and the build housekeeping
-> (P2-BE-23): `delete-build-files`, `apply-build-headers`, `purge-inactive-builds`, `requeue-stuck-builds`,
-> `cleanup-upload-sessions` and `cleanup-temp-files`; `publish-scheduled-content` and `disable-game-origin`
-> (P2-BE-21); `check-external-urls` and `check-external-url` (P2-BE-22); and `delete-game-files` (P2-BE-29).
-> Phase 2 registers 16 jobs and 7 schedules (`apps/worker/src/jobs.ts`); Phase 3 adds `revalidate-web-cache` and
-> Phase 4 `build-seo-reports` (P4-BE-05) with its daily schedule: 18 jobs and 8 schedules. Phase 7 adds
-> `purge-soft-deleted` (P7-BE-12) and `measure-storage-usage` (P7-BE-08), each with a daily schedule. Phase 8
-> adds `check-operations-health` (P8-BE-12), every 5 minutes, and reports jobs that fail for good to Sentry. Jobs
-> read settings with one reader, `apps/worker/src/common/settings.ts` (`readSettings(database, group)`: the
-> stored values over the defaults, the defaults when they no longer fit; `isFeatureEnabled(database, flag)`),
-> read again on every run so a saved change applies to the next run (P7-BE-10).
+> **Status (checked against the code, P8-BE-14, 2026-12-17):** built. `apps/worker/src/jobs.ts` registers
+> **31 jobs and 20 schedules** on the five queues; every job in section 4 is built and has tests, except
+> `fetch-ad-reports`, which is **blocked** and not built (P5-BE-11). By phase: the skeleton and
+> `cleanup-expired-sessions` and `send-email` (Phase 1); `process-image`, `delete-media-files`,
+> `process-build`, the build housekeeping (`delete-build-files`, `apply-build-headers`,
+> `purge-inactive-builds`, `requeue-stuck-builds`, `cleanup-upload-sessions`, `cleanup-temp-files`),
+> `publish-scheduled-content`, `disable-game-origin`, `check-external-urls`, `check-external-url` and
+> `delete-game-files` (Phase 2); `revalidate-web-cache` (Phase 3); `build-seo-reports` (Phase 4);
+> `scan-submission-file`, `expire-submissions`, `purge-submission-files` and `requeue-stuck-submission-scans`
+> (Phase 6); `flush-event-buffer`, `rollup-daily-statistics`, `finalise-daily-statistics`,
+> `compute-trending`, `purge-old-analytics-events`, `purge-soft-deleted`, `purge-old-inbox-items` and
+> `measure-storage-usage` (Phase 7); `check-operations-health` (Phase 8), and jobs that fail for good are
+> reported to Sentry. Jobs read settings with one reader, `apps/worker/src/common/settings.ts`
+> (`readSettings(database, group)`: the stored values over the defaults, the defaults when they no longer
+> fit; `isFeatureEnabled(database, flag)`), read again on every run so a saved change applies to the next
+> run (P7-BE-10).
 
 ## 0. How it is built
 
@@ -61,7 +63,7 @@ that takes jobs from BullMQ queues stored in Redis.
 |---|---|---|---|
 | `game-processing` | Build processing and file operations on builds | 2 | Heavy on disk and CPU. Kept low on one server. |
 | `media-processing` | Image variants | 4 | CPU-bound (sharp) |
-| `email` | Sending email | 5 | Rate limited to respect the SMTP provider |
+| `email` | Sending email | 5 | No rate limiter: the five slots are the only limit (the SMTP provider's limits are not known yet) |
 | `analytics` | Event buffer flush, daily summaries and their final run, trending, raw-event retention | 1 | One at a time so summaries never overlap |
 | `maintenance` | Scheduled publishing, cleanup, cache refresh, retention | 2 | Mostly repeatable jobs |
 
@@ -165,7 +167,7 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `requeue-stuck-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/requeue-stuck-builds`) to queue `process-build` again for every build still `QUEUED` 5 minutes after its last change (its job could not be added while Redis was down), and for every build `SCANNING` or `PROCESSING` unchanged for 90 minutes (its job lost with Redis's data; a finished job is kept, not replaced; P8-BE-13). The stable job id keeps a build that has a job from being processed twice. |
 | `purge-soft-deleted` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-12). Asks the API (`POST /internal/purge-binned-games`) to delete forever, with the admin's delete-forever rules, up to 50 games in the bin for more than `GAME_BIN_RETENTION_DAYS` (30); `delete-game-files` then removes their files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). A game with a build or upload still running is skipped until the next run; logs how many were deleted and skipped. Only games are purged: other soft-deleted rows are kept ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)). Timeout 15 minutes. |
 | `purge-old-inbox-items` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-12). Deletes the contact messages and game reports that are `RESOLVED` or `DISMISSED` and were received and closed more than `INBOX_RETENTION_DAYS` (730) ago, with their history rows (`ON DELETE CASCADE`), 500 a batch, at most 20 batches of each a run, oldest first; the delete checks the rule again, so an item reopened meanwhile stays. Open items are never deleted. Logs the counts. Timeout 15 minutes ([BE-0034](./decisions/BE-0034-retention-of-inbox-items-tokens-and-running-a-job-by-hand.md)). |
-| `check-external-urls` | `{}` | repeatable | 3 | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. |
+| `check-external-urls` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. Timeout 5 minutes. |
 | `measure-storage-usage` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-08). Lists each bucket (`quarantine`, `games`, `media`) for its size and object count, reads the biggest games and the builds the retention rule will clean from `game_builds.total_size_bytes`, and measures its own temporary folder; saves the day's row in `storage_usage_snapshots` (a second run that day replaces it) and deletes snapshots older than 366 days. Timeout 30 minutes. |
 | `build-seo-reports` | `{}` | `build-seo-reports` (repeatable, and one at a time when an admin asks) | 3 / exponential from 1 min | **Built** (P4-BE-05). Asks the API (`POST /internal/seo/reports/build`) to build the missing-metadata and broken-links reports and store them; logs the counts. The call has the internal API's 60-second limit. |
 | `cleanup-temp-files` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Removes the work folders `{WORKER_TEMP_DIR}/builds/*` untouched for 6 hours, unless their build is `QUEUED`, `SCANNING` or `PROCESSING`; folders of unknown builds, or not named by a build id, go too. Cleans the temp folder of the worker that runs it. |
@@ -173,7 +175,8 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 
 ## 5. Scheduled (repeatable) jobs
 
-Registered once at worker start by `common/scheduler.ts`. Times are UTC and configurable.
+Registered once at worker start by `common/scheduler.ts`. Times are UTC and fixed in code
+(`SCHEDULES` in `apps/worker/src/jobs.ts`); changing one is a code change.
 
 | Job | Schedule (default) |
 |---|---|
@@ -197,7 +200,7 @@ Registered once at worker start by `common/scheduler.ts`. Times are UTC and conf
 | `purge-old-inbox-items` | Daily at 04:45 |
 | `check-external-urls` | Daily at 05:00 |
 | `build-seo-reports` | Daily at 05:30 |
-| `fetch-ad-reports` (blocked) | Daily, once enabled |
+| `fetch-ad-reports` (blocked, not built, not registered) | Daily, once built |
 
 Rules for repeatable jobs:
 
