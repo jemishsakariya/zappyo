@@ -257,7 +257,7 @@ Extra cases:
 
 | Check | How | When |
 |---|---|---|
-| Accessibility | Automated axe scan inside Playwright on every screen in both themes, plus a manual keyboard pass (`apps/admin/tests/accessibility.spec.ts`; the Phase 4 screens since P4-AD-17) | Each phase for its new screens; full pass in Phase 8 |
+| Accessibility | Automated axe scan (WCAG 2.1 AA) inside Playwright on every screen of the route table in both themes with data loaded (`apps/admin/tests/accessibility.spec.ts`); the ten most used flows by keyboard only (`keyboard.spec.ts`); a screen-reader pass by a person (section 8) | Each phase for its new screens; full pass in Phase 8 (P8-AD-03) |
 | Responsive | Playwright runs the main flows at desktop, tablet and phone widths: the projects **Tablet Chromium**, **Phone Chromium**, **Tablet WebKit** and **Phone WebKit** (section 8) | By hand from P8-AD-04; nightly since P8-PL-11 (`nightly.yml`). Not in the pull-request jobs |
 | Browsers | Chromium on every run; Firefox and WebKit on the main branch and before release | From Phase 1 |
 | Security headers | A test asserts CSP, `X-Robots-Tag`, `frame-ancestors`, `no-store` on every panel route, and that the only `'unsafe-…'` source is `style-src-attr 'unsafe-inline'` (`security-headers.spec.ts`) | Phase 1; every route since P8-AD-05 |
@@ -291,7 +291,7 @@ Extra cases:
 ## 8. Phase 8 checks
 
 The hardening checks of [Phase 8](./plans/phase-8-production-hardening.md), in `apps/admin/tests/`. All but the
-tablet and phone projects run in the pull-request job (Desktop Chromium).
+tablet and phone projects and the large-catalogue check run in the pull-request job (Desktop Chromium).
 
 | Spec | What it proves | Step |
 |---|---|---|
@@ -303,6 +303,9 @@ tablet and phone projects run in the pull-request job (Desktop Chromium).
 | `api-outage.spec.ts` | Every route says something useful while the API is down, and a proxy's HTML error still shows the request id | P8-AD-08 |
 | `gallery-screenshots.spec.ts` | The building blocks look as approved, in both themes | P8-AD-08 |
 | `bundle-budget.spec.ts` | The JavaScript budgets below; TipTap and Recharts load only where used | P8-AD-07 |
+| `accessibility.spec.ts` | Zero axe violations (WCAG 2.1 AA) on every screen of `tests/support/panel-routes.ts` and the not-found page, in both themes, with a game, build, category, collection, page, post and submission seeded (`tests/support/seeded-items.ts`); the signed-out screens too | P8-AD-03 |
+| `large-catalogue.perf.ts` | The dashboard, games list and game editor are usable, and the list's filters, search and pages and the editor's pickers answer, within the budgets below on 5,000 games (by hand, its own config) | P8-AD-07 |
+| `keyboard.spec.ts` | The ten most used flows with the keyboard only, a visible focus ring on every stop, focus after an error and a navigation, the live regions, and reduced motion (below) | P8-AD-03 |
 
 Two behaviours are checked another way, because the browser tests share one address and one clock:
 
@@ -313,6 +316,64 @@ Two behaviours are checked another way, because the browser tests share one addr
 - **An expired upload URL.** Waiting fifteen minutes in a browser test is not reasonable, so the storage
   package's integration test signs a part URL that lives one second and shows storage refuses it after two
   (`packages/storage/src/storage.integration.test.ts`).
+
+### Accessibility (P8-AD-03)
+
+**The axe scan.** `accessibility.spec.ts` walks the same route table as the role matrix
+(`tests/support/panel-routes.ts`), so a new screen is scanned as soon as it is added there. It seeds one of
+each item first, so item screens are scanned with data, not their "does not exist" state. The development
+gallery is left out here (its skeletons stay busy on purpose); `gallery.spec.ts` scans it.
+
+**The keyboard flows.** `keyboard.spec.ts` uses `tests/support/keyboard.ts`: `tabTo(page, target)` presses
+Tab, or Shift+Tab when the target comes before the focus, until the target has focus, and fails on any stop
+that shows no focus ring (an outline or ring on the element, its `::before`/`::after`, its label or a close
+parent); on failure it lists where focus went. `activate` presses Enter or Space. No click, `fill` or
+`selectOption` is used; text is typed with the keyboard. It runs in all three desktop engines: Firefox and
+WebKit leave the page after its last stop, and WebKit starts nowhere once focus has fallen back to the page
+itself, so they catch a lost focus that Chromium forgives. The flows:
+
+| Flow | What the keys do |
+|---|---|
+| Login | Email, password and the two-factor code with Enter; focus lands on the main content; the skip link is the first stop and moves focus to the main content |
+| Games list | `/` jumps to the search; Next page; Rows per page with the arrow keys; the category filter by typing its name, and its chip removed; Enter opens a game |
+| Game editor | Title (the slug follows), Add a category (typeahead, then **Add category**), a tag found by search, Ctrl+S saves (the toast is read); a failed save puts focus on the field with its error as its description; the checklist's "Fix on the Media tab" moves focus to that tab's content |
+| Upload and preview | Choose ZIP file with Enter; the build panel's one live region says "Waiting to be processed." and then, in the same element, "This version is ready."; Preview, Play, and the device choice with the arrow keys |
+| Publish | The Publish confirm dialog keeps focus inside, the toast says so; Escape on the Hide dialog returns focus to Hide |
+| Categories reorder | Space on the grip, Arrow Up, Space; "Order saved"; the grip keeps focus |
+| Page editor | Title and the rich-text content (focus ring on the editor's frame); Save draft |
+| Submission review | Request changes: an empty message puts focus on it, marked invalid; sent, the status changes |
+| Settings | The General tagline saved with the keyboard (the setting is put back afterwards) |
+| Reduced motion | With `prefers-reduced-motion: reduce`, nothing on the screen or in a dialog moves; without it, the same screen does |
+
+**Found and fixed by these tests:** focus was left on the page body after a link to another screen
+(`components/layout/focus-after-navigation.tsx` now moves it to the main content), and after a button that
+removes or turns off itself: Next on the last page, a tag added or removed, a status action such as Publish
+([ui-ux.md](./ui-ux.md) section 13); the rich-text editor and the date fields showed no focus ring; the "Add a category" select added a category on every change, so a
+keyboard user moving through it added each one (WCAG 3.2.2: it now only chooses, and **Add category** adds);
+the end of a build (ready or failed) was not in a live region, because the region that said what the build
+was doing was removed when it finished (`BuildStatusPanel` now keeps one region for every status); the
+games list had no `/` shortcut to its search ([ui-ux.md](./ui-ux.md) section 13).
+
+**The screen-reader pass (by a person).** Not automated. With NVDA and Firefox on Windows, or VoiceOver and
+Safari on macOS, in the light theme, on a production build with demo data. Each line passes when it is
+heard as written:
+
+1. **Login:** the page title is read; the email and password fields are read with their labels; a wrong
+   password reads the error at once; the two-factor code field is read with its label.
+2. **One table (Games):** the table is read with its name and its number of rows and columns; a column
+   header says its sort order; the page range under it ("1–25 of 40") is read; a row's actions button names
+   its game.
+3. **One form (a game's Basic tab):** every field is read with its label and its hint; saving an empty title
+   reads the error, and focus is on the title; the toast "Game saved" is read without moving focus.
+4. **One dialog (Move to bin):** opening it reads its title and question; Tab stays inside; Escape closes it
+   and focus is back on the button that opened it.
+5. **Live announcements:** uploading a ZIP reads "Waiting to be processed.", then the steps, then "This
+   version is ready." (or why it failed); a toast is read once.
+
+The person signs it off with a row in the change log of
+[plans/phase-8-production-hardening.md](./plans/phase-8-production-hardening.md): date, name, screen
+reader and browser, and every line that failed. Contrast is checked by axe; the focus rings by
+`keyboard.spec.ts`.
 
 ### Tablet and phone projects (P8-AD-04)
 
@@ -361,8 +422,40 @@ looked at. Change a budget only with the reason in the change log of the plan th
 - The shared part is large: every panel screen loads about 445 KiB before its own code (the website loads
   279). The framework is about 155 KiB of it; the rest is our shell, Radix, the data table, Zod and the
   schemas. The budgets hold it where it is; making it smaller is not part of P8-AD-07.
-- **Large catalogue.** The plan's check that lists stay responsive with thousands of games waits for the
-  large seed script (P8-BE-06); until then it runs on the 40-game demo catalogue.
+
+### Large catalogue (P8-AD-07)
+
+`tests/large-catalogue.perf.ts` checks that the panel stays quick with thousands of games. It runs only
+through its own config, `apps/admin/playwright.large-catalogue.config.ts`, which starts the API (no worker:
+nothing is uploaded) and the production build of the panel against a scratch database, never the
+development one, and Redis database 9. It is not in the pull-request job; run it by hand before a release
+and after a change to the games list, the editor's pickers or their API queries:
+
+```bash
+pnpm db:seed:large                                   # zappyo_perf: 60 categories, 400 tags, 5,000 games
+pnpm --filter @zappyo/admin test:large-catalogue     # starts its own API and panel; never reuses one
+pnpm db:seed:large -- --drop                         # drop the scratch database
+docker compose exec redis redis-cli -n 9 flushdb     # the sessions and cached reads of the run
+```
+
+The check adds 20 subcategories under each top-level category, so the editor's category select holds 300.
+Each time is measured in the page: from the start of the navigation, or from just before the key or click
+that starts the change, to the frame where the new data shows and nothing is marked busy
+(`aria-busy`). Each measure is taken once to warm the server, then three times; the median must be within
+the budget. The budgets are about four times what was measured, so a slower machine passes and a real
+slowdown fails. Measured on 2026-12-17 in the development container (medians of two runs):
+
+| Measure | Measured | Budget |
+|---|---|---|
+| Dashboard, time to a usable screen | 290 to 460 ms | 2,000 ms |
+| Games list, time to a usable screen (page 1 and page 150 of 209) | 370 to 455 ms | 2,000 ms |
+| Game editor (Basic tab), time to a usable screen | 350 to 455 ms | 2,000 ms |
+| Games list: status filter, next page, search, category filter, to the new rows | 140 to 340 ms | 1,000 ms |
+| Tag picker: from the first key of a tag's name to its matches (waits 300 ms by design) | 380 to 400 ms | 1,000 ms |
+| Category picker: Add category, to the category in the game's list | 60 ms | 300 ms |
+
+Nothing was slow, so no query was changed. The numbers are attached to each test as `timing` annotations
+(`--reporter json` prints them).
 
 ### Screenshot comparison (P8-AD-08)
 

@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 
 import { BreadcrumbsProvider, PanelBreadcrumbs } from './breadcrumbs';
+import { FocusAfterNavigation } from './focus-after-navigation';
 import { PanelSidebar } from './panel-sidebar';
 import { SidebarProvider } from './sidebar-state';
 import { SidebarToggle } from './sidebar-toggle';
@@ -28,6 +29,7 @@ export function PanelShell({ topBarEnd, children }: PanelShellProps): JSX.Elemen
         >
           Skip to content
         </a>
+        <FocusAfterNavigation targetId={MAIN_CONTENT_ID} />
         <div className="flex min-h-dvh">
           <PanelSidebar />
           <div className="flex min-w-0 flex-1 flex-col">

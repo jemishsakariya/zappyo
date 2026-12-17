@@ -77,6 +77,7 @@ test('the details filled in the editor tabs leave only the build missing for pub
   await basic.getByRole('textbox', { name: 'Long description' }).click();
   await typeInEditor(page, 'Three cities, one night, no second chances.');
   await basic.getByLabel('Add a category').selectOption({ label: `Scenario Six ${suffix}` });
+  await basic.getByRole('button', { name: 'Add category' }).click();
   await basic
     .getByRole('group', { name: 'Primary category' })
     .getByRole('radio', { name: `Scenario Six ${suffix}` })

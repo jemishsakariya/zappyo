@@ -1,13 +1,14 @@
 'use client';
 
 import type { AdminGame } from '@zappyo/validation';
-import { useId, useState, type JSX } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 
 import { Button, Field, Textarea } from '@zappyo/ui';
 
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { ScheduleDialog } from '@/components/feedback/schedule-dialog';
 import { useCan } from '@/hooks/use-can';
+import { useFocusKeptIn } from '@/hooks/use-focus-kept-in';
 
 import type { PublicationRequest } from '../api/games.queries';
 import {
@@ -96,6 +97,9 @@ export function StatusActions({
   const actions = offeredActions(game, (permission) =>
     permission === 'games.edit' ? mayEdit : mayPublish,
   );
+  // Publish turns into Hide and Unpublish: focus moves to them, not to the page.
+  const group = useRef<HTMLDivElement>(null);
+  useFocusKeptIn(group, actions.join(' '));
   if (actions.length === 0) {
     return (
       <p className="text-body-sm text-mute">
@@ -122,7 +126,7 @@ export function StatusActions({
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
+      <div ref={group} role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
         {actions.map((action) => {
           switch (action) {
             case 'schedule':

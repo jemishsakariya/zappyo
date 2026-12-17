@@ -126,6 +126,24 @@ describe('TagInput', () => {
     expect(chosenNames()).toEqual(['Logic']);
   });
 
+  it('puts focus back on the search after a tag is added or removed, so the keyboard keeps its place', async () => {
+    const user = renderInPanel(<Harness initial={[PUZZLE]} />);
+    const search = screen.getByLabelText('Find a tag to add');
+    await user.type(search, 'logic');
+    await user.click(await screen.findByRole('button', { name: 'Add Logic' }));
+    expect(document.activeElement).toBe(search);
+
+    await user.click(screen.getByRole('button', { name: 'Remove Puzzle' }));
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('puts focus on the group when the last tag allowed is added', async () => {
+    const user = renderInPanel(<Harness max={1} />);
+    await user.type(screen.getByLabelText('Find a tag to add'), 'logic');
+    await user.click(await screen.findByRole('button', { name: 'Add Logic' }));
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Tags' }));
+  });
+
   it('shows ten matches and says when more match', async () => {
     const user = renderInPanel(<Harness />);
     await user.type(screen.getByLabelText('Find a tag to add'), 'pixel');

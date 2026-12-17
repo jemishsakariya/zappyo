@@ -352,6 +352,34 @@ Two upload widgets, both in `components/upload`, on our own upload client (the s
 - Text contrast meets WCAG AA in both themes.
 - `prefers-reduced-motion` turns off non-essential animation.
 - Shortcuts: `/` focuses the table search, `Esc` closes dialogs, `Ctrl/Cmd + S` saves the current form.
+- A select only chooses; it never acts on its own change. A keyboard user's arrows and typed letters
+  change a select's value on the way to the option they want, so a select that added or saved on change
+  would act on every option passed (WCAG 3.2.2). A list filter may follow its select (it only changes the
+  view); anything that changes data has a button next to the select.
+
+**As built (P8-AD-03):**
+
+- `/` focuses the first table search on the screen, unless focus is in a field, an editor or a dialog
+  (`components/data-table/data-table-toolbar.tsx`).
+- When a screen changes and the control that had focus went with the old screen (a checklist link, a
+  table row, the sign-in form), focus goes to `<main>`, so the next Tab starts at the new screen's
+  content; focus still on something (a sidebar or editor tab link) stays. A page loaded in full keeps the
+  browser's start, where the first Tab reaches the skip link (`components/layout/focus-after-navigation.tsx`).
+- A control that removes or turns off its own button hands focus on, never to the page itself (Firefox
+  and WebKit then start the next Tab outside the page): Next on the last page gives it to Previous and
+  Previous on the first to Next (`DataTablePagination`); adding or removing a tag gives it to the tag
+  search; a status action whose button goes (Publish becomes Unpublish) gives it to the first action left
+  (`hooks/use-focus-kept-in.ts`, on the game, page and blog post status actions).
+- The ring is the global `:focus-visible` outline. Date and time fields draw it while focus is anywhere
+  inside them (on a part or the calendar button of the browser's own control); the rich-text editor's
+  frame draws it around toolbar and text while the text has focus.
+- A build's status sentence is one live region that stays in the panel from "Waiting to be processed." to
+  "This version is ready." (or the failure), so the end is announced without a click; the toasts have a
+  polite region and an alert region that are always in the page.
+- The game editor's categories: the select chooses, **Add category** adds, and focus goes back to the
+  select.
+- `prefers-reduced-motion: reduce` turns every CSS transition and animation off (`styles/globals.css`);
+  the panel starts no motion from script.
 
 ## 14. Responsive behaviour
 

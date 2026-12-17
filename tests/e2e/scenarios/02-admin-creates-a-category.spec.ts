@@ -59,6 +59,7 @@ test('a category made in the form shows in the tree and takes a game', async ({ 
   await expect(form).toBeVisible();
   await waitForHydration(page.getByRole('main'));
   await form.getByLabel('Add a category').selectOption({ label: name });
+  await form.getByRole('button', { name: 'Add category' }).click();
   await form.getByRole('group', { name: 'Primary category' }).getByRole('radio', { name }).check();
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Game saved')).toBeVisible();

@@ -11,7 +11,6 @@ import { randomBytes } from 'node:crypto';
 
 import type { APIResponse, Browser, Locator, Page } from '@playwright/test';
 import { PERMISSION_KEYS } from '@zappyo/validation';
-import pg from 'pg';
 import { z } from 'zod';
 
 import { createTestAdmin, signInThroughApi } from './support/admin-accounts';
@@ -54,7 +53,13 @@ import {
   WRITE_PERMISSIONS_CHECKED_BY_SERVICES,
   type RoleKey,
 } from './support/panel-routes';
-import { requiredEnv } from './support/test-env';
+import {
+  deleteSeededItems,
+  seedItems,
+  withDatabase,
+  withSeededIds,
+  type SeededItems,
+} from './support/seeded-items';
 import { ADMIN_TEST_ORIGIN } from './support/test-servers';
 
 /** A sidebar item that can carry a count badge: its name, then "3 (3 waiting)" when work waits. */
@@ -215,99 +220,10 @@ async function someRoleId(page: Page): Promise<string> {
   return firstIdOf(await response.json()) ?? UNKNOWN_ID;
 }
 
-interface Seeded {
-  gameId: string;
-  buildId: string;
-  categoryId: string;
-  collectionId: string;
-  pageId: string;
-  postId: string;
-  developerId: string;
-  submissionId: string;
-}
-
-let seeded: Seeded;
+let seeded: SeededItems;
 
 /** The custom role made for this worker: its id (to delete it) and key (to give it to an admin). */
 let customRole: { id: string; key: string };
-
-/** Runs SQL on the test database. */
-async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: requiredEnv('DATABASE_URL') });
-  await client.connect();
-  try {
-    return await work(client);
-  } finally {
-    await client.end();
-  }
-}
-
-/**
- * A draft game with a READY build, a category, a draft collection, a draft CMS page, a draft blog post and
- * a developer's submission waiting for review (without files), for the routes that name one.
- */
-async function seedItems(): Promise<Seeded> {
-  const key = randomBytes(4).toString('hex');
-  return withDatabase(async (client) => {
-    const game = await client.query<{ id: string }>(
-      `insert into games (id, game_key, slug, title, integration_method, updated_at)
-       values (uuidv7(), $1, $2, 'Role matrix game', 'ZIP_UPLOAD', now()) returning id`,
-      [`rm${key}`, `role-matrix-${key}`],
-    );
-    const gameId = game.rows[0]?.id ?? '';
-    const build = await client.query<{ id: string }>(
-      `insert into game_builds (id, game_id, version_number, status, storage_prefix, entry_point, updated_at)
-       values (uuidv7(), $1, 1, 'READY', $2, 'index.html', now()) returning id`,
-      [gameId, `games/rm${key}/builds/`],
-    );
-    const category = await client.query<{ id: string }>(
-      `insert into categories (id, slug, name, updated_at)
-       values (uuidv7(), $1, $2, now()) returning id`,
-      [`role-matrix-${key}`, `Role matrix ${key}`],
-    );
-    const collection = await client.query<{ id: string }>(
-      `insert into collections (id, slug, title, updated_at)
-       values (uuidv7(), $1, $2, now()) returning id`,
-      [`role-matrix-${key}`, `Role matrix ${key}`],
-    );
-    const contentPage = await client.query<{ id: string }>(
-      `insert into content_pages (id, slug, title, updated_at)
-       values (uuidv7(), $1, $2, now()) returning id`,
-      [`role-matrix-${key}`, `Role matrix ${key}`],
-    );
-    const post = await client.query<{ id: string }>(
-      `insert into blog_posts (id, slug, title, updated_at)
-       values (uuidv7(), $1, $2, now()) returning id`,
-      [`role-matrix-${key}`, `Role matrix ${key}`],
-    );
-    const developer = await client.query<{ id: string }>(
-      `insert into developers (id, name, email, is_email_verified, email_verified_at, updated_at)
-       values (uuidv7(), $1, $2, true, now(), now()) returning id`,
-      [`Role matrix ${key}`, `role-matrix-${key}@example.test`],
-    );
-    const developerId = developer.rows[0]?.id ?? '';
-    const submission = await client.query<{ id: string }>(
-      `insert into game_submissions (id, developer_id, status, game_title, description, game_type,
-                                     has_distribution_rights, accepted_terms_at,
-                                     accepted_terms_version, email_verified_at, idempotency_key,
-                                     updated_at)
-       values (uuidv7(), $1, 'PENDING_REVIEW', $2, 'A role matrix submission.', 'HTML5', true,
-               now(), 'developer-terms@r1', now(), gen_random_uuid(), now())
-       returning id`,
-      [developerId, `Role matrix ${key}`],
-    );
-    return {
-      gameId,
-      buildId: build.rows[0]?.id ?? '',
-      developerId,
-      submissionId: submission.rows[0]?.id ?? '',
-      categoryId: category.rows[0]?.id ?? '',
-      collectionId: collection.rows[0]?.id ?? '',
-      pageId: contentPage.rows[0]?.id ?? '',
-      postId: post.rows[0]?.id ?? '',
-    };
-  });
-}
 
 const CreatedRoleSchema = z.object({ data: z.object({ id: z.string(), key: z.string() }) });
 
@@ -323,7 +239,7 @@ async function asSuperAdmin<T>(browser: Browser, work: (page: Page) => Promise<T
 }
 
 test.beforeAll(async ({ browser }) => {
-  seeded = await seedItems();
+  seeded = await seedItems('Role matrix');
   customRole = await asSuperAdmin(browser, async (page) => {
     const response = await page.request.post('/api/v1/admin/roles', {
       headers: { origin: ADMIN_TEST_ORIGIN, 'x-csrf-token': await csrfToken(page) },
@@ -339,14 +255,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async ({ browser }) => {
+  await deleteSeededItems(seeded);
   await withDatabase(async (client) => {
-    await client.query('delete from games where id = $1', [seeded.gameId]);
-    await client.query('delete from categories where id = $1', [seeded.categoryId]);
-    await client.query('delete from collections where id = $1', [seeded.collectionId]);
-    await client.query('delete from content_pages where id = $1', [seeded.pageId]);
-    await client.query('delete from blog_posts where id = $1', [seeded.postId]);
-    await client.query('delete from game_submissions where id = $1', [seeded.submissionId]);
-    await client.query('delete from developers where id = $1', [seeded.developerId]);
     // A role someone holds cannot be deleted: the test admins that held it give it back first.
     await client.query('delete from admin_user_roles where role_id = $1', [customRole.id]);
   });
@@ -360,14 +270,7 @@ test.afterAll(async ({ browser }) => {
 
 /** Puts the seeded ids in a route. */
 function withSeeded(route: string): string {
-  return route
-    .replace(':game', seeded.gameId)
-    .replace(':build', seeded.buildId)
-    .replace(':category', seeded.categoryId)
-    .replace(':collection', seeded.collectionId)
-    .replace(':page', seeded.pageId)
-    .replace(':post', seeded.postId)
-    .replace(':submission', seeded.submissionId);
+  return withSeededIds(route, seeded);
 }
 
 /** The role keys the test admin of `role` holds. */

@@ -111,7 +111,7 @@ team choices for the phase are in
 
 ### Accessibility and devices
 
-- [ ] **P8-AD-03 — Accessibility audit**
+- [ ] **P8-AD-03 — Accessibility audit** (automated part built; the screen-reader pass open)
   - **Do:** Run the automated axe scan on every screen in both themes and fix every issue. Do a manual
     keyboard-only pass of the ten most used flows (login, games list, game editor, upload, preview, publish,
     categories reorder, page editor, submission review, settings). Do a screen-reader pass of login, one
@@ -127,6 +127,32 @@ team choices for the phase are in
     themes with data loaded, and 44 of the admin test files run axe on their own screens and dialogs (the
     Phase 2 and 5 screens this way). The manual passes have not been done. **Where** was
     `tests/e2e/admin/accessibility/`.
+  - **Built (2026-12-17), not ticked:** `accessibility.spec.ts` now walks the role matrix's route table
+    (`tests/support/panel-routes.ts`): every screen of Phases 1 to 7 and the not-found page, in both themes,
+    with a game, build, category, collection, page, post and submission seeded
+    (`tests/support/seeded-items.ts`, shared with the role matrix): zero violations at WCAG 2.1 AA (axe's
+    WCAG 2.0 and 2.1 A and AA rules and its best practices). The keyboard pass is automated in
+    `keyboard.spec.ts` with `tests/support/keyboard.ts` (Tab and Shift+Tab, Enter, Space and the arrows only;
+    every stop must show a focus ring): the ten flows, the error summary moving focus to the field, the
+    build status and toasts read by their live regions, and reduced motion, in Chromium, Firefox and WebKit.
+    Fixed on the way: focus was left on the page body after a link to another screen (`FocusAfterNavigation`
+    in the shell moves it to the main content) and after a button that removes or turns off itself (Next on
+    the last page hands it to Previous, a tag added or removed to the tag search, a status action that goes
+    to the first one left, `hooks/use-focus-kept-in.ts`); the rich-text editor and the date fields showed no focus ring; the "Add a category"
+    select added a category on every change, so moving through it by keyboard added each one (WCAG 3.2.2;
+    it now chooses and **Add category** adds); the end of a build (ready or failed) was announced by no live
+    region (`BuildStatusPanel` keeps one region for every status); the games list gained the `/` shortcut to
+    its search that ui-ux.md section 13 asks for. The screen-reader checklist is in
+    [../testing.md](../testing.md) section 8. **Open:** the screen-reader pass and its sign-off by a person
+    (Blocked items).
+  - **Tests (passed, 2026-12-17):** `accessibility.spec.ts` in Desktop Chromium (105 tests) and in Desktop
+    Firefox and Desktop WebKit; `keyboard.spec.ts` (12 tests) in all three desktop engines (36 passed), and
+    three times over with the build status specs (45 passed); the admin unit suite (`vitest run`, 270 files,
+    1,993 tests); the full admin
+    suite on Desktop Chromium (354 passed; the four known local-only screenshot differences of about 3%,
+    [../testing.md](../testing.md) section 8, and the upload flow of `keyboard.spec.ts`, which then timed out
+    waiting for the file dialog under load: it now listens before the first key, and passed 4 and 3 times
+    over after); end-to-end scenarios 2 and 6 (the category select now needs **Add category**).
 
 - [ ] **P8-AD-04 — Browser and device check** (automated part built; real devices open)
   - **Do:** Run the main flows in Chromium, Firefox and WebKit at desktop, tablet and phone widths. Check on
@@ -245,7 +271,7 @@ team choices for the phase are in
 
 ### Quality
 
-- [ ] **P8-AD-07 — Performance pass** (budget built; large catalogue waits for P8-BE-06)
+- [x] **P8-AD-07 — Performance pass**
   - **Do:** Measure bundle size per route and the time to a usable screen for the games list, game editor and
     dashboard. Confirm TipTap and Recharts load only where used (uploads use our own small client, AD-0009). Test tables and pickers with a large
     seeded catalogue (thousands of games, hundreds of categories and tags). Fix slow queries with the backend.
@@ -269,6 +295,17 @@ team choices for the phase are in
     on the analytics screens. **Open:** the time to a usable screen and the lists with thousands of games
     wait for the large seed (P8-BE-06); the shared JavaScript (about 445 KiB) is recorded, not reduced.
   - **Tests (passed, 2026-12-17):** `bundle-budget.spec.ts` (2 tests) in Desktop Chromium, and in the full admin suite on Desktop Chromium (305 passed; the existing game-build-status.spec.ts:101 timed out once under load and passed when run again).
+  - **Built (2026-12-17), large catalogue:** `apps/admin/tests/large-catalogue.perf.ts` with its own config,
+    `playwright.large-catalogue.config.ts` (`pnpm --filter @zappyo/admin test:large-catalogue`): the API and
+    the production build of the panel on the scratch database of `pnpm db:seed:large` (5,000 games, 400
+    tags; the check adds subcategories up to 300 categories) and Redis database 9. It measures in the page,
+    median of three after a warm-up, the time to a usable dashboard, games list (page 1 and page 150) and
+    game editor (budget 2 s; measured 290 to 460 ms), the games list's status filter, next page, search and
+    category filter (budget 1 s; 140 to 340 ms), the tag picker's search (1 s; about 390 ms with its 300 ms
+    wait) and Add category (300 ms; 60 ms). Nothing was slow, so no query changed. Not in the pull-request
+    job (it needs the scratch database); run by hand, [../testing.md](../testing.md) section 8.
+  - **Tests (passed, 2026-12-17):** `test:large-catalogue` (3 tests) twice on `zappyo_perf`, then the
+    scratch database dropped; `bundle-budget.spec.ts` again in the full admin suite (354 passed, the same run).
 
 - [ ] **P8-AD-08 — Consistency sweep** (outage and screenshot tests built; the screen-by-screen checklist open)
   - **Do:** Check every screen in [../screens.md](../screens.md) against [../ui-ux.md](../ui-ux.md) and
@@ -368,8 +405,8 @@ team choices for the phase are in
 | Step | Waiting for | Since |
 |---|---|---|
 | P8-AD-06, P8-AD-10 (real-domain parts) | Final domain names and hosting choice from the owner | 2026-12-04 |
+| P8-AD-03 (screen reader) | A person with NVDA or VoiceOver to run the checklist in [../testing.md](../testing.md) section 8 and sign it off here | 2026-12-17 |
 | P8-AD-04 (real devices) | A person with one real phone and one real tablet to run the four flows | 2026-12-17 |
-| P8-AD-07 (large catalogue) | The large seed script (P8-BE-06) | 2026-12-17 |
 | P8-AD-09 (walkthrough) | A person outside the team to follow the guide | 2026-12-17 |
 
 ## Change log
@@ -383,3 +420,4 @@ team choices for the phase are in
 | 2026-12-17 | P8-AD-01, 02, 05 ticked; 04, 07, 08 and 09 partly built (see each step). Role matrix on every route, write and gated control with a custom role; session hardening; security review tests; tablet and phone projects with the table scroll-box fix; per-route JavaScript budgets; API-outage and screenshot tests with the error-heading fix on eight item screens; the admin guide. roles-and-permissions.md section 7 and security.md section 7 corrected; testing.md section 8 added. Three Blocked rows added. |
 | 2026-12-17 | After the first CI run of the merged work (run 50037061028): the four status-badge and confirm-dialog screenshots replaced with CI's drawing; the TipTap and Recharts check makes its own game and day of numbers (CI's database is empty); the role matrix waits out a `429` (Firefox passed the 600-a-minute session limit). [../testing.md](../testing.md) sections 4 and 8. |
 | 2026-12-17 | CI runs 50043766484 and 50048047788: the two data-table gallery screenshots replaced with CI's drawing, and the building-blocks test now checks every section softly so one run shows them all. A contact or report sent by a test clears the hourly limit again and resends on a `429`, which a parallel test caused in `security-review.spec.ts`. |
+| 2026-12-17 | P8-AD-07 ticked: the large-catalogue check (`large-catalogue.perf.ts`, its own config) with budgets for the time to a usable screen, the games list's changes and the pickers, recorded in [../testing.md](../testing.md) section 8; its Blocked row removed. P8-AD-03 built, not ticked: axe on every route of the route table in both themes with data, the ten flows by keyboard only (`keyboard.spec.ts`), and the fixes it found (focus lost after a navigation and after a button that removes itself, focus rings of the editor and the date fields, the category select that added on change, the build's end not announced, the `/` search shortcut); the screen-reader checklist in testing.md section 8; a Blocked row for the screen-reader pass. [../ui-ux.md](../ui-ux.md) section 13 and [../folder-structure.md](../folder-structure.md) updated. |

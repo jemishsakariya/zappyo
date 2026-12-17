@@ -3,7 +3,7 @@
 import { formatDate } from '@zappyo/utilities';
 import { publicPaths, type AdminPage } from '@zappyo/validation';
 import { Scale } from 'lucide-react';
-import { useId, type JSX } from 'react';
+import { useId, useRef, type JSX } from 'react';
 
 import { Button } from '@zappyo/ui';
 
@@ -13,6 +13,7 @@ import { ScheduleDialog } from '@/components/feedback/schedule-dialog';
 import { toast } from '@/components/feedback/toast-store';
 import { FormSection } from '@/components/form';
 import { usePanelConfig } from '@/components/providers/panel-config';
+import { useFocusKeptIn } from '@/hooks/use-focus-kept-in';
 import {
   contentActionLabel,
   offeredContentActions,
@@ -92,6 +93,9 @@ export function PageStatusCard({
   const { webOrigin } = usePanelConfig();
   const waitId = useId();
   const confirmLegal = page.needsLegalReview;
+  // Publish turns into Unpublish: focus moves to the actions, not to the page.
+  const group = useRef<HTMLDivElement>(null);
+  useFocusKeptIn(group, offeredContentActions(page.status).join(' '));
 
   async function run(action: ContentAction, request: PageStatusRequest): Promise<void> {
     try {
@@ -127,7 +131,7 @@ export function PageStatusCard({
 
   return (
     <FormSection title="Publishing" description={pageStatusText(page)}>
-      <div role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
+      <div ref={group} role="group" aria-label="Status actions" className="flex flex-wrap gap-2">
         <PreviewButton
           disabled={hasUnsavedChanges}
           previewUrl={async () => {

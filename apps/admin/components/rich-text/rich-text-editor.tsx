@@ -184,7 +184,8 @@ export function RichTextEditor({
     <div
       ref={frame}
       className={cn(
-        'rounded-xl border bg-surf has-[[contenteditable]:focus-visible]:border-acc',
+        // The text has no outline of its own: the frame draws the panel's focus ring around toolbar and text.
+        'rounded-xl border bg-surf has-[[contenteditable]:focus-visible]:border-acc has-[[contenteditable]:focus-visible]:outline-2 has-[[contenteditable]:focus-visible]:outline-offset-2 has-[[contenteditable]:focus-visible]:outline-acc',
         invalid ? 'border-danger' : 'border-line',
       )}
     >

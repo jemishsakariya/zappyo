@@ -109,6 +109,7 @@ export function BuildStatusPanel({
         <StatusBadge kind="build" status={build.status} />
       </div>
       <BuildSteps build={build} />
+      <StatusLine build={build} />
       {isFinalStatus(build.status) ? (
         <FinalCard
           build={build}
@@ -121,6 +122,46 @@ export function BuildStatusPanel({
         <Working build={build} gameId={gameId} canChange={canChange} />
       )}
     </section>
+  );
+}
+
+/** The sentence that says where the build is, for every status. */
+function statusSentence(build: AdminBuild): string {
+  if (build.status === 'READY') {
+    return 'This version is ready.';
+  }
+  if (build.status === 'REJECTED') {
+    return 'This build failed a security check and cannot be used.';
+  }
+  if (build.status === 'FAILED') {
+    return 'This build could not be processed.';
+  }
+  return `${workingText(build.status, build.processingStage)}${
+    build.isCancelRequested ? ' Stopping, as asked.' : ''
+  }`;
+}
+
+/** The colour of that sentence. */
+function sentenceTone(status: AdminBuild['status']): string {
+  if (status === 'READY') {
+    return 'text-success';
+  }
+  if (status === 'REJECTED' || status === 'FAILED') {
+    return 'font-semibold text-danger';
+  }
+  return 'text-ink';
+}
+
+/**
+ * Where the build is, in one live region that stays in the page from the first status to the last, so a
+ * screen reader announces each change, the end included, without a click (ui-ux.md section 13). A region
+ * swapped for another would not be announced.
+ */
+function StatusLine({ build }: { build: AdminBuild }): JSX.Element {
+  return (
+    <p role="status" className={cn('text-body-sm', sentenceTone(build.status))}>
+      {statusSentence(build)}
+    </p>
   );
 }
 
@@ -158,7 +199,7 @@ function BuildSteps({ build }: { build: AdminBuild }): JSX.Element {
   );
 }
 
-/** A build still on its way: what it is doing, the progress the worker reports, and Stop processing. */
+/** A build still on its way: the progress the worker reports, and Stop processing. */
 function Working({
   build,
   gameId,
@@ -173,10 +214,6 @@ function Working({
   const canStop = canChange && build.status !== 'UPLOADING' && !build.isCancelRequested;
   return (
     <div className="flex flex-col gap-2">
-      <p role="status" className="text-body-sm text-ink">
-        {workingText(build.status, build.processingStage)}
-        {build.isCancelRequested ? ' Stopping, as asked.' : ''}
-      </p>
       {showsProgress ? (
         <div
           role="progressbar"
@@ -250,7 +287,6 @@ function FinalCard({
   if (build.status === 'READY') {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-body-sm text-success">This version is ready.</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-body-sm">
           <dt className="text-mute">Engine</dt>
           <dd>{engineText(build)}</dd>
@@ -289,11 +325,6 @@ function FinalCard({
         rejected ? 'border-danger bg-danger text-bg' : 'border-danger bg-surf',
       )}
     >
-      <p className={cn('text-body-sm font-semibold', rejected ? 'text-bg' : 'text-danger')}>
-        {rejected
-          ? 'This build failed a security check and cannot be used.'
-          : 'This build could not be processed.'}
-      </p>
       {advice === null ? null : <p className="text-body-sm">{advice}</p>}
       {build.errorMessage === null ? null : (
         <p className="text-body-sm">

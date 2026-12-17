@@ -1,7 +1,7 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import { useEffect, useId, useState, type JSX } from 'react';
+import { useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
 
 import { Input, Select } from '@zappyo/ui';
 
@@ -19,9 +19,50 @@ type SearchBoxProps = {
   onSearch: (text: string) => void;
 };
 
+/** Whether a key press belongs to a field, a dialog or an editor, where `/` is just a character. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return (
+    target.isContentEditable ||
+    target.closest('input, textarea, select, [role="dialog"], [role="alertdialog"]') !== null
+  );
+}
+
+/**
+ * `/` focuses the table's search (kyp/adminpanel/ui-ux.md section 13), unless the admin is typing or a
+ * dialog is open. On a screen with two tables the first search takes it.
+ */
+function useSlashFocuses(input: RefObject<HTMLInputElement | null>): void {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (
+        event.key !== '/' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.defaultPrevented ||
+        isTypingTarget(event.target) ||
+        document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+      ) {
+        return;
+      }
+      event.preventDefault();
+      input.current?.focus();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [input]);
+}
+
 /** The search field: it keeps what is typed, and sends it 300 ms after the last key. */
 function SearchBox({ label, value, onSearch }: SearchBoxProps): JSX.Element {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  useSlashFocuses(input);
   const [text, setText] = useState(value);
   // The URL changed from elsewhere (Back, Clear all): show it, unless it is what was just typed.
   const [shownValue, setShownValue] = useState(value);
@@ -54,6 +95,7 @@ function SearchBox({ label, value, onSearch }: SearchBoxProps): JSX.Element {
         className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-mute"
       />
       <Input
+        ref={input}
         id={id}
         type="search"
         value={text}

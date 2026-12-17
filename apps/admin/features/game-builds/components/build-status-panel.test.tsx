@@ -250,6 +250,26 @@ describe('the build status panel', () => {
     expect(onFinished).toHaveBeenCalledOnce();
   });
 
+  it('announces the end in the same live region that said what the build was doing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getBuild
+      .mockResolvedValueOnce(
+        sampleAdminBuild({ status: 'SCANNING', processingStage: 'MALWARE_SCAN' }),
+      )
+      .mockResolvedValue(failed('INVALID_ARCHIVE'));
+    renderPanel();
+    await screen.findByRole('progressbar');
+    const live = panelStatus();
+    expect(textOf(live)).toMatch(/^Checking the files for problems/);
+
+    await act(() => vi.advanceTimersByTimeAsync(2_100));
+    await screen.findByText('Worker says: INVALID_ARCHIVE', { exact: false });
+    // The same element, still in the page: a screen reader reads the change.
+    expect(panelStatus()).toBe(live);
+    expect(live.isConnected).toBe(true);
+    expect(textOf(live)).toBe('This build could not be processed.');
+  });
+
   it('does not read a build again, or tell the screen, when it had already ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     api.getBuild.mockResolvedValue(failed('INVALID_ARCHIVE'));
