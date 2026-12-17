@@ -11,7 +11,11 @@ that takes jobs from BullMQ queues stored in Redis.
 > `cleanup-upload-sessions` and `cleanup-temp-files`; `publish-scheduled-content` and `disable-game-origin`
 > (P2-BE-21); `check-external-urls` and `check-external-url` (P2-BE-22); and `delete-game-files` (P2-BE-29).
 > Phase 2 registers 16 jobs and 7 schedules (`apps/worker/src/jobs.ts`); Phase 3 adds `revalidate-web-cache` and
-> Phase 4 `build-seo-reports` (P4-BE-05) with its daily schedule: 18 jobs and 8 schedules.
+> Phase 4 `build-seo-reports` (P4-BE-05) with its daily schedule: 18 jobs and 8 schedules. Phase 7 adds
+> `purge-soft-deleted` (P7-BE-12) and `measure-storage-usage` (P7-BE-08), each with a daily schedule. Jobs
+> read settings with one reader, `apps/worker/src/common/settings.ts` (`readSettings(database, group)`: the
+> stored values over the defaults, the defaults when they no longer fit; `isFeatureEnabled(database, flag)`),
+> read again on every run so a saved change applies to the next run (P7-BE-10).
 
 ## 0. How it is built
 
@@ -154,10 +158,10 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `cleanup-expired-sessions` | `{}` | repeatable | 3 / exponential from 1 min | **Built.** Deletes admin sessions that ended or expired, and sign-in tokens that were used or expired, more than 30 days ago, in batches of 1,000 (at most 20 batches a run). |
 | `purge-inactive-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/purge-inactive-builds`) to delete the inactive `READY` builds beyond the retention settings (`games.keptInactiveBuilds`, `games.inactiveBuildMinAgeDays`), with the admin's delete rules and audit entries, and to queue `delete-build-files` again for builds deleted in the last two days ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). |
 | `requeue-stuck-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/requeue-stuck-builds`) to queue `process-build` again for every build still `QUEUED` 5 minutes after its last change (its job could not be added while Redis was down). The stable job id keeps a build that has a job from being processed twice. |
-| `purge-soft-deleted` | `{}` | repeatable | 3 | Hard-deletes rows in the bin past the retention period, with their files. |
+| `purge-soft-deleted` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-12). Asks the API (`POST /internal/purge-binned-games`) to delete forever, with the admin's delete-forever rules, up to 50 games in the bin for more than `GAME_BIN_RETENTION_DAYS` (30); `delete-game-files` then removes their files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). A game with a build or upload still running is skipped until the next run; logs how many were deleted and skipped. Only games are purged: other soft-deleted rows are kept ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)). Timeout 15 minutes. |
 | `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
 | `check-external-urls` | `{}` | repeatable | 3 | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. |
-| `measure-storage-usage` | `{}` | repeatable | 3 | Sums bucket sizes for the dashboard. |
+| `measure-storage-usage` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-08). Lists each bucket (`quarantine`, `games`, `media`) for its size and object count, reads the biggest games and the builds the retention rule will clean from `game_builds.total_size_bytes`, and measures its own temporary folder; saves the day's row in `storage_usage_snapshots` (a second run that day replaces it) and deletes snapshots older than 366 days. Timeout 30 minutes. |
 | `build-seo-reports` | `{}` | `build-seo-reports` (repeatable, and one at a time when an admin asks) | 3 / exponential from 1 min | **Built** (P4-BE-05). Asks the API (`POST /internal/seo/reports/build`) to build the missing-metadata and broken-links reports and store them; logs the counts. The call has the internal API's 60-second limit. |
 | `cleanup-temp-files` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Removes the work folders `{WORKER_TEMP_DIR}/builds/*` untouched for 6 hours, unless their build is `QUEUED`, `SCANNING` or `PROCESSING`; folders of unknown builds, or not named by a build id, go too. Cleans the temp folder of the worker that runs it. |
 
@@ -179,12 +183,12 @@ Registered once at worker start by `common/scheduler.ts`. Times are UTC and conf
 | `cleanup-temp-files` | Every hour, at :45 |
 | `cleanup-expired-sessions` | Daily at 03:00 |
 | `purge-inactive-builds` | Daily at 03:30 |
-| `purge-soft-deleted` | Daily at 04:00 |
+| `purge-soft-deleted` | Daily at 03:45 |
 | `purge-submission-files` | Daily at 04:00 |
+| `measure-storage-usage` | Daily at 04:15 (after the build purges, so it shows what they left) |
 | `purge-old-analytics-events` | Daily at 04:30 |
 | `check-external-urls` | Daily at 05:00 |
 | `build-seo-reports` | Daily at 05:30 |
-| `measure-storage-usage` | Every 6 hours |
 | `fetch-ad-reports` (blocked) | Daily, once enabled |
 
 Rules for repeatable jobs:
@@ -236,8 +240,9 @@ The API shuts down the same way: stop accepting connections, finish in-flight re
 
 ## 8. Watching the queues
 
-- Queue sizes, failed counts and the age of the oldest waiting job are returned by the dashboard endpoint
-  (Phase 7) and logged regularly.
+- Queue counts and the jobs of each state are shown to admins by `GET /v1/admin/system/queues` and
+  `/jobs` (`games.view`, P7-BE-08): named fields only, never a payload, error text without addresses or
+  links. The dashboard's `queues` part uses the same counts.
 - Failed `process-build` jobs show on the admin dashboard as failed uploads with their reason and a retry
   button.
 - A queue dashboard tool for developers may be added in development only. It is never exposed in production

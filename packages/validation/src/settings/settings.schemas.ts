@@ -30,6 +30,8 @@ import {
   AspectRatioSchema,
   DEFAULT_RUNTIME_CONFIG,
   LOADING_TIMEOUT_SECONDS,
+  RuntimeConfigSchema,
+  type RuntimeConfig,
 } from '../games/runtime-config.schemas.js';
 import { ContactInquiryTypeSchema } from '../contact/contact.schemas.js';
 
@@ -169,6 +171,20 @@ export const PLAYER_DEFAULTS: z.infer<typeof PlayerDefaultsSchema> = {
   isFullscreenAllowed: DEFAULT_RUNTIME_CONFIG.isFullscreenAllowed,
   loadingTimeoutSeconds: DEFAULT_RUNTIME_CONFIG.loadingTimeoutSeconds,
 };
+
+/**
+ * The runtime configuration of a game that has none of its own (decision 0030 section 7): the column
+ * defaults with the site's player defaults on top, and `updatedAt: null`. A new game starts from it too.
+ */
+export function defaultRuntimeConfigOf(
+  playerDefaults: z.infer<typeof PlayerDefaultsSchema>,
+): RuntimeConfig {
+  return RuntimeConfigSchema.parse({
+    ...DEFAULT_RUNTIME_CONFIG,
+    ...playerDefaults,
+    updatedAt: null,
+  });
+}
 
 /** Game settings (kyp/backend/game-pipeline.md section 12). */
 export const GamesSettingsSchema = z.strictObject({

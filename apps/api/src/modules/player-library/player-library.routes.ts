@@ -43,7 +43,7 @@ export function registerPlayerLibraryRoutes(
   });
 
   app.put('/v1/me/favorites/:slug', {
-    config: { player: 'required' },
+    config: { player: 'required', feature: 'favorites' },
     schema: {
       summary: 'Add a favorite (adding it again changes nothing)',
       tags: ['player-library'],
@@ -56,7 +56,7 @@ export function registerPlayerLibraryRoutes(
   });
 
   app.delete('/v1/me/favorites/:slug', {
-    config: { player: 'required' },
+    config: { player: 'required', feature: 'favorites' },
     schema: {
       summary: 'Remove a favorite (removing one that is not there changes nothing)',
       tags: ['player-library'],
@@ -69,7 +69,7 @@ export function registerPlayerLibraryRoutes(
   });
 
   app.post('/v1/me/favorites/sync', {
-    config: { player: 'required' },
+    config: { player: 'required', feature: 'favorites' },
     schema: {
       summary: "Merge the browser's favorites into the account; answers every favorite slug",
       tags: ['player-library'],

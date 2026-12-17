@@ -70,6 +70,8 @@ export interface TestAppOptions {
   emailOutbox?: EmailOutbox;
   /** Replaces the capturing job producer, for example with one that fails. */
   jobs?: JobProducer;
+  /** Reads the job queues for the system views; tests pass one on their own queue prefix. */
+  queues?: AppDependencies['queues'];
   /** How the external game URL check connects: a local resolver, certificate and address rule. */
   externalFetch?: AppDependencies['externalFetch'];
 }
@@ -110,6 +112,7 @@ export async function buildTestApp({
   lockoutPolicy,
   emailOutbox,
   jobs,
+  queues,
   externalFetch,
 }: TestAppOptions = {}): Promise<TestApp> {
   const config = parseConfig({
@@ -172,6 +175,7 @@ export async function buildTestApp({
     ...(lockoutPolicy === undefined ? {} : { lockoutPolicy }),
     emailOutbox: emailOutbox ?? capturingOutbox,
     jobs: jobs ?? capturingJobs,
+    ...(queues === undefined ? {} : { queues }),
     ...(externalFetch === undefined ? {} : { externalFetch }),
   });
   return {

@@ -9,8 +9,10 @@ import {
   DELETE_BUILD_FILES,
   DISABLE_GAME_ORIGIN,
   EXPIRE_SUBMISSIONS,
+  MEASURE_STORAGE_USAGE,
   PUBLISH_SCHEDULED_CONTENT,
   PURGE_INACTIVE_BUILDS,
+  PURGE_SOFT_DELETED,
   PURGE_SUBMISSION_FILES,
   REQUEUE_STUCK_BUILDS,
   REQUEUE_STUCK_SUBMISSION_SCANS,
@@ -72,5 +74,12 @@ describe('job registry', () => {
     expect(patternOf(PURGE_SUBMISSION_FILES)).toBe('0 4 * * *');
     expect(patternOf(REQUEUE_STUCK_SUBMISSION_SCANS)).toBe('*/5 * * * *');
     expect(JOBS.map((job) => job.spec)).toContain(SCAN_SUBMISSION_FILE);
+  });
+
+  it('runs the Phase 7 administration jobs daily, after the build retention purge', () => {
+    const patternOf = (spec: unknown) =>
+      SCHEDULES.find((schedule) => schedule.spec === spec)?.pattern;
+    expect(patternOf(PURGE_SOFT_DELETED)).toBe('45 3 * * *');
+    expect(patternOf(MEASURE_STORAGE_USAGE)).toBe('15 4 * * *');
   });
 });

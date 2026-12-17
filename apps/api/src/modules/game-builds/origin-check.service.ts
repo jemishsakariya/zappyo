@@ -23,6 +23,7 @@ import {
   PreviewCheckHeadersSchema,
   RuntimeConfigSchema,
   SubmissionFileScanResultSchema,
+  type RuntimeConfig,
   type SubmissionStatus,
 } from '@zappyo/validation';
 import type { Logger } from 'pino';
@@ -60,6 +61,8 @@ export interface OriginCheckServiceDependencies {
   /** `GAME_DOMAIN`; a port, if any, is ignored (the proxy sends the host without it). */
   gameDomain: string;
   sites: { webOrigin: string; adminOrigin: string };
+  /** The configuration of a game that has none of its own: the site's player defaults (P7-BE-10). */
+  readRuntimeDefaults: () => Promise<RuntimeConfig>;
 }
 
 /** Seconds a game-origin decision is reused. Changes to the game show within this time (plus the proxy's 5). */
@@ -105,12 +108,13 @@ export function createOriginCheckService({
   logger,
   gameDomain,
   sites,
+  readRuntimeDefaults,
 }: OriginCheckServiceDependencies): OriginCheckService {
   const domainHost = gameDomain.replace(/:\d+$/, '').toLowerCase();
 
-  /** The settings that become headers; the defaults while the game has no row. */
-  function headerConfigOf(row: HeaderConfigRow | null): DocumentHeaderConfig {
-    const parsed = HeaderConfigSchema.safeParse(row ?? DEFAULT_RUNTIME_CONFIG);
+  /** The settings that become headers; the site's player defaults while the game has no row. */
+  async function headerConfigOf(row: HeaderConfigRow | null): Promise<DocumentHeaderConfig> {
+    const parsed = HeaderConfigSchema.safeParse(row ?? (await readRuntimeDefaults()));
     if (parsed.success) {
       return parsed.data;
     }
@@ -137,7 +141,7 @@ export function createOriginCheckService({
     }
     return {
       servableBuildId: game.activeBuildId,
-      headers: buildGameDocumentHeaders(headerConfigOf(game.runtimeConfig), {
+      headers: buildGameDocumentHeaders(await headerConfigOf(game.runtimeConfig), {
         frameAncestor: sites.webOrigin,
       }),
     };
@@ -163,7 +167,7 @@ export function createOriginCheckService({
       ?.previewRuntimeConfig;
     return {
       allowed: true,
-      headers: buildGameDocumentHeaders(headerConfigOf(config ?? null), {
+      headers: buildGameDocumentHeaders(await headerConfigOf(config ?? null), {
         frameAncestor: sites.adminOrigin,
       }),
       previewPrefix: `submissions/${file.submission.id}/builds/${buildId}`,
@@ -233,7 +237,7 @@ export function createOriginCheckService({
       }
       return {
         allowed: true,
-        headers: buildGameDocumentHeaders(headerConfigOf(build.game.runtimeConfig), {
+        headers: buildGameDocumentHeaders(await headerConfigOf(build.game.runtimeConfig), {
           frameAncestor: sites.adminOrigin,
         }),
         previewPrefix: `games/${gameKey}/builds/${buildId}`,

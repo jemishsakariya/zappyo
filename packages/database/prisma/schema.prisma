@@ -214,7 +214,32 @@ model AuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([entityType, entityId])
   @@index([adminUserId, createdAt(sort: Desc)])
+  // The audit viewer's action filter (P7-BE-09).
+  @@index([action, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+/// One daily measurement of the storage space (decision 0030 section 5; `measure-storage-usage`, P7-BE-08).
+/// One row per UTC day: a second run that day replaces it. The admin's storage page reads the newest row.
+/// The lists are kept as JSON in the shapes of `StorageUsageSchema` (@zappyo/validation), checked on read.
+model StorageUsageSnapshot {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  /// The UTC day the measurement belongs to.
+  date               DateTime @unique @db.Date
+  measuredAt         DateTime @map("measured_at") @db.Timestamptz(3)
+  totalBytes         BigInt   @map("total_bytes")
+  /// `[{ bucket, bytes, objectCount }]`, one per bucket.
+  buckets            Json
+  /// `[{ game: { id, title, slug }, bytes, buildCount }]`, biggest first.
+  biggestGames       Json     @map("biggest_games")
+  /// `{ builds: [...], count, bytes }`: what the build retention rule will clean.
+  inactiveBuilds     Json     @map("inactive_builds")
+  /// The measuring worker's own temporary folder.
+  temporaryBytes     BigInt   @map("temporary_bytes")
+  temporaryFileCount Int      @map("temporary_file_count")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("storage_usage_snapshots")
 }
 
 /// One row per settings group (kyp/backend/database-design.md section 11). `value` is checked by the group's

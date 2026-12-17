@@ -386,6 +386,21 @@ export const ScheduledPublishResultSchema = z.object({
   skipped: z.array(IdSchema),
 });
 
+/** How long a game stays in the bin before `purge-soft-deleted` deletes it forever (P7-BE-12, BE-0031). */
+export const GAME_BIN_RETENTION_DAYS = 30;
+
+/**
+ * `POST /internal/purge-binned-games`: the worker's `purge-soft-deleted` job asks the API to delete forever
+ * the games in the bin for longer than `GAME_BIN_RETENTION_DAYS` (decision BE-0012). Not public API.
+ */
+export const INTERNAL_PURGE_BINNED_GAMES_PATH = '/internal/purge-binned-games';
+export const PurgedBinnedGamesSchema = z.object({
+  /** Games deleted forever by this run. */
+  deleted: z.array(IdSchema),
+  /** Games past the retention kept for now: a build or upload still running, or the queue was down. */
+  skipped: z.array(IdSchema),
+});
+
 export const BULK_GAME_ACTIONS = [
   'PUBLISH',
   'UNPUBLISH',
@@ -448,6 +463,7 @@ export type PublishCheck = z.infer<typeof PublishCheckSchema>;
 export type ScheduleGameBody = z.infer<typeof ScheduleGameBodySchema>;
 export type DisableGameBody = z.infer<typeof DisableGameBodySchema>;
 export type ScheduledPublishResult = z.infer<typeof ScheduledPublishResultSchema>;
+export type PurgedBinnedGames = z.infer<typeof PurgedBinnedGamesSchema>;
 export type BulkGameAction = (typeof BULK_GAME_ACTIONS)[number];
 export type BulkGamesBody = z.infer<typeof BulkGamesBodySchema>;
 export type BulkGameResult = z.infer<typeof BulkGameResultSchema>;

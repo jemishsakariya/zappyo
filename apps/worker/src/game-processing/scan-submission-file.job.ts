@@ -30,7 +30,7 @@ import type { Readable } from 'node:stream';
 
 import { StorageError, storageKeys } from '@zappyo/storage';
 import {
-  DEFAULT_RUNTIME_CONFIG,
+  defaultRuntimeConfigOf,
   SCAN_SUBMISSION_FILE,
   SubmissionFileScanResultSchema,
   type BuildErrorCode,
@@ -47,8 +47,7 @@ import {
 
 import { defineJob, JobTimeoutError, type JobContext } from '../common/define-job.js';
 import { newId } from '../common/new-id.js';
-import { readSubmissionsSettings } from '../common/submissions-settings.js';
-import { readUploadsSettings } from '../common/uploads-settings.js';
+import { readSettings } from '../common/settings.js';
 import {
   checkSubmissionImage,
   SubmissionImageError,
@@ -306,7 +305,7 @@ async function scanArchive(
     return failedOutcome(log, 'PROCESSING_ERROR', 'The file has no ZIP upload to scan.');
   }
   const previewBuildId = await previewBuildIdFor(file, context);
-  const limits = await readUploadsSettings(database);
+  const limits = await readSettings(database, 'uploads');
   let stage: BuildProcessingStage = 'DOWNLOAD';
   let checks: ScanResult | null = null;
   let detection: DetectionDetails | null = null;
@@ -405,6 +404,7 @@ async function scanArchive(
     await enter('CONFIGURE');
     const view = await loadBuildView(work.files, paths, entryPoint);
     const runtimeConfig = previewRuntimeConfigOf(
+      defaultRuntimeConfigOf((await readSettings(database, 'games')).playerDefaults),
       suggestAspectRatio(view.entryHtml),
       memoryHintMb(detected.detectedGameType, extracted.files),
       loadsZappyoSdk(view),
@@ -489,13 +489,16 @@ async function previewBuildIdFor(file: FileRow, { database }: JobContext): Promi
   return row.previewBuildId;
 }
 
-/** The defaults, with what the build suggests. Ads and saved progress stay off for a preview. */
+/**
+ * The defaults (the site's player defaults, settings group `games`), with what the build suggests. Ads and
+ * saved progress stay off for a preview. A converted submission's game starts with this configuration.
+ */
 export function previewRuntimeConfigOf(
+  defaults: RuntimeConfig,
   aspectRatio: string | null,
   minMemoryMb: number | null,
   usesSdk: boolean,
 ): RuntimeConfig {
-  const defaults = DEFAULT_RUNTIME_CONFIG;
   return {
     aspectRatio: aspectRatio ?? defaults.aspectRatio,
     orientation: defaults.orientation,
@@ -523,7 +526,7 @@ async function scanImage(
   context: JobContext,
 ): Promise<ScanOutcome> {
   const { storage, clamav, database } = context;
-  const settings = await readSubmissionsSettings(database);
+  const settings = await readSettings(database, 'submissions');
   let body: Buffer;
   try {
     body = await readAll(

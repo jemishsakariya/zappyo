@@ -48,6 +48,7 @@ import { createSlug } from '@zappyo/utilities';
 import {
   APPLY_BUILD_HEADERS,
   DELETE_GAME_FILES,
+  GAME_BIN_RETENTION_DAYS,
   publicPaths,
   DISABLE_GAME_ORIGIN,
   GAME_SORT_FIELDS,
@@ -65,6 +66,7 @@ import {
   type PublishCheck,
   type PutRuntimeConfigBody,
   type RuntimeConfig,
+  type PurgedBinnedGames,
   type ScheduledPublishResult,
   type ScheduleGameBody,
   type UpdateGameBody,
@@ -130,6 +132,11 @@ export interface GamesService {
   remove(actor: AdminSessionContext, gameId: string, context: RequestContext): Promise<void>;
   restore(actor: AdminSessionContext, gameId: string, context: RequestContext): Promise<AdminGame>;
   deleteForever(actor: AdminSessionContext, gameId: string, context: RequestContext): Promise<void>;
+  /**
+   * Deletes forever, with the same rules, the games in the bin for longer than `GAME_BIN_RETENTION_DAYS`
+   * (P7-BE-12); run daily by the worker's `purge-soft-deleted`.
+   */
+  purgeBinned(context: RequestContext): Promise<PurgedBinnedGames>;
   duplicate(
     actor: AdminSessionContext,
     gameId: string,
@@ -195,6 +202,8 @@ export interface GamesServiceDependencies {
   cacheInvalidator: Pick<CacheInvalidator, 'invalidate' | 'combine'>;
   jobs: Pick<JobProducer, 'enqueue'>;
   logger: Logger;
+  /** The runtime configuration of a game without its own (the `games.playerDefaults` setting). */
+  readRuntimeDefaults: () => Promise<RuntimeConfig>;
 }
 
 const NOT_FOUND_MESSAGE = 'This game does not exist.';
@@ -205,6 +214,9 @@ const GAME_KEY_ATTEMPTS = 5;
 const COPY_SLUG_ATTEMPTS = 20;
 /** Scheduled games published per run; the rest wait for the next minute. */
 const SCHEDULED_BATCH = 50;
+/** Binned games deleted forever per daily run; the rest wait for the next day. */
+const PURGE_BATCH = 50;
+const DAY_MS = 86_400_000;
 /**
  * `delete-game-files` is added inside the transaction that deletes the game, so it waits this long: by
  * then the commit has happened (decision BE-0012). A job that still finds the game tries again later.
@@ -374,6 +386,7 @@ export function createGamesService({
   cacheInvalidator,
   jobs,
   logger,
+  readRuntimeDefaults,
 }: GamesServiceDependencies): GamesService {
   async function loadGame(
     client: Database,
@@ -644,6 +657,89 @@ export function createGamesService({
       );
       return { gameKey: game.gameKey, published: false };
     });
+  }
+
+  /**
+   * Deletes a game in the bin forever (P2-BE-29, decision BE-0012): `delete-game-files` is queued first, then
+   * the row goes with its builds and links. `actor` is `null` for the bin purge, which also passes
+   * `binnedBefore`: a game binned again since then is kept.
+   */
+  async function deleteGameForever(
+    actor: AdminSessionContext | null,
+    gameId: string,
+    context: RequestContext,
+    binnedBefore?: Date,
+  ): Promise<void> {
+    const gameKey = await runInTransaction(database, async (transaction) => {
+      const state = await repository.lockForDeleteForever(transaction, gameId);
+      if (state === 'missing') {
+        throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
+      }
+      if (state === 'in-use') {
+        throw new ConflictError(
+          'INVALID_STATE_TRANSITION',
+          'Only a game in the bin can be deleted forever. Move it to the bin first.',
+        );
+      }
+      const game = await loadGame(transaction, gameId, { withDeleted: true });
+      // The purge checks again under the lock: the game may have been restored and binned again.
+      if (
+        binnedBefore !== undefined &&
+        (game.deletedAt === null || game.deletedAt >= binnedBefore)
+      ) {
+        throw new ConflictError('INVALID_STATE_TRANSITION', 'This game was binned again recently.');
+      }
+      const facts = await repository.deleteForeverFacts(transaction, gameId);
+      if (facts.busyBuilds > 0 || facts.openUploads > 0) {
+        throw new ConflictError(
+          'INVALID_STATE_TRANSITION',
+          'A build of this game is still uploading or being processed. Wait for it to end, then try again.',
+        );
+      }
+      try {
+        await jobs.enqueue(
+          DELETE_GAME_FILES,
+          { gameId, gameKey: game.gameKey, buildIds: facts.buildIds },
+          {
+            requestId: context.requestId,
+            replaceFinished: true,
+            delayMs: DELETE_GAME_FILES_DELAY_MS,
+          },
+        );
+      } catch (error) {
+        logger.error({ err: error, gameId }, 'delete-game-files could not be queued');
+        throw new ServiceUnavailableError(
+          'SERVICE_UNAVAILABLE',
+          'The game could not be deleted right now. Nothing was changed. Try again in a moment.',
+        );
+      }
+      await repository.deleteForever(transaction, gameId);
+      await audit.record(
+        {
+          adminUserId: actor?.adminUserId ?? null,
+          action: 'games.deleted_forever',
+          entityType: 'game',
+          entityId: gameId,
+          summary:
+            actor === null
+              ? `Deleted game ${game.title} forever after ${GAME_BIN_RETENTION_DAYS} days in the bin`
+              : `Deleted game ${game.title} forever`,
+          details: {
+            before: {
+              title: game.title,
+              slug: game.slug,
+              gameKey: game.gameKey,
+              status: game.status,
+              builds: facts.buildIds.length,
+            },
+          },
+          context,
+        },
+        transaction,
+      );
+      return game.gameKey;
+    });
+    await refreshGameOrigin(gameKey);
   }
 
   return {
@@ -993,66 +1089,27 @@ export function createGamesService({
     },
 
     async deleteForever(actor, gameId, context) {
-      const gameKey = await runInTransaction(database, async (transaction) => {
-        const state = await repository.lockForDeleteForever(transaction, gameId);
-        if (state === 'missing') {
-          throw new NotFoundError('NOT_FOUND', NOT_FOUND_MESSAGE);
-        }
-        if (state === 'in-use') {
-          throw new ConflictError(
-            'INVALID_STATE_TRANSITION',
-            'Only a game in the bin can be deleted forever. Move it to the bin first.',
-          );
-        }
-        const game = await loadGame(transaction, gameId, { withDeleted: true });
-        const facts = await repository.deleteForeverFacts(transaction, gameId);
-        if (facts.busyBuilds > 0 || facts.openUploads > 0) {
-          throw new ConflictError(
-            'INVALID_STATE_TRANSITION',
-            'A build of this game is still uploading or being processed. Wait for it to end, then try again.',
-          );
-        }
+      await deleteGameForever(actor, gameId, context);
+    },
+
+    async purgeBinned(context) {
+      const binnedBefore = new Date(clock.now().getTime() - GAME_BIN_RETENTION_DAYS * DAY_MS);
+      const result: PurgedBinnedGames = { deleted: [], skipped: [] };
+      for (const gameId of await repository.findBinnedBefore(database, binnedBefore, PURGE_BATCH)) {
         try {
-          await jobs.enqueue(
-            DELETE_GAME_FILES,
-            { gameId, gameKey: game.gameKey, buildIds: facts.buildIds },
-            {
-              requestId: context.requestId,
-              replaceFinished: true,
-              delayMs: DELETE_GAME_FILES_DELAY_MS,
-            },
-          );
+          await deleteGameForever(null, gameId, context, binnedBefore);
+          result.deleted.push(gameId);
         } catch (error) {
-          logger.error({ err: error, gameId }, 'delete-game-files could not be queued');
-          throw new ServiceUnavailableError(
-            'SERVICE_UNAVAILABLE',
-            'The game could not be deleted right now. Nothing was changed. Try again in a moment.',
-          );
+          // Restored, binned again, still busy, or the queue was down: the next daily run tries again.
+          if (error instanceof ConflictError || error instanceof ServiceUnavailableError) {
+            logger.info({ gameId, reason: error.message }, 'binned game kept by the purge');
+            result.skipped.push(gameId);
+          } else if (!(error instanceof NotFoundError)) {
+            throw error;
+          }
         }
-        await repository.deleteForever(transaction, gameId);
-        await audit.record(
-          {
-            adminUserId: actor.adminUserId,
-            action: 'games.deleted_forever',
-            entityType: 'game',
-            entityId: gameId,
-            summary: `Deleted game ${game.title} forever`,
-            details: {
-              before: {
-                title: game.title,
-                slug: game.slug,
-                gameKey: game.gameKey,
-                status: game.status,
-                builds: facts.buildIds.length,
-              },
-            },
-            context,
-          },
-          transaction,
-        );
-        return game.gameKey;
-      });
-      await refreshGameOrigin(gameKey);
+      }
+      return result;
     },
 
     async duplicate(actor, gameId, context) {
@@ -1216,10 +1273,15 @@ export function createGamesService({
 
     async getRuntimeConfig(gameId) {
       await loadGame(database, gameId);
-      return toRuntimeConfig(await repository.findRuntimeConfig(database, gameId));
+      return toRuntimeConfig(
+        await repository.findRuntimeConfig(database, gameId),
+        await readRuntimeDefaults(),
+      );
     },
 
     async putRuntimeConfig(actor, gameId, { updatedAt, ...values }, context) {
+      // Read before the transaction: the audit entry's "before" of a game that used the defaults.
+      const defaults = await readRuntimeDefaults();
       const { gameKey, config, rewrite } = await changeGames(
         [gameId],
         'page',
@@ -1244,8 +1306,11 @@ export function createGamesService({
           ) {
             throw new ConflictError('STALE_UPDATE', STALE_MESSAGE);
           }
-          const before = toRuntimeConfig(current);
-          const after = toRuntimeConfig(await repository.findRuntimeConfig(transaction, gameId));
+          const before = toRuntimeConfig(current, defaults);
+          const after = toRuntimeConfig(
+            await repository.findRuntimeConfig(transaction, gameId),
+            defaults,
+          );
           const { updatedAt: _before, ...beforeValues } = before;
           const { updatedAt: _after, ...afterValues } = after;
           await audit.record(

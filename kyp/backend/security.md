@@ -279,7 +279,10 @@ external URL recheck writes `games.external_check_changed` with no admin when a 
 
 Each entry has: who, action, entity, a short summary, before/after details (with secrets and personal data
 removed), request id, hashed IP, user agent, time. The application has no code path that updates or deletes
-audit rows.
+audit rows, and the database refuses an update itself: `audit_logs` has the `forbid_update()` trigger (P7-BE-09;
+a delete stays possible for retention). Admins read the log with `audit-logs.view` through
+`GET /v1/admin/audit-logs` and `…/{auditLogId}`, which never return the IP hash. The bin purge writes
+`games.deleted_forever` with no admin (P7-BE-12).
 
 - **Secrets:** `removeSecrets()` replaces, at any depth, every value whose key names a secret (`password`,
   `token`, `secret`, `totp`, `recoveryCode`, `otpauth`, `cookie`, `authorization`, `credential`, `apiKey`,

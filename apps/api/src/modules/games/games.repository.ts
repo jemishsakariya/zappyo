@@ -338,6 +338,8 @@ export interface GamesRepository {
   findPublishedExternalIds(database: Database): Promise<string[]>;
   /** Scheduled games whose publish time has come, oldest first. Games in the bin are left out. */
   findDueScheduled(database: Database, now: Date, limit: number): Promise<string[]>;
+  /** Games moved to the bin before `binnedBefore`, the oldest first (the bin purge, P7-BE-12). */
+  findBinnedBefore(database: Database, binnedBefore: Date, limit: number): Promise<string[]>;
   softDelete(transaction: Transaction, gameId: string, now: Date): Promise<void>;
   restore(transaction: Transaction, gameId: string, now: Date): Promise<void>;
   /**
@@ -617,6 +619,16 @@ export function createGamesRepository(): GamesRepository {
       const rows = await database.game.findMany({
         where: { status: 'SCHEDULED', scheduledPublishAt: { lte: now }, deletedAt: null },
         orderBy: [{ scheduledPublishAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+        take: limit,
+      });
+      return rows.map((row) => row.id);
+    },
+
+    async findBinnedBefore(database, binnedBefore, limit) {
+      const rows = await database.game.findMany({
+        where: { deletedAt: { lt: binnedBefore } },
+        orderBy: [{ deletedAt: 'asc' }, { id: 'asc' }],
         select: { id: true },
         take: limit,
       });

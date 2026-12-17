@@ -8,12 +8,14 @@ import type { DatabaseClient } from '@zappyo/database';
 import { createStorage, type Storage } from '@zappyo/storage';
 import {
   ContactSettingsSchema,
+  defaultRuntimeConfigOf,
   EmailSettingsSchema,
   GamesSettingsSchema,
   PlayerSettingsSchema,
   type PlayerSettings,
   queuePrefixOf,
   RegistrationSettingsSchema,
+  type RuntimeConfig,
   SubmissionsSettingsSchema,
   UploadsSettingsSchema,
   type UploadsSettings,
@@ -54,6 +56,7 @@ import { registerResponseHeaders } from './common/http/security-headers.js';
 import { createProxyTrust } from './common/http/trusted-proxies.js';
 import { registerOpenApi } from './common/openapi/openapi.js';
 import { createJobProducer, type JobProducer } from './common/queues/job-producer.js';
+import { createQueueInspector, type QueueInspector } from './common/queues/queue-inspector.js';
 import { DEFAULT_RATE_LIMITS, type RateLimitRules } from './common/rate-limit/buckets.js';
 import { registerRateLimits } from './common/rate-limit/rate-limit-hook.js';
 import { registerIdempotency } from './common/http/idempotency.js';
@@ -68,6 +71,7 @@ import {
 import { adminUsersModule } from './modules/admin-users/index.js';
 import { advertisementsModule } from './modules/advertisements/index.js';
 import { analyticsModule } from './modules/analytics/index.js';
+import { auditLogsModule } from './modules/audit-logs/index.js';
 import { blogsModule } from './modules/blogs/index.js';
 import { categoriesModule } from './modules/categories/index.js';
 import { faqsModule } from './modules/faqs/index.js';
@@ -90,6 +94,7 @@ import { searchModule } from './modules/search/index.js';
 import { createSeo, seoModule } from './modules/seo/index.js';
 import { settingsModule } from './modules/settings/index.js';
 import { submissionsModule } from './modules/submissions/index.js';
+import { systemModule } from './modules/system/index.js';
 import { tagsModule } from './modules/tags/index.js';
 import { uploadsModule } from './modules/uploads/index.js';
 
@@ -112,6 +117,11 @@ export interface AppDependencies {
    * app closes the one it creates.
    */
   jobs?: JobProducer;
+  /**
+   * Reads the job queues for the system views (P7-BE-08). Defaults to BullMQ on `REDIS_URL` with the
+   * environment's queue prefix; the app closes the one it creates. Tests pass one with their own prefix.
+   */
+  queues?: QueueInspector;
   /** Queues emails for the worker. Defaults to `send-email` jobs; tests capture the emails instead. */
   emailOutbox?: EmailOutbox;
   /** File storage. Defaults to `@zappyo/storage` with `config.storage`; the app closes the one it creates. */
@@ -133,6 +143,7 @@ export async function buildApp({
   clock = systemClock,
   lockoutPolicy = DEFAULT_LOCKOUT_POLICY,
   jobs,
+  queues,
   emailOutbox,
   storage,
   externalFetch,
@@ -175,6 +186,17 @@ export async function buildApp({
     jobProducer = ownProducer;
   }
   const outbox = emailOutbox ?? createQueueEmailOutbox(jobProducer);
+  // Like the producer, it connects only when an admin first opens a system view.
+  let queueInspector = queues;
+  if (queueInspector === undefined) {
+    const ownInspector = createQueueInspector({
+      redisUrl: config.redis.url,
+      prefix: queuePrefixOf(config.environment),
+      logger,
+    });
+    app.addHook('onClose', () => ownInspector.close());
+    queueInspector = ownInspector;
+  }
 
   // The S3 client connects on its first request.
   let fileStorage = storage;
@@ -203,6 +225,16 @@ export async function buildApp({
   };
   const readRatingMinimum = async (): Promise<number> =>
     (await readPlayerSettings()).ratingMinimumVotes;
+  // The `games` group's player defaults: how a game without its own runtime configuration plays (P7-BE-10).
+  const readRuntimeDefaults = async (): Promise<RuntimeConfig> => {
+    const { name, group, ttlSeconds } = CACHED_READS.gamesSettings;
+    const games = await cache.getOrLoad(
+      name,
+      { ttlSeconds, group, schema: GamesSettingsSchema },
+      async () => GamesSettingsSchema.parse((await settings.getGroup('games')).values),
+    );
+    return defaultRuntimeConfigOf(games.playerDefaults);
+  };
   const audit = createAuditLog({ database, hashIp });
   // The `seo` settings' trusted link hosts, refreshed before every admin write (the hook below), so a
   // settings change applies to the next save without making the sanitiser wait for Redis.
@@ -339,6 +371,7 @@ export async function buildApp({
     readTrustedDomains: async () =>
       GamesSettingsSchema.parse((await settings.getGroup('games')).values).trustedExternalDomains,
     readRatingMinimum,
+    readRuntimeDefaults,
     webOrigin: config.sites.webOrigin,
     seo: seo.resolver,
     faqs: faqs.publicFaqs,
@@ -437,6 +470,7 @@ export async function buildApp({
         inactiveBuildMinAgeDays: games.inactiveBuildMinAgeDays,
       };
     },
+    readRuntimeDefaults,
   });
   mediaModule(app, {
     database,
@@ -497,6 +531,8 @@ export async function buildApp({
     countOpenContact: contact.countOpen,
     countOpenGameReports: gameReports.countOpen,
   });
+  auditLogsModule(app, { database });
+  systemModule(app, { database, queues: queueInspector, clock });
 
   return app;
 }

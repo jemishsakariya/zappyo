@@ -10,9 +10,11 @@ import { randomBytes } from 'node:crypto';
 import { createQueryCountingClient, type QueryCountingClient } from '@zappyo/database/testing';
 import {
   dataOf,
+  defaultRuntimeConfigOf,
   ErrorBodySchema,
   GamePlaySchema,
   listOf,
+  PLAYER_DEFAULTS,
   PublicGameSchema,
   PublicGameSummarySchema,
   SUPER_ADMIN_ROLE_KEY,
@@ -691,6 +693,7 @@ describe('the number of queries', () => {
       repository: createPublicGamesRepository(),
       cache: NO_CACHE,
       readRatingMinimum: () => Promise.resolve(10),
+      readRuntimeDefaults: () => Promise.resolve(defaultRuntimeConfigOf(PLAYER_DEFAULTS)),
       seo: UNUSED_SEO,
       faqs: UNUSED_FAQS,
     });
