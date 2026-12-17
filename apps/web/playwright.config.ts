@@ -114,8 +114,9 @@ export default defineConfig({
       command:
         'pnpm exec tsx --conditions=@zappyo/source --env-file-if-exists=../../.env src/main.ts',
       cwd: '../api',
-      // The bot check never calls Cloudflare in tests (decision 0029).
-      env: { WEB_ORIGIN, BOT_CHECK_MODE: 'test' },
+      // The bot check never calls Cloudflare in tests (decision 0029); the headless test browser counts
+      // as a visitor in analytics (ANALYTICS_TEST_TRAFFIC, never in production).
+      env: { WEB_ORIGIN, BOT_CHECK_MODE: 'test', ANALYTICS_TEST_TRAFFIC: 'allow' },
       url: 'http://localhost:4000/health/live',
       reuseExistingServer: !isCi,
       timeout: 60_000,

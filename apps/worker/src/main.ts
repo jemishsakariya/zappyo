@@ -5,9 +5,10 @@
  */
 import { createDatabaseClient } from '@zappyo/database';
 import { createStorage } from '@zappyo/storage';
-import { queuePrefixOf } from '@zappyo/validation';
+import { analyticsBufferKeyOf, queuePrefixOf } from '@zappyo/validation';
 import { Redis } from 'ioredis';
 
+import { createAnalyticsBuffer } from './analytics/analytics-buffer.js';
 import { createLogger } from './common/logger/logger.js';
 import { createWorkerRuntime } from './common/runtime.js';
 import { createInternalApi } from './common/internal-api.js';
@@ -40,6 +41,8 @@ const database = createDatabaseClient({
 const storage = createStorage(config.storage);
 const clamav = createClamavClient(config.clamav);
 const prefix = queuePrefixOf(config.environment);
+// The list the API fills with analytics events (P7-BE-04); its own connection, like the status check's.
+const analyticsRedis = new Redis(config.redis.url, { lazyConnect: true, maxRetriesPerRequest: 1 });
 const runtime = createWorkerRuntime({
   redisUrl: config.redis.url,
   prefix,
@@ -61,6 +64,10 @@ const runtime = createWorkerRuntime({
       config.website === null
         ? null
         : createWebsite({ baseUrl: config.website.url, secret: config.website.revalidateSecret }),
+    analyticsBuffer: createAnalyticsBuffer({
+      redis: analyticsRedis,
+      key: analyticsBufferKeyOf(config.environment),
+    }),
     now: () => new Date(),
   },
   jobs: JOBS,
@@ -88,6 +95,7 @@ async function shutDown(signal: NodeJS.Signals): Promise<void> {
   await statusServer.close();
   await runtime.close();
   statusRedis.disconnect();
+  analyticsRedis.disconnect();
   storage.close();
   await database.$disconnect();
   process.exit(0);

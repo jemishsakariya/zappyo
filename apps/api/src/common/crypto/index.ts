@@ -16,6 +16,7 @@ export {
   type EncryptionKey,
   type SecretBox,
 } from './secret-box.js';
+export { analyticsVisitorHashOf } from './analytics-visitor-hash.js';
 export { deriveSecret } from './derived-key.js';
 export { createIpHasher, type IpHasher } from './ip-hash.js';
 export { createVoterHasher, type VoterHasher } from './voter-hash.js';

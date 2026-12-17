@@ -18,10 +18,10 @@ export interface VoteCounts {
 export interface RatingsRepository {
   /** The voter's vote on the game, or `null`. */
   voteOf(gameId: string, voter: Voter): Promise<RatingValue | null>;
-  /** Set or change the voter's vote; both counters follow. */
-  setVote(gameId: string, voter: Voter, value: RatingValue): Promise<void>;
-  /** Remove the voter's vote, if any; its counter follows. */
-  removeVote(gameId: string, voter: Voter): Promise<void>;
+  /** Set or change the voter's vote; both counters follow. Answers the vote before (`null`: none). */
+  setVote(gameId: string, voter: Voter, value: RatingValue): Promise<RatingValue | null>;
+  /** Remove the voter's vote, if any; its counter follows. Answers the vote removed (`null`: none). */
+  removeVote(gameId: string, voter: Voter): Promise<RatingValue | null>;
   /**
    * Move a visitor's votes to a player: a vote on a game the player has not voted on changes owner; where
    * the player already voted, the player's vote stays and the visitor's is removed (and uncounted).
@@ -117,7 +117,7 @@ export function createRatingsRepository(database: DatabaseClient): RatingsReposi
     },
 
     async setVote(gameId, voter, value) {
-      await runInTransaction(database, async (transaction) => {
+      return runInTransaction(database, async (transaction) => {
         // Two passes at most: when another request inserts the same voter's row first, the insert below
         // waits for it and adds nothing, and the second pass finds (and locks) that row.
         for (let pass = 0; pass < 2; pass += 1) {
@@ -135,7 +135,7 @@ export function createRatingsRepository(database: DatabaseClient): RatingsReposi
                 added.dislikes - removed.dislikes,
               );
             }
-            return;
+            return old;
           }
           const { count } = await transaction.gameRating.createMany({
             data: [{ gameId, value, ...voterColumns(voter) }],
@@ -144,7 +144,7 @@ export function createRatingsRepository(database: DatabaseClient): RatingsReposi
           if (count === 1) {
             const added = countOf(value);
             await moveCounters(transaction, gameId, added.likes, added.dislikes);
-            return;
+            return null;
           }
         }
         throw new Error('The vote row could be neither found nor inserted.');
@@ -152,14 +152,16 @@ export function createRatingsRepository(database: DatabaseClient): RatingsReposi
     },
 
     async removeVote(gameId, voter) {
-      await runInTransaction(database, async (transaction) => {
+      return runInTransaction(database, async (transaction) => {
         const existing = await lockVote(transaction, gameId, voter);
         if (existing === null) {
-          return;
+          return null;
         }
         await transaction.gameRating.delete({ where: { id: existing.id } });
-        const removed = countOf(asRatingValue(existing.value));
+        const old = asRatingValue(existing.value);
+        const removed = countOf(old);
         await moveCounters(transaction, gameId, -removed.likes, -removed.dislikes);
+        return old;
       });
     },
 

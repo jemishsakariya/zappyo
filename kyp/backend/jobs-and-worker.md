@@ -61,7 +61,7 @@ that takes jobs from BullMQ queues stored in Redis.
 | `game-processing` | Build processing and file operations on builds | 2 | Heavy on disk and CPU. Kept low on one server. |
 | `media-processing` | Image variants | 4 | CPU-bound (sharp) |
 | `email` | Sending email | 5 | Rate limited to respect the SMTP provider |
-| `analytics` | Event buffer flush, daily summaries, trending | 1 | One at a time so summaries never overlap |
+| `analytics` | Event buffer flush, daily summaries and their final run, trending, raw-event retention | 1 | One at a time so summaries never overlap |
 | `maintenance` | Scheduled publishing, cleanup, cache refresh, retention | 2 | Mostly repeatable jobs |
 
 Concurrency is configuration. Each queue has its own BullMQ worker so a slow game build never delays an email.
@@ -140,9 +140,11 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 
 | Job | Payload | Job id | Attempts / backoff | What it does and updates |
 |---|---|---|---|---|
-| `flush-event-buffer` | `{}` | repeatable | 3 / fixed 10 s | Moves buffered events from Redis into `analytics_events` in bulk. |
-| `rollup-daily-statistics` | `{ date }` | `rollup:{date}` | 5 / exponential from 1 min | Rebuilds the daily summary rows for one date from raw events. Safe to rerun: it replaces that date's rows. Adds the day's plays to `games.plays_count` exactly once. |
-| `compute-trending` | `{}` | repeatable | 3 / exponential from 1 min | Recalculates `trending_score` and `popularity_score` for published games. |
+| `flush-event-buffer` | `{}` | repeatable | 3 / fixed 10 s | **Built** (P7-BE-04). Takes batches of 2,000 events from the Redis buffer (`LPOP` with a count; at most 25 batches a run) and inserts each in one statement into `analytics.analytics_events`, creating a missing day partition first; an event already stored is skipped (its id). A batch it cannot store goes back to the head of the list in its order and the job fails, to be retried; an invalid record is dropped and counted. Uses its own Redis connection (`JobServices.analyticsBuffer`). Timeout 5 minutes. |
+| `rollup-daily-statistics` | `{ date? }` (default today, UTC) | repeatable | 5 / exponential from 1 min | **Built** (P7-BE-05). Rebuilds the daily summary rows for one date from raw events in one transaction ([analytics.md](./analytics.md) section 6). Safe to rerun: it replaces that date's rows. Never adds plays. Timeout 15 minutes. |
+| `finalise-daily-statistics` | `{ date? }` | repeatable | 5 / exponential from 1 min | **Built** (P7-BE-05). The final run: for the date given (refused, with a warning, unless it has ended), or else for every earlier day not final yet (oldest first, at most 31), rebuilds the day and adds its successful loads to `games.plays_count` exactly once (`analytics_rollup_days.finalized_at`). Then asks the API to refresh the lists (`POST /internal/analytics/refresh-rankings`). Timeout 30 minutes. |
+| `compute-trending` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-06). Recalculates `trending_score` and `popularity_score` of the public games from the summaries with the `analytics` settings, gives `has_hot_badge` and `has_top_badge` to the top games, sets every other game back to zero (only changed rows are written), then asks the API to refresh the lists (`POST /internal/analytics/refresh-rankings`). Timeout 10 minutes. |
+| `purge-old-analytics-events` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-12). Creates the day partitions from today to 7 days ahead that are missing, then drops the partitions older than `analytics.rawEventRetentionDays`, but never one whose day is not final (logged as a warning and kept). Running it twice changes nothing more. Timeout 10 minutes. |
 | `fetch-ad-reports` | `{ providerId, date }` | `ad-report:{providerId}:{date}` | 5 / exponential from 5 min | Pulls provider-reported numbers into `ad_reporting_snapshots`. **Blocked** (P5-BE-11) until AdSense and H5 Games Ads approve the live site and give access to their reporting APIs; not built. The table and the admin report that reads it exist (P5-BE-01, P5-BE-10): until this job stores a row the report answers `WAITING_FOR_PROVIDER_APPROVAL`. Nothing fills the table by hand or with made-up numbers. |
 
 ### Queue `maintenance`
@@ -159,7 +161,6 @@ Email is always sent from the worker, never from an API request, so a slow mail 
 | `purge-inactive-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/purge-inactive-builds`) to delete the inactive `READY` builds beyond the retention settings (`games.keptInactiveBuilds`, `games.inactiveBuildMinAgeDays`), with the admin's delete rules and audit entries, and to queue `delete-build-files` again for builds deleted in the last two days ([BE-0010](./decisions/BE-0010-worker-starts-scheduled-publish-through-the-api.md)). |
 | `requeue-stuck-builds` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P2-BE-23). Asks the API (`POST /internal/requeue-stuck-builds`) to queue `process-build` again for every build still `QUEUED` 5 minutes after its last change (its job could not be added while Redis was down). The stable job id keeps a build that has a job from being processed twice. |
 | `purge-soft-deleted` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-12). Asks the API (`POST /internal/purge-binned-games`) to delete forever, with the admin's delete-forever rules, up to 50 games in the bin for more than `GAME_BIN_RETENTION_DAYS` (30); `delete-game-files` then removes their files ([BE-0012](./decisions/BE-0012-delete-forever-queues-the-file-job-first.md)). A game with a build or upload still running is skipped until the next run; logs how many were deleted and skipped. Only games are purged: other soft-deleted rows are kept ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)). Timeout 15 minutes. |
-| `purge-old-analytics-events` | `{}` | repeatable | 3 | Drops raw event partitions past retention; creates next month's partition. |
 | `check-external-urls` | `{}` | repeatable | 3 | **Built** (P2-BE-22). Asks the API (`POST /internal/external-url-checks`) to queue `check-external-url` for each published external game with an address; logs how many. |
 | `measure-storage-usage` | `{}` | repeatable | 3 / exponential from 1 min | **Built** (P7-BE-08). Lists each bucket (`quarantine`, `games`, `media`) for its size and object count, reads the biggest games and the builds the retention rule will clean from `game_builds.total_size_bytes`, and measures its own temporary folder; saves the day's row in `storage_usage_snapshots` (a second run that day replaces it) and deletes snapshots older than 366 days. Timeout 30 minutes. |
 | `build-seo-reports` | `{}` | `build-seo-reports` (repeatable, and one at a time when an admin asks) | 3 / exponential from 1 min | **Built** (P4-BE-05). Asks the API (`POST /internal/seo/reports/build`) to build the missing-metadata and broken-links reports and store them; logs the counts. The call has the internal API's 60-second limit. |
@@ -171,11 +172,11 @@ Registered once at worker start by `common/scheduler.ts`. Times are UTC and conf
 
 | Job | Schedule (default) |
 |---|---|
-| `flush-event-buffer` | Every 10 seconds |
+| `flush-event-buffer` | Every minute (the scheduler takes cron patterns, to the minute) |
 | `publish-scheduled-content` | Every minute |
-| `compute-trending` | Every 30 minutes |
-| `rollup-daily-statistics` (today so far) | Every hour |
-| `rollup-daily-statistics` (yesterday, final) | Daily at 00:20 |
+| `compute-trending` | Every 30 minutes, at :10 and :40 |
+| `rollup-daily-statistics` (today so far) | Every hour, at :05 |
+| `finalise-daily-statistics` (yesterday and any earlier day not final) | Daily at 00:20 |
 | `requeue-stuck-builds` | Every 5 minutes |
 | `requeue-stuck-submission-scans` | Every 5 minutes |
 | `expire-submissions` | Every hour, at :20 |

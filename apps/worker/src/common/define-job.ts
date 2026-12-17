@@ -15,6 +15,7 @@ import type { z } from 'zod';
 
 import type { EmailTransport } from '../email/transport.js';
 
+import type { AnalyticsBuffer } from '../analytics/analytics-buffer.js';
 import type { ClamavClient } from '../security-scanning/clamav-client.js';
 import type { InternalApi } from './internal-api.js';
 import type { Website } from './website.js';
@@ -34,6 +35,11 @@ export interface JobServices {
   internalApi: InternalApi;
   /** The website's cache refresh endpoint; `null` when `WEB_INTERNAL_URL` is not set. */
   website: Website | null;
+  /**
+   * The Redis list of analytics events the API fills (P7-BE-04). Only `flush-event-buffer` reads it; tests of
+   * other jobs leave it out.
+   */
+  analyticsBuffer?: AnalyticsBuffer;
   now: () => Date;
 }
 

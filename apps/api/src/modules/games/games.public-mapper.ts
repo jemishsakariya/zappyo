@@ -88,9 +88,25 @@ function categoryRefOf(category: CategoryColumns | null): PublicCategoryRef | nu
     : { slug: category.slug, name: category.name, colorHue: category.colorHue };
 }
 
-/** The badge a real rule gives (decision BE-0013): NEW for a game published in the last 14 days. */
-export function badgeOf(publishedAt: Date, now: Date): GameBadge | null {
-  return now.getTime() - publishedAt.getTime() <= NEW_BADGE_DAYS * DAY_MS ? 'NEW' : null;
+/** The facts a badge is decided from: the publication date and the two badges `compute-trending` stored. */
+export interface BadgeFacts {
+  publishedAt: Date;
+  hasHotBadge: boolean;
+  hasTopBadge: boolean;
+}
+
+/**
+ * The one badge a card shows (decision BE-0013, P7-BE-06), by precedence: `HOT` (among the most trending
+ * games), then `NEW` (published in the last 14 days), then `TOP` (among the most popular games).
+ */
+export function badgeOf(game: BadgeFacts, now: Date): GameBadge | null {
+  if (game.hasHotBadge) {
+    return 'HOT';
+  }
+  if (now.getTime() - game.publishedAt.getTime() <= NEW_BADGE_DAYS * DAY_MS) {
+    return 'NEW';
+  }
+  return game.hasTopBadge ? 'TOP' : null;
 }
 
 /** The devices a game runs on: a desktop-only game on a desktop alone (as `commonGamePlay` decides). */
@@ -120,7 +136,7 @@ export function toPublicGameSummary(
     iconUrl: imageUrlOf(row.media, 'ICON', publicUrls),
     thumbnailUrl: imageUrlOf(row.media, 'THUMBNAIL', publicUrls),
     primaryCategory: categoryRefOf(row.primaryCategory),
-    badge: badgeOf(row.publishedAt, now),
+    badge: badgeOf({ ...row, publishedAt: row.publishedAt }, now),
     playsCount: Number(row.playsCount),
     rating: ratingSummaryOf(Number(row.likesCount), Number(row.dislikesCount), ratingMinimumVotes),
     supportedDevices: devicesOf(row.supportedDevices, row.runtimeConfig?.isDesktopOnly ?? false),
@@ -221,7 +237,7 @@ export function toPublicGame(
     releasedAt: row.releasedAt === null ? null : row.releasedAt.toISOString().slice(0, 10),
     publishedAt: row.publishedAt.toISOString(),
     contentUpdatedAt: row.contentUpdatedAt === null ? null : row.contentUpdatedAt.toISOString(),
-    badge: badgeOf(row.publishedAt, now),
+    badge: badgeOf({ ...row, publishedAt: row.publishedAt }, now),
     playsCount: Number(row.playsCount),
     rating: ratingSummaryOf(Number(row.likesCount), Number(row.dislikesCount), ratingMinimumVotes),
     play,

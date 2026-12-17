@@ -69,6 +69,8 @@ function row(change: Partial<PublicGameRow> = {}): PublicGameRow {
     playsCount: 1234n,
     likesCount: 30n,
     dislikesCount: 10n,
+    hasHotBadge: false,
+    hasTopBadge: false,
     primaryCategory: RACING,
     categories: [
       { category: { ...RACING, slug: 'arcade', name: 'Arcade', colorHue: null } },
@@ -115,6 +117,8 @@ function summaryRow(change: Partial<PublicGameSummaryRow> = {}): PublicGameSumma
     likesCount: 0n,
     dislikesCount: 0n,
     publishedAt: PUBLISHED_AT,
+    hasHotBadge: false,
+    hasTopBadge: false,
     primaryCategory: RACING,
     runtimeConfig: null,
     media: [{ role: 'THUMBNAIL', mediaAsset: { variants: variants('thumbnail') } }],
@@ -162,6 +166,8 @@ const INTERNAL_FIELDS = [
   'favoritesCount',
   'trendingScore',
   'popularityScore',
+  'hasHotBadge',
+  'hasTopBadge',
   'sortOrder',
   'searchKeywords',
   'searchVector',
@@ -434,21 +440,34 @@ describe('the public game summary mapper', () => {
 
 describe('the badge rule', () => {
   const day = 86_400_000;
+  const game = { publishedAt: PUBLISHED_AT, hasHotBadge: false, hasTopBadge: false };
+  const afterNew = new Date(PUBLISHED_AT.getTime() + NEW_BADGE_DAYS * day + 1);
 
   it(`gives NEW for ${NEW_BADGE_DAYS} days after publication, then nothing`, () => {
-    expect(badgeOf(PUBLISHED_AT, PUBLISHED_AT)).toBe('NEW');
-    expect(badgeOf(PUBLISHED_AT, new Date(PUBLISHED_AT.getTime() + NEW_BADGE_DAYS * day))).toBe(
-      'NEW',
-    );
-    expect(
-      badgeOf(PUBLISHED_AT, new Date(PUBLISHED_AT.getTime() + NEW_BADGE_DAYS * day + 1)),
-    ).toBeNull();
+    expect(badgeOf(game, PUBLISHED_AT)).toBe('NEW');
+    expect(badgeOf(game, new Date(PUBLISHED_AT.getTime() + NEW_BADGE_DAYS * day))).toBe('NEW');
+    expect(badgeOf(game, afterNew)).toBeNull();
+  });
+
+  it('puts HOT before NEW, and NEW before TOP: one badge per card', () => {
+    const both = { ...game, hasHotBadge: true, hasTopBadge: true };
+    expect(badgeOf(both, PUBLISHED_AT)).toBe('HOT');
+    expect(badgeOf(both, afterNew)).toBe('HOT');
+    expect(badgeOf({ ...game, hasTopBadge: true }, PUBLISHED_AT)).toBe('NEW');
+    expect(badgeOf({ ...game, hasTopBadge: true }, afterNew)).toBe('TOP');
+    expect(badgeOf({ ...game, hasHotBadge: true }, afterNew)).toBe('HOT');
   });
 
   it('puts the badge on the page and the tile alike', () => {
     const soon = new Date(PUBLISHED_AT.getTime() + day);
     expect(toPublicGame(row(), publicUrls, soon, 10, DEFAULTS)?.badge).toBe('NEW');
     expect(toPublicGameSummary(summaryRow(), publicUrls, soon, 10)?.badge).toBe('NEW');
+    expect(toPublicGame(row({ hasTopBadge: true }), publicUrls, NOW, 10, DEFAULTS)?.badge).toBe(
+      'TOP',
+    );
+    expect(
+      toPublicGameSummary(summaryRow({ hasHotBadge: true }), publicUrls, soon, 10)?.badge,
+    ).toBe('HOT');
   });
 });
 

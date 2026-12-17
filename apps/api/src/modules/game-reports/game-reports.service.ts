@@ -32,6 +32,7 @@ import type { EmailNotifier } from '../../common/email/index.js';
 import { ConflictError, NotFoundError } from '../../common/errors/index.js';
 import { paginate, type Page } from '../../common/http/paginate.js';
 import type { RequestContext } from '../../common/http/request-context.js';
+import type { ApiEventRecorder } from '../analytics/index.js';
 import { isClosedInboxStatus, planInboxUpdate, userAgentOf } from '../../common/inbox/index.js';
 import type { Clock } from '../../common/time/clock.js';
 import { toAdminGameReport, toAdminGameReportListItem } from './game-reports.mapper.js';
@@ -57,6 +58,8 @@ export interface GameReportsServiceDependencies {
   clock: Clock;
   /** The admin panel's origin, for the link in the staff email. */
   adminOrigin: string;
+  /** Records `game_report_submitted` for analytics (P7-BE-02); never fails the request. */
+  recordEvent: ApiEventRecorder;
 }
 
 const GAME_NOT_FOUND_MESSAGE = 'Game not found.';
@@ -77,6 +80,7 @@ export function createGameReportsService({
   hashIp,
   clock,
   adminOrigin,
+  recordEvent,
 }: GameReportsServiceDependencies): GameReportsService {
   async function load(client: Database, reportId: string): Promise<GameReportRow> {
     const row = await repository.findById(client, reportId);
@@ -118,6 +122,10 @@ export function createGameReportsService({
           ipHash: hashIp(context.ip),
           userAgent: userAgentOf(context.userAgent),
         }),
+      );
+      await recordEvent(
+        { name: 'game_report_submitted', properties: { gameId: game.id, reason: body.reason } },
+        context,
       );
       if (body.reason === 'COPYRIGHT') {
         await notifier.notifyStaff(

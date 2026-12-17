@@ -13,6 +13,7 @@ import {
   INTERNAL_PURGE_BINNED_GAMES_PATH,
   INTERNAL_PURGE_INACTIVE_BUILDS_PATH,
   INTERNAL_QUEUE_EXTERNAL_CHECKS_PATH,
+  INTERNAL_REFRESH_GAME_RANKINGS_PATH,
   INTERNAL_REQUEUE_STUCK_BUILDS_PATH,
   INTERNAL_REQUEUE_STUCK_SUBMISSION_SCANS_PATH,
   internalExternalCheckPath,
@@ -20,6 +21,7 @@ import {
   PurgedBinnedGamesSchema,
   PurgedBuildsSchema,
   QueuedExternalChecksSchema,
+  RefreshedGameRankingsSchema,
   RequeuedBuildsSchema,
   RequeuedSubmissionScansSchema,
   ScheduledContentPublishResultSchema,
@@ -30,6 +32,7 @@ import {
   type PurgedBinnedGames,
   type PurgedBuilds,
   type QueuedExternalChecks,
+  type RefreshedGameRankings,
   type RequeuedBuilds,
   type RequeuedSubmissionScans,
   type ScheduledContentPublishResult,
@@ -68,6 +71,11 @@ export interface InternalApi {
   ): Promise<SubmissionScanFinished>;
   /** Asks the API to queue lost submission scans again and finish the ones already done (P6-BE-06). */
   requeueStuckSubmissionScans(signal: AbortSignal): Promise<RequeuedSubmissionScans>;
+  /**
+   * After new scores, badges or play counts: asks the API to clear its cached game lists and homepage and to
+   * refresh the website (P7-BE-06).
+   */
+  refreshGameRankings(signal: AbortSignal): Promise<RefreshedGameRankings>;
 }
 
 export interface InternalApiOptions {
@@ -141,5 +149,7 @@ export function createInternalApi({
       post(internalSubmissionScanFinishedPath(submissionId), SubmissionScanFinishedSchema, signal),
     requeueStuckSubmissionScans: (signal) =>
       post(INTERNAL_REQUEUE_STUCK_SUBMISSION_SCANS_PATH, RequeuedSubmissionScansSchema, signal),
+    refreshGameRankings: (signal) =>
+      post(INTERNAL_REFRESH_GAME_RANKINGS_PATH, RefreshedGameRankingsSchema, signal),
   };
 }

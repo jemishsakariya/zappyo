@@ -152,6 +152,20 @@ describe('internal API client', () => {
     });
   });
 
+  it('asks the API to refresh the game rankings after new scores', async () => {
+    const refresh = await fakeApi(200, { data: { tags: ['games', 'home'] } });
+    expect(
+      await createInternalApi({ baseUrl: refresh.baseUrl, secret: SECRET }).refreshGameRankings(
+        new AbortController().signal,
+      ),
+    ).toEqual({ tags: ['games', 'home'] });
+    expect(refresh.seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/internal/analytics/refresh-rankings',
+      headers: { 'x-internal-secret': SECRET },
+    });
+  });
+
   it('fails on a refusal or an answer of the wrong shape, so the job is retried', async () => {
     const refused = await fakeApi(403, { error: { code: 'FORBIDDEN' } });
     await expect(

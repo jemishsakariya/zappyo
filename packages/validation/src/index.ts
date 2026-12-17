@@ -35,6 +35,7 @@ export * from './analytics/analytics-dimensions.js';
 export * from './analytics/events.schemas.js';
 export * from './analytics/reports.schemas.js';
 export * from './analytics/dashboard.schemas.js';
+export * from './analytics/pipeline.schemas.js';
 export * from './audit/audit.schemas.js';
 export * from './system/system.schemas.js';
 export * from './rich-text/rich-text-rules.js';

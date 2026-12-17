@@ -46,9 +46,10 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 
 ### Analytics pipeline
 
-- [ ] **P7-BE-01 — Analytics tables and partitions**
-  - **Do:** Migration for `analytics_events` partitioned by month, `game_daily_statistics`,
-    `site_daily_statistics`, `search_query_daily_statistics`. A helper that creates the next partitions.
+- [x] **P7-BE-01 — Analytics tables and partitions**
+  - **Do:** Migration for `analytics_events` partitioned by day (decision 0030 section 5; this line said "by
+    month" before P7-PL-01), `game_daily_statistics`, `site_daily_statistics`,
+    `search_query_daily_statistics`. A helper that creates the next partitions.
   - **Where:** `packages/database/prisma/` (hand-written partition SQL).
   - **Depends on:** P6-BE-01.
   - **Done when:** inserting an event for next month works because its partition already exists.
@@ -62,8 +63,24 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
   - **Decided (P7-PL-01, 2026-12-17):** `analytics_events` is partitioned by day, made by raw SQL in a
     migration and kept out of the Prisma models; write the mechanism (partitions made ahead, how
     `prisma migrate` stays clean) in a BE decision record ([decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 5).
+  - **Built (2026-12-17):** migration `20261217130000_add_analytics`: `analytics.analytics_events` in its own
+    PostgreSQL schema (which Prisma does not read, so no drift), `PARTITION BY RANGE (occurred_at)` one
+    partition per UTC day, primary key `(occurred_at, id)`, checks, no foreign keys; the SQL functions
+    `create_event_partitions` (idempotent), `event_partition_days`, `drop_event_partition` and
+    `event_partition_name`; partitions from yesterday to a week ahead at migration time. Prisma models
+    `GameDailyStatistic`, `SiteDailyStatistic`, `CategoryDailyStatistic`, `SearchQueryDailyStatistic` and
+    `AnalyticsRollupDay`, enums `analytics_device` and `traffic_source`, `games.has_hot_badge` and
+    `has_top_badge`. Partitions are made 7 days ahead by `purge-old-analytics-events` and on demand by the
+    flush (`apps/worker/src/analytics/event-partitions.ts`). Decision record [BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md). The migration's header
+    comments say "BE-0031" (a numbering slip; the migration was already applied, so it is not edited).
+  - **Tests (passed, 2026-12-17):** `packages/database/src/analytics-schema.integration.test.ts` (11:
+    partitions created once, an event lands in its day's partition, no catch-all partition, partitions
+    around the migration day, a day dropped whole, closed lists and the hash format refused, the uniqueness
+    keys of every summary table, country check, cascade from the game, and the drift test: the migrated
+    database matches `schema.prisma` exactly); `enums.test.ts`; worker `analytics.integration.test.ts`
+    ("the day partitions": the missing days ahead and nothing on a second call).
 
-- [ ] **P7-BE-02 — Event contracts and ingestion endpoint**
+- [x] **P7-BE-02 — Event contracts and ingestion endpoint**
   - **Do:** Zod schemas for every event in [../analytics.md](../analytics.md) section 2. `POST
     /v1/analytics/events`: validate up to 20 events (a bad event is dropped alone), push to the Redis buffer,
     answer `202`. Rate limited. No Postgres access in the request. Drop and count when Redis is down.
@@ -100,8 +117,25 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     Unit tests in `events.schemas.test.ts` and `phase-7-json-schema.test.ts` pass. Still to build: the
     route, the Redis buffer and its integration tests. For the backend: `entry` carries the tab's referrer
     host and campaign values, from which every event of the batch gets its traffic source.
+  - **Built (2026-12-17):** `apps/api/src/modules/analytics/events.routes.ts` (`POST /v1/analytics/events`,
+    64 KB body limit, `analytics-ingest` per address, `202` empty `no-store`), `events.service.ts` (`ingest`:
+    per-tab limit on the same bucket, `parseBrowserEvents`, `isAcceptedEventTime`, event ids, the
+    collection switch read every 15 seconds; `recordApiEvent`, which never throws), `event-buffer.ts` (one
+    `MULTI` of `RPUSH` + `LTRIM` to 200,000; when Redis fails the events are dropped and counted, logged at
+    most once a minute). `packages/validation/src/analytics/pipeline.schemas.ts`
+    (`BufferedAnalyticsEventSchema`, `analyticsBufferKeyOf`). The rating routes record `rating_set` (with
+    the vote before, only when it changed) and the report route `game_report_submitted`, after the save
+    (`recordEvent`, passed by `app.ts`). The files are `events.*`, not `ingest.*`.
+  - **Tests (passed, 2026-12-17):** unit `events.service.test.ts` (13: what only the API decides, bad and
+    API-only events dropped alone, too old and future events dropped, per-day salt, no visitor without a tab
+    id or under DNT/GPC, per-tab limit, no plausible headers, headless rule and test traffic, private search
+    text, the collection switch, salt failure, `recordApiEvent`) and `pipeline.schemas.test.ts`; integration
+    `events.routes.integration.test.ts` (10: `202` with no body and **no database query** (query-counting
+    client) and only the Redis list filled; a bad event dropped alone; `400` for a bad envelope and over 20
+    events; DNT; crawler and headless flagged; rate limit `429`; Redis down still `202` with the dropped
+    counter logged; silent while collection is off; `rating_set` and `game_report_submitted` recorded).
 
-- [ ] **P7-BE-03 — Enrichment, visitor hash and bot filter**
+- [x] **P7-BE-03 — Enrichment, visitor hash and bot filter**
   - **Do:** Device class from the user agent; country from the CDN header when present; traffic source from
     referrer host and campaign parameters; daily-salted visitor hash; bot and abuse rules from
     [../analytics.md](../analytics.md) section 5 with thresholds in the `analytics` settings group. Honour
@@ -127,8 +161,28 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     hash(tab id + daily salt) on the server. Counting needs no consent; `analytics.isCollecting` turns it
     off. `ANALYTICS_TEST_TRAFFIC=allow` (API config, refused when `NODE_ENV=production`) lifts only the
     headless/automation rule. The `analytics` group fields and defaults are in [decision 0030](../../decisions/0030-phase-7-analytics-and-administration-rules.md) section 4.
+  - **Built (2026-12-17):** `apps/api/src/modules/analytics/event-enrichment.ts` (`deviceOf`, `countryOf`
+    from `cf-ipcountry` or `cloudfront-viewer-country` through `countryHeaderOf` in
+    `common/http/request-context.ts`, `trafficSourceOf` from `entry`, `isStorableSearchQuery`),
+    `bot-rules.ts` (no plausible user agent: dropped; known bots and, unless test traffic is allowed,
+    headless browsers in the user agent or `sec-ch-ua`: flagged), `visitor-hash.ts` with
+    `common/crypto/analytics-visitor-hash.ts` (HMAC-SHA-256 of the tab id with a random daily salt kept 2 days
+    in Redis, `SET NX`). DNT and GPC: no visitor hash. `ANALYTICS_TEST_TRAFFIC=allow` in
+    `apps/api/src/config/config.ts` (`config.analytics.countsAutomatedBrowsers`, refused in production), set
+    in the three Playwright configurations and listed empty in `.env.example`; CI starts its API from
+    `.env.example`, so CI counts automated browsers as bots unless a Playwright config starts the API. No
+    raw IP address is stored: the rate limiter hashes its subjects and events hold no address. The thresholds
+    are named constants (analytics.md section 5). The files are `event-enrichment.ts` and `bot-rules.ts`,
+    not `enrich.*` and `bot-filter.*`. The consent rule per region stays in Blocked items: the legal review
+    may still change what runs before consent.
+  - **Tests (passed, 2026-12-17):** unit `event-enrichment.test.ts` (device, country, traffic source and
+    query tables), `bot-rules.test.ts` (each rule, the test-traffic switch), `visitor-hash.test.ts` (the hash
+    changes with the salt, stays the same for one tab all day, tells tabs apart; the UTC day), `events.service.test.ts`;
+    `apps/api/src/config/config.test.ts` (`ANALYTICS_TEST_TRAFFIC` refused in production); integration
+    `events.routes.integration.test.ts` (a crawler and a headless browser flagged; DNT gets no visitor
+    hash).
 
-- [ ] **P7-BE-04 — Buffer flush job**
+- [x] **P7-BE-04 — Buffer flush job**
   - **Do:** `flush-event-buffer` repeatable job: take a bounded batch from the Redis list, bulk insert, put
     the batch back on failure.
   - **Where:** `apps/worker/src/analytics/flush-event-buffer.job.ts`.
@@ -141,8 +195,20 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     BullMQ's `every` (or a seconds field) added there. The job spec goes in a new
     `packages/validation/src/jobs/analytics.jobs.ts` on the `analytics` queue, and the job in `JOBS` and
     `SCHEDULES` (`apps/worker/src/jobs.ts`), as every job is added today.
+  - **Built (2026-12-17):** `apps/worker/src/analytics/flush-event-buffer.job.ts` (every minute: the
+    scheduler stays cron-only, so "within seconds" is "within a minute", BE-0032), `analytics-buffer.ts`
+    (`LPOP` with a count; `putBack` to the head in order), batches of 2,000, at most 25 a run, one
+    `INSERT … FROM jsonb_to_recordset … ON CONFLICT DO NOTHING` each; on failure the batch goes back and the
+    job fails; invalid records dropped and counted. Job specs in
+    `packages/validation/src/jobs/analytics.jobs.ts`; the worker gets its own Redis connection for the
+    buffer (`JobServices.analyticsBuffer`, `main.ts`).
+  - **Tests (passed, 2026-12-17):** worker `analytics.integration.test.ts` ("flush-event-buffer": valid
+    events stored with their partitions and invalid records dropped alone; an event stored once when its
+    batch comes back; a batch that cannot be stored (a database that cannot be reached) goes back to the
+    head in order and the job fails; a backlog of 4,500 events (three batches) drained by two runs at once
+    with no event stored twice); `jobs.test.ts` (schedules and queue).
 
-- [ ] **P7-BE-05 — Daily rollup job**
+- [x] **P7-BE-05 — Daily rollup job**
   - **Do:** `rollup-daily-statistics` for one date: delete and rebuild that date's rows in the three summary
     tables in one transaction, leaving out suspected bots; group low-volume countries as `OTHER`. The final
     run for a date adds successful loads to `games.plays_count` exactly once (marker per date). Schedule
@@ -159,8 +225,22 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     A repeatable job has a fixed payload, so "today" and "yesterday" must be worked out when the job runs
     (one job name with a `day` field, or two schedules), not passed as a fixed `{ date }`. After the final
     run changes `plays_count`, refresh the lists as P7-BE-06 does.
+  - **Built (2026-12-17):** `apps/worker/src/analytics/daily-rollup.ts` (`rollUpDay`: one transaction,
+    marker row locked, the day's events into a temporary table without bots and with countries under 20
+    events as `OTHER`, then the game, site, category and search rows rebuilt; successful loads capped at 10
+    per visitor and game a day) and `rollup-daily-statistics.job.ts`: two jobs, `rollup-daily-statistics`
+    (hourly at :05, today unless a `date` is given; never adds plays) and `finalise-daily-statistics` (00:20
+    UTC; every ended day not final, oldest first, at most 31; adds the plays once with
+    `analytics_rollup_days.finalized_at`; then the rankings refresh). New player accounts are not counted
+    (no event records them).
+  - **Tests (passed, 2026-12-17):** worker `analytics.integration.test.ts` ("the daily rollup and its final
+    run": known events give the expected game, site, category and search rows; bots left out; small
+    countries as `OTHER`; one visitor's 12 loads count 10; unique visitors per game and day; load time sum
+    and count; reruns give the same rows and add no plays; the final run adds 12 plays once however often it
+    or a rebuild runs after; a day not ended is never finalised; the catch-up finalises the earlier day
+    only). Average load time from sum and count: `reports.routes.integration.test.ts`.
 
-- [ ] **P7-BE-06 — Popularity and trending scores**
+- [x] **P7-BE-06 — Popularity and trending scores**
   - **Do:** `compute-trending` job with the formulas in [../analytics.md](../analytics.md) section 8 and
     every number read from settings. Switch `sort=popular` and `sort=trending` (and the homepage sections
     that use those orders) from the Phase 3 temporary rule to the stored scores. Refresh the `games` and
@@ -189,10 +269,28 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     minimum, weights as named constants. `HOT` = top `hotBadgeTopCount` (12) by trending, `TOP` = top
     `topBadgeTopCount` (12) by popularity; one badge per card in the order `HOT`, `NEW`, `TOP`. The job
     refreshes the API's cached reads and the website through an API `/internal/*` route.
+  - **Built (2026-12-17):** `apps/worker/src/analytics/scores.ts` (weights 3, 2, 1 as constants; half-life
+    decay; minimum visitors for trending; never below zero; top-N for the badges) and
+    `compute-trending.job.ts` (at :10 and :40; reads the `analytics` group with `readSettings`; writes only
+    changed rows; games not public set back to zero; then `refreshGameRankings`).
+    `POST /internal/analytics/refresh-rankings` (`rankings.internal-routes.ts`) clears `games` and `home`
+    through the cache invalidator. `games.public-repository.ts`: `popular` by `popularity_score`, `trending`
+    by `trending_score`, then the manual order; `rated` and related games break ties with
+    `popularity_score`; the homepage sections use these orders. `badgeOf` gives `HOT`, then `NEW`, then
+    `TOP` from `has_hot_badge` / `has_top_badge`.
+  - **Tests (passed, 2026-12-17):** unit worker `scores.test.ts` (day points and weights, half-life decay,
+    the window, the minimum visitors, never below zero, popularity window, top-N ties, badges) and
+    `games.public-mapper.test.ts` (badge precedence); integration worker `analytics.integration.test.ts`
+    ("compute-trending": scores and `HOT`/`TOP` stored, a game below the minimum gets no trending score, a
+    draft is cleared, the refresh is called, a second run changes nothing), API
+    `games.public.integration.test.ts` (`sort=trending` and `sort=popular` follow the stored scores, the
+    manual order breaking ties, with the badges) and `reports.routes.integration.test.ts` (the internal
+    route needs the secret; it clears the cached lists and refreshes the website). One visitor reloading:
+    the rollup test (unique visitors).
 
 ### Reports and dashboard
 
-- [ ] **P7-BE-07 — Report endpoints**
+- [x] **P7-BE-07 — Report endpoints**
   - **Do:** Overview, per-game list, single game over time, categories, search queries, devices, traffic
     sources. All read summary tables only, take a date range (maximum 366 days) and the filters in
     [../analytics.md](../analytics.md) section 7.
@@ -216,6 +314,17 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     panel's `rangeProblem` use too. Unit tests in `reports.schemas.test.ts`, `common/date-range.test.ts` and
     the ads tests pass. For the backend: the metrics need SDK-ready loads, failures per reason, game page
     views and category views in the summaries (analytics.md section 6).
+  - **Built (2026-12-17):** `apps/api/src/modules/analytics/reports.repository.ts` (SQL over the summary
+    tables only), `reports.service.ts` (one row per day, zeros included; site page views and visitors
+    unless a game, category or game type filter is set; searches `null` when game-scoped) and
+    `reports.admin-routes.ts` (the seven `GET /v1/admin/analytics/*` routes, `analytics.view`).
+  - **Tests (passed, 2026-12-17):** unit `reports.service.test.ts`; integration
+    `reports.routes.integration.test.ts` (12, with the raw-event schema renamed out of reach so a report
+    that read it would fail: `401`/`403` without `analytics.view`; a range over 366 days `400`; overview
+    sums with zero days; game-scoped page views; the filters device, country, traffic
+    source, game type and category (the `gameId` filter is not tested on its own; the game report is); games paged and sorted; one game and `404`; categories; search terms and zero-result
+    terms; every device and traffic source; failure rate and average load time). "A year of seeded
+    summaries answers quickly" was not measured: that is the Phase 8 load check.
 
 - [ ] **P7-BE-08 — Full dashboard and storage usage**
   - **Do:** Extend `GET /v1/admin/dashboard` with pending submissions, launches, active visitors, popular
@@ -460,6 +569,13 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
     the secret) and worker `purge-soft-deleted.test.ts` (the job calls the API, logs, and fails to be retried
     when the API is down). The file deletion itself is `delete-game-files`, tested since P2-BE-29; no worker
     test runs the API and Garage together for this job.
+  - **Built (2026-12-17): `purge-old-analytics-events`; the step is still not done** (contact messages and
+    game reports kept 2 years have no purge yet). `apps/worker/src/analytics/purge-old-analytics-events.job.ts`
+    (daily 04:30 UTC, `analytics` queue, not `maintenance/`): creates the partitions from today to 7 days
+    ahead, drops the days older than `analytics.rawEventRetentionDays` only when final, warns about an old
+    day not final and keeps it. Tests (passed, 2026-12-17): worker `analytics.integration.test.ts`
+    ("purge-old-analytics-events": the 8 days ahead created, the old final day dropped with its events, the
+    old day not final kept with a warning, a second run creates and drops nothing).
 
 ## Testing summary
 
@@ -502,3 +618,4 @@ play counts exist. Nothing of the analytics pipeline itself exists. Open questio
 | 2026-12-17 | P7-PL-01: reviewed at phase start; owner answers and team choices recorded in decision 0030 and written into the steps as "Decided (P7-PL-01)" lines. Status In progress. |
 | 2026-12-17 | Phase 7 contracts written in `@zappyo/validation` (events and batch, reports, dashboard parts, audit, system, the `analytics` and `features` groups, `games.playerDefaults`, the public settings fields, `FEATURE_DISABLED`, badge order) with [BE-0030](../decisions/BE-0030-phase-7-contract-details.md); "Built (2026-12-17): contracts" notes on P7-BE-02 and P7-BE-07 to P7-BE-11, none ticked. |
 | 2026-12-17 | Administration built: P7-BE-09 (audit-log reads, append-only trigger), P7-BE-10 (player defaults read everywhere, one worker settings reader, the `games` save refreshes `games`) and P7-BE-11 (feature flags on the rating, favorite and report routes) ticked; P7-BE-08 system routes and `measure-storage-usage`, and P7-BE-12 `purge-soft-deleted`, built with notes, not ticked. [BE-0031](../decisions/BE-0031-administration-jobs-and-feature-flags.md). |
+| 2026-12-17 | Analytics pipeline built: P7-BE-01 (raw events partitioned by day in the `analytics` schema; "by month" corrected), P7-BE-02, P7-BE-03 (`ANALYTICS_TEST_TRAFFIC`), P7-BE-04, P7-BE-05 (hourly rollup and the nightly final run), P7-BE-06 (stored scores, `HOT`/`TOP`, the internal refresh route) and P7-BE-07 ticked; P7-BE-12 `purge-old-analytics-events` built, the step still open. [BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md). |

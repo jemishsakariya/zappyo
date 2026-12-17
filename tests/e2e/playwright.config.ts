@@ -104,6 +104,8 @@ export default defineConfig({
         WEB_ORIGIN: WEB_TEST_ORIGIN,
         // The bot check never calls Cloudflare in tests (decision 0029).
         BOT_CHECK_MODE: 'test',
+        // The headless test browser counts as a visitor in analytics (never in production).
+        ANALYTICS_TEST_TRAFFIC: 'allow',
       },
       reuseExistingServer: !isCi,
       timeout: 60_000,

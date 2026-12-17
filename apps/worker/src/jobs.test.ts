@@ -1,5 +1,10 @@
 import {
   BUILD_SEO_REPORTS,
+  COMPUTE_TRENDING,
+  FINALISE_DAILY_STATISTICS,
+  FLUSH_EVENT_BUFFER,
+  PURGE_OLD_ANALYTICS_EVENTS,
+  ROLLUP_DAILY_STATISTICS,
   CHECK_EXTERNAL_URL,
   CHECK_EXTERNAL_URLS,
   APPLY_BUILD_HEADERS,
@@ -74,6 +79,25 @@ describe('job registry', () => {
     expect(patternOf(PURGE_SUBMISSION_FILES)).toBe('0 4 * * *');
     expect(patternOf(REQUEUE_STUCK_SUBMISSION_SCANS)).toBe('*/5 * * * *');
     expect(JOBS.map((job) => job.spec)).toContain(SCAN_SUBMISSION_FILE);
+  });
+
+  it('runs the analytics jobs on their schedules, all on the analytics queue', () => {
+    const patternOf = (spec: unknown) =>
+      SCHEDULES.find((schedule) => schedule.spec === spec)?.pattern;
+    expect(patternOf(FLUSH_EVENT_BUFFER)).toBe('* * * * *');
+    expect(patternOf(ROLLUP_DAILY_STATISTICS)).toBe('5 * * * *');
+    expect(patternOf(FINALISE_DAILY_STATISTICS)).toBe('20 0 * * *');
+    expect(patternOf(COMPUTE_TRENDING)).toBe('10,40 * * * *');
+    expect(patternOf(PURGE_OLD_ANALYTICS_EVENTS)).toBe('30 4 * * *');
+    for (const spec of [
+      FLUSH_EVENT_BUFFER,
+      ROLLUP_DAILY_STATISTICS,
+      FINALISE_DAILY_STATISTICS,
+      COMPUTE_TRENDING,
+      PURGE_OLD_ANALYTICS_EVENTS,
+    ]) {
+      expect(spec.queue).toBe('analytics');
+    }
   });
 
   it('runs the Phase 7 administration jobs daily, after the build retention purge', () => {

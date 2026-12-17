@@ -9,6 +9,7 @@ import {
   BUILD_STATUSES,
   CONTENT_REVISION_ENTITY_TYPES,
   CONTENT_STATUSES,
+  DEVICE_CLASSES,
   EXTERNAL_CHECK_STATUSES,
   FAQ_SCOPES,
   GAME_MEDIA_ROLES,
@@ -33,6 +34,7 @@ import {
   SUBMISSION_SCAN_STATUSES,
   SUBMISSION_STATUSES,
   SUBMISSION_TOKEN_PURPOSES,
+  TRAFFIC_SOURCES,
   UPLOAD_KINDS,
   UPLOAD_PURPOSES,
   UPLOAD_STATUSES,
@@ -134,6 +136,8 @@ const PAIRS = [
     database: databaseEnums.GameReportReason,
     contract: GAME_REPORT_REASONS,
   },
+  { name: 'AnalyticsDevice', database: databaseEnums.AnalyticsDevice, contract: DEVICE_CLASSES },
+  { name: 'TrafficSource', database: databaseEnums.TrafficSource, contract: TRAFFIC_SOURCES },
 ];
 
 describe('database enums', () => {
