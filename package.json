@@ -28,6 +28,7 @@
     "db:deploy": "pnpm --filter @zappyo/database db:deploy",
     "db:seed": "pnpm --filter @zappyo/database db:seed",
     "db:seed:demo": "tsx --conditions=@zappyo/source scripts/seed-demo.ts",
+    "db:seed:large": "tsx --conditions=@zappyo/source scripts/seed-large.ts",
     "lighthouse": "pnpm --filter @zappyo/scripts exec tsx lighthouse.ts",
     "js:budget": "pnpm --filter @zappyo/scripts exec tsx javascript-budget.ts",
     "web:bundle-scan": "pnpm --filter @zappyo/scripts exec tsx client-bundle-scan.ts",

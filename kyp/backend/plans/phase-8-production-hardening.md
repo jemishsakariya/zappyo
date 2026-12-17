@@ -251,7 +251,7 @@ questions and team choices for the phase are in
 
 ### Performance and reliability
 
-- [ ] **P8-BE-06 — Query and index tuning**
+- [x] **P8-BE-06 — Query and index tuning**
   - **Do:** With a seeded catalogue (several thousand games, a year of summaries), read `EXPLAIN ANALYZE` for
     every public list, search, homepage, sitemap and report query and for the admin game table. Add or drop
     indexes. Turn on slow-query logging with a threshold.
@@ -268,6 +268,27 @@ questions and team choices for the phase are in
     `popularity_score` as a tie-break; the reports read the daily summary tables and the raw events are
     partitioned by day ([BE-0032](../decisions/BE-0032-analytics-raw-events-and-day-partitions.md)). Indexes
     are listed in [../database-design.md](../database-design.md).
+  - **Built (2026-12-17):** the large catalogue `pnpm db:seed:large` (`scripts/seed-large.ts`,
+    `packages/database/src/testing/large-catalogue.ts`): 5,000 games, a year of summaries, 255 MB in about
+    25 seconds, into a scratch database only (`zappyo_perf` by default; refuses production, the development
+    and the test databases), with `--pictures` and `--admin-session` for the admin panel's check and k6.
+    Every endpoint's plan read with `auto_explain` on it before and after ([../performance.md](../performance.md)
+    section 4). Changed: related games score only games sharing the source's category or tags (53,564 →
+    1,569 buffers, about 340 → 3 ms); migration `20261217140000_add_performance_indexes` adds
+    `games (status, plays_count DESC)` (homepage 2,915 → 1,735 buffers), `games (status, likes_count DESC,
+    dislikes_count)` (`sort=rated` 2,812 → 1,692) and `game_builds (created_at DESC, id DESC)` (dashboard
+    10,905 → 9,704); applied to the development database with `prisma migrate deploy`. No index dropped.
+    Slow-query log at 250 ms (`POSTGRES_SLOW_QUERY_MS`) without parameter values in both Compose files.
+    One whole-table read is accepted and written down with its fix: counting a list's public games (about
+    1,700 buffers, 9 ms at 5,000 games; page one of each order is cached in Redis) — section 4.3 of
+    [../performance.md](../performance.md), [BE-0042](../decisions/BE-0042-query-tuning-on-the-large-catalogue.md).
+  - **Tests (passed, 2026-12-17):** integration `apps/api/test/integration/large-catalogue.integration.test.ts`
+    (26 public and admin reads on 2,000 games and 60 days: statements at most today's count, second call
+    under 300 ms to 2 s); the games module's integration tests (7 files, 159 tests, related games
+    included); unit `scripts/src/large-seed/large-seed-options.test.ts` (15: defaults, every option, bad
+    names and numbers, the development, test and production refusals). The slow-query settings were checked
+    on a throwaway `postgres:18-alpine` container: a 300 ms statement was logged with its duration and a
+    bound email address was not.
 
 - [x] **P8-BE-07 — Timeouts, pooling and limits**
   - **Do:** Set and document: request timeout, body size limits per route group, database pool size and
@@ -320,8 +341,22 @@ questions and team choices for the phase are in
     summaries answers quickly" to this step.
   - **Decided (P8-PL-01, 2026-12-17):** the tool is k6 ([decision
     0031](../../decisions/0031-phase-8-production-rules.md) section 3).
+  - **Built (2026-12-17), not ticked:** `tests/load/`: `public-reads.js` (the website's page renders: game
+    page with related games and `/play`, homepage, category, lists, search, tag), `analytics-events.js`
+    (batches from 50,000 addresses and new tabs), `origin-check.js`, `admin.js` (game table, dashboard,
+    reports), sharing `lib/settings.js` and `lib/catalogue.js`; k6 2.4.0 runs from its pinned image (row in
+    [../../tech-stack.md](../../tech-stack.md)). How to run them, the local baseline and the first
+    bottleneck are in [../performance.md](../performance.md) section 6.
+  - **Tests (passed, 2026-12-17):** the local series on the large catalogue (5,000 games), one minute per
+    step: public renders pass at 25, 50 and 75 a second (164 requests a second, p95 106 ms, no errors) and
+    fall behind at 100 (p95 4.0 s, no errors); analytics at 100 and 400 batches a second (p95 4 ms and 3 ms);
+    origin check at 200 and 800 a second (p95 2 ms and 3 ms); admin reads at 5 a second (p95 127 ms); renders
+    50 + analytics 100 + admin 5 together pass. First bottleneck: PostgreSQL on the reads Redis does not keep
+    (game pages, counts of filtered lists). Not yet: the targets (owner question 9, P8-PL-10), the run on
+    staging, and the parallel upload-and-process test (needs staging's disk and the worker); see Blocked
+    items.
 
-- [ ] **P8-BE-09 — Cache review**
+- [x] **P8-BE-09 — Cache review**
   - **Do:** For every Redis cache entry and website tag, confirm the TTL, the invalidation path and the
     behaviour when Redis is down. Remove caches that do not earn their place.
   - **Where:** [../caching.md](../caching.md), services.
@@ -333,6 +368,19 @@ questions and team choices for the phase are in
     fails and logs it (`apps/api/src/common/cache/cache.ts`), and a refresh that cannot be queued is logged
     while the website catches up at its time limit (`cache-invalidator.ts`). Tests exist:
     `cache.integration.test.ts`, `cached-reads.integration.test.ts`, `cache-refresh.integration.test.ts`.
+  - **Built (2026-12-17):** every entry of [../caching.md](../caching.md) sections 3 to 8 read against
+    `cached-reads.ts`, `cache-invalidator.ts`, the services and every route's `Cache-Control`. The TTLs,
+    groups and tag mappings matched; the doc was wrong in three places, now fixed: section 3 listed two key
+    areas the code never used (`lock`, `origin`; removed from `RedisArea` in `common/cache/redis.ts`, sign-in
+    lockouts are in PostgreSQL) and an old rate-limit key shape; section 4's `settings` line; and section 8
+    left out most routes (now every public route with its `max-age` or `no-store`). Added "When Redis is
+    down" (section 4): what each use does, as the code does it. No cache was removed: each one is read on a
+    hot path (the load test, P8-BE-08).
+  - **Tests (passed, 2026-12-17):** unit `cached-reads.test.ts` (3; now also the games settings' TTL and
+    group); integration `cached-reads.integration.test.ts` (9; new: a saved rating minimum shows at once on
+    the cached game lists, through the player settings read), with `cache.integration.test.ts` and
+    `cache-refresh.integration.test.ts` (the `src/common/cache` integration run, 4 files with the drills, 38
+    tests); the Redis drill of P8-BE-10 checks the fallback with Redis really gone.
 
 - [ ] **P8-BE-10 — Failure drills**
   - **Do:** On staging, stop each dependency in turn (Postgres, Redis, Garage, ClamAV, SMTP, the website's
@@ -349,6 +397,21 @@ questions and team choices for the phase are in
     after a crash (P2-BE-17), the cache falling back to the database, and each rate-limit bucket failing
     open or closed on purpose (`failClosed` in `buckets.ts`). SMTP is Mailpit locally; real Gmail waits for
     the owner. Needs staging.
+  - **Built (2026-12-17), not ticked:** the drills run locally as integration tests, through a TCP fault
+    proxy that cuts and refuses connections as a stopped service does (`startFaultProxy` in
+    `@zappyo/test-fixtures`), so the shared development services are never stopped:
+    `apps/api/test/integration/failure-drills.integration.test.ts` (PostgreSQL, Redis, Garage) and
+    `apps/worker/test/integration/failure-drills.integration.test.ts` (ClamAV). One surprise, fixed: when
+    ClamAV dropped the connection while the worker waited to send more data, the scan waited for ever; the
+    ClamAV client's `write` now fails as "scanner unavailable" when the connection closes. What users and
+    admins see for each dependency is in [../performance.md](../performance.md) section 7 and the runbook
+    "A dependency is down" ([../../runbooks.md](../../runbooks.md)). SMTP, the revalidate endpoint and a
+    killed worker were already covered by their own tests (listed there).
+  - **Tests (passed, 2026-12-17):** API drills (5: PostgreSQL `503` with `Retry-After` and heals; Redis:
+    public reads from the database, sign-in `503` while a signed-in admin still works, ready and caching
+    again; storage: upload `503 STORAGE_UNAVAILABLE` and heals); worker drills (2: not ready and never
+    clean while ClamAV is down, clean after; "unavailable" when it stops mid-scan, which hung before the
+    fix); unit `fault-proxy.test.ts` (3). The drills on staging with real containers stay Blocked.
 
 - [ ] **P8-BE-11 — Migration and restore checks**
   - **Do:** Rehearse `prisma migrate deploy` from an empty database and from a copy of staging data. Restore
@@ -510,6 +573,8 @@ questions and team choices for the phase are in
 | P8-BE-02 | Running the hostile fixtures through the pipeline on the staging stack (done locally) | 2026-12-17 |
 | P8-BE-03 (the staging run) | The real server; the script passes against the production-stack check (BE-0037) | 2026-12-17 |
 | P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
+| P8-BE-08 | The target traffic (owner question 9 in the root plan, P8-PL-10), the run against staging and the parallel upload-and-process test there (local scripts and baseline done; this machine has no disk for large builds) | 2026-12-17 |
+| P8-BE-10 | The drills on staging with the real containers stopped and a worker killed mid-build (local drills automated and passing) | 2026-12-17 |
 
 ## Change log
 
@@ -526,3 +591,7 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-03 built (`tests/outside-access`, passing in `pnpm prod:check`; waits for staging) and the image parts of P8-BE-05 built (Prisma CLI and npm out of the images, read-only containers, the Trivy CI job); BE-0036 and BE-0037. Neither ticked. |
 | 2026-12-17 | P8-BE-05 ticked: CI green on 6da245d (run 50024975826) with "Image scan (Trivy)" clean, the package audit, read-only non-root containers and the ClamAV signature age report. |
 | 2026-12-17 | P8-BE-11 built and rehearsed locally, not ticked: the migration safety check with its reviewed list (`packages/database/src/migration-safety.ts`, `migration-review.ts`), `migrate deploy` timed on an empty database and on a copy of the development database, and the whole restore timed by `pnpm backup:check` ([decision 0033](../../decisions/0033-backups-from-one-container.md)). Blocked row added for the staging-data rehearsal and the restore onto a clean server. |
+| 2026-12-17 | P8-BE-06 ticked: the large catalogue (`pnpm db:seed:large`, scratch database only), every endpoint's plan read before and after, related games rewritten, three indexes (migration `20261217140000_add_performance_indexes`), slow-query log at 250 ms without parameter values, the seeded-data integration test; numbers in `kyp/backend/performance.md`, choices in BE-0042. |
+| 2026-12-17 | P8-BE-09 ticked: `caching.md` sections 3 to 8 match the code (stale key areas removed from the doc and `RedisArea`, section 8 lists every route, "When Redis is down" added); two tests added. |
+| 2026-12-17 | P8-BE-08 built locally, not ticked: k6 scripts in `tests/load/` with a local baseline and the first bottleneck (`performance.md` section 6). The staging run, the targets and the upload-and-process test are Blocked. |
+| 2026-12-17 | P8-BE-10 built locally, not ticked: failure drills for PostgreSQL, Redis, Garage and ClamAV as integration tests through a fault proxy; the ClamAV client's hang when the connection closes mid-scan fixed (`performance.md` section 7, runbook "A dependency is down"). The staging drills are Blocked. |

@@ -15,7 +15,7 @@ Where every kind of file lives. One repository (a monorepo) holds everything.
 > 2026-12-17) added `docker-compose.prod.yml`, `infrastructure/migrate`, `infrastructure/production`,
 > `infrastructure/proxy/production` and `tests/outside-access`; P8-PL-05 and P8-PL-06 added
 > `infrastructure/cloudflare`, `.github/actions/deploy` and `scripts/src/deploy` (the deploy script's tests);
-> P8-PL-07 added `infrastructure/backup` and `scripts/src/backup-check`.
+> P8-PL-07 added `infrastructure/backup` and `scripts/src/backup-check`; P8-BE-08 added `tests/load`.
 
 ## Top level
 
@@ -71,19 +71,23 @@ zappyo/
 │   │                        website, P3-AD-09), analytics-and-settings/ (a play reaching the
 │   │                        reports, the settings screens reaching the website, P7-PL-03),
 │   │                        fixtures/ (test data helpers)
-│   ├── load/                Load-test scripts (added in Phase 8)
+│   ├── load/                k6 load-test scripts (P8-BE-08, P8-PL-10): public-reads.js, analytics-events.js,
+│   │                        origin-check.js, admin.js and lib/ (settings, catalogue); plain JavaScript run
+│   │                        by k6, not a workspace ([backend/performance.md](./backend/performance.md) §6)
 │   ├── outside-access/      Checks from the internet's side against any stack (workspace
 │   │                        @zappyo/outside-access, P8-BE-03): refused paths, quarantine, security headers,
 │   │                        players; `*.outside.test.ts`, run by `pnpm prod:check` or against staging
 │   └── fixtures/            Test game builds and malicious archives (workspace @zappyo/test-fixtures):
 │                            src/ makes them, generated/ (git-ignored) receives them on demand; the
-│                            example-*.zip builds come from the built packages/game-sdk examples
+│                            example-*.zip builds come from the built packages/game-sdk examples;
+│                            src/fault-proxy.ts stops and starts a service for the failure drills
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
 │                            commit-message check, the Docker image smoke test, the production-stack
 │                            check (prod-check.ts), the backup and restore check (backup-check.ts,
 │                            decision 0033), the Cloudflare address refresh (cloudflare-ips.ts),
-│                            the demo catalogue seed (seed-demo.ts), the Lighthouse report
+│                            the demo catalogue seed (seed-demo.ts), the large catalogue seed for
+│                            performance work (seed-large.ts, `pnpm db:seed:large`, P8-BE-06), the Lighthouse report
 │                            (lighthouse.ts, writes the git-ignored lighthouse-report/), the log scan
 │                            (log-scan.ts, `pnpm logs:scan`, rules in src/log-scan/, P8-BE-04), the
 │                            website's JavaScript budget (javascript-budget.ts, `pnpm js:budget`) and

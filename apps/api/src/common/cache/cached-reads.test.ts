@@ -21,6 +21,8 @@ describe('cachedReadGroupsFor', () => {
     // The ad configuration and ads.txt share one group, so any ad change makes both stale.
     expect(CACHED_READS.adsTxt.group).toBe(CACHED_READS.adsConfig.group);
     expect(CACHED_READS.redirects.group).toBe(CACHED_READS.seoSettings.group);
+    // The player and games settings share the `settings` group, so any settings save makes both stale.
+    expect(CACHED_READS.gamesSettings.group).toBe(CACHED_READS.playerSettings.group);
     // Both SEO reads share one group, so one tag makes both stale.
     expect(CACHED_READS.publicSeoSettings.group).toBe(CACHED_READS.seoSettings.group);
   });
@@ -44,6 +46,7 @@ describe('cachedReadGroupsFor', () => {
     expect(CACHED_READS.suggestions.ttlSeconds).toBe(120);
     expect(CACHED_READS.publicSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.playerSettings.ttlSeconds).toBe(600);
+    expect(CACHED_READS.gamesSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.seoSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.publicSeoSettings.ttlSeconds).toBe(600);
     expect(CACHED_READS.redirects.ttlSeconds).toBe(600);

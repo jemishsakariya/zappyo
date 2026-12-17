@@ -1250,6 +1250,9 @@ importers:
 
   scripts:
     dependencies:
+      '@zappyo/database':
+        specifier: workspace:*
+        version: link:../packages/database
       '@zappyo/migrate':
         specifier: workspace:*
         version: link:../infrastructure/migrate

@@ -11,6 +11,7 @@ P8-PL-12 and P8-BE-13; each runbook is followed once on staging by someone who d
 | [Roll back a release](#roll-back-a-release) | Written (P8-PL-06, 2026-12-17); the automatic and the manual rollback tested on the production-stack check, not yet on staging |
 | [Restore a backup](#restore-a-backup) (and set the backups up) | Written (P8-PL-07, 2026-12-17); the whole restore tested on one machine with `pnpm backup:check` (last test 2026-12-17), not yet on a throwaway server |
 | [Rotate a secret](#rotate-a-secret) | Written (P8-BE-04, 2026-12-17); `ENCRYPTION_KEY` drilled locally, not yet followed on staging |
+| [A dependency is down](#a-dependency-is-down) (PostgreSQL, Redis, storage, ClamAV) | Written (P8-BE-10, 2026-12-17); each outage drilled locally by integration tests, not yet on staging |
 | A build is stuck or failed; the queue is backing up | Not written yet (P8-BE-13) |
 | Storage is full; Redis was lost; a migration failed | Not written yet (P8-BE-13) |
 | Disable a game in an emergency; a malicious game was published | Not written yet (P8-BE-13) |
@@ -319,3 +320,26 @@ The database and Redis passwords, `SMTP_PASSWORD` and `BOT_CHECK_SECRET_KEY` are
 then in `.env`, then every service that reads them is recreated. After any rotation, run the log scan
 (`pnpm logs:scan`, [backend security](./backend/security.md) section 14) over the day's logs.
 
+## A dependency is down
+
+What users see and what to do when PostgreSQL, Redis (Valkey), Garage or ClamAV stops. Every app heals by
+itself once the service is back: **do not restart the apps first.** The local drills behind this runbook
+are in [backend/performance.md](./backend/performance.md) section 7. Run `docker compose …` as
+`infrastructure/production/deploy.sh compose <production|staging> …` from the current release folder ("Rotate
+a secret").
+
+1. Find which one: the API's and the worker's `/health/ready` name it (`database`, `redis`, `storage`,
+   `clamav`); on the server `deploy.sh compose production ps` shows it unhealthy or exited.
+2. Read its log (`deploy.sh compose production logs --tail 200 <postgres|redis|garage|clamav>`) and the
+   disk (`df -h`): a full disk stops PostgreSQL, Garage and Redis's append-only file.
+3. Start it again: `deploy.sh compose production up -d --wait <service>`. Their containers restart by
+   themselves (`restart: unless-stopped`); this is for one that stopped for good.
+4. Check: `/health/ready` answers `200` again within a minute (the apps reconnect by themselves), a game page
+   and the admin panel open, and `deploy.sh compose production ps` shows every service healthy.
+
+| Down | What users and admins see meanwhile | After it is back |
+|---|---|---|
+| PostgreSQL | Pages the website has not cached and the admin panel fail with `503` ("try again"); the website keeps serving the pages it has cached, and games already open keep playing | Nothing to do. Jobs that failed meanwhile are retried by BullMQ |
+| Redis | The site works, slower (reads come from PostgreSQL); signed-in admins keep working; **signing in, registering, password resets, contact, game reports and new submissions answer `503`** (their limits fail closed); analytics events are dropped and counted; no job can be queued (builds, emails, cache refreshes) | Builds saved meanwhile are queued again by `requeue-stuck-builds` within 5 minutes; the website catches up at its time limit. If Redis lost its data, queued jobs are gone too (runbook "Redis was lost" to come, P8-BE-13) |
+| Garage (storage) | Game files, pictures and uploads fail; starting an upload answers `503 STORAGE_UNAVAILABLE`; the pages still load | Nothing to do; ask admins to start interrupted uploads again |
+| ClamAV | The worker is not ready; builds and submissions wait in scanning and are **never published unscanned**; the scan jobs retry | `requeue-stuck-builds` and `requeue-stuck-submission-scans` pick up what timed out; check the admin panel's builds for any left `FAILED` and retry them |

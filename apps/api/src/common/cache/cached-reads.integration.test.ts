@@ -13,6 +13,7 @@ import {
   PublicGameSummarySchema,
   PublicHomepageSchema,
   SearchSuggestionsSchema,
+  SETTINGS_DEFAULTS,
   SUPER_ADMIN_ROLE_KEY,
 } from '@zappyo/validation';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -63,7 +64,11 @@ afterAll(async () => {
   await counting.client.$disconnect();
 });
 
-async function sent(method: 'POST' | 'PATCH', url: string, payload?: object): Promise<void> {
+async function sent(
+  method: 'POST' | 'PATCH' | 'PUT',
+  url: string,
+  payload?: object,
+): Promise<void> {
   const response = await testApp.app.inject({
     method,
     url,
@@ -72,6 +77,22 @@ async function sent(method: 'POST' | 'PATCH', url: string, payload?: object): Pr
     ...(payload === undefined ? {} : { payload }),
   });
   expect(response.statusCode, response.body).toBeLessThan(300);
+}
+
+/** Saves the `player` settings group through the admin API, as an admin would. */
+async function savePlayerSettings(ratingMinimumVotes: number): Promise<void> {
+  const current = await testApp.app.inject({
+    method: 'GET',
+    url: '/v1/admin/settings/player',
+    cookies: admin.cookies,
+  });
+  const { updatedAt } = z
+    .object({ data: z.object({ updatedAt: z.string() }) })
+    .parse(current.json()).data;
+  await sent('PUT', '/v1/admin/settings/player', {
+    values: { ...SETTINGS_DEFAULTS.player, ratingMinimumVotes },
+    updatedAt,
+  });
 }
 
 /** A game published through the API, titled with one new word. */
@@ -229,6 +250,23 @@ describe('cached public reads', () => {
     });
     const sections = PublicHomepageSchema.parse(await read('/v1/homepage')).data;
     expect(sections.find((item) => item.type === 'NEW')?.title).toBe(title);
+  });
+
+  it('show a saved rating minimum at once on the cached game lists (the player settings read)', async () => {
+    const game = await publishedGame();
+    await database.client.game.update({
+      where: { id: game.id },
+      data: { likesCount: 4, dislikesCount: 1 },
+    });
+    await savePlayerSettings(10);
+    const ratingOnList = async (): Promise<unknown> =>
+      GamesBody.parse(await read('/v1/games?sort=new')).data.find((tile) => tile.slug === game.slug)
+        ?.rating;
+    expect(await ratingOnList()).toBeNull();
+
+    await savePlayerSettings(0);
+
+    expect(await ratingOnList()).toEqual({ likes: 4, dislikes: 1, likePercent: 80 });
   });
 
   it('keep reads a change does not touch: a description edit leaves the lists and homepage cached', async () => {

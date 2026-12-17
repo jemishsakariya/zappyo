@@ -221,9 +221,32 @@ async function command(
   return answer;
 }
 
-/** Writes and waits while the socket's buffer is full, so a big file never piles up in memory. */
+/**
+ * Writes and waits while the socket's buffer is full, so a big file never piles up in memory. A connection
+ * that closes while we wait (clamd stopped in the middle of a scan) ends the wait with an error: a closed
+ * socket never drains, so waiting for `drain` alone would hang the scan for good (P8-BE-10 failure drill).
+ */
 async function write(socket: Socket, data: Buffer): Promise<void> {
-  if (!socket.write(data)) {
-    await once(socket, 'drain');
+  if (socket.destroyed) {
+    throw new Error('the connection closed while sending');
   }
+  if (socket.write(data)) {
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const stop = (): void => {
+      socket.off('drain', onDrain);
+      socket.off('close', onClose);
+    };
+    const onDrain = (): void => {
+      stop();
+      resolve();
+    };
+    const onClose = (): void => {
+      stop();
+      reject(new Error('the connection closed while sending'));
+    };
+    socket.on('drain', onDrain);
+    socket.on('close', onClose);
+  });
 }

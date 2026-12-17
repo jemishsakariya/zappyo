@@ -17,7 +17,7 @@ export interface ReviewedMigration {
 }
 
 /**
- * Every migration up to 20261217130000_add_analytics is applied to an empty database by the first deploy
+ * Every migration up to 20261217140000_add_performance_indexes is applied to an empty database by the first deploy
  * (nothing is live before launch), so none of these statements meets a row or a running old version.
  */
 const BEFORE_LAUNCH =
@@ -51,5 +51,9 @@ export const REVIEWED_MIGRATIONS: Readonly<Record<string, ReviewedMigration>> = 
   '20261217120000_make_audit_logs_append_only': {
     risks: ['blocking-index'],
     reason: BEFORE_LAUNCH,
+  },
+  '20261217140000_add_performance_indexes': {
+    risks: ['blocking-index'],
+    reason: `${BEFORE_LAUNCH} After launch an index like these goes in a migration of its own with CREATE INDEX CONCURRENTLY.`,
   },
 };

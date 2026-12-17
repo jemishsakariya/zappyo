@@ -389,6 +389,16 @@ services:
       POSTGRES_USER: zappyo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       POSTGRES_DB: zappyo
+    # Slow-query log (P8-BE-06, kyp/backend/performance.md section 5): statements slower than the threshold
+    # reach the container log with their duration, never with their parameter values (personal data).
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=${POSTGRES_SLOW_QUERY_MS:-250}
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
     volumes:
       # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/docker.
       - postgres-data:/var/lib/postgresql

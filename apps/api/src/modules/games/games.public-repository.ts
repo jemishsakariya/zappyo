@@ -206,28 +206,32 @@ async function findPublishedBySlug(database: DatabaseClient, slug: string) {
 /**
  * Games related to a public game, best first: a game in the same primary category scores 1, and each shared
  * visible tag scores 1 more; ties follow the Popular order. Only public games, never the game itself.
+ *
+ * Only the games that share something are scored: they are found from the source game's category and tags
+ * through their indexes, so the cost follows the size of that category and those tags, not the catalogue
+ * (P8-BE-06: scoring every public game read 53,000 buffers on 5,000 games; kyp/backend/performance.md).
  */
 async function findRelated(database: DatabaseClient, slug: string, limit: number) {
   const ranked = await database.$queryRaw<{ id: string }[]>(sql`
-    WITH source AS (
-      SELECT g.id, g.primary_category_id,
-        ARRAY(
-          SELECT gt.tag_id FROM game_tags gt JOIN tags t ON t.id = gt.tag_id
-          WHERE gt.game_id = g.id AND t.is_visible AND t.deleted_at IS NULL
-        ) AS tag_ids
-      FROM games g
-      WHERE g.slug = ${slug} AND g.deleted_at IS NULL
+    WITH source AS MATERIALIZED (
+      SELECT g.id, g.primary_category_id FROM games g WHERE g.slug = ${slug} AND g.deleted_at IS NULL
+    ),
+    shared AS (
+      SELECT g.id AS game_id FROM source s JOIN games g ON g.primary_category_id = s.primary_category_id
+      UNION ALL
+      SELECT other.game_id
+      FROM source s
+        JOIN game_tags own ON own.game_id = s.id
+        JOIN tags t ON t.id = own.tag_id AND t.is_visible AND t.deleted_at IS NULL
+        JOIN game_tags other ON other.tag_id = own.tag_id
     ),
     scored AS (
-      SELECT g.id, g.popularity_score, g.sort_order, g.published_at,
-        (CASE WHEN g.primary_category_id = s.primary_category_id THEN 1 ELSE 0 END)
-          + (SELECT count(*) FROM game_tags gt WHERE gt.game_id = g.id AND gt.tag_id = ANY(s.tag_ids))
-          AS score
-      FROM games g CROSS JOIN source s
-      WHERE g.id <> s.id AND ${PUBLIC_GAME_SQL}
+      SELECT game_id, count(*) AS score FROM shared GROUP BY game_id
     )
-    SELECT id FROM scored WHERE score > 0
-    ORDER BY score DESC, popularity_score DESC, sort_order ASC, published_at DESC, id DESC
+    SELECT g.id
+    FROM scored JOIN games g ON g.id = scored.game_id CROSS JOIN source s
+    WHERE g.id <> s.id AND ${PUBLIC_GAME_SQL}
+    ORDER BY scored.score DESC, g.popularity_score DESC, g.sort_order ASC, g.published_at DESC, g.id DESC
     LIMIT ${limit}`);
   return findSummariesByIds(
     database,

@@ -261,7 +261,8 @@ UTC day. The numbers themselves are checked exactly by the worker's correctness 
 | Accessibility | axe checks inside Playwright; manual keyboard pass | Each new page; full review in Phase 8 |
 | Performance | Lighthouse CI on key pages against the Core Web Vitals targets (`pnpm lighthouse`, CI job "Lighthouse (website)", decision 0024) and the website's JavaScript budget (`pnpm js:budget`) | From Phase 3 as a report, with layout shift as the one gate; since P8-FE-02 LCP, layout shift, accessibility and the JavaScript budget fail the job, blocking time and the performance score warn (FE-0033) |
 | Security | Dependency audit, secret scanning; a manual review against [security.md](./security.md) | CI; full review in Phase 8 |
-| Load | A scripted load test of key public pages and the API | Phase 8 |
+| Load | k6 scripts in `tests/load/`: the website's page renders, analytics events, the game-origin check and admin reads ([backend/performance.md](./backend/performance.md) section 6) | By hand before a release that changes a hot read, and on staging (P8-PL-10) |
+| Failure drills | PostgreSQL, Redis, Garage and ClamAV stopped and started through a TCP fault proxy (`startFaultProxy`), as integration tests (`failure-drills.integration.test.ts` in the API and the worker) | With the integration tests |
 | Unity headers | An automated check that game hosts return correct MIME types and encodings | Phase 2 onward |
 | Shell scripts | ShellCheck on `infrastructure/production/*.sh`; the deploy script's behaviour by `scripts/src/deploy/deploy-script.test.ts` with a stand-in `docker` ([decision 0032](./decisions/0032-deploy-and-rollback-on-one-server.md)) | CI "Checks" job, from Phase 8 |
 
