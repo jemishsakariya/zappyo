@@ -1,7 +1,7 @@
 # Backend Performance
 
 How the backend is measured against a large catalogue, what was measured, and what was changed because of
-it (Phase 8: P8-BE-06 query and index tuning, P8-BE-08 load tests). Read it before you add a public or admin
+it (Phase 8: P8-BE-06 query and index tuning, P8-BE-08 load tests, P8-BE-10 failure drills). Read it before you add a public or admin
 list, change a catalogue query, or add an index.
 
 ## 1. The rules
@@ -250,3 +250,35 @@ public load runs) needs the worker, ClamAV and gigabytes of builds, more disk th
 runs on staging with P8-PL-10. The staging run and the agreed traffic level are Blocked (the plans' Blocked
 items).
 
+## 7. Failure drills (local)
+
+Each dependency was stopped while the API or the worker ran and then started again, through a TCP fault
+proxy (`startFaultProxy` in `@zappyo/test-fixtures`): the app talks to the proxy, and stopping the proxy cuts
+every open connection and refuses new ones, as a stopped container does, without touching the shared
+development services. The drills are automated as integration tests:
+`apps/api/test/integration/failure-drills.integration.test.ts` and
+`apps/worker/test/integration/failure-drills.integration.test.ts`.
+
+| Dependency down | What users and admins see | Coming back |
+|---|---|---|
+| PostgreSQL | Every read that needs it: `503 SERVICE_UNAVAILABLE` with `Retry-After: 5`; `/health/ready` `503` naming `database`; `/health/live` stays `200`, so the container is not restarted | The next request after it is back answers `200`; no restart |
+| Redis (Valkey) | Public reads answer from PostgreSQL (logged `cache read failed; loading from the source`); signed-in admins keep working (sessions read from PostgreSQL); admin and player sign-in, registration and the other fail-closed limits answer `503`; a request with an `Idempotency-Key` answers `503`; analytics events are dropped and counted; `/health/ready` `503` naming `redis` | The client reconnects by itself (it retries at least every 2 seconds); ready again and values cached again; no restart |
+| Garage (storage) | Starting an upload: `503 STORAGE_UNAVAILABLE`; `/health/ready` `503` naming `storage`; the public site keeps answering (it never reads storage through the API; game files and pictures come through the proxy, which answers its own error) | Ready again and uploads start again; no restart |
+| ClamAV | The worker's `/health/ready` is `503` naming `clamav`; a scan ends with `ScannerUnavailableError` and is retried, **never called clean**, also when ClamAV stops in the middle of a scan | The next scan works; no restart |
+
+The drills check the status codes, `Retry-After`, the readiness answers, the fallback log line, admin
+sign-in (`503`) beside a signed-in admin's read, and that the cache fills again. The `Idempotency-Key` and
+analytics rows are checked by their own tests (`idempotency.integration.test.ts`,
+`events.routes.integration.test.ts`); the limits that fail closed are marked `failClosed` in
+`apps/api/src/common/rate-limit/buckets.ts`.
+
+**Found and fixed by the drills:** a scan whose ClamAV connection closed while the worker waited to send
+more data waited for ever (a closed socket never emits `drain`), so the build stayed in scanning until the
+job timeout. The ClamAV client now ends the wait when the connection closes and reports the scanner as
+unavailable (`apps/worker/src/security-scanning/clamav-client.ts`, `write`).
+
+Already covered by earlier tests and not repeated here: the website's revalidate endpoint down (the
+`revalidate-web-cache` job retries 6 times, then the website's time limit heals the page), SMTP down (the
+email job retries), and a worker killed in the middle of a build (`process-build` starts again from its
+saved stage, `process-build.integration.test.ts`, and `requeue-stuck-builds` picks up builds left queued). The drills on staging, with real containers stopped,
+are Blocked until staging exists (P8-BE-10).

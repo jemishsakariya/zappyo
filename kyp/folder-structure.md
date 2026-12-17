@@ -79,7 +79,8 @@ zappyo/
 │   │                        players; `*.outside.test.ts`, run by `pnpm prod:check` or against staging
 │   └── fixtures/            Test game builds and malicious archives (workspace @zappyo/test-fixtures):
 │                            src/ makes them, generated/ (git-ignored) receives them on demand; the
-│                            example-*.zip builds come from the built packages/game-sdk examples
+│                            example-*.zip builds come from the built packages/game-sdk examples;
+│                            src/fault-proxy.ts stops and starts a service for the failure drills
 │
 ├── scripts/                 Developer scripts (workspace @zappyo/scripts): setup, storage bootstrap,
 │                            commit-message check, the Docker image smoke test, the production-stack

@@ -84,7 +84,7 @@ The client never queues commands while Redis is down: each command fails at once
 | Games settings (the player defaults) | `cache:settings:games:v{n}` (group `settings`) | 10 minutes | Built (P7-BE-10): every change tagged `settings`. Read on every game page, play answer, admin runtime configuration read and game-origin check for a game without its own runtime configuration ([BE-0031](./decisions/BE-0031-administration-jobs-and-feature-flags.md)) |
 | Idempotency results | `idem:{routeHash}:{key}` | 24 hours; 60 seconds while the first request runs | Built (P6-BE-02): a refused or failed request deletes its key at once (`apps/api/src/common/http/idempotency.ts`) |
 
-**When Redis is down** (checked against the code in P8-BE-09; rule 4): every cached
+**When Redis is down** (checked against the code in P8-BE-09, drilled in P8-BE-10: [performance.md](./performance.md) section 7; rule 4): every cached
 read above loads from PostgreSQL and logs a warning (`cache read failed; loading from the source`); the
 admin and player sessions are read from PostgreSQL; the game-origin check loads its answer every time;
 a request with an `Idempotency-Key` is refused with `503 SERVICE_UNAVAILABLE` (it cannot promise to run

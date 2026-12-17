@@ -51,3 +51,4 @@ export {
   HOSTILE_RICH_TEXT,
   type HostileRichTextCase,
 } from './hostile-rich-text.js';
+export { startFaultProxy, type FaultProxy } from './fault-proxy.js';

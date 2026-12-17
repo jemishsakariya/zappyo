@@ -379,7 +379,8 @@ questions and team choices for the phase are in
   - **Tests (passed, 2026-12-17):** unit `cached-reads.test.ts` (3; now also the games settings' TTL and
     group); integration `cached-reads.integration.test.ts` (9; new: a saved rating minimum shows at once on
     the cached game lists, through the player settings read), with `cache.integration.test.ts` and
-    `cache-refresh.integration.test.ts` (the `src/common/cache` integration run, 3 files, 33 tests).
+    `cache-refresh.integration.test.ts` (the `src/common/cache` integration run, 4 files with the drills, 38
+    tests); the Redis drill of P8-BE-10 checks the fallback with Redis really gone.
 
 - [ ] **P8-BE-10 — Failure drills**
   - **Do:** On staging, stop each dependency in turn (Postgres, Redis, Garage, ClamAV, SMTP, the website's
@@ -396,6 +397,21 @@ questions and team choices for the phase are in
     after a crash (P2-BE-17), the cache falling back to the database, and each rate-limit bucket failing
     open or closed on purpose (`failClosed` in `buckets.ts`). SMTP is Mailpit locally; real Gmail waits for
     the owner. Needs staging.
+  - **Built (2026-12-17), not ticked:** the drills run locally as integration tests, through a TCP fault
+    proxy that cuts and refuses connections as a stopped service does (`startFaultProxy` in
+    `@zappyo/test-fixtures`), so the shared development services are never stopped:
+    `apps/api/test/integration/failure-drills.integration.test.ts` (PostgreSQL, Redis, Garage) and
+    `apps/worker/test/integration/failure-drills.integration.test.ts` (ClamAV). One surprise, fixed: when
+    ClamAV dropped the connection while the worker waited to send more data, the scan waited for ever; the
+    ClamAV client's `write` now fails as "scanner unavailable" when the connection closes. What users and
+    admins see for each dependency is in [../performance.md](../performance.md) section 7 and the runbook
+    "A dependency is down" ([../../runbooks.md](../../runbooks.md)). SMTP, the revalidate endpoint and a
+    killed worker were already covered by their own tests (listed there).
+  - **Tests (passed, 2026-12-17):** API drills (5: PostgreSQL `503` with `Retry-After` and heals; Redis:
+    public reads from the database, sign-in `503` while a signed-in admin still works, ready and caching
+    again; storage: upload `503 STORAGE_UNAVAILABLE` and heals); worker drills (2: not ready and never
+    clean while ClamAV is down, clean after; "unavailable" when it stops mid-scan, which hung before the
+    fix); unit `fault-proxy.test.ts` (3). The drills on staging with real containers stay Blocked.
 
 - [ ] **P8-BE-11 — Migration and restore checks**
   - **Do:** Rehearse `prisma migrate deploy` from an empty database and from a copy of staging data. Restore
@@ -558,6 +574,7 @@ questions and team choices for the phase are in
 | P8-BE-03 (the staging run) | The real server; the script passes against the production-stack check (BE-0037) | 2026-12-17 |
 | P8-BE-04 | Following "Rotate a secret" on staging for the shared secrets and storage keys, and scanning the logs of a full end-to-end run there (script, drill of `ENCRYPTION_KEY`, scan and fixes done locally) | 2026-12-17 |
 | P8-BE-08 | The target traffic (owner question 9 in the root plan, P8-PL-10), the run against staging and the parallel upload-and-process test there (local scripts and baseline done; this machine has no disk for large builds) | 2026-12-17 |
+| P8-BE-10 | The drills on staging with the real containers stopped and a worker killed mid-build (local drills automated and passing) | 2026-12-17 |
 
 ## Change log
 
@@ -577,3 +594,4 @@ questions and team choices for the phase are in
 | 2026-12-17 | P8-BE-06 ticked: the large catalogue (`pnpm db:seed:large`, scratch database only), every endpoint's plan read before and after, related games rewritten, three indexes (migration `20261217140000_add_performance_indexes`), slow-query log at 250 ms without parameter values, the seeded-data integration test; numbers in `kyp/backend/performance.md`, choices in BE-0042. |
 | 2026-12-17 | P8-BE-09 ticked: `caching.md` sections 3 to 8 match the code (stale key areas removed from the doc and `RedisArea`, section 8 lists every route, "When Redis is down" added); two tests added. |
 | 2026-12-17 | P8-BE-08 built locally, not ticked: k6 scripts in `tests/load/` with a local baseline and the first bottleneck (`performance.md` section 6). The staging run, the targets and the upload-and-process test are Blocked. |
+| 2026-12-17 | P8-BE-10 built locally, not ticked: failure drills for PostgreSQL, Redis, Garage and ClamAV as integration tests through a fault proxy; the ClamAV client's hang when the connection closes mid-scan fixed (`performance.md` section 7, runbook "A dependency is down"). The staging drills are Blocked. |
